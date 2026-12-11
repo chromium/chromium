@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 """Unit tests for fetch_icon.py and its pipeline modules."""
 
+import gzip
 import io
 import pathlib
 import sys
@@ -60,43 +61,104 @@ CLOSE"""
 
 
 class SymbolUrlTest(unittest.TestCase):
-    """Tests for Google Symbols URL construction."""
+    """Tests for Fonts Render API URL construction (GM3 and Aurora)."""
 
-    def test_symbol_urls(self) -> None:
+    def test_gm3_symbol_urls(self) -> None:
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle', 24),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/rond100/24px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/24px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@24,400,0,0,100',
         )
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle', 20),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/rond100/20px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@20,400,0,0,100',
         )
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle', 16),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/wght500rond100/20px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@20,500,0,0,100',
         )
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle.icon', 24, fill=True),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/fill1rond100/24px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/24px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@24,400,1,0,100',
         )
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle', 20, fill=True),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/fill1rond100/20px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@20,400,1,0,100',
         )
         self.assertEqual(
             fetch_icon.build_symbol_url('account_circle', 16, fill=True),
-            'https://fonts.gstatic.com/s/i/short-term/release/googlesymbols/'
-            'account_circle/wght500fill1rond100/20px.svg',
+            'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+            'account_circle.svg?var=opsz,wght,FILL,GRAD,ROND@20,500,1,0,100',
         )
         with self.assertRaises(ValueError):
             fetch_icon.build_symbol_url('add', 18)
         with self.assertRaises(ValueError):
             fetch_icon.build_symbol_url('   ', 20)
+        with self.assertRaises(ValueError):
+            fetch_icon.build_symbol_url('add', 20, style='unknown_style')
+
+    def test_aurora_symbol_urls(self) -> None:
+        self.assertEqual(
+            fetch_icon.build_symbol_url(
+                'account_circle', 24, style='google_symbols_2'
+            ),
+            'https://fonts.gstatic.com/render/v1/Google+Symbols+2/24px/'
+            'account_circle.svg?var=opsz,wght,FILL@24,400,0',
+        )
+        self.assertEqual(
+            fetch_icon.build_symbol_url(
+                'account_circle', 20, style='google_symbols_2'
+            ),
+            'https://fonts.gstatic.com/render/v1/Google+Symbols+2/20px/'
+            'account_circle.svg?var=opsz,wght,FILL@20,400,0',
+        )
+        self.assertEqual(
+            fetch_icon.build_symbol_url(
+                'account_circle', 16, style='google_symbols_2'
+            ),
+            'https://fonts.gstatic.com/render/v1/Google+Symbols+2/20px/'
+            'account_circle.svg?var=opsz,wght,FILL@20,500,0',
+        )
+        self.assertEqual(
+            fetch_icon.build_symbol_url(
+                'account_circle_filled.icon',
+                24,
+                fill=True,
+                style='google_symbols_2',
+            ),
+            'https://fonts.gstatic.com/render/v1/Google+Symbols+2/24px/'
+            'account_circle.svg?var=opsz,wght,FILL@24,400,1',
+        )
+        self.assertEqual(
+            fetch_icon.build_symbol_url(
+                'account_circle', 16, fill=True, style='google_symbols_2'
+            ),
+            'https://fonts.gstatic.com/render/v1/Google+Symbols+2/20px/'
+            'account_circle.svg?var=opsz,wght,FILL@20,500,1',
+        )
+
+    def test_fetch_svg_decompresses_gzip_and_handles_plain(self) -> None:
+        svg_text = '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        for payload, headers in (
+            (
+                gzip.compress(svg_text.encode('utf-8')),
+                {'Content-Encoding': 'gzip'},
+            ),
+            (svg_text.encode('utf-8'), {}),
+        ):
+            mock_resp = mock.MagicMock()
+            mock_resp.read.return_value = payload
+            mock_resp.headers = headers
+            mock_resp.__enter__.return_value = mock_resp
+            with mock.patch('urllib.request.urlopen', return_value=mock_resp):
+                self.assertEqual(
+                    fetch_icon.fetch_svg('https://example.com/icon.svg'),
+                    svg_text,
+                )
 
 
 class SvgResizerTest(unittest.TestCase):
@@ -285,12 +347,12 @@ class CliIntegrationTest(unittest.TestCase):
         self.assertEqual(
             [call.args[0] for call in mock_fetch.call_args_list],
             [
-                'https://fonts.gstatic.com/s/i/short-term/release/'
-                'googlesymbols/add/rond100/24px.svg',
-                'https://fonts.gstatic.com/s/i/short-term/release/'
-                'googlesymbols/add/rond100/20px.svg',
-                'https://fonts.gstatic.com/s/i/short-term/release/'
-                'googlesymbols/add/wght500rond100/20px.svg',
+                'https://fonts.gstatic.com/render/v1/Google+Symbols/24px/'
+                'add.svg?var=opsz,wght,FILL,GRAD,ROND@24,400,0,0,100',
+                'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+                'add.svg?var=opsz,wght,FILL,GRAD,ROND@20,400,0,0,100',
+                'https://fonts.gstatic.com/render/v1/Google+Symbols/20px/'
+                'add.svg?var=opsz,wght,FILL,GRAD,ROND@20,500,0,0,100',
             ],
         )
         combined = stdout.getvalue()
@@ -301,6 +363,41 @@ class CliIntegrationTest(unittest.TestCase):
         self.assertLess(idx_20, idx_16)
         self.assertIn(EXPECTED_ADD_16PX_BLOCK, combined)
         self.assertTrue(combined.endswith('CLOSE\n'))
+
+    @mock.patch('fetch_icon.fetch_svg')
+    def test_main_aurora_style_and_fill(
+        self, mock_fetch: mock.MagicMock
+    ) -> None:
+        mock_fetch.return_value = ADD_500_ROND100_20PX_SVG
+        stdout = io.StringIO()
+        with mock.patch('sys.stdout', stdout):
+            rc = fetch_icon.main(
+                [
+                    '--icon',
+                    'add',
+                    '--style',
+                    'google_symbols_2',
+                    '--fill',
+                    '--sizes',
+                    '16',
+                    '20',
+                ]
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(
+            [call.args[0] for call in mock_fetch.call_args_list],
+            [
+                'https://fonts.gstatic.com/render/v1/Google+Symbols+2/20px/'
+                'add.svg?var=opsz,wght,FILL@20,400,1',
+                'https://fonts.gstatic.com/render/v1/Google+Symbols+2/20px/'
+                'add.svg?var=opsz,wght,FILL@20,500,1',
+            ],
+        )
+        combined = stdout.getvalue()
+        self.assertLess(
+            combined.index('CANVAS_DIMENSIONS, 20,'),
+            combined.index('CANVAS_DIMENSIONS, 16,'),
+        )
 
     def test_custom_svg_single_size_and_inferred_size(self) -> None:
         custom_svg = (
@@ -325,12 +422,15 @@ class CliIntegrationTest(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertIn('CANVAS_DIMENSIONS, 14,', stdout_custom.getvalue())
 
-            for sizes in (['14', '32'], ['960']):
+            for bad_args in (
+                ['--svg', 'custom.svg', '--sizes', '14', '32'],
+                ['--svg', 'custom.svg', '--sizes', '960'],
+                ['--svg', 'custom.svg', '--style', 'google_symbols_2'],
+                ['--svg', 'custom.svg', '--fill'],
+            ):
                 with mock.patch('sys.stderr', io.StringIO()):
-                    rc = fetch_icon.main(
-                        ['--svg', 'custom.svg', '--sizes', *sizes]
-                    )
-                self.assertEqual(rc, 1, msg=sizes)
+                    rc = fetch_icon.main(bad_args)
+                self.assertEqual(rc, 1, msg=bad_args)
 
 
 if __name__ == '__main__':

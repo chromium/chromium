@@ -2,10 +2,11 @@
 name: add-vector-icon
 description: >-
   Automates adding and updating Chromium .icon vector icon files from Google
-  Symbols (GM3) or custom single-path SVGs. Trigger this skill whenever asked
-  to add, create, import, or update a .icon file, register a vector icon in
-  BUILD.gn (aggregate_vector_icons), or convert a Material Symbol / GM3 or
-  custom SVG icon into a Chromium kFooIcon / kFooCustomIcon vector icon.
+  Symbols (GM3), Google Symbols 2 (Aurora), or custom single-path SVGs. Trigger
+  this skill whenever asked to add, create, import, or update a .icon file,
+  register a vector icon in BUILD.gn (aggregate_vector_icons), or convert a
+  Material Symbol / GM3, Aurora, or custom SVG icon into a Chromium kFooIcon /
+  kFooCustomIcon vector icon.
 ---
 
 # Adding Chromium `.icon` Vector Icons
@@ -14,16 +15,20 @@ Automate fetching, converting, combining sizes, and registering `.icon` files in
 Chromium using the bundled self-contained converter script
 ([fetch_icon.py](scripts/fetch_icon.py)).
 
-All GM3 / Google Symbols icons in Chrome Desktop Views **must** use **100 ROND
-(`rond100`, Rounded)** and **400 weight** at the required optical/canvas size
-(`16px`, `20px`, or `24px`), in either **Outlined** or **Filled** (`--fill`)
-style (`go/chrome-gm3-icons`).
+Supported `go/icons` styles in Chrome Desktop Views (`16px`, `20px`, or `24px`,
+**400 weight**, **Outlined** or **Filled** (`--fill`)):
 
-> [!IMPORTANT] **Default to the GM3 library (`--icon`).** Almost all icons in
-> Chromium come from the Google Material 3 (Google Symbols) library. Custom
-> (non-GM3) icons are a **last resort** for very limited cases and must be
-> **explicitly stated by the user** with a user-provided SVG — never infer that
-> an icon is custom or invent SVG path data on your own.
+- **Google Symbols (GM3, `--style google_symbols`, default):** Enforces **100
+  ROND (`ROND=100`, Rounded)** and **0 GRAD** (`go/chrome-gm3-icons`).
+- **Google Symbols 2 (Aurora, `--style google_symbols_2`):** Uses **400 weight**
+  at `16px`, `20px`, or `24px` (Aurora does not expose `ROND` or `GRAD` axes).
+
+> [!IMPORTANT] **Default to Google Symbols (`--icon`).** Almost all icons in
+> Chromium come from the Google Symbols library (GM3 `google_symbols` by
+> default, or Aurora `google_symbols_2` when requested). Custom
+> (non-Google-Symbols) icons are a **last resort** for very limited cases and
+> must be **explicitly stated by the user** with a user-provided SVG — never
+> infer that an icon is custom or invent SVG path data on your own.
 
 ______________________________________________________________________
 
@@ -50,23 +55,32 @@ for pre-existing icons:
      `CANVAS_DIMENSIONS, 16,`), as required by
      `//components/vector_icons/aggregate_vector_icons.py`.
 
-2. **Determine Style (`Outlined` vs. `Filled`) & Filename:**
+2. **Determine Icon Set (`GM3` vs. `Aurora`), Style (`Outlined` vs. `Filled`), &
+   Filename:**
 
+   - **Icon set (`--style`):** Default to **GM3** (`--style google_symbols`, or
+     omit `--style`). Use **Aurora** (`--style google_symbols_2`) when the user
+     or design spec requests an Aurora / Google Symbols 2 icon.
    - The `.icon` filename maps directly to the generated C++ identifier:
      `foo_bar.icon` -> `kFooBarIcon`.
-   - Use the canonical Google Symbols icon identifier (verified against
-     `//tools/resources/icon_checker/icon_list.json`) as the base filename (e.g.
-     `account_circle` -> `account_circle.icon`).
+   - Use the canonical Google Symbols / Google Symbols 2 icon identifier as the
+     base filename (e.g. `account_circle` -> `account_circle.icon`). **Do not**
+     append an `_aurora` suffix for Aurora icons.
    - For filled variants (`--fill`), Chromium convention appends `_filled` to
      the filename: `account_circle_filled.icon` -> `kAccountCircleFilledIcon`.
-   - **If the icon name is not in `icon_list.json`:** First search
-     `//tools/resources/icon_checker/icon_list.json` for a matching GM3 symbol
-     name (call sites sometimes use outdated Material 2 names). Only if the user
-     **explicitly states** the icon is custom and provides an SVG should you
-     follow the [Custom (Non-GM3) Icons](#last-resort-custom-non-gm3-icons)
+   - **Verifying icon names:** Check
+     `//tools/resources/icon_checker/icon_list.json` for standard GM3 symbol
+     names (call sites sometimes use outdated Material 2 names). Note that some
+     Aurora (`google_symbols_2`) and internal Google Symbols names are not yet
+     in `icon_list.json`, so `fetch_icon.py` is authoritative for whether the
+     icon exists in the Fonts Render API (if absent from `icon_list.json`,
+     `icon_checker.py` may emit a presubmit warning).
+   - Only if the user **explicitly states** the icon is custom and provides an
+     SVG should you follow the
+     [Custom (Non-Google-Symbols) Icons](#last-resort-custom-non-google-symbols-icons)
      section below and append `_custom` to the filename
      (`<icon_name>_custom.icon` -> `k<IconName>CustomIcon`). Otherwise, ask the
-     user to confirm the GM3 icon name or provide the custom SVG.
+     user to confirm the icon name or provide the custom SVG.
 
 3. **Check for a Pre-existing Icon with the Same Name and Size (Reuse First):**
 
@@ -75,14 +89,18 @@ for pre-existing icons:
      `<icon_name>_custom.icon`), especially in `//components/vector_icons/`,
      `//ui/views/vector_icons/`, `//chrome/app/vector_icons/`, and
      `//ash/resources/vector_icons/`.
-   - **Same name + required size already exists:** Reuse the existing icon
-     constant (e.g. `vector_icons::kFooBarIcon` from
+   - **Same icon set + name + required size already exists:** Reuse the existing
+     icon constant (e.g. `vector_icons::kFooBarIcon` from
      `//components/vector_icons/`) rather than adding a duplicate `.icon` file.
-   - **Same name exists in target directory, but missing required size:**
-     Generate only the missing size block with `fetch_icon.py` and splice it
-     into the existing `.icon` file in descending `CANVAS_DIMENSIONS` order so
-     you **preserve the original copyright year, any `FLIPS_IN_RTL` directives,
-     and all existing `CANVAS_DIMENSIONS` blocks**.
+   - **Same icon set + name exists in target directory, but missing required
+     size:** Generate only the missing size block with `fetch_icon.py` and
+     splice it into the existing `.icon` file in descending `CANVAS_DIMENSIONS`
+     order so you **preserve the original copyright year, any `FLIPS_IN_RTL`
+     directives, and all existing `CANVAS_DIMENSIONS` blocks**.
+   - **Aurora icon with the same name as an existing GM3 `.icon`:** Do **not**
+     silently overwrite an existing GM3 `.icon` file or mix Aurora and GM3
+     `CANVAS_DIMENSIONS` blocks in the same file. **Ask the user** before
+     overwriting or migrating an existing GM3 `.icon` to Aurora.
 
 4. **Choose the Target `vector_icons` Directory (Default to
    `//components/vector_icons/`):**
@@ -106,50 +124,65 @@ ______________________________________________________________________
 
 ## Step 2: Fetch and Convert to `.icon`
 
-Run [fetch_icon.py](scripts/fetch_icon.py) with `--icon` to download the Google
-Symbols SVG (enforcing **100 ROND** and **400 weight**) and print the converted
-`CANVAS_DIMENSIONS` block(s) to stdout:
+Run [fetch_icon.py](scripts/fetch_icon.py) with `--icon` to download the SVG via
+the Fonts Render API (`https://fonts.gstatic.com/render/v1/...`) and print the
+converted `CANVAS_DIMENSIONS` block(s) to stdout:
 
-- **`24px`**: Fetches `<icon>/rond100/24px.svg` (or
-  `<icon>/fill1rond100/24px.svg` with `--fill`).
-- **`20px`**: Fetches `<icon>/rond100/20px.svg` (or
-  `<icon>/fill1rond100/20px.svg` with `--fill`).
-- **`16px`**: Fetches `<icon>/wght500rond100/20px.svg` (or
-  `<icon>/wght500fill1rond100/20px.svg` with `--fill`) and scales from
-  `viewBox="0 -960 960 960"` to `16x16` (`16/20 == 400/500`, preserving the 400
-  stroke weight at 16px).
+- **GM3 (`--style google_symbols`, default):** Fetches `Google+Symbols` with
+  `var=opsz,wght,FILL,GRAD,ROND@<opsz>,<wght>,<0|1>,0,100`.
+- **Aurora (`--style google_symbols_2`):** Fetches `Google+Symbols+2` with
+  `var=opsz,wght,FILL@<opsz>,<wght>,<0|1>` (no `GRAD` or `ROND` axes).
+- **`24px`**: Fetches `24px/<icon>.svg` at `opsz=24`, `wght=400`.
+- **`20px`**: Fetches `20px/<icon>.svg` at `opsz=20`, `wght=400`.
+- **`16px`**: Fetches `20px/<icon>.svg` at `opsz=20`, `wght=500` and scales from
+  `20x20` to `16x16` (`16/20 == 400/500`, preserving the 400 stroke weight at
+  16px).
 
 ```bash
-# Single size (e.g. 20px outlined icon):
+# GM3 outlined icon, single size (20px; --style google_symbols is default):
 python3 agents/skills/add-vector-icon/scripts/fetch_icon.py \
-  --icon "<gm3_icon_name>" \
+  --icon "<icon_name>" \
   --sizes 20
 
-# Multiple sizes (e.g. used at both 20px and 16px in the CL):
+# GM3 outlined icon, multiple sizes (e.g. used at both 20px and 16px in the CL):
 python3 agents/skills/add-vector-icon/scripts/fetch_icon.py \
-  --icon "<gm3_icon_name>" \
+  --icon "<icon_name>" \
   --sizes 20 16
 
-# Filled variant (e.g. 24px filled icon):
+# GM3 filled variant (24px):
 python3 agents/skills/add-vector-icon/scripts/fetch_icon.py \
-  --icon "<gm3_icon_name>" \
+  --icon "<icon_name>" \
+  --fill \
+  --sizes 24
+
+# Aurora (Google Symbols 2) outlined icon (20px and 16px):
+python3 agents/skills/add-vector-icon/scripts/fetch_icon.py \
+  --icon "<icon_name>" \
+  --style google_symbols_2 \
+  --sizes 20 16
+
+# Aurora (Google Symbols 2) filled variant (24px):
+python3 agents/skills/add-vector-icon/scripts/fetch_icon.py \
+  --icon "<icon_name>" \
+  --style google_symbols_2 \
   --fill \
   --sizes 24
 ```
 
 Write the resulting output into the target `.icon` file (e.g.
-`components/vector_icons/<gm3_icon_name>.icon`) with a single Chromium BSD
-copyright header at the top (or splice the new size block into an existing
-`.icon` file in descending size order).
+`components/vector_icons/<icon_name>.icon`) with a single Chromium BSD copyright
+header at the top (or splice the new size block into an existing `.icon` file of
+the same icon set in descending size order).
 
 ______________________________________________________________________
 
-## Last Resort: Custom (Non-GM3) Icons
+## Last Resort: Custom (Non-Google-Symbols) Icons
 
 Use this path **only** when the user explicitly states that the icon is a custom
-(non-GM3) icon and provides the custom SVG (either as a local `.svg` file path
-or as raw `<svg>` markup in the prompt, which you can write to a temporary file
-to pass to `--svg`). Never guess or synthesize custom SVG geometry yourself.
+(non-Google-Symbols) icon and provides the custom SVG (either as a local `.svg`
+file path or as raw `<svg>` markup in the prompt, which you can write to a
+temporary file to pass to `--svg`). Never guess or synthesize custom SVG
+geometry yourself. `--style` and `--fill` cannot be used with `--svg`.
 
 1. **Filename must end with `_custom.icon`:**
    - Append `_custom` to the `.icon` filename: `<icon_name>_custom.icon` ->

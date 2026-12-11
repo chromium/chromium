@@ -41,6 +41,16 @@ tests:
         value: "--fill"
   - vars:
       query: >-
+        How should I fetch an Aurora (Google Symbols 2) version of the
+        account_circle icon at 20px using fetch_icon.py, and what should the
+        resulting .icon filename be?
+    assert:
+      - type: contains
+        value: "--style google_symbols_2"
+      - type: contains
+        value: "account_circle.icon"
+  - vars:
+      query: >-
         Where should a newly created .icon file be registered so that Chromium's
         build system compiles it into a C++ vector icon constant?
     assert:
