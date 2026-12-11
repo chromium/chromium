@@ -52,14 +52,6 @@ class DeviceTestSuite : public base::TestSuite {
         usb_ids_resources, ui::kScaleFactorNone);
 #endif  // !BUILDFLAG(IS_IOS)
   }
-
-  void Shutdown() override {
-#if !BUILDFLAG(IS_IOS)
-    ui::ResourceBundle::CleanupSharedInstance();
-#endif
-
-    base::TestSuite::Shutdown();
-  }
 };
 
 }  // namespace
