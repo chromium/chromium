@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_accessibility_manager.h"
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <string_view>
 
@@ -44,6 +45,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/hdr_metadata.h"
@@ -211,6 +213,58 @@ TEST_F(HTMLCanvasAccessibilityManagerTest, NeedsA11ySupport) {
       "Accessibility.Canvas.HeuristicResult",
       HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
 }
+
+TEST_F(HTMLCanvasAccessibilityManagerTest,
+       TextRunsCountNotRecordedWhenSupportNotNeeded) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  base::HistogramTester histogram_tester;
+  SetUpCanvas(
+      "<body><canvas id='c' width=300 height=200 "
+      "aria-label='chart'></canvas></body>");
+  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+  WaitForAccessibilityManagerUpdate();
+
+  histogram_tester.ExpectUniqueSample(
+      "Accessibility.Canvas.HeuristicResult",
+      HTMLCanvasAccessibilityManager::HeuristicResult::kHasAriaAttributes, 1);
+  histogram_tester.ExpectTotalCount("Accessibility.Canvas.2DTextRunsCount", 0);
+}
+
+namespace {
+
+class HTMLCanvasAccessibilityManagerTextRunsUmaTest
+    : public HTMLCanvasAccessibilityManagerTest,
+      public testing::WithParamInterface<size_t> {};
+
+TEST_P(HTMLCanvasAccessibilityManagerTextRunsUmaTest, RecordsSample) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
+  base::HistogramTester histogram_tester;
+  SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
+  canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
+  HTMLCanvasAccessibilityManager* manager =
+      canvas_element_->GetAccessibilityManagerForTesting();
+  ASSERT_TRUE(manager);
+  for (size_t i = 0; i < GetParam(); ++i) {
+    manager->RecordRenderedText("Text", gfx::RectF(0, i * 25.0f, 50, 20),
+                                12.0f);
+  }
+  WaitForAccessibilityManagerUpdate();
+
+  histogram_tester.ExpectUniqueSample("Accessibility.Canvas.2DTextRunsCount",
+                                      GetParam(), 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    HTMLCanvasAccessibilityManagerTextRunsUmaTest,
+    testing::Values(0,
+                    1,
+                    HTMLCanvasAccessibilityManager::kMaxTextRuns,
+                    HTMLCanvasAccessibilityManager::kMaxTextRuns + 1));
+
+}  // namespace
 
 TEST_F(HTMLCanvasAccessibilityManagerTest, DynamicAriaAttributeAdded) {
   base::HistogramTester histogram_tester;
@@ -1086,6 +1140,7 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   histogram_tester.ExpectUniqueSample(
       "Accessibility.Canvas.HeuristicResult",
       HTMLCanvasAccessibilityManager::HeuristicResult::kNeedsA11ySupport, 1);
+  histogram_tester.ExpectTotalCount("Accessibility.Canvas.2DTextRunsCount", 0);
 
   // Text capture and frame-end annotation updates must be suppressed when the
   // feature flag is disabled.

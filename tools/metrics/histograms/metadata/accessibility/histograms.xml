@@ -861,9 +861,28 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Accessibility.Canvas.2DTextRunsCount" units="runs"
+    expires_after="2027-06-01">
+  <owner>rhalavati@chromium.org</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <summary>
+    Records the number of 2D text runs captured from an HTML canvas element.
+    This helps determine how often canvases can be annotated from 2D text runs
+    alone versus requiring processing the image data. Canvases that do not use a
+    2D context always log 0. Recorded only when accessibility is active for the
+    page, the AccessibilityCanvas feature is enabled, and the logged
+    Accessibility.Canvas.HeuristicResult value is NeedsA11ySupport. Logged at
+    most once per canvas alongside Accessibility.Canvas.HeuristicResult after a
+    5-second delay following the last heuristic state change (or upon canvas
+    context destruction if earlier). Text drawn later or before accessibility
+    was enabled is not counted, and the metric may not be recorded if the page
+    or browser closes before the delay elapses.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.Canvas.HeuristicResult"
     enum="CanvasAccessibilityHeuristicResult" expires_after="2027-06-01">
-  <owner>rhalavati@google.com</owner>
+  <owner>rhalavati@chromium.org</owner>
   <owner>chrome-a11y-core@google.com</owner>
   <summary>
     Records the heuristic result determining whether an HTML canvas element has

@@ -10,6 +10,7 @@
 
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/time/time.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
@@ -266,6 +267,13 @@ void HTMLCanvasAccessibilityManager::RecordUma(TimerBase*) {
   is_uma_recorded_ = true;
   base::UmaHistogramEnumeration("Accessibility.Canvas.HeuristicResult",
                                 heuristic_result_);
+  // Only record the number of 2D text runs when `kAccessibilityCanvas` is
+  // enabled; otherwise `text_runs_` is never populated.
+  if (NeedsA11ySupport() &&
+      base::FeatureList::IsEnabled(::features::kAccessibilityCanvas)) {
+    base::UmaHistogramCounts100("Accessibility.Canvas.2DTextRunsCount",
+                                base::saturated_cast<int>(text_runs_.size()));
+  }
 }
 
 void HTMLCanvasAccessibilityManager::FlushUmaIfNeeded() {

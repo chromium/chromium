@@ -132,10 +132,11 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   bool HasRequestedAnnotation() const { return has_requested_annotation_; }
   void ClearHasRequestedAnnotation() { has_requested_annotation_ = false; }
 
-  // Records the heuristic result to UMA if it hasn't been recorded yet. UMA is
-  // recorded as a best effort in a timer to let the canvas element update its
-  // accessibility related information. If it is not recorded by the time the
-  // canvas element's context is destroyed, it will be recorded then.
+  // Records the heuristic result and the number of captured 2D text runs to
+  // UMA if not recorded yet. UMA is recorded as a best effort in a timer to
+  // let the canvas element update its accessibility related information. If it
+  // is not recorded by the time the canvas element's context is destroyed, it
+  // will be recorded then.
   void FlushUmaIfNeeded();
 
   bool ShouldCaptureRenderedTextForTesting() const {
