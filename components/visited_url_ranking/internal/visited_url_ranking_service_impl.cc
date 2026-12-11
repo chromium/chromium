@@ -116,11 +116,6 @@ ComputeURLVisitAggregates(
   std::map<URLMergeKey, URLVisitAggregate> url_visit_map = {};
   for (auto& result_pair : fetcher_results) {
     FetchResult& result = result_pair.second;
-    base::UmaHistogramEnumeration(
-        "VisitedURLRanking.Request.Step.Fetch.Status",
-        result.status == FetchResult::Status::kSuccess
-            ? VisitedURLRankingRequestStepStatus::kSuccess
-            : VisitedURLRankingRequestStepStatus::kFailed);
 
     if (result.status != FetchResult::Status::kSuccess) {
       continue;
@@ -184,8 +179,6 @@ void SortScoredAggregatesAndCallback(
     }
   }
 
-  base::UmaHistogramEnumeration("VisitedURLRanking.Request.Step.Rank.Status",
-                                VisitedURLRankingRequestStepStatus::kSuccess);
   base::UmaHistogramCounts100("VisitedURLRanking.Rank.NumVisits",
                               scored_visits.size());
   std::move(callback).Run(ResultStatus::kSuccess, std::move(scored_visits));
@@ -334,9 +327,6 @@ void VisitedURLRankingServiceImpl::RankURLVisitAggregates(
     std::vector<URLVisitAggregate> visit_aggregates,
     RankURLVisitAggregatesCallback callback) {
   if (visit_aggregates.empty()) {
-    base::UmaHistogramEnumeration(
-        "VisitedURLRanking.Request.Step.Rank.Status",
-        VisitedURLRankingRequestStepStatus::kSuccessEmpty);
     std::move(callback).Run(ResultStatus::kSuccess, {});
     return;
   }
@@ -345,9 +335,6 @@ void VisitedURLRankingServiceImpl::RankURLVisitAggregates(
       !base::FeatureList::IsEnabled(
           segmentation_platform::features::
               kSegmentationPlatformURLVisitResumptionRanker)) {
-    base::UmaHistogramEnumeration(
-        "VisitedURLRanking.Request.Step.Rank.Status",
-        VisitedURLRankingRequestStepStatus::kFailedMissingBackend);
     std::move(callback).Run(ResultStatus::kError, {});
     return;
   }
@@ -494,11 +481,6 @@ void VisitedURLRankingServiceImpl::TransformVisitsAndCallback(
     URLVisitAggregatesTransformer::Status status,
     std::vector<URLVisitAggregate> aggregates) {
   if (transform_type != URLVisitAggregatesTransformType::kUnspecified) {
-    base::UmaHistogramEnumeration(
-        "VisitedURLRanking.Request.Step.Transform.Status",
-        status == URLVisitAggregatesTransformer::Status::kSuccess
-            ? VisitedURLRankingRequestStepStatus::kSuccess
-            : VisitedURLRankingRequestStepStatus::kFailed);
     base::UmaHistogramBoolean(
         base::StringPrintf("VisitedURLRanking.TransformType.%s.Success",
                            URLVisitAggregatesTransformTypeName(transform_type)),
@@ -536,9 +518,6 @@ void VisitedURLRankingServiceImpl::TransformVisitsAndCallback(
   transform_type_queue.pop();
   const auto it = transformers_.find(transform_type);
   if (it == transformers_.end()) {
-    base::UmaHistogramEnumeration(
-        "VisitedURLRanking.Request.Step.Transform.Status",
-        VisitedURLRankingRequestStepStatus::kFailedNotFound);
     base::UmaHistogramBoolean(
         base::StringPrintf("VisitedURLRanking.TransformType.%s.Success",
                            URLVisitAggregatesTransformTypeName(transform_type)),

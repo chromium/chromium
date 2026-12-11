@@ -37,21 +37,6 @@ class SegmentationPlatformService;
 
 namespace visited_url_ranking {
 
-// The status of an execution step performed by the service when handling a
-// request. These values are persisted to logs. Entries should not be
-// renumbered and numeric values should never be reused.
-// LINT.IfChange(URLVisitAggregatesTransformType)
-enum class VisitedURLRankingRequestStepStatus {
-  kUnknown = 0,
-  kSuccess = 1,
-  kSuccessEmpty = 2,
-  kFailed = 3,
-  kFailedNotFound = 4,
-  kFailedMissingBackend = 5,
-  kMaxValue = kFailedMissingBackend
-};
-// LINT.ThenChange(/tools/metrics/histograms/visited_url_ranking/enums.xml:VisitedURLRankingRequestStepStatus)
-
 enum class Status;
 
 // The internal implementation of the VisitedURLRankingService.

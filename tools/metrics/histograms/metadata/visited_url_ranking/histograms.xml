@@ -248,26 +248,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="VisitedURLRanking.Request.Step.{Step}.Status"
-    enum="VisitedURLRankingRequestStepStatus" expires_after="2025-08-22">
-  <owner>romanarora@chromium.org</owner>
-  <owner>chrome-desktop-ntp@google.com</owner>
-  <summary>
-    Records the status of a particular execution step of the Visited URL ranking
-    service's APIs. Logged every time a client invokes one of the service's
-    APIs. `Fetch` is recorded once per fetcher source participating in incoming
-    Fetch API calls. `Rank` is recorded once per incoming Rank API call.
-    `Transform` is recorded once per transformer participating in an incoming
-    Fetch API call. Only logged when the visited url ranking service feature is
-    enabled.
-  </summary>
-  <token key="Step">
-    <variant name="Fetch" summary="Fetch"/>
-    <variant name="Rank" summary="Rank"/>
-    <variant name="Transform" summary="Transform"/>
-  </token>
-</histogram>
-
 <histogram name="VisitedURLRanking.ScoredURLAction" enum="ScoredURLUserAction"
     expires_after="2025-05-25">
   <owner>romanarora@chromium.org</owner>

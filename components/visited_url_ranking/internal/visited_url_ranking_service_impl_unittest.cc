@@ -255,7 +255,6 @@ class VisitedURLRankingServiceImplTest : public testing::Test {
 };
 
 TEST_F(VisitedURLRankingServiceImplTest, FetchURLVisitAggregates) {
-  base::HistogramTester histogram_tester;
   InitService(PrepareMockDataFetchers(), /*transformers=*/{});
   FetchOptions fetch_options = FetchOptions(
       {
@@ -271,14 +270,9 @@ TEST_F(VisitedURLRankingServiceImplTest, FetchURLVisitAggregates) {
   EXPECT_EQ(std::get<0>(result), ResultStatus::kSuccess);
   EXPECT_EQ(std::get<1>(result).aggregates_count_before_transforms, 1u);
   EXPECT_EQ(std::get<2>(result).size(), 1u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Request.Step.Fetch.Status",
-      static_cast<int>(VisitedURLRankingRequestStepStatus::kSuccess), 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, FetchWhenHistoryIsNotAvailable) {
-  base::HistogramTester histogram_tester;
   InitService(PrepareMockDataFetchers(), /*transformers=*/{});
 
   ResultOption result_option{.age_limit = base::Days(1)};
@@ -299,9 +293,6 @@ TEST_F(VisitedURLRankingServiceImplTest, FetchWhenHistoryIsNotAvailable) {
   EXPECT_EQ(std::get<0>(result), ResultStatus::kSuccess);
   EXPECT_EQ(std::get<1>(result).aggregates_count_before_transforms, 1u);
   EXPECT_EQ(std::get<2>(result).size(), 1u);
-
-  histogram_tester.ExpectTotalCount(
-      "VisitedURLRanking.Request.Step.Fetch.Status", 2);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest,
@@ -358,9 +349,6 @@ TEST_F(VisitedURLRankingServiceImplTest,
   EXPECT_EQ(std::get<1>(result).aggregates_count_before_transforms, 2u);
   EXPECT_EQ(std::get<2>(result).size(), 1u);
 
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Request.Step.Transform.Status",
-      static_cast<int>(VisitedURLRankingRequestStepStatus::kSuccess), 1);
   histogram_tester.ExpectTotalCount(
       "VisitedURLRanking.TransformType.BookmarkData.Success", 1);
   histogram_tester.ExpectUniqueSample(
@@ -371,7 +359,6 @@ TEST_F(VisitedURLRankingServiceImplTest,
 
 TEST_F(VisitedURLRankingServiceImplTest,
        FetchURLVisitAggregatesWithMissingTransforms) {
-  base::HistogramTester histogram_tester;
   std::map<URLVisitAggregatesTransformType,
            std::unique_ptr<URLVisitAggregatesTransformer>>
       transformers = {};
@@ -391,15 +378,10 @@ TEST_F(VisitedURLRankingServiceImplTest,
       RunFetchURLVisitAggregates(fetch_options);
   EXPECT_EQ(std::get<0>(result), ResultStatus::kError);
   EXPECT_EQ(std::get<2>(result).size(), 0u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Request.Step.Transform.Status",
-      static_cast<int>(VisitedURLRankingRequestStepStatus::kFailedNotFound), 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest,
        FetchURLVisitAggregatesWithFailedTransforms) {
-  base::HistogramTester histogram_tester;
   auto mock_segmentation_metrics_transformer =
       std::make_unique<MockURLVisitAggregatesTransformer>();
   EXPECT_CALL(*mock_segmentation_metrics_transformer, Transform(_, _, _))
@@ -434,10 +416,6 @@ TEST_F(VisitedURLRankingServiceImplTest,
       RunFetchURLVisitAggregates(fetch_options);
   EXPECT_EQ(std::get<0>(result), ResultStatus::kError);
   EXPECT_EQ(std::get<2>(result).size(), 0u);
-
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Request.Step.Transform.Status",
-      static_cast<int>(VisitedURLRankingRequestStepStatus::kFailed), 1);
 }
 
 TEST_F(VisitedURLRankingServiceImplTest, RankURLVisitAggregates) {
@@ -468,9 +446,6 @@ TEST_F(VisitedURLRankingServiceImplTest, RankURLVisitAggregates) {
   EXPECT_EQ(result.second.size(), 2u);
   EXPECT_EQ(**result.second[0].GetAssociatedURLs().begin(), kSampleUrl2);
 
-  histogram_tester.ExpectUniqueSample(
-      "VisitedURLRanking.Request.Step.Rank.Status",
-      static_cast<int>(VisitedURLRankingRequestStepStatus::kSuccess), 1);
   histogram_tester.ExpectUniqueSample("VisitedURLRanking.Rank.NumVisits", 2, 1);
 }
 
