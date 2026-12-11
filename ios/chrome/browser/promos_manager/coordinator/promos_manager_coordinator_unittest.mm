@@ -43,6 +43,7 @@
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
+#import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -114,6 +115,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
     mock_pip_handler_ = nil;
     mock_promos_manager_handler_ = nil;
     mock_tracker_ = nullptr;
+    mock_whats_new_handler_ = nil;
     scene_state_ = nil;
     profile_state_ = nil;
     [[NSUserDefaults standardUserDefaults]
@@ -142,6 +144,10 @@ class PromosManagerCoordinatorTest : public PlatformTest {
     [browser->GetCommandDispatcher()
         startDispatchingToTarget:mock_scene_sign_in_handler_
                      forProtocol:@protocol(SceneSignInCommands)];
+    mock_whats_new_handler_ = OCMProtocolMock(@protocol(WhatsNewCommands));
+    [browser->GetCommandDispatcher()
+        startDispatchingToTarget:mock_whats_new_handler_
+                     forProtocol:@protocol(WhatsNewCommands)];
 
     coordinator_ = [[PromosManagerCoordinator alloc]
         initWithBaseViewController:view_controller_
@@ -204,6 +210,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
   id mock_promos_manager_handler_;
   id mock_scene_handler_;
   id mock_scene_sign_in_handler_;
+  id mock_whats_new_handler_;
 };
 
 }  // namespace
@@ -739,6 +746,21 @@ TEST_F(PromosManagerCoordinatorTest, UnregisteredPromoIsNotCurrentPromo) {
                                     .was_forced = true}];
 
   EXPECT_FALSE(GetPromosManager()->CurrentPromo().has_value());
+}
+
+// Tests that displaying the What's New promo sends `showWhatsNewPromo` to the
+// `WhatsNewCommands` handler, as What's New only reports its dismissal when it
+// is shown with that command.
+TEST_F(PromosManagerCoordinatorTest,
+       DisplayWhatsNewPromoSendsShowWhatsNewPromoCommand) {
+  CreatePromosManagerCoordinator();
+
+  OCMExpect([mock_whats_new_handler_ showWhatsNewPromo]);
+  [coordinator_
+      displayPromo:PromoDisplayData{.promo = promos_manager::Promo::WhatsNew,
+                                    .was_forced = true}];
+
+  EXPECT_OCMOCK_VERIFY(mock_whats_new_handler_);
 }
 
 // TODO(crbug.com/40241101): Add unit tests for promoWasDisplayed being

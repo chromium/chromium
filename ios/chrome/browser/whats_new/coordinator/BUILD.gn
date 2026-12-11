@@ -21,7 +21,9 @@ source_set("coordinator") {
     "//ios/chrome/browser/default_browser/model:utils",
     "//ios/chrome/browser/feature_engagement/model",
     "//ios/chrome/browser/lens/ui_bundled:lens_entrypoint",
-    "//ios/chrome/browser/promos_manager/coordinator:promos",
+    "//ios/chrome/browser/promos_manager/model",
+    "//ios/chrome/browser/promos_manager/model:constants",
+    "//ios/chrome/browser/promos_manager/model:factory",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
     "//ios/chrome/browser/shared/coordinator/utils",
     "//ios/chrome/browser/shared/model/browser",
@@ -51,5 +53,27 @@ source_set("util") {
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/whats_new/public:constants",
     "//ios/chrome/browser/whats_new/ui/data_source:whats_new_item",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "whats_new_mediator_unittest.mm" ]
+  deps = [
+    ":coordinator",
+    "//ios/chrome/browser/promos_manager/model:constants",
+    "//ios/chrome/browser/promos_manager/model:test_support",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/url:constants",
+    "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/url_loading/model",
+    "//ios/chrome/browser/url_loading/model:test_support",
+    "//ios/chrome/browser/whats_new/ui/data_source:whats_new_item",
+    "//ios/web/public/test",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/ocmock",
+    "//url",
   ]
 }

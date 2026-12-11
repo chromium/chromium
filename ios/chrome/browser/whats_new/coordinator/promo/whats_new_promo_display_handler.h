@@ -7,14 +7,17 @@
 
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
 
+@protocol WhatsNewCommands;
+
 // Handler for displaying What's New. This handler is called by the Promos
 // Manager once on the 6th day or 6th launch after the FRE.
 @interface WhatsNewPromoDisplayHandler : NSObject <StandardPromoDisplayHandler>
 
-#pragma mark - PromoProtocol
+// Initializes the handler with `whatsNewHandler`, used to show What's New.
+- (instancetype)initWithWhatsNewHandler:(id<WhatsNewCommands>)whatsNewHandler
+    NS_DESIGNATED_INITIALIZER;
 
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

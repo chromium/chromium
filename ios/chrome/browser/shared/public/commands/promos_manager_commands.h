@@ -23,9 +23,6 @@ enum class CredentialProviderPromoTrigger;
 // Makes a request to Apple to present the user the App Store Rating Promo.
 - (void)showAppStoreReviewPrompt;
 
-// Display WhatsNew as a promo.
-- (void)showWhatsNewPromo;
-
 // Display default browser promo.
 - (void)showDefaultBrowserPromo;
 

@@ -697,6 +697,18 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   }
 }
 
+// Shows What's New, stopping any existing What's New coordinator first.
+// `displayedAsPromo` is whether it is displayed as a promo by the Promos
+// Manager.
+- (void)showWhatsNewDisplayedAsPromo:(BOOL)displayedAsPromo {
+  [_whatsNewCoordinator stop];
+  _whatsNewCoordinator = [[WhatsNewCoordinator alloc]
+      initWithBaseViewController:_baseViewController
+                         browser:_browser];
+  _whatsNewCoordinator.displayedAsPromo = displayedAsPromo;
+  [_whatsNewCoordinator start];
+}
+
 // Handles cleanup and metric logging when the Contextual Panel Entrypoint IPH
 // is dismissed.
 // TODO(crbug.com/555640717): Investigate if this can be moved to an
@@ -2323,14 +2335,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   _promosManagerCoordinator = nil;
 }
 
-- (void)showWhatsNewPromo {
-  id<WhatsNewCommands> whatsNewHandler =
-      HandlerForProtocol(_browser->GetCommandDispatcher(), WhatsNewCommands);
-  // TODO(crbug.com/557066085): Do not pass the promosUIHandler and directly
-  // call the command.
-  [whatsNewHandler showWhatsNewWithPromosUIHandler:_promosManagerCoordinator];
-}
-
 - (void)showDefaultBrowserPromo {
   if (_defaultBrowserGenericPromoCoordinator) {
     // The default browser promo manager is already being displayed. Early
@@ -3042,17 +3046,11 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 #pragma mark - WhatsNewCommands
 
 - (void)showWhatsNew {
-  [_whatsNewCoordinator stop];
-  _whatsNewCoordinator = [[WhatsNewCoordinator alloc]
-      initWithBaseViewController:_baseViewController
-                         browser:_browser];
-  [_whatsNewCoordinator start];
+  [self showWhatsNewDisplayedAsPromo:NO];
 }
 
-- (void)showWhatsNewWithPromosUIHandler:
-    (id<PromosManagerUIHandler>)promosUIHandler {
-  [self showWhatsNew];
-  [_whatsNewCoordinator setShouldShowPromoOnDismissWithHandler:promosUIHandler];
+- (void)showWhatsNewPromo {
+  [self showWhatsNewDisplayedAsPromo:YES];
 }
 
 - (void)dismissWhatsNew {

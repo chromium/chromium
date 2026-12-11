@@ -287,8 +287,7 @@ constexpr char kPreviewGaiaId[] = "preview_gaia";
   // No-op in catalog preview.
 }
 
-- (void)showWhatsNewWithPromosUIHandler:
-    (id<PromosManagerUIHandler>)promosUIHandler {
+- (void)showWhatsNewPromo {
   // No-op in catalog preview.
 }
 

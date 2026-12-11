@@ -9,12 +9,12 @@
 #import "ios/chrome/browser/whats_new/ui/whats_new_table_view_action_handler.h"
 
 @protocol LensCommands;
+class PromosManager;
 @protocol SceneCommands;
 @protocol SettingsCommands;
+class UrlLoadingBrowserAgent;
 @protocol WhatsNewCommands;
 @protocol WhatsNewMediatorConsumer;
-
-class UrlLoadingBrowserAgent;
 
 // Mediator between the Model and the UI.
 // What's New mediator between `WhatsNewModel` and the view layers
@@ -28,6 +28,10 @@ class UrlLoadingBrowserAgent;
 // Url loading agent.
 @property(nonatomic, assign) UrlLoadingBrowserAgent* urlLoadingAgent;
 
+// The Promos Manager to report the dismissal of What's New to. Only set when
+// What's New is displayed as a promo by the Promos Manager.
+@property(nonatomic, assign) PromosManager* promosManager;
+
 // Scene commands handler.
 @property(nonatomic, weak) id<SceneCommands> sceneHandler;
 
@@ -39,6 +43,10 @@ class UrlLoadingBrowserAgent;
 
 // Settings command handler.
 @property(nonatomic, weak) id<SettingsCommands> settingsHandler;
+
+// Disconnects the mediator. Reports the dismissal of What's New to
+// `promosManager`, if set.
+- (void)disconnect;
 
 @end
 

@@ -12,7 +12,7 @@
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
@@ -55,45 +55,36 @@
 
 @end
 
-@implementation WhatsNewCoordinator {
-  // Whether to show a promo bubble after dismissing What's New.
-  BOOL _shouldShowBubblePromoOnDismiss;
-
-  // The promos manager ui handler to alert for promo UI changes. Should only be
-  // set if this coordinator was a promo presented by the PromosManager.
-  __weak id<PromosManagerUIHandler> _promosUIHandler;
-}
-
-- (void)setShouldShowPromoOnDismissWithHandler:
-    (id<PromosManagerUIHandler>)promosUIHandler {
-  _shouldShowBubblePromoOnDismiss = YES;
-  _promosUIHandler = promosUIHandler;
-}
+@implementation WhatsNewCoordinator
 
 #pragma mark - ChromeCoordinator
 
 - (void)start {
+  ProfileIOS* profile = self.profile;
   feature_engagement::Tracker* tracker =
-      feature_engagement::TrackerFactory::GetForProfile(self.profile);
+      feature_engagement::TrackerFactory::GetForProfile(profile);
   DCHECK(tracker);
   tracker->NotifyEvent(feature_engagement::events::kViewedWhatsNew);
 
   self.clicksOnWhatsNewItemsCount = 0;
   base::RecordAction(base::UserMetricsAction("WhatsNew.Started"));
-  self.mediator = [[WhatsNewMediator alloc] init];
-  self.mediator.urlLoadingAgent =
-      UrlLoadingBrowserAgent::FromBrowser(self.browser);
+  WhatsNewMediator* mediator = [[WhatsNewMediator alloc] init];
+  self.mediator = mediator;
+  mediator.urlLoadingAgent = UrlLoadingBrowserAgent::FromBrowser(self.browser);
+  if (self.displayedAsPromo) {
+    mediator.promosManager = PromosManagerFactory::GetForProfile(profile);
+  }
   self.tableViewController = [[WhatsNewTableViewController alloc] init];
   self.tableViewController.navigationItem.rightBarButtonItem =
       [self dismissButton];
 
   self.tableViewController.delegate = self;
-  self.tableViewController.actionHandler = self.mediator;
-  self.mediator.consumer = self.tableViewController;
-  self.mediator.sceneHandler = self.sceneHandler;
-  self.mediator.whatsNewHandler = self.whatsNewHandler;
-  self.mediator.lensHandler = self.lensHandler;
-  self.mediator.settingsHandler = self.settingsHandler;
+  self.tableViewController.actionHandler = mediator;
+  mediator.consumer = self.tableViewController;
+  mediator.sceneHandler = self.sceneHandler;
+  mediator.whatsNewHandler = self.whatsNewHandler;
+  mediator.lensHandler = self.lensHandler;
+  mediator.settingsHandler = self.settingsHandler;
 
   [self.tableViewController reloadData];
 
@@ -117,6 +108,11 @@
   [self.whatsNewDetailCoordinator stop];
   self.whatsNewDetailCoordinator = nil;
 
+  // When What's New is displayed as a promo, the mediator reports its
+  // dismissal to the Promos Manager when it is disconnected. This must happen
+  // before the in-product help below is presented, as the Feature Engagement
+  // Tracker does not allow it while the promo is displayed.
+  [self.mediator disconnect];
   self.mediator = nil;
   [self.navigationController.presentingViewController
       dismissViewControllerAnimated:YES
@@ -130,9 +126,7 @@
   base::UmaHistogramCounts10000("IOS.WhatsNew.ItemsClickedCount",
                                 self.clicksOnWhatsNewItemsCount);
 
-  [_promosUIHandler promoWasDismissed];
-
-  if (_shouldShowBubblePromoOnDismiss) {
+  if (self.displayedAsPromo) {
     [HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands)
         presentInProductHelpWithType:InProductHelpType::kWhatsNew];
   }

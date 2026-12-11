@@ -72,6 +72,7 @@
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
+#import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -580,6 +581,8 @@
 
 // LINT.IfChange(PromosManagerRegisteredPromos)
 - (void)registerStandardPromoDisplayHandlerPromos {
+  CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
+
   // App Store rating promo handler.
   if (IsAppStoreRatingEnabled()) {
     _displayHandlerPromos[promos_manager::Promo::AppStoreRating] =
@@ -587,8 +590,11 @@
   }
 
   // What's New promo handler.
+  id<WhatsNewCommands> whatsNewHandler =
+      HandlerForProtocol(dispatcher, WhatsNewCommands);
   _displayHandlerPromos[promos_manager::Promo::WhatsNew] =
-      [[WhatsNewPromoDisplayHandler alloc] init];
+      [[WhatsNewPromoDisplayHandler alloc]
+          initWithWhatsNewHandler:whatsNewHandler];
 
   // Credentials provider promo handler.
   _displayHandlerPromos[promos_manager::Promo::CredentialProviderExtension] =
@@ -628,8 +634,8 @@
 
   // Level Up promo handler.
   if (IsLevelUpEnabled()) {
-    id<LevelUpCommands> levelUpHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), LevelUpCommands);
+    id<LevelUpCommands> levelUpHandler =
+        HandlerForProtocol(dispatcher, LevelUpCommands);
     _displayHandlerPromos[promos_manager::Promo::LevelUp] =
         [[LevelUpPromoDisplayHandler alloc]
             initWithLevelUpCommandsHandler:levelUpHandler];
@@ -652,8 +658,8 @@
   if (!backgroundCustomizationService
            ->IsCustomizationDisabledOrColorManagedByPolicy() &&
       IsNTPEphemeralThemeEnabled()) {
-    id<NewTabPageCommands> ntpHandler = HandlerForProtocol(
-        self.browser->GetCommandDispatcher(), NewTabPageCommands);
+    id<NewTabPageCommands> ntpHandler =
+        HandlerForProtocol(dispatcher, NewTabPageCommands);
     _displayHandlerPromos[promos_manager::Promo::EphemeralTheme] =
         [[HomeCustomizationEphemeralThemePromoDisplayHandler alloc]
             initWithNewTabPageCommandsHandler:ntpHandler

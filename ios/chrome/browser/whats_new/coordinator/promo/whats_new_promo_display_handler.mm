@@ -9,15 +9,30 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
+#import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
 
-@implementation WhatsNewPromoDisplayHandler
+@implementation WhatsNewPromoDisplayHandler {
+  // Handler used to show What's New.
+  __weak id<WhatsNewCommands> _whatsNewHandler;
+}
+
+- (instancetype)initWithWhatsNewHandler:(id<WhatsNewCommands>)whatsNewHandler {
+  self = [super init];
+  if (self) {
+    CHECK(whatsNewHandler);
+    _whatsNewHandler = whatsNewHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  DCHECK(self.handler);
+  // The command dispatcher outlives `PromosManagerCoordinator`, which clears
+  // its display handlers in `-stop`.
+  CHECK(_whatsNewHandler);
   base::RecordAction(base::UserMetricsAction("WhatsNew.Promo.Displayed"));
-  [self.handler showWhatsNewPromo];
+  [_whatsNewHandler showWhatsNewPromo];
 }
 
 #pragma mark - PromoProtocol

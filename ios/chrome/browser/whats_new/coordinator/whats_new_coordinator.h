@@ -7,14 +7,11 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
-@protocol PromosManagerUIHandler;
-
 @interface WhatsNewCoordinator : ChromeCoordinator
 
-// Should only be called if this coordinator was a promo presented by the
-// PromosManager. The promos manager ui handler to alert for promo UI changes.
-- (void)setShouldShowPromoOnDismissWithHandler:
-    (id<PromosManagerUIHandler>)promosUIHandler;
+// Whether What's New is displayed as a promo by the Promos Manager. Must be set
+// before `start`.
+@property(nonatomic, assign, getter=isDisplayedAsPromo) BOOL displayedAsPromo;
 
 @end
 

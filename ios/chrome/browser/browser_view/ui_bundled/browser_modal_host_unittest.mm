@@ -105,6 +105,7 @@
 #import "ios/chrome/browser/shared/public/commands/sync_presenter_commands.h"
 #import "ios/chrome/browser/shared/public/commands/tab_picker_commands.h"
 #import "ios/chrome/browser/shared/public/commands/web_content_commands.h"
+#import "ios/chrome/browser/shared/public/commands/whats_new_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
@@ -114,6 +115,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/tab_picker/coordinator/tab_picker_coordinator.h"
 #import "ios/chrome/browser/tab_picker/public/tab_picker_snackbar_presenter.h"
+#import "ios/chrome/browser/whats_new/coordinator/whats_new_coordinator.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -250,6 +252,36 @@ class BrowserModalHostTest : public PlatformTest {
     [modal_host_ setBaseViewControllerForModals:transitioning_view_controller];
     [transitioning_view_controller beginFakeTransition];
     return transitioning_view_controller;
+  }
+
+  // Verifies that showing What's New starts a `WhatsNewCoordinator` with
+  // `displayedAsPromo` set to `displayed_as_promo`, and that
+  // `-dismissWhatsNew` stops it.
+  void VerifyWhatsNewCoordinatorLifecycle(bool displayed_as_promo) {
+    id class_mock = OCMStrictClassMock([WhatsNewCoordinator class]);
+    [class_mock setExpectationOrderMatters:YES];
+    WhatsNewCoordinator* mock_coordinator = class_mock;
+    OCMExpect([class_mock alloc]).andReturn(class_mock);
+    OCMExpect([mock_coordinator initWithBaseViewController:base_view_controller_
+                                                   browser:browser_.get()])
+        .andReturn(mock_coordinator);
+    OCMExpect(
+        [mock_coordinator setDisplayedAsPromo:displayed_as_promo ? YES : NO]);
+    OCMExpect([mock_coordinator start]);
+
+    id<WhatsNewCommands> handler =
+        HandlerForProtocol(browser_->GetCommandDispatcher(), WhatsNewCommands);
+    if (displayed_as_promo) {
+      [handler showWhatsNewPromo];
+    } else {
+      [handler showWhatsNew];
+    }
+    EXPECT_OCMOCK_VERIFY(class_mock);
+
+    OCMExpect([mock_coordinator stop]);
+    [handler dismissWhatsNew];
+    EXPECT_OCMOCK_VERIFY(class_mock);
+    [class_mock stopMocking];
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -1550,6 +1582,20 @@ TEST_F(BrowserModalHostTest, StartsAndDismissesDeferredFirstRunCoordinator) {
   [promos_handler hideDeferredFirstRunPromo];
   EXPECT_OCMOCK_VERIFY(class_mock);
   [class_mock stopMocking];
+}
+
+// Tests that `-showWhatsNewPromo` starts `WhatsNewCoordinator` displayed as a
+// promo, and that `-dismissWhatsNew` stops it.
+TEST_F(BrowserModalHostTest,
+       StartsAndStopsWhatsNewCoordinatorDisplayedAsPromo) {
+  VerifyWhatsNewCoordinatorLifecycle(/*displayed_as_promo=*/true);
+}
+
+// Tests that `-showWhatsNew` starts `WhatsNewCoordinator` without displaying
+// it as a promo, and that `-dismissWhatsNew` stops it.
+TEST_F(BrowserModalHostTest,
+       StartsAndStopsWhatsNewCoordinatorNotDisplayedAsPromo) {
+  VerifyWhatsNewCoordinatorLifecycle(/*displayed_as_promo=*/false);
 }
 
 // Tests that `CredentialBottomSheetCommands` stops the active

@@ -33,9 +33,6 @@
 - (void)showSignin:(ShowSigninCommand*)command {
 }
 
-- (void)showWhatsNewPromo {
-}
-
 - (void)showChoicePromo {
 }
 
