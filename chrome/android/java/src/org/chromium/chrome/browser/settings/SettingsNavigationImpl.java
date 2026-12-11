@@ -111,8 +111,11 @@ public class SettingsNavigationImpl implements SettingsNavigation {
     }
 
     /**
-     * Returns the arguments the page named by {@code settingsFragment} needs, or null if it needs
-     * none.
+     * Returns the arguments the page named by {@code settingsFragment} is opened with: the ones it
+     * needs, or an empty Bundle if it needs none.
+     *
+     * <p>Never null. A page opened by its id is created with arguments, as one opened from a
+     * preference or a Url is, so that the page can read them without a null check.
      *
      * <p>Every {@link SettingsNavigation} that opens a page by its {@link SettingsFragment} id must
      * pass these along, since some pages cannot be created without them.
@@ -120,8 +123,7 @@ public class SettingsNavigationImpl implements SettingsNavigation {
      * @param context The context the page is being opened from.
      * @param settingsFragment The page being opened.
      */
-    static @Nullable Bundle getFragmentArgsFromEnum(
-            Context context, @SettingsFragment int settingsFragment) {
+    static Bundle getFragmentArgsFromEnum(Context context, @SettingsFragment int settingsFragment) {
         switch (settingsFragment) {
             case SettingsFragment.CLEAR_BROWSING_DATA:
                 return ClearBrowsingDataFragment.createFragmentArgs(context.getClass().getName());
@@ -190,7 +192,7 @@ public class SettingsNavigationImpl implements SettingsNavigation {
             case SettingsFragment.TRACING_CATEGORIES:
                 break;
         }
-        return null;
+        return new Bundle();
     }
 
     @Override

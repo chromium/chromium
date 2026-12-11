@@ -17,6 +17,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
 import android.content.Intent;
@@ -65,6 +66,7 @@ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
+import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.settings.PaddedItemDecorationWithDivider;
@@ -668,6 +670,46 @@ public class SettingsHostFragmentTest {
         multiColumnSettings.getChildFragmentManager().executePendingTransactions();
 
         assertEquals(0, multiColumnSettings.getChildFragmentManager().getBackStackEntryCount());
+    }
+
+    /**
+     * A page opened from outside settings by an id that implies no arguments is shown from the
+     * Intent that names it. It is created with an empty Bundle rather than none, as it is when
+     * opened from a preference or a Url, so that the page can read its arguments without a null
+     * check.
+     */
+    @Test
+    @Config(qualifiers = "w320dp")
+    public void testStartSettingsById_WithoutArgs_PageShownFromIntentHasArguments() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        SettingsIntentUtil.setLastIntentForTesting(null);
+
+        new SettingsNavigationImpl()
+                .startSettings(mActivity, SettingsNavigation.SettingsFragment.ADAPTIVE_TOOLBAR);
+        Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(
+                AdaptiveToolbarSettingsFragment.class.getName(),
+                intent.getStringExtra(SettingsIntentUtil.EXTRA_SHOW_FRAGMENT));
+
+        mSettingsHostFragment = new TestSingleColumnMultiColumnSettingsHostFragment();
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(
+                        android.R.id.content,
+                        mSettingsHostFragment,
+                        SettingsHostFragment.SETTINGS_NATIVE_PAGE_TAG)
+                .commitNow();
+        MultiColumnSettings multiColumnSettings =
+                (MultiColumnSettings) mSettingsHostFragment.getActiveFragment();
+        assertNotNull(multiColumnSettings);
+        multiColumnSettings.setPendingFragmentIntent(intent);
+
+        Fragment page = multiColumnSettings.onCreateInitialDetailFragment();
+        assertTrue(page instanceof AdaptiveToolbarSettingsFragment);
+        assertNotNull(page.getArguments());
+        assertTrue(page.getArguments().isEmpty());
     }
 
     /** Subclass SettingsHostFragment to mock initial fragment instantiation. */

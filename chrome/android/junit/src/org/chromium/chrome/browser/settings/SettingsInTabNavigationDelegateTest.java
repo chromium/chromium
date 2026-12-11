@@ -48,6 +48,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.night_mode.settings.ThemeSettingsFragment;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettings;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.toolbar.adaptive.settings.AdaptiveToolbarSettingsFragment;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.site_settings.SingleWebsiteSettings;
 import org.chromium.components.embedder_support.util.UrlConstants;
@@ -474,6 +475,26 @@ public class SettingsInTabNavigationDelegateTest {
         verify(mMockTab, never()).loadUrl(any());
         assertTrue(hostFragment.mShownFragment instanceof ClearBrowsingDataFragment);
         assertNotNull(hostFragment.mShownFragment.getArguments());
+    }
+
+    /**
+     * A page opened by an id that implies no arguments is created with an empty Bundle rather than
+     * none when it is shown on the fragment back stack, as it is when a Url resolves to it, so that
+     * the page can read its arguments without a null check.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
+    @Config(qualifiers = "w720dp-h1024dp")
+    public void testStartSettings_EnumWithoutArgs_WithSearchOpen_PageHasArguments() {
+        RecordingHostFragment hostFragment = attachHostFragment();
+        hostFragment.setSearchOpenSupplier(() -> true);
+
+        mDelegate.startSettings(hostFragment.requireActivity(), SettingsFragment.ADAPTIVE_TOOLBAR);
+
+        verify(mMockTab, never()).loadUrl(any());
+        assertTrue(hostFragment.mShownFragment instanceof AdaptiveToolbarSettingsFragment);
+        assertNotNull(hostFragment.mShownFragment.getArguments());
+        assertTrue(hostFragment.mShownFragment.getArguments().isEmpty());
     }
 
     /** Attaches a host fragment to a live activity and points the tab at it. */
