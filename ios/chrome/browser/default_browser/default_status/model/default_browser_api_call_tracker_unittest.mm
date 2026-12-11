@@ -8,16 +8,16 @@
 #import <UIKit/UIKit.h>
 
 #import <memory>
-#import <utility>
 
-#import "base/functional/bind.h"
 #import "base/strings/stringprintf.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/time/time.h"
 #import "base/time/time_override.h"
 #import "base/types/expected.h"
+#import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
+#import "ios/chrome/browser/default_browser/default_status/model/fake_default_browser_system_call.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -25,20 +25,21 @@
 
 namespace {
 
+// The Local State prefs in which `DefaultBrowserAPICallTracker` stores the last
+// successful answer and the time of that call.
+constexpr char kDefaultStatusAPIResultPref[] = "DefaultStatusAPIResult";
+constexpr char kDefaultStatusAPILastSuccessfulCallPref[] =
+    "DefaultStatusAPILastSuccessfulCall";
+
 // The lookback windows, in days, of the heuristic assessment histograms.
 constexpr int kHeuristicLookbackWindowsInDays[] = {1, 3, 7, 14, 21, 28, 35, 42};
 
-// Returns a call tracker whose system API query always returns `result`.
-std::unique_ptr<DefaultBrowserAPICallTracker> CreateTrackerReturning(
-    DefaultBrowserAPISystemResult result) {
-  return DefaultBrowserAPICallTracker::CreateForTesting(base::BindRepeating(
-      [](DefaultBrowserAPISystemResult value) { return value; },
-      std::move(result)));
-}
-
-// Verifies that no heuristic assessment was recorded in `histogram_tester`.
-void ExpectNoHeuristicAssessments(
-    const base::HistogramTester& histogram_tester) {
+// Verifies that none of the histograms that are only recorded on success
+// (`DaysSinceLastSuccessfulCall` and the heuristic assessments) were recorded
+// in `histogram_tester`.
+void ExpectNoSuccessHistograms(const base::HistogramTester& histogram_tester) {
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
   for (int days : kHeuristicLookbackWindowsInDays) {
     histogram_tester.ExpectTotalCount(
         base::StringPrintf("IOS.DefaultStatusAPI.HeuristicAssessment%d", days),
@@ -52,6 +53,9 @@ class DefaultBrowserAPICallTrackerTest : public PlatformTest {
   DefaultBrowserAPICallTrackerTest() {
     now_override_ = base::Time();
     ClearDefaultBrowserPromoData();
+    DefaultBrowserAPICallTracker::RegisterLocalStatePrefs(
+        pref_service_.registry());
+    RecreateTracker();
   }
 
   ~DefaultBrowserAPICallTrackerTest() override {
@@ -67,44 +71,211 @@ class DefaultBrowserAPICallTrackerTest : public PlatformTest {
     now_override_ = parsed_time;
   }
 
- private:
+ protected:
+  DefaultBrowserAPICallTracker& tracker() { return *tracker_; }
+  FakeDefaultBrowserSystemCall& fake_system_call() { return fake_system_call_; }
+
+  // Replaces `tracker_` with a new call tracker on the same prefs, so that a
+  // test only passes if state round-trips through `pref_service_` rather than
+  // the memory of a tracker.
+  void RecreateTracker() {
+    tracker_ = DefaultBrowserAPICallTracker::CreateForTesting(
+        pref_service_, fake_system_call_.AsCallback());
+  }
+
+  // Makes a successful call answering `is_default`, so that a previous answer
+  // and its timestamp are stored. Error tests call it first, so that
+  // `ExpectNoSuccessHistograms()` would catch a `DaysSinceLastSuccessfulCall`
+  // sample recorded on failure. Call sites wrap it in
+  // `ASSERT_NO_FATAL_FAILURE()` to stop the test if the setup call fails.
+  void StoreSuccessfulAnswer(bool is_default) {
+    fake_system_call().SetNextResult(base::ok(is_default));
+    ASSERT_TRUE(tracker().MakeAPICall().has_value());
+  }
+
+  TestingPrefServiceSimple pref_service_;
+  FakeDefaultBrowserSystemCall fake_system_call_;
+  std::unique_ptr<DefaultBrowserAPICallTracker> tracker_;
   static base::Time now_override_;
 };
 
 base::Time DefaultBrowserAPICallTrackerTest::now_override_;
 
-// Tests that a `true` system answer returns `true` and records `kSuccess`.
+// Tests that a first `true` system answer returns `is_default = true` with no
+// previous answer, and records `OutcomeType` and heuristic assessments without
+// recording `DaysSinceLastSuccessfulCall`.
 TEST_F(DefaultBrowserAPICallTrackerTest,
-       MakeAPICallSuccessIsDefaultRecordsSuccessOutcome) {
-  base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::ok(true));
+       MakeAPICallFirstSuccessIsDefaultHasNoPreviousAnswer) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2026-01-15");
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(base::ok(true));
+
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_TRUE(result.has_value());
-  EXPECT_TRUE(result.value());
+  EXPECT_TRUE(result->is_default);
+  EXPECT_FALSE(result->previous_is_default.has_value());
   histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
                                       DefaultStatusAPIOutcomeType::kSuccess, 1);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.HeuristicAssessment7",
+      DefaultStatusHeuristicAssessment::kFalseNegative, 1);
 }
 
-// Tests that a `false` system answer returns `false` and records `kSuccess`.
+// Tests that a first `false` system answer returns `is_default = false` with no
+// previous answer, and records `OutcomeType` and heuristic assessments without
+// recording `DaysSinceLastSuccessfulCall`.
 TEST_F(DefaultBrowserAPICallTrackerTest,
-       MakeAPICallSuccessNotDefaultRecordsSuccessOutcome) {
-  base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::ok(false));
+       MakeAPICallFirstSuccessNotDefaultHasNoPreviousAnswer) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2026-01-15");
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(base::ok(false));
+
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_TRUE(result.has_value());
-  EXPECT_FALSE(result.value());
+  EXPECT_FALSE(result->is_default);
+  EXPECT_FALSE(result->previous_is_default.has_value());
   histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
                                       DefaultStatusAPIOutcomeType::kSuccess, 1);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.HeuristicAssessment7",
+      DefaultStatusHeuristicAssessment::kTrueNegative, 1);
+}
+
+// Tests that subsequent successful calls, each made by a new tracker, return
+// the previous stored answer and record
+// `IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall` from the timestamp stored
+// by the previous call.
+TEST_F(DefaultBrowserAPICallTrackerTest,
+       MakeAPICallReturnsPreviousAnswerAndRecordsDaysSinceLastCall) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
+
+  SetNowFromUTCString("2026-01-10");
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+
+  // 120 days after the first call.
+  RecreateTracker();
+  SetNowFromUTCString("2026-05-10");
+  base::HistogramTester second_call_histograms;
+  fake_system_call().SetNextResult(base::ok(false));
+  DefaultBrowserAPICallResult second_result = tracker().MakeAPICall();
+
+  ASSERT_TRUE(second_result.has_value());
+  EXPECT_FALSE(second_result->is_default);
+  ASSERT_TRUE(second_result->previous_is_default.has_value());
+  EXPECT_TRUE(*second_result->previous_is_default);
+  second_call_histograms.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 120, 1);
+
+  // 90 days after the second call. The interval differs from the previous one
+  // so that a stale timestamp from the first call (210 days) fails the test.
+  RecreateTracker();
+  SetNowFromUTCString("2026-08-08");
+  base::HistogramTester third_call_histograms;
+  fake_system_call().SetNextResult(base::ok(true));
+  DefaultBrowserAPICallResult third_result = tracker().MakeAPICall();
+
+  ASSERT_TRUE(third_result.has_value());
+  EXPECT_TRUE(third_result->is_default);
+  ASSERT_TRUE(third_result->previous_is_default.has_value());
+  EXPECT_FALSE(*third_result->previous_is_default);
+  third_call_histograms.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 90, 1);
+}
+
+// An integer that the call tracker does not recognize as a stored answer.
+constexpr int kUnrecognizedStoredResult = 42;
+
+// Tests that an unrecognized stored answer is treated as no previous answer,
+// without recording `DaysSinceLastSuccessfulCall`, and that the new answer
+// replaces it.
+TEST_F(DefaultBrowserAPICallTrackerTest,
+       MakeAPICallIgnoresUnrecognizedStoredAnswer) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2026-01-10");
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+  pref_service_.SetInteger(kDefaultStatusAPIResultPref,
+                           kUnrecognizedStoredResult);
+
+  RecreateTracker();
+  SetNowFromUTCString("2026-02-10");
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(base::ok(false));
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FALSE(result->is_default);
+  EXPECT_FALSE(result->previous_is_default.has_value());
+  histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
+                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
+
+  // The next call sees the `false` answer that replaced the unrecognized value,
+  // and measures elapsed days from the February call.
+  RecreateTracker();
+  SetNowFromUTCString("2026-03-10");
+  base::HistogramTester next_call_histograms;
+  fake_system_call().SetNextResult(base::ok(true));
+  DefaultBrowserAPICallResult next_result = tracker().MakeAPICall();
+
+  ASSERT_TRUE(next_result.has_value());
+  ASSERT_TRUE(next_result->previous_is_default.has_value());
+  EXPECT_FALSE(*next_result->previous_is_default);
+  next_call_histograms.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 28, 1);
+}
+
+// Tests that `DaysSinceLastSuccessfulCall` is not recorded when no last-call
+// timestamp is stored, and is recorded in the 0 bucket when that timestamp is
+// in the future (e.g. after a device clock change). `base::Histogram` also
+// clamps negative samples, so the latter pins the bucket rather than the
+// explicit clamp.
+TEST_F(DefaultBrowserAPICallTrackerTest,
+       MakeAPICallGuardsDaysSinceLastCallAgainstInvalidTimestamps) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
+  SetNowFromUTCString("2026-03-10");
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+
+  pref_service_.ClearPref(kDefaultStatusAPILastSuccessfulCallPref);
+  base::HistogramTester missing_timestamp_histograms;
+  fake_system_call().SetNextResult(base::ok(true));
+  DefaultBrowserAPICallResult missing_timestamp_result =
+      tracker().MakeAPICall();
+
+  ASSERT_TRUE(missing_timestamp_result.has_value());
+  ASSERT_TRUE(missing_timestamp_result->previous_is_default.has_value());
+  EXPECT_TRUE(*missing_timestamp_result->previous_is_default);
+  missing_timestamp_histograms.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
+
+  base::Time future_time;
+  ASSERT_TRUE(base::Time::FromUTCString("2026-04-10", &future_time));
+  pref_service_.SetTime(kDefaultStatusAPILastSuccessfulCallPref, future_time);
+  base::HistogramTester future_timestamp_histograms;
+  fake_system_call().SetNextResult(base::ok(true));
+  ASSERT_TRUE(tracker().MakeAPICall().has_value());
+
+  future_timestamp_histograms.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0, 1);
 }
 
 // Tests that every successful call records the expected
@@ -138,8 +309,8 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
     // active windows are `kTruePositive`.
     {
       base::HistogramTester histogram_tester;
-      ASSERT_TRUE(
-          CreateTrackerReturning(base::ok(true))->MakeAPICall().has_value());
+      fake_system_call().SetNextResult(base::ok(true));
+      ASSERT_TRUE(tracker().MakeAPICall().has_value());
       for (int window : kHeuristicLookbackWindowsInDays) {
         const bool expired = base::Days(window) <= time_since_open;
         histogram_tester.ExpectUniqueSample(
@@ -155,8 +326,8 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
     // `kTrueNegative`, active windows are `kFalsePositive`.
     {
       base::HistogramTester histogram_tester;
-      ASSERT_TRUE(
-          CreateTrackerReturning(base::ok(false))->MakeAPICall().has_value());
+      fake_system_call().SetNextResult(base::ok(false));
+      ASSERT_TRUE(tracker().MakeAPICall().has_value());
       for (int window : kHeuristicLookbackWindowsInDays) {
         const bool expired = base::Days(window) <= time_since_open;
         histogram_tester.ExpectUniqueSample(
@@ -171,31 +342,48 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
 }
 
 // Tests that a rate-limit error carrying a retry date records `kCooldownError`
-// and `IOS.DefaultStatusAPI.CooldownError.DaysLeft`, and forwards `retry_time`.
+// and `CooldownError.DaysLeft` without overwriting a previously stored answer.
 TEST_F(DefaultBrowserAPICallTrackerTest,
-       MakeAPICallRateLimitedWithDateRecordsCooldownAndDaysLeft) {
+       MakeAPICallRateLimitedWithDatePreservesPreviousAnswer) {
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
-  SetNowFromUTCString("2026-01-15");
-  const base::Time retry_time = base::Time::Now() + base::Days(45);
+  SetNowFromUTCString("2026-01-10");
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
 
-  base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::unexpected(DefaultBrowserAPISystemFailure{
+  SetNowFromUTCString("2026-02-10");
+  const base::Time retry_time = base::Time::Now() + base::Days(45);
+  base::HistogramTester error_histograms;
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
           .error = DefaultBrowserAPISystemError::kRateLimited,
           .retry_time = retry_time}));
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  DefaultBrowserAPICallResult error_result = tracker().MakeAPICall();
 
-  ASSERT_FALSE(result.has_value());
-  EXPECT_EQ(DefaultBrowserAPISystemError::kRateLimited, result.error().error);
-  EXPECT_EQ(retry_time, result.error().retry_time);
-  histogram_tester.ExpectUniqueSample(
+  ASSERT_FALSE(error_result.has_value());
+  EXPECT_EQ(DefaultBrowserAPISystemError::kRateLimited,
+            error_result.error().error);
+  EXPECT_EQ(retry_time, error_result.error().retry_time);
+  error_histograms.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.OutcomeType",
       DefaultStatusAPIOutcomeType::kCooldownError, 1);
-  histogram_tester.ExpectUniqueSample(
+  error_histograms.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 45, 1);
-  ExpectNoHeuristicAssessments(histogram_tester);
+  ExpectNoSuccessHistograms(error_histograms);
+
+  // A later success by a new tracker still measures elapsed days from the
+  // January call (90 days) and sees the January `true` answer.
+  RecreateTracker();
+  SetNowFromUTCString("2026-04-10");
+  base::HistogramTester recovery_histograms;
+  fake_system_call().SetNextResult(base::ok(false));
+  DefaultBrowserAPICallResult recovery_result = tracker().MakeAPICall();
+
+  ASSERT_TRUE(recovery_result.has_value());
+  ASSERT_TRUE(recovery_result->previous_is_default.has_value());
+  EXPECT_TRUE(*recovery_result->previous_is_default);
+  recovery_histograms.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 90, 1);
 }
 
 // Tests that a rate-limit error carrying a retry date in the past still records
@@ -205,15 +393,16 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
   base::subtle::ScopedTimeClockOverrides time_override(
       &DefaultBrowserAPICallTrackerTest::NowOverride, nullptr, nullptr);
   SetNowFromUTCString("2026-01-15");
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
   const base::Time retry_time = base::Time::Now() - base::Days(3);
 
   base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::unexpected(DefaultBrowserAPISystemFailure{
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
           .error = DefaultBrowserAPISystemError::kRateLimited,
           .retry_time = retry_time}));
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(retry_time, result.error().retry_time);
@@ -222,19 +411,22 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
       DefaultStatusAPIOutcomeType::kCooldownError, 1);
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0, 1);
-  ExpectNoHeuristicAssessments(histogram_tester);
+  ExpectNoSuccessHistograms(histogram_tester);
 }
 
 // Tests that a rate-limit error without a retry date records `kCooldownError`
-// without emitting `IOS.DefaultStatusAPI.CooldownError.DaysLeft`.
+// without emitting `IOS.DefaultStatusAPI.CooldownError.DaysLeft` or success
+// histograms.
 TEST_F(DefaultBrowserAPICallTrackerTest,
        MakeAPICallRateLimitedWithoutDateRecordsCooldownOnly) {
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+
   base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::unexpected(DefaultBrowserAPISystemFailure{
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
           .error = DefaultBrowserAPISystemError::kRateLimited}));
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(DefaultBrowserAPISystemError::kRateLimited, result.error().error);
@@ -244,19 +436,21 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
       DefaultStatusAPIOutcomeType::kCooldownError, 1);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
-  ExpectNoHeuristicAssessments(histogram_tester);
+  ExpectNoSuccessHistograms(histogram_tester);
 }
 
 // Tests that an error other than the rate limit records `kOtherError` without
-// emitting `IOS.DefaultStatusAPI.CooldownError.DaysLeft`.
+// emitting `CooldownError.DaysLeft` or success histograms.
 TEST_F(DefaultBrowserAPICallTrackerTest,
        MakeAPICallOtherErrorRecordsOtherOutcome) {
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+
   base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::unexpected(DefaultBrowserAPISystemFailure{
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
           .error = DefaultBrowserAPISystemError::kOther}));
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(DefaultBrowserAPISystemError::kOther, result.error().error);
@@ -265,25 +459,27 @@ TEST_F(DefaultBrowserAPICallTrackerTest,
                                       1);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
-  ExpectNoHeuristicAssessments(histogram_tester);
+  ExpectNoSuccessHistograms(histogram_tester);
 }
 
 // Tests that an unavailable system API is forwarded as `kUnavailable` without
 // recording any call-level metric, since no call was actually made.
 TEST_F(DefaultBrowserAPICallTrackerTest, MakeAPICallUnavailableRecordsNothing) {
+  ASSERT_NO_FATAL_FAILURE(StoreSuccessfulAnswer(/*is_default=*/true));
+
   base::HistogramTester histogram_tester;
-  std::unique_ptr<DefaultBrowserAPICallTracker> tracker =
-      CreateTrackerReturning(base::unexpected(DefaultBrowserAPISystemFailure{
+  fake_system_call().SetNextResult(
+      base::unexpected(DefaultBrowserAPISystemFailure{
           .error = DefaultBrowserAPISystemError::kUnavailable}));
 
-  DefaultBrowserAPISystemResult result = tracker->MakeAPICall();
+  DefaultBrowserAPICallResult result = tracker().MakeAPICall();
 
   ASSERT_FALSE(result.has_value());
   EXPECT_EQ(DefaultBrowserAPISystemError::kUnavailable, result.error().error);
   histogram_tester.ExpectTotalCount("IOS.DefaultStatusAPI.OutcomeType", 0);
   histogram_tester.ExpectTotalCount(
       "IOS.DefaultStatusAPI.CooldownError.DaysLeft", 0);
-  ExpectNoHeuristicAssessments(histogram_tester);
+  ExpectNoSuccessHistograms(histogram_tester);
 }
 
 // An arbitrary error code that is not the rate-limit code.
@@ -501,8 +697,8 @@ TEST_F(DefaultBrowserAPICallTrackerTest, AvailabilityMatchesOSVersion) {
       (version.majorVersion == 18 && version.minorVersion >= 4);
   EXPECT_EQ(expected_available,
             DefaultBrowserAPICallTracker::IsSystemAPIAvailable());
-  EXPECT_EQ(expected_available,
-            DefaultBrowserAPICallTracker::CreateIfAvailable() != nullptr);
+  EXPECT_EQ(expected_available, DefaultBrowserAPICallTracker::CreateIfAvailable(
+                                    pref_service_) != nullptr);
 }
 
 }  // namespace

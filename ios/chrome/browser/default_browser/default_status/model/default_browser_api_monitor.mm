@@ -46,26 +46,10 @@ constexpr base::TimeDelta kMinimumNewClientFirstRunAge = base::Days(28);
 // status system API call.
 constexpr std::string_view kDefaultStatusAPICohort = "DefaultStatusAPICohort";
 
-// The timestamp of the last successful monitoring call, i.e. the last default
-// status API call made by the periodic cohort check that did not yield an
-// error, regardless of the default status result.
-constexpr std::string_view kDefaultStatusAPILastSuccessfulCall =
-    "DefaultStatusAPILastSuccessfulCall";
-
 // The timestamp after which the default status API should be called again for
 // this client.
 constexpr std::string_view kDefaultStatusAPINextRetry =
     "DefaultStatusAPINextRetry";
-
-// The result of the last successful monitoring call. The value is of type
-// `DefaultStatusAPIResult` and defaults to `DefaultStatusAPIResult::kUnknown`.
-constexpr std::string_view kDefaultStatusAPIResult = "DefaultStatusAPIResult";
-
-// Records how many days have passed since the last successful monitoring call.
-void RecordDaysSinceLastSuccessfulMonitoringCall(int days) {
-  base::UmaHistogramCounts1000(
-      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", days);
-}
 
 // Records the default status returned by a successful monitoring call to the
 // overall, per-cohort and strict cohort histograms.
@@ -87,8 +71,8 @@ void RecordMonitoringResult(bool is_default,
   }
 }
 
-// Records the default status retention since the last successful monitoring
-// call.
+// Records the default status retention since the last successful default status
+// API call.
 void RecordDefaultStatusRetention(DefaultStatusRetention retention) {
   base::UmaHistogramEnumeration("IOS.DefaultStatusAPI.DefaultStatusRetention",
                                 retention);
@@ -175,24 +159,20 @@ void AssignNewCohortIfNeeded(PrefService* local_state,
   local_state->SetTime(kDefaultStatusAPINextRetry, next_retry);
 }
 
-// Returns the retention type based on `previous` and `current`.
-DefaultStatusRetention DetermineRetentionStatus(
-    DefaultStatusAPIResult previous,
-    DefaultStatusAPIResult current) {
-  DUMP_WILL_BE_CHECK(previous != DefaultStatusAPIResult::kUnknown &&
-                     current != DefaultStatusAPIResult::kUnknown);
-  if (previous == DefaultStatusAPIResult::kIsDefault) {
-    return current == DefaultStatusAPIResult::kIsDefault
-               ? DefaultStatusRetention::kRemainedDefault
-               : DefaultStatusRetention::kBecameNonDefault;
+// Returns the retention type based on `previous_is_default` and
+// `current_is_default`.
+DefaultStatusRetention DetermineRetentionStatus(bool previous_is_default,
+                                                bool current_is_default) {
+  if (previous_is_default) {
+    return current_is_default ? DefaultStatusRetention::kRemainedDefault
+                              : DefaultStatusRetention::kBecameNonDefault;
   }
-  return current == DefaultStatusAPIResult::kIsDefault
-             ? DefaultStatusRetention::kBecameDefault
-             : DefaultStatusRetention::kRemainedNonDefault;
+  return current_is_default ? DefaultStatusRetention::kBecameDefault
+                            : DefaultStatusRetention::kRemainedNonDefault;
 }
 
 // Queries `call_tracker` if the client is outside the cooldown period and logs
-// the resulting monitoring metrics and prefs.
+// the resulting monitoring metrics and schedule prefs.
 void QueryDefaultStatusIfReadyAndLogResults(
     PrefService* local_state,
     DefaultBrowserAPICallTracker& call_tracker) {
@@ -205,9 +185,9 @@ void QueryDefaultStatusIfReadyAndLogResults(
     return;
   }
 
-  DefaultBrowserAPISystemResult system_result = call_tracker.MakeAPICall();
-  if (!system_result.has_value()) {
-    const DefaultBrowserAPISystemFailure& failure = system_result.error();
+  DefaultBrowserAPICallResult call_result = call_tracker.MakeAPICall();
+  if (!call_result.has_value()) {
+    const DefaultBrowserAPISystemFailure& failure = call_result.error();
     if (failure.error == DefaultBrowserAPISystemError::kRateLimited &&
         !failure.retry_time.is_null()) {
       local_state->SetTime(kDefaultStatusAPINextRetry, failure.retry_time);
@@ -215,33 +195,20 @@ void QueryDefaultStatusIfReadyAndLogResults(
     return;
   }
 
-  const bool is_default = system_result.value();
-  DefaultStatusAPIResult current_result =
-      is_default ? DefaultStatusAPIResult::kIsDefault
-                 : DefaultStatusAPIResult::kIsNotDefault;
-
+  const DefaultBrowserAPICallOutcome& outcome = call_result.value();
   base::Time cohort_start =
       GetCohortNextStartDate(cohort_number, /*after_current_month=*/false);
   int next_cohort_number = cohort_number % kCohortCount + 1;
   base::Time next_cohort_start =
       GetCohortNextStartDate(next_cohort_number, /*after_current_month=*/false);
   bool is_within_cohort_window = now >= cohort_start && now < next_cohort_start;
-  RecordMonitoringResult(is_default, cohort_number, is_within_cohort_window);
-
-  DefaultStatusAPIResult previous_result = static_cast<DefaultStatusAPIResult>(
-      local_state->GetInteger(kDefaultStatusAPIResult));
-  if (previous_result != DefaultStatusAPIResult::kUnknown) {
-    base::Time last_successful_call =
-        local_state->GetTime(kDefaultStatusAPILastSuccessfulCall);
-    RecordDaysSinceLastSuccessfulMonitoringCall(
-        (now - last_successful_call).InDays());
-    RecordDefaultStatusRetention(
-        DetermineRetentionStatus(previous_result, current_result));
+  RecordMonitoringResult(outcome.is_default, cohort_number,
+                         is_within_cohort_window);
+  if (outcome.previous_is_default.has_value()) {
+    RecordDefaultStatusRetention(DetermineRetentionStatus(
+        *outcome.previous_is_default, outcome.is_default));
   }
 
-  local_state->SetTime(kDefaultStatusAPILastSuccessfulCall, now);
-  local_state->SetInteger(kDefaultStatusAPIResult,
-                          static_cast<int>(current_result));
   next_retry =
       GetCohortNextStartDate(cohort_number, /*after_current_month=*/true);
   local_state->SetTime(kDefaultStatusAPINextRetry, next_retry);
@@ -272,11 +239,7 @@ DefaultBrowserAPIMonitor::~DefaultBrowserAPIMonitor() = default;
 void DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(
     PrefRegistrySimple* registry) {
   registry->RegisterIntegerPref(kDefaultStatusAPICohort, 0);
-  registry->RegisterTimePref(kDefaultStatusAPILastSuccessfulCall, base::Time());
   registry->RegisterTimePref(kDefaultStatusAPINextRetry, base::Time());
-  registry->RegisterIntegerPref(
-      kDefaultStatusAPIResult,
-      static_cast<int>(DefaultStatusAPIResult::kUnknown));
 }
 
 void DefaultBrowserAPIMonitor::RunCohortCheckIfDue() {
@@ -291,12 +254,13 @@ void DefaultBrowserAPIMonitor::RunCohortCheckIfDueForTesting(
 }
 
 void TriggerDefaultStatusCheck() {
+  PrefService& local_state =
+      CHECK_DEREF(GetApplicationContext()->GetLocalState());
   std::unique_ptr<DefaultBrowserAPICallTracker> call_tracker =
-      DefaultBrowserAPICallTracker::CreateIfAvailable();
+      DefaultBrowserAPICallTracker::CreateIfAvailable(local_state);
   if (!call_tracker) {
     return;
   }
-  DefaultBrowserAPIMonitor monitor(
-      CHECK_DEREF(GetApplicationContext()->GetLocalState()), *call_tracker);
+  DefaultBrowserAPIMonitor monitor(local_state, *call_tracker);
   monitor.RunCohortCheckIfDue();
 }

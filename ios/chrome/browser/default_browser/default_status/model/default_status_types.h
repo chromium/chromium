@@ -17,16 +17,6 @@ enum class DefaultStatusAPIOutcomeType {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSDefaultStatusAPIOutcomeType)
 
-// The true / false result of querying the system default status API, with an
-// added "unknown" value to distinguish cases where no successful call has been
-// made yet.
-enum class DefaultStatusAPIResult {
-  kUnknown = 0,
-  kIsDefault = 1,
-  kIsNotDefault = 2,
-  kMaxValue = kIsNotDefault
-};
-
 // The assessment of the value returned by the IsChromeLikelyDefaultBrowserXDays
 // heuristic based on the actual result from the default status system API. This
 // enum must match the UMA histogram enum IOSDefaultStatusHeuristicAssessment.

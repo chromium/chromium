@@ -27,6 +27,19 @@ source_set("model") {
   frameworks = [ "UIKit.framework" ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_default_browser_system_call.h",
+    "fake_default_browser_system_call.mm",
+  ]
+  public_deps = [ ":model" ]
+  deps = [
+    "//base",
+    "//testing/gtest",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -35,6 +48,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":model",
+    ":test_support",
     "//base/test:test_support",
     "//components/prefs:test_support",
     "//ios/chrome/browser/default_browser/model:test_support",

@@ -6,7 +6,6 @@
 
 #import <memory>
 #import <optional>
-#import <utility>
 
 #import "base/functional/bind.h"
 #import "base/strings/stringprintf.h"
@@ -18,6 +17,7 @@
 #import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
+#import "ios/chrome/browser/default_browser/default_status/model/fake_default_browser_system_call.h"
 #import "ios/chrome/browser/default_browser/model/utils_test_support.h"
 #import "ios/chrome/browser/shared/model/utils/first_run_test_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -62,47 +62,12 @@ void ExpectSuccessHistogramsToHaveNoSamples(
       "IOS.DefaultStatusAPI.HeuristicAssessment42", 0);
 }
 
-// Configurable fake for `DefaultBrowserAPISystemCall` that fails the test on
-// any unscheduled invocation.
-class FakeDefaultBrowserSystemCall {
- public:
-  FakeDefaultBrowserSystemCall() = default;
-  FakeDefaultBrowserSystemCall(const FakeDefaultBrowserSystemCall&) = delete;
-  FakeDefaultBrowserSystemCall& operator=(const FakeDefaultBrowserSystemCall&) =
-      delete;
+// The Local State pref in which `DefaultBrowserAPICallTracker` stores the last
+// successful answer.
+constexpr char kDefaultStatusAPIResultPref[] = "DefaultStatusAPIResult";
 
-  ~FakeDefaultBrowserSystemCall() {
-    EXPECT_FALSE(next_result_.has_value())
-        << "Scheduled system status result was never queried.";
-  }
-
-  DefaultBrowserAPISystemCall AsCallback() {
-    // Unretained is safe because the fake outlives the call tracker that holds
-    // this callback.
-    return base::BindRepeating(&FakeDefaultBrowserSystemCall::Invoke,
-                               base::Unretained(this));
-  }
-
-  void SetNextResult(DefaultBrowserAPISystemResult result) {
-    ASSERT_FALSE(next_result_.has_value())
-        << "Previously scheduled system status result was never queried.";
-    next_result_ = std::move(result);
-  }
-
- private:
-  DefaultBrowserAPISystemResult Invoke() {
-    if (!next_result_.has_value()) {
-      ADD_FAILURE() << "Unexpected system status query.";
-      return base::unexpected(DefaultBrowserAPISystemFailure{
-          .error = DefaultBrowserAPISystemError::kUnavailable});
-    }
-    DefaultBrowserAPISystemResult result = std::move(*next_result_);
-    next_result_.reset();
-    return result;
-  }
-
-  std::optional<DefaultBrowserAPISystemResult> next_result_;
-};
+// An integer that the call tracker does not recognize as a stored answer.
+constexpr int kUnrecognizedStoredResult = 42;
 
 // Returns a `DefaultBrowserAPISystemCall` that always succeeds with
 // `is_default`.
@@ -112,6 +77,12 @@ DefaultBrowserAPISystemCall AlwaysSucceedingSystemCall(bool is_default) {
         return base::ok(answer);
       },
       is_default);
+}
+
+// Registers the Local State prefs required by the call tracker and monitor.
+void RegisterPrefs(TestingPrefServiceSimple& prefs) {
+  DefaultBrowserAPICallTracker::RegisterLocalStatePrefs(prefs.registry());
+  DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(prefs.registry());
 }
 
 }  // namespace
@@ -125,9 +96,9 @@ class DefaultBrowserAPIMonitorTest : public PlatformTest {
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{kRunDefaultStatusCheck},
         /*disabled_features=*/{});
-    DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(pref_service_.registry());
+    RegisterPrefs(pref_service_);
     call_tracker_ = DefaultBrowserAPICallTracker::CreateForTesting(
-        fake_system_call_.AsCallback());
+        pref_service_, fake_system_call_.AsCallback());
     monitor_.emplace(pref_service_, *call_tracker_);
     ForceFirstRunRecency(100);
   }
@@ -256,11 +227,10 @@ TEST_F(DefaultBrowserAPIMonitorTest, RandomCohortAssignmentQueriesWithinCycle) {
   for (int i = 0; i < 50; ++i) {
     SCOPED_TRACE(base::StringPrintf("Iteration %d", i));
     TestingPrefServiceSimple iteration_prefs;
-    DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(
-        iteration_prefs.registry());
+    RegisterPrefs(iteration_prefs);
     std::unique_ptr<DefaultBrowserAPICallTracker> iteration_call_tracker =
         DefaultBrowserAPICallTracker::CreateForTesting(
-            AlwaysSucceedingSystemCall(/*is_default=*/true));
+            iteration_prefs, AlwaysSucceedingSystemCall(/*is_default=*/true));
     DefaultBrowserAPIMonitor iteration_monitor(iteration_prefs,
                                                *iteration_call_tracker);
     base::HistogramTester histogram_tester;
@@ -308,11 +278,11 @@ TEST_F(DefaultBrowserAPIMonitorTest, CohortSchedulingWhenAssignedInOwnMonth) {
                                     test_case.assign_date, test_case.cohort,
                                     test_case.next_window_start));
     TestingPrefServiceSimple case_prefs;
-    DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(case_prefs.registry());
+    RegisterPrefs(case_prefs);
     FakeDefaultBrowserSystemCall case_system_call;
     std::unique_ptr<DefaultBrowserAPICallTracker> case_call_tracker =
         DefaultBrowserAPICallTracker::CreateForTesting(
-            case_system_call.AsCallback());
+            case_prefs, case_system_call.AsCallback());
     DefaultBrowserAPIMonitor case_monitor(case_prefs, *case_call_tracker);
     base::HistogramTester histogram_tester;
 
@@ -409,11 +379,11 @@ TEST_F(DefaultBrowserAPIMonitorTest,
                                     test_case.assign_date, test_case.cohort,
                                     test_case.first_window_start));
     TestingPrefServiceSimple case_prefs;
-    DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(case_prefs.registry());
+    RegisterPrefs(case_prefs);
     FakeDefaultBrowserSystemCall case_system_call;
     std::unique_ptr<DefaultBrowserAPICallTracker> case_call_tracker =
         DefaultBrowserAPICallTracker::CreateForTesting(
-            case_system_call.AsCallback());
+            case_prefs, case_system_call.AsCallback());
     DefaultBrowserAPIMonitor case_monitor(case_prefs, *case_call_tracker);
     base::HistogramTester histogram_tester;
 
@@ -727,14 +697,46 @@ TEST_F(DefaultBrowserAPIMonitorTest,
 
   // Verify Cohort 4 strict reporting on a separate preference store.
   TestingPrefServiceSimple cohort4_prefs;
-  DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(cohort4_prefs.registry());
+  RegisterPrefs(cohort4_prefs);
   std::unique_ptr<DefaultBrowserAPICallTracker> cohort4_call_tracker =
       DefaultBrowserAPICallTracker::CreateForTesting(
-          AlwaysSucceedingSystemCall(/*is_default=*/false));
+          cohort4_prefs, AlwaysSucceedingSystemCall(/*is_default=*/false));
   DefaultBrowserAPIMonitor cohort4_monitor(cohort4_prefs,
                                            *cohort4_call_tracker);
   SetNowFromUTCString("2026-08-15");
   cohort4_monitor.RunCohortCheckIfDueForTesting(/*cohort_override=*/4);
   histogram_tester.ExpectUniqueSample(
       "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort4", false, 1);
+}
+
+// Tests that a successful query with an unrecognized stored answer records the
+// default status metrics, but neither `DaysSinceLastSuccessfulCall` nor
+// `DefaultStatusRetention`, as there is no valid previous answer to compare to.
+TEST_F(DefaultBrowserAPIMonitorTest, UnrecognizedStoredAnswerSkipsRetention) {
+  base::subtle::ScopedTimeClockOverrides time_override(
+      &DefaultBrowserAPIMonitorTest::NowOverride, nullptr, nullptr);
+
+  // First successful query in February (Cohort 2's strict window). Next retry
+  // is scheduled for `2025-06-01`.
+  SetNowFromUTCString("2025-02-03");
+  fake_system_call().SetNextResult(base::ok(true));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
+  pref_service_.SetInteger(kDefaultStatusAPIResultPref,
+                           kUnrecognizedStoredResult);
+
+  SetNowFromUTCString("2025-06-03");
+  base::HistogramTester histogram_tester;
+  fake_system_call().SetNextResult(base::ok(false));
+  monitor().RunCohortCheckIfDueForTesting(/*cohort_override=*/2);
+
+  histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.OutcomeType",
+                                      DefaultStatusAPIOutcomeType::kSuccess, 1);
+  histogram_tester.ExpectUniqueSample("IOS.DefaultStatusAPI.IsDefaultBrowser",
+                                      false, 1);
+  histogram_tester.ExpectUniqueSample(
+      "IOS.DefaultStatusAPI.IsDefaultBrowser.Cohort2", false, 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.DefaultStatusAPI.DefaultStatusRetention", 0);
 }

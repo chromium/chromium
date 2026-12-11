@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 
 #import <algorithm>
+#import <optional>
 #import <utility>
 
 #import "base/apple/foundation_util.h"
@@ -17,11 +18,33 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/stringprintf.h"
 #import "base/time/time.h"
+#import "components/prefs/pref_registry_simple.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker_testing.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
 
 namespace {
+
+// Stored integer values for `kDefaultStatusAPIResult`, with `kUnknown`
+// indicating that no successful call has been recorded yet. Persisted in Local
+// State; entries must not be renumbered or reused.
+enum class DefaultStatusAPIResult {
+  kUnknown = 0,
+  kIsDefault = 1,
+  kIsNotDefault = 2,
+};
+
+// The timestamp of the last successful call to the default status API. A
+// successful call is one that does not yield an error, regardless of the
+// default status result.
+constexpr char kDefaultStatusAPILastSuccessfulCall[] =
+    "DefaultStatusAPILastSuccessfulCall";
+
+// The result of the last successful default status API call. The value is of
+// type `DefaultStatusAPIResult` and defaults to
+// `DefaultStatusAPIResult::kUnknown`.
+constexpr char kDefaultStatusAPIResult[] = "DefaultStatusAPIResult";
 
 // Converts UIKit's `(status, error)` response into a
 // `DefaultBrowserAPISystemResult`.
@@ -78,6 +101,18 @@ DefaultBrowserAPISystemResult QueryDefaultBrowserSystemAPI() {
       .error = DefaultBrowserAPISystemError::kUnavailable});
 }
 
+// Converts the integer stored in `kDefaultStatusAPIResult` into a boolean
+// answer, or `std::nullopt` if no valid answer has been stored.
+std::optional<bool> StoredIsDefaultFromPrefValue(int raw_value) {
+  if (raw_value == static_cast<int>(DefaultStatusAPIResult::kIsDefault)) {
+    return true;
+  }
+  if (raw_value == static_cast<int>(DefaultStatusAPIResult::kIsNotDefault)) {
+    return false;
+  }
+  return std::nullopt;
+}
+
 // Compares the system default status and the heuristic default status.
 DefaultStatusHeuristicAssessment AssessHeuristic(bool system_is_default,
                                                  bool heuristic_is_default) {
@@ -93,6 +128,13 @@ DefaultStatusHeuristicAssessment AssessHeuristic(bool system_is_default,
 void RecordCooldownErrorDaysLeft(int days_left) {
   base::UmaHistogramCounts1000("IOS.DefaultStatusAPI.CooldownError.DaysLeft",
                                days_left);
+}
+
+// Records how many days have passed since the last successful default status
+// API call.
+void RecordDaysSinceLastSuccessfulCall(int days) {
+  base::UmaHistogramCounts1000(
+      "IOS.DefaultStatusAPI.DaysSinceLastSuccessfulCall", days);
 }
 
 // Records the outcome type (error or success) of the default status API call.
@@ -119,28 +161,30 @@ void RecordHeuristicAssessments(bool is_default_in_system_api) {
 
 // static
 std::unique_ptr<DefaultBrowserAPICallTracker>
-DefaultBrowserAPICallTracker::CreateIfAvailable() {
+DefaultBrowserAPICallTracker::CreateIfAvailable(PrefService& local_state) {
   if (!IsSystemAPIAvailable()) {
     return nullptr;
   }
   // `base::WrapUnique` is needed because the constructor is private.
   return base::WrapUnique(new DefaultBrowserAPICallTracker(
-      base::BindRepeating(&QueryDefaultBrowserSystemAPI)));
+      local_state, base::BindRepeating(&QueryDefaultBrowserSystemAPI)));
 }
 
 // static
 std::unique_ptr<DefaultBrowserAPICallTracker>
 DefaultBrowserAPICallTracker::CreateForTesting(
+    PrefService& local_state,
     DefaultBrowserAPISystemCall system_call) {
   CHECK_IS_TEST();
   // `base::WrapUnique` is needed because the constructor is private.
   return base::WrapUnique(
-      new DefaultBrowserAPICallTracker(std::move(system_call)));
+      new DefaultBrowserAPICallTracker(local_state, std::move(system_call)));
 }
 
 DefaultBrowserAPICallTracker::DefaultBrowserAPICallTracker(
+    PrefService& local_state,
     DefaultBrowserAPISystemCall system_call)
-    : system_call_(std::move(system_call)) {
+    : local_state_(local_state), system_call_(std::move(system_call)) {
   CHECK(system_call_);
 }
 
@@ -160,8 +204,18 @@ bool DefaultBrowserAPICallTracker::IsSystemAPIAvailable() {
   return false;
 }
 
-DefaultBrowserAPISystemResult DefaultBrowserAPICallTracker::MakeAPICall() {
+// static
+void DefaultBrowserAPICallTracker::RegisterLocalStatePrefs(
+    PrefRegistrySimple* registry) {
+  registry->RegisterTimePref(kDefaultStatusAPILastSuccessfulCall, base::Time());
+  registry->RegisterIntegerPref(
+      kDefaultStatusAPIResult,
+      static_cast<int>(DefaultStatusAPIResult::kUnknown));
+}
+
+DefaultBrowserAPICallResult DefaultBrowserAPICallTracker::MakeAPICall() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const base::Time now = base::Time::Now();
   DefaultBrowserAPISystemResult result = system_call_.Run();
   if (!result.has_value()) {
     const DefaultBrowserAPISystemFailure& failure = result.error();
@@ -177,7 +231,7 @@ DefaultBrowserAPISystemResult DefaultBrowserAPICallTracker::MakeAPICall() {
           // Clamped in case the system reports a retry date in the past (e.g.
           // after a device clock change).
           RecordCooldownErrorDaysLeft(
-              std::max(0, (failure.retry_time - base::Time::Now()).InDays()));
+              std::max(0, (failure.retry_time - now).InDays()));
         }
         break;
       case DefaultBrowserAPISystemError::kOther:
@@ -185,12 +239,36 @@ DefaultBrowserAPISystemResult DefaultBrowserAPICallTracker::MakeAPICall() {
             DefaultStatusAPIOutcomeType::kOtherError);
         break;
     }
-    return result;
+    return base::unexpected(failure);
   }
 
   RecordDefaultStatusAPIOutcomeType(DefaultStatusAPIOutcomeType::kSuccess);
-  RecordHeuristicAssessments(result.value());
-  return result;
+
+  const bool is_default = result.value();
+  RecordHeuristicAssessments(is_default);
+
+  std::optional<bool> previous_is_default = StoredIsDefaultFromPrefValue(
+      local_state_->GetInteger(kDefaultStatusAPIResult));
+  const base::Time last_successful_call =
+      local_state_->GetTime(kDefaultStatusAPILastSuccessfulCall);
+  // Only recorded when both a previous answer and its timestamp are stored, as
+  // the elapsed time is otherwise unknown.
+  if (previous_is_default.has_value() && !last_successful_call.is_null()) {
+    // Clamped in case the stored timestamp is in the future (e.g. after a
+    // device clock change).
+    RecordDaysSinceLastSuccessfulCall(
+        std::max(0, (now - last_successful_call).InDays()));
+  }
+
+  DefaultStatusAPIResult current_result =
+      is_default ? DefaultStatusAPIResult::kIsDefault
+                 : DefaultStatusAPIResult::kIsNotDefault;
+  local_state_->SetTime(kDefaultStatusAPILastSuccessfulCall, now);
+  local_state_->SetInteger(kDefaultStatusAPIResult,
+                           static_cast<int>(current_result));
+
+  return base::ok(DefaultBrowserAPICallOutcome{
+      .is_default = is_default, .previous_is_default = previous_is_default});
 }
 
 DefaultBrowserAPISystemResult ConvertSystemAPIOutcomeForTesting(
