@@ -1270,12 +1270,16 @@ class OmniboxViewViewsIMETest : public OmniboxViewViewsTest {
     InProcessBrowserTest::SetUp();
   }
 
+  void TearDownOnMainThread() override {
+    input_method_ = nullptr;
+    OmniboxViewViewsTest::TearDownOnMainThread();
+  }
+
  protected:
   OmniboxMockInputMethod* GetInputMethod() const { return input_method_; }
 
  private:
-  raw_ptr<OmniboxMockInputMethod, AcrossTasksDanglingUntriaged> input_method_ =
-      nullptr;
+  raw_ptr<OmniboxMockInputMethod> input_method_ = nullptr;
 };
 
 IN_PROC_BROWSER_TEST_F(OmniboxViewViewsIMETest, TextInputTypeChangedTest) {
