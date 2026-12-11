@@ -44,6 +44,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/range/range.h"
+#include "ui/gfx/render_text.h"
 #include "ui/gfx/scoped_canvas.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/flood_fill_ink_drop_ripple.h"
@@ -424,7 +425,13 @@ EditableCombobox::EditableCombobox(
 
   SetLayoutManager(std::make_unique<DelegatingLayoutManager>(this));
   GetViewAccessibility().SetRole(ax::mojom::Role::kComboBoxGrouping);
-  GetViewAccessibility().SetValue(GetText());
+  textfield_protected_changed_subscription_ =
+      textfield_->GetViewAccessibility().AddStateChangedCallback(
+          ax::mojom::State::kProtected,
+          base::BindRepeating(
+              &EditableCombobox::OnTextfieldProtectedStateChanged,
+              base::Unretained(this)));
+  UpdateAccessibleValue();
 }
 
 EditableCombobox::~EditableCombobox() {
@@ -598,7 +605,24 @@ void EditableCombobox::HandleNewContent(std::u16string_view new_content) {
     menu_model_->EnableUpdateItemsShown();
   }
   UpdateMenu();
-  GetViewAccessibility().SetValue(GetText());
+  UpdateAccessibleValue();
+}
+
+void EditableCombobox::OnTextfieldProtectedStateChanged(ax::mojom::State state,
+                                                        bool is_protected) {
+  CHECK_EQ(state, ax::mojom::State::kProtected);
+  is_textfield_protected_ = is_protected;
+  GetViewAccessibility().SetIsProtected(is_protected);
+  UpdateAccessibleValue();
+}
+
+void EditableCombobox::UpdateAccessibleValue() {
+  if (is_textfield_protected_) {
+    GetViewAccessibility().SetValue(std::u16string(
+        GetText().size(), gfx::RenderText::kPasswordReplacementChar));
+  } else {
+    GetViewAccessibility().SetValue(GetText());
+  }
 }
 
 void EditableCombobox::ArrowButtonPressed(const ui::Event& event) {

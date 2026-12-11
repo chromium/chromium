@@ -10,11 +10,13 @@
 #include <string_view>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
+#include "ui/accessibility/ax_enums.mojom-forward.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/models/combobox_model.h"
 #include "ui/base/models/image_model.h"
@@ -155,6 +157,14 @@ class VIEWS_EXPORT EditableCombobox : public View,
   // Notifies listener of new content and updates the menu items to show.
   void HandleNewContent(std::u16string_view new_content);
 
+  // Called when `textfield_`'s accessible `kProtected` state changes.
+  void OnTextfieldProtectedStateChanged(ax::mojom::State state,
+                                        bool is_protected);
+
+  // Updates the accessible value from the current textfield content, masking
+  // the value when `is_textfield_protected_` is true.
+  void UpdateAccessibleValue();
+
   // Toggles the dropdown menu in response to |event|.
   void ArrowButtonPressed(const ui::Event& event);
 
@@ -231,10 +241,12 @@ class VIEWS_EXPORT EditableCombobox : public View,
   base::RepeatingClosure content_changed_callback_;
 
   bool dropdown_blocked_for_animation_ = false;
+  bool is_textfield_protected_ = false;
 
   base::ScopedObservation<View, ViewObserver> observation_{this};
   base::ScopedObservation<View, ViewObserver>
       control_elements_container_observation_{this};
+  base::CallbackListSubscription textfield_protected_changed_subscription_;
 };
 
 BEGIN_VIEW_BUILDER(VIEWS_EXPORT, EditableCombobox, View)
