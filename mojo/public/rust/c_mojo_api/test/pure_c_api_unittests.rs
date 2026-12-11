@@ -50,11 +50,17 @@ fn test_message_pipe() {
     mojo_ffi::message_pipe::MojoWriteMessage(&handle0, message).unwrap();
 
     // Read the message from the second endpoint.
-    let read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
+    let mut read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
+
+    // Reading just the bytes only needs a shared reference, and leaves the
+    // handle attached.
+    let read_bytes = mojo_ffi::message::MojoGetMessageData(&read_message).unwrap();
+    assert_eq!(read_bytes, message_bytes.as_slice());
 
     let mut read_handles = vec![std::mem::MaybeUninit::uninit()];
     // Extract the payload data from the received message object.
-    let data_status = mojo_ffi::message::MojoGetMessageData(&read_message, Some(&mut read_handles));
+    let data_status =
+        mojo_ffi::message::MojoGetMessageDataMut(&mut read_message, Some(&mut read_handles));
     if let mojo_ffi::message::GetMessageDataStatus::Success { bytes, num_handles_written } =
         data_status
     {
@@ -67,12 +73,12 @@ fn test_message_pipe() {
         // `MaybeUninit` skips drop handlers, so drop sent handles manually.
         for _ in 0..num_handles_written {
             let handle = read_handles.pop().unwrap();
-            // SAFETY: `MojoGetMessageData` promises the first
+            // SAFETY: `MojoGetMessageDataMut` promises the first
             // `num_handles_written` entries are initialized.
             drop(unsafe { handle.assume_init() });
         }
     } else {
-        panic!("MojoGetMessageData failed");
+        panic!("MojoGetMessageDataMut failed");
     }
 
     // Everything else is automatically dropped and closed.
@@ -94,15 +100,16 @@ fn test_get_message_data_no_handles() {
     )
     .unwrap();
     mojo_ffi::message_pipe::MojoWriteMessage(&handle0, message).unwrap();
-    let read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
+    let mut read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
 
     // Ask for the handles, although the message has none.
     let mut read_handles = [std::mem::MaybeUninit::<mojo_ffi::UntypedHandle>::zeroed()];
-    let data_status = mojo_ffi::message::MojoGetMessageData(&read_message, Some(&mut read_handles));
+    let data_status =
+        mojo_ffi::message::MojoGetMessageDataMut(&mut read_message, Some(&mut read_handles));
     let mojo_ffi::message::GetMessageDataStatus::Success { bytes, num_handles_written } =
         data_status
     else {
-        panic!("MojoGetMessageData failed");
+        panic!("MojoGetMessageDataMut failed");
     };
     expect_eq!(bytes, message_bytes.as_slice());
     expect_eq!(num_handles_written, 0);

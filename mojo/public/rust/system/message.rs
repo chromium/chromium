@@ -171,10 +171,10 @@ impl ReadableWithHandlesMessage {
     ///
     /// # Possible Error Codes
     /// - `Aborted`: if the message is in an unrecoverable State.
-    pub fn read_data(self) -> MojoResult<(Vec<UntypedHandle>, ReadableBytesOnlyMessage)> {
+    pub fn read_data(mut self) -> MojoResult<(Vec<UntypedHandle>, ReadableBytesOnlyMessage)> {
         // First, query the message to see how many handles are attached.
-        let num_handles = match message::MojoGetMessageData(
-            &self.message_handle,
+        let num_handles = match message::MojoGetMessageDataMut(
+            &mut self.message_handle,
             Some(Vec::new().spare_capacity_mut()),
         ) {
             // If the call succeeded, then no handles were attached, and we're
@@ -194,12 +194,14 @@ impl ReadableWithHandlesMessage {
         // further reads of the handles.
         let mut handles: Vec<UntypedHandle> = Vec::with_capacity(num_handles as usize);
 
-        match message::MojoGetMessageData(&self.message_handle, Some(handles.spare_capacity_mut()))
-        {
+        match message::MojoGetMessageDataMut(
+            &mut self.message_handle,
+            Some(handles.spare_capacity_mut()),
+        ) {
             // If the call succeeded, then we successfully read the attached
             // handles!
             message::GetMessageDataStatus::Success { num_handles_written, .. } => {
-                // SAFETY: `MojoGetMessageData` guarantees that the first
+                // SAFETY: `MojoGetMessageDataMut` guarantees that the first
                 // `num_handles_written` elements of `handles`
                 // are now initialized.
                 unsafe { handles.set_len(num_handles_written) };
@@ -223,20 +225,7 @@ impl ReadableWithHandlesMessage {
     /// # Possible Error Codes
     /// - `Aborted`: if the message is in an unrecoverable State.
     pub fn read_bytes(&self) -> MojoResult<&[u8]> {
-        match message::MojoGetMessageData(&self.message_handle, None) {
-            // If the call succeeded, then no handles were attached, and we're
-            // done!
-            message::GetMessageDataStatus::Success { bytes, .. } => {
-                return Ok(bytes);
-            }
-            message::GetMessageDataStatus::NotEnoughCapacity { .. } => {
-                // We passed `None` above so the function will ignore capacity
-                unreachable!()
-            }
-            message::GetMessageDataStatus::Error(err) => {
-                return Err(err);
-            }
-        };
+        message::MojoGetMessageData(&self.message_handle)
     }
 
     /// Tell the underlying mojo system that this message was malformed, which
@@ -266,17 +255,7 @@ impl ReadableBytesOnlyMessage {
     /// Read just the bytes of this message's payload, ignoring any attached
     /// handles.
     pub fn read_bytes(&self) -> MojoResult<&[u8]> {
-        match message::MojoGetMessageData(&self.message_handle, None) {
-            message::GetMessageDataStatus::Success { bytes, .. } => {
-                return Ok(bytes);
-            }
-            message::GetMessageDataStatus::NotEnoughCapacity { .. } => {
-                unreachable!()
-            }
-            message::GetMessageDataStatus::Error(err) => {
-                return Err(err);
-            }
-        };
+        message::MojoGetMessageData(&self.message_handle)
     }
 
     /// Similar to `ReadableWithHandlesMessage::report_bad_message`. We

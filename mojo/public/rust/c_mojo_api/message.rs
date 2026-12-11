@@ -37,9 +37,9 @@ declare_mojo_options!(MojoCreateMessageOptions, flags: raw_ffi::MojoCreateMessag
 ///
 /// Each message object contains a *payload* with two components: a chunk of raw
 /// bytes and a list of `UntypedHandle`s. Data can be written to the payload
-/// using `MojoAppendMessageData` and read using `MojoGetMessageData`.
-/// Appending/reading handles transfers ownership of those handlers to/from the
-/// message.
+/// using `MojoAppendMessageData` and read using `MojoGetMessageData` or
+/// `MojoGetMessageDataMut`. Appending/reading handles transfers ownership of
+/// those handlers to/from the message.
 ///
 /// # Flags:
 /// - UNLIMITED_SIZE: If passed, the message's payload may grow to an arbitrary
@@ -157,7 +157,7 @@ pub fn MojoAppendMessageData(
 bitflags::bitflags! {
     /// The possible flags that can be passed to MojoGetMessageData
     /// This struct is private because it's passed implicitly based on whether
-    /// the `handles` argument to `MojoGetMessageData` is `Some` or `None`.
+    /// the `handles` argument to `MojoGetMessageDataInternal` is `Some` or `None`.
     #[derive(Clone, Copy, Default)]
     struct GetMessageDataFlags: u32 {
         /// Only retrieve the "raw bytes" parts of the payload
@@ -166,10 +166,10 @@ bitflags::bitflags! {
 }
 declare_mojo_options!(MojoGetMessageDataOptions, flags: raw_ffi::MojoGetMessageDataFlags);
 
-/// This type represents the result of calling GetMessageData; see the
+/// This type represents the result of calling `MojoGetMessageDataMut`; see the
 /// documentation there for details.
 ///
-/// The `BytesRef` parameter should be either &[u8] or &mut [u8].
+/// The `BytesRef` parameter should be &mut [u8].
 //  Internally, it may also be a "raw" slice (pointer + length)
 pub enum GetMessageDataStatus<BytesRef> {
     Success { bytes: BytesRef, num_handles_written: usize },
@@ -177,14 +177,14 @@ pub enum GetMessageDataStatus<BytesRef> {
     Error(MojoError),
 }
 
-/// Retrieve the message's payload.
+/// Retrieve the message's payload and/or any attached handles.
 ///
 /// If `handles` is `Some` and this function is successful, it will return a
-/// reference to the message's underlying bytes buffer, copy the attached
-/// handles into `handles`, and return the number of handles written. This
-/// transfers ownership of any attached handles to the caller. Because of the
-/// ownership transfer, this function may be (successfully) called at most once
-/// per message without the `IGNORE_HANDLES` flag.
+/// mutable reference to the message's underlying bytes buffer, copy the
+/// attached handles into `handles`, and return the number of handles written.
+/// This transfers ownership of any attached handles to the caller. Because of
+/// the ownership transfer, this function may be (successfully) called at most
+/// once per message without the `IGNORE_HANDLES` flag.
 ///
 /// If `handles` is `Some` and does not have enough capacity to store all
 /// attached handles, the function will return `NotEnoughCapacity` containing
@@ -196,11 +196,14 @@ pub enum GetMessageDataStatus<BytesRef> {
 /// If something else goes wrong, the function will return a `MojoError`, or
 /// panic if `handles` has more than 2^32 elements.
 ///
+/// If you only have a shared reference to the message, you can use
+/// `MojoGetMessageData` instead.
+///
 /// # Safety Guarantees
 /// - If this function returns `Success`, then the first `num_handles_written`
 ///   elements of `handles` have been initialized.
 ///
-/// # Possible Error Codes:
+/// # Possible Mojo Error Codes:
 /// - `FailedPrecondition`: If the message is not fully serialized (use
 ///   `MojoSerializeMessage` or `MojoAppendMessageData` to mark it as ready for
 ///   transfer/reading)
@@ -210,38 +213,15 @@ pub enum GetMessageDataStatus<BytesRef> {
 // TODO(crbug.com/498966845): Add a fully-safe equivalent that allocates memory
 // for the handles instead of taking a buffer as an out-parameter, and/or one
 // that takes in an initialized slice to start with.
-pub fn MojoGetMessageData<'a>(
-    message: &'a MessageHandle,
-    handles: Option<&mut [std::mem::MaybeUninit<UntypedHandle>]>,
-) -> GetMessageDataStatus<&'a [u8]> {
-    // Call the internal function to get a raw slice, then create a shared
-    // reference to it here.
-    match MojoGetMessageDataInternal(message, handles) {
-        GetMessageDataStatus::Success { bytes: (buffer, buffer_size), num_handles_written } => {
-            GetMessageDataStatus::Success {
-                // SAFETY: `MojoGetMessageDataInternal` promises this call is
-                // safe
-                bytes: unsafe { std::slice::from_raw_parts(buffer, buffer_size) },
-                num_handles_written,
-            }
-        }
-        // Other return values are just passed through unchanged
-        GetMessageDataStatus::NotEnoughCapacity { num_handles_attached } => {
-            GetMessageDataStatus::NotEnoughCapacity { num_handles_attached }
-        }
-        GetMessageDataStatus::Error(err) => GetMessageDataStatus::Error(err),
-    }
-}
-
-/// This function is identical to `MojoGetMessageData`, but takes and returns a
-/// mutable reference.
 pub fn MojoGetMessageDataMut<'a>(
     message: &'a mut MessageHandle,
     handles: Option<&mut [std::mem::MaybeUninit<UntypedHandle>]>,
 ) -> GetMessageDataStatus<&'a mut [u8]> {
     // Call the internal function to get a raw slice, then create a mutable
     // reference to it here.
-    match MojoGetMessageDataInternal(message, handles) {
+    // SAFETY: We have a mutable reference to `message`.
+    let status = unsafe { MojoGetMessageDataInternal(message, handles) };
+    match status {
         GetMessageDataStatus::Success { bytes: (buffer, buffer_size), num_handles_written } => {
             GetMessageDataStatus::Success {
                 // SAFETY: `MojoGetMessageDataInternal` promises this call is
@@ -258,9 +238,42 @@ pub fn MojoGetMessageDataMut<'a>(
     }
 }
 
+/// Retrieve the message's payload.
+///
+/// If you want to retrieve any attached handles, use `MojoGetMessageDataMut`.
+///
+/// # Possible Error Codes:
+/// - `FailedPrecondition`: If the message is not fully serialized (use
+///   `MojoSerializeMessage` or `MojoAppendMessageData` to mark it as ready for
+///   transfer/reading)
+/// - `Aborted`: if the message is in an unrecoverable state.
+pub fn MojoGetMessageData(message: &MessageHandle) -> MojoResult<&[u8]> {
+    // Call the internal function to get a raw slice, then create a shared
+    // reference to it here.
+    // SAFETY: We aren't asking for the handles, so the message isn't modified.
+    let status = unsafe { MojoGetMessageDataInternal(message, None) };
+    match status {
+        GetMessageDataStatus::Success { bytes: (buffer, buffer_size), .. } => {
+            // SAFETY: `MojoGetMessageDataInternal` promises this call is
+            // safe
+            Ok(unsafe { std::slice::from_raw_parts(buffer, buffer_size) })
+        }
+        // This can only happen if we asked for handles.
+        GetMessageDataStatus::NotEnoughCapacity { .. } => {
+            unreachable!()
+        }
+        GetMessageDataStatus::Error(err) => Err(err),
+    }
+}
+
 /// This function defines the core functionality used by the various
-/// MojoGetMessageData functions. See the documentation for MojoGetMessageData
-/// for an explanation of its behavior and requirements.
+/// MojoGetMessageData functions. See the documentation for
+/// MojoGetMessageDataMut for an explanation of its behavior and requirements.
+///
+/// # Safety
+///
+/// If `handles` is `Some`, the caller must have a mutable reference to
+/// `message`.
 ///
 /// Safety considerations:
 ///
@@ -270,7 +283,7 @@ pub fn MojoGetMessageDataMut<'a>(
 /// `slice::from_raw_parts_mut`.
 ///
 /// In both cases, the lifetime of the slice is the same as that of `message`.
-fn MojoGetMessageDataInternal(
+unsafe fn MojoGetMessageDataInternal(
     message: &MessageHandle,
     mut handles: Option<&mut [std::mem::MaybeUninit<UntypedHandle>]>,
 ) -> GetMessageDataStatus<(*mut u8, usize)> {
