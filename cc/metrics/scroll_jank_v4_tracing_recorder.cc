@@ -60,12 +60,6 @@ constexpr perfetto::protos::pbzero::EventLatency::ScrollJankV4Result::
   switch (type) {
     CASE(kCurrentOsProvided, CURRENT_OS_PROVIDED);
     CASE(kPreviousDeadlineDerived, PREVIOUS_DEADLINE_DERIVED);
-    CASE(kCurrentDeadlineDerived, CURRENT_DEADLINE_DERIVED);
-    CASE(kBothDeadlineDerivedEqual, BOTH_DEADLINE_DERIVED_EQUAL);
-    CASE(kBothDeadlineDerivedPreviousGreater,
-         BOTH_DEADLINE_DERIVED_PREVIOUS_GREATER);
-    CASE(kBothDeadlineDerivedCurrentGreater,
-         BOTH_DEADLINE_DERIVED_CURRENT_GREATER);
   }
 #undef CASE
 }
