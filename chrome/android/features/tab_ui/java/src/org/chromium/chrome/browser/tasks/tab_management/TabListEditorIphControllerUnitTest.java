@@ -5,10 +5,12 @@
 package org.chromium.chrome.browser.tasks.tab_management;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import android.app.Activity;
+import android.graphics.Rect;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -32,11 +34,18 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.user_education.IphCommand;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.ui.widget.AnchoredPopupWindow;
 
 /** Unit tests for {@link TabListEditorIphController}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
 public class TabListEditorIphControllerUnitTest {
+    private static final int THUMBNAIL_LEFT = 10;
+    private static final int THUMBNAIL_TOP = 20;
+    private static final int THUMBNAIL_RIGHT = 110;
+    private static final int THUMBNAIL_BOTTOM = 220;
+    private static final int THUMBNAIL_HALF_HEIGHT = (THUMBNAIL_BOTTOM - THUMBNAIL_TOP) / 2;
+
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
@@ -44,7 +53,7 @@ public class TabListEditorIphControllerUnitTest {
     @Captor private ArgumentCaptor<IphCommand> mIphCommandCaptor;
 
     private FrameLayout mCardView;
-    private View mTitleView;
+    private View mThumbnailView;
     private @Nullable View mFirstTabView;
     private TabListEditorIphController mController;
 
@@ -52,9 +61,9 @@ public class TabListEditorIphControllerUnitTest {
     public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         mCardView = new FrameLayout(activity);
-        mTitleView = new View(activity);
-        mTitleView.setId(R.id.tab_title);
-        mCardView.addView(mTitleView);
+        mThumbnailView = new View(activity);
+        mThumbnailView.setId(R.id.tab_thumbnail);
+        mCardView.addView(mThumbnailView);
         activity.setContentView(mCardView);
 
         mFirstTabView = mCardView;
@@ -70,7 +79,12 @@ public class TabListEditorIphControllerUnitTest {
     }
 
     @Test
-    public void maybeShowSelectTabsIph_titleViewVisible_showsIphAnchoredToTitleView() {
+    public void maybeShowSelectTabsIph_thumbnailViewVisible_showsIphAnchoredToThumbnailCenter() {
+        mThumbnailView.layout(THUMBNAIL_LEFT, THUMBNAIL_TOP, THUMBNAIL_RIGHT, THUMBNAIL_BOTTOM);
+        int expectedHorizontalInset =
+                mThumbnailView
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.tab_picker_select_tabs_iph_horizontal_inset);
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
                         TabListEditorIphController.RESOLVED_ANCHOR_VIEW_HISTOGRAM, true);
@@ -81,8 +95,16 @@ public class TabListEditorIphControllerUnitTest {
         verify(mUserEducationHelper).requestShowIph(mIphCommandCaptor.capture());
         IphCommand command = mIphCommandCaptor.getValue();
         assertEquals(FeatureConstants.TAB_PICKER_SELECT_TABS_FEATURE, command.featureName);
-        assertEquals(mTitleView, command.anchorView);
+        assertEquals(mThumbnailView, command.anchorView);
         assertEquals(R.string.tabpicker_select_tabs_iph, command.stringId);
+        assertEquals(
+                new Rect(
+                        expectedHorizontalInset, 0, expectedHorizontalInset, THUMBNAIL_HALF_HEIGHT),
+                command.insetRect);
+        assertEquals(
+                AnchoredPopupWindow.HorizontalOrientation.LAYOUT_DIRECTION,
+                command.preferredHorizontalOrientation);
+        assertTrue(command.horizontalOverlapAnchor);
     }
 
     @Test
@@ -92,14 +114,14 @@ public class TabListEditorIphControllerUnitTest {
     }
 
     @Test
-    public void maybeShowSelectTabsIph_titleViewNotFound_dropsIph() {
-        mCardView.removeView(mTitleView);
+    public void maybeShowSelectTabsIph_thumbnailViewNotFound_dropsIph() {
+        mCardView.removeView(mThumbnailView);
         assertIphDropped();
     }
 
     @Test
-    public void maybeShowSelectTabsIph_titleViewNotShown_dropsIph() {
-        mTitleView.setVisibility(View.GONE);
+    public void maybeShowSelectTabsIph_thumbnailViewNotShown_dropsIph() {
+        mThumbnailView.setVisibility(View.GONE);
         assertIphDropped();
     }
 

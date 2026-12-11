@@ -274,4 +274,7 @@ found in the LICENSE file.
     <dimen name="tab_search_close_button_bg_inset_vertical">8dp</dimen>
     <dimen name="tab_search_close_button_size_desktop">20dp</dimen>
     <dimen name="tab_search_close_button_margin_end">8dp</dimen>
+
+    <!-- Dimens for Tab Picker select-tabs IPH. -->
+    <dimen name="tab_picker_select_tabs_iph_horizontal_inset">2dp</dimen>
 </resources>
