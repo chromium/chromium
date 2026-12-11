@@ -33,6 +33,9 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/download/public/common/download_item.h"
+#include "components/javascript_dialogs/app_modal_dialog_controller.h"
+#include "components/javascript_dialogs/app_modal_dialog_queue.h"
+#include "components/javascript_dialogs/app_modal_dialog_view.h"
 #include "components/prefs/pref_service.h"
 #include "components/version_info/channel.h"
 #include "content/public/browser/download_manager.h"
@@ -902,6 +905,40 @@ IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
   UninstallExtension(next_handler->id());
   EXPECT_TRUE(WaitForBuiltInViewer());
 #endif  // BUILDFLAG(ENABLE_PDF)
+}
+
+// A viewer with a beforeunload handler is expected to reload for the next
+// handler without a prompt when its MIME handler extension is uninstalled.
+IN_PROC_BROWSER_TEST_F(GenericMimeHandlerBrowserTest,
+                       UninstallingHandlerSkipsUnsavedEditsPrompt) {
+  const Extension* next_handler = LoadExtension(
+      test_data_dir_.AppendASCII(kTestExtensionDir).AppendASCII("embeddable"));
+  ASSERT_TRUE(next_handler);
+  content::RenderFrameHost* viewer = LoadHandlerAndGetExtensionFrame();
+  ASSERT_TRUE(viewer);
+  const ExtensionId handler_id = viewer->GetLastCommittedOrigin().host();
+  ASSERT_TRUE(content::ExecJs(
+      viewer,
+      "window.addEventListener('beforeunload', e => e.preventDefault());"));
+  content::PrepContentsForBeforeUnloadTest(GetActiveWebContents());
+  auto* dialog_queue = javascript_dialogs::AppModalDialogQueue::GetInstance();
+
+  UninstallExtension(handler_id);
+
+  const auto next_viewer_loaded = [&] {
+    content::RenderFrameHost* next_viewer = FindMimeHandlerExtensionFrame();
+    return next_viewer &&
+           next_viewer->GetLastCommittedOrigin().host() == next_handler->id();
+  };
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return dialog_queue->HasActiveDialog() || next_viewer_loaded(); }));
+  EXPECT_FALSE(dialog_queue->HasActiveDialog());
+  if (dialog_queue->HasActiveDialog()) {
+    // If the prompt showed anyway, accept it so that the reload replaces the
+    // viewer and the browser can close at teardown.
+    dialog_queue->active_dialog()->view()->AcceptAppModalDialog();
+    ASSERT_TRUE(base::test::RunUntil(next_viewer_loaded));
+  }
 }
 
 #if BUILDFLAG(ENABLE_PDF)

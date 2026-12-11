@@ -10241,13 +10241,26 @@ bool ChromeContentBrowserClient::ShouldSkipBeforeUnloadDialog(
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 #if !BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(
-          actor::kGlicSkipBeforeUnloadDialogAndNavigate)) {
+  auto* web_contents = content::WebContents::FromRenderFrameHost(rfh);
+  if (!web_contents) {
     return false;
   }
 
-  auto* web_contents = content::WebContents::FromRenderFrameHost(rfh);
-  if (!web_contents) {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // A viewer whose MIME handler extension unloaded reloads so that the next
+  // handler can show the document. Canceling at its beforeunload prompt would
+  // only keep a viewer whose extension is gone.
+  auto* mime_handler_stream_manager =
+      extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+          web_contents);
+  if (mime_handler_stream_manager &&
+      mime_handler_stream_manager->IsReloadingForUnloadedHandler(rfh)) {
+    return true;
+  }
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+  if (!base::FeatureList::IsEnabled(
+          actor::kGlicSkipBeforeUnloadDialogAndNavigate)) {
     return false;
   }
 

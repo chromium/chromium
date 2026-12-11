@@ -280,6 +280,11 @@ class MimeHandlerStreamManager
   // predicate.
   std::optional<ExtensionId> GetTopLevelHandlerExtensionId() const;
 
+  // Returns true while `render_frame_host`, or an embedder frame that contains
+  // it, reloads because the handler extension of its stream has unloaded.
+  bool IsReloadingForUnloadedHandler(
+      const content::RenderFrameHost* render_frame_host) const;
+
   // Returns whether there's an unclaimed stream info with the default embedder
   // host info.
   bool ContainsUnclaimedStreamInfo(
@@ -381,7 +386,8 @@ class MimeHandlerStreamManager
     // document up.
     kNativeOnly,
     // Any handler, picked as for a new navigation, because the handler
-    // extension unloaded.
+    // extension unloaded. The viewer's beforeunload prompt is skipped, see
+    // `IsReloadingForUnloadedHandler()`.
     kAny,
   };
 
@@ -394,6 +400,9 @@ class MimeHandlerStreamManager
     // The only navigation allowed to take `response` and clear the
     // registration. Unset until the fallback navigation is started.
     std::optional<int64_t> navigation_id;
+    // Tracks whether the fallback navigation is still alive, since a navigation
+    // canceled at a beforeunload prompt never fires `DidFinishNavigation()`.
+    base::WeakPtr<content::NavigationHandle> navigation;
     AllowedHandlers allowed_handlers = AllowedHandlers::kNativeOnly;
   };
 

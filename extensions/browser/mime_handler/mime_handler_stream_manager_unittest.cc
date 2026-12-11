@@ -2894,6 +2894,54 @@ TEST_F(MimeHandlerStreamManagerTest,
   EXPECT_FALSE(mime_handler_stream_manager());
 }
 
+// The beforeunload prompt should be skipped only in an embedder frame that
+// reloads for an unloaded handler and in the frames inside it, and only until
+// that reload finishes.
+TEST_F(MimeHandlerStreamManagerTest,
+       UnloadSkipsBeforeUnloadUntilReloadFinishes) {
+  content::RenderFrameHost* host_page =
+      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl2));
+  content::RenderFrameHost* embedder_host =
+      LoadChildStreamGetEmbedderHost(host_page, /*container_number=*/1);
+  ASSERT_TRUE(embedder_host);
+  content::RenderFrameHost* extension_host =
+      CreateChildRenderFrameHost(embedder_host);
+  SetExtensionFrame(embedder_host, extension_host);
+  TriggerOnExtensionUnloaded(kExtensionId1, UnloadedExtensionReason::DISABLE);
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+  ASSERT_TRUE(manager);
+  ASSERT_TRUE(manager->IsReloadingForUnloadedHandler(embedder_host));
+  EXPECT_TRUE(manager->IsReloadingForUnloadedHandler(extension_host));
+  EXPECT_FALSE(manager->IsReloadingForUnloadedHandler(host_page));
+
+  auto reload = content::NavigationSimulator::CreateFromPending(
+      web_contents()->GetController());
+  reload->Commit();
+
+  // Nothing is left for the manager to track, so it is gone and no frame skips
+  // the prompt.
+  EXPECT_FALSE(mime_handler_stream_manager());
+}
+
+// The native fallback of a handler that gave its document up is not a reload
+// for an unloaded handler, so the frame keeps its beforeunload prompt.
+TEST_F(MimeHandlerStreamManagerTest, NativeFallbackKeepsBeforeUnload) {
+  content::RenderFrameHost* embedder_host =
+      LoadStreamWithCachedBodyGetEmbedderHost(main_rfh(),
+                                              /*body_complete=*/true,
+                                              /*embedded=*/false);
+  ASSERT_TRUE(embedder_host);
+  MimeHandlerStreamManager* manager = mime_handler_stream_manager();
+
+  base::test::TestFuture<void> body_ready;
+  manager->SetOnFallbackDataPipeForTesting(body_ready.GetCallback());
+  manager->AbortAndFallbackToNativeHandler(embedder_host);
+  ASSERT_TRUE(body_ready.Wait());
+  ASSERT_TRUE(web_contents()->GetController().GetPendingEntry());
+
+  EXPECT_FALSE(manager->IsReloadingForUnloadedHandler(embedder_host));
+}
+
 // MimeHandlerStreamManager host privilege status should be correctly revoked
 // during a pushState URL path spoofing same-document navigation.
 TEST_F(MimeHandlerStreamManagerTest, HostPrivilegeBypassWithPushState) {

@@ -303,6 +303,23 @@ MimeHandlerStreamManager::GetTopLevelHandlerExtensionId() const {
   return info->stream()->extension_id();
 }
 
+bool MimeHandlerStreamManager::IsReloadingForUnloadedHandler(
+    const content::RenderFrameHost* render_frame_host) const {
+  // Walk up all ancestors because the handler extension can have nested
+  // subframes that also fire beforeunload when the embedder frame reloads.
+  for (const content::RenderFrameHost* frame = render_frame_host; frame;
+       frame = frame->GetParent()) {
+    auto fallback =
+        pending_native_fallback_frames_.find(frame->GetFrameTreeNodeId());
+    if (fallback != pending_native_fallback_frames_.end() &&
+        fallback->second.allowed_handlers == AllowedHandlers::kAny &&
+        fallback->second.navigation) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool MimeHandlerStreamManager::IsExtensionFrameTreeNodeId(
     const content::RenderFrameHost* embedder_host,
     content::FrameTreeNodeId frame_tree_node_id) const {
@@ -874,13 +891,14 @@ void MimeHandlerStreamManager::DeleteClaimedStreamInfo(
 
 MimeHandlerStreamManager::StreamInfoMap::iterator
 MimeHandlerStreamManager::EraseStreamInfo(StreamInfoMap::iterator iter) {
-  // A native fallback that has not started waits for this stream's body, so it
-  // can no longer start once the stream goes.
+  // A native fallback without a live navigation can no longer start once the
+  // stream goes. It either waits for this stream's body, or the user canceled
+  // it at a beforeunload prompt.
   auto fallback =
       pending_native_fallback_frames_.find(iter->first.frame_tree_node_id);
   if (fallback != pending_native_fallback_frames_.end() &&
       fallback->second.allowed_handlers == AllowedHandlers::kNativeOnly &&
-      !fallback->second.navigation_id.has_value()) {
+      !fallback->second.navigation) {
     pending_native_fallback_frames_.erase(fallback);
   }
 
@@ -983,12 +1001,13 @@ void MimeHandlerStreamManager::StartFallbackNavigation(
   // so an already recorded ID belongs to the fallback navigation. The fallback
   // navigation may wait for beforeunload before it starts, and then its ID is
   // not recorded yet.
-  std::optional<int64_t>& navigation_id =
-      pending_native_fallback_frames_.at(embedder_ftn).navigation_id;
-  if (navigation_id) {
-    CHECK_EQ(*navigation_id, fallback_navigation->GetNavigationId());
+  PendingNativeFallback& fallback =
+      pending_native_fallback_frames_.at(embedder_ftn);
+  if (fallback.navigation_id) {
+    CHECK_EQ(*fallback.navigation_id, fallback_navigation->GetNavigationId());
   }
-  navigation_id = fallback_navigation->GetNavigationId();
+  fallback.navigation_id = fallback_navigation->GetNavigationId();
+  fallback.navigation = std::move(fallback_navigation);
 }
 
 bool MimeHandlerStreamManager::ShouldReloadEmbedderOnUnload(
@@ -1018,7 +1037,7 @@ bool MimeHandlerStreamManager::ShouldReloadEmbedderOnUnload(
   auto fallback =
       pending_native_fallback_frames_.find(embedder_host->GetFrameTreeNodeId());
   if (fallback != pending_native_fallback_frames_.end() &&
-      fallback->second.navigation_id.has_value()) {
+      fallback->second.navigation) {
     return false;
   }
   return true;
