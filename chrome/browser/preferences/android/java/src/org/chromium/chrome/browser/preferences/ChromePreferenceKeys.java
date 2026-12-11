@@ -600,10 +600,6 @@ public final class ChromePreferenceKeys {
     public static final String PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP =
             "Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp";
 
-    /** Save the tab IDs of tabs that might have price drops now. */
-    public static final String PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP =
-            "Chrome.PriceTracking.IDsForTabsWithPriceDrop";
-
     /** Is this client in a metrics reporting group. */
     public static final String PRIVACY_IN_SAMPLE_FOR_METRICS = "in_metrics_sample";
 
@@ -1031,7 +1027,6 @@ public final class ChromePreferenceKeys {
                 PRICE_TRACKING_ANNOTATIONS_ENABLED_METRICS_TIMESTAMP,
                 // Migrated 12/2026 to prefs::kPriceTrackingChromeManagedNotificationsTimestamps.
                 "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
-                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
                 // Migrated 12/2026 to prefs::kPriceTrackingPriceWelcomeMessageCardEnabled.
                 "Chrome.PriceTracking.PriceWelcome",
                 // Migrated 12/2026 to prefs::kPriceTrackingPriceWelcomeMessageCardShowCount.

@@ -100,6 +100,7 @@ public class DeprecatedChromePreferenceKeys {
                 "Chrome.PageInsightsHub.NumberOfTimesPageInsightsHubOpenedByUser",
                 "Chrome.PageInsightsHub.PageInsightsHubLastOpenedTimestamp",
                 "Chrome.PageInsightsHub.PrivacyNoticeClosedByUser",
+                "Chrome.PriceTracking.IDsForTabsWithPriceDrop",
                 "Chrome.PriceTracking.PriceAlerts",
                 "Chrome.PriceTracking.PriceAlertsShowCount",
                 "Chrome.PriceTracking.PriceDropAlerts",

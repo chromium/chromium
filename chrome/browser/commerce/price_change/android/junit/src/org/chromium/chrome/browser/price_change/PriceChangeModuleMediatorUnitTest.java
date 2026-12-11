@@ -17,14 +17,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP;
-
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.view.View;
 import android.view.View.OnClickListener;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -37,12 +34,10 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
@@ -89,7 +84,6 @@ public class PriceChangeModuleMediatorUnitTest {
 
     private Context mContext;
     private PriceChangeModuleMediator mMediator;
-    private SharedPreferencesManager mSharedPreferenceManager;
     private PrefService mPrefService;
     private PropertyModel mModel;
     private MockTab mTab;
@@ -126,15 +120,8 @@ public class PriceChangeModuleMediatorUnitTest {
                         mFaviconHelper,
                         mImageFetcher,
                         mModuleDelegate);
-        mSharedPreferenceManager = ChromeSharedPreferences.getInstance();
         mFaviconSize = mContext.getResources().getDimensionPixelSize(R.dimen.default_favicon_size);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
-    }
-
-    @After
-    public void tearDown() {
-        mSharedPreferenceManager.writeStringSet(
-                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, new HashSet<>());
     }
 
     @Test
@@ -146,13 +133,9 @@ public class PriceChangeModuleMediatorUnitTest {
         doReturn(tab1).when(mTabModel).getTabById(tab1.getId());
         doReturn(tab2).when(mTabModel).getTabAt(1);
         doReturn(tab2).when(mTabModel).getTabById(tab2.getId());
-        mSharedPreferenceManager.writeStringSet(
-                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                new HashSet<>(
-                        new HashSet<>(
-                                Arrays.asList(
-                                        String.valueOf(tab1.getId()),
-                                        String.valueOf(tab2.getId())))));
+        doReturn(new HashSet<>(Arrays.asList(tab1.getId(), tab2.getId())))
+                .when(mService)
+                .getPersistedTabIdsWithPriceDrop();
         doReturn(false).when(mService).isInitialized();
 
         mMediator.showModule();
@@ -166,20 +149,15 @@ public class PriceChangeModuleMediatorUnitTest {
         MockTab tab1 = new MockTab(456, mProfile);
         doReturn(tab1).when(mTabModel).getTabById(tab1.getId());
         doReturn(null).when(mTabModel).getTabById(789);
-        HashSet<String> trackedTabIds =
-                new HashSet<>(Arrays.asList(String.valueOf(tab1.getId()), "789"));
-        mSharedPreferenceManager.writeStringSet(
-                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, trackedTabIds);
+        doReturn(new HashSet<>(Arrays.asList(tab1.getId(), 789)))
+                .when(mService)
+                .getPersistedTabIdsWithPriceDrop();
         doReturn(false).when(mService).isInitialized();
 
         mMediator.showModule();
 
         verify(mService).initialize(eq(new HashSet<>(Arrays.asList(tab1))));
         verify(mService).getAllShoppingPersistedTabDataWithPriceDrop(MockitoHelper.anyCallback());
-        assertEquals(
-                trackedTabIds,
-                mSharedPreferenceManager.readStringSet(
-                        PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP));
     }
 
     @Test
@@ -352,13 +330,9 @@ public class PriceChangeModuleMediatorUnitTest {
         doReturn(tab1).when(mTabModel).getTabById(tab1.getId());
         doReturn(tab2).when(mTabModel).getTabAt(1);
         doReturn(tab2).when(mTabModel).getTabById(tab2.getId());
-        mSharedPreferenceManager.writeStringSet(
-                PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                new HashSet<>(
-                        new HashSet<>(
-                                Arrays.asList(
-                                        String.valueOf(tab1.getId()),
-                                        String.valueOf(tab2.getId())))));
+        doReturn(new HashSet<>(Arrays.asList(tab1.getId(), tab2.getId())))
+                .when(mService)
+                .getPersistedTabIdsWithPriceDrop();
         doReturn(false).when(mService).isInitialized();
 
         mMediator.onTabStateInitialized();

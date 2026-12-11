@@ -66,6 +66,13 @@ inline constexpr char kPriceTrackingPriceWelcomeMessageCardEnabled[] =
 inline constexpr char kPriceTrackingPriceWelcomeMessageCardShowCount[] =
     "price_tracking.price_welcome_message_card_show_count";
 
+// String containing a JSON array of the IDs of tabs that might currently have a
+// price drop. Replaces the Android SharedPreferences key
+// "Chrome.PriceTracking.IDsForTabsWithPriceDrop", whose transient value is not
+// migrated.
+inline constexpr char kPriceTrackingTabIdsWithPriceDrop[] =
+    "price_tracking.tab_ids_with_price_drop";
+
 // Boolean indicating whether the user has turned on tracking prices on tabs.
 // Only used while price annotations are eligible. Migrated from the Android
 // SharedPreferences key "Chrome.PriceTracking.TrackPricesOnTabs".

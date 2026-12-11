@@ -4,23 +4,25 @@
 
 package org.chromium.chrome.browser.tab.state;
 
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP;
-
 import androidx.annotation.VisibleForTesting;
+
+import org.json.JSONArray;
+import org.json.JSONException;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.lifetime.Destroyable;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
@@ -28,6 +30,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -58,7 +61,7 @@ public class ShoppingPersistedTabDataService implements Destroyable {
 
     private final Set<Tab> mTabsWithPriceDrop;
     private boolean mInitialized;
-    private final SharedPreferencesManager mSharedPreferencesManager;
+    private final Profile mProfile;
     private boolean mIsDestroyed;
 
     /**
@@ -89,11 +92,17 @@ public class ShoppingPersistedTabDataService implements Destroyable {
         }
     }
 
-    /** Creates a new instance. */
+    /**
+     * Creates a new instance.
+     *
+     * @param profile the {@link Profile} whose prefs store the IDs of tabs with price drops.
+     *     Off-the-record profiles use the prefs of their original profile, as they did when the IDs
+     *     were stored in app-wide SharedPreferences.
+     */
     @VisibleForTesting
-    protected ShoppingPersistedTabDataService() {
+    protected ShoppingPersistedTabDataService(Profile profile) {
         mTabsWithPriceDrop = new HashSet<>();
-        mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
+        mProfile = profile;
     }
 
     /**
@@ -110,7 +119,7 @@ public class ShoppingPersistedTabDataService implements Destroyable {
             sProfileToPriceDropService = ProfileKeyedMap.createMapOfDestroyables();
         }
         return sProfileToPriceDropService.getForProfile(
-                profile, _ -> new ShoppingPersistedTabDataService());
+                profile, ShoppingPersistedTabDataService::new);
     }
 
     /**
@@ -166,9 +175,8 @@ public class ShoppingPersistedTabDataService implements Destroyable {
                     if (mTabsWithPriceDrop.add(tab)) {
                         tab.addObserver(mTabObserver);
                     }
-                    mSharedPreferencesManager.addToStringSet(
-                            PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                            String.valueOf(tab.getId()));
+                    Set<Integer> tabIds = getPersistedTabIdsWithPriceDrop();
+                    if (tabIds.add(tab.getId())) setPersistedTabIdsWithPriceDrop(tabIds);
                 });
     }
 
@@ -177,8 +185,8 @@ public class ShoppingPersistedTabDataService implements Destroyable {
             tab.removeObserver(mTabObserver);
         }
         if (removeFromPreferences) {
-            mSharedPreferencesManager.removeFromStringSet(
-                    PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, String.valueOf(tab.getId()));
+            Set<Integer> tabIds = getPersistedTabIdsWithPriceDrop();
+            if (tabIds.remove(tab.getId())) setPersistedTabIdsWithPriceDrop(tabIds);
         }
     }
 
@@ -270,5 +278,38 @@ public class ShoppingPersistedTabDataService implements Destroyable {
     /** Get the current set of tabs with price drop for testing. */
     protected Set<Tab> getTabsWithPriceDropForTesting() {
         return mTabsWithPriceDrop;
+    }
+
+    /**
+     * Returns the IDs of the tabs that had price drops when last notified, as stored in the prefs.
+     * Can be used before the service is initialized.
+     */
+    public Set<Integer> getPersistedTabIdsWithPriceDrop() {
+        if (mIsDestroyed) {
+            return Collections.emptySet();
+        }
+        Set<Integer> tabIds = new TreeSet<>();
+        String serializedTabIds = getPrefs().getString(Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP);
+        if (serializedTabIds.isEmpty()) return tabIds;
+        try {
+            JSONArray jsonTabIds = new JSONArray(serializedTabIds);
+            for (int i = 0; i < jsonTabIds.length(); i++) {
+                tabIds.add(jsonTabIds.getInt(i));
+            }
+        } catch (JSONException e) {
+            return new TreeSet<>();
+        }
+        return tabIds;
+    }
+
+    private void setPersistedTabIdsWithPriceDrop(Set<Integer> tabIds) {
+        getPrefs()
+                .setString(
+                        Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP,
+                        new JSONArray(tabIds).toString());
+    }
+
+    private PrefService getPrefs() {
+        return UserPrefs.get(mProfile.getOriginalProfile());
     }
 }

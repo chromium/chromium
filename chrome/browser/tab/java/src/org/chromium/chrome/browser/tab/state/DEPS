@@ -1,6 +1,8 @@
 include_rules = [
   "+components/cached_flags/android",
   "+components/payments/content/android",
+  "+components/prefs/android",
+  "+components/user_prefs/android",
   "+net/android",
 ]
 specific_include_rules = {

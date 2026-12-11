@@ -9,8 +9,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
-
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 import org.junit.After;
 import org.junit.Before;
@@ -22,14 +22,15 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabObserver;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,14 +46,19 @@ public class ShoppingPersistedTabDataServiceUnitTest {
 
     @Mock private Profile mProfile;
     @Mock private Profile mAnotherProfile;
+    @Mock private Profile mOffTheRecordProfile;
 
     private ShoppingPersistedTabDataService mService;
-    private SharedPreferencesManager mSharedPrefsManager;
+
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Before
     public void setUp() {
-        mService = new ShoppingPersistedTabDataService();
-        mSharedPrefsManager = ChromeSharedPreferences.getInstance();
+        lenient().when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        lenient().when(mAnotherProfile.getOriginalProfile()).thenReturn(mAnotherProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        UserPrefs.setPrefServiceForTesting(mAnotherProfile, PrefService.createForTesting());
+        mService = new ShoppingPersistedTabDataService(mProfile);
     }
 
     @After
@@ -101,17 +107,11 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         mService.notifyPriceDropStatus(tab, true);
         assertTrue(mService.isInitialized());
         assertEquals(expectedTabs, mService.getTabsWithPriceDropForTesting());
-        assertTrue(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
 
         mService.notifyPriceDropStatus(tab, false);
         assertTrue(mService.getTabsWithPriceDropForTesting().isEmpty());
-        assertFalse(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertFalse(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
     }
 
     @Test
@@ -124,10 +124,7 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         mService.notifyPriceDropStatus(tab, true);
 
         assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertFalse(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertFalse(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
     }
 
     @Test
@@ -135,19 +132,13 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         MockTab tab = createTab(123);
         mService.notifyPriceDropStatus(tab, true);
         assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertTrue(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
 
         tab.setClosing(true);
         tab.destroy();
 
         assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertFalse(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertFalse(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
     }
 
     @Test
@@ -159,10 +150,7 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         tab.destroy();
 
         assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertTrue(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
     }
 
     @Test
@@ -190,18 +178,12 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         TabObserver observer = getAddedObserver(tab, initialObservers);
         assertTrue(tab.hasObserverForTesting(observer));
         assertTrue(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertTrue(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
 
         mService.notifyPriceDropStatus(tab, false);
         assertFalse(tab.hasObserverForTesting(observer));
         assertFalse(mService.getTabsWithPriceDropForTesting().contains(tab));
-        assertFalse(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(tab.getId())));
+        assertFalse(mService.getPersistedTabIdsWithPriceDrop().contains(tab.getId()));
     }
 
     @Test
@@ -252,14 +234,50 @@ public class ShoppingPersistedTabDataServiceUnitTest {
         assertFalse(mService.isInitialized());
         assertTrue(mService.getTabsWithPriceDropForTesting().isEmpty());
         assertEquals(initialObserverCount, liveTab.getObservers().size());
-        assertFalse(
-                mSharedPrefsManager
-                        .readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)
-                        .contains(String.valueOf(liveTab.getId())));
+        assertEquals("", mPrefService.getString(Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP));
 
         AtomicBoolean called = new AtomicBoolean();
         mService.getAllShoppingPersistedTabDataWithPriceDrop(items -> called.set(true));
         assertFalse(called.get());
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().isEmpty());
+    }
+
+    @Test
+    public void testPersistedTabIds_StoredAsJsonArray() {
+        mService.notifyPriceDropStatus(createTab(34), true);
+        mService.notifyPriceDropStatus(createTab(12), true);
+        mService.notifyPriceDropStatus(createTab(12), true);
+        assertEquals(
+                "[12,34]", mPrefService.getString(Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP));
+
+        mPrefService.setString(Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP, "[56,78]");
+        assertEquals(
+                new HashSet<>(Arrays.asList(56, 78)), mService.getPersistedTabIdsWithPriceDrop());
+    }
+
+    @Test
+    public void testPersistedTabIds_PerProfile() {
+        when(mOffTheRecordProfile.getOriginalProfile()).thenReturn(mProfile);
+        mService.notifyPriceDropStatus(createTab(1), true);
+
+        ShoppingPersistedTabDataService anotherService =
+                new ShoppingPersistedTabDataService(mAnotherProfile);
+        assertTrue(anotherService.getPersistedTabIdsWithPriceDrop().isEmpty());
+        anotherService.destroy();
+
+        // Off-the-record profiles use their original profile's tab IDs.
+        ShoppingPersistedTabDataService offTheRecordService =
+                new ShoppingPersistedTabDataService(mOffTheRecordProfile);
+        assertEquals(
+                new HashSet<>(Collections.singletonList(1)),
+                offTheRecordService.getPersistedTabIdsWithPriceDrop());
+        offTheRecordService.destroy();
+    }
+
+    @Test
+    public void testGetPersistedTabIds_InvalidPrefIsEmpty() {
+        mPrefService.setString(Pref.PRICE_TRACKING_TAB_IDS_WITH_PRICE_DROP, "not json");
+        assertTrue(mService.getPersistedTabIdsWithPriceDrop().isEmpty());
     }
 
     private MockTab createTab(int id) {

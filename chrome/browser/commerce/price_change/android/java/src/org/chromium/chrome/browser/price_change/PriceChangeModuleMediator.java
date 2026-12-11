@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.price_change;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -14,15 +13,14 @@ import android.graphics.drawable.Drawable;
 
 import androidx.appcompat.content.res.AppCompatResources;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData.PriceDrop;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabDataService;
@@ -122,12 +120,10 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
         }
 
         if (!mShoppingPersistedTabDataService.isInitialized()) {
-            SharedPreferencesManager manager = ChromeSharedPreferences.getInstance();
             Set<Tab> tabList = new HashSet<>();
-            for (String tabIdString :
-                    manager.readStringSet(PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP)) {
-                Tab tab =
-                        mTabModelSelector.getModel(false).getTabById(Integer.valueOf(tabIdString));
+            for (@TabId
+            int tabId : mShoppingPersistedTabDataService.getPersistedTabIdsWithPriceDrop()) {
+                Tab tab = mTabModelSelector.getModel(false).getTabById(tabId);
                 if (tab != null) {
                     tabList.add(tab);
                 }

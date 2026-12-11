@@ -93,6 +93,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
       commerce::kPriceTrackingPriceWelcomeMessageCardEnabled, true);
   registry->RegisterIntegerPref(
       commerce::kPriceTrackingPriceWelcomeMessageCardShowCount, 0);
+  registry->RegisterStringPref(commerce::kPriceTrackingTabIdsWithPriceDrop,
+                               std::string());
   registry->RegisterBooleanPref(commerce::kPriceTrackingTrackPricesOnTabs,
                                 true);
   registry->RegisterStringPref(
