@@ -274,7 +274,13 @@ BASE_FEATURE(kGeicResetAssistantSelectionOnPolicyRemoval,
 #endif
 );
 
-BASE_FEATURE(kGeicSidePanelAssistantChoice, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kGeicSidePanelAssistantChoice,
+#if BUILDFLAG(IS_ANDROID)
+             base::FEATURE_DISABLED_BY_DEFAULT
+#else
+             base::FEATURE_ENABLED_BY_DEFAULT
+#endif
+);
 
 BASE_FEATURE(kGeicAnchorEntryPointForOnboardedUsers,
 #if BUILDFLAG(IS_ANDROID)

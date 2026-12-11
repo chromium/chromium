@@ -44,6 +44,7 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/glic/test_support/structured_metrics_test_util.h"
+#include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/metrics/structured/buildflags/buildflags.h"
@@ -116,6 +117,9 @@ class GlicProviderChangeBrowserTestBase : public GlicBrowserTest {
 
   void SetUpOnMainThread() override {
     GlicBrowserTest::SetUpOnMainThread();
+    // Managed profiles get admin-initiated relaunch panels rather than the
+    // assistant choice prompt.
+    profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(true);
     // Every test starts latched to the provider of the initial policy, with no
     // pending change.
     ASSERT_EQ(initial_policy_url_ ? GlicProvider::kGeminiEnterprise
@@ -225,6 +229,7 @@ IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
 // Selecting consumer Gemini latches Gemini after a relaunch.
 IN_PROC_BROWSER_TEST_F(GlicProviderChangeFromGeicBrowserTest,
                        SelectingConsumerRequiresRelaunch) {
+  profile()->GetProfilePolicyConnector()->OverrideIsManagedForTesting(false);
   profile()->GetPrefs()->SetInteger(
       prefs::kGlicAssistantSelection,
       std::to_underlying(prefs::AssistantSelection::kConsumer));

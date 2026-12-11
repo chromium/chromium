@@ -560,6 +560,8 @@ TEST_F(GlicAssistantSwitcherPolicyTest,
 
 TEST_F(GlicAssistantSwitcherPolicyTest,
        AssistantChoicePromptNotShownWithoutFeature) {
+  base::test::ScopedFeatureList choice_feature;
+  choice_feature.InitAndDisableFeature(features::kGeicSidePanelAssistantChoice);
   TestingProfile* profile = CreatePolicyProfile(policy::POLICY_SCOPE_MACHINE);
 
   EXPECT_EQ(GetAssistantChoiceState(*profile), AssistantChoiceState::kNone);

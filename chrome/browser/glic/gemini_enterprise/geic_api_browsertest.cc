@@ -271,6 +271,9 @@ IN_PROC_BROWSER_TEST_F(GlicGeicSwitchAssistantApiBrowserTest,
   ASSERT_TRUE(resolved_url.has_value());
   ASSERT_TRUE(geic::ShouldLatchToGeminiEnterprise(
       GetProfile(), base::OptionalToPtr(resolved_url)));
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGlicAssistantSelection,
+      std::to_underlying(prefs::AssistantSelection::kEnterprise));
   GetProfile()->GetPrefs()->SetString(
       prefs::kGlicProviderSwitchNoticeKnownProviderKey,
       resolved_url->url().spec());
@@ -541,6 +544,9 @@ IN_PROC_BROWSER_TEST_F(GlicGeicAllowAssistantSwitchApiBrowserTest,
   ASSERT_TRUE(resolved_url.has_value());
   ASSERT_TRUE(geic::ShouldLatchToGeminiEnterprise(
       GetProfile(), base::OptionalToPtr(resolved_url)));
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGlicAssistantSelection,
+      std::to_underlying(prefs::AssistantSelection::kEnterprise));
   GetProfile()->GetPrefs()->SetString(
       prefs::kGlicProviderSwitchNoticeKnownProviderKey,
       resolved_url->url().spec());
