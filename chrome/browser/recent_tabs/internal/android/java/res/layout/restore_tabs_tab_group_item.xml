@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/restore_tabs_detail_sheet_tab_group_view"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingTop="@dimen/restore_tabs_tab_group_padding_vertical"
+    android:paddingBottom="@dimen/restore_tabs_tab_group_padding_vertical"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <FrameLayout
+        android:layout_width="40dp"
+        android:layout_height="@dimen/min_touch_target_size"
+        android:layout_marginStart="@dimen/restore_tabs_tab_icon_margin_horizontal"
+        android:layout_marginEnd="@dimen/restore_tabs_tab_icon_margin_horizontal"
+        android:importantForAccessibility="no">
+        <View
+            android:id="@+id/restore_tabs_tab_group_color_icon"
+            android:layout_width="@dimen/restore_tabs_tab_group_color_icon_size"
+            android:layout_height="@dimen/restore_tabs_tab_group_color_icon_size"
+            android:layout_gravity="center"
+            android:background="@drawable/oval_surface_0"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingTop="@dimen/restore_tabs_tab_group_text_padding_vertical"
+        android:paddingBottom="@dimen/restore_tabs_tab_group_text_padding_vertical"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/restore_tabs_tab_group_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.TextMedium.Primary"
+            android:textAlignment="viewStart"
+            android:ellipsize="end"
+            android:singleLine="true" />
+        <TextView
+            android:id="@+id/restore_tabs_tab_group_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.TextSmall.Secondary"
+            android:textAlignment="viewStart"
+            android:ellipsize="end"
+            android:singleLine="true" />
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/restore_tabs_tab_group_expand_icon"
+        android:layout_width="@dimen/restore_tabs_tab_group_chevron_size"
+        android:layout_height="@dimen/restore_tabs_tab_group_chevron_size"
+        android:layout_marginStart="@dimen/restore_tabs_detail_sheet_selected_icon_margin_start"
+        android:importantForAccessibility="no"
+        app:tint="@macro/default_icon_color"
+        app:srcCompat="@drawable/ic_expand_more_black_24dp" />
+    <CheckBox
+        android:id="@+id/restore_tabs_tab_group_checkbox"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minWidth="@dimen/min_touch_target_size"
+        android:minHeight="@dimen/min_touch_target_size"
+        android:gravity="center"
+        android:layout_marginEnd="@dimen/restore_tabs_tab_group_checkbox_margin_end" />
+    <TextView
+        android:id="@+id/restore_tabs_tab_group_already_open_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:maxWidth="@dimen/restore_tabs_tab_group_already_open_max_width"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:textAlignment="viewEnd"
+        android:layout_marginStart="@dimen/restore_tabs_detail_sheet_selected_icon_margin_start"
+        android:layout_marginEnd="@dimen/restore_tabs_detail_sheet_selected_icon_margin_end"
+        android:text="@string/restore_tabs_tab_group_already_open"
+        android:textAppearance="@style/TextAppearance.TextSmall.Secondary"
+        android:visibility="gone" />
+</LinearLayout>

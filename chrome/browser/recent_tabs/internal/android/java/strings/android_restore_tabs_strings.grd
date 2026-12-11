@@ -241,6 +241,12 @@ found in the LICENSE file.
       <message name="IDS_RESTORE_TABS_DEVICE_SCREEN_NOT_SELECTED_DESCRIPTION" desc="Accessibility string describing that no icon exists that indicates that a device is the currently selected one.">
         Not selected
       </message>
+      <message name="IDS_RESTORE_TABS_TAB_GROUP_ALREADY_OPEN" desc="Label shown on a tab group row in the Restore Tabs review screen when that tab group is already open on this device.">
+        Already open
+      </message>
+      <message name="IDS_RESTORE_TABS_TAB_GROUP_SELECT_CHECKBOX_DESCRIPTION" desc="Accessibility description for the checkbox that selects or deselects a tab group to restore on the Restore Tabs review screen.">
+        Select tab group <ph name="GROUP_TITLE">%1$s<ex>Shopping</ex></ph>
+      </message>
 
       <!-- Cross Device Pane Strings-->
       <message name="IDS_ACCESSIBILITY_CROSS_DEVICE_TABS" desc="Content description for the button to show the cross device tabs UI.">
