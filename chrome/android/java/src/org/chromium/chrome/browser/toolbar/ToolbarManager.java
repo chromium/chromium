@@ -43,7 +43,6 @@ import org.chromium.base.CallbackController;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.JavaExceptionReporter;
-import org.chromium.base.ObserverList;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.ValueChangedCallback;
@@ -133,8 +132,6 @@ import org.chromium.chrome.browser.offlinepages.OfflinePageTabData;
 import org.chromium.chrome.browser.omaha.UpdateMenuItemHelper;
 import org.chromium.chrome.browser.omnibox.LocationBar;
 import org.chromium.chrome.browser.omnibox.LocationBarCoordinator;
-import org.chromium.chrome.browser.omnibox.LocationBarDataProvider;
-import org.chromium.chrome.browser.omnibox.LocationBarDataProvider.AppInstallState;
 import org.chromium.chrome.browser.omnibox.LocationBarEmbedderUiOverrides;
 import org.chromium.chrome.browser.omnibox.LocationBarFocusScrimHandler;
 import org.chromium.chrome.browser.omnibox.NewTabPageDelegate;
@@ -259,7 +256,7 @@ import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.chrome.browser.util.BrowserUiUtils.ModuleTypeOnStartAndNtp;
-import org.chromium.chrome.browser.webapps.WebappRegistry;
+import org.chromium.chrome.browser.webapps.WebappRegistryAppInstalledDelegate;
 import org.chromium.components.browser_ui.accessibility.PageZoomManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
@@ -4319,65 +4316,5 @@ public class ToolbarManager
     public SettableNonNullObservableSupplier<Boolean>
             getMiniOriginBarSuppressToolbarSceneLayerSupplierForTesting() {
         return mMiniOriginBarSuppressToolbarSceneLayerSupplier;
-    }
-
-    private static class WebappRegistryAppInstalledDelegate
-            implements LocationBarDataProvider.AppInstalledDelegate, WebappRegistry.Observer {
-        private final ObserverList<Runnable> mObservers = new ObserverList<>();
-
-        public WebappRegistryAppInstalledDelegate() {
-            WebappRegistry.getInstance().registerObserver(this);
-        }
-
-        @Override
-        public @AppInstallState int getAppInstallState(@Nullable Tab tab) {
-            if (tab == null) return AppInstallState.NOT_INSTALLED;
-
-            if (WebappRegistry.getInstance().isAppInstalledForUrl(tab.getUrl())) {
-                return AppInstallState.INSTALLED;
-            }
-
-            String manifestId = WebappRegistry.getManifestIdOrUrl(tab);
-            if (WebappRegistry.getInstance().isWebApkPending(manifestId)) {
-                return AppInstallState.PENDING_INSTALL;
-            }
-
-            return AppInstallState.NOT_INSTALLED;
-        }
-
-        @Override
-        public void addObserver(Runnable observer) {
-            mObservers.addObserver(observer);
-        }
-
-        @Override
-        public void removeObserver(Runnable observer) {
-            mObservers.removeObserver(observer);
-        }
-
-        @Override
-        public void onOriginsWithInstalledAppChanged() {
-            // Note: This observer is notified when WebAPKs are registered or unregistered,
-            // as well as when verified TWAs are uninstalled (via InstalledWebappBroadcastReceiver
-            // and InstalledWebappPermissionStore). However, external TWA installs (and uninstalls
-            // of TWAs not yet verified in Chrome) are not received via broadcast events; their
-            // state is evaluated dynamically on each page navigation in isAppInstalled().
-            notifyObservers();
-        }
-
-        @Override
-        public void onPendingAppInstallStatusChanged() {
-            notifyObservers();
-        }
-
-        private void notifyObservers() {
-            for (Runnable observer : mObservers) {
-                observer.run();
-            }
-        }
-
-        public void destroy() {
-            WebappRegistry.getInstance().unregisterObserver(this);
-        }
     }
 }

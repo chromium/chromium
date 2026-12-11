@@ -101,15 +101,25 @@ public interface LocationBarDataProvider {
         AppInstallState.NOT_INSTALLED,
         AppInstallState.INSTALLED,
         AppInstallState.PENDING_INSTALL,
+        AppInstallState.UNKNOWN,
     })
     @interface AppInstallState {
         int NOT_INSTALLED = 0;
         int INSTALLED = 1;
         int PENDING_INSTALL = 2;
+        // Not known yet, for example while it is computed in the background. Hides the install
+        // button. Keep it non-zero: unstubbed mocks return 0, which must stay NOT_INSTALLED.
+        int UNKNOWN = 3;
     }
 
     /** Delegate to resolve the app install state for a tab. */
     interface AppInstalledDelegate {
+        /**
+         * Returns the app install state for {@code tab}. If the state is not known yet, this call
+         * can return {@link AppInstallState#UNKNOWN} and start an asynchronous background query.
+         * When the result changes the state, the delegate runs the observers added with {@link
+         * #addObserver}.
+         */
         @AppInstallState
         int getAppInstallState(@Nullable Tab tab);
 
@@ -234,7 +244,12 @@ public interface LocationBarDataProvider {
     /** Returns the user-selected placement of the Toolbar. */
     NonNullObservableSupplier<@ControlsPosition Integer> getToolbarPositionSupplier();
 
-    /** Returns the app install state for the current tab. */
+    /**
+     * Returns the app install state for the current tab. This call can start an asynchronous
+     * background query and return {@link AppInstallState#UNKNOWN} while it runs. When the result
+     * changes the state, observers get {@link Observer#onAppInstallationStateChanged()}. See {@link
+     * AppInstalledDelegate#getAppInstallState}.
+     */
     default @AppInstallState int getAppInstallState() {
         return AppInstallState.NOT_INSTALLED;
     }

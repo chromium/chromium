@@ -3216,6 +3216,13 @@ public class LocationBarMediatorUnitTest {
         doReturn(true).when(mAppBannerManagerJni).isProbablyPromotable(mWebContents);
         setUpTabletInstallButton();
 
+        // 0. Install state not known yet (computed asynchronously) -> Install button stays hidden.
+        doReturn(AppInstallState.UNKNOWN).when(mLocationBarDataProvider).getAppInstallState();
+        mTabletMediator.onAppInstallationStateChanged();
+        verify(mLocationBarTablet).setInstallButtonVisibility(false);
+
+        clearInvocations(mLocationBarTablet, mLocationBarEmbedder);
+
         // 1. App is not installed yet -> Install button should show
         doReturn(AppInstallState.NOT_INSTALLED).when(mLocationBarDataProvider).getAppInstallState();
         mTabletMediator.onAppInstallationStateChanged();
@@ -3279,8 +3286,8 @@ public class LocationBarMediatorUnitTest {
         setUpTabletInstallButton();
         clearInvocations(mLocationBarDataProvider);
 
-        // getAppInstallState() may do PackageManager IPCs, so it must not be queried when the
-        // page isn't promotable.
+        // getAppInstallState() can be expensive and can start a PackageManager query, so it must
+        // not be queried when the page is not promotable.
         mTabletMediator.onAppInstallationStateChanged();
         verify(mLocationBarTablet).setInstallButtonVisibility(false);
         verify(mLocationBarDataProvider, never()).getAppInstallState();
@@ -3766,6 +3773,20 @@ public class LocationBarMediatorUnitTest {
         doReturn(AppInstallState.PENDING_INSTALL)
                 .when(mLocationBarDataProvider)
                 .getAppInstallState();
+        mTabletMediator.onUrlChanged(/* isTabChanging= */ false);
+
+        assertFalse(mTabletMediator.shouldShowInstallButton());
+    }
+
+    @Test
+    public void testInstallButtonSuppressedWhenInstallStateUnknown() {
+        mTabletMediator.onFinishNativeInitialization();
+
+        doReturn(true).when(mAppBannerManagerJni).isProbablyPromotable(mWebContents);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(mTabletMediator.shouldShowInstallButton());
+
+        doReturn(AppInstallState.UNKNOWN).when(mLocationBarDataProvider).getAppInstallState();
         mTabletMediator.onUrlChanged(/* isTabChanging= */ false);
 
         assertFalse(mTabletMediator.shouldShowInstallButton());

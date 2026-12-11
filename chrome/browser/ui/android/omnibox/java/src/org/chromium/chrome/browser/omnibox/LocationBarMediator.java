@@ -2525,8 +2525,8 @@ public class LocationBarMediator
             return false;
         }
 
-        // Check the install state last: getAppInstallState() may make synchronous PackageManager
-        // IPCs, so only query it for pages that could otherwise show the install button.
+        // Check the install state last: getAppInstallState() can be expensive and can start a
+        // PackageManager query, so only ask for pages that could otherwise show the install button.
         return mLocationBarDataProvider.getAppInstallState() == AppInstallState.NOT_INSTALLED;
     }
 

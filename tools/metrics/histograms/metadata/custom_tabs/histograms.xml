@@ -861,7 +861,7 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="TrustedWebActivity.QueryFirstTwaPackageTime" units="ms"
+<histogram name="TrustedWebActivity.QueryFirstTwaPackageTime2" units="ms"
     expires_after="2027-06-13">
   <owner>dibyapal@chromium.org</owner>
   <owner>peconn@chromium.org</owner>
@@ -872,9 +872,17 @@ chromium-metrics-reviews@google.com.
     Records the time taken to query the PackageManager for the first installed
     TWA package that can handle a given URL.
 
-    Recorded on page navigations when checking if an installed web app exists
-    for the current URL to display the 'Open in app' button in the toolbar /
-    omnibar, as well as when determining app installation state in the app menu.
+    Recorded when the omnibox checks if a web app is installed for the current
+    page, to show or hide the install button. This check runs on a background
+    sequence, and its result is cached. Also recorded on the UI thread when the
+    app menu checks for an installed app, and when an external navigation checks
+    for an installed TWA. Not recorded when an in-scope WebAPK is already
+    installed, for non-HTTP/HTTPS URLs, or on omnibox cache hits. Emitted once
+    per uncached omnibox query, app menu check, or external navigation check.
+
+    Replaces TrustedWebActivity.QueryFirstTwaPackageTime, which recorded the
+    omnibox check synchronously on the UI thread on each install button update,
+    without a cache.
   </summary>
 </histogram>
 

@@ -241,7 +241,7 @@ public class TwaValidator {
             Supplier<List<ResolveInfo>> resolveInfoSupplier,
             Supplier<@Nullable Set<Token>> verifiedDelegateAppsSupplier) {
         try (TimingMetric unused =
-                TimingMetric.shortUptime("TrustedWebActivity.QueryFirstTwaPackageTime")) {
+                TimingMetric.shortUptime("TrustedWebActivity.QueryFirstTwaPackageTime2")) {
             Context context = ContextUtils.getApplicationContext();
             String currentBrowserPackage = context.getPackageName();
 
