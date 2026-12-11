@@ -34,8 +34,11 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.init.ActivityProfileProvider;
 import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils.State;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig;
@@ -357,9 +360,16 @@ public class SigninAndHistorySyncActivity extends FullscreenSigninAndHistorySync
                             }
                             if (intent == null) {
                                 // AccountManagerFacade couldn't create the intent, use SigninUtils
-                                // to open settings instead.
+                                // to open settings instead, unless the device doesn't allow adding
+                                // accounts.
                                 SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
-                                SigninUtils.openSettingsForAllAccounts(this);
+                                final Profile profile =
+                                        assumeNonNull(getProfileProviderSupplier().get())
+                                                .getOriginalProfile();
+                                final SigninManager signinManager =
+                                        IdentityServicesProvider.get().getSigninManager(profile);
+                                SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                        this, assertNonNull(signinManager));
                                 assumeNonNull(mCoordinator);
                                 mCoordinator.onAddAccountCanceled();
                                 return;

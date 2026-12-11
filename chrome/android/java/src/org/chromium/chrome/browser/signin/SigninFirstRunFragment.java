@@ -49,6 +49,7 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
+import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
 import org.chromium.chrome.browser.ui.device_lock.DeviceLockCoordinator;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.EnterpriseSignalsDisclaimerCoordinator;
@@ -264,8 +265,13 @@ public class SigninFirstRunFragment extends Fragment
                             }
 
                             // AccountManagerFacade couldn't create intent, use SigninUtils to open
-                            // settings instead.
-                            SigninUtils.openSettingsForAllAccounts(getActivity());
+                            // settings instead, unless the device doesn't allow adding accounts.
+                            final Profile profile =
+                                    assertNonNull(getProfileSupplier().get()).getOriginalProfile();
+                            final SigninManager signinManager =
+                                    IdentityServicesProvider.get().getSigninManager(profile);
+                            SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                    getActivity(), assertNonNull(signinManager));
                             mFullscreenSigninCoordinator.onAddAccountCanceled();
                         });
     }

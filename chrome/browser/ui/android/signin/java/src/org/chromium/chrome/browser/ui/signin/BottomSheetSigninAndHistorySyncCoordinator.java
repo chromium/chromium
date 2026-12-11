@@ -471,9 +471,11 @@ public class BottomSheetSigninAndHistorySyncCoordinator extends SigninAndHistory
                             intent -> {
                                 if (intent == null) {
                                     // AccountManagerFacade couldn't create the intent, use
-                                    // SigninUtils to open settings instead.
+                                    // SigninUtils to open settings instead, unless the device
+                                    // doesn't allow adding accounts.
                                     SigninMetricsUtils.logAddAccountStateHistogram(State.FAILED);
-                                    SigninUtils.openSettingsForAllAccounts(mActivity);
+                                    SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                            mActivity, assertNonNull(mSigninManager));
                                     return;
                                 }
                                 SigninMetricsUtils.logAddAccountStateHistogram(State.STARTED);

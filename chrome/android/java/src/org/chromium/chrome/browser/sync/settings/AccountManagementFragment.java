@@ -364,8 +364,10 @@ public class AccountManagementFragment extends ChromeBaseSettingsFragment
                                     startActivity(intent);
                                 } else {
                                     // AccountManagerFacade couldn't create intent, use SigninUtils
-                                    // to open settings instead.
-                                    SigninUtils.openSettingsForAllAccounts(getActivity());
+                                    // to open settings instead, unless the device doesn't allow
+                                    // adding accounts.
+                                    SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                            getActivity(), getSigninManager());
                                 }
 
                                 // Return to the last opened tab if triggered from the content area.

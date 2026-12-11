@@ -342,8 +342,9 @@ public class AccountPickerBottomSheetMediator
                 intent -> {
                     if (intent == null) {
                         // AccountManagerFacade couldn't create intent, use SigninUtils to open
-                        // settings instead.
-                        SigninUtils.openSettingsForAllAccounts(mActivity);
+                        // settings instead, unless the device doesn't allow adding accounts.
+                        SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                mActivity, mSigninManager);
                         return;
                     }
 

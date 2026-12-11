@@ -159,16 +159,23 @@ final class SigninBridge {
             return;
         }
         GURL initialTabURL = tab.getUrl();
+        // The SigninManager is looked up here, and not in the callback, because the tab's profile
+        // may be destroyed before the callback runs.
+        final SigninManager signinManager =
+                assertNonNull(
+                        IdentityServicesProvider.get()
+                                .getSigninManager(tab.getProfile().getOriginalProfile()));
         AccountManagerFacade accountManagerFacade = AccountManagerFacadeProvider.getInstance();
         accountManagerFacade.createAddAccountIntent(
                 prefilledEmail,
                 (@Nullable Intent intent) -> {
                     if (intent == null) {
                         // AccountManagerFacade couldn't create intent, use SigninUtils to open
-                        // settings instead.
+                        // settings instead, unless the device doesn't allow adding accounts.
                         Activity activity = windowAndroid.getActivity().get();
                         if (activity != null) {
-                            SigninUtils.openSettingsForAllAccounts(activity);
+                            SigninUtils.openDeviceSettingsForAllAccountsUnlessBlocked(
+                                    activity, signinManager);
                         }
                         return;
                     }

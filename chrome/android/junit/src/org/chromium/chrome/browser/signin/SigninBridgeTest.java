@@ -702,6 +702,45 @@ public class SigninBridgeTest {
     }
 
     @Test
+    public void testStartAddAccountFlow_noIntent_addAccountNotDisabled_opensSettings() {
+        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
+        mAccountManagerTestRule.getAccountManagerFacade().setAddingAccountsAllowed(false);
+        // With the DisableAddAccountWhenRestricted flag off, the restriction is ignored.
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
+
+        SigninBridge.startAddAccountFlow(
+                mTabMock,
+                /* prefilledEmail= */ null,
+                mContinueUrl,
+                mAccountPickerBottomSheetCoordinatorFactoryMock,
+                mExtensionName);
+
+        final Intent intent = shadowOf(activity).getNextStartedActivity();
+        Assert.assertNotNull(intent);
+        Assert.assertEquals(Settings.ACTION_SYNC_SETTINGS, intent.getAction());
+    }
+
+    @Test
+    public void testStartAddAccountFlow_noIntent_addAccountDisabled_doesNotOpenSettings() {
+        final Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        when(mWindowAndroidMock.getActivity()).thenReturn(new WeakReference<>(activity));
+        mAccountManagerTestRule.getAccountManagerFacade().setAddingAccountsAllowed(false);
+        // With the DisableAddAccountWhenRestricted flag on, the restriction counts.
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+
+        SigninBridge.startAddAccountFlow(
+                mTabMock,
+                /* prefilledEmail= */ null,
+                mContinueUrl,
+                mAccountPickerBottomSheetCoordinatorFactoryMock,
+                mExtensionName);
+
+        Assert.assertNull(shadowOf(activity).getNextStartedActivity());
+        verify(mWindowAndroidMock, never()).showIntent(any(Intent.class), any(), any());
+    }
+
+    @Test
     public void testSigninDeepLinkFlow_userSignedOut_targetAccountNotOnDevice() {
         Context context = Robolectric.buildActivity(Activity.class).get();
         lenient().when(mWindowAndroidMock.getContext()).thenReturn(new WeakReference<>(context));

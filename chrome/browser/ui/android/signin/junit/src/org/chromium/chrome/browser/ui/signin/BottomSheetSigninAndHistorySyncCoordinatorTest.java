@@ -4,7 +4,10 @@
 
 package org.chromium.chrome.browser.ui.signin;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -12,8 +15,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.provider.Settings;
 
 import org.junit.After;
 import org.junit.Before;
@@ -38,6 +44,7 @@ import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtils;
+import org.chromium.chrome.browser.signin.services.SigninMetricsUtils.State;
 import org.chromium.chrome.browser.signin.services.SigninMetricsUtilsJni;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.NoAccountSigninMode;
 import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncConfig.WithAccountSigninMode;
@@ -177,6 +184,38 @@ public class BottomSheetSigninAndHistorySyncCoordinatorTest {
         // This mode doesn't read canAddAccount(), which would enroll the device in the field trial.
         verify(mSigninManagerMock, never()).canAddAccount();
         assertFalse(wasCantAddAccountToastShown());
+    }
+
+    @Test
+    public void testAddAccount_noIntent_addAccountNotDisabled_opensSettings() {
+        stubBottomSheetDependencies();
+        startActivitylessSigninFlow();
+        // canAddAccount() returns true, as with the DisableAddAccountWhenRestricted flag off.
+        mAccountManagerTestRule.getAccountManagerFacade().setAddingAccountsAllowed(false);
+
+        mCoordinator.addAccount();
+
+        final Intent intent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(intent);
+        assertEquals(Settings.ACTION_SYNC_SETTINGS, intent.getAction());
+    }
+
+    @Test
+    public void testAddAccount_noIntent_addAccountDisabled_doesNotOpenSettings() {
+        stubBottomSheetDependencies();
+        startActivitylessSigninFlow();
+        mAccountManagerTestRule.getAccountManagerFacade().setAddingAccountsAllowed(false);
+        // With the DisableAddAccountWhenRestricted flag on, the restriction counts.
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        final HistogramWatcher addAccountStateWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecords("Signin.AddAccountState", State.REQUESTED, State.FAILED)
+                        .build();
+
+        mCoordinator.addAccount();
+
+        assertNull(shadowOf(mActivity).getNextStartedActivity());
+        addAccountStateWatcher.assertExpected();
     }
 
     /** Stubs what the coordinator needs to show the sign-in bottom sheet. */
