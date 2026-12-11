@@ -299,6 +299,16 @@ class BaseActionItemBuilderT {
     return std::move(this->SetAccelerator(accelerator));
   }
 
+  BuilderT& SetAccelerators(base::span<const ui::Accelerator> accelerators) & {
+    action_item_->SetAccelerators(accelerators);
+    return static_cast<BuilderT&>(*this);
+  }
+
+  BuilderT&& SetAccelerators(
+      base::span<const ui::Accelerator> accelerators) && {
+    return std::move(this->SetAccelerators(accelerators));
+  }
+
   BuilderT& SetChecked(bool checked) & {
     action_item_->SetChecked(checked);
     return static_cast<BuilderT&>(*this);
@@ -461,8 +471,20 @@ class COMPONENT_EXPORT(ACTIONS) ActionItem : public BaseAction {
   void SetAccessibleName(std::u16string_view accessible_name);
   std::optional<ActionId> GetActionId() const;
   void SetActionId(std::optional<ActionId> action_id);
+  // Returns the primary accelerator for this action, or an empty
+  // ui::Accelerator if none is set.
   ui::Accelerator GetAccelerator() const;
+  // Sets the primary accelerator (replacing any existing accelerators). Passing
+  // an empty ui::Accelerator clears all accelerators.
   void SetAccelerator(ui::Accelerator accelerator);
+  // Returns all accelerators associated with this action in priority order
+  // (the first entry is the primary accelerator returned by GetAccelerator()).
+  base::span<const ui::Accelerator> GetAccelerators() const;
+  // Replaces all accelerators associated with this action. Empty accelerators
+  // and duplicates are ignored.
+  void SetAccelerators(base::span<const ui::Accelerator> accelerators);
+  // Appends an accelerator if non-empty and not already present.
+  void AddAccelerator(ui::Accelerator accelerator);
   bool GetChecked() const;
   void SetChecked(bool checked);
   bool GetEnabled() const;
@@ -531,7 +553,7 @@ class COMPONENT_EXPORT(ACTIONS) ActionItem : public BaseAction {
   bool updated_ = false;
   std::u16string accessible_name_;
   std::optional<ActionId> action_id_;
-  ui::Accelerator accelerator_;
+  std::vector<ui::Accelerator> accelerators_;
   bool checked_ = false;
   bool enabled_ = true;
   std::optional<int> group_id_;

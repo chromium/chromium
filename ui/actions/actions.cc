@@ -224,14 +224,52 @@ void ActionItem::SetActionId(std::optional<ActionId> action_id) {
 }
 
 ui::Accelerator ActionItem::GetAccelerator() const {
-  return accelerator_;
+  return accelerators_.empty() ? ui::Accelerator() : accelerators_.front();
 }
 
 void ActionItem::SetAccelerator(ui::Accelerator accelerator) {
-  if (accelerator_ == accelerator) {
+  if (accelerator.IsEmpty()) {
+    if (accelerators_.empty()) {
+      return;
+    }
+    accelerators_.clear();
+    ActionItemChanged();
     return;
   }
-  accelerator_ = accelerator;
+  if (accelerators_.size() == 1 && accelerators_.front() == accelerator) {
+    return;
+  }
+  accelerators_ = {accelerator};
+  ActionItemChanged();
+}
+
+base::span<const ui::Accelerator> ActionItem::GetAccelerators() const {
+  return accelerators_;
+}
+
+void ActionItem::SetAccelerators(
+    base::span<const ui::Accelerator> accelerators) {
+  std::vector<ui::Accelerator> deduplicated;
+  deduplicated.reserve(accelerators.size());
+  for (const ui::Accelerator& accelerator : accelerators) {
+    if (!accelerator.IsEmpty() &&
+        !std::ranges::contains(deduplicated, accelerator)) {
+      deduplicated.push_back(accelerator);
+    }
+  }
+  if (accelerators_ == deduplicated) {
+    return;
+  }
+  accelerators_ = std::move(deduplicated);
+  ActionItemChanged();
+}
+
+void ActionItem::AddAccelerator(ui::Accelerator accelerator) {
+  if (accelerator.IsEmpty() ||
+      std::ranges::contains(accelerators_, accelerator)) {
+    return;
+  }
+  accelerators_.push_back(accelerator);
   ActionItemChanged();
 }
 

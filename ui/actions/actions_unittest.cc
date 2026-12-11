@@ -663,6 +663,32 @@ TEST_F(ActionItemTest, PopulateChildItemsWithoutCallback) {
   action_item->PopulateChildItems();
 }
 
+TEST_F(ActionItemTest, MultipleAccelerators) {
+  const ui::Accelerator primary(ui::VKEY_R, ui::EF_CONTROL_DOWN);
+  const ui::Accelerator secondary(ui::VKEY_F5, ui::EF_NONE);
+
+  auto action_item = ActionItem::Builder()
+                         .SetActionId(kActionTest1)
+                         .SetAccelerators({primary, secondary, primary})
+                         .Build();
+
+  EXPECT_EQ(action_item->GetAccelerator(), primary);
+  EXPECT_THAT(action_item->GetAccelerators(),
+              testing::ElementsAre(primary, secondary));
+
+  const ui::Accelerator tertiary(ui::VKEY_BROWSER_REFRESH, ui::EF_NONE);
+  action_item->AddAccelerator(tertiary);
+  action_item->AddAccelerator(tertiary);           // duplicate ignored
+  action_item->AddAccelerator(ui::Accelerator());  // empty ignored
+  EXPECT_THAT(action_item->GetAccelerators(),
+              testing::ElementsAre(primary, secondary, tertiary));
+
+  // SetAccelerator(empty) clears all accelerators.
+  action_item->SetAccelerator(ui::Accelerator());
+  EXPECT_TRUE(action_item->GetAccelerator().IsEmpty());
+  EXPECT_TRUE(action_item->GetAccelerators().empty());
+}
+
 TEST_F(ActionItemTest, ActionBuilderSetPopulateChildrenCallback) {
   bool callback_called = false;
   auto builder =
