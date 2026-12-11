@@ -4,20 +4,25 @@
 
 #include "chrome/browser/ui/extensions/extension_post_install_dialog_model.h"
 
+#include "base/check.h"
+#include "base/feature_list.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/extensions/commands/command_service.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/sync/extension_sync_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/signin_promo_util.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/common/extensions/api/omnibox/omnibox_handler.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
+#include "extensions/browser/permissions_manager.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/command.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia_operations.h"
@@ -81,6 +86,21 @@ std::u16string MakeHowToUseText(const extensions::ActionInfo* action,
                        : l10n_util::GetStringFUTF16(message_id, extra);
 }
 
+bool ShouldShowWithheldPermissionsText(Profile* profile,
+                                       const extensions::Extension* extension) {
+  if (!base::FeatureList::IsEnabled(
+          extensions_features::kExtensionInstallSiteAccessOptions)) {
+    return false;
+  }
+
+  // PermissionsManager redirects off-the-record profiles to the original
+  // profile and is always available for profiles that support extensions.
+  auto* permissions_manager = extensions::PermissionsManager::Get(profile);
+  CHECK(permissions_manager);
+  return permissions_manager->CanAffectExtension(*extension) &&
+         permissions_manager->HasWithheldHostPermissions(*extension);
+}
+
 }  // namespace
 
 ExtensionPostInstallDialogModel::ExtensionPostInstallDialogModel(
@@ -90,13 +110,34 @@ ExtensionPostInstallDialogModel::ExtensionPostInstallDialogModel(
     : icon_(icon),
       extension_id_(extension->id()),
       extension_name_(extension->name()) {
+  // When host permissions are withheld on install ("on-click"), replace the
+  // standard body text with instructions on how to activate the extension based
+  // on whether its icon is pinned to the toolbar.
+  if (ShouldShowWithheldPermissionsText(profile, extension)) {
+    // The post-install dialog is shown in a normal window even if installed
+    // from incognito. Unlike PermissionsManager, ToolbarActionsModel maintains
+    // a separate instance for incognito profiles (which omits newly installed
+    // extensions), so query the original profile's model.
+    ToolbarActionsModel* const toolbar_model =
+        ToolbarActionsModel::Get(profile->GetOriginalProfile());
+    CHECK(toolbar_model);
+    const bool is_pinned = toolbar_model->IsActionPinned(extension->id());
+    how_to_use_text_ = l10n_util::GetStringUTF16(
+        is_pinned ? IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO
+                  : IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO);
+    show_how_to_use_ = true;
+    show_how_to_manage_ = false;
+    show_key_binding_ = false;
+    return;
+  }
+
   const std::string& keyword = extensions::OmniboxInfo::GetKeyword(extension);
-  std::optional<extensions::Command> command =
-      CommandForExtensionAction(extension, profile);
   const auto* action_info =
       extensions::ActionInfo::GetExtensionActionInfo(extension);
 
   const bool toolbar_action = !!action_info;
+  std::optional<extensions::Command> command =
+      CommandForExtensionAction(extension, profile);
 
   show_how_to_use_ =
       (toolbar_action && !action_info->synthesized) || !keyword.empty();

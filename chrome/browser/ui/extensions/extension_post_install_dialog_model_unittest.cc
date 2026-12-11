@@ -5,19 +5,29 @@
 #include "chrome/browser/ui/extensions/extension_post_install_dialog_model.h"
 
 #include "base/command_line.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
+#include "chrome/browser/extensions/extension_action_test_util.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_service_test_with_install.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/extensions/api/omnibox.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/manifest_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/l10n/l10n_util.h"
 
 using extensions::Extension;
 
@@ -32,6 +42,10 @@ class ExtensionPostInstallDialogModelTest
     extensions::ExtensionServiceTestWithInstall::SetUp();
     InitializeEmptyExtensionService();
     service()->Init();
+    ToolbarActionsModel* model = extensions::extension_action_test_util::
+        CreateToolbarModelForProfileWithoutWaitingForReady(profile());
+    ASSERT_TRUE(base::test::RunUntil(
+        [model]() { return model->actions_initialized(); }));
   }
 
  protected:
@@ -57,6 +71,10 @@ class ExtensionPostInstallDialogModelTest
             base::DictValue()
                 .Set("suggested_key", key)
                 .Set("description", "Invoke the page action")));
+  }
+
+  ToolbarActionsModel* toolbar_model() {
+    return ToolbarActionsModel::Get(profile());
   }
 };
 
@@ -148,4 +166,188 @@ TEST_F(ExtensionPostInstallDialogModelTest, OmniboxKeywordAndSyntheticAction) {
   // This extension has a synthesized action and an omnibox keyword – it should
   // have how-to-use text.
   EXPECT_TRUE(model.show_how_to_use());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_Pinned) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddHostPermission("<all_urls>")
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+  toolbar_model()->SetActionVisibility(extension->id(), true);
+  ASSERT_TRUE(toolbar_model()->IsActionPinned(extension->id()));
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_FALSE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO),
+      model.GetHowToUseText());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_Unpinned) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddHostPermission("<all_urls>")
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+  ASSERT_FALSE(toolbar_model()->IsActionPinned(extension->id()));
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_FALSE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO),
+      model.GetHowToUseText());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_DefaultPinnedFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {extensions_features::kExtensionInstallSiteAccessOptions,
+       features::kExtensionsPinnedByDefault},
+      {});
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, true);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddHostPermission("<all_urls>")
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+  ASSERT_TRUE(toolbar_model()->IsActionPinned(extension->id()));
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_FALSE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO),
+      model.GetHowToUseText());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_SyntheticAction) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .AddHostPermission("<all_urls>")
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+  ASSERT_FALSE(toolbar_model()->IsActionPinned(extension->id()));
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_FALSE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO),
+      model.GetHowToUseText());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_WithKeyBinding) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
+
+  auto builder = extensions::ExtensionBuilder("Foo");
+  builder.SetAction(extensions::ActionInfo::Type::kBrowser);
+  builder.SetManifestVersion(2);
+  builder.AddHostPermission("<all_urls>");
+  builder.AddFlags(Extension::WITHHOLD_PERMISSIONS);
+  AddBrowserActionKeyBinding(&builder, "Alt+Shift+E");
+  auto extension = builder.Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+  toolbar_model()->SetActionVisibility(extension->id(), true);
+  ASSERT_TRUE(toolbar_model()->IsActionPinned(extension->id()));
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  // The on-click body text intentionally omits shortcut text, so the
+  // "Manage shortcuts" link is also hidden.
+  EXPECT_TRUE(model.show_how_to_use());
+  EXPECT_FALSE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+  EXPECT_EQ(
+      l10n_util::GetStringUTF16(IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO),
+      model.GetHowToUseText());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest, GrantedPermissionsOnInstall) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddHostPermission("<all_urls>")
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  // When permissions are granted on install ("always on all sites"), the
+  // dialog text should remain unchanged.
+  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest, NoHostPermissionsOnInstall) {
+  base::test::ScopedFeatureList feature_list(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
+}
+
+TEST_F(ExtensionPostInstallDialogModelTest,
+       WithheldPermissionsOnInstall_FeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      extensions_features::kExtensionInstallSiteAccessOptions);
+
+  auto extension = extensions::ExtensionBuilder("Foo")
+                       .SetAction(extensions::ActionInfo::Type::kAction)
+                       .AddHostPermission("<all_urls>")
+                       .AddFlags(Extension::WITHHOLD_PERMISSIONS)
+                       .Build();
+  registrar()->OnExtensionInstalled(extension.get(), syncer::StringOrdinal());
+
+  ExtensionPostInstallDialogModel model(profile(), extension.get(), SkBitmap());
+
+  EXPECT_FALSE(model.show_how_to_use());
+  EXPECT_TRUE(model.show_how_to_manage());
+  EXPECT_FALSE(model.show_key_binding());
 }

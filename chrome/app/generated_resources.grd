@@ -5415,6 +5415,12 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_EXTENSION_INSTALLED_OMNIBOX_KEYWORD_INFO" desc="Text displayed in the InfoBubble which explains that this extension has an keyword that can be used with the omnibox.">
           To use this extension, type "<ph name="EXTENSION_KEYWORD">$1<ex>search</ex></ph>", then TAB, then your command or search.
         </message>
+        <message name="IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO" desc="Body text displayed in the post-install dialog when the user selects 'on-click' site access during installation and the extension icon is pinned to the toolbar.">
+          To start using this extension, click its icon in the toolbar or select it from the extensions menu
+        </message>
+        <message name="IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO" desc="Body text displayed in the post-install dialog when the user selects 'on-click' site access during installation and the extension icon is not pinned to the toolbar.">
+          To start using this extension, open the extensions menu in the toolbar and click this extension
+        </message>
 
         <if expr="not is_chromeos and not is_macosx">
           <message name="IDS_EXTENSION_INSTALLED_MANAGE_INFO" desc="Text displayed in the InfoBubble with instructions on how to find the chrome://extensions/ management page">

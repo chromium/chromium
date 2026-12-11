@@ -3,19 +3,36 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/extensions/extension_post_install_dialog.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
+#include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "chrome/browser/ui/ui_features.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/view_utils.h"
+#include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
 
 class ExtensionPostInstallDialogViewUtilsBrowserTest
@@ -111,4 +128,134 @@ IN_PROC_BROWSER_TEST_F(ExtensionPostInstallDialogViewUtilsBrowserTest,
 IN_PROC_BROWSER_TEST_F(ExtensionPostInstallDialogViewUtilsBrowserTest,
                        MAYBE_InvokeUi_SignInPromo) {
   ShowAndVerifyUi();
+}
+
+namespace {
+
+void CollectLabelTexts(const views::View* view,
+                       std::vector<std::u16string>& out_texts) {
+  if (const auto* label = views::AsViewClass<views::Label>(view)) {
+    out_texts.emplace_back(label->GetText());
+  }
+  for (const views::View* child : view->children()) {
+    CollectLabelTexts(child, out_texts);
+  }
+}
+
+}  // namespace
+
+class ExtensionPostInstallDialogSiteAccessBrowserTest
+    : public extensions::ExtensionBrowserTest {
+ public:
+  ExtensionPostInstallDialogSiteAccessBrowserTest() {
+    feature_list_.InitWithFeatures(
+        {extensions_features::kExtensionInstallSiteAccessOptions,
+         features::kExtensionsPinnedByDefault},
+        {});
+  }
+
+  views::Widget* TriggerDialogForInstalledExtension(
+      scoped_refptr<const extensions::Extension> extension) {
+    views::AnyWidgetObserver observer(views::test::AnyWidgetTestPasskey{});
+    views::Widget* bubble_widget = nullptr;
+    base::RunLoop run_loop;
+    observer.set_shown_callback(
+        base::BindLambdaForTesting([&](views::Widget* widget) {
+          bubble_widget = widget;
+          run_loop.Quit();
+        }));
+
+    extensions::TriggerPostInstallDialog(
+        profile(), extension, SkBitmap(),
+        base::BindOnce(
+            [](BrowserWindowInterface* b) {
+              return b->GetActiveTabInterface()->GetContents();
+            },
+            browser()));
+
+    extension_registrar()->OnExtensionInstalled(extension.get(),
+                                                syncer::StringOrdinal());
+
+    run_loop.Run();
+    if (bubble_widget) {
+      views::test::WidgetVisibleWaiter(bubble_widget).Wait();
+    }
+    return bubble_widget;
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(ExtensionPostInstallDialogSiteAccessBrowserTest,
+                       WithheldPermissionsOnInstall_Pinned) {
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, true);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test Extension")
+          .SetAction(extensions::ActionInfo::Type::kAction)
+          .AddHostPermission("<all_urls>")
+          .AddFlags(extensions::Extension::WITHHOLD_PERMISSIONS)
+          .Build();
+
+  views::Widget* bubble_widget = TriggerDialogForInstalledExtension(extension);
+  ASSERT_TRUE(bubble_widget);
+  ASSERT_TRUE(
+      ToolbarActionsModel::Get(profile())->IsActionPinned(extension->id()));
+
+  std::vector<std::u16string> labels;
+  CollectLabelTexts(bubble_widget->GetContentsView(), labels);
+  EXPECT_THAT(labels, testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO)));
+  EXPECT_THAT(labels, testing::Not(testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_MANAGE_INFO))));
+
+  bubble_widget->CloseNow();
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPostInstallDialogSiteAccessBrowserTest,
+                       WithheldPermissionsOnInstall_Unpinned) {
+  profile()->GetPrefs()->SetBoolean(prefs::kExtensionsPinnedByDefault, false);
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test Extension")
+          .SetAction(extensions::ActionInfo::Type::kAction)
+          .AddHostPermission("<all_urls>")
+          .AddFlags(extensions::Extension::WITHHOLD_PERMISSIONS)
+          .Build();
+
+  views::Widget* bubble_widget = TriggerDialogForInstalledExtension(extension);
+  ASSERT_TRUE(bubble_widget);
+  ASSERT_FALSE(
+      ToolbarActionsModel::Get(profile())->IsActionPinned(extension->id()));
+
+  std::vector<std::u16string> labels;
+  CollectLabelTexts(bubble_widget->GetContentsView(), labels);
+  EXPECT_THAT(labels, testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO)));
+  EXPECT_THAT(labels, testing::Not(testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_MANAGE_INFO))));
+
+  bubble_widget->CloseNow();
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionPostInstallDialogSiteAccessBrowserTest,
+                       GrantedPermissionsOnInstall) {
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test Extension")
+          .SetAction(extensions::ActionInfo::Type::kAction)
+          .AddHostPermission("<all_urls>")
+          .Build();
+
+  views::Widget* bubble_widget = TriggerDialogForInstalledExtension(extension);
+  ASSERT_TRUE(bubble_widget);
+
+  std::vector<std::u16string> labels;
+  CollectLabelTexts(bubble_widget->GetContentsView(), labels);
+  EXPECT_THAT(labels, testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_MANAGE_INFO)));
+  EXPECT_THAT(labels, testing::Not(testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_ON_CLICK_PINNED_INFO))));
+  EXPECT_THAT(labels, testing::Not(testing::Contains(l10n_util::GetStringUTF16(
+                          IDS_EXTENSION_INSTALLED_ON_CLICK_UNPINNED_INFO))));
+
+  bubble_widget->CloseNow();
 }
