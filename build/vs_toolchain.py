@@ -93,6 +93,33 @@ def _HostIsWindows():
     return sys.platform in ('win32', 'cygwin')
 
 
+def _RebaseToolchainPath(p, src_dir=None):
+    """Rebases an absolute win_toolchain path onto |src_dir| if present there.
+
+    Under a virtual build path (e.g. DEPOT_TOOLS_USE_VIRTUAL_BUILD_PATH=1),
+    build/win_toolchain.json still contains paths rooted at the physical
+    checkout. Rebase paths under third_party/depot_tools/win_toolchain/ onto
+    the active checkout root so downstream scripts compute valid relative paths.
+    """
+    if not p or not os.path.isabs(p):
+        return p
+    if src_dir is None:
+        src_dir = os.path.dirname(script_dir)
+    if p == src_dir or p.startswith(src_dir + os.sep):
+        return p
+    marker = (
+        os.sep
+        + os.path.join('third_party', 'depot_tools', 'win_toolchain')
+        + os.sep
+    )
+    idx = p.rfind(marker)
+    if idx >= 0:
+        candidate = os.path.join(src_dir, p[idx + 1 :])
+        if os.path.exists(candidate):
+            return candidate
+    return p
+
+
 def SetEnvironmentAndGetRuntimeDllDirs():
     """Sets up os.environ to use the depot_tools VS toolchain with gyp, and
     returns the location of the VC runtime DLLs so they can be copied into
@@ -123,14 +150,27 @@ def SetEnvironmentAndGetRuntimeDllDirs():
         with open(json_data_file, 'r') as tempf:
             toolchain_data = json.load(tempf)
 
-        toolchain = toolchain_data['path']
+        raw_toolchain = toolchain_data['path']
+        toolchain = _RebaseToolchainPath(raw_toolchain)
+
+        def _RebaseSubpath(p):
+            if (
+                p
+                and toolchain != raw_toolchain
+                and p.startswith(raw_toolchain + os.sep)
+            ):
+                return toolchain + p[len(raw_toolchain) :]
+            return _RebaseToolchainPath(p)
+
         version = toolchain_data['version']  # noqa: F841
-        win_sdk = toolchain_data.get('win_sdk')
-        wdk = toolchain_data['wdk']
+        win_sdk = _RebaseSubpath(toolchain_data.get('win_sdk'))
+        wdk = _RebaseSubpath(toolchain_data['wdk'])
         # TODO(scottmg): The order unfortunately matters in these. They should be
         # split into separate keys for x64/x86/arm64. (See CopyDlls call below).
         # http://crbug.com/345992
-        vs_runtime_dll_dirs = toolchain_data['runtime_dirs']
+        vs_runtime_dll_dirs = [
+            _RebaseSubpath(d) for d in toolchain_data['runtime_dirs']
+        ]
         # The number of runtime_dirs in the toolchain_data was two (x64/x86) but
         # changed to three (x64/x86/arm64) and this code needs to handle both
         # possibilities, which can change independently from this code.

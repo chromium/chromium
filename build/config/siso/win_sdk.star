@@ -18,7 +18,20 @@ def __win_toolchain_dir(ctx):
         return None
     data = json.decode(str(ctx.fs.read("build/win_toolchain.json")))
     if "path" in data:
-        return ctx.fs.canonpath(data["path"])
+        p = ctx.fs.canonpath(data["path"])
+        if path.isabs(p):
+            # Under a virtual build path (DEPOT_TOOLS_USE_VIRTUAL_BUILD_PATH=1),
+            # build/win_toolchain.json still holds the physical checkout path,
+            # which canonpath cannot relativize against the virtual exec root.
+            # On Windows canonpath returns such paths with backslashes.
+            p_slash = p.replace("\\", "/")
+            marker = "/third_party/depot_tools/win_toolchain/"
+            idx = p_slash.rfind(marker)
+            if idx >= 0:
+                rel = p_slash[idx + 1:]
+                if ctx.fs.exists(rel):
+                    return rel
+        return p
     return None
 
 def __win_sdk_version(ctx):
