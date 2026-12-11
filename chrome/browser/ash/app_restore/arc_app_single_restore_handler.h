@@ -21,6 +21,10 @@
 
 class Profile;
 
+namespace apps {
+class AppService;
+}  // namespace apps
+
 namespace ash::app_restore {
 
 // ArcAppSingleRestoreHandler class restore single ARC app with ghost window
@@ -29,10 +33,12 @@ class ArcAppSingleRestoreHandler
     : public full_restore::ArcGhostWindowHandler::Observer {
  public:
   // `profile` is the Profile whose ARC app is restored by `this`.
+  // `app_service` is the AppService for the user of `profile`.
   // `ghost_window_handler` is used to show the ghost window.
-  // Both must not be null and must outlive `this`.
+  // All must not be null and must outlive `this`.
   ArcAppSingleRestoreHandler(
       Profile* profile,
+      apps::AppService* app_service,
       full_restore::ArcGhostWindowHandler* ghost_window_handler);
   ~ArcAppSingleRestoreHandler() override;
 
@@ -71,6 +77,7 @@ class ArcAppSingleRestoreHandler
   void SendAppLaunchRequestToARC();
 
   const raw_ref<Profile> profile_;
+  const raw_ref<apps::AppService> app_service_;
   const raw_ref<full_restore::ArcGhostWindowHandler> ghost_window_handler_;
 
   std::optional<std::string> app_id_;

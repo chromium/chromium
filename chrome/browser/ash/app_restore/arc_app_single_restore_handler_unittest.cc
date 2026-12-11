@@ -6,6 +6,8 @@
 
 #include "ash/test/ash_test_base.h"
 #include "base/memory/raw_ptr.h"
+#include "chrome/browser/apps/app_service/app_service_proxy.h"
+#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_restore/arc_ghost_window_handler.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -73,6 +75,10 @@ class ArcAppSingleRestoreHandlerTest : public testing::Test {
 
   TestingProfile* profile() const { return profile_; }
 
+  apps::AppService* app_service() {
+    return apps::AppServiceProxyFactory::GetForProfile(profile_);
+  }
+
   full_restore::ArcGhostWindowHandler* window_handler() {
     return ghost_window_handler_.get();
   }
@@ -92,7 +98,8 @@ class ArcAppSingleRestoreHandlerTest : public testing::Test {
 };
 
 TEST_F(ArcAppSingleRestoreHandlerTest, NotLaunchIfShelfNotReady) {
-  ArcAppSingleRestoreHandler handler(profile(), window_handler());
+  ArcAppSingleRestoreHandler handler(profile(), app_service(),
+                                     window_handler());
   handler.LaunchGhostWindowWithApp(
       "not_exist_app_id", nullptr, 0 /*event_flags*/,
       arc::GhostWindowType::kAppLaunch, arc::mojom::WindowInfoPtr());
@@ -100,7 +107,8 @@ TEST_F(ArcAppSingleRestoreHandlerTest, NotLaunchIfShelfNotReady) {
 }
 
 TEST_F(ArcAppSingleRestoreHandlerTest, PendingLaunchIfShelfHasReady) {
-  ArcAppSingleRestoreHandler handler(profile(), window_handler());
+  ArcAppSingleRestoreHandler handler(profile(), app_service(),
+                                     window_handler());
 
   const std::string fake_app_id = "not_exist_app_id";
   auto window_info = arc::mojom::WindowInfo::New();
@@ -118,7 +126,8 @@ TEST_F(ArcAppSingleRestoreHandlerTest, PendingLaunchIfShelfHasReady) {
 }
 
 TEST_F(ArcAppSingleRestoreHandlerTest, NullBoundsNotCauseCrash) {
-  ArcAppSingleRestoreHandler handler(profile(), window_handler());
+  ArcAppSingleRestoreHandler handler(profile(), app_service(),
+                                     window_handler());
 
   const std::string fake_app_id = "not_exist_app_id";
   auto window_info = arc::mojom::WindowInfo::New();

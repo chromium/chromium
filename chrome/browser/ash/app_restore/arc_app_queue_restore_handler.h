@@ -31,6 +31,7 @@ class PrefService;
 class Profile;
 
 namespace apps {
+class AppService;
 class AppUpdate;
 }  // namespace apps
 
@@ -88,10 +89,13 @@ class ArcAppQueueRestoreHandler
   // `this`. In tests, it may be null.
   // `profile` is the Profile whose ARC apps are restored by `this`. It must not
   // be null and must outlive `this`.
+  // `app_service` must not be null, and must outlive `this`. It is the
+  // AppService for the user of `profile`.
   ArcAppQueueRestoreHandler(
       PrefService* local_state,
       SchedulerConfigurationManagerBase* scheduler_configuration_manager,
-      Profile* profile);
+      Profile* profile,
+      apps::AppService* app_service);
   ArcAppQueueRestoreHandler(const ArcAppQueueRestoreHandler&) = delete;
   ArcAppQueueRestoreHandler& operator=(const ArcAppQueueRestoreHandler&) =
       delete;
@@ -208,6 +212,9 @@ class ArcAppQueueRestoreHandler
 
   const raw_ref<PrefService> local_state_;
   const raw_ref<Profile> profile_;
+
+  // The AppService for the user of `profile_`. Outlives `this`.
+  const raw_ref<apps::AppService> app_service_;
 
   raw_ptr<AppLaunchHandler, DanglingUntriaged> handler_ = nullptr;
 

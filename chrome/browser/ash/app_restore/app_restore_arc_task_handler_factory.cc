@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/app_restore/app_restore_arc_task_handler_factory.h"
 
+#include "base/check.h"
+#include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs_factory.h"
 #include "chrome/browser/ash/app_restore/app_restore_arc_task_handler.h"
@@ -51,12 +53,15 @@ AppRestoreArcTaskHandlerFactory::BuildServiceInstanceForBrowserContext(
     return nullptr;
   }
 
+  // ARC is allowed only for the primary user's Profile, so AppService is always
+  // available.
+  CHECK(apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile));
   // NOTE: Allow g_browser_process here as this class is initialized lazily
   // with base::NoDestructor.
   return std::make_unique<AppRestoreArcTaskHandler>(
       g_browser_process->local_state(),
       g_browser_process->platform_part()->scheduler_configuration_manager(),
-      profile);
+      profile, apps::AppServiceProxyFactory::GetForProfile(profile));
 }
 
 }  // namespace ash::app_restore

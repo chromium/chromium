@@ -5,9 +5,8 @@
 #include "chrome/browser/ash/app_restore/arc_app_single_restore_handler.h"
 
 #include "base/check_deref.h"
+#include "base/functional/callback_helpers.h"
 #include "base/task/single_thread_task_runner.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_restore/arc_ghost_window_handler.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -15,6 +14,7 @@
 #include "components/app_restore/app_restore_data.h"
 #include "components/app_restore/app_restore_utils.h"
 #include "components/app_restore/full_restore_utils.h"
+#include "components/services/app_service/public/cpp/app_service.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_constants.h"
 #include "ui/gfx/geometry/insets.h"
@@ -47,8 +47,10 @@ float GetDisplayScaleFactor(int64_t display_id) {
 
 ArcAppSingleRestoreHandler::ArcAppSingleRestoreHandler(
     Profile* profile,
+    apps::AppService* app_service,
     full_restore::ArcGhostWindowHandler* ghost_window_handler)
     : profile_(CHECK_DEREF(profile)),
+      app_service_(CHECK_DEREF(app_service)),
       ghost_window_handler_(CHECK_DEREF(ghost_window_handler)) {
   observation_.Observe(&ghost_window_handler_.get());
 }
@@ -189,18 +191,16 @@ void ArcAppSingleRestoreHandler::SendAppLaunchRequestToARC() {
   if (!app_id_.has_value())
     return;
 
-  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(&profile_.get());
-  CHECK(proxy, base::NotFatalUntil::M160);
-
   // TODO(sstan): Add new launch source.
   if (intent_) {
-    proxy->LaunchAppWithIntent(app_id_.value(), ui::EF_NONE, std::move(intent_),
-                               apps::LaunchSource::kFromFullRestore,
-                               std::move(window_info_), base::DoNothing());
+    app_service_->LaunchAppWithIntent(
+        app_id_.value(), ui::EF_NONE, std::move(intent_),
+        apps::LaunchSource::kFromFullRestore, std::move(window_info_),
+        base::DoNothing());
   } else {
-    proxy->Launch(app_id_.value(), ui::EF_NONE,
-                  apps::LaunchSource::kFromFullRestore,
-                  std::move(window_info_));
+    app_service_->Launch(app_id_.value(), ui::EF_NONE,
+                         apps::LaunchSource::kFromFullRestore,
+                         std::move(window_info_));
   }
 
   // Remove app_id_ to make sure it only be called once for each app_id.

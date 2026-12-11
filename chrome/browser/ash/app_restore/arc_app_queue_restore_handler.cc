@@ -17,8 +17,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/launch_utils.h"
 #include "chrome/browser/apps/app_service/metrics/app_platform_metrics.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_list_prefs.h"
@@ -48,6 +46,7 @@
 #include "components/app_restore/window_properties.h"
 #include "components/exo/wm_helper.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
+#include "components/services/app_service/public/cpp/app_service.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/intent.h"
 #include "components/services/app_service/public/cpp/types_util.h"
@@ -93,13 +92,11 @@ constexpr char kGhostWindowPopToArcHistogram[] = "Arc.LaunchedWithGhostWindow";
 ArcAppQueueRestoreHandler::ArcAppQueueRestoreHandler(
     PrefService* local_state,
     SchedulerConfigurationManagerBase* scheduler_configuration_manager,
-    Profile* profile)
-    : local_state_(CHECK_DEREF(local_state)), profile_(CHECK_DEREF(profile)) {
-  // This is used only for the Profile for which ARC is allowed, so AppService
-  // should be always available.
-  CHECK(apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(
-      &profile_.get()));
-
+    Profile* profile,
+    apps::AppService* app_service)
+    : local_state_(CHECK_DEREF(local_state)),
+      profile_(CHECK_DEREF(profile)),
+      app_service_(CHECK_DEREF(app_service)) {
   if (aura::Env::HasInstance())
     env_observer_.Observe(aura::Env::GetInstance());
 
@@ -158,9 +155,7 @@ void ArcAppQueueRestoreHandler::RestoreArcApps(
       AppRestoreArcTaskHandlerFactory::GetForProfile(&profile_.get())
           ->window_handler();
 
-  apps::AppRegistryCache& cache =
-      apps::AppServiceProxyFactory::GetForProfile(&profile_.get())
-          ->AppRegistryCache();
+  apps::AppRegistryCache& cache = app_service_->AppRegistryCache();
 
   // Observe AppRegistryCache to get the notification when the app is ready.
   if (!app_registry_cache_observer_.IsObserving())
@@ -406,9 +401,7 @@ void ArcAppQueueRestoreHandler::PrepareLaunchApps() {
   if (app_ids_.empty())
     return;
 
-  apps::AppRegistryCache& cache =
-      apps::AppServiceProxyFactory::GetForProfile(&profile_.get())
-          ->AppRegistryCache();
+  apps::AppRegistryCache& cache = app_service_->AppRegistryCache();
 
   // Add the app to `app_ids` if there is a launch list from the restore data
   // for the app.
@@ -649,9 +642,6 @@ void ArcAppQueueRestoreHandler::LaunchAppWindow(const std::string& app_id,
 
   first_run_ = false;
 
-  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(&profile_.get());
-  CHECK(proxy, base::NotFatalUntil::M160);
-
   CHECK(app_restore_data->event_flag.has_value(), base::NotFatalUntil::M160);
 
   apps::WindowInfoPtr window_info =
@@ -670,13 +660,14 @@ void ArcAppQueueRestoreHandler::LaunchAppWindow(const std::string& app_id,
   }
 
   if (app_restore_data->intent) {
-    proxy->LaunchAppWithIntent(app_id, app_restore_data->event_flag.value(),
-                               app_restore_data->intent->Clone(),
-                               apps::LaunchSource::kFromFullRestore,
-                               std::move(window_info), base::DoNothing());
+    app_service_->LaunchAppWithIntent(
+        app_id, app_restore_data->event_flag.value(),
+        app_restore_data->intent->Clone(), apps::LaunchSource::kFromFullRestore,
+        std::move(window_info), base::DoNothing());
   } else {
-    proxy->Launch(app_id, app_restore_data->event_flag.value(),
-                  apps::LaunchSource::kFromFullRestore, std::move(window_info));
+    app_service_->Launch(app_id, app_restore_data->event_flag.value(),
+                         apps::LaunchSource::kFromFullRestore,
+                         std::move(window_info));
   }
 
   if (!HasRestoreData())

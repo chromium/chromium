@@ -17,6 +17,10 @@
 class PrefService;
 class Profile;
 
+namespace apps {
+class AppService;
+}  // namespace apps
+
 namespace ash {
 
 class SchedulerConfigurationManagerBase;
@@ -57,10 +61,13 @@ class AppRestoreArcTaskHandler : public KeyedService,
   // `scheduler_configuration_manager` should be non-null and must outlive
   // `this`. In tests, it may be null.
   // `profile` must not be null and must outlive `this`.
+  // `app_service` must not be null, and must outlive `this`. It is the
+  // AppService for the user of `profile`.
   AppRestoreArcTaskHandler(
       PrefService* local_state,
       SchedulerConfigurationManagerBase* scheduler_configuration_manager,
-      Profile* profile);
+      Profile* profile,
+      apps::AppService* app_service);
   AppRestoreArcTaskHandler(const AppRestoreArcTaskHandler&) = delete;
   AppRestoreArcTaskHandler& operator=(const AppRestoreArcTaskHandler&) = delete;
   ~AppRestoreArcTaskHandler() override;
@@ -129,6 +136,9 @@ class AppRestoreArcTaskHandler : public KeyedService,
   const raw_ptr<SchedulerConfigurationManagerBase>
       scheduler_configuration_manager_;
   const raw_ref<Profile> profile_;
+
+  // The AppService for the user of `profile_`. Outlives `this`.
+  const raw_ref<apps::AppService> app_service_;
 
   base::ScopedObservation<ArcAppListPrefs, ArcAppListPrefs::Observer>
       arc_prefs_observer_{this};
