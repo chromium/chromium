@@ -2548,10 +2548,10 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/css/css-content/quotes-036.html [ Failure ]
-external/wpt/css/css-text/word-break/word-break-keep-hangul-001.html [ Failure ]
-external/wpt/dom/events/Event-stopPropagation-cancel-bubbling.html [ Failure ]
-[ Mac ] external/wpt/webrtc-encoded-transform/RTCRtpScriptTransformer-generateKeyFrame.https.html [ Skip Timeout ]
+crbug.com/595745123 external/wpt/css/css-content/quotes-036.html [ Failure ]
+crbug.com/595675725 external/wpt/css/css-text/word-break/word-break-keep-hangul-001.html [ Failure ]
+crbug.com/595695126 external/wpt/dom/events/Event-stopPropagation-cancel-bubbling.html [ Failure ]
+crbug.com/595760557 [ Mac ] external/wpt/webrtc-encoded-transform/RTCRtpScriptTransformer-generateKeyFrame.https.html [ Skip Timeout ]
 crbug.com/595499443 external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-006.html [ Failure ]
 crbug.com/595499443 external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-009.html [ Failure ]
 crbug.com/595499443 external/wpt/css/css-overflow/line-clamp/discard/discard-multicol-011.html [ Failure ]
