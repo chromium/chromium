@@ -161,6 +161,7 @@
 
 // Did consent to Gemini.
 - (void)didConsentGemini {
+  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept, _entryPoint);
   gemini::UpdateUserConsentPrefs(YES, _prefService);
   [self handleFRECompletion:YES];
 }
@@ -176,6 +177,7 @@
 
 // Did refuse Gemini consent.
 - (void)didRefuseGeminiConsent {
+  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss, _entryPoint);
   gemini::UpdateUserConsentPrefs(NO, _prefService);
   [self handleFRECompletion:NO];
 }
@@ -202,7 +204,8 @@
   if (_firstRunType == GeminiFirstRunType::kLive) {
     RecordLiveFREConsentLinkClick();
   } else {
-    RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick);
+    RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick,
+                                _entryPoint);
   }
   if ([actionString isEqualToString:kGeminiFirstFootnoteLinkAction]) {
     [self openNewTabWithURL:GURL(kFirstFootnoteLinkURL)];

@@ -79,6 +79,12 @@ extern const char kFirstRunEntryPointHistogram[];
 // UMA histogram key for IOS.Gemini.FRE.ConsentAction.
 extern const char kFirstRunConsentActionHistogram[];
 
+// UMA histogram keys for IOS.Gemini.FRE.ConsentAction.{Accept, Dismiss,
+// LinkClick}, which record the entry point that triggered the FRE.
+extern const char kFirstRunConsentActionAcceptHistogram[];
+extern const char kFirstRunConsentActionDismissHistogram[];
+extern const char kFirstRunConsentActionLinkClickHistogram[];
+
 // UMA histogram key for IOS.Gemini.Session.PromptCount.
 extern const char kSessionPromptCountHistogram[];
 
@@ -116,8 +122,10 @@ enum class IOSGeminiFirstRunAction {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSGeminiFirstRunAction)
 
-// Records the user action on the FRE Consent Screen.
-void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action);
+// Records the user action on the FRE Consent Screen, and the `entry_point` that
+// triggered the FRE for that action.
+void RecordFirstRunConsentAction(IOSGeminiFirstRunAction action,
+                                 gemini::EntryPoint entry_point);
 
 // Enum for the IOS.Gemini.Live.FREOutcome histogram.
 // LINT.IfChange(IOSGeminiLiveFREOutcome)

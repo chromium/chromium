@@ -4,12 +4,10 @@
 
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller.h"
 
-#import "base/test/metrics/histogram_tester.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_step.h"
-#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -27,7 +25,6 @@ class GeminiConsentViewControllerTest : public PlatformTest {
   void SetUp() override {
     PlatformTest::SetUp();
     mock_mutator_ = OCMProtocolMock(@protocol(GeminiFirstRunMutator));
-    histogram_tester_ = std::make_unique<base::HistogramTester>();
   }
 
   void TearDown() override {
@@ -54,7 +51,6 @@ class GeminiConsentViewControllerTest : public PlatformTest {
   }
 
   id mock_mutator_;
-  std::unique_ptr<base::HistogramTester> histogram_tester_;
 };
 
 // Tests initialization with a managed account.
@@ -77,16 +73,6 @@ TEST_F(GeminiConsentViewControllerTest, InitializationWithNonManagedAccount) {
   EXPECT_TRUE(view_controller.navigationItem.hidesBackButton);
 }
 
-// Tests that tapping the primary button records metrics.
-TEST_F(GeminiConsentViewControllerTest, PrimaryButtonRecordsMetrics) {
-  GeminiConsentViewController* view_controller =
-      CreateViewController(NO, @"us");
-  [view_controller didTapPrimaryButton];
-  histogram_tester_->ExpectUniqueSample(
-      kFirstRunConsentActionHistogram,
-      static_cast<int>(IOSGeminiFirstRunAction::kAccept), 1);
-}
-
 // Tests that tapping the primary button calls the right mutator function.
 TEST_F(GeminiConsentViewControllerTest, PrimaryButtonCallsMutator) {
   GeminiConsentViewController* view_controller =
@@ -94,16 +80,6 @@ TEST_F(GeminiConsentViewControllerTest, PrimaryButtonCallsMutator) {
   OCMExpect([mock_mutator_ didConsentGemini]);
   [view_controller didTapPrimaryButton];
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
-}
-
-// Tests that tapping the secondary button records metrics.
-TEST_F(GeminiConsentViewControllerTest, SecondaryButtonRecordsMetrics) {
-  GeminiConsentViewController* view_controller =
-      CreateViewController(NO, @"us");
-  [view_controller didTapSecondaryButton];
-  histogram_tester_->ExpectUniqueSample(
-      kFirstRunConsentActionHistogram,
-      static_cast<int>(IOSGeminiFirstRunAction::kDismiss), 1);
 }
 
 // Tests that tapping the secondary button calls the right mutator function.

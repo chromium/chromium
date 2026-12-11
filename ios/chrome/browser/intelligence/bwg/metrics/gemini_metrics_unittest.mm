@@ -723,3 +723,37 @@ TEST_F(GeminiMetricsTest, RecordContextualCueInteraction) {
   histogram_tester_.ExpectTotalCount(kContextualCueInteractionTravelHistogram,
                                      1);
 }
+
+// Tests that `RecordFirstRunConsentAction` records the user action, the
+// aggregate histogram, and the entry point in the per-action histogram.
+TEST_F(GeminiMetricsTest, RecordFirstRunConsentAction) {
+  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept,
+                              gemini::EntryPoint::OverflowMenu);
+  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss,
+                              gemini::EntryPoint::ContextualCueChip);
+  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick,
+                              gemini::EntryPoint::AIHub);
+
+  EXPECT_EQ(1,
+            user_action_tester_.GetActionCount("MobileGeminiFREConsentAccept"));
+  EXPECT_EQ(
+      1, user_action_tester_.GetActionCount("MobileGeminiFREConsentDismiss"));
+  EXPECT_EQ(
+      1, user_action_tester_.GetActionCount("MobileGeminiFREConsentLinkClick"));
+
+  histogram_tester_.ExpectBucketCount(kFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kAccept, 1);
+  histogram_tester_.ExpectBucketCount(kFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kDismiss, 1);
+  histogram_tester_.ExpectBucketCount(kFirstRunConsentActionHistogram,
+                                      IOSGeminiFirstRunAction::kLinkClick, 1);
+  histogram_tester_.ExpectTotalCount(kFirstRunConsentActionHistogram, 3);
+
+  histogram_tester_.ExpectUniqueSample(kFirstRunConsentActionAcceptHistogram,
+                                       gemini::EntryPoint::OverflowMenu, 1);
+  histogram_tester_.ExpectUniqueSample(kFirstRunConsentActionDismissHistogram,
+                                       gemini::EntryPoint::ContextualCueChip,
+                                       1);
+  histogram_tester_.ExpectUniqueSample(kFirstRunConsentActionLinkClickHistogram,
+                                       gemini::EntryPoint::AIHub, 1);
+}

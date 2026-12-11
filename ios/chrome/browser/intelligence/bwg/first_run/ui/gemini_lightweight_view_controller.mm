@@ -8,7 +8,6 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_accordion_view.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
-#import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
@@ -107,12 +106,10 @@ const CGFloat kMediumSpacing = 20.0;
 }
 
 - (void)didTapPrimaryButton {
-  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept);
   [self.mutator didConsentGemini];
 }
 
 - (void)didTapSecondaryButton {
-  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss);
   [self.mutator didRefuseGeminiConsent];
 }
 

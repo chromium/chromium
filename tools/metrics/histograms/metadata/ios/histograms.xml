@@ -3669,6 +3669,22 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Gemini.FRE.ConsentAction.{Action}"
+    enum="IOSGeminiEntryPoint" expires_after="2027-05-19">
+  <owner>kanouche@google.com</owner>
+  <owner>bling-alchemy-eng@google.com</owner>
+  <summary>
+    Records the entry point that triggered the Gemini FRE when the user {Action}
+    on the consent screen. Recorded together with IOS.Gemini.FRE.ConsentAction.
+  </summary>
+  <token key="Action">
+    <variant name="Accept" summary="accepted"/>
+    <variant name="Dismiss" summary="dismissed"/>
+    <variant name="LinkClick"
+        summary="tapped a link for additional information"/>
+  </token>
+</histogram>
+
 <histogram name="IOS.Gemini.FRE.EntryPoint" enum="IOSGeminiEntryPoint"
     expires_after="2027-04-18">
   <owner>sebsg@chromium.org</owner>
