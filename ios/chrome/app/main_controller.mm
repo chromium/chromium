@@ -184,7 +184,7 @@
 #endif
 
 #if !BUILDFLAG(IS_IOS_MACCATALYST)
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
 #endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {

@@ -59,8 +59,7 @@
 #import "ios/chrome/common/app_group/app_group_constants.h"
 
 #if !BUILDFLAG(IS_IOS_MACCATALYST)
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
-#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
+#import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_manager.h"
 #endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
 namespace {
@@ -168,8 +167,7 @@ void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
   feature_engagement::RegisterLocalStatePrefs(registry);
 
 #if !BUILDFLAG(IS_IOS_MACCATALYST)
-  DefaultBrowserAPICallTracker::RegisterLocalStatePrefs(registry);
-  DefaultBrowserAPIMonitor::RegisterLocalStatePrefs(registry);
+  DefaultBrowserAPIManager::RegisterLocalStatePrefs(registry);
 #endif  // !BUILDFLAG(IS_IOS_MACCATALYST)
 
   // Preferences related to the profile manager.

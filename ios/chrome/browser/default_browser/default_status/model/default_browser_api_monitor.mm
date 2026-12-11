@@ -4,12 +4,10 @@
 
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_monitor.h"
 
-#import <memory>
 #import <optional>
 #import <string_view>
 
 #import "base/check.h"
-#import "base/check_deref.h"
 #import "base/check_is_test.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/rand_util.h"
@@ -19,7 +17,6 @@
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_browser_api_call_tracker.h"
 #import "ios/chrome/browser/default_browser/default_status/model/default_status_types.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/utils/first_run_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 
@@ -251,16 +248,4 @@ void DefaultBrowserAPIMonitor::RunCohortCheckIfDueForTesting(
     int cohort_override) {
   CHECK_IS_TEST();
   RunDefaultStatusCheck(&local_state_.get(), *call_tracker_, cohort_override);
-}
-
-void TriggerDefaultStatusCheck() {
-  PrefService& local_state =
-      CHECK_DEREF(GetApplicationContext()->GetLocalState());
-  std::unique_ptr<DefaultBrowserAPICallTracker> call_tracker =
-      DefaultBrowserAPICallTracker::CreateIfAvailable(local_state);
-  if (!call_tracker) {
-    return;
-  }
-  DefaultBrowserAPIMonitor monitor(local_state, *call_tracker);
-  monitor.RunCohortCheckIfDue();
 }

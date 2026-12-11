@@ -12,6 +12,8 @@ source_set("model") {
     "default_browser_api_call_tracker.h",
     "default_browser_api_call_tracker.mm",
     "default_browser_api_call_tracker_testing.h",
+    "default_browser_api_manager.h",
+    "default_browser_api_manager.mm",
     "default_browser_api_monitor.h",
     "default_browser_api_monitor.mm",
     "default_status_types.h",
@@ -44,6 +46,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "default_browser_api_call_tracker_unittest.mm",
+    "default_browser_api_manager_unittest.mm",
     "default_browser_api_monitor_unittest.mm",
   ]
   deps = [

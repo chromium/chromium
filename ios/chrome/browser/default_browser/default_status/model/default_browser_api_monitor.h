@@ -49,10 +49,4 @@ class DefaultBrowserAPIMonitor {
   const raw_ref<DefaultBrowserAPICallTracker> call_tracker_;
 };
 
-// Queries the system API to determine whether Chrome is the default browser,
-// and logs the result. This is NOT meant to be used by feature code, as the
-// system call is rate limited. Instead, use the helpers in default browser
-// utils to check whether Chrome is likely the default browser.
-void TriggerDefaultStatusCheck();
-
 #endif  // IOS_CHROME_BROWSER_DEFAULT_BROWSER_DEFAULT_STATUS_MODEL_DEFAULT_BROWSER_API_MONITOR_H_
