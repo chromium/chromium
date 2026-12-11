@@ -5,12 +5,7 @@
 import("//build/buildflag_header.gni")
 import("//components/viz/common/debugger/viz_debugger.gni")
 import("//components/viz/viz.gni")
-import("//gpu/vulkan/features.gni")
-import("//skia/features.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
-import("//testing/test.gni")
-
-import("//third_party/inspector_protocol/inspector_protocol.gni")
 
 always_enable_blending_for_primary = is_castos || is_cast_android
 assert(enable_cast_overlay_strategy || !always_enable_blending_for_primary)
@@ -223,8 +218,6 @@ viz_component("common") {
       "display/use_layered_window.cc",
       "display/use_layered_window.h",
     ]
-
-    deps += [ "//ui/base" ]
   }
 
   if (is_ios) {
@@ -234,10 +227,6 @@ viz_component("common") {
     ]
 
     frameworks = [ "CoreGraphics.framework" ]
-  }
-
-  if (is_android) {
-    deps += [ "//gpu/config" ]
   }
 
   public_deps = [

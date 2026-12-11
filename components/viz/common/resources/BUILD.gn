@@ -21,7 +21,6 @@ viz_component("shared_image_format") {
     "//services/viz/public/mojom/compositing/internal:singleplanar_format",
   ]
   deps = [
-    "//base",
     "//skia",
     "//third_party/angle:includes",
     "//ui/gfx:buffer_types",

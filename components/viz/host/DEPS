@@ -15,7 +15,6 @@ include_rules = [
   "+gpu/webgpu/dawn_commit_hash.h",
   "+media/base/video_types.h",
   "+media/capture/mojom",
-  "+media/media_buildflags.h",
   "+mojo/public/cpp",
   "+services/service_manager/public",
   "+services/viz/privileged/mojom",

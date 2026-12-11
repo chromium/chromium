@@ -4,7 +4,6 @@
 
 import("//build/config/ui.gni")
 import("//components/viz/viz.gni")
-import("//testing/test.gni")
 
 if (is_ios && skia_use_dawn) {
   bundle_data("unit_tests_filter_bundle_data") {
@@ -16,8 +15,6 @@ if (is_ios && skia_use_dawn) {
 }
 
 viz_test("viz_unittests") {
-  configs = []
-
   use_xvfb = use_xvfb_in_this_config
 
   sources = [ "test/run_all_unittests.cc" ]

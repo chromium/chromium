@@ -3,7 +3,6 @@
 # found in the LICENSE file.
 
 import("//build/buildflag_header.gni")
-import("//build/config/ui.gni")
 import("//components/viz/viz.gni")
 import("//ui/gl/features.gni")
 
@@ -144,7 +143,6 @@ viz_source_set("test_suite") {
     ":test_support",
     "//base",
     "//base/test:test_support",
-    "//components/vrp_flags:buildflags",
     "//ui/events/platform",
     "//ui/gl:test_support",
   ]
@@ -161,7 +159,6 @@ viz_source_set("unit_tests") {
     ":test_support",
     "//base",
     "//base/test:test_support",
-    "//components/vrp_flags:buildflags",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/angle:includes",

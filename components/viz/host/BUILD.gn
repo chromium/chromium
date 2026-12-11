@@ -85,16 +85,10 @@ viz_source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/viz/test:test_support",
-    "//gpu/ipc/host",
-    "//media:media_buildflags",
     "//mojo/public/cpp/bindings",
     "//services/viz/privileged/mojom",
     "//services/viz/public/mojom",
     "//testing/gmock",
     "//testing/gtest",
   ]
-
-  if (use_ozone) {
-    deps += [ "//ui/ozone" ]
-  }
 }

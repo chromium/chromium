@@ -2,7 +2,6 @@
 
 include_rules = [
   "+components/viz/client",
-  "+gpu/GLES2/gl2extchromium.h",
   "+gpu/command_buffer/client",
   "+gpu/command_buffer/common",
   "+mojo/public/cpp/system/buffer.h",

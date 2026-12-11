@@ -12,6 +12,7 @@ viz_component("client") {
     "frame_eviction_manager.h",
     "frame_evictor.cc",
     "frame_evictor.h",
+    "viz_client_export.h",
   ]
 
   defines = [ "VIZ_CLIENT_IMPLEMENTATION" ]
@@ -22,11 +23,6 @@ viz_component("client") {
     "//mojo/public/cpp/system",
     "//skia",
     "//third_party/angle:includes",
-  ]
-  deps = [
-    "//cc/base",
-    "//gpu/command_buffer/client:gles2_interface",
-    "//gpu/command_buffer/client:raster_interface",
   ]
 }
 
@@ -41,7 +37,6 @@ viz_source_set("unit_tests") {
     ":client",
     "//base",
     "//base/test:test_support",
-    "//components/viz/client",
     "//components/viz/test:test_suite",
     "//components/viz/test:test_support",
     "//gpu/command_buffer/client:raster_interface",
