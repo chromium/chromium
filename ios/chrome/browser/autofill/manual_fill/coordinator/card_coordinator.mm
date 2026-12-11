@@ -69,11 +69,11 @@
 // FallbackCoordinatorDelegate)
 @dynamic delegate;
 
-- (instancetype)
-    initWithBaseViewController:(UIViewController*)viewController
-                       browser:(Browser*)browser
-              injectionHandler:(ManualFillInjectionHandler*)injectionHandler
-        showAutofillFormButton:(BOOL)showAutofillFormButton {
+- (instancetype)initWithBaseViewController:(UIViewController*)viewController
+                                   browser:(Browser*)browser
+                          injectionHandler:
+                              (ManualFillInjectionHandler*)injectionHandler
+                    showAutofillFormButton:(BOOL)showAutofillFormButton {
   self = [super initWithBaseViewController:viewController
                                    browser:browser
                           injectionHandler:injectionHandler];
@@ -186,6 +186,11 @@
 
 - (void)onDismissCompleted:(ManualFillCreditCard*)card
                  fieldType:(manual_fill::PaymentFieldType)fieldType {
+  // Don't unmask or cache the card for a frame other than the recorded one.
+  if (![self.injectionHandler isFocusInRecordedFrame]) {
+    return;
+  }
+
   std::optional<const autofill::CreditCard> autofillCreditCard =
       [self.cardMediator findCreditCardfromGUID:card.GUID];
   if (!autofillCreditCard) {

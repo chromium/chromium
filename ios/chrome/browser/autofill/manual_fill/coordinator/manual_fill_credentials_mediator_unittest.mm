@@ -195,7 +195,8 @@ class ManualFillCredentialsMediatorTest : public PlatformTest {
     OCMExpect([content_injector() userDidPickContent:expected_password
                                        passwordField:YES
                                        requiresHTTPS:YES
-                                     jumpToNextField:YES]);
+                                     jumpToNextField:YES
+                                   requiresSameFrame:YES]);
 
     [mediator() didTapPasswordChipForCredential:credential];
 
@@ -330,7 +331,8 @@ TEST_F(ManualFillCredentialsMediatorTest, DidTapUsernameChipInjectsUsername) {
   OCMExpect([content_injector() userDidPickContent:kTestUsername
                                      passwordField:NO
                                      requiresHTTPS:NO
-                                   jumpToNextField:YES]);
+                                   jumpToNextField:YES
+                                 requiresSameFrame:YES]);
 
   [mediator() didTapUsernameChipForCredential:credential];
 

@@ -125,7 +125,8 @@ class TestChromeAutofillClient : public autofill::ChromeAutofillClientIOS {
 - (void)userDidPickContent:(NSString*)content
              passwordField:(BOOL)passwordField
              requiresHTTPS:(BOOL)requiresHTTPS
-           jumpToNextField:(BOOL)jumpToNextField {
+           jumpToNextField:(BOOL)jumpToNextField
+         requiresSameFrame:(BOOL)requiresSameFrame {
 }
 - (void)autofillFormWithCredential:(ManualFillCredential*)credential
                       shouldReauth:(BOOL)shouldReauth {
@@ -220,7 +221,8 @@ class ManualFillCardMediatorTest : public PlatformTest {
     OCMExpect([content_injector() userDidPickContent:expected_value
                                        passwordField:NO
                                        requiresHTTPS:requires_https
-                                     jumpToNextField:YES]);
+                                     jumpToNextField:YES
+                                   requiresSameFrame:YES]);
   }
 
   // Sets up `content_injector_` and `navigation_delegate_` expectations for a
@@ -557,7 +559,8 @@ TEST_F(ManualFillCardMediatorTest, DidTapButtons_RespectsInjectionCheck) {
   OCMReject([content_injector() userDidPickContent:[OCMArg any]
                                      passwordField:NO
                                      requiresHTTPS:NO
-                                   jumpToNextField:NO])
+                                   jumpToNextField:NO
+                                 requiresSameFrame:NO])
       .ignoringNonObjectArgs();
   OCMReject([navigation_delegate()
                 requestFullCreditCard:[OCMArg any]

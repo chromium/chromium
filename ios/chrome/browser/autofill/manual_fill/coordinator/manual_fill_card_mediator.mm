@@ -264,7 +264,8 @@ std::vector<CreditCard> FetchCards(
   [self.contentInjector userDidPickContent:fillValue
                              passwordField:NO
                              requiresHTTPS:requiresHTTPS
-                           jumpToNextField:YES];
+                           jumpToNextField:YES
+                         requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForCard:(ManualFillCreditCard*)card
@@ -530,7 +531,8 @@ std::vector<CreditCard> FetchCards(
   [self.contentInjector userDidPickContent:fillValue
                              passwordField:NO
                              requiresHTTPS:YES
-                           jumpToNextField:YES];
+                           jumpToNextField:YES
+                         requiresSameFrame:YES];
 }
 
 @end

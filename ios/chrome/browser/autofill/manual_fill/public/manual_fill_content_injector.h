@@ -34,10 +34,13 @@
 // context to be injected.
 // @param jumpToNextField YES if focus should move to the next form field after
 // filling.
+// @param requiresSameFrame YES to skip the fill if focus moved to another
+// frame since manual fill opened.
 - (void)userDidPickContent:(NSString*)content
              passwordField:(BOOL)passwordField
              requiresHTTPS:(BOOL)requiresHTTPS
-           jumpToNextField:(BOOL)jumpToNextField;
+           jumpToNextField:(BOOL)jumpToNextField
+         requiresSameFrame:(BOOL)requiresSameFrame;
 
 // Called when the user wants to entirely fill the current password form with a
 // credential. No-op if the current form is not a password form.

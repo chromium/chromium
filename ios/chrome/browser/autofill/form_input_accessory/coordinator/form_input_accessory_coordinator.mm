@@ -524,6 +524,7 @@ void UndoInSessionSuppressedEntity(
                 didPressManualFillButton:(UIButton*)manualFillButton
                              forDataType:
                                  (manual_fill::ManualFillDataType)dataType {
+  [self.injectionHandler recordFocusedFrame];
   BOOL invokedOnObfuscatedField =
       [_formInputAccessoryMediator lastFocusedFieldWasObfuscated];
 

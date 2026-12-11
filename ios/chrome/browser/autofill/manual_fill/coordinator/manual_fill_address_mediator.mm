@@ -201,7 +201,8 @@ base::UserMetricsAction ActionForFieldType(
   [self.contentInjector userDidPickContent:ValueForFieldType(address, fieldType)
                              passwordField:NO
                              requiresHTTPS:NO
-                           jumpToNextField:YES];
+                           jumpToNextField:YES
+                         requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForAddress:(ManualFillAddress*)address

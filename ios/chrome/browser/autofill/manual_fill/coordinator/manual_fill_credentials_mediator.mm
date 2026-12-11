@@ -700,7 +700,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   [self.contentInjector userDidPickContent:credential.username
                              passwordField:NO
                              requiresHTTPS:NO
-                           jumpToNextField:YES];
+                           jumpToNextField:YES
+                         requiresSameFrame:YES];
 }
 
 - (void)didTapPasswordChipForCredential:(ManualFillCredential*)credential {
@@ -717,7 +718,8 @@ void LogAutofillFormButtonTappedMetrics(bool from_all_passwords_context,
   [self.contentInjector userDidPickContent:credential.password
                              passwordField:YES
                              requiresHTTPS:YES
-                           jumpToNextField:YES];
+                           jumpToNextField:YES
+                         requiresSameFrame:YES];
 }
 
 - (void)didTapAutofillFormButtonForCredential:(ManualFillCredential*)credential

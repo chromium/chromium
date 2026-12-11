@@ -13,6 +13,7 @@
 #import "components/autofill/core/common/form_data.h"
 #import "components/autofill/core/common/form_field_data.h"
 #import "components/autofill/core/common/unique_ids.h"
+#import "components/autofill/ios/browser/form_suggestion.h"
 #import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/autofill/ios/form_util/test_form_activity_tab_helper.h"
@@ -22,6 +23,7 @@
 #import "components/password_manager/ios/shared_password_controller.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/autofill/manual_fill/model/manual_fill_credential.h"
+#import "ios/chrome/browser/autofill/model/form_suggestion_client.h"
 #import "ios/chrome/browser/level_up/model/level_up_service.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/passwords/model/password_tab_helper.h"
@@ -40,6 +42,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 #import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
 #import "url/origin.h"
@@ -213,6 +216,8 @@ class ManualFillInjectionHandlerTest : public PlatformTest {
     focus_params.has_user_gesture = true;
     test_form_activity_tab_helper_->FormActivityRegistered(main_frame_,
                                                            focus_params);
+    // The user opens manual fill.
+    [injection_handler_ recordFocusedFrame];
     return true;
   }
 
@@ -343,6 +348,51 @@ TEST_F(ManualFillInjectionHandlerTest,
 
   IOSPasswordManagerDriverFactory::RemoveFromWebState(web_state_);
   EXPECT_FALSE([injection_handler_ isActiveFormAPasswordForm]);
+}
+
+// Tests that a card or address form fill is dropped after focus moves to
+// another frame.
+TEST_F(ManualFillInjectionHandlerTest,
+       DropsFormFillAfterFocusMovesToAnotherFrame) {
+  id client = OCMProtocolMock(@protocol(FormSuggestionClient));
+  injection_handler_ = [[ManualFillInjectionHandler alloc]
+        initWithWebStateList:&web_state_list_
+        securityAlertHandler:mock_security_alert_handler_
+      reauthenticationModule:nil
+        formSuggestionClient:client
+      autofillProviderGetter:base::BindRepeating(
+                                 [](web::WebState*)
+                                     -> id<FormSuggestionProvider> {
+                                   return nil;
+                                 })];
+  ASSERT_TRUE(PrepareFocusedLoginForm());
+  EXPECT_TRUE([injection_handler_ isFocusInRecordedFrame]);
+
+  auto child = web::FakeWebFrame::CreateChildWebFrame(
+      url::Origin::Create(GURL("https://other.test")));
+  autofill::FormActivityParams focus_params;
+  focus_params.type = autofill::FormActivityParams::ActivityType::kFocus;
+  focus_params.frame_id = child->GetFrameId();
+  focus_params.has_user_gesture = true;
+  test_form_activity_tab_helper_->FormActivityRegistered(child.get(),
+                                                         focus_params);
+  EXPECT_FALSE([injection_handler_ isFocusInRecordedFrame]);
+
+  OCMReject([client didSelectSuggestion:[OCMArg any]
+                                atIndex:0
+                             completion:[OCMArg any]])
+      .ignoringNonObjectArgs();
+  [injection_handler_
+      autofillFormWithSuggestion:
+          [FormSuggestion
+              suggestionWithValue:nil
+               displayDescription:nil
+                             icon:nil
+                             type:autofill::SuggestionType::kCreditCardEntry
+                          payload:autofill::Suggestion::Payload()
+                   requiresReauth:NO]
+                         atIndex:0];
+  EXPECT_OCMOCK_VERIFY(client);
 }
 
 }  // namespace

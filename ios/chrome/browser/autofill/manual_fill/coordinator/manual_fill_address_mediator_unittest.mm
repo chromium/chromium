@@ -88,7 +88,8 @@ class ManualFillAddressMediatorTest : public PlatformTest {
     OCMExpect([content_injector() userDidPickContent:expected_value
                                        passwordField:NO
                                        requiresHTTPS:NO
-                                     jumpToNextField:YES]);
+                                     jumpToNextField:YES
+                                   requiresSameFrame:YES]);
 
     [mediator() didTapChipForAddress:address fieldType:field_type];
 
