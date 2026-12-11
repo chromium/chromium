@@ -4,6 +4,8 @@
 
 #include "content/public/test/content_browser_test.h"
 
+#include <vector>
+
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -16,6 +18,7 @@
 #include "build/chromecast_buildflags.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_paths.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
@@ -197,9 +200,18 @@ void ContentBrowserTest::PostRunTestOnMainThread() {
   pool_.reset();
 #endif
 
+  // `FastShutdownIfPossible()` runs observers synchronously, which may create
+  // new RenderProcessHosts (e.g. a spare renderer on Android). Since that isn't
+  // allowed while iterating over all hosts, collect their IDs first.
+  std::vector<ChildProcessId> process_ids;
   for (RenderProcessHost::iterator i(RenderProcessHost::AllHostsIterator());
        !i.IsAtEnd(); i.Advance()) {
-    i.GetCurrentValue()->FastShutdownIfPossible();
+    process_ids.push_back(i.GetCurrentValue()->GetID());
+  }
+  for (ChildProcessId id : process_ids) {
+    if (RenderProcessHost* process = RenderProcessHost::FromID(id)) {
+      process->FastShutdownIfPossible();
+    }
   }
 
   Shell::Shutdown();

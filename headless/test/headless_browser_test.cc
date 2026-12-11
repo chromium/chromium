@@ -5,6 +5,7 @@
 #include "headless/test/headless_browser_test.h"
 
 #include <memory>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -15,6 +16,7 @@
 #include "build/build_config.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "gin/v8_initializer.h"
@@ -117,10 +119,20 @@ void HeadlessBrowserTest::PreRunTestOnMainThread() {
 
 void HeadlessBrowserTest::PostRunTestOnMainThread() {
   browser()->Shutdown();
+  // `FastShutdownIfPossible()` runs observers synchronously, which may create
+  // new RenderProcessHosts. Since that isn't allowed while iterating over all
+  // hosts, collect their IDs first.
+  std::vector<content::ChildProcessId> process_ids;
   for (content::RenderProcessHost::iterator i(
            content::RenderProcessHost::AllHostsIterator());
        !i.IsAtEnd(); i.Advance()) {
-    i.GetCurrentValue()->FastShutdownIfPossible();
+    process_ids.push_back(i.GetCurrentValue()->GetID());
+  }
+  for (content::ChildProcessId id : process_ids) {
+    if (content::RenderProcessHost* process =
+            content::RenderProcessHost::FromID(id)) {
+      process->FastShutdownIfPossible();
+    }
   }
   // Pump tasks produced during shutdown.
   base::RunLoop().RunUntilIdle();

@@ -26,10 +26,11 @@ class DesktopMediaWindowRegistryAura final : public DesktopMediaWindowRegistry,
       const DesktopMediaWindowRegistryAura&) = delete;
 
   DesktopMediaID::Id RegisterWindow(gfx::NativeWindow window) final {
-    base::IDMap<aura::Window*>::const_iterator it(&registered_windows_);
-    for (; !it.IsAtEnd(); it.Advance()) {
-      if (it.GetCurrentValue() == window)
+    for (base::IDMap<aura::Window*>::const_iterator it(&registered_windows_);
+         !it.IsAtEnd(); it.Advance()) {
+      if (it.GetCurrentValue() == window) {
         return it.GetCurrentKey();
+      }
     }
 
     window->AddObserver(this);

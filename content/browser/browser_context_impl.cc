@@ -5,6 +5,7 @@
 #include "content/browser/browser_context_impl.h"
 
 #include <utility>
+#include <vector>
 
 #include "base/check_is_test.h"
 #include "base/debug/crash_logging.h"
@@ -40,6 +41,7 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/shared_worker_service.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "media/capabilities/webrtc_video_stats_db_impl.h"
@@ -194,11 +196,20 @@ void BrowserContextImpl::NotifyWillBeDestroyed() {
 
   // Also forcibly release keep alive refcounts on RenderProcessHosts, to ensure
   // they destruct before the BrowserContext does.
+  // `DisableRefCounts()` may run observers synchronously, which could create
+  // new RenderProcessHosts. Since that isn't allowed while iterating over all
+  // hosts, collect their IDs first.
+  std::vector<ChildProcessId> process_ids;
   for (RenderProcessHost::iterator host_iterator =
            RenderProcessHost::AllHostsIterator();
        !host_iterator.IsAtEnd(); host_iterator.Advance()) {
     RenderProcessHost* host = host_iterator.GetCurrentValue();
     if (host->GetBrowserContext() == self_) {
+      process_ids.push_back(host->GetID());
+    }
+  }
+  for (ChildProcessId id : process_ids) {
+    if (RenderProcessHost* host = RenderProcessHost::FromID(id)) {
       // This will also clean up spare RPH references.
       host->DisableRefCounts();
     }

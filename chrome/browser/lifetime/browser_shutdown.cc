@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/auto_reset.h"
 #include "base/clang_profiling_buildflags.h"
@@ -42,6 +43,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/tracing_controller.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_switches.h"
 #include "printing/buildflags/buildflags.h"
 #include "rlz/buildflags/buildflags.h"
@@ -270,10 +272,20 @@ void OnShutdownStarting(ShutdownType type) {
     int renderer_count = 0;
 #endif  // BUILDFLAG(IS_CHROMEOS)
     const bool fast_shutdown = ShouldFastShutdownRenderers();
+    // `FastShutdownIfPossible()` runs observers synchronously, which may
+    // create new RenderProcessHosts. Since that isn't allowed while iterating
+    // over all hosts, collect their IDs first.
+    std::vector<content::ChildProcessId> process_ids;
     for (content::RenderProcessHost::iterator i(
              content::RenderProcessHost::AllHostsIterator());
          !i.IsAtEnd(); i.Advance()) {
-      content::RenderProcessHost* rph = i.GetCurrentValue();
+      process_ids.push_back(i.GetCurrentValue()->GetID());
+    }
+    for (content::ChildProcessId id : process_ids) {
+      content::RenderProcessHost* rph = content::RenderProcessHost::FromID(id);
+      if (!rph) {
+        continue;
+      }
 #if BUILDFLAG(IS_CHROMEOS)
       if (rph->IsInitializedAndNotDead()) {
         ++renderer_count;

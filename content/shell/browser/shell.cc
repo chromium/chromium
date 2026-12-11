@@ -42,6 +42,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/renderer_preferences_util.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/content_switches.h"
 #include "content/shell/app/resource.h"
 #include "content/shell/browser/shell_content_browser_client.h"
@@ -237,9 +238,18 @@ void Shell::Shutdown() {
   delete g_shell_created_callback;
   g_shell_created_callback = nullptr;
 
+  // `DisableRefCounts()` may run observers synchronously, which could create
+  // new RenderProcessHosts. Since that isn't allowed while iterating over all
+  // hosts, collect their IDs first.
+  std::vector<ChildProcessId> process_ids;
   for (auto it = RenderProcessHost::AllHostsIterator(); !it.IsAtEnd();
        it.Advance()) {
-    it.GetCurrentValue()->DisableRefCounts();
+    process_ids.push_back(it.GetCurrentValue()->GetID());
+  }
+  for (ChildProcessId id : process_ids) {
+    if (RenderProcessHost* process = RenderProcessHost::FromID(id)) {
+      process->DisableRefCounts();
+    }
   }
   RunMainMessageLoopQuitClosure();
 

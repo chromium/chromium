@@ -7,38 +7,12 @@
 #include <stdint.h>
 
 #include <array>
-#include <functional>
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/not_fatal_until.h"
 #include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-namespace base::test::id_map {
-struct RepeatingKeyType {
-  explicit RepeatingKeyType(int i) : i(i) {}
-
-  constexpr void operator++() {}
-  constexpr RepeatingKeyType& operator++(int) { return *this; }
-
-  constexpr bool operator==(const RepeatingKeyType& o) const {
-    return i == o.i;
-  }
-  constexpr bool operator<(const RepeatingKeyType& o) const { return i < o.i; }
-
-  int i = 0;
-};
-}  // namespace base::test::id_map
-
-namespace std {
-template <>
-struct hash<::base::test::id_map::RepeatingKeyType> {
-  size_t operator()(
-      const ::base::test::id_map::RepeatingKeyType& k) const noexcept {
-    return std::hash<int>()(k.i);
-  }
-};
-}  // namespace std
 
 namespace base {
 
@@ -541,10 +515,10 @@ TEST(IDMapTest, Int64KeyType) {
 
 TEST(IDMapTest, RemovedValueHandling) {
   TestObject obj;
-  {
-    IDMap<TestObject*> map;
-    int key = map.Add(&obj);
+  IDMap<TestObject*> map;
+  int key = map.Add(&obj);
 
+  {
     IDMap<TestObject*>::iterator itr(&map);
     // Queues the `key` for removal.
     map.Clear();
@@ -558,27 +532,61 @@ TEST(IDMapTest, RemovedValueHandling) {
     EXPECT_FALSE(itr.GetCurrentValue());
 
     EXPECT_TRUE(map.IsEmpty());
-    // Replaces the element that's queued for removal when `itr` is destroyed.
-    map.AddWithID(&obj, key);
-    EXPECT_EQ(1u, map.size());
+    // Adding while an iterator is alive is not allowed, even for a key queued
+    // for removal.
+    EXPECT_CHECK_DEATH(map.AddWithID(&obj, key), base::NotFatalUntil::M163);
+    EXPECT_CHECK_DEATH(map.Add(&obj), base::NotFatalUntil::M163);
   }
+
+  // Once the iterator is destroyed, the queued removal is compacted and the
+  // key can be added again.
+  map.AddWithID(&obj, key);
+  EXPECT_EQ(1u, map.size());
+  EXPECT_EQ(&obj, map.Lookup(key));
+}
+
+TEST(IDMapTest, AddDuringIterationCheckFails) {
+  TestObject obj1;
+  TestObject obj2;
+  IDMap<TestObject*> map;
+  map.Add(&obj1);
 
   {
-    using base::test::id_map::RepeatingKeyType;
+    IDMap<TestObject*>::const_iterator iter(&map);
+    EXPECT_CHECK_DEATH(map.Add(&obj2), base::NotFatalUntil::M163);
 
-    IDMap<TestObject*, RepeatingKeyType> map;
-    RepeatingKeyType key = map.Add(&obj);
-    IDMap<TestObject*, RepeatingKeyType>::iterator itr(&map);
-    map.Remove(key);  // Queues it for removal.
-
-    // The RepeatingKeyType's operator++ does not always return a unique id. The
-    // Add() method does not make extra assumptions about this, and can replace
-    // a queued-for-removal item just like AddWithID().
-
-    // Replaces the element that's queued for removal when `itr` is destroyed.
-    RepeatingKeyType key2 = map.Add(&obj);
-    EXPECT_EQ(key, key2);
+    // Still disallowed even after advancing to the end while the iterator is
+    // alive.
+    iter.Advance();
+    ASSERT_TRUE(iter.IsAtEnd());
+    EXPECT_CHECK_DEATH(map.Add(&obj2), base::NotFatalUntil::M163);
   }
+
+  // Allowed again once all iterators have been destroyed.
+  map.Add(&obj2);
+  EXPECT_EQ(2u, map.size());
+}
+
+TEST(IDMapTest, AddWithIDDuringIterationCheckFails) {
+  TestObject obj1;
+  TestObject obj2;
+  IDMap<TestObject*> map;
+  map.AddWithID(&obj1, 1);
+
+  {
+    IDMap<TestObject*>::const_iterator iter(&map);
+    EXPECT_CHECK_DEATH(map.AddWithID(&obj2, 2), base::NotFatalUntil::M163);
+
+    // Still disallowed even after advancing to the end while the iterator is
+    // alive.
+    iter.Advance();
+    ASSERT_TRUE(iter.IsAtEnd());
+    EXPECT_CHECK_DEATH(map.AddWithID(&obj2, 2), base::NotFatalUntil::M163);
+  }
+
+  // Allowed again once all iterators have been destroyed.
+  map.AddWithID(&obj2, 2);
+  EXPECT_EQ(2u, map.size());
 }
 
 }  // namespace base
