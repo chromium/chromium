@@ -18,6 +18,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.ComponentCaller;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -65,9 +66,11 @@ import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -87,6 +90,12 @@ public class WebAppLaunchHandler {
     // Per-map FIFO cap on unconsumed verified launch payloads kept in memory (e.g. concurrent or
     // abandoned launches).
     @VisibleForTesting static final int MAX_VERIFIED_DATA_ENTRIES = 8;
+
+    private static final int ALL_URI_GRANT_FLAGS =
+            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
 
     @VisibleForTesting
     public static final String EXTRA_VERIFIED_SHARE_DATA_TOKEN =
@@ -1200,29 +1209,33 @@ public class WebAppLaunchHandler {
     }
 
     /**
-     * Checks caller permissions for any file URIs in a WebAPK share intent and stashes a
-     * verified-data token in targetIntent, keeping the verified ShareData in process memory.
+     * Checks caller permissions for any file URIs in a WebAPK share intent, stashes a verified-data
+     * token in targetIntent, and forwards transient URI read grants for verified URIs for which
+     * Chrome holds an active URI read grant.
      *
      * @param activity The launcher activity.
      * @param sourceIntent The incoming intent containing client extras.
      * @param targetIntent The launch intent being prepared for WebappActivity.
      * @param webApkPackageName The package name of the WebAPK.
+     * @return Whether {@link ClipData} and {@link Intent#FLAG_GRANT_READ_URI_PERMISSION} were
+     *     attached to {@code targetIntent}.
      */
     @SuppressLint("NewApi")
-    public static void copyShareDataPermissionsForWebApk(
+    public static boolean copyShareDataPermissionsForWebApk(
             Activity activity,
             Intent sourceIntent,
             Intent targetIntent,
             @Nullable String webApkPackageName) {
-        // Strip EXTRA_VERIFIED_SHARE_DATA_TOKEN if present on targetIntent so that it cannot be set
-        // by external client apps.
+        // Strip EXTRA_VERIFIED_SHARE_DATA_TOKEN and any stale ClipData/URI read grants on
+        // targetIntent so that external callers cannot supply or carry over unverified permissions.
         IntentUtils.safeRemoveExtra(targetIntent, EXTRA_VERIFIED_SHARE_DATA_TOKEN);
+        detachShareUriReadGrants(targetIntent);
 
         ShareData shareData = extractWebApkShareData(sourceIntent);
         // TwaSharingController skips filterShareData() when there are no URIs, so skip stashing
         // text-only shares to avoid leaving an unconsumed entry in sVerifiedShareData.
         if (shareData == null || shareData.uris == null || shareData.uris.isEmpty()) {
-            return;
+            return false;
         }
 
         Object caller = null;
@@ -1244,6 +1257,9 @@ public class WebAppLaunchHandler {
         }
 
         List<Uri> verifiedUris = new ArrayList<>();
+        Set<Uri> seenVerifiedUris = new HashSet<>();
+        List<Uri> grantableUris = new ArrayList<>();
+        int ungrantableVerifiedCount = 0;
         for (Uri uri : shareData.uris) {
             if (!isValidLaunchUri(uri)) {
                 Log.w(TAG, "Invalid launch URI: %s", uri);
@@ -1260,10 +1276,64 @@ public class WebAppLaunchHandler {
                 continue;
             }
             verifiedUris.add(uri);
+            if (!seenVerifiedUris.add(uri)) {
+                continue;
+            }
+            boolean hasActiveGrant = false;
+            try {
+                hasActiveGrant =
+                        activity.checkUriPermission(
+                                        uri,
+                                        Process.myPid(),
+                                        Process.myUid(),
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                == PackageManager.PERMISSION_GRANTED;
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to check Chrome's URI read grant.", e);
+            }
+            if (hasActiveGrant) {
+                grantableUris.add(uri);
+            } else {
+                ungrantableVerifiedCount++;
+            }
+        }
+        if (ungrantableVerifiedCount > 0) {
+            Log.w(
+                    TAG,
+                    "Not forwarding read grants for %d verified share URI(s) without an active URI"
+                            + " read grant.",
+                    ungrantableVerifiedCount);
         }
 
         ShareData verifiedShareData = new ShareData(shareData.title, shareData.text, verifiedUris);
         stashVerifiedShareData(targetIntent, verifiedShareData);
+        return attachShareUriReadGrants(targetIntent, grantableUris);
+    }
+
+    private static boolean attachShareUriReadGrants(Intent targetIntent, List<Uri> uris) {
+        ClipData clipData = null;
+        for (Uri uri : uris) {
+            if (clipData == null) {
+                clipData = ClipData.newRawUri("webapk_share", uri);
+            } else {
+                clipData.addItem(new ClipData.Item(uri));
+            }
+        }
+        if (clipData == null) {
+            return false;
+        }
+        targetIntent.setClipData(clipData);
+        targetIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return true;
+    }
+
+    /**
+     * Removes any shared-URI {@link ClipData} and URI permission grant flags from {@code
+     * targetIntent}.
+     */
+    public static void detachShareUriReadGrants(Intent targetIntent) {
+        targetIntent.setClipData(null);
+        targetIntent.removeFlags(ALL_URI_GRANT_FLAGS);
     }
 
     private static @Nullable ShareData extractWebApkShareData(Intent intent) {

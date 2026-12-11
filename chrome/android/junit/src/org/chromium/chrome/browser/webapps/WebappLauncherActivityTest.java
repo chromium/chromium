@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -21,6 +22,7 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.Activity;
 import android.app.Application;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -38,6 +40,7 @@ import org.mockito.InOrder;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
@@ -93,6 +96,28 @@ public class WebappLauncherActivityTest {
         @Override
         public void startActivity(Intent intent, Bundle options) {
             throw new ActivityNotFoundException("Simulated startActivity failure");
+        }
+    }
+
+    /**
+     * {@link WebappLauncherActivity} that throws {@link SecurityException} on launches carrying
+     * read grants, or unconditionally when {@link #mThrowWithoutGrants} is enabled.
+     */
+    private static class GrantFailureWebappLauncherActivity extends WebappLauncherActivity {
+        int mStartAttempts;
+        boolean mThrowWithoutGrants;
+        final List<Boolean> mHadReadGrant = new ArrayList<>();
+
+        @Override
+        public void startActivity(Intent intent, Bundle options) {
+            mStartAttempts++;
+            boolean hasClipData = intent.getClipData() != null;
+            boolean hasReadFlag = (intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0;
+            mHadReadGrant.add(hasClipData && hasReadFlag);
+            if (mThrowWithoutGrants || hasClipData || hasReadFlag) {
+                throw new SecurityException("Simulated URI grant failure");
+            }
+            super.startActivity(intent, options);
         }
     }
 
@@ -684,6 +709,21 @@ public class WebappLauncherActivityTest {
                 .getNextStartedActivity();
     }
 
+    private static void assertShareUriReadGrants(Intent intent, Uri... expectedUris) {
+        ClipData clipData = intent.getClipData();
+        if (expectedUris.length == 0) {
+            assertNull(clipData);
+            assertEquals(0, intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            return;
+        }
+        assertNotNull(clipData);
+        assertEquals(expectedUris.length, clipData.getItemCount());
+        for (int i = 0; i < expectedUris.length; i++) {
+            assertEquals(expectedUris[i], clipData.getItemAt(i).getUri());
+        }
+        assertTrue((intent.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0);
+    }
+
     @Test
     public void testWebApkShareIntent_StashesVerifiedShareData() {
         registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
@@ -710,6 +750,7 @@ public class WebappLauncherActivityTest {
         assertEquals("text", verifiedData.text);
         assertEquals(1, verifiedData.uris.size());
         assertEquals(uri, verifiedData.uris.get(0));
+        assertShareUriReadGrants(launchIntent, uri);
     }
 
     @Test
@@ -728,6 +769,7 @@ public class WebappLauncherActivityTest {
         assertNotNull(launchIntent);
         assertFalse(launchIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
         assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent));
+        assertShareUriReadGrants(launchIntent);
     }
 
     @Test
@@ -748,6 +790,7 @@ public class WebappLauncherActivityTest {
         assertNotNull(launchIntent);
         assertFalse(launchIntent.hasExtra(WebAppLaunchHandler.EXTRA_VERIFIED_SHARE_DATA_TOKEN));
         assertNull(WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent));
+        assertShareUriReadGrants(launchIntent);
     }
 
     @Test
@@ -771,6 +814,7 @@ public class WebappLauncherActivityTest {
         ShareData verifiedData = WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent);
         assertNotNull(verifiedData);
         assertTrue(verifiedData.uris.isEmpty());
+        assertShareUriReadGrants(launchIntent);
     }
 
     @Test
@@ -797,5 +841,53 @@ public class WebappLauncherActivityTest {
         assertNotNull(verifiedData);
         assertEquals(1, verifiedData.uris.size());
         assertEquals(validContentUri, verifiedData.uris.get(0));
+        assertShareUriReadGrants(launchIntent, validContentUri);
+    }
+
+    @Test
+    public void testWebApkShareIntent_RetriesWithoutGrantsOnSecurityException() {
+        registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
+
+        Uri uri = Uri.parse("content://org.chromium.webapk.test/file.jpg");
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        intent.setAction(Intent.ACTION_SEND);
+        intent.putExtra(
+                WebApkConstants.EXTRA_WEBAPK_SELECTED_SHARE_TARGET_ACTIVITY_CLASS_NAME,
+                "ShareActivity");
+        intent.putExtra(Intent.EXTRA_STREAM, new ArrayList<>(Arrays.asList(uri)));
+        intent.putExtra(Intent.EXTRA_SUBJECT, "title");
+        intent.putExtra(Intent.EXTRA_TEXT, "text");
+
+        GrantFailureWebappLauncherActivity activity =
+                Robolectric.buildActivity(GrantFailureWebappLauncherActivity.class, intent)
+                        .create()
+                        .get();
+
+        assertEquals(2, activity.mStartAttempts);
+        assertEquals(Arrays.asList(true, false), activity.mHadReadGrant);
+        Intent launchIntent = getNextStartedActivity();
+        assertNotNull(launchIntent);
+        assertShareUriReadGrants(launchIntent);
+        ShareData verifiedData = WebAppLaunchHandler.getVerifiedShareDataForTesting(launchIntent);
+        assertNotNull(verifiedData);
+        assertEquals("title", verifiedData.title);
+        assertEquals("text", verifiedData.text);
+        assertEquals(Arrays.asList(uri), verifiedData.uris);
+    }
+
+    @Test
+    public void testNonShareLaunch_SecurityExceptionPropagatesWithoutRetry() {
+        registerWebApk(WEBAPK_PACKAGE_NAME, START_URL);
+
+        Intent intent = WebApkTestHelper.createMinimalWebApkIntent(WEBAPK_PACKAGE_NAME, START_URL);
+        ActivityController<GrantFailureWebappLauncherActivity> controller =
+                Robolectric.buildActivity(GrantFailureWebappLauncherActivity.class, intent);
+        GrantFailureWebappLauncherActivity activity = controller.get();
+        activity.mThrowWithoutGrants = true;
+
+        assertThrows(SecurityException.class, controller::create);
+        assertEquals(1, activity.mStartAttempts);
+        assertEquals(Arrays.asList(false), activity.mHadReadGrant);
+        assertNull(getNextStartedActivity());
     }
 }
