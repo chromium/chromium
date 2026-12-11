@@ -1146,6 +1146,12 @@ void GlobalHistogramAllocator::CreateWithSharedMemoryRegion(
 }
 
 // static
+void GlobalHistogramAllocator::CreateWithAllocatorForTesting(
+    std::unique_ptr<PersistentMemoryAllocator> memory) {
+  Set(new GlobalHistogramAllocator(std::move(memory)));
+}
+
+// static
 void GlobalHistogramAllocator::Set(GlobalHistogramAllocator* allocator) {
   // Releasing or changing an allocator is extremely dangerous because it
   // likely has histograms stored within it. If the backing memory is also

@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -21,12 +22,15 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_snapshot_manager.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/metrics/persistent_histogram_allocator.h"
+#include "base/metrics/persistent_memory_allocator.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/to_string.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "build/build_config.h"
@@ -36,6 +40,7 @@
 #include "components/metrics/cloned_install_detector.h"
 #include "components/metrics/environment_recorder.h"
 #include "components/metrics/log_decoder.h"
+#include "components/metrics/metrics_features.h"
 #include "components/metrics/metrics_log.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_scheduler.h"
@@ -2428,5 +2433,82 @@ TEST_F(MetricsServiceTest, UnsettingLogStoreShouldDisableRecording) {
 }
 
 #endif  // BUILDFLAG(IS_CHROMEOS)
+
+TEST_F(MetricsServiceTest, FlushPersistentSystemProfileSkippedOnShutdown) {
+  class TestFlushTrackingAllocator
+      : public base::LocalPersistentMemoryAllocator {
+   public:
+    TestFlushTrackingAllocator()
+        : base::LocalPersistentMemoryAllocator(64 << 10, 0, "") {}
+
+    void FlushPartial(size_t length, bool sync) override {
+      if (sync) {
+        sync_flush_count_.fetch_add(1, std::memory_order_relaxed);
+      }
+    }
+
+    int sync_flush_count() const {
+      return sync_flush_count_.load(std::memory_order_relaxed);
+    }
+
+   private:
+    std::atomic<int> sync_flush_count_{0};
+  };
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kFlushPersistentSystemProfileOnWrite);
+
+  base::GlobalHistogramAllocator* old_allocator =
+      base::GlobalHistogramAllocator::ReleaseForTesting();
+  auto tracking_allocator = std::make_unique<TestFlushTrackingAllocator>();
+  TestFlushTrackingAllocator* raw_allocator = tracking_allocator.get();
+  base::GlobalHistogramAllocator::CreateWithAllocatorForTesting(
+      std::move(tracking_allocator));
+
+  EnableMetricsReporting();
+  TestMetricsServiceClient client;
+  TestMetricsService service(GetMetricsStateManager(), &client,
+                             GetLocalState());
+  service.InitializeMetricsRecordingState();
+
+  std::unique_ptr<MetricsLog> log =
+      service.CreateLogForTesting(MetricsLog::ONGOING_LOG);
+
+  // Explicit flush_persistent_system_profile=true schedules a sync flush.
+  service.RecordCurrentEnvironment(log.get(), /*complete=*/true,
+                                   /*flush_persistent_system_profile=*/true);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(1, raw_allocator->sync_flush_count());
+
+  // Explicit flush_persistent_system_profile=false skips the flush.
+  service.RecordCurrentEnvironment(log.get(), /*complete=*/true,
+                                   /*flush_persistent_system_profile=*/false);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(1, raw_allocator->sync_flush_count());
+
+  // Starting recording triggers a flush in EnableRecording(); advance mock time
+  // to SENDING_LOGS so Stop() exercises CloseCurrentLog(kServiceShutdown), then
+  // verify Stop() stores the ongoing log without scheduling a flush.
+  service.Start();
+  task_environment_.FastForwardBy(service.GetInitializationDelay());
+  task_environment_.FastForwardBy(
+      base::Seconds(MetricsScheduler::GetInitialIntervalSeconds()));
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(TestMetricsService::SENDING_LOGS, service.state());
+  const int flushes_before_stop = raw_allocator->sync_flush_count();
+  EXPECT_GT(flushes_before_stop, 1);
+  const size_t logs_before_stop =
+      service.LogStoreForTest()->ongoing_log_count();
+
+  service.Stop();
+  task_environment_.RunUntilIdle();
+  EXPECT_GT(service.LogStoreForTest()->ongoing_log_count(), logs_before_stop);
+  EXPECT_EQ(flushes_before_stop, raw_allocator->sync_flush_count());
+
+  raw_allocator = nullptr;
+  base::GlobalHistogramAllocator::ReleaseForTesting();
+  base::GlobalHistogramAllocator::Set(old_allocator);
+}
 
 }  // namespace metrics

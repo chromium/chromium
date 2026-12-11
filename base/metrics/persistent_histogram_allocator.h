@@ -512,6 +512,11 @@ class BASE_EXPORT GlobalHistogramAllocator
   // exists.
   static GlobalHistogramAllocator* Get();
 
+  // Sets a GlobalHistogramAllocator backed by a custom `memory` allocator for
+  // testing.
+  static void CreateWithAllocatorForTesting(
+      std::unique_ptr<PersistentMemoryAllocator> memory);
+
   // This access to the persistent allocator is only for testing; it extracts
   // the current allocator completely. This allows easy creation of histograms
   // within persistent memory segments which can then be extracted and used in

@@ -1149,7 +1149,13 @@ void MetricsService::CloseCurrentLog(
   // RecordIncrementalStabilityElements only exists on the derived
   // MetricsLog class.
   std::unique_ptr<MetricsLog> current_log(std::move(current_log_));
-  RecordCurrentEnvironment(current_log.get(), /*complete=*/true);
+  // Skip flushing the persistent system profile during shutdown to avoid
+  // contending with SnapshotDeltasAndFinalizeLog() on the main thread or
+  // stalling shutdown on slow storage.
+  const bool flush_persistent_system_profile =
+      reason != MetricsLogsEventManager::CreateReason::kServiceShutdown;
+  RecordCurrentEnvironment(current_log.get(), /*complete=*/true,
+                           flush_persistent_system_profile);
   current_log->AssignFinalizedRecordId(local_state_);
   current_log->RecordCurrentSessionData(&delegating_provider_, local_state_);
   current_log->SetLogCreationType(
@@ -1563,7 +1569,10 @@ std::string MetricsService::RecordCurrentEnvironmentHelper(
   return recorder.SerializeAndRecordEnvironmentToPrefs(system_profile);
 }
 
-void MetricsService::RecordCurrentEnvironment(MetricsLog* log, bool complete) {
+void MetricsService::RecordCurrentEnvironment(
+    MetricsLog* log,
+    bool complete,
+    bool flush_persistent_system_profile) {
   DCHECK(client_);
   std::string serialized_proto =
       RecordCurrentEnvironmentHelper(log, local_state_, &delegating_provider_);
@@ -1593,10 +1602,16 @@ void MetricsService::RecordCurrentEnvironment(MetricsLog* log, bool complete) {
   // resulting in an unparsable system profile and rendering the whole file
   // useless. So, manually schedule a flush every time we overwrite the system
   // profile with a new one to ensure we don't ever get a corrupted one.
-  if (base::FeatureList::IsEnabled(
+  if (flush_persistent_system_profile &&
+      base::FeatureList::IsEnabled(
           features::kFlushPersistentSystemProfileOnWrite)) {
     base::ThreadPool::PostTask(
-        FROM_HERE, {base::TaskPriority::BEST_EFFORT, base::MayBlock()},
+        FROM_HERE,
+        {base::TaskPriority::BEST_EFFORT, base::MayBlock(),
+         // CONTINUE_ON_SHUTDOWN is safe because GlobalHistogramAllocator is
+         // intentionally leaked for the lifetime of the process, and avoids
+         // blocking shutdown on a synchronous flush of the .pma file.
+         base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
         base::BindOnce([]() {
           if (auto* allocator = base::GlobalHistogramAllocator::Get()) {
             // Ideally, we'd just call Flush() with the |sync| parameter set to

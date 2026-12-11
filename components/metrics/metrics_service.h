@@ -387,9 +387,14 @@ class MetricsService {
 
   // Records the current environment (system profile) in |log|, persists the
   // results in prefs and GlobalPersistentSystemProfile, and notifies the client
-  // with UMA client and session identifiers stripped.
+  // with UMA client and session identifiers stripped. If
+  // `flush_persistent_system_profile` is true and
+  // `features::kFlushPersistentSystemProfileOnWrite` is enabled, schedules a
+  // background flush of the persistent memory allocator.
   // Exposed for testing.
-  void RecordCurrentEnvironment(MetricsLog* log, bool complete);
+  void RecordCurrentEnvironment(MetricsLog* log,
+                                bool complete,
+                                bool flush_persistent_system_profile = true);
 
   // The MetricsService has a lifecycle that is stored as a state.
   // See metrics_service.cc for description of this lifecycle.
