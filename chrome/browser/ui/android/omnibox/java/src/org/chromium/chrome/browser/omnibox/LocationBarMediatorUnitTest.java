@@ -3947,7 +3947,7 @@ public class LocationBarMediatorUnitTest {
         clearInvocations(mUrlCoordinator);
 
         mSessionState.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
-        verify(mUrlCoordinator).setUrlBarHintText(eq("Ask anything"));
+        verify(mUrlCoordinator, atLeastOnce()).setUrlBarHintText(eq("Ask anything"));
 
         clearInvocations(mUrlCoordinator);
         mMediator.onUrlFocusChange(/* hasFocus= */ false);

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.omnibox;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -105,6 +106,8 @@ public class HintTextUpdaterUnitTest {
 
     private final SettableMonotonicObservableSupplier<InputState> mInputStateSupplier =
             ObservableSuppliers.createMonotonic();
+    private final SettableNonNullObservableSupplier<@FulfillmentMode Integer>
+            mFulfillmentModeSupplier = ObservableSuppliers.createNonNull(FulfillmentMode.AIM);
     private final SettableMonotonicObservableSupplier<SearchEngineService>
             mSearchEngineServiceSupplier = ObservableSuppliers.createMonotonic();
     private final SettableNullableObservableSupplier<AiModeButtonUiConfig>
@@ -127,6 +130,9 @@ public class HintTextUpdaterUnitTest {
         lenient()
                 .when(mLocationBarDataProvider.getFuseboxSessionState())
                 .thenReturn(mFuseboxSessionState);
+        lenient()
+                .when(mFuseboxSessionState.getFulfillmentModeSupplier())
+                .thenReturn(mFulfillmentModeSupplier);
         lenient()
                 .when(mFuseboxCoordinator.getFuseboxStateSupplier())
                 .thenReturn(mFuseboxStateSupplier);
@@ -799,5 +805,82 @@ public class HintTextUpdaterUnitTest {
         mAutocompleteInput.setDisplayState(DisplayState.DRAFTING_NO_FOCUS);
 
         verify(mUpdateHintTextCallback).onResult(eq("Search Google or type URL"));
+    }
+
+    @Test
+    public void testGetOmniboxHintText_AimRequestWithSrpFulfillment_ShowsAskDseHint() {
+        ToolConfig imageGenConfig =
+                ToolConfig.newBuilder()
+                        .setToolValue(ToolMode.TOOL_MODE_IMAGE_GEN)
+                        .setHintText("Image Gen Tool Hint")
+                        .build();
+        setInputState(
+                new InputStateBuilder()
+                        .withHintText("Server Default Hint")
+                        .withToolConfigs(imageGenConfig)
+                        .build());
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
+
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.AI_MODE);
+        verify(mUpdateHintTextCallback).onResult(eq("Ask Google"));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Ask Google"));
+
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        verify(mUpdateHintTextCallback).onResult(eq("Ask Google"));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Ask Google"));
+
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+        verify(mUpdateHintTextCallback).onResult(eq("Image Gen Tool Hint"));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Image Gen Tool Hint"));
+    }
+
+    @Test
+    public void testGetOmniboxHintText_FulfillmentModeChange_UpdatesHint() {
+        setInputState(new InputStateBuilder().withHintText("Server AIM Hint").build());
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.AI_MODE);
+        clearInvocations(mUpdateHintTextCallback);
+
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+        verify(mUpdateHintTextCallback).onResult(eq("Server AIM Hint"));
+
+        clearInvocations(mUpdateHintTextCallback);
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        verify(mUpdateHintTextCallback).onResult(eq("Ask Google"));
+
+        mUpdater.endInput();
+        assertFalse(mFulfillmentModeSupplier.hasObservers());
+        clearInvocations(mUpdateHintTextCallback);
+        mFulfillmentModeSupplier.set(FulfillmentMode.AIM);
+        verify(mUpdateHintTextCallback, never()).onResult(any());
+    }
+
+    @Test
+    public void testSuggestionsPopover_AimRequestWithSrpFulfillment_ShowsAskDseHint() {
+        when(mSearchEngineService.getSearchEngineName()).thenReturn(SEARCH_ENGINE_NAME);
+        mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.SUGGESTIONS_POPOVER);
+        mActivationChipVisibilitySupplier.set(true);
+        mFulfillmentModeSupplier.set(FulfillmentMode.SRP);
+        clearInvocations(mUpdateHintTextCallback, mUpdateAccessibilityHintTextCallback);
+
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.AI_MODE);
+
+        verify(mUpdateHintTextCallback).onResult(eq("Ask Google"));
+        verify(mUpdateAccessibilityHintTextCallback).onResult(eq("Ask Google"));
+    }
+
+    @Test
+    public void testGetOmniboxHintText_NullSessionState_FallsBackToAimHint() {
+        when(mSearchEngineService.getSearchEngineName()).thenReturn(SEARCH_ENGINE_NAME);
+        FuseboxSessionState.setInstanceForTesting(null);
+        mUpdater.beginInput(mAutocompleteInput);
+        clearInvocations(mUpdateHintTextCallback);
+
+        mAutocompleteInput.setRequestType(AutocompleteRequestType.AI_MODE);
+
+        verify(mUpdateHintTextCallback).onResult(eq("Ask anything"));
     }
 }
