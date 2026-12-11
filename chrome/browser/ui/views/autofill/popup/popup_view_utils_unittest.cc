@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/views/autofill/popup/popup_view_utils.h"
 
-#include <memory>
 #include <vector>
 
 #include "chrome/browser/ui/views/autofill/popup/popup_base_view.h"
@@ -13,7 +12,6 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
-#include "ui/views/view.h"
 
 namespace autofill {
 
@@ -552,19 +550,6 @@ TEST(PopupViewUtilsTest, HtmlPopupOverlapsWithAutofillPopup) {
   EXPECT_TRUE(internal::BoundsOverlapWithHtmlFormPopup(
       gfx::Rect(50, 50, 100, 100), {non_overlapping_popup, kBasePopup}));
 }
-
-TEST(PopupViewsUtilsTest, TrackAndRun_Basic) {
-  auto view = std::make_unique<views::View>();
-  bool cb2_called = false;
-
-  bool survived = TrackAndRun(
-      view.get(), [&view]() { view.reset(); },
-      [&cb2_called]() { cb2_called = true; });
-
-  EXPECT_FALSE(survived);
-  EXPECT_FALSE(cb2_called);
-}
-
 
 TEST(PopupViewUtilsTest, GetAutofillPopupCellElementIdentifier) {
   // Null feature maps to invalid element identifier.

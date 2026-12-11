@@ -500,9 +500,7 @@ bool PopupViewViews::Show(
   MaybeAnnouncePasswordRecoveryPopup();
   MaybeAnnounceLoadingState();
   MaybeAnnounceA11yOverride();
-  if (!MaybeA11yFocusInformationalSuggestion()) {
-    return false;
-  }
+  MaybeA11yFocusInformationalSuggestion();
 
   return !CanActivate() || (GetWidget() && GetWidget()->IsActive());
 }
@@ -936,12 +934,10 @@ bool PopupViewViews::OnSuggestionsChanged(bool prefer_prev_arrow_side) {
   MaybeAnnouncePasswordRecoveryPopup();
   MaybeAnnounceLoadingState();
   MaybeAnnounceA11yOverride();
-  if (!MaybeA11yFocusInformationalSuggestion()) {
-    return false;
-  }
+  MaybeA11yFocusInformationalSuggestion();
   ShowIPHFeaturePromos();
-  // Check `controller_` in case the accessibility events or IPH promo above
-  // hid the popup (which clears `controller_` before destroying the view).
+  // Check `controller_` in case the IPH promo above hid the popup (which clears
+  // `controller_` before destroying the view).
   return controller_ != nullptr;
 }
 
@@ -1059,12 +1055,8 @@ void PopupViewViews::SetSelectedCell(
   }
 
   if (old_index) {
-    if (!TrackAndRun(this, [this, old_index]() {
-          GetPopupInteractiveRowViewAt(old_index->first)
-              .SetSelectedCell(std::nullopt);
-        })) {
-      return;
-    }
+    GetPopupInteractiveRowViewAt(old_index->first)
+        .SetSelectedCell(std::nullopt);
   }
 
   // New selected cell invalidates this scheduling (if it's running), cancel it.
@@ -1081,21 +1073,14 @@ void PopupViewViews::SetSelectedCell(
       // Since cell selection is based on virtual focus and not real focus,
       // we need to manually unfocus the settings link when updating virtual
       // focus.
-      if (!TrackAndRun(footnote,
-                       [footnote]() { footnote->UnfocusSettingsLink(); })) {
-        return;
-      }
+      footnote->UnfocusSettingsLink();
     }
     has_keyboard_focus_ = true;
 
     row_with_selected_cell_ = cell_index->first;
     PopupInteractiveRowView& new_selected_row =
         GetPopupInteractiveRowViewAt(cell_index->first);
-    if (!TrackAndRun(&new_selected_row, [&new_selected_row, cell_index]() {
-          new_selected_row.SetSelectedCell(cell_index->second);
-        })) {
-      return;
-    }
+    new_selected_row.SetSelectedCell(cell_index->second);
     new_selected_row.ScrollViewToVisible();
 
     if (!controller_) {
@@ -1868,23 +1853,17 @@ bool PopupViewViews::SelectParentPopupContentCell() {
   return true;
 }
 
-bool PopupViewViews::MaybeA11yFocusInformationalSuggestion() {
+void PopupViewViews::MaybeA11yFocusInformationalSuggestion() {
   if (rows_.size() != 1) {
-    return true;
+    return;
   }
 
   if (auto* warning_view = std::get_if<raw_ptr<PopupWarningView>>(&rows_[0]);
       warning_view && *warning_view) {
-    PopupWarningView* view_ptr = *warning_view;
-    return TrackAndRun(
-        view_ptr, [this, view_ptr]() { NotifyAXSelection(*view_ptr); },
-        [view_ptr]() {
-          view_ptr->NotifyAccessibilityEventDeprecated(ax::mojom::Event::kFocus,
-                                                       true);
-        });
+    NotifyAXSelection(**warning_view);
+    (*warning_view)
+        ->NotifyAccessibilityEventDeprecated(ax::mojom::Event::kFocus, true);
   }
-
-  return true;
 }
 
 base::WeakPtr<AutofillPopupView> PopupViewViews::GetWeakPtr() {
