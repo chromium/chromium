@@ -55,6 +55,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
+#include "chrome/browser/android/preferences/pref_names.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"  // nogncheck
+#include "components/content_settings/core/browser/host_content_settings_map.h"  // nogncheck
+#include "components/content_settings/core/common/content_settings.h"  // nogncheck
+#include "components/content_settings/core/common/content_settings_types.h"  // nogncheck
 #include "ui/base/device_form_factor.h"
 #endif
 
@@ -98,6 +103,20 @@ class PrerenderBrowserTest : public PlatformBrowserTest {
     ssl_server_.ServeFilesFromDirectory(
         base::PathService::CheckedGet(chrome::DIR_TEST_DATA));
     ASSERT_TRUE(ssl_server_.Start());
+
+#if BUILDFLAG(IS_ANDROID)
+    // Request desktop site is enabled by default for new profiles on large
+    // screens (DesktopSiteUtils.maybeDefaultEnableGlobalSetting()). It makes
+    // browser-initiated navigations override the user agent, which
+    // navigations in a prerendered page don't, so activation fails. Keep it
+    // disabled so that these tests behave the same on all screen sizes.
+    Profile* profile = chrome_test_utils::GetProfile(this);
+    profile->GetPrefs()->SetBoolean(
+        prefs::kDesktopSiteGlobalSettingDefaultEnabled, true);
+    HostContentSettingsMapFactory::GetForProfile(profile)
+        ->SetDefaultContentSetting(ContentSettingsType::REQUEST_DESKTOP_SITE,
+                                   CONTENT_SETTING_BLOCK);
+#endif
   }
 
   void TearDownOnMainThread() override {

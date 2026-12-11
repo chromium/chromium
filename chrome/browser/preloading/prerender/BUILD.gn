@@ -128,6 +128,15 @@ source_set("browser_tests") {
     "//third_party/blink/public/common:preloading_headers",
   ]
 
+  if (is_android) {
+    deps += [
+      "//chrome/browser/android:pref_names",
+      "//chrome/browser/content_settings:content_settings_factory",
+      "//components/content_settings/core/browser",
+      "//components/content_settings/core/common",
+    ]
+  }
+
   data = [
     "//chrome/test/data/empty.html",
     "//chrome/test/data/prerender/",
