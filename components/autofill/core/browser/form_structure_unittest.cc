@@ -77,9 +77,7 @@ using ::testing::Truly;
 using ::testing::UnorderedElementsAre;
 
 size_t AutofillCount(const FormStructure& form) {
-  return std::ranges::count_if(form.fields(), [](const auto& field) {
-    return field->IsFieldFillable();
-  });
+  return std::ranges::count_if(form.fields(), &AutofillField::IsFieldFillable);
 }
 
 auto HasInitialValue(std::u16string value) {
@@ -698,10 +696,9 @@ TEST_F(FormStructureTestImpl, PasswordFormShouldBeQueried) {
   regex_predictions.ApplyTo(form_structure.fields());
   form_structure.RationalizeAndAssignSections(GeoIpCountryCode(""),
                                               LanguageCode(""), nullptr);
-  EXPECT_TRUE(
-      std::ranges::any_of(form_structure.fields(), [](const auto& field) {
-        return field->form_control_type() == FormControlType::kInputPassword;
-      }));
+  EXPECT_TRUE(std::ranges::contains(form_structure.fields(),
+                                    FormControlType::kInputPassword,
+                                    &AutofillField::form_control_type));
   EXPECT_TRUE(GetFormParsingPermissions(form_structure,
                                         /*ignore_small_forms=*/true)
                   .contains(FormParsingPermission::kServerQuery));

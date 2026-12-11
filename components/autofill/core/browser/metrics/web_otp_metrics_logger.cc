@@ -61,10 +61,8 @@ void WebOtpMetricsLogger::OnFieldTypesDetermined(
     has_observed_phone_number_field_ = true;
   }
   if (!has_observed_one_time_code_field_ &&
-      std::ranges::any_of(
-          form->fields(), [](const std::unique_ptr<AutofillField>& field) {
-            return field->html_type() == HtmlFieldType::kOneTimeCode;
-          })) {
+      std::ranges::contains(form->fields(), HtmlFieldType::kOneTimeCode,
+                            &AutofillField::html_type)) {
     has_observed_one_time_code_field_ = true;
   }
 }

@@ -112,9 +112,7 @@ bool FormHasAllCreditCardFields(const FormStructure& form_structure) {
       });
 
   bool has_expiration_date_field = std::ranges::any_of(
-      form_structure, [](const std::unique_ptr<AutofillField>& autofill_field) {
-        return autofill_field->HasExpirationDateType();
-      });
+      form_structure, &AutofillField::HasExpirationDateType);
 
   return has_card_number_field && has_expiration_date_field;
 }

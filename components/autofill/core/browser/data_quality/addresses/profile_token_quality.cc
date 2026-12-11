@@ -262,9 +262,8 @@ ObservationType ProfileTokenQuality::GetObservationTypeFromField(
     const std::vector<const AutofillProfile*>& other_profiles,
     const base::i18n::LanguageTag& app_locale) const {
   CHECK(field.autofill_source_profile_guid() == profile_->guid());
-  DCHECK(!std::ranges::contains(
-      other_profiles, profile_->guid(),
-      [](const AutofillProfile* p) { return p->guid(); }));
+  DCHECK(!std::ranges::contains(other_profiles, profile_->guid(),
+                                &AutofillProfile::guid));
 
   const FieldType type = field.Type().GetAddressType();
   if (field.last_modifier() == FieldModifier::kAutofill) {

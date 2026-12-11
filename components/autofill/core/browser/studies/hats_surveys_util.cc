@@ -77,11 +77,8 @@ bool CanTriggerPersonalizationAndTrustSurvey(const FormStructure& form,
   };
   auto count_filled_fields_for_filling_product =
       [](const FormStructure& form, FillingProduct filling_product) -> size_t {
-    return std::ranges::count_if(
-        form.fields(),
-        [filling_product](const std::unique_ptr<AutofillField>& field) {
-          return field->filling_product() == filling_product;
-        });
+    return std::ranges::count(form.fields(), filling_product,
+                              &AutofillField::filling_product);
   };
   auto minimum_field_count_requirement =
       [](FillingProduct filling_product) -> size_t {

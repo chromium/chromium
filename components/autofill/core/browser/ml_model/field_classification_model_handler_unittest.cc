@@ -124,10 +124,7 @@ class FieldClassificationModelHandlerTest : public testing::Test {
       base::span<const std::unique_ptr<FormStructure>> form_structures) {
     base::test::TestFuture<std::vector<ModelPredictions>> future;
     model_handler().GetModelPredictionsForForms(
-        base::ToVector(form_structures,
-                       [](const auto& form_structure) {
-                         return form_structure->ToFormData();
-                       }),
+        base::ToVector(form_structures, &FormStructure::ToFormData),
         GeoIpCountryCode("US"), /*ignore_small_forms=*/true,
         future.GetCallback());
     for (auto [form_structure, predictions] :

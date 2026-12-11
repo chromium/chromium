@@ -127,10 +127,8 @@ void TestAutofillDriverFactory::Reset(TestAutofillDriver& driver) {
 
 void TestAutofillDriverFactory::Delete(TestAutofillDriver& driver) {
   CHECK(Owns(driver));
-  const bool has_child = std::ranges::contains(
-      drivers_, &driver, [](const std::unique_ptr<TestAutofillDriver>& d) {
-        return d->GetParent();
-      });
+  const bool has_child =
+      std::ranges::contains(drivers_, &driver, &TestAutofillDriver::GetParent);
   CHECK(!has_child)
       << "Deleting a TestAutofillDriver while another owned driver still "
          "references it as its parent. Delete child drivers before their "

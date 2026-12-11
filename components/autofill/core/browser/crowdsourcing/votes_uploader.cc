@@ -245,9 +245,7 @@ bool VotesUploader::MaybeStartVoteUploadProcess(
       .otps = std::move(otps)};
 
   bool has_potential_otp_field = std::ranges::any_of(
-      form->fields(), [](const std::unique_ptr<AutofillField>& field) {
-        return OneTimeToken::IsPotentialOtp(field->value());
-      });
+      form->fields(), &OneTimeToken::IsPotentialOtp, &AutofillField::value);
 
   if (vote_data.empty() && !has_potential_otp_field) {
     return false;

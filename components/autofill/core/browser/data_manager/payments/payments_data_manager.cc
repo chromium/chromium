@@ -2324,9 +2324,8 @@ void PaymentsDataManager::OnServerCreditCardsRefreshed() {
 }
 
 size_t PaymentsDataManager::GetServerCardWithArtImageCount() const {
-  return std::ranges::count_if(
-      server_credit_cards_.begin(), server_credit_cards_.end(),
-      [](const auto& card) { return card->card_art_url().is_valid(); });
+  return std::ranges::count_if(server_credit_cards_, &GURL::is_valid,
+                               &CreditCard::card_art_url);
 }
 
 std::string PaymentsDataManager::SaveImportedCreditCard(

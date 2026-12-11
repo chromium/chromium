@@ -856,10 +856,8 @@ void AutofillDriverIOS::FormsRemoved(
                                         .renderer_id = FormRendererId(0)};
     if (const FormStructure* form =
             GetAutofillManager().FindCachedFormById(synthetic_global_id)) {
-      base::flat_set<FieldRendererId> form_fields = base::ToVector(
-          form->fields(), [](const std::unique_ptr<AutofillField>& field) {
-            return field->renderer_id();
-          });
+      base::flat_set<FieldRendererId> form_fields =
+          base::ToVector(form->fields(), &AutofillField::renderer_id);
       // If the synthetic form fields are a subset of the removed fields, it
       // means that all the synthetic form fields were removed.
       const bool is_deleted =

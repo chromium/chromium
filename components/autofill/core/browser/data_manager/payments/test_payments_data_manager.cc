@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/data_manager/payments/test_payments_data_manager.h"
 
+#include <algorithm>
+
 #include "base/i18n/language_tag.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
@@ -189,11 +191,8 @@ void TestPaymentsDataManager::UpdateCreditCard(const CreditCard& credit_card) {
 
 void TestPaymentsDataManager::AddServerCvc(int64_t instrument_id,
                                            const std::u16string& cvc) {
-  auto card_iterator =
-      std::find_if(server_credit_cards_.begin(), server_credit_cards_.end(),
-                   [instrument_id](auto& card) {
-                     return card->instrument_id() == instrument_id;
-                   });
+  auto card_iterator = std::ranges::find(server_credit_cards_, instrument_id,
+                                         &CreditCard::instrument_id);
 
   if (card_iterator != server_credit_cards_.end()) {
     card_iterator->get()->set_cvc(cvc);

@@ -281,9 +281,7 @@ std::vector<const AutofillProfile*> AddressDataManager::GetProfilesForSettings()
 const AutofillProfile* AddressDataManager::GetProfileByGUID(
     const std::string& guid) const {
   std::vector<const AutofillProfile*> profiles = GetProfiles();
-  auto it = std::ranges::find(
-      profiles, guid,
-      [](const AutofillProfile* profile) { return profile->guid(); });
+  auto it = std::ranges::find(profiles, guid, &AutofillProfile::guid);
   return it != profiles.end() ? *it : nullptr;
 }
 

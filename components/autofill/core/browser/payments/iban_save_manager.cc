@@ -191,10 +191,8 @@ IbanSaveManager::TypeOfOfferToSave IbanSaveManager::DetermineHowToSaveIban(
 
 bool IbanSaveManager::MatchesExistingLocalIban(
     const Iban& import_candidate) const {
-  return std::ranges::any_of(payments_data_manager().GetLocalIbans(),
-                             [&](const Iban* iban) {
-                               return iban->value() == import_candidate.value();
-                             });
+  return std::ranges::contains(payments_data_manager().GetLocalIbans(),
+                               import_candidate.value(), &Iban::value);
 }
 
 bool IbanSaveManager::MatchesExistingServerIban(

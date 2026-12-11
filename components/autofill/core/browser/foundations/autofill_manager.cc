@@ -615,9 +615,8 @@ const FormStructure* AutofillManager::FindCachedFormById(
 const FormStructure* AutofillManager::FindCachedFormById(
     const FieldGlobalId& field_id) const {
   for (const auto& [form_id, form_structure] : form_structures_) {
-    if (std::ranges::any_of(*form_structure, [&](const auto& field) {
-          return field->global_id() == field_id;
-        })) {
+    if (std::ranges::contains(*form_structure, field_id,
+                              &AutofillField::global_id)) {
       return form_structure.get();
     }
   }

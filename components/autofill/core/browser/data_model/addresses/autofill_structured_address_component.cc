@@ -357,9 +357,7 @@ std::u16string AddressComponent::GetFormatString() const {
 }
 
 std::vector<FieldType> AddressComponent::GetSubcomponentTypes() const {
-  return base::ToVector(subcomponents_, [](const AddressComponent* c) {
-    return c->GetStorageType();
-  });
+  return base::ToVector(subcomponents_, &AddressComponent::GetStorageType);
 }
 
 bool AddressComponent::CanSetValueForType(FieldType field_type) const {

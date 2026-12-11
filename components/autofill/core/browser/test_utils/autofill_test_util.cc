@@ -1068,8 +1068,7 @@ std::vector<FormSignature> GetEncodedSignatures(const FormStructure& form) {
 
 std::vector<FormSignature> GetEncodedSignatures(
     const std::vector<raw_ref<FormStructure>>& forms) {
-  return base::ToVector(
-      forms, [](const auto& form) { return form->form_signature(); });
+  return base::ToVector(forms, &FormStructure::form_signature);
 }
 
 std::vector<FormSignature> GetEncodedSignatures(
@@ -1085,9 +1084,7 @@ std::vector<FormSignature> GetEncodedAlternativeSignatures(
 
 std::vector<FormSignature> GetEncodedAlternativeSignatures(
     const std::vector<raw_ref<FormStructure>>& forms) {
-  return base::ToVector(forms, [](const auto& form) {
-    return form->alternative_form_signature();
-  });
+  return base::ToVector(forms, &FormStructure::alternative_form_signature);
 }
 
 FieldPrediction CreateFieldPrediction(FieldType type,

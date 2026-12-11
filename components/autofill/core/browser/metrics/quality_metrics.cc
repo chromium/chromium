@@ -45,12 +45,10 @@ namespace {
 void LogPerfectFillingMetric(const FormStructure& form) {
   // Denotes whether for a given FillingProduct, the form has a field which was
   // last filled with this product (and maybe user/JS edited afterwards).
-  const bool has_address = std::ranges::any_of(form, [](const auto& field) {
-    return field->filling_product() == FillingProduct::kAddress;
-  });
-  const bool has_credit_card = std::ranges::any_of(form, [](const auto& field) {
-    return field->filling_product() == FillingProduct::kCreditCard;
-  });
+  const bool has_address = std::ranges::contains(
+      form, FillingProduct::kAddress, &AutofillField::filling_product);
+  const bool has_credit_card = std::ranges::contains(
+      form, FillingProduct::kCreditCard, &AutofillField::filling_product);
 
   if (!has_address && !has_credit_card) {
     return;
@@ -88,14 +86,10 @@ void LogDurationMetrics(
       std::ranges::count_if(form, [](const auto& field) {
         return FieldHasMeaningfulPossibleFieldTypes(*field);
       });
-  bool form_has_autofilled_fields = std::ranges::any_of(
-      form.fields(), [](const std::unique_ptr<AutofillField>& field) {
-        return field->last_modifier() == FieldModifier::kAutofill;
-      });
-  bool has_observed_one_time_code_field = std::ranges::any_of(
-      form.fields(), [](const std::unique_ptr<AutofillField>& field) {
-        return field->html_type() == HtmlFieldType::kOneTimeCode;
-      });
+  bool form_has_autofilled_fields = std::ranges::contains(
+      form.fields(), FieldModifier::kAutofill, &AutofillField::last_modifier);
+  bool has_observed_one_time_code_field = std::ranges::contains(
+      form.fields(), HtmlFieldType::kOneTimeCode, &AutofillField::html_type);
   if (num_detected_field_types >= kMinRequiredFieldsForHeuristics ||
       num_detected_field_types >= kMinRequiredFieldsForQuery) {
     // `now` should always be available.

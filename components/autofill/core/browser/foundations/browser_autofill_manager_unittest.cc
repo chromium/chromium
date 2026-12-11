@@ -4853,9 +4853,8 @@ TEST_F(BrowserAutofillManagerTest,
   form_structure->RationalizeAndAssignSections(GeoIpCountryCode(""),
                                                LanguageCode(""), nullptr);
   // Make sure the form can not be autofilled now.
-  ASSERT_FALSE(std::ranges::any_of(
-      form_structure->fields(),
-      [](const auto& field) { return field->IsFieldFillable(); }));
+  ASSERT_FALSE(std::ranges::any_of(form_structure->fields(),
+                                   &AutofillField::IsFieldFillable));
 
   for (size_t idx = 0; idx < form_structure->field_count(); ++idx) {
     ASSERT_EQ(UNKNOWN_TYPE, form_structure->field(idx)->heuristic_type());

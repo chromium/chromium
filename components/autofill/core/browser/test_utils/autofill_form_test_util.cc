@@ -4,9 +4,11 @@
 
 #include "components/autofill/core/browser/test_utils/autofill_form_test_util.h"
 
+#include <algorithm>
 #include <string_view>
 
 #include "base/containers/to_vector.h"
+#include "components/autofill/core/browser/autofill_field.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_parsing/determine_regex_types.h"
@@ -607,11 +609,10 @@ void FormStructureTest::CheckFormStructureTestData(
                 static_cast<int>(form_structure->field_count()));
     }
     if (test_case.form_flags.autofill_count) {
-      ASSERT_EQ(*test_case.form_flags.autofill_count,
-                static_cast<int>(std::ranges::count_if(
-                    form_structure->fields(), [](const auto& field) {
-                      return field->IsFieldFillable();
-                    })));
+      ASSERT_EQ(
+          *test_case.form_flags.autofill_count,
+          static_cast<int>(std::ranges::count_if(
+              form_structure->fields(), &AutofillField::IsFieldFillable)));
     }
     if (test_case.form_flags.section_count) {
       std::set<Section> section_names;
