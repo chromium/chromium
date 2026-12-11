@@ -158,16 +158,16 @@ fn parse_field(buf: &[u8], result: &mut FeedResult) -> Step {
         VarintStep::Malformed => return Step::Malformed,
     };
     // Tags must fit in 32 bits per the protobuf spec, but the wire can
-    // encode up to 64; validate while still in u64 so that the `as u32`
-    // narrowing casts below are lossless.
-    if tag > u64::from(u32::MAX) {
+    // encode up to 64; validate by narrowing to u32 up front, so the field
+    // number and wire type below are computed without any narrowing casts.
+    let Ok(tag) = u32::try_from(tag) else {
         return Step::Malformed;
-    }
+    };
     // A tag packs `field_number << 3 | wire_type`: the low 3 bits are the
     // wire type (masked out with 0x7), and everything above them is the
     // field number.
-    let field_number = (tag >> 3) as u32;
-    let wire_type = (tag & 0x7) as u32;
+    let field_number = tag >> 3;
+    let wire_type = tag & 0x7;
     // Field number 0 is reserved and never valid.
     if field_number == 0 {
         return Step::Malformed;
@@ -188,13 +188,13 @@ fn parse_field(buf: &[u8], result: &mut FeedResult) -> Step {
                 VarintStep::NeedMore => return Step::NeedMore,
                 VarintStep::Malformed => return Step::Malformed,
             };
-            if length > MAX_MESSAGE_BYTES as u64 {
-                return Step::Malformed;
-            }
             // Deliberate shadow: from here on, `length` is the usize that
             // passed the size check, and the unvalidated u64 can no longer
             // be reached by accident.
-            let length = length as usize;
+            let length = match usize::try_from(length) {
+                Ok(length) if length <= MAX_MESSAGE_BYTES => length,
+                _ => return Step::Malformed,
+            };
             // Phrased as a subtraction that cannot underflow — the length
             // varint came out of `buf`, so `after_length <= buf.len()`.
             // The addition form `after_length + length > buf.len()` could
