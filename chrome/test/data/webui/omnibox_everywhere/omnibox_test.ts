@@ -4200,7 +4200,8 @@ suite('OmniboxEverywhereAppTest', () => {
       });
 
   test(
-      'dynamicSizing fades mostVisitedContainer between 3 and 5 tiles',
+      'dynamicSizing jumps MVT between 3 and 5 tiles without hiding or ' +
+          'animating',
       async () => {
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         loadTimeData.overrideValues({
@@ -4247,57 +4248,33 @@ suite('OmniboxEverywhereAppTest', () => {
         const searchbox =
             dynamicApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
         assertTrue(!!mv && !!mvContainer && !!searchbox);
+        mvContainer.getAnimations().forEach(a => a.finish());
 
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await mv.updateComplete;
         await microtasksFinished();
         assertEquals('3', mv.getAttribute('max-tiles'));
-        mvContainer.getAnimations().forEach(a => a.cancel());
+        assertEquals(3, mv.shadowRoot.querySelectorAll('.tile').length);
+        assertEquals(0, mvContainer.getAnimations().length);
 
-        // Expanding triggers a fade animation on #mostVisitedContainer.
+        // Expanding immediately updates to 5 tiles without hiding or animating.
         searchbox.$.input.inputElement.dispatchEvent(
             new FocusEvent('focusin', {bubbles: true, composed: true}));
         await microtasksFinished();
+        await mv.updateComplete;
         assertEquals('5', mv.getAttribute('max-tiles'));
-        const expandAnims = mvContainer.getAnimations();
-        assertEquals(1, expandAnims.length);
-        assertEquals(180, expandAnims[0]!.effect?.getComputedTiming().duration);
-        assertEquals(80, expandAnims[0]!.effect?.getComputedTiming().delay);
-        expandAnims[0]!.cancel();
+        assertEquals(5, mv.shadowRoot.querySelectorAll('.tile').length);
+        assertEquals(0, mvContainer.getAnimations().length);
 
-        // Shrinking triggers a fade animation on #mostVisitedContainer.
+        // Shrinking immediately updates back to 3 tiles without hiding.
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
+        await mv.updateComplete;
         await microtasksFinished();
         assertEquals('3', mv.getAttribute('max-tiles'));
-        const shrinkAnims = mvContainer.getAnimations();
-        assertEquals(1, shrinkAnims.length);
-        assertEquals(180, shrinkAnims[0]!.effect?.getComputedTiming().duration);
-        shrinkAnims[0]!.cancel();
-
-        // Reduced motion skips the MVT fade animation.
-        const origMatchMedia = window.matchMedia;
-        window.matchMedia = ((query: string) =>
-                                 ({
-                                   matches: query ===
-                                       '(prefers-reduced-motion: reduce)',
-                                   media: query,
-                                   onchange: null,
-                                   addListener: () => {},
-                                   removeListener: () => {},
-                                   addEventListener: () => {},
-                                   removeEventListener: () => {},
-                                   dispatchEvent: () => false,
-                                 }) as MediaQueryList);
-        try {
-          searchbox.$.input.inputElement.dispatchEvent(
-              new FocusEvent('focusin', {bubbles: true, composed: true}));
-          await microtasksFinished();
-          assertEquals(0, mvContainer.getAnimations().length);
-        } finally {
-          window.matchMedia = origMatchMedia;
-        }
+        assertEquals(3, mv.shadowRoot.querySelectorAll('.tile').length);
+        assertEquals(0, mvContainer.getAnimations().length);
       });
 
   test('dynamicSizing in ephemeral mode uses 5 max-tiles', async () => {
@@ -4358,15 +4335,15 @@ suite('OmniboxEverywhereAppTest', () => {
             'omnibox-everywhere-omnibox')!;
         assertTrue(!!searchbox);
 
-        // Resting state uses 3 tiles.
+        // Resting state caps max-tiles to 3.
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertTrue(dynamicApp600.hasAttribute('small-loomnibox'));
         assertEquals('3', mv.getAttribute('max-tiles'));
 
-        // Active state in 600px variant expands to 5 tiles once the text input
-        // is focused.
+        // Active state in 600px variant expands to 5 tiles once the
+        // text input is focused.
         window.dispatchEvent(new Event('focus'));
         await microtasksFinished();
         assertTrue(dynamicApp600.hasAttribute('small-loomnibox'));
