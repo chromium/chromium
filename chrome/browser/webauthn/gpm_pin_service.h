@@ -46,6 +46,9 @@ class GpmPinService : public KeyedService {
   using VerifyPinCallback =
       base::OnceCallback<void(VerifyPinResult, int remaining_attempts)>;
   using SetPinCallback = base::OnceCallback<void(bool success)>;
+  // Runs with `std::nullopt` if an error occurred while determining the value.
+  using DoesPinExistCallback =
+      base::OnceCallback<void(std::optional<bool> pin_exists)>;
 
   GpmPinService();
   GpmPinService(const GpmPinService&) = delete;
@@ -67,6 +70,10 @@ class GpmPinService : public KeyedService {
   virtual void SetPin(const CoreAccountInfo& account,
                       GpmPin new_pin,
                       SetPinCallback callback);
+
+  // Checks whether a GPM PIN exists for `account`.
+  virtual void DoesPinExist(const CoreAccountInfo& account,
+                            DoesPinExistCallback callback);
 };
 
 }  // namespace webauthn

@@ -31,6 +31,10 @@ class MockGpmPinService : public GpmPinService {
               SetPin,
               (const CoreAccountInfo&, GpmPin, SetPinCallback),
               (override));
+  MOCK_METHOD(void,
+              DoesPinExist,
+              (const CoreAccountInfo&, DoesPinExistCallback),
+              (override));
 };
 
 }  // namespace webauthn
