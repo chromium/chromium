@@ -63,6 +63,8 @@ AttributeTypeVector BuildAttributeVector() {
     SpecificTrustedType type;
   } kTypeTable[] = {{html_names::kEmbedTag, html_names::kSrcAttr,
                      SpecificTrustedType::kScriptURL},
+                    {html_names::kFrameTag, html_names::kSrcdocAttr,
+                     SpecificTrustedType::kHTML},
                     {html_names::kIFrameTag, html_names::kSrcdocAttr,
                      SpecificTrustedType::kHTML},
                     {html_names::kObjectTag, html_names::kCodebaseAttr,

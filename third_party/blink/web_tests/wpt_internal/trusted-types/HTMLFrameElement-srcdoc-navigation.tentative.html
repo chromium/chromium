@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Legacy frame srcdoc navigation with and without Trusted Types</title>
+<meta name="variant" content="?no-policy">
+<meta name="variant" content="?trusted-types">
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const policy = trustedTypes.createPolicy("frame-srcdoc", {createHTML: s => s});
+
+promise_test(async t => {
+  const container = document.createElement("iframe");
+  t.add_cleanup(() => container.remove());
+  const loaded = new Promise(resolve => container.onload = resolve);
+  const meta = location.search === "?trusted-types" ?
+    `<meta http-equiv="Content-Security-Policy"
+           content="require-trusted-types-for 'script'">` : "";
+  // A network document does not inherit the parent's Trusted Types requirement.
+  if (meta) {
+    container.srcdoc = policy.createHTML(
+      `${meta}<frameset><frame id="target"></frameset>`);
+  } else {
+    container.src = "support/frame-srcdoc-navigation.html";
+  }
+  document.body.append(container);
+  await loaded;
+
+  const frame = container.contentDocument.getElementById("target");
+  const html = "<p>srcdoc content</p>";
+  const value = meta ? policy.createHTML(html) : html;
+  const navigated = new Promise(resolve => frame.onload = resolve);
+  frame.setAttribute("srcdoc", value);
+  frame.setAttribute("src", "/common/blank.html");
+  await navigated;
+  assert_equals(frame.contentDocument.URL, "about:srcdoc");
+  assert_equals(frame.contentDocument.body.textContent, "srcdoc content");
+
+  const reset = new Promise(resolve => frame.onload = resolve);
+  frame.removeAttribute("srcdoc");
+  await reset;
+  assert_true(frame.contentDocument.URL.endsWith("/common/blank.html"),
+              "Removing srcdoc must restore src navigation");
+}, "frame srcdoc still loads, takes precedence over src, and can be removed");
+</script>

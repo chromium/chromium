@@ -10,6 +10,7 @@
     "Element",
     "Function",
     "HTMLEmbedElement",
+    "HTMLFrameElement",
     "HTMLIFrameElement",
     "HTMLObjectElement",
     "HTMLScriptElement",

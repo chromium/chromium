@@ -23,12 +23,20 @@
 
 #include "third_party/blink/renderer/core/html/html_frame_element.h"
 
+#include <utility>
+
+#include "base/no_destructor.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "third_party/blink/public/mojom/permissions_policy/policy_value.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/html/frame_edge_info.h"
 #include "third_party/blink/renderer/core/html/html_frame_set_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/layout_frame.h"
+#include "third_party/blink/renderer/core/trustedtypes/trusted_types_names.h"
+#include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
+#include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 
 namespace blink {
@@ -37,6 +45,15 @@ HTMLFrameElement::HTMLFrameElement(Document& document)
     : HTMLFrameElementBase(html_names::kFrameTag, document),
       frame_border_(true),
       frame_border_set_(false) {}
+
+const AttrNameToTrustedType& HTMLFrameElement::GetCheckedAttributeTypes()
+    const {
+  static const base::NoDestructor<AttrNameToTrustedType> attribute_map(
+      {{AtomicString::FromLiteral<"srcdoc">(),
+        std::pair{SpecificTrustedType::kHTML,
+                  trusted_types_names::kHTMLFrameElement}}});
+  return *attribute_map;
+}
 
 bool HTMLFrameElement::LayoutObjectIsNeeded(const DisplayStyle&) const {
   // For compatibility, frames render even when display: none is set.
@@ -76,6 +93,9 @@ void HTMLFrameElement::ParseAttribute(
     if (auto* frame_set = DynamicTo<HTMLFrameSetElement>(parentNode()))
       frame_set->DirtyEdgeInfo();
   } else {
+    if (params.name == html_names::kSrcdocAttr && !params.new_value.IsNull()) {
+      UseCounter::Count(GetDocument(), WebFeature::kHTMLFrameElementSrcdoc);
+    }
     HTMLFrameElementBase::ParseAttribute(params);
   }
 }

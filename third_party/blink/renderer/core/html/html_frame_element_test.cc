@@ -7,17 +7,47 @@
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-blink.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/document_init.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_request.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
 class HTMLFrameElementTest : public testing::Test {
   test::TaskEnvironment task_environment_;
 };
+
+class HTMLFrameElementSimTest : public SimTest {};
+
+TEST_F(HTMLFrameElementSimTest, SrcdocUseCounter) {
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete("<iframe srcdoc='<p>iframe</p>'></iframe>");
+
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kHTMLFrameElementSrcdoc));
+  auto* frame = MakeGarbageCollected<HTMLFrameElement>(GetDocument());
+  frame->setAttribute(html_names::kSrcdocAttr, g_empty_atom);
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kHTMLFrameElementSrcdoc));
+
+  GetDocument().ClearUseCounterForTesting(WebFeature::kHTMLFrameElementSrcdoc);
+  frame->removeAttribute(html_names::kSrcdocAttr);
+  EXPECT_FALSE(GetDocument().IsUseCounted(WebFeature::kHTMLFrameElementSrcdoc));
+}
+
+TEST_F(HTMLFrameElementSimTest, ParsedSrcdocUseCounter) {
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete("<frameset><frame srcdoc='<p>frame</p>'></frameset>");
+
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kHTMLFrameElementSrcdoc));
+}
 
 // Test that the correct container policy is constructed on a frame element.
 // Frame elements do not have any container-policy related attributes, but the

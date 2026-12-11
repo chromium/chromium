@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Trusted Types enforcement for legacy frame srcdoc attributes</title>
+<meta name="variant" content="?no-policy">
+<meta name="variant" content="?default-policy">
+<meta http-equiv="Content-Security-Policy" content="require-trusted-types-for 'script'">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/trusted-types/support/namespaces.js"></script>
+<script src="/trusted-types/support/attributes.js"></script>
+<script>
+const input = "<p>untrusted</p>";
+const output = "<p>trusted</p>";
+const hasDefaultPolicy = location.search === "?default-policy";
+let seenSink;
+
+if (hasDefaultPolicy) {
+  trustedTypes.createPolicy("default", {
+    createHTML(value, type, sink) {
+      assert_equals(type, "TrustedHTML");
+      seenSink = sink;
+      return output;
+    }
+  });
+}
+
+for (const setter of attributeSetterData) {
+  test(() => {
+    const frame = document.createElement("frame");
+    seenSink = undefined;
+    const assign = () =>
+      setter.runSetter(frame, null, "srcdoc", input, "TrustedHTML");
+    if (hasDefaultPolicy) {
+      assign();
+      assert_equals(frame.getAttribute("srcdoc"), output);
+      assert_equals(seenSink, "HTMLFrameElement srcdoc");
+    } else {
+      assert_throws_js(TypeError, assign);
+      assert_not_equals(frame.getAttribute("srcdoc"), input);
+    }
+  }, `${setter.api} enforces TrustedHTML for frame srcdoc`);
+
+  if (setter.acceptTrustedTypeArgumentInIDL) {
+    test(() => {
+      const frame = document.createElement("frame");
+      seenSink = undefined;
+      setter.runSetter(frame, null, "srcdoc",
+                       createTrustedOutput("TrustedHTML", input), "TrustedHTML");
+      assert_equals(frame.getAttribute("srcdoc"), input);
+      assert_equals(seenSink, undefined);
+    }, `${setter.api} accepts TrustedHTML for frame srcdoc`);
+  }
+}
+
+test(() => {
+  assert_equals(trustedTypes.getAttributeType("frame", "srcdoc"), "TrustedHTML");
+  assert_equals(trustedTypes.getPropertyType("frame", "srcdoc"), null);
+}, "Only the frame srcdoc attribute, not a nonexistent IDL property, is a sink");
+</script>

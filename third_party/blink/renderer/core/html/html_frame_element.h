@@ -38,6 +38,8 @@ class CORE_EXPORT HTMLFrameElement final : public HTMLFrameElementBase {
  public:
   explicit HTMLFrameElement(Document&);
 
+  const AttrNameToTrustedType& GetCheckedAttributeTypes() const override;
+
   ElementType GetElementType() const final {
     return ElementType::kHTMLFrameElement;
   }
