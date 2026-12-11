@@ -1611,6 +1611,10 @@ public final class ProductionSupportedFlagList {
                 "When enabled, the browser ignores SubFrameCreated IPC and does not update"
                         + " RfhToIoThreadClientMap."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_SUBFRAME_IMPORTANCE,
+                "When enabled, out of process subframes receive the same process importance as the"
+                        + " main frame instead of NORMAL priority."),
+        Flag.baseFeature(
                 GpuFeatures.WEBVIEW_SURFACE_CONTROL,
                 "Use SurfaceControl. Requires WebViewThreadSafeMedia and Android device and OS "
                         + "support. Is not supported for TV, see WebViewSurfaceControlForTV."),

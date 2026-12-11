@@ -123,6 +123,7 @@ BASE_DECLARE_FEATURE(kWebViewSingleSharedContextState);
 BASE_DECLARE_FEATURE(kWebViewSkipInterceptsForPrefetch);
 BASE_DECLARE_FEATURE(kWebViewStaticMethodsNotTriggerStartup);
 BASE_DECLARE_FEATURE(kWebViewSubFrameCreatedDoNotUpdateClientMap);
+BASE_DECLARE_FEATURE(kWebViewSubframeImportance);
 BASE_DECLARE_FEATURE(kWebViewSurfaceControlPresentationTimestamps);
 BASE_DECLARE_FEATURE(kWebViewTestFeature);
 BASE_DECLARE_FEATURE(kWebViewTestNonembeddedLowEntropySource);

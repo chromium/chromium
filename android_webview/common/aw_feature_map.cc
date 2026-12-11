@@ -84,6 +84,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kWebViewSetDownloadFaviconsEnabled,
     &features::kWebViewSkipInterceptsForPrefetch,
     &features::kWebViewStaticMethodsNotTriggerStartup,
+    &features::kWebViewSubframeImportance,
     &features::kWebViewTestFeature,
     &features::kWebViewUpdateDisplayObserverOnDisplayChanges,
     &features::kWebViewUseMetricsUploadServiceOnlySdkRuntime,
