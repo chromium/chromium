@@ -5,7 +5,7 @@
 import type {ComposeboxFile} from 'chrome://resources/cr_components/composebox/common.js';
 import type {ComposeboxInputElement} from 'chrome://resources/cr_components/composebox/composebox_input.js';
 import type {ComposeboxVoiceSearchElement, VoiceSearchError, VoiceSearchMetricType} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
-import type {InputState, ToolConfig} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import type {InputState, InputTypeConfig, ModelConfig, SectionConfig, ToolConfig} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {UnguessableToken} from 'chrome://resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -40,7 +40,7 @@ export class MockInputState implements InputState {
   allowedTools: number[] = [];
   disabledTools: number[] = [];
   activeTool: number = 0;
-  toolConfigs: any[] = [
+  toolConfigs: ToolConfig[] = [
     {
       tool: ToolMode.kDeepSearch,
       hintText: 'Research anything',
@@ -75,17 +75,17 @@ export class MockInputState implements InputState {
       icon: 0,
     },
   ];
-  toolsSectionConfig: any|null = null;
+  toolsSectionConfig: SectionConfig|null = null;
 
   allowedModels: number[] = [];
   disabledModels: number[] = [];
   activeModel: number = 0;
-  modelConfigs: any[] = [];
-  modelSectionConfig: any|null = null;
+  modelConfigs: ModelConfig[] = [];
+  modelSectionConfig: SectionConfig|null = null;
 
   allowedInputTypes: number[] = [];
   disabledInputTypes: number[] = [];
-  inputTypeConfigs: any[] = [];
+  inputTypeConfigs: InputTypeConfig[] = [];
   maxInputsByType: {[key: number]: number} = {};
   maxTotalInputs: number = 0;
   isCanvasQuerySubmitted: boolean = false;

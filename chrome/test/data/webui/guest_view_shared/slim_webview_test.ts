@@ -22,7 +22,7 @@ declare global {
   }
 }
 
-async function isFulfilled(p: Promise<any>) {
+async function isFulfilled(p: Promise<unknown>) {
   const PENDING = Symbol();
   try {
     // If 'p' is already settled, it wins.
@@ -71,8 +71,8 @@ async function navigateAndWaitForContentLoad(
   await contentLoadPromise;
 }
 
-function evalOnWebview(
-    webview: SlimWebviewElement, fn: Function, ...args: any[]): Promise<any> {
+function evalOnWebview<T = unknown>(
+    webview: SlimWebviewElement, fn: Function, ...args: unknown[]): Promise<T> {
   return new Promise(function(resolve, reject) {
     const messageHandler = (e: MessageEvent) => {
       if (e.data.eval === undefined) {
@@ -91,8 +91,8 @@ function evalOnWebview(
   });
 }
 
-function denyPermissionRequest(
-    webview: SlimWebviewElement, permission: string): Promise<any> {
+function denyPermissionRequest(webview: SlimWebviewElement, permission: string):
+    Promise<PermissionRequestEvent> {
   return new Promise(function(resolve, _reject) {
     webview.addEventListener('permissionrequest', function f(e: Event) {
       assertTrue(e instanceof PermissionRequestEvent);
@@ -268,7 +268,8 @@ suite('Operations', function() {
     }
     const requestDeniedPromise = denyPermissionRequest(webview, 'geolocation');
 
-    const geolocationError = await evalOnWebview(webview, async () => {
+    const geolocationError = await evalOnWebview<
+        {code: number, message: string}>(webview, async () => {
       return await new Promise((resolve, reject) => {
         navigator.geolocation.getCurrentPosition(
             () => {
@@ -290,7 +291,7 @@ suite('Operations', function() {
   test('MediaPermissionEventDeniedByEmbedder', async function() {
     const requestDeniedPromise = denyPermissionRequest(webview, 'media');
 
-    const mediaError = await evalOnWebview(webview, async () => {
+    const mediaError = await evalOnWebview<Error>(webview, async () => {
       try {
         await navigator.mediaDevices.getUserMedia({audio: true});
         throw new Error('Media permission request should have been denied');
@@ -440,14 +441,15 @@ suite('Requests', function() {
     await navigateAndWaitForContentLoad(
         webview, getTestUrl('webui/guest_view_shared/eval_post_message.html'));
 
-    const fetchResult = await evalOnWebview(webview, async (url: string) => {
-      try {
-        await fetch(url);
-        return {success: true};
-      } catch (error: any) {
-        return {success: false};
-      }
-    }, getCrossOriginUrl('/capture-headers', /*useSubDomain=*/ true));
+    const fetchResult = await evalOnWebview<{success: boolean}>(
+        webview, async (url: string) => {
+          try {
+            await fetch(url);
+            return {success: true};
+          } catch {
+            return {success: false};
+          }
+        }, getCrossOriginUrl('/capture-headers', /*useSubDomain=*/ true));
 
     assertTrue(fetchResult.success);
   });
@@ -461,14 +463,15 @@ suite('Requests', function() {
     await navigateAndWaitForContentLoad(
         webview, getTestUrl('webui/guest_view_shared/eval_post_message.html'));
 
-    const fetchResult = await evalOnWebview(webview, async (url: string) => {
-      try {
-        await fetch(url);
-        return {success: true};
-      } catch (error: any) {
-        return {success: false, error: error.name};
-      }
-    }, getCrossOriginUrl('/capture-headers'));
+    const fetchResult = await evalOnWebview<{success: boolean, error?: string}>(
+        webview, async (url: string) => {
+          try {
+            await fetch(url);
+            return {success: true};
+          } catch (error) {
+            return {success: false, error: (error as Error).name};
+          }
+        }, getCrossOriginUrl('/capture-headers'));
 
     assertFalse(fetchResult.success);
     // The fetch API wraps most errors in a generic `TypeError`, so there is no
@@ -494,10 +497,12 @@ suite('Requests', function() {
     // Let the guest perform a fetch request and retrieve the captured headers.
     // We fetch from the guest context because the embedder WebUI has a strict
     // CSP that blocks connections to the local HTTP test server.
-    const capturedHeaders = await evalOnWebview(webview, async () => {
-      const response = await fetch('/capture-headers');
-      return await response.json();
-    });
+    const capturedHeaders =
+        await evalOnWebview<Record<string, Record<string, string>>>(
+            webview, async () => {
+              const response = await fetch('/capture-headers');
+              return await response.json();
+            });
 
     const mainFrameHeaders =
         capturedHeaders['/webui/guest_view_shared/eval_post_message.html'];
@@ -549,16 +554,18 @@ suite('Requests', function() {
     await navigateAndWaitForContentLoad(webview, webviewUrl);
 
     // 3. Verify navigator.userAgent inside the guest context.
-    const guestUa = await evalOnWebview(webview, () => {
+    const guestUa = await evalOnWebview<string>(webview, () => {
       return navigator.userAgent;
     });
     assertEquals(customUa, guestUa);
 
     // 4. Verify HTTP User-Agent header captured by the test server.
-    const capturedHeaders = await evalOnWebview(webview, async () => {
-      const response = await fetch('/capture-headers');
-      return await response.json();
-    });
+    const capturedHeaders =
+        await evalOnWebview<Record<string, Record<string, string>>>(
+            webview, async () => {
+              const response = await fetch('/capture-headers');
+              return await response.json();
+            });
 
     const mainFrameHeaders =
         capturedHeaders['/webui/guest_view_shared/eval_post_message.html'];
@@ -574,10 +581,12 @@ suite('Requests', function() {
     webview.setUserAgentOverride(customUa2);
     assertEquals(customUa2, webview.getUserAgent());
 
-    const capturedHeaders2 = await evalOnWebview(webview, async () => {
-      const response = await fetch('/capture-headers');
-      return await response.json();
-    });
+    const capturedHeaders2 =
+        await evalOnWebview<Record<string, Record<string, string>>>(
+            webview, async () => {
+              const response = await fetch('/capture-headers');
+              return await response.json();
+            });
     const fetchHeaders2 = capturedHeaders2['/capture-headers'];
     assertTrue(!!fetchHeaders2);
     assertEquals(customUa2, fetchHeaders2['User-Agent']);
@@ -585,10 +594,12 @@ suite('Requests', function() {
     // 6. Test that the user agent is reset after removing the override.
     webview.setUserAgentOverride('');
     assertEquals(navigator.userAgent, webview.getUserAgent());
-    const capturedHeaders3 = await evalOnWebview(webview, async () => {
-      const response = await fetch('/capture-headers');
-      return await response.json();
-    });
+    const capturedHeaders3 =
+        await evalOnWebview<Record<string, Record<string, string>>>(
+            webview, async () => {
+              const response = await fetch('/capture-headers');
+              return await response.json();
+            });
     const fetchHeaders3 = capturedHeaders3['/capture-headers'];
     assertTrue(!!fetchHeaders3);
     assertEquals(navigator.userAgent, fetchHeaders3['User-Agent']);
@@ -648,7 +659,8 @@ suite('AutoSize', function() {
   // Returns the guest's viewport size, in guest CSS px.
   function getGuestSize(webview: SlimWebviewElement): Promise<Size> {
     return withTimeout(
-        evalOnWebview(webview, () => [window.innerWidth, window.innerHeight]),
+        evalOnWebview<Size>(
+            webview, () => [window.innerWidth, window.innerHeight]),
         'the guest size');
   }
 
@@ -656,7 +668,7 @@ suite('AutoSize', function() {
   async function getGuestToEmbedderScale(webview: SlimWebviewElement):
       Promise<number> {
     const guestDevicePixelRatio = await withTimeout(
-        evalOnWebview(webview, () => window.devicePixelRatio),
+        evalOnWebview<number>(webview, () => window.devicePixelRatio),
         'the guest device pixel ratio');
     return guestDevicePixelRatio / window.devicePixelRatio;
   }

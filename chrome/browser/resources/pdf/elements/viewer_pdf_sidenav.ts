@@ -10,6 +10,7 @@ import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import type {LoadTimeDataRaw} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -78,7 +79,7 @@ export class ViewerPdfSidenavElement extends CrLitElement {
   accessor clockwiseRotations: number = 0;
   accessor docLength: number = 0;
   accessor sidenavCollapsed: boolean = false;
-  accessor strings: {[key: string]: string}|undefined;
+  accessor strings: LoadTimeDataRaw|undefined;
   private accessor selectedTab_: number = 0;
   protected accessor tabs_: Tab[] = [];
 

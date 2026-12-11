@@ -61,8 +61,38 @@ import {WindowManager} from './window_manager.js';
 // <if expr="is_android and not enable_webui_contextual_tasks_composebox">
 // ContextualTasksComposeboxElement and ContextualTasksOnboardingTooltipElement
 // are not compiled on standard Android without composebox.
-type ContextualTasksComposeboxElement = any;
-type ContextualTasksOnboardingTooltipElement = any;
+interface ContextualTasksComposeboxElement extends HTMLElement {
+  clearInputAndFocus(querySubmitted?: boolean): void;
+  deleteFile(fileToken: unknown): void;
+  getComposebox(): {
+    getAutomaticActiveTabChipElement(): Element|null,
+    getContextEntrypointElement(): Element|null,
+    getHasAutomaticActiveTabChipToken(): boolean,
+    submitCleanup(): void,
+  };
+  injectInput(input: InjectedInput): Promise<void>;
+  onInputStateUpdate(
+      toolMode?: number, modelMode?: number,
+      data?: Record<string, unknown>): void;
+  startExpandAnimation(): void;
+  tryFocus(): void;
+}
+
+interface ContextualTasksOnboardingTooltipElement extends HTMLElement {
+  shouldShow: boolean;
+  numberOfTimesTooltipShownForTesting: number;
+  userDismissedTooltipForTesting: boolean;
+  tooltipResizeObserverForTesting: ResizeObserver|null;
+  updateTooltipVisibility(
+      hasToken: boolean, target: Element|null, container?: Element|null): void;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'contextual-tasks-onboarding-tooltip':
+        ContextualTasksOnboardingTooltipElement;
+  }
+}
 // </if>
 
 declare global {

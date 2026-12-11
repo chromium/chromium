@@ -4,10 +4,15 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import type {SelectableLazyListElement} from '../selectable_lazy_list.js';
 import {ariaLabel} from '../tab_data.js';
 import type {TabData} from '../tab_data.js';
 
 import type {SplitNewTabPageAppElement} from './app.js';
+
+export interface TemplatizedDomNodes {
+  splitTabsList: SelectableLazyListElement<TabData>;
+}
 
 export function getHtml(this: SplitNewTabPageAppElement) {
   return html`<!--_html_template_start_-->

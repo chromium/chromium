@@ -24,7 +24,7 @@ import {MockInputState} from './searchbox_test_utils.js';
  * handler remote, resolving the browser call promises with named arguments.
  */
 class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
-  private results_: Map<string, any> = new Map();
+  private results_: Map<string, unknown> = new Map();
 
   constructor() {
     super([
@@ -81,8 +81,13 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
     ]);
   }
 
-  setResultFor(methodName: string, result: any) {
+  setResultFor(methodName: string, result: unknown) {
     this.results_.set(methodName, result);
+  }
+
+  private getResultFor_<K extends keyof PageHandlerInterface>(methodName: K):
+      ReturnType<PageHandlerInterface[K]> {
+    return this.results_.get(methodName) as ReturnType<PageHandlerInterface[K]>;
   }
 
   onFocusChanged(focused: boolean) {
@@ -197,7 +202,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   getRecentTabs() {
     this.methodCalled('getRecentTabs');
     if (this.results_.has('getRecentTabs')) {
-      return this.results_.get('getRecentTabs');
+      return this.getResultFor_('getRecentTabs');
     }
     return Promise.resolve({tabs: []});
   }
@@ -215,7 +220,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   getInputState() {
     this.methodCalled('getInputState');
     if (this.results_.has('getInputState')) {
-      return this.results_.get('getInputState');
+      return this.getResultFor_('getInputState');
     }
 
     return Promise.resolve({
@@ -244,7 +249,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   onDriveUploadClicked() {
     this.methodCalled('onDriveUploadClicked');
     if (this.results_.has('onDriveUploadClicked')) {
-      return this.results_.get('onDriveUploadClicked');
+      return this.getResultFor_('onDriveUploadClicked');
     }
     return Promise.resolve({response: {files: [], error: null}});
   }
@@ -324,7 +329,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   getDriveDisclaimerStatus(): Promise<{status: DriveDisclaimerStatus}> {
     this.methodCalled('getDriveDisclaimerStatus');
     if (this.results_.has('getDriveDisclaimerStatus')) {
-      return this.results_.get('getDriveDisclaimerStatus');
+      return this.getResultFor_('getDriveDisclaimerStatus');
     }
     return Promise.resolve({status: DriveDisclaimerStatus.kRestricted});
   }
@@ -342,18 +347,20 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
     this.methodCalled('setSmartTabSharingActive', active);
   }
 
-  getSmartTabSharingActive() {
+  getSmartTabSharingActive(): Promise<{active: boolean}> {
     this.methodCalled('getSmartTabSharingActive');
     if (this.results_.has('getSmartTabSharingActive')) {
-      return this.results_.get('getSmartTabSharingActive');
+      return this.results_.get('getSmartTabSharingActive') as
+          Promise<{active: boolean}>;
     }
     return Promise.resolve({active: false});
   }
 
-  resetSmartTabSharing() {
+  resetSmartTabSharing(): Promise<{active: boolean}> {
     this.methodCalled('resetSmartTabSharing');
     if (this.results_.has('resetSmartTabSharing')) {
-      return this.results_.get('resetSmartTabSharing');
+      return this.results_.get('resetSmartTabSharing') as
+          Promise<{active: boolean}>;
     }
     return Promise.resolve({active: false});
   }
@@ -361,7 +368,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   startScreenshare(preferEntireScreen: boolean) {
     this.methodCalled('startScreenshare', {preferEntireScreen});
     if (this.results_.has('startScreenshare')) {
-      return this.results_.get('startScreenshare');
+      return this.getResultFor_('startScreenshare');
     }
     return Promise.resolve({token: null});
   }
@@ -369,7 +376,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
   captureRegionScreenshot() {
     this.methodCalled('captureRegionScreenshot');
     if (this.results_.has('captureRegionScreenshot')) {
-      return this.results_.get('captureRegionScreenshot');
+      return this.getResultFor_('captureRegionScreenshot');
     }
     return Promise.resolve({token: null});
   }
@@ -386,7 +393,7 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
       anchorBounds: {x: number, y: number, width: number, height: number}) {
     this.methodCalled('showHotkeyDropdown', {anchorBounds});
     if (this.results_.has('showHotkeyDropdown')) {
-      return this.results_.get('showHotkeyDropdown');
+      return this.getResultFor_('showHotkeyDropdown');
     }
     return Promise.resolve();
   }

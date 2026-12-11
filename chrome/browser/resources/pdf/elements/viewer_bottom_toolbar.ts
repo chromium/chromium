@@ -10,6 +10,7 @@ import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 
 import {assert, assertNotReached, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import type {LoadTimeDataRaw} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -43,7 +44,7 @@ export class ViewerBottomToolbarElement extends ViewerBottomToolbarElementBase {
     };
   }
 
-  accessor strings: {[key: string]: string}|undefined;
+  accessor strings: LoadTimeDataRaw|undefined;
 
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);

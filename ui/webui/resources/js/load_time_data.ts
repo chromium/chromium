@@ -17,7 +17,7 @@
 import {assert} from './assert.js';
 
 export interface LoadTimeDataRaw {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 export interface SubstitutedStringPiece {
@@ -58,7 +58,7 @@ class LoadTimeData {
     assert(this.data_, 'No data. Did you remember to include strings.js?');
     const value = this.data_[id];
     assert(typeof value !== 'undefined', 'Could not find value for ' + id);
-    return value;
+    return value as T;
   }
 
   /**

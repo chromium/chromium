@@ -20,20 +20,6 @@ import {getCss} from './tab_search_item.css.js';
 import {getHtml} from './tab_search_item.html.js';
 import {getFaviconUrlForTab, getMediaAlertImageClass, highlightText, tabHasMediaAlerts} from './tab_search_utils.js';
 
-function deepGet(obj: Record<string, any>, path: string): any {
-  let value: Record<string, any> = obj;
-
-  const parts = path.split('.');
-  for (const part of parts) {
-    if (value[part] === undefined) {
-      return undefined;
-    }
-    value = value[part];
-  }
-
-  return value;
-}
-
 export enum TabSearchItemSize {
   COMPACT = 'compact',
   MEDIUM = 'medium',
@@ -198,18 +184,22 @@ export class TabSearchItemElement extends TabSearchItemBase {
 
   private dataChanged_() {
     const data = this.data;
-    ([
-      ['tab.title', this.$.primaryText],
-      ['hostname', this.$.secondaryTextInner],
-      ['tabGroup.title', this.shadowRoot.querySelector('#groupTitle')],
-    ] as Array<[string, HTMLElement | null]>)
-        .forEach(([path, element]) => {
-          if (element) {
-            const highlightRanges =
-                data.highlightRanges ? data.highlightRanges[path] : undefined;
-            highlightText(element, deepGet(data, path), highlightRanges);
-          }
-        });
+    const entries: Array<[string, HTMLElement | null, string | undefined]> = [
+      ['tab.title', this.$.primaryText, data.tab.title],
+      ['hostname', this.$.secondaryTextInner, data.hostname],
+      [
+        'tabGroup.title',
+        this.shadowRoot.querySelector<HTMLElement>('#groupTitle'),
+        data.tabGroup?.title,
+      ],
+    ];
+    for (const [path, element, text] of entries) {
+      if (element && text !== undefined) {
+        const highlightRanges =
+            data.highlightRanges ? data.highlightRanges[path] : undefined;
+        highlightText(element, text, highlightRanges);
+      }
+    }
 
     // Show chrome:// if it's a chrome internal url
     if (URL.parse(data.tab.url)?.protocol === 'chrome:') {

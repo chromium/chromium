@@ -64,6 +64,7 @@ eslint_ts("lint") {
   in_folder = "${target_gen_dir}/preprocessed"
   in_files = ts_files
   tsconfig = "$target_gen_dir/tsconfig_build_ts.json"
+  enable_no_explicit_any = true
   deps = [
     ":build_ts",
     ":preprocess",

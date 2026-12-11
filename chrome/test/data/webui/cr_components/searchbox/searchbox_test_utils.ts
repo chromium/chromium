@@ -8,7 +8,7 @@ import {KeywordType} from '//resources/mojo/components/omnibox/browser/searchbox
 import type {Action, AutocompleteMatch, AutocompleteResult, MatchKeywordModel} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {ColorType} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
 import type {FormattedString, FormattedStringFragment, SuggestTemplateInfo} from '//resources/mojo/components/omnibox/browser/suggest_template_info.mojom-webui.js';
-import type {InputState} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import type {InputState, InputTypeConfig, ModelConfig, SectionConfig, ToolConfig} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {ToolMode as ComposeboxToolMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {assertEquals} from '//webui-test/chai_assert.js';
 
@@ -29,7 +29,8 @@ export function assertStyle(element: Element, name: string, expected: string) {
  *     change.
  */
 export function waitForAttributeChange(
-    element: HTMLElement, attributeName: string, initialValue: string) {
+    element: HTMLElement, attributeName: string,
+    initialValue: string): Promise<string|null> {
   return new Promise((resolve) => {
     // Create a MutationObserver to watch for attribute changes.
     const observer = new MutationObserver((mutations) => {
@@ -37,7 +38,7 @@ export function waitForAttributeChange(
         if (mutation.type === 'attributes' &&
             mutation.attributeName === attributeName) {
           // Check if the value actually changed.
-          const newValue = (element as any)[attributeName];
+          const newValue = element.getAttribute(attributeName);
           if (newValue !== initialValue) {
             observer.disconnect();
             resolve(newValue);
@@ -63,7 +64,7 @@ export class MockInputState implements InputState {
   allowedTools: number[] = [];
   disabledTools: number[] = [];
   activeTool: number = 0;
-  toolConfigs: any[] = [
+  toolConfigs: ToolConfig[] = [
     {
       tool: ComposeboxToolMode.kDeepSearch,
       hintText: 'Research anything',
@@ -98,17 +99,17 @@ export class MockInputState implements InputState {
       icon: 0,
     },
   ];
-  toolsSectionConfig: any|null = null;
+  toolsSectionConfig: SectionConfig|null = null;
 
   allowedModels: number[] = [];
   disabledModels: number[] = [];
   activeModel: number = 0;
-  modelConfigs: any[] = [];
-  modelSectionConfig: any|null = null;
+  modelConfigs: ModelConfig[] = [];
+  modelSectionConfig: SectionConfig|null = null;
 
   allowedInputTypes: number[] = [];
   disabledInputTypes: number[] = [];
-  inputTypeConfigs: any[] = [];
+  inputTypeConfigs: InputTypeConfig[] = [];
   maxInputsByType: {[key: number]: number} = {};
   maxTotalInputs: number = 0;
   isCanvasQuerySubmitted: boolean = false;

@@ -34,7 +34,7 @@ interface ErrorPageController {
   onEasterEggGameOver(): void;
 }
 
-interface TemplateData {
+interface TemplateData extends LoadTimeDataRaw {
   // Properties that exist in both error pages and chrome://dino.
   errorCode: string;
   heading: {

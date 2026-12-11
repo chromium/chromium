@@ -335,9 +335,9 @@ suite('TabObservableSet', () => {
       next() {},
     });
 
-    // Access the private receiver and close it to simulate a pipe closure from
+    // Access the receiver and close it to simulate a pipe closure from
     // the host.
-    const receiver = (obs as any).receiver;
+    const receiver = obs.receiver;
     assertTrue(!!receiver, 'Receiver should be established after subscription');
     receiver.close();
 
@@ -360,7 +360,7 @@ suite('TabObservableSet', () => {
         const env = createEnvironment();
         const obs1 = env.obs.getObservableByTabId('123');
 
-        let reSubscribedObs: any = null;
+        let reSubscribedObs: TestTabObservable|null = null;
         obs1.subscribe({
           complete() {
             // Re-subscribe immediately during the complete notification!
