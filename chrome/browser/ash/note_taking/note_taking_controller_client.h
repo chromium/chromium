@@ -10,10 +10,9 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ash/note_taking/note_taking_helper.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_observer.h"
 #include "components/session_manager/core/session_manager.h"
 #include "components/session_manager/core/session_manager_observer.h"
+#include "components/user_manager/user_manager.h"
 
 namespace user_manager {
 class User;
@@ -24,7 +23,7 @@ namespace ash {
 class NoteTakingControllerClient
     : public NoteTakingClient,
       public session_manager::SessionManagerObserver,
-      public ProfileObserver {
+      public user_manager::UserManager::Observer {
  public:
   explicit NoteTakingControllerClient(NoteTakingHelper* helper);
 
@@ -42,24 +41,28 @@ class NoteTakingControllerClient
   void OnActiveSessionSwitched(
       const session_manager::Session& session) override;
 
-  // ProfileObserver:
-  void OnProfileWillBeDestroyed(Profile* profile) override;
+  // user_manager::UserManager::Observer:
+  void OnUserProfileWillBeDestroyed(const user_manager::User& user) override;
 
-  void SetProfileForTesting(Profile* profile) { profile_ = profile; }
+  void SetUserForTesting(const user_manager::User* user) { user_ = user; }
 
  private:
-  void SetProfileByUser(const user_manager::User* user);
+  void SetUser(const user_manager::User* user);
 
   // Unowned pointer to the note taking helper.
   raw_ptr<NoteTakingHelper> helper_ = nullptr;
 
-  // Unowned pointer to the active profile.
-  raw_ptr<Profile> profile_ = nullptr;
-  base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};
+  // The active user whose Profile has been created. Reset when the Profile is
+  // being destroyed.
+  raw_ptr<const user_manager::User> user_ = nullptr;
 
   base::ScopedObservation<session_manager::SessionManager,
                           session_manager::SessionManagerObserver>
       session_manager_observation_{this};
+
+  base::ScopedObservation<user_manager::UserManager,
+                          user_manager::UserManager::Observer>
+      user_manager_observation_{this};
 
   base::WeakPtrFactory<NoteTakingControllerClient> weak_ptr_factory_{this};
 };

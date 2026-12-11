@@ -14,6 +14,12 @@
 #include "ui/events/devices/device_data_manager.h"
 #include "ui/events/devices/input_device_event_observer.h"
 
+class AccountId;
+
+namespace user_manager {
+class User;
+}  // namespace user_manager
+
 namespace ash::settings {
 
 // Chrome OS stylus settings handler.
@@ -35,12 +41,15 @@ class StylusHandler : public content::WebUIMessageHandler,
 
   // NoteTakingHelper::Observer implementation.
   void OnAvailableNoteTakingAppsUpdated() override;
-  void OnPreferredNoteTakingAppUpdated(Profile* profile) override;
+  void OnPreferredNoteTakingAppUpdated(const AccountId& account_id) override;
 
   // ui::InputDeviceObserver:
   void OnDeviceListsComplete() override;
 
  private:
+  // Returns the User of the Profile of this WebUI.
+  user_manager::User& GetUser();
+
   void UpdateNoteTakingApps();
   void HandleRequestApps(const base::ListValue& unused_args);
   void HandleSetPreferredNoteTakingApp(const base::ListValue& args);

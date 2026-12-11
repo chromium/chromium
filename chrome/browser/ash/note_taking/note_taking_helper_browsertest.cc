@@ -6,6 +6,7 @@
 
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/note_taking_client.h"
+#include "base/check_deref.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -16,6 +17,8 @@
 #include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "components/user_manager/user.h"
 #include "content/public/test/browser_test.h"
 
 namespace ash {
@@ -30,6 +33,11 @@ class NoteTakingHelperBrowserTest : public InProcessBrowserTest {
   static NoteTakingHelper* helper() { return NoteTakingHelper::Get(); }
 
   Profile* profile() { return browser()->GetProfile(); }
+
+  user_manager::User& user() {
+    return CHECK_DEREF(
+        BrowserContextHelper::Get()->GetUserByBrowserContext(profile()));
+  }
 };
 
 IN_PROC_BROWSER_TEST_F(NoteTakingHelperBrowserTest, LaunchWebApp) {
@@ -44,7 +52,7 @@ IN_PROC_BROWSER_TEST_F(NoteTakingHelperBrowserTest, LaunchWebApp) {
   app_info->user_display_mode = web_app::mojom::UserDisplayMode::kStandalone;
   std::string app_id =
       web_app::test::InstallWebApp(profile(), std::move(app_info));
-  ASSERT_EQ(helper()->GetAvailableApps(profile()).size(), 1u);
+  ASSERT_EQ(helper()->GetAvailableApps(user()).size(), 1u);
 
   ui_test_utils::BrowserCreatedObserver browser_created_observer;
   NoteTakingClient::GetInstance()->CreateNote();

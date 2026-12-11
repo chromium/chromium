@@ -19,6 +19,7 @@
 #include "ash/constants/web_app_id_constants.h"
 #include "ash/public/cpp/stylus_utils.h"
 #include "base/check.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/functional/bind.h"
@@ -28,15 +29,13 @@
 #include "base/metrics/histogram_base.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/string_split.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_forward.h"
 #include "chrome/browser/apps/app_service/launch_utils.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/ash/arc/session/arc_session_manager.h"
 #include "chrome/browser/ash/note_taking/note_taking_controller_client.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_bridge.h"
 #include "chromeos/ash/experiences/arc/metrics/arc_metrics_constants.h"
 #include "chromeos/ash/experiences/arc/metrics/arc_metrics_service.h"
@@ -46,15 +45,20 @@
 #include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
 #include "chromeos/ash/experiences/arc/session/connection_holder.h"
+#include "components/account_id/account_id.h"
 #include "components/prefs/pref_service.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
+#include "components/services/app_service/public/cpp/app_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/app_update.h"
 #include "components/services/app_service/public/cpp/intent.h"
 #include "components/services/app_service/public/cpp/intent_filter.h"
 #include "components/services/app_service/public/cpp/intent_util.h"
 #include "components/services/app_service/public/cpp/types_util.h"
+#include "components/user_manager/user.h"
+#include "components/user_manager/user_type.h"
 #include "content/public/browser/browser_thread.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/api/app_runtime.h"
@@ -98,12 +102,7 @@ bool LooksLikeAndroidPackageName(const std::string& app_id) {
   return app_id.contains('.');
 }
 
-bool IsInstalledApp(const std::string& app_id, Profile* profile) {
-  if (!apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile))
-    return false;
-  auto& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
-
+bool IsInstalledApp(const std::string& app_id, apps::AppRegistryCache& cache) {
   bool result = false;
   cache.ForOneApp(app_id, [&result](const apps::AppUpdate& update) {
     if (apps_util::IsInstalled(update.Readiness())) {
@@ -113,12 +112,8 @@ bool IsInstalledApp(const std::string& app_id, Profile* profile) {
   return result;
 }
 
-bool IsInstalledWebApp(const std::string& app_id, Profile* profile) {
-  if (!apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile))
-    return false;
-  auto& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
-
+bool IsInstalledWebApp(const std::string& app_id,
+                       apps::AppRegistryCache& cache) {
   bool result = false;
   cache.ForOneApp(app_id, [&result](const apps::AppUpdate& update) {
     if (apps_util::IsInstalled(update.Readiness()) &&
@@ -139,15 +134,12 @@ arc::mojom::IntentInfoPtr CreateIntentInfo(const GURL& clip_data_uri) {
   return intent;
 }
 
-// Returns the name of the installed app with the given `app_id`.
-std::string GetAppName(Profile* profile, const std::string& app_id) {
+// Returns the name of the installed app with the given `app_id` for `user`.
+std::string GetAppName(const user_manager::User& user,
+                       apps::AppRegistryCache& cache,
+                       const std::string& app_id) {
   CHECK(!app_id.empty(), base::NotFatalUntil::M160);
   std::string name;
-  if (!apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile))
-    return name;
-  auto& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
-
   cache.ForOneApp(app_id, [&name](const apps::AppUpdate& update) {
     if (apps_util::IsInstalled(update.Readiness()))
       name = update.Name();
@@ -158,8 +150,11 @@ std::string GetAppName(Profile* profile, const std::string& app_id) {
 
   // TODO(crbug.com/40758396): Remove once Chrome Apps are gone.
   const extensions::Extension* chrome_app =
-      extensions::ExtensionRegistry::Get(profile)->enabled_extensions().GetByID(
-          app_id);
+      extensions::ExtensionRegistry::Get(
+          &CHECK_DEREF(
+              BrowserContextHelper::Get()->GetBrowserContextByUser(&user)))
+          ->enabled_extensions()
+          .GetByID(app_id);
   DCHECK(chrome_app) << "app_id must be a valid app";
   name = chrome_app->name();
 
@@ -189,18 +184,15 @@ bool HasNoteTakingIntentFilter(
   return false;
 }
 
-NoteTakingHelper::LaunchResult LaunchWebAppInternal(const std::string& app_id,
-                                                    Profile* profile) {
-  // IsInstalledWebApp must be called before trying to launch. It also ensures
-  // App Service is available.
-  CHECK(IsInstalledWebApp(app_id, profile), base::NotFatalUntil::M160);
-  CHECK(apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile),
+NoteTakingHelper::LaunchResult LaunchWebAppInternal(
+    const std::string& app_id,
+    apps::AppService& app_service) {
+  // IsInstalledWebApp must be called before trying to launch.
+  CHECK(IsInstalledWebApp(app_id, app_service.AppRegistryCache()),
         base::NotFatalUntil::M160);
-  auto& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
 
   bool has_note_taking_intent_filter = false;
-  cache.ForOneApp(
+  app_service.AppRegistryCache().ForOneApp(
       app_id, [&has_note_taking_intent_filter](const apps::AppUpdate& update) {
         if (HasNoteTakingIntentFilter(update.IntentFilters()))
           has_note_taking_intent_filter = true;
@@ -209,12 +201,11 @@ NoteTakingHelper::LaunchResult LaunchWebAppInternal(const std::string& app_id,
   // Apps in 'kDefaultAllowedAppIds' might not have a note-taking intent filter.
   // They can just launch without the intent.
   if (has_note_taking_intent_filter) {
-    apps::AppServiceProxyFactory::GetForProfile(profile)->LaunchAppWithIntent(
+    app_service.LaunchAppWithIntent(
         app_id, ui::EF_NONE, apps_util::CreateCreateNoteIntent(),
         apps::LaunchSource::kFromShelf, nullptr, base::DoNothing());
   } else {
-    apps::AppServiceProxyFactory::GetForProfile(profile)->Launch(
-        app_id, ui::EF_NONE, apps::LaunchSource::kFromShelf);
+    app_service.Launch(app_id, ui::EF_NONE, apps::LaunchSource::kFromShelf);
   }
 
   return NoteTakingHelper::LaunchResult::WEB_APP_SUCCESS;
@@ -269,23 +260,29 @@ void NoteTakingHelper::RemoveObserver(Observer* observer) {
 }
 
 std::vector<NoteTakingAppInfo> NoteTakingHelper::GetAvailableApps(
-    Profile* profile) {
+    const user_manager::User& user) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(profile, base::NotFatalUntil::M160);
   std::vector<NoteTakingAppInfo> infos;
 
-  std::vector<std::string> app_ids = GetNoteTakingAppIds(profile);
+  apps::AppRegistryCache& cache =
+      CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(user.GetAccountId()))
+          .AppRegistryCache();
+  std::vector<std::string> app_ids = GetNoteTakingAppIds(cache);
   for (const auto& app_id : app_ids) {
-    infos.push_back(NoteTakingAppInfo{GetAppName(profile, app_id), app_id,
+    infos.push_back(NoteTakingAppInfo{GetAppName(user, cache, app_id), app_id,
                                       /*preferred=*/false});
   }
 
-  if (arc::IsArcAllowedForProfile(profile))
+  // For Guest sessions, the off-the-record Profile is returned.
+  const Profile& profile = CHECK_DEREF(Profile::FromBrowserContext(
+      BrowserContextHelper::Get()->GetBrowserContextByUser(&user)));
+  if (arc::IsArcAllowedForProfile(&profile)) {
     infos.insert(infos.end(), android_apps_.begin(), android_apps_.end());
+  }
 
   // Determine which app, if any, is selected as the preferred note taking app.
-  const std::string pref_app_id =
-      profile->GetPrefs()->GetString(ash::prefs::kNoteTakingAppId);
+  const std::string pref_app_id = CHECK_DEREF(user.GetProfilePrefs())
+                                      .GetString(ash::prefs::kNoteTakingAppId);
   for (auto& info : infos) {
     if (info.app_id == pref_app_id) {
       info.preferred = true;
@@ -296,44 +293,47 @@ std::vector<NoteTakingAppInfo> NoteTakingHelper::GetAvailableApps(
   return infos;
 }
 
-std::string NoteTakingHelper::GetPreferredAppId(Profile* profile) {
-  std::string app_id =
-      profile->GetPrefs()->GetString(ash::prefs::kNoteTakingAppId);
-  if (IsInstalledApp(app_id, profile))
+std::string NoteTakingHelper::GetPreferredAppId(
+    const user_manager::User& user) {
+  std::string app_id = CHECK_DEREF(user.GetProfilePrefs())
+                           .GetString(ash::prefs::kNoteTakingAppId);
+  if (IsInstalledApp(app_id, CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(
+                                             user.GetAccountId()))
+                                 .AppRegistryCache())) {
     return app_id;
+  }
   return std::string();
 }
 
-void NoteTakingHelper::SetPreferredApp(Profile* profile,
+void NoteTakingHelper::SetPreferredApp(user_manager::User& user,
                                        const std::string& app_id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(profile, base::NotFatalUntil::M160);
+  PrefService& prefs = CHECK_DEREF(user.GetProfilePrefs());
 
-  if (app_id == profile->GetPrefs()->GetString(ash::prefs::kNoteTakingAppId)) {
+  if (app_id == prefs.GetString(ash::prefs::kNoteTakingAppId)) {
     return;
   }
 
-  profile->GetPrefs()->SetString(ash::prefs::kNoteTakingAppId, app_id);
+  prefs.SetString(ash::prefs::kNoteTakingAppId, app_id);
 
-  for (Observer& observer : observers_)
-    observer.OnPreferredNoteTakingAppUpdated(profile);
+  for (Observer& observer : observers_) {
+    observer.OnPreferredNoteTakingAppUpdated(user.GetAccountId());
+  }
 }
 
-bool NoteTakingHelper::IsAppAvailable(Profile* profile) {
+bool NoteTakingHelper::IsAppAvailable(const user_manager::User& user) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(profile, base::NotFatalUntil::M160);
-  return stylus_utils::HasStylusInput() && !GetAvailableApps(profile).empty();
+  return stylus_utils::HasStylusInput() && !GetAvailableApps(user).empty();
 }
 
-void NoteTakingHelper::LaunchAppForNewNote(Profile* profile) {
+void NoteTakingHelper::LaunchAppForNewNote(const user_manager::User& user) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  CHECK(profile, base::NotFatalUntil::M160);
 
   LaunchResult result = LaunchResult::NO_APP_SPECIFIED;
-  std::string app_id =
-      profile->GetPrefs()->GetString(ash::prefs::kNoteTakingAppId);
+  std::string app_id = CHECK_DEREF(user.GetProfilePrefs())
+                           .GetString(ash::prefs::kNoteTakingAppId);
   if (!app_id.empty())
-    result = LaunchAppInternal(profile, app_id);
+    result = LaunchAppInternal(user, app_id);
   UMA_HISTOGRAM_ENUMERATION(kPreferredLaunchResultHistogramName,
                             static_cast<int>(result),
                             static_cast<int>(LaunchResult::MAX));
@@ -346,11 +346,11 @@ void NoteTakingHelper::LaunchAppForNewNote(Profile* profile) {
   // If the user hasn't chosen an app or we were unable to launch the one that
   // they've chosen, just launch the first one we see.
   result = LaunchResult::NO_APPS_AVAILABLE;
-  std::vector<NoteTakingAppInfo> infos = GetAvailableApps(profile);
+  std::vector<NoteTakingAppInfo> infos = GetAvailableApps(user);
   if (infos.empty()) {
     LOG(WARNING) << "Unable to launch note-taking app; none available";
   } else {
-    result = LaunchAppInternal(profile, infos[0].app_id);
+    result = LaunchAppInternal(user, infos[0].app_id);
   }
   UMA_HISTOGRAM_ENUMERATION(kDefaultLaunchResultHistogramName,
                             static_cast<int>(result),
@@ -374,9 +374,17 @@ void NoteTakingHelper::OnArcPlayStoreEnabledChanged(bool enabled) {
 }
 
 void NoteTakingHelper::OnProfileAdded(Profile* profile) {
-  if (apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile)) {
-    auto& cache = apps::AppServiceProxyFactory::GetForProfile(profile)
-                      ->AppRegistryCache();
+  // OnProfileAdded() is called for all Profiles, including the ones not tied
+  // to a user (e.g. the sign-in Profile and the lock screen Profile), which
+  // do not have AppService. For Guest sessions, AppService is tied to the OTR
+  // Profile, which may not be created yet at this moment, so it is not
+  // observed.
+  if (const user_manager::User* user =
+          BrowserContextHelper::Get()->GetUserByBrowserContext(profile);
+      user && user->GetType() != user_manager::UserType::kGuest) {
+    auto& cache =
+        CHECK_DEREF(apps::AppServiceRegistry::Get()->Find(user->GetAccountId()))
+            .AppRegistryCache();
     if (app_registry_observations_.IsObservingSource(&cache)) {
       base::debug::DumpWithoutCrashing();
     } else {
@@ -439,13 +447,8 @@ NoteTakingHelper::~NoteTakingHelper() {
 }
 
 std::vector<std::string> NoteTakingHelper::GetNoteTakingAppIds(
-    Profile* profile) const {
+    apps::AppRegistryCache& cache) const {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  if (!apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile))
-    return {};
-
-  auto& cache =
-      apps::AppServiceProxyFactory::GetForProfile(profile)->AppRegistryCache();
 
   std::vector<std::string> app_ids;
   for (const auto& id : force_allowed_app_ids_) {
@@ -531,14 +534,15 @@ arc::mojom::OpenUrlsRequestPtr CreateArcNoteRequest(const std::string& app_id) {
 }
 
 NoteTakingHelper::LaunchResult NoteTakingHelper::LaunchAppInternal(
-    Profile* profile,
+    const user_manager::User& user,
     const std::string& app_id) {
-  CHECK(profile, base::NotFatalUntil::M160);
-
   // Android app.
   if (LooksLikeAndroidPackageName(app_id)) {
+    // For Guest sessions, the off-the-record Profile is returned.
+    Profile& profile = CHECK_DEREF(Profile::FromBrowserContext(
+        BrowserContextHelper::Get()->GetBrowserContextByUser(&user)));
     // Android app.
-    if (!arc::IsArcAllowedForProfile(profile)) {
+    if (!arc::IsArcAllowedForProfile(&profile)) {
       LOG(WARNING) << "Can't launch Android app " << app_id << " for profile";
       return LaunchResult::ANDROID_NOT_SUPPORTED_BY_PROFILE;
     }
@@ -572,25 +576,30 @@ NoteTakingHelper::LaunchResult NoteTakingHelper::LaunchAppInternal(
         base::DoNothing());
 
     arc::ArcMetricsService::RecordArcUserInteraction(
-        profile, arc::UserInteractionType::APP_STARTED_FROM_STYLUS_TOOLS);
+        &profile, arc::UserInteractionType::APP_STARTED_FROM_STYLUS_TOOLS);
 
     return LaunchResult::ANDROID_SUCCESS;
   }
 
   // Web app.
-  if (IsInstalledWebApp(app_id, profile))
-    return LaunchWebAppInternal(app_id, profile);
+  if (apps::AppService& app_service = CHECK_DEREF(
+          apps::AppServiceRegistry::Get()->Find(user.GetAccountId()));
+      IsInstalledWebApp(app_id, app_service.AppRegistryCache())) {
+    return LaunchWebAppInternal(app_id, app_service);
+  }
 
   // Chrome app.
+  content::BrowserContext& browser_context =
+      CHECK_DEREF(BrowserContextHelper::Get()->GetBrowserContextByUser(&user));
   const extensions::ExtensionRegistry* extension_registry =
-      extensions::ExtensionRegistry::Get(profile);
+      extensions::ExtensionRegistry::Get(&browser_context);
   const extensions::Extension* app =
       extension_registry->enabled_extensions().GetByID(app_id);
   if (!app) {
     LOG(WARNING) << "Failed to find note-taking app " << app_id;
     return LaunchResult::CHROME_APP_MISSING;
   }
-  launch_chrome_app_callback_.Run(profile, app);
+  launch_chrome_app_callback_.Run(&browser_context, app);
   return LaunchResult::CHROME_SUCCESS;
 }
 

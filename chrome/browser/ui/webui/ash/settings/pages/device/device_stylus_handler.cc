@@ -10,13 +10,17 @@
 #include <vector>
 
 #include "ash/public/cpp/stylus_utils.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/ash/arc/arc_util.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
+#include "components/account_id/account_id.h"
+#include "components/user_manager/user.h"
 
 namespace ash::settings {
 
@@ -69,14 +73,21 @@ void StylusHandler::OnAvailableNoteTakingAppsUpdated() {
   UpdateNoteTakingApps();
 }
 
-void StylusHandler::OnPreferredNoteTakingAppUpdated(Profile* profile) {
-  if (Profile::FromWebUI(web_ui()) == profile) {
+void StylusHandler::OnPreferredNoteTakingAppUpdated(
+    const AccountId& account_id) {
+  if (GetUser().GetAccountId() == account_id) {
     UpdateNoteTakingApps();
   }
 }
 
 void StylusHandler::OnDeviceListsComplete() {
   SendHasStylus();
+}
+
+user_manager::User& StylusHandler::GetUser() {
+  // OS Settings is opened only in user sessions.
+  return CHECK_DEREF(BrowserContextHelper::Get()->GetUserByBrowserContext(
+      Profile::FromWebUI(web_ui())));
 }
 
 void StylusHandler::UpdateNoteTakingApps() {
@@ -91,7 +102,7 @@ void StylusHandler::UpdateNoteTakingApps() {
     waiting_for_android = true;
   } else {
     std::vector<NoteTakingAppInfo> available_apps =
-        helper->GetAvailableApps(Profile::FromWebUI(web_ui()));
+        helper->GetAvailableApps(GetUser());
     for (const NoteTakingAppInfo& info : available_apps) {
       apps_list.Append(base::DictValue()
                            .Set(kAppNameKey, info.name)
@@ -122,8 +133,7 @@ void StylusHandler::HandleSetPreferredNoteTakingApp(
     return;
   }
 
-  NoteTakingHelper::Get()->SetPreferredApp(Profile::FromWebUI(web_ui()),
-                                           app_id);
+  NoteTakingHelper::Get()->SetPreferredApp(GetUser(), app_id);
 }
 
 void StylusHandler::HandleInitialize(const base::ListValue& args) {

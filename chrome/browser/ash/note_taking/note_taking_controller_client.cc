@@ -4,9 +4,9 @@
 
 #include "chrome/browser/ash/note_taking/note_taking_controller_client.h"
 
+#include "base/check.h"
 #include "base/check_deref.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
+#include "base/functional/bind.h"
 #include "components/session_manager/core/session.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
@@ -16,16 +16,18 @@ namespace ash {
 NoteTakingControllerClient::NoteTakingControllerClient(NoteTakingHelper* helper)
     : helper_(helper) {
   session_manager_observation_.Observe(session_manager::SessionManager::Get());
+  user_manager_observation_.Observe(user_manager::UserManager::Get());
 }
 
 NoteTakingControllerClient::~NoteTakingControllerClient() = default;
 
 bool NoteTakingControllerClient::CanCreateNote() {
-  return profile_ && helper_->IsAppAvailable(profile_);
+  return user_ && helper_->IsAppAvailable(*user_);
 }
 
 void NoteTakingControllerClient::CreateNote() {
-  helper_->LaunchAppForNewNote(profile_);
+  CHECK(user_);
+  helper_->LaunchAppForNewNote(*user_);
 }
 
 void NoteTakingControllerClient::OnActiveSessionSwitched(
@@ -34,25 +36,20 @@ void NoteTakingControllerClient::OnActiveSessionSwitched(
       CHECK_DEREF(user_manager::UserManager::Get()->FindUserAndModify(
           session.account_id()));
   active_user.AddProfileCreatedObserver(
-      base::BindOnce(&NoteTakingControllerClient::SetProfileByUser,
+      base::BindOnce(&NoteTakingControllerClient::SetUser,
                      weak_ptr_factory_.GetWeakPtr(), &active_user));
 }
 
-void NoteTakingControllerClient::OnProfileWillBeDestroyed(Profile* profile) {
-  // Update |profile_| when exiting a session or shutting down.
-  CHECK_EQ(profile_, profile, base::NotFatalUntil::M160);
-  CHECK(profile_observation_.IsObservingSource(profile_),
-        base::NotFatalUntil::M160);
-  profile_observation_.Reset();
-  profile_ = nullptr;
+void NoteTakingControllerClient::OnUserProfileWillBeDestroyed(
+    const user_manager::User& user) {
+  // Update `user_` when exiting a session or shutting down.
+  if (user_ == &user) {
+    user_ = nullptr;
+  }
 }
 
-void NoteTakingControllerClient::SetProfileByUser(
-    const user_manager::User* user) {
-  profile_ = Profile::FromBrowserContext(
-      BrowserContextHelper::Get()->GetBrowserContextByUser(user));
-  profile_observation_.Reset();
-  profile_observation_.Observe(profile_);
+void NoteTakingControllerClient::SetUser(const user_manager::User* user) {
+  user_ = user;
 }
 
 }  // namespace ash

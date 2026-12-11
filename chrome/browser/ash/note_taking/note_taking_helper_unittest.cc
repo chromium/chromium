@@ -12,6 +12,7 @@
 #include "ash/constants/ash_switches.h"
 #include "ash/public/cpp/note_taking_client.h"
 #include "ash/shell.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ash/app_list/arc/arc_app_test.h"
 #include "chrome/browser/ash/arc/fileapi/arc_file_system_bridge.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
+#include "chrome/browser/ash/login/users/scoped_account_id_annotator.h"
 #include "chrome/browser/ash/note_taking/note_taking_controller_client.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/extensions/extension_service.h"
@@ -43,6 +45,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/dbus/cros_disks/cros_disks_client.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
@@ -60,11 +63,16 @@
 #include "chromeos/ash/experiences/arc/test/fake_file_system_instance.h"
 #include "chromeos/ash/experiences/arc/test/fake_intent_helper_host.h"
 #include "chromeos/ash/experiences/arc/test/fake_intent_helper_instance.h"
+#include "components/account_id/account_id.h"
 #include "components/crx_file/id_util.h"
 #include "components/prefs/pref_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
+#include "components/session_manager/core/session.h"
+#include "components/session_manager/core/session_manager.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/test_helper.h"
+#include "components/user_manager/user.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "extensions/browser/extension_registrar.h"
@@ -137,7 +145,7 @@ class TestObserver : public NoteTakingHelper::Observer {
   int num_updates() const { return num_updates_; }
   void reset_num_updates() { num_updates_ = 0; }
 
-  const std::vector<raw_ptr<Profile>> preferred_app_updates() const {
+  const std::vector<AccountId>& preferred_app_updates() const {
     return preferred_app_updates_;
   }
   void clear_preferred_app_updates() { preferred_app_updates_.clear(); }
@@ -146,15 +154,15 @@ class TestObserver : public NoteTakingHelper::Observer {
   // NoteTakingHelper::Observer:
   void OnAvailableNoteTakingAppsUpdated() override { num_updates_++; }
 
-  void OnPreferredNoteTakingAppUpdated(Profile* profile) override {
-    preferred_app_updates_.push_back(profile);
+  void OnPreferredNoteTakingAppUpdated(const AccountId& account_id) override {
+    preferred_app_updates_.push_back(account_id);
   }
 
   // Number of times that OnAvailableNoteTakingAppsUpdated() has been called.
   int num_updates_ = 0;
 
-  // Profiles for which OnPreferredNoteTakingAppUpdated was called.
-  std::vector<raw_ptr<Profile>> preferred_app_updates_;
+  // Users for which OnPreferredNoteTakingAppUpdated was called.
+  std::vector<AccountId> preferred_app_updates_;
 };
 
 }  // namespace
@@ -219,13 +227,19 @@ class NoteTakingHelperTest : public BrowserWithTestWindowTest {
 
   static NoteTakingHelper* helper() { return NoteTakingHelper::Get(); }
 
+  // Returns the User for `profile`.
+  static user_manager::User& GetUser(Profile* profile) {
+    return CHECK_DEREF(
+        BrowserContextHelper::Get()->GetUserByBrowserContext(profile));
+  }
+
   NoteTakingControllerClient* note_taking_client() {
     return helper()->GetNoteTakingControllerClientForTesting();
   }
 
   void SetNoteTakingClientProfile(Profile* profile) {
     if (note_taking_client())
-      note_taking_client()->SetProfileForTesting(profile);
+      note_taking_client()->SetUserForTesting(&GetUser(profile));
   }
 
   // Initializes ARC and NoteTakingHelper. |flags| contains OR-ed together
@@ -355,6 +369,10 @@ class NoteTakingHelperTest : public BrowserWithTestWindowTest {
         std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
     RegisterUserProfilePrefs(prefs->registry());
     profile_prefs_ = prefs.get();
+    ScopedAccountIdAnnotator annotator(profile_manager()->profile_manager(),
+                                       session_manager::SessionManager::Get()
+                                           ->GetPrimarySession()
+                                           ->account_id());
     auto* profile = profile_manager()->CreateTestingProfile(
         profile_name, std::move(prefs), u"Test profile", 1 /*avatar_id*/,
         TestingProfile::TestingFactories());
@@ -368,6 +386,8 @@ class NoteTakingHelperTest : public BrowserWithTestWindowTest {
     const AccountId account_id(
         AccountId::FromUserEmailGaiaId(kSecondProfileName, kFakeGaia2));
     user_manager()->AddGaiaUser(account_id, user_manager::UserType::kRegular);
+    ScopedAccountIdAnnotator annotator(profile_manager()->profile_manager(),
+                                       account_id);
     TestingProfile* profile = profile_manager()->CreateTestingProfile(
         kSecondProfileName, std::move(prefs), u"second-profile-username",
         /*avatar_id=*/1, TestingProfile::TestingFactories());
@@ -391,7 +411,7 @@ class NoteTakingHelperTest : public BrowserWithTestWindowTest {
       Profile* profile,
       const std::vector<NoteTakingAppInfo>& expected_apps) {
     std::vector<NoteTakingAppInfo> actual_apps =
-        helper()->GetAvailableApps(profile);
+        helper()->GetAvailableApps(GetUser(profile));
     if (actual_apps.size() != expected_apps.size()) {
       return ::testing::AssertionFailure()
              << "Size mismatch. "
@@ -444,6 +464,7 @@ class NoteTakingHelperTest : public BrowserWithTestWindowTest {
   // Has Init() been called?
   bool initialized_ = false;
 
+  apps::AppServiceRegistry app_service_registry_;
   ash::SessionTerminationManager session_termination_manager_;
   ArcAppTest arc_app_test_{ArcAppTest::UserManagerMode::kDoNothing};
   std::unique_ptr<arc::FakeIntentHelperHost> intent_helper_host_;
@@ -456,21 +477,21 @@ TEST_F(NoteTakingHelperTest, PaletteNotEnabled) {
   scoped_refptr<const extensions::Extension> extension =
       CreateExtension(kProdKeepExtensionId, "Keep");
   InstallExtension(extension.get(), profile());
-  EXPECT_FALSE(helper()->IsAppAvailable(profile()));
+  EXPECT_FALSE(helper()->IsAppAvailable(GetUser(profile())));
 }
 
 TEST_F(NoteTakingHelperTest, ListChromeApps) {
   Init(ENABLE_PALETTE);
 
   // Start out without any note-taking apps installed.
-  EXPECT_FALSE(helper()->IsAppAvailable(profile()));
-  EXPECT_TRUE(helper()->GetAvailableApps(profile()).empty());
+  EXPECT_FALSE(helper()->IsAppAvailable(GetUser(profile())));
+  EXPECT_TRUE(helper()->GetAvailableApps(GetUser(profile())).empty());
 
   // If only the prod version of the app is installed, it should be returned.
   scoped_refptr<const extensions::Extension> prod_extension =
       CreateExtension(kProdKeepExtensionId, kProdKeepAppName);
   InstallExtension(prod_extension.get(), profile());
-  EXPECT_TRUE(helper()->IsAppAvailable(profile()));
+  EXPECT_TRUE(helper()->IsAppAvailable(GetUser(profile())));
   EXPECT_TRUE(AvailableAppsMatch(
       profile(),
       {{kProdKeepAppName, kProdKeepExtensionId, false /*preferred*/}}));
@@ -484,7 +505,7 @@ TEST_F(NoteTakingHelperTest, ListChromeApps) {
       profile(),
       {{kDevKeepAppName, kDevKeepExtensionId, false /*preferred*/},
        {kProdKeepAppName, kProdKeepExtensionId, false /*preferred*/}}));
-  EXPECT_TRUE(helper()->GetPreferredAppId(profile()).empty());
+  EXPECT_TRUE(helper()->GetPreferredAppId(GetUser(profile())).empty());
 
   // Now install a random web app to check that it's ignored.
   web_app::test::InstallDummyWebApp(profile(), "Web App",
@@ -500,15 +521,16 @@ TEST_F(NoteTakingHelperTest, ListChromeApps) {
       profile(),
       {{kDevKeepAppName, kDevKeepExtensionId, false /*preferred*/},
        {kProdKeepAppName, kProdKeepExtensionId, false /*preferred*/}}));
-  EXPECT_TRUE(helper()->GetPreferredAppId(profile()).empty());
+  EXPECT_TRUE(helper()->GetPreferredAppId(GetUser(profile())).empty());
 
   // Mark the prod version as preferred.
-  helper()->SetPreferredApp(profile(), kProdKeepExtensionId);
+  helper()->SetPreferredApp(GetUser(profile()), kProdKeepExtensionId);
   EXPECT_TRUE(AvailableAppsMatch(
       profile(),
       {{kDevKeepAppName, kDevKeepExtensionId, false /*preferred*/},
        {kProdKeepAppName, kProdKeepExtensionId, true /*preferred*/}}));
-  EXPECT_EQ(helper()->GetPreferredAppId(profile()), kProdKeepExtensionId);
+  EXPECT_EQ(helper()->GetPreferredAppId(GetUser(profile())),
+            kProdKeepExtensionId);
 }
 
 // Web apps with a note_taking_new_note_url show as available note-taking apps.
@@ -632,7 +654,7 @@ TEST_F(NoteTakingHelperTest, LaunchChromeApp) {
 
   // Check the Chrome app is launched with the correct parameters.
   HistogramTester histogram_tester;
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(1u, launched_chrome_apps_.size());
   EXPECT_EQ(kProdKeepExtensionId, launched_chrome_apps_[0].id);
 
@@ -665,8 +687,8 @@ TEST_F(NoteTakingHelperTest, FallBackIfPreferredAppUnavailable) {
 
   // Set the prod app as preferred and check that it's launched.
   std::unique_ptr<HistogramTester> histogram_tester(new HistogramTester());
-  helper()->SetPreferredApp(profile(), kProdKeepExtensionId);
-  helper()->LaunchAppForNewNote(profile());
+  helper()->SetPreferredApp(GetUser(profile()), kProdKeepExtensionId);
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(1u, launched_chrome_apps_.size());
   ASSERT_EQ(kProdKeepExtensionId, launched_chrome_apps_[0].id);
 
@@ -680,7 +702,7 @@ TEST_F(NoteTakingHelperTest, FallBackIfPreferredAppUnavailable) {
   UninstallExtension(prod_extension.get(), profile());
   launched_chrome_apps_.clear();
   histogram_tester = std::make_unique<HistogramTester>();
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(1u, launched_chrome_apps_.size());
   EXPECT_EQ(kDevKeepExtensionId, launched_chrome_apps_[0].id);
 
@@ -695,7 +717,7 @@ TEST_F(NoteTakingHelperTest, FallBackIfPreferredAppUnavailable) {
   UninstallExtension(dev_extension.get(), profile());
   launched_chrome_apps_.clear();
   histogram_tester = std::make_unique<HistogramTester>();
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   // Not a chrome app.
   EXPECT_EQ(0u, launched_chrome_apps_.size());
 
@@ -741,6 +763,17 @@ TEST_F(NoteTakingHelperTest, AddProfileWithPlayStoreEnabled) {
   auto prefs = std::make_unique<sync_preferences::TestingPrefServiceSyncable>();
   RegisterUserProfilePrefs(prefs->registry());
   prefs->SetBoolean(arc::prefs::kArcEnabled, true);
+  // Note: the User for `account_id` is intentionally not added to
+  // UserManager, so that ProfileHelper maps the Profile to the primary user
+  // in tests, which allows ARC for the Profile.
+  // TODO(crbug.com/477191550): This is not a realistic scenario, as ARC is
+  // allowed only for the primary user's Profile, which is created before
+  // Init() in this fixture. Restructure the test to add the primary user's
+  // Profile after Init() instead.
+  const AccountId account_id(
+      AccountId::FromUserEmailGaiaId(kSecondProfileName, kFakeGaia2));
+  ScopedAccountIdAnnotator annotator(profile_manager()->profile_manager(),
+                                     account_id);
   profile_manager()->CreateTestingProfile(kSecondProfileName, std::move(prefs),
                                           u"Second User", 1 /* avatar_id */,
                                           TestingProfile::TestingFactories());
@@ -778,31 +811,31 @@ TEST_F(NoteTakingHelperTest, ListAndroidApps) {
   Init(ENABLE_PALETTE | ENABLE_PLAY_STORE);
   EXPECT_TRUE(helper()->play_store_enabled());
   EXPECT_FALSE(helper()->android_apps_received());
-  EXPECT_TRUE(helper()->GetAvailableApps(profile()).empty());
+  EXPECT_TRUE(helper()->GetAvailableApps(GetUser(profile())).empty());
 
   // The apps should be listed after the callback has had a chance to run.
   base::RunLoop().RunUntilIdle();
   EXPECT_TRUE(helper()->play_store_enabled());
   EXPECT_TRUE(helper()->android_apps_received());
-  EXPECT_TRUE(helper()->IsAppAvailable(profile()));
+  EXPECT_TRUE(helper()->IsAppAvailable(GetUser(profile())));
   EXPECT_TRUE(AvailableAppsMatch(profile(),
                                  {{kName1, kPackage1, false /*preferred*/},
                                   {kName2, kPackage2, false /*preferred*/}}));
 
-  helper()->SetPreferredApp(profile(), kPackage1);
+  helper()->SetPreferredApp(GetUser(profile()), kPackage1);
 
   EXPECT_TRUE(AvailableAppsMatch(profile(),
                                  {{kName1, kPackage1, true /*preferred*/},
                                   {kName2, kPackage2, false /*preferred*/}}));
   // Preferred app is not actually installed, so no app ID should be returned.
-  EXPECT_TRUE(helper()->GetPreferredAppId(profile()).empty());
+  EXPECT_TRUE(helper()->GetPreferredAppId(GetUser(profile())).empty());
 
   // Disable Play Store and check that the apps are no longer returned.
   profile()->GetPrefs()->SetBoolean(arc::prefs::kArcEnabled, false);
   EXPECT_FALSE(helper()->play_store_enabled());
   EXPECT_FALSE(helper()->android_apps_received());
-  EXPECT_FALSE(helper()->IsAppAvailable(profile()));
-  EXPECT_TRUE(helper()->GetAvailableApps(profile()).empty());
+  EXPECT_FALSE(helper()->IsAppAvailable(GetUser(profile())));
+  EXPECT_TRUE(helper()->GetAvailableApps(GetUser(profile())).empty());
 }
 
 TEST_F(NoteTakingHelperTest, LaunchAndroidAppNoDisplay) {
@@ -816,11 +849,11 @@ TEST_F(NoteTakingHelperTest, LaunchAndroidAppNoDisplay) {
 
   Init(ENABLE_PALETTE | ENABLE_PLAY_STORE);
   base::RunLoop().RunUntilIdle();
-  ASSERT_TRUE(helper()->IsAppAvailable(profile()));
+  ASSERT_TRUE(helper()->IsAppAvailable(GetUser(profile())));
 
   // The installed app fails to launch, registering on histogram.
   std::unique_ptr<HistogramTester> histogram_tester(new HistogramTester());
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(0u, file_system_->handledUrlRequests().size());
 
   histogram_tester->ExpectUniqueSample(
@@ -846,11 +879,11 @@ TEST_F(NoteTakingHelperTest, LaunchAndroidApp) {
 
   Init(ENABLE_PALETTE | ENABLE_PLAY_STORE);
   base::RunLoop().RunUntilIdle();
-  ASSERT_TRUE(helper()->IsAppAvailable(profile()));
+  ASSERT_TRUE(helper()->IsAppAvailable(GetUser(profile())));
 
   // The installed app should be launched.
   std::unique_ptr<HistogramTester> histogram_tester(new HistogramTester());
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(1u, file_system_->handledUrlRequests().size());
   EXPECT_EQ(arc::mojom::ActionType::CREATE_NOTE,
             file_system_->handledUrlRequests().at(0)->action_type);
@@ -877,13 +910,13 @@ TEST_F(NoteTakingHelperTest, LaunchAndroidApp) {
                                    std::move(handlers));
   helper()->OnIntentFiltersUpdated(std::nullopt);
   base::RunLoop().RunUntilIdle();
-  helper()->SetPreferredApp(profile(), kPackage2);
+  helper()->SetPreferredApp(GetUser(profile()), kPackage2);
 
   // The second app should be launched now.
   intent_helper_.clear_handled_intents();
   file_system_->clear_handled_requests();
   histogram_tester = std::make_unique<HistogramTester>();
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   ASSERT_EQ(1u, file_system_->handledUrlRequests().size());
   EXPECT_EQ(arc::mojom::ActionType::CREATE_NOTE,
             file_system_->handledUrlRequests().at(0)->action_type);
@@ -908,7 +941,7 @@ TEST_F(NoteTakingHelperTest, NoAppsAvailable) {
   // When no note-taking apps are installed, the histograms should just be
   // updated.
   HistogramTester histogram_tester;
-  helper()->LaunchAppForNewNote(profile());
+  helper()->LaunchAppForNewNote(GetUser(profile()));
   histogram_tester.ExpectUniqueSample(
       NoteTakingHelper::kPreferredLaunchResultHistogramName,
       static_cast<int>(LaunchResult::NO_APP_SPECIFIED), 1);
@@ -997,29 +1030,29 @@ TEST_F(NoteTakingHelperTest, NotifyObserverAboutPreferredAppChanges) {
   ASSERT_TRUE(observer.preferred_app_updates().empty());
 
   // Observers should be notified when preferred app is set.
-  helper()->SetPreferredApp(profile(), prod_keep_extension->id());
-  EXPECT_EQ(std::vector<raw_ptr<Profile>>{profile()},
+  helper()->SetPreferredApp(GetUser(profile()), prod_keep_extension->id());
+  EXPECT_EQ(std::vector<AccountId>{GetUser(profile()).GetAccountId()},
             observer.preferred_app_updates());
   observer.clear_preferred_app_updates();
 
   // If the preferred app is not changed, observers should not be notified.
-  helper()->SetPreferredApp(profile(), prod_keep_extension->id());
+  helper()->SetPreferredApp(GetUser(profile()), prod_keep_extension->id());
   EXPECT_TRUE(observer.preferred_app_updates().empty());
 
   // Observers should be notified when preferred app is changed.
-  helper()->SetPreferredApp(profile(), dev_keep_extension->id());
-  EXPECT_EQ(std::vector<raw_ptr<Profile>>{profile()},
+  helper()->SetPreferredApp(GetUser(profile()), dev_keep_extension->id());
+  EXPECT_EQ(std::vector<AccountId>{GetUser(profile()).GetAccountId()},
             observer.preferred_app_updates());
   observer.clear_preferred_app_updates();
 
   // Observers should be notified when preferred app is cleared.
-  helper()->SetPreferredApp(profile(), "");
-  EXPECT_EQ(std::vector<raw_ptr<Profile>>{profile()},
+  helper()->SetPreferredApp(GetUser(profile()), "");
+  EXPECT_EQ(std::vector<AccountId>{GetUser(profile()).GetAccountId()},
             observer.preferred_app_updates());
   observer.clear_preferred_app_updates();
 
   // No change to preferred app.
-  helper()->SetPreferredApp(profile(), "");
+  helper()->SetPreferredApp(GetUser(profile()), "");
   EXPECT_TRUE(observer.preferred_app_updates().empty());
 
   // Initialize secondary profile with a test app.
@@ -1031,16 +1064,16 @@ TEST_F(NoteTakingHelperTest, NotifyObserverAboutPreferredAppChanges) {
 
   // Verify that observers are called with the scondary profile if the secondary
   // profile preferred app changes.
-  helper()->SetPreferredApp(second_profile,
+  helper()->SetPreferredApp(GetUser(second_profile),
                             second_profile_prod_keep_extension->id());
-  EXPECT_EQ(std::vector<raw_ptr<Profile>>{second_profile},
+  EXPECT_EQ(std::vector<AccountId>{GetUser(second_profile).GetAccountId()},
             observer.preferred_app_updates());
   observer.clear_preferred_app_updates();
 
   // Clearing preferred app in secondary ptofile should fire observers with the
   // secondary profile.
-  helper()->SetPreferredApp(second_profile, "");
-  EXPECT_EQ(std::vector<raw_ptr<Profile>>{second_profile},
+  helper()->SetPreferredApp(GetUser(second_profile), "");
+  EXPECT_EQ(std::vector<AccountId>{GetUser(second_profile).GetAccountId()},
             observer.preferred_app_updates());
   observer.clear_preferred_app_updates();
 }

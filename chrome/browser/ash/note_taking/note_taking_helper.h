@@ -23,6 +23,7 @@
 #include "chromeos/ash/experiences/arc/mojom/intent_helper.mojom-forward.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
 
+class AccountId;
 class Profile;
 
 namespace apps {
@@ -36,6 +37,10 @@ class BrowserContext;
 namespace extensions {
 class Extension;
 }  // namespace extensions
+
+namespace user_manager {
+class User;
+}  // namespace user_manager
 
 namespace ash {
 
@@ -69,9 +74,10 @@ class NoteTakingHelper : public arc::ArcIntentHelperObserver,
     // GetAvailableApps() changes or when |play_store_enabled_| changes state.
     virtual void OnAvailableNoteTakingAppsUpdated() = 0;
 
-    // Called when the preferred note taking app (or its properties) in
-    // |profile| is updated.
-    virtual void OnPreferredNoteTakingAppUpdated(Profile* profile) = 0;
+    // Called when the preferred note taking app (or its properties) for the
+    // user of `account_id` is updated.
+    virtual void OnPreferredNoteTakingAppUpdated(
+        const AccountId& account_id) = 0;
   };
 
   // Describes the result of an attempt to launch a note-taking app. Values must
@@ -144,25 +150,29 @@ class NoteTakingHelper : public arc::ArcIntentHelperObserver,
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
+  // The following methods take the `user` whose note-taking apps are handled.
+  // `user` must be a logged-in user whose Profile has been created.
+
   // Returns a list of available note-taking apps, in the order they should be
   // shown in UI.
-  std::vector<NoteTakingAppInfo> GetAvailableApps(Profile* profile);
+  std::vector<NoteTakingAppInfo> GetAvailableApps(
+      const user_manager::User& user);
 
   // Returns the ID of the preferred note-taking app. Empty if uninstalled or
   // not set.
-  std::string GetPreferredAppId(Profile* profile);
+  std::string GetPreferredAppId(const user_manager::User& user);
 
   // Sets the preferred note-taking app. |app_id| is a value from a
   // NoteTakingAppInfo object.
-  void SetPreferredApp(Profile* profile, const std::string& app_id);
+  void SetPreferredApp(user_manager::User& user, const std::string& app_id);
 
   // Returns true if an app that can be used to take notes is available. UI
   // surfaces that call LaunchAppForNewNote() should be hidden otherwise.
-  bool IsAppAvailable(Profile* profile);
+  bool IsAppAvailable(const user_manager::User& user);
 
   // Launches the note-taking app to create a new note. IsAppAvailable() must
   // be called first.
-  void LaunchAppForNewNote(Profile* profile);
+  void LaunchAppForNewNote(const user_manager::User& user);
 
   // arc::ArcIntentHelperObserver:
   void OnIntentFiltersUpdated(
@@ -184,8 +194,9 @@ class NoteTakingHelper : public arc::ArcIntentHelperObserver,
   ~NoteTakingHelper() override;
 
   // Queries and returns the app IDs of note-taking Chrome/web apps that are
-  // installed, enabled, and allowed for |profile|.
-  std::vector<std::string> GetNoteTakingAppIds(Profile* profile) const;
+  // installed, enabled, and allowed in `cache`.
+  std::vector<std::string> GetNoteTakingAppIds(
+      apps::AppRegistryCache& cache) const;
 
   // Requests a list of Android note-taking apps from ARC.
   void UpdateAndroidApps();
@@ -195,7 +206,8 @@ class NoteTakingHelper : public arc::ArcIntentHelperObserver,
 
   // Helper method that launches |app_id| (either an Android package name or a
   // Chrome extension ID) to create a new note. Returns the attempt's result.
-  LaunchResult LaunchAppInternal(Profile* profile, const std::string& app_id);
+  LaunchResult LaunchAppInternal(const user_manager::User& user,
+                                 const std::string& app_id);
 
   // apps::AppRegistryCache::Observer
   void OnAppUpdate(const apps::AppUpdate& update) override;
