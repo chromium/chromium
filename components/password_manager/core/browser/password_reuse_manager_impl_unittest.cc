@@ -4,12 +4,22 @@
 
 #include "components/password_manager/core/browser/password_reuse_manager_impl.h"
 
+#include <atomic>
+#include <memory>
+#include <optional>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/browser/test_utils.h"
@@ -31,6 +41,7 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace password_manager {
 namespace {
@@ -795,6 +806,160 @@ TEST_F(PasswordReuseManagerImplTest, OnLoginsRetainedCalledWithCorrectParams) {
   RunUntilIdle();
 }
 #endif
+
+TEST_F(PasswordReuseManagerImplTest,
+       ShutdownBeforeOsCryptReadyDoesNotDangleStoreInPendingTask) {
+  class DeferredOSCryptAsync : public os_crypt_async::OSCryptAsync {
+   public:
+    DeferredOSCryptAsync() : os_crypt_async::OSCryptAsync({}) {}
+    void GetInstance(InitCallback callback) override {
+      pending_callback_ = std::move(callback);
+    }
+    void Resolve() {
+      ASSERT_TRUE(pending_callback_);
+      std::move(pending_callback_)
+          .Run(os_crypt_async::GetTestEncryptorForTesting());
+    }
+
+   private:
+    InitCallback pending_callback_;
+  };
+
+  DeferredOSCryptAsync deferred_os_crypt;
+  auto store = base::MakeRefCounted<TestPasswordStore>(IsAccountStore(false));
+  store->Init();
+  RunUntilIdle();
+
+  auto reuse_manager =
+      std::make_unique<PasswordReuseManagerImpl>(&deferred_os_crypt);
+  reuse_manager->Init(&prefs(), &local_prefs(), store.get(),
+                      /*account_store=*/nullptr,
+                      std::make_unique<PasswordReuseDetectorImpl>());
+
+  reuse_manager->Shutdown();
+  store->ShutdownOnUIThread();
+  store.reset();
+
+  // On desktop, flush the in-flight `GetAutofillableLogins()` reply and drop
+  // the final `scoped_refptr` to `store`. On Android, advance mock time to
+  // verify `Shutdown()` cancelled the delayed `RequestLoginsFromStores()` task.
+  FastForwardUntilNoTasksRemain();
+
+  // Resolving `OSCryptAsync` must not replay any task with a dangling `store`
+  // or initialize `HashPasswordManager` after `Shutdown()`.
+  deferred_os_crypt.Resolve();
+  EXPECT_EQ(reuse_manager->GetHashPasswordManager(), nullptr);
+
+  reuse_manager.reset();
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       DestroyedWithoutShutdownDeletesReuseDetectorOnBackgroundThread) {
+  class BlockingPasswordReuseDetector : public PasswordReuseDetector {
+   public:
+    BlockingPasswordReuseDetector(base::WaitableEvent& entered_event,
+                                  base::WaitableEvent& release_event,
+                                  std::atomic<bool>& second_task_ran,
+                                  std::atomic<bool>& destroyed)
+        : entered_event_(entered_event),
+          release_event_(release_event),
+          second_task_ran_(second_task_ran),
+          destroyed_(destroyed) {}
+
+    ~BlockingPasswordReuseDetector() override {
+      EXPECT_TRUE(background_task_runner_ &&
+                  background_task_runner_->RunsTasksInCurrentSequence());
+      EXPECT_TRUE(second_task_ran_->load());
+      destroyed_->store(true);
+    }
+
+    void OnGetPasswordStoreResults(
+        std::vector<StoredCredential> results) override {}
+    void OnLoginsChanged(const PasswordStoreChangeList& changes) override {}
+    void OnLoginsRetained(
+        PasswordForm::Store password_store_type,
+        const std::vector<StoredCredential>& retained_credentials) override {}
+    void ClearCachedAccountStorePasswords() override {}
+    void CheckReuse(const std::u16string& input,
+                    const std::string& domain,
+                    PasswordReuseDetectorConsumer* consumer) override {}
+    void UseGaiaPasswordHash(std::optional<std::vector<PasswordHashData>>
+                                 password_hash_data_list) override {}
+    void UseNonGaiaEnterprisePasswordHash(
+        std::optional<std::vector<PasswordHashData>> password_hash_data_list)
+        override {}
+    void UseEnterprisePasswordURLs(
+        std::optional<std::vector<GURL>> enterprise_login_urls,
+        std::optional<GURL> enterprise_change_password_url) override {}
+    void ClearGaiaPasswordHash(const std::string& username) override {}
+    void ClearAllGaiaPasswordHash() override {
+      background_task_runner_ = base::SequencedTaskRunner::GetCurrentDefault();
+      base::WaitableEvent& entered = *entered_event_;
+      base::WaitableEvent& release = *release_event_;
+      entered.Signal();
+      base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+      release.Wait();
+    }
+    void ClearAllEnterprisePasswordHash() override {
+      second_task_ran_->store(true);
+    }
+    void ClearAllNonGmailPasswordHash() override {}
+
+   private:
+    const raw_ref<base::WaitableEvent> entered_event_;
+    const raw_ref<base::WaitableEvent> release_event_;
+    const raw_ref<std::atomic<bool>> second_task_ran_;
+    const raw_ref<std::atomic<bool>> destroyed_;
+    scoped_refptr<base::SequencedTaskRunner> background_task_runner_;
+  };
+
+  RunUntilIdle();
+
+  base::WaitableEvent entered;
+  base::WaitableEvent release;
+  std::atomic<bool> second_task_ran{false};
+  std::atomic<bool> destroyed{false};
+  auto os_crypt_async = os_crypt_async::GetTestOSCryptAsyncForTesting(
+      /*is_sync_for_unittests=*/true);
+  auto reuse_manager =
+      std::make_unique<PasswordReuseManagerImpl>(os_crypt_async.get());
+  reuse_manager->Init(&prefs(), &local_prefs(), profile_store(),
+                      /*account_store=*/nullptr,
+                      std::make_unique<BlockingPasswordReuseDetector>(
+                          entered, release, second_task_ran, destroyed));
+  RunUntilIdle();
+
+  // Task 1 blocks `background_task_runner_`.
+  reuse_manager->ClearAllGaiaPasswordHash();
+  {
+    base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+    entered.Wait();
+  }
+
+  // Task 2 queues behind Task 1 on `background_task_runner_`.
+  reuse_manager->ClearAllEnterprisePasswordHash();
+
+  // Destroying without `Shutdown()` must still defer deletion of
+  // `reuse_detector_` onto `background_task_runner_` after Task 2.
+  reuse_manager.reset();
+  EXPECT_FALSE(destroyed.load());
+
+  release.Signal();
+  RunUntilIdle();
+
+  EXPECT_TRUE(second_task_ran.load());
+  EXPECT_TRUE(destroyed.load());
+}
+
+TEST_F(PasswordReuseManagerImplTest,
+       ShutdownUnsubscribesFromAccountStoreSyncCallbacks) {
+  Initialize();
+  reuse_manager()->Shutdown();
+
+  // Must not crash or invoke `AccountStoreStateChanged()` after `Shutdown()`.
+  account_store()->CallSyncEnabledOrDisabledCallbacks();
+  RunUntilIdle();
+}
 
 }  // namespace
 

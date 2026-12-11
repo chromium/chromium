@@ -191,10 +191,11 @@ class PasswordReuseManagerImpl : public PasswordReuseManager,
   base::CallbackListSubscription account_store_cb_list_subscription_;
 
   // The `reuse_detector_`, owned by this PasswordReuseManager instance, but
-  // living on the background thread. It will be deleted asynchronously during
-  // shutdown on the background thread, so it will outlive `this` along with all
-  // its in-flight tasks.
-  std::unique_ptr<PasswordReuseDetector> reuse_detector_;
+  // living on the background thread. `base::OnTaskRunnerDeleter` ensures it is
+  // deleted asynchronously on `background_task_runner_` after all previously
+  // queued tasks, both on `Shutdown()` and on destruction.
+  std::unique_ptr<PasswordReuseDetector, base::OnTaskRunnerDeleter>
+      reuse_detector_{nullptr, base::OnTaskRunnerDeleter(nullptr)};
 
   // Notifies PasswordReuseManager about sign-in events.
   std::unique_ptr<PasswordReuseManagerSigninNotifier> notifier_;

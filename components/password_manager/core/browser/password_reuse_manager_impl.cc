@@ -131,7 +131,9 @@ PasswordReuseManagerImpl::PasswordReuseManagerImpl(
 PasswordReuseManagerImpl::~PasswordReuseManagerImpl() = default;
 
 void PasswordReuseManagerImpl::Shutdown() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
   pending_tasks_.clear();
+  account_store_cb_list_subscription_ = {};
   profile_store_observation_.Reset();
   profile_store_.reset();
   account_store_observation_.Reset();
@@ -142,9 +144,7 @@ void PasswordReuseManagerImpl::Shutdown() {
     notifier_->UnsubscribeFromSigninEvents();
   }
 
-  if (reuse_detector_) {
-    background_task_runner_->DeleteSoon(FROM_HERE, std::move(reuse_detector_));
-  }
+  reuse_detector_.reset();
 }
 
 void PasswordReuseManagerImpl::Init(
@@ -172,7 +172,10 @@ void PasswordReuseManagerImpl::Init(
   DCHECK(background_task_runner_);
   DCHECK(profile_store);
 
-  reuse_detector_ = std::move(password_reuse_detector);
+  reuse_detector_ =
+      std::unique_ptr<PasswordReuseDetector, base::OnTaskRunnerDeleter>(
+          password_reuse_detector.release(),
+          base::OnTaskRunnerDeleter(background_task_runner_));
 
   account_store_ = account_store;
   profile_store_ = profile_store;
@@ -506,7 +509,7 @@ void PasswordReuseManagerImpl::OnGetPasswordStoreResultsOrErrorFrom(
   if (!hash_password_manager_) {
     CHECK(DelayUntilReady(
         &PasswordReuseManagerImpl::OnGetPasswordStoreResultsOrErrorFrom,
-        base::Unretained(store), std::move(results_or_error)));
+        /*store=*/nullptr, std::move(results_or_error)));
     return;
   }
 
@@ -524,6 +527,9 @@ void PasswordReuseManagerImpl::OnLoginsChanged(
     const password_manager::PasswordStoreChangeList& changes) {
   if (DelayUntilReady(&PasswordReuseManagerImpl::OnLoginsChanged, nullptr,
                       changes)) {
+    return;
+  }
+  if (!reuse_detector_) {
     return;
   }
   ScheduleTask(base::BindOnce(&PasswordReuseDetector::OnLoginsChanged,
@@ -554,6 +560,9 @@ void PasswordReuseManagerImpl::OnLoginsRetainedImpl(
         store_type, std::move(cloned_passwords)));
     return;
   }
+  if (!reuse_detector_) {
+    return;
+  }
   ScheduleTask(base::BindOnce(&PasswordReuseDetector::OnLoginsRetained,
                               base::Unretained(reuse_detector_.get()),
                               store_type, std::move(cloned_passwords)));
@@ -566,6 +575,9 @@ bool PasswordReuseManagerImpl::ScheduleTask(base::OnceClosure task) {
 
 void PasswordReuseManagerImpl::AccountStoreStateChanged() {
   DCHECK(account_store_);
+  if (!reuse_detector_) {
+    return;
+  }
   ScheduleTask(
       base::BindOnce(&PasswordReuseDetector::ClearCachedAccountStorePasswords,
                      base::Unretained(reuse_detector_.get())));
