@@ -1,6 +1,6 @@
 WebView supplementalDescription:"Navigation Menubar Example" focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea", hasImage="true"]
 ++View viewIdResName:"ex1" actions:[AX_FOCUS] bundle:[chromeRole="genericContainer", hasImage="true"]
-++++Banner actions:[AX_FOCUS] bundle:[chromeRole="banner"]
+++++Banner actions:[AX_FOCUS] bundle:[chromeRole="banner", roleDescription="banner"]
 ++++++TextView text:"Mythical University" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="genericContainer"]
 ++++++TextView text:"Using a Menubar for navigation links" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="genericContainer"]
 ++++NavigationView containerTitle:"Mythical University" actions:[AX_FOCUS] bundle:[chromeRole="navigation", hasImage="true", roleDescription="navigation"]

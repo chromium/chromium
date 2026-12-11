@@ -7,7 +7,7 @@ android.webkit.WebView focusable focused
 ++android.view.View role_description='main' interesting name='This is a main element.'
 ++com.google.android.material.navigation.NavigationView role_description='navigation' interesting name='This is a nav element.'
 ++android.view.View role_description='application' interesting name='This is an ARIA application landmark.'
-++android.accessibility.role.Banner interesting name='This is an ARIA banner landmark.'
+++android.accessibility.role.Banner role_description='banner' interesting name='This is an ARIA banner landmark.'
 ++android.view.View role_description='complementary' interesting name='This is an ARIA complementary landmark.'
 ++android.accessibility.role.ContentInfo interesting name='This is an ARIA contentinfo landmark.'
 ++android.view.View interesting name='This is an ARIA form landmark.' container_title='Named form'

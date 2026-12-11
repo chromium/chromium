@@ -1787,10 +1787,17 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
       // Default is no special role description.
       return GetLocalizedString(IDS_AX_MEDIA_VIDEO_ELEMENT);
 
+    // Landmark roles with new Android className mappings keep roleDescription
+    // populated until the paired deprecation flag is enabled alongside the
+    // className flag.
+    case ax::mojom::Role::kBanner:
+      return features::ShouldDeprecateLandmarkRoleDescriptions()
+                 ? std::u16string()
+                 : GetLocalizedStringForRoleDescription();
+
     // TODO(b/581440709): All roles with a new className mapping should be added
     // below (to fallthrough). This ensures that ATs will not rely on
     // roleDescription to populate role.
-    case ax::mojom::Role::kBanner:
     case ax::mojom::Role::kContentInfo:
     case ax::mojom::Role::kFooter:
     case ax::mojom::Role::kNote:

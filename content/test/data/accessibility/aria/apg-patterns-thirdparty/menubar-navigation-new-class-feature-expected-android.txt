@@ -1,6 +1,6 @@
 android.webkit.WebView focusable focused interesting name='Navigation Menubar Example'
 ++android.view.View
-++++android.accessibility.role.Banner
+++++android.accessibility.role.Banner role_description='banner'
 ++++++android.widget.TextView interesting name='Mythical University'
 ++++++android.widget.TextView interesting name='Using a Menubar for navigation links'
 ++++com.google.android.material.navigation.NavigationView role_description='navigation' container_title='Mythical University'

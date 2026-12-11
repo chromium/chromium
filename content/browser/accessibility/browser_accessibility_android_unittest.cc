@@ -145,6 +145,8 @@ class MockContentClient : public TestContentClient {
         return u"multiselectable, $1 of $2 selected.";
       case IDS_AX_MULTISELECTABLE_STATE_DESCRIPTION_NONE:
         return u"multiselectable, none selected.";
+      case IDS_AX_ROLE_BANNER:
+        return u"banner";
       default:
         return std::u16string();
     }
@@ -4522,4 +4524,58 @@ TEST_F(BrowserAccessibilityAndroidTest, TestIsLeafIgnoredListBoxWithChildren) {
   ui::BrowserAccessibility* node = manager->GetFromID(listbox.id);
   EXPECT_FALSE(node->IsLeaf());
 }
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkBannerClassNameAndRoleDescription) {
+  ui::AXNodeData banner;
+  banner.id = 2;
+  banner.role = ax::mojom::Role::kBanner;
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {banner.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          MakeAXTreeUpdateForTesting(root, banner), node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+  auto* node = static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+  ASSERT_NE(nullptr, node);
+
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {}, {features::kAccessibilityMapToNewLandmarkClassNames,
+             features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames},
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXBannerClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames,
+         features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {});
+    EXPECT_STREQ(ui::kAXBannerClassname, node->GetClassName());
+    EXPECT_EQ(u"", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {features::kAccessibilityMapToNewLandmarkClassNames});
+    EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+}
+
 }  // namespace content
