@@ -4,10 +4,6 @@
 
 package org.chromium.chrome.browser.gesturenav;
 
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.ViewMatchers.withId;
-
 import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeBookmarksUrl;
 
 import android.graphics.Bitmap;
@@ -37,7 +33,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.TestAnimations;
 import org.chromium.base.test.util.UrlUtils;
-import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
@@ -48,6 +43,8 @@ import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.tab.TabStateBrowserControlsVisibilityDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.chrome.test.util.browser.suggestions.SuggestionsDependenciesRule;
@@ -381,7 +378,7 @@ public class ScreenshotCaptureTest {
     @Feature({"RenderTest"})
     @DisabledTest(message = "https://crbug.com/357833738")
     public void testNavigateToNTPByHomeButton() throws InterruptedException, TimeoutException {
-        mActivityTestRule.startOnUrl(mTestServer.getURL(TEST_PAGE));
+        WebPageStation page = mActivityTestRule.startOnUrl(mTestServer.getURL(TEST_PAGE));
 
         UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
 
@@ -408,8 +405,10 @@ public class ScreenshotCaptureTest {
                     }
                 });
 
-        onView(withId(R.id.home_button)).perform(click());
-        NewTabPageTestUtils.waitForNtpLoaded(mActivityTestRule.getActivityTab());
+        page.getToolbar()
+                .homeButtonElement
+                .clickTo()
+                .reach(RegularNewTabPageStation.newBuilder().inSameTab(page));
 
         // Expect to capture a screenshot of TEST_PAGE
         callbackHelper.waitForOnly();

@@ -55,7 +55,6 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.status_indicator.StatusIndicatorCoordinator;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabbed_mode.TabbedRootUiCoordinator;
 import org.chromium.chrome.browser.ui.RootUiCoordinator;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerImpl;
@@ -72,7 +71,6 @@ import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tabmodel.TabClosingCondition;
 import org.chromium.chrome.test.util.ActivityTestUtils;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
 import org.chromium.content_public.browser.test.util.UiUtils;
@@ -626,7 +624,7 @@ public class EdgeToEdgeInstrumentationTest {
                 });
 
         // 1. Load an opted-in viewport-fit=cover web page in the initial tab.
-        mActivityTestRule.loadUrl(mTestServer.getURL(TEST_COVER_PAGE));
+        mPage = mPage.loadWebPageProgrammatically(mTestServer.getURL(TEST_COVER_PAGE));
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(mEdgeToEdgeController.isDrawingToTopEdge(), is(true));
@@ -653,13 +651,7 @@ public class EdgeToEdgeInstrumentationTest {
 
         // 2. Open a new customized-background NTP tab on top; TOP_SCALP hides and topMargin
         // becomes 0 while internal toolbar padding handles the status bar inset.
-        Tab ntpTab =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            mActivity.getTabCreator(false).launchNtp(TabLaunchType.FROM_STARTUP);
-                            return mActivity.getActivityTab();
-                        });
-        NewTabPageTestUtils.waitForNtpLoaded(ntpTab);
+        mPage.openNewTabFast();
         CriteriaHelper.pollUiThread(
                 () -> {
                     Criteria.checkThat(
@@ -707,9 +699,7 @@ public class EdgeToEdgeInstrumentationTest {
                                                 /* isChromeColorDailyRefreshEnabled= */ false),
                                         /* shouldNotifySyncedThemeManager= */ false));
 
-        mActivityTestRule.loadUrl("chrome-native://newtab/");
-        Tab tab = ThreadUtils.runOnUiThreadBlocking(() -> mActivityTestRule.getActivityTab());
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        Tab tab = mPage.loadNativeNtp().getTab();
         NewTabPage ntp = ThreadUtils.runOnUiThreadBlocking(() -> (NewTabPage) tab.getNativePage());
 
         int systemTopInset =
