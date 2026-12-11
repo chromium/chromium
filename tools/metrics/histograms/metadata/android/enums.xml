@@ -2196,6 +2196,7 @@ chromium-metrics-reviews@google.com.
   <int value="82" label="EmailVerificationError"/>
   <int value="83" label="EmailVerificationLoading"/>
   <int value="84" label="InAppUpdate"/>
+  <int value="85" label="ActorNotificationOptIn"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/messages/android/message_enums.h:MessageIdentifier) -->

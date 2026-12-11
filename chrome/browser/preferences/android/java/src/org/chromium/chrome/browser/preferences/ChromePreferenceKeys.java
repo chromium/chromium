@@ -43,6 +43,11 @@ import java.util.List;
 @NullMarked
 public final class ChromePreferenceKeys {
 
+    public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_IMPRESSION_COUNT =
+            "Chrome.Actor.NotificationOptInMessageImpressionCount";
+    public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_LAST_SHOWN_TIME_MS =
+            "Chrome.Actor.NotificationOptInMessageLastShownTimeMs";
+
     /** Whether the current adaptive toolbar customization is enabled. */
     public static final String ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED =
             "Chrome.AdaptiveToolbarCustomization.Enabled";
@@ -879,6 +884,8 @@ public final class ChromePreferenceKeys {
     @CheckDiscard("Validation is performed in tests and in debug builds.")
     static List<String> getKeysInUse() {
         return Arrays.asList(
+                ACTOR_NOTIFICATION_OPT_IN_MESSAGE_IMPRESSION_COUNT,
+                ACTOR_NOTIFICATION_OPT_IN_MESSAGE_LAST_SHOWN_TIME_MS,
                 ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED,
                 ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS,
                 AUTOFILL_THIRD_PARTY_MODE_STATE,

@@ -733,6 +733,36 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Actor.Notification.OptInMessage.Eligibility"
+    enum="ActorNotificationOptInEligibility" expires_after="2027-11-24">
+  <owner>bbetini@google.com</owner>
+  <owner>ritikagup@google.com</owner>
+  <summary>
+    Recorded whenever ActorNotificationEnablingMessageController evaluates
+    whether to enqueue the Actor notification enabling message (e.g. on Actor
+    task start in a window or from standalone callers). Eligible means the
+    message was enqueued (the banner may remain suspended while a bottom sheet
+    is expanded above peek; actual shown impressions are tracked by
+    Android.Messages.TimeToFullyShow.ActorNotificationOptIn). FeatureDisabled is
+    recorded when context and permission eligibility checks pass but
+    ActorNotificationOptInMessage is disabled. Already-consented users with OS
+    notification permission granted but the Actor channel disabled fall into
+    AlreadyGranted. Note that this metric is only recorded on Android.
+  </summary>
+</histogram>
+
+<histogram name="Actor.Notification.OptInMessage.PermissionPromptResult"
+    enum="Boolean" expires_after="2027-11-24">
+  <owner>bbetini@google.com</owner>
+  <owner>ritikagup@google.com</owner>
+  <summary>
+    Recorded when the user responds to the Android OS notification permission
+    dialog launched from the Actor notification opt-in message. Captures whether
+    the POST_NOTIFICATIONS permission was granted. Note that this metric is only
+    recorded on Android.
+  </summary>
+</histogram>
+
 <histogram name="Actor.Notification.PermissionRequestCount.Startup"
     units="attempts" expires_after="2027-11-24">
   <owner>bbetini@google.com</owner>

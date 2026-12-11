@@ -353,6 +353,22 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/actor/site_policy.h:MayActOnUrlBlockReason) -->
 
+<!-- LINT.IfChange(ActorNotificationOptInEligibility) -->
+
+<enum name="ActorNotificationOptInEligibility">
+  <int value="0" label="Eligible"/>
+  <int value="1" label="AlreadyGranted"/>
+  <int value="2" label="CannotRequestPermission"/>
+  <int value="3" label="ImpressionCapReached"/>
+  <int value="4" label="CooldownActive"/>
+  <int value="5" label="StartupPromptCooldown"/>
+  <int value="6" label="AlreadyShowing"/>
+  <int value="7" label="ContextIneligible"/>
+  <int value="8" label="FeatureDisabled"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/actor/android/java/src/org/chromium/chrome/browser/actor/ActorMetrics.java:ActorNotificationOptInEligibility) -->
+
 <!-- LINT.IfChange(ActorNotificationPermissionState) -->
 
 <enum name="ActorNotificationPermissionState">

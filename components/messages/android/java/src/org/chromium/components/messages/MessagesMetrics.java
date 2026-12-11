@@ -246,6 +246,8 @@ public class MessagesMetrics {
                 return "EmailVerificationLoading";
             case MessageIdentifier.IN_APP_UPDATE:
                 return "InAppUpdate";
+            case MessageIdentifier.ACTOR_NOTIFICATION_OPT_IN:
+                return "ActorNotificationOptIn";
             default:
                 return "Unknown";
         }

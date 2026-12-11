@@ -64,6 +64,10 @@ public class ActorMetrics implements ActorKeyedService.Observer {
             "Actor.Notification.FetchConversationId.Status";
     public static final String ACTOR_NOTIFICATION_FETCH_TAB_ID_STATUS =
             "Actor.Notification.FetchTabId.Status";
+    public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_PERMISSION_PROMPT_RESULT =
+            "Actor.Notification.OptInMessage.PermissionPromptResult";
+    public static final String ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY =
+            "Actor.Notification.OptInMessage.Eligibility";
     public static final String ACTOR_NOTIFICATION_PERMISSION_REQUEST_COUNT_STARTUP =
             "Actor.Notification.PermissionRequestCount.Startup";
     public static final String ACTOR_NOTIFICATION_PERMISSION_STATE_STARTUP =
@@ -125,6 +129,37 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorPipUserInteraction)
+
+    // LINT.IfChange(ActorNotificationOptInEligibility)
+
+    // These values are persisted to logs. Entries should not be renumbered and
+    // numeric values should never be reused.
+    @IntDef({
+        ActorNotificationOptInEligibility.ELIGIBLE,
+        ActorNotificationOptInEligibility.ALREADY_GRANTED,
+        ActorNotificationOptInEligibility.CANNOT_REQUEST_PERMISSION,
+        ActorNotificationOptInEligibility.IMPRESSION_CAP_REACHED,
+        ActorNotificationOptInEligibility.COOLDOWN_ACTIVE,
+        ActorNotificationOptInEligibility.STARTUP_PROMPT_COOLDOWN,
+        ActorNotificationOptInEligibility.ALREADY_SHOWING,
+        ActorNotificationOptInEligibility.CONTEXT_INELIGIBLE,
+        ActorNotificationOptInEligibility.FEATURE_DISABLED
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface ActorNotificationOptInEligibility {
+        int ELIGIBLE = 0;
+        int ALREADY_GRANTED = 1;
+        int CANNOT_REQUEST_PERMISSION = 2;
+        int IMPRESSION_CAP_REACHED = 3;
+        int COOLDOWN_ACTIVE = 4;
+        int STARTUP_PROMPT_COOLDOWN = 5;
+        int ALREADY_SHOWING = 6;
+        int CONTEXT_INELIGIBLE = 7;
+        int FEATURE_DISABLED = 8;
+        int NUM_ENTRIES = 9;
+    }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorNotificationOptInEligibility)
 
     // LINT.IfChange(ActorNotificationPermissionState)
 
@@ -505,6 +540,24 @@ public class ActorMetrics implements ActorKeyedService.Observer {
                                 50);
                     }
                 });
+    }
+
+    /** Records task-start eligibility for the Actor notification opt-in message. */
+    public static void recordNotificationOptInEligibility(
+            @ActorNotificationOptInEligibility int eligibility) {
+        RecordHistogram.recordEnumeratedHistogram(
+                ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY,
+                eligibility,
+                ActorNotificationOptInEligibility.NUM_ENTRIES);
+    }
+
+    /**
+     * Records whether the OS notification permission prompt launched from the opt-in message was
+     * granted.
+     */
+    public static void recordNotificationOptInPermissionPromptResult(boolean granted) {
+        RecordHistogram.recordBooleanHistogram(
+                ACTOR_NOTIFICATION_OPT_IN_MESSAGE_PERMISSION_PROMPT_RESULT, granted);
     }
 
     /**

@@ -54,7 +54,8 @@ public class NotificationPermissionChangeNotifier {
         sObservers.removeObserver(observer);
     }
 
-    static void notifyAppNotificationPermissionChanged(boolean enabled) {
+    /** Notifies observers of the current app-level notification permission state. */
+    public static void notifyAppNotificationPermissionChanged(boolean enabled) {
         ThreadUtils.assertOnUiThread();
         for (Observer observer : sObservers) {
             observer.onAppNotificationPermissionChanged(enabled);
