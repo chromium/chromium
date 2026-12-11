@@ -1183,6 +1183,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kProactiveIpPoolingForInFlightJobs);
 // initial TLS 1.3 ClientHello.
 NET_EXPORT BASE_DECLARE_FEATURE(kTLSKeyExchangeECCPreferP384);
 
+// If enabled, `SSLClientSocketImpl` suppresses TLS 1.2 False Start. This is a
+// killswitch for behavior that is enabled by default.
+// TODO(crbug.com/594371204): Clean up this killswitch after it is safely
+// deployed.
+NET_EXPORT BASE_DECLARE_FEATURE(kSuppressTLS12FalseStart);
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_
