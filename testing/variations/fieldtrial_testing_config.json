@@ -15973,6 +15973,24 @@
             ]
         }
     ],
+    "PageContentExtractionCompressCache": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261211",
+                    "enable_features": [
+                        "PageContentExtractionCompressCache"
+                    ]
+                }
+            ]
+        }
+    ],
     "PageContentStoreLimitSqliteCacheSize": [
         {
             "platforms": [
