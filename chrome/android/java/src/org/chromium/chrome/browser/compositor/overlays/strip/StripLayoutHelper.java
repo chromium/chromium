@@ -3896,10 +3896,12 @@ public class StripLayoutHelper
         // Check if the tab is valid and not already closing.
         if (tab.isDying() || tab.getTabId() == Tab.INVALID_TAB_ID) return;
 
-        RecordUserAction.record("MobileToolbarCloseTab");
-
         int tabId = tab.getTabId();
-        Tab realTab = assumeNonNull(getTabById(tabId));
+        Tab realTab = getTabById(tabId);
+        // Guard against stale tab views whose backing Tab has already left TabModel.
+        if (realTab == null) return;
+
+        RecordUserAction.record("MobileToolbarCloseTab");
         TabGroupId tabGroupId = realTab.getTabGroupId();
 
         // Set mouse tab closure state.
@@ -4077,6 +4079,12 @@ public class StripLayoutHelper
     }
 
     private void requestCloseAnimations() {
+        // TODO(crbug.com/450076798): Unify closing tabs + closing group titles logic.
+        // Set initial state before finishing animations, since ending an in-progress close
+        // animation synchronously clears mClosingTabs and mClosingGroupTitles.
+        for (StripLayoutView view : mClosingTabs) view.setIsDying(true);
+        for (StripLayoutView view : mClosingGroupTitles) view.setIsDying(true);
+
         mCloseAnimationsRequested = true;
         if (!mSelected) {
             // Intentionally called after mCloseAnimationsRequested is set to true. This is so the
@@ -4088,11 +4096,6 @@ public class StripLayoutHelper
             // Passes startQueuedCloseAnimations as false to prevent clobbering the close animations
             // for any other simultaneously removed views.
             finishAnimations(/* startQueuedCloseAnimations= */ false);
-
-            // TODO(crbug.com/450076798): Unify closing tabs + closing group titles logic.
-            // Set initial state.
-            for (StripLayoutView view : mClosingTabs) view.setIsDying(true);
-            for (StripLayoutView view : mClosingGroupTitles) view.setIsDying(true);
 
             mUpdateHost.requestUpdate();
         }

@@ -1003,6 +1003,7 @@ public class StripLayoutHelperTest {
         initializeTest(/* tabIndex= */ 0);
         groupTabs(0, 2, TAB_GROUP_ID_1);
         mStripLayoutHelper.tabModelSelected(/* selected= */ false);
+        StripLayoutTab[] initialTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
 
         // Notify tab closures and verify state.
         List<Tab> closingTabs = new ArrayList<>();
@@ -1012,6 +1013,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.multipleTabsClosed(closingTabs);
         int numClosingTabs = mStripLayoutHelper.getClosingTabsForTesting().size();
         assertEquals("Should have no closing tabs.", 0, numClosingTabs);
+        assertTrue("Closed tab 0 should be dying.", initialTabs[0].isDying());
+        assertTrue("Closed tab 1 should be dying.", initialTabs[1].isDying());
 
         // Notify group removal and verify state.
         when(mModel.isTabInTabGroup(any())).thenReturn(false);
@@ -4706,6 +4709,45 @@ public class StripLayoutHelperTest {
 
         // Verify state is cleared.
         verifyPendingMouseTabClosure(/* expectedPendingMouseTabClosure= */ false);
+    }
+
+    @Test
+    public void testHandleCloseButtonClick_TabMissingFromModel() {
+        initializeTest(/* tabIndex= */ 0);
+        StripLayoutTab[] tabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        when(mModel.getTabById(tabs[0].getTabId())).thenReturn(null);
+
+        mStripLayoutHelper.handleCloseButtonClick(tabs[0], MotionEvent.BUTTON_PRIMARY);
+
+        verify(mTabRemover, never()).closeTabs(any(), anyBoolean(), any());
+        verifyPendingMouseTabClosure(/* expectedPendingMouseTabClosure= */ false);
+    }
+
+    @Test
+    public void testTabClosed_DuringRunningCloseAnimation_MarksTabDying() {
+        CompositorAnimationHandler.setTestingMode(/* enabled= */ false);
+        initializeTest(/* tabIndex= */ 0);
+        resizeStrip(STRIP_WIDTH);
+        StripLayoutTab[] tabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+        Tab firstTab = mModel.getTabAt(0);
+        Tab secondTab = mModel.getTabAt(1);
+        StripLayoutTab secondStripTab = tabs[1];
+
+        // Start a close animation for the first tab.
+        mModel.closeTabs(TabClosureParams.closeTab(firstTab).build());
+        mStripLayoutHelper.tabClosed(firstTab);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+        Animator runningAnimator = mStripLayoutHelper.getRunningAnimatorForTesting();
+        assertNotNull(runningAnimator);
+        assertTrue(runningAnimator.isRunning());
+
+        // Close a second tab while the first close animation is still running.
+        mModel.closeTabs(TabClosureParams.closeTab(secondTab).build());
+        mStripLayoutHelper.tabClosed(secondTab);
+
+        // Even though the removed view leaves the strip, cached accessibility views check
+        // isDying().
+        assertTrue(secondStripTab.isDying());
     }
 
     @Test
