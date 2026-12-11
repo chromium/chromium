@@ -46,14 +46,6 @@ public class OmniboxMetrics {
     public static final String HISTOGRAM_SUGGESTIONS_REQUEST_TO_UI_MODEL_LAST =
             "Android.Omnibox.SuggestionList.RequestToUiModel.Last";
 
-    /** Android.Omnibox.OmniboxAction.* histograms */
-    @VisibleForTesting
-    public static final String HISTOGRAM_OMNIBOX_ACTION_USED = "Android.Omnibox.OmniboxAction.Used";
-
-    @VisibleForTesting
-    public static final String HISTOGRAM_OMNIBOX_ACTION_VALID =
-            "Android.Omnibox.OmniboxAction.Valid";
-
     @VisibleForTesting
     public static final String HISTOGRAM_ZERO_SUGGEST_SUPPRESSED_ON_INCOGNITO_NTP =
             "NewTabPage.Incognito.OmniboxAutofocus.OnFocus.ZeroSuggestSuppressed";
@@ -507,28 +499,6 @@ public class OmniboxMetrics {
                 "Android.Omnibox.ActionInSuggest.IntentResult",
                 intentResult,
                 ActionInSuggestIntentResult.COUNT);
-    }
-
-    /**
-     * Record whether an OmniboxAction was still valid when the user finished the interaction with
-     * the Omnibox.
-     *
-     * <p>Recorded once for every action currently offered to the user at the time when the user
-     * completed the interaction with the Omnibox.
-     */
-    public static void recordOmniboxActionIsValid(boolean isValid) {
-        RecordHistogram.recordBooleanHistogram(HISTOGRAM_OMNIBOX_ACTION_VALID, isValid);
-    }
-
-    /**
-     * Record whether any OmniboxAction was used by the User to complete interaction with the
-     * Omnibox.
-     *
-     * <p>Recorded once for *every interaction with the Omnibox* where OmniboxActions were shown to
-     * the user at the final stage of interaction.
-     */
-    public static void recordOmniboxActionIsUsed(boolean wasUsed) {
-        RecordHistogram.recordBooleanHistogram(HISTOGRAM_OMNIBOX_ACTION_USED, wasUsed);
     }
 
     /**
