@@ -21,7 +21,6 @@ include_rules = [
   "+content/public/test/android",
   "+third_party/android_deps",
   "+third_party/android_sdk",
-  "+third_party/espresso",
   "+third_party/hamcrest",
   "+third_party/junit",
   "+third_party/mockito",
