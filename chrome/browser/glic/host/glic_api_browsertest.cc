@@ -73,7 +73,6 @@
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_histogram_tester.h"
 #include "chrome/browser/glic/test_support/initiator_capturing_navigation_observer.h"
-#include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/permissions/system/mock_platform_handle.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
@@ -115,7 +114,7 @@
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/send_tab_to_self_entry.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
@@ -178,6 +177,11 @@
 #include "device/fido/virtual_fido_device_factory.h"
 #include "ui/display/screen.h"
 #include "ui/views/widget/widget_delegate.h"
+#endif
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
+#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -4058,6 +4062,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testGetContextFromFocusedTabWithIframe) {
   ExecuteJsTest();
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testProcessCounterAbuseVerdict) {
   glic::GlicHistogramTester histogram_tester;
   ASSERT_OK(OpenGlicForActiveTab());
@@ -4127,6 +4132,7 @@ IN_PROC_BROWSER_TEST_P(
                            kInterstitialSkippedAllowlist),
       1);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 IN_PROC_BROWSER_TEST_P(GlicApiTest, testReportScriptToolRejections) {
   class ScopedAuditsClient : public content::TestDevToolsProtocolClient {

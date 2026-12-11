@@ -76,6 +76,7 @@
 #include "components/origin_matcher/origin_matcher.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -1082,8 +1083,12 @@ void PopulateGlobalClientInitialState(mojom::WebClientInitialState* state,
       skills::SkillsServiceFactory::IsSkillsEnabledForProfile(profile);
   state->enable_get_tab_favicon_by_id =
       base::FeatureList::IsEnabled(features::kGlicGetTabFaviconById);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   state->enable_process_counter_abuse_verdict =
       base::FeatureList::IsEnabled(features::kGlicProcessCounterAbuseVerdict);
+#else
+  state->enable_process_counter_abuse_verdict = false;
+#endif
 
   state->enable_gmail_otp_opt_in =
       state->enable_act_in_focused_tab &&

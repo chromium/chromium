@@ -77,7 +77,6 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_page_handler.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
@@ -91,9 +90,7 @@
 #include "components/policy/core/common/management/management_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/security_interstitials/core/unsafe_resource.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/page_context.h"
 #include "components/send_tab_to_self/send_tab_to_self_entry.h"
@@ -110,6 +107,13 @@
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/base_window.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "components/safe_browsing/content/browser/interstitials/ui_manager.h"
+#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/security_interstitials/core/unsafe_resource.h"
+#endif
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "base/unguessable_token.h"
@@ -1570,6 +1574,7 @@ class GlicWebClientHandler
       int32_t tab_id,
       mojom::CounterAbuseVerdictPtr verdict) override {
     LogApiRequest(GlicHostApiRequestId::kProcessCounterAbuseVerdict);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     if (!base::FeatureList::IsEnabled(
             features::kGlicProcessCounterAbuseVerdict)) {
       return;
@@ -1666,6 +1671,7 @@ class GlicWebClientHandler
         ui_manager->DisplayBlockingPage(resource);
       }
     }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   }
 
   void ReportScriptToolRejections(

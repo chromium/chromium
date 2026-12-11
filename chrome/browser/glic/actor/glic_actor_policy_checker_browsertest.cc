@@ -53,6 +53,7 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
@@ -600,6 +601,7 @@ IN_PROC_BROWSER_TEST_F(
             CannotActReason::kAccountMissingChromeBenefits);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
                        BlocklistUrl) {
   TestPolicyCombination(
@@ -851,6 +853,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
   observer.Wait();
   EXPECT_FALSE(observer.last_navigation_succeeded());
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Makes sure that on policy-managed clients, when the default pref is
 // kForcedDisabled, the policy value is discarded.
