@@ -11,11 +11,24 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
+#include "build/build_config.h"
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom-forward.h"
 #include "services/network/public/mojom/cert_verifier_service_updater.mojom-forward.h"
 #include "services/network/public/mojom/network_context.mojom-forward.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include <vector>
+
+#include "base/feature.h"
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace net {
 enum class NetLogFileFormat;
@@ -122,6 +135,19 @@ CONTENT_EXPORT uint64_t GetNetLogMaximumFileSizeFromCommandLineForTesting(
 CONTENT_EXPORT net::NetLogFileFormat
 GetNetLogFileFormatFromCommandLineForTesting(
     const base::CommandLine& command_line);
+
+#if BUILDFLAG(IS_ANDROID)
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kNetworkServiceExcludeBigCoreAffinity);
+
+// Initializes a test-scoped NetworkService big-core affinity controller on the
+// current sequence using `max_frequencies` for topology checks, invoking
+// `set_can_run_on_big_core` on affinity updates and shutting down the
+// controller when the returned runner is destroyed.
+CONTENT_EXPORT base::ScopedClosureRunner
+CreateNetworkServiceBigCoreAffinityControllerForTesting(
+    base::RepeatingCallback<void(bool can_run)> set_can_run_on_big_core,
+    std::vector<uint64_t> max_frequencies);
+#endif  // BUILDFLAG(IS_ANDROID)
 }  // namespace content
 
 #endif  // CONTENT_BROWSER_NETWORK_SERVICE_INSTANCE_IMPL_H_

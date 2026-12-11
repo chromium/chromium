@@ -17,6 +17,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/unguessable_token.h"
+#include "build/build_config.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/common/content_client.h"
 #include "content/public/test/browser_task_environment.h"
@@ -35,6 +36,22 @@
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include <memory>
+#include <vector>
+
+#include "base/feature_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/metrics/field_trial.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/threading/platform_thread.h"
+#include "components/performance_manager/scenario_api/performance_scenario_test_support.h"
+#include "components/performance_manager/scenario_api/performance_scenarios.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace content {
 
@@ -411,5 +428,204 @@ TEST_F(NetworkServiceHttpCacheEarlyInitTest, EarlyInitEnabledCheckDiskFalse) {
   CreateNetworkContext(/*enable_early_init=*/true, /*check_disk=*/false);
   EXPECT_TRUE(CacheExists());
 }
+
+#if BUILDFLAG(IS_ANDROID)
+class NetworkServiceBigCoreAffinityTest : public testing::Test {
+ protected:
+  void SetUp() override {
+    scenario_helper_ =
+        performance_scenarios::PerformanceScenarioTestHelper::Create();
+    ASSERT_TRUE(scenario_helper_);
+    fake_frequencies_ = {1950, 1950, 1950, 2600, 2600, 2600, 2600, 2910};
+    base::SetMaxFrequencyPerProcessorOverrideForTesting(&fake_frequencies_);
+  }
+
+  void TearDown() override {
+    base::SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
+  }
+
+  base::ScopedClosureRunner CreateController() {
+    return CreateNetworkServiceBigCoreAffinityControllerForTesting(
+        base::BindRepeating([](std::vector<bool>* calls,
+                               bool can_run) { calls->push_back(can_run); },
+                            base::Unretained(&affinity_calls_)),
+        fake_frequencies_);
+  }
+
+  void FlushNotifications() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  bool IsExcludeBigCoreAffinityTrialActive() const {
+    base::FieldTrial* trial =
+        base::FeatureList::GetFieldTrial(kNetworkServiceExcludeBigCoreAffinity);
+    EXPECT_NE(trial, nullptr);
+    return trial && base::FieldTrialList::IsTrialActive(trial->trial_name());
+  }
+
+  BrowserTaskEnvironment task_environment_;
+  std::unique_ptr<performance_scenarios::PerformanceScenarioTestHelper>
+      scenario_helper_;
+  std::vector<uint64_t> fake_frequencies_;
+  std::vector<bool> affinity_calls_;
+};
+
+TEST_F(NetworkServiceBigCoreAffinityTest, DisabledByDefaultIsNoop) {
+  base::ScopedClosureRunner controller = CreateController();
+
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(affinity_calls_.empty());
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest, NoScenarioObserverListIsNoop) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kNetworkServiceExcludeBigCoreAffinity, {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  scenario_helper_.reset();
+
+  base::ScopedClosureRunner controller = CreateController();
+
+  EXPECT_TRUE(affinity_calls_.empty());
+  EXPECT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest, IneligibleTopologyIsNoop) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kNetworkServiceExcludeBigCoreAffinity, {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  fake_frequencies_ = {1000, 1000, 1000, 1000, 2000, 2000, 2000, 2000};
+  base::ScopedClosureRunner controller = CreateController();
+
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(affinity_calls_.empty());
+  EXPECT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest, MultipleBigCoresIsNoop) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kNetworkServiceExcludeBigCoreAffinity, {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  fake_frequencies_ = {1800, 1800, 1800, 1800, 2250, 2250, 2800, 2800};
+  base::ScopedClosureRunner controller = CreateController();
+
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(affinity_calls_.empty());
+  EXPECT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest,
+       SkippedWhenRestrictBigCoreThreadAffinityEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{kNetworkServiceExcludeBigCoreAffinity, {}},
+       {base::kRestrictBigCoreThreadAffinity, {}}},
+      {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  base::ScopedClosureRunner controller = CreateController();
+
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(affinity_calls_.empty());
+  EXPECT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest,
+       LoadScopedTogglesOnFocusedAndVisibleLoads) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kNetworkServiceExcludeBigCoreAffinity, {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  base::ScopedClosureRunner controller = CreateController();
+
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kBackgroundPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetInputScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::InputScenario::kScroll);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kVisiblePageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(IsExcludeBigCoreAffinityTrialActive());
+  EXPECT_EQ((std::vector<bool>{false, true, false, true}), affinity_calls_);
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest,
+       LoadScopedAppliesImmediatelyWhenAlreadyLoading) {
+  base::test::ScopedFeatureList feature_list(
+      kNetworkServiceExcludeBigCoreAffinity);
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+
+  base::ScopedClosureRunner controller = CreateController();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+
+  EXPECT_EQ((std::vector<bool>{false, true}), affinity_calls_);
+}
+
+TEST_F(NetworkServiceBigCoreAffinityTest,
+       ShutdownMidLoadRestoresBigCoreAffinityAndStopsObserving) {
+  base::test::ScopedFeatureList feature_list(
+      kNetworkServiceExcludeBigCoreAffinity);
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  base::ScopedClosureRunner controller = CreateController();
+  ASSERT_EQ((std::vector<bool>{false}), affinity_calls_);
+
+  controller.RunAndReset();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_EQ((std::vector<bool>{false, true}), affinity_calls_);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace content

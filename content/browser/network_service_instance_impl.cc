@@ -91,7 +91,16 @@
 #include "services/network/public/mojom/socket_broker.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <algorithm>
+#include <vector>
+
 #include "base/android/background_thread_pool_field_trial.h"
+#include "base/containers/span.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/scoped_observation.h"
+#include "base/system/sys_info.h"
+#include "base/threading/platform_thread.h"
 #else
 #include "content/browser/network_sandbox.h"
 #endif
@@ -112,6 +121,14 @@
 #endif
 
 namespace content {
+
+#if BUILDFLAG(IS_ANDROID)
+// Excludes the in-process NetworkService thread from the big core cluster on
+// Android devices with three or more CPU clusters so it does not displace the
+// foreground renderer main thread.
+BASE_FEATURE(kNetworkServiceExcludeBigCoreAffinity,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -266,6 +283,139 @@ class BoostNetworkThreadPriority
   base::WeakPtrFactory<BoostNetworkThreadPriority> weak_ptr_factory_{this};
 };
 
+#if BUILDFLAG(IS_ANDROID)
+bool HasSingleBigCore(base::span<const uint64_t> max_frequencies) {
+  if (max_frequencies.empty()) {
+    return false;
+  }
+  uint64_t max_frequency = *std::ranges::max_element(max_frequencies);
+  return std::ranges::count(max_frequencies, max_frequency) == 1;
+}
+
+// Keeps the dedicated in-process NetworkService thread off the big core cluster
+// during visible or focused page loads on Android devices with three or more
+// CPU clusters and a single big core, restoring all cores when loading
+// finishes.
+class NetworkServiceBigCoreAffinityController
+    : public performance_scenarios::MatchingScenarioObserver {
+ public:
+  using SetCanRunOnBigCoreCallback = base::RepeatingCallback<void(bool)>;
+  using GetMaxFrequenciesCallback =
+      base::RepeatingCallback<std::vector<uint64_t>()>;
+
+  static NetworkServiceBigCoreAffinityController& GetInstance() {
+    static base::NoDestructor<NetworkServiceBigCoreAffinityController> instance(
+        base::BindRepeating([](bool can_run) {
+          base::SetCanRunOnBigCore(base::PlatformThread::CurrentId(), can_run);
+        }),
+        base::BindRepeating([]() -> std::vector<uint64_t> {
+          return base::SysInfo::MaxFrequencyPerProcessor();
+        }));
+    return *instance;
+  }
+
+  explicit NetworkServiceBigCoreAffinityController(
+      SetCanRunOnBigCoreCallback set_can_run_on_big_core,
+      GetMaxFrequenciesCallback get_max_frequencies)
+      : performance_scenarios::MatchingScenarioObserver(
+            kVisibleOrFocusedPageLoadingPattern),
+        set_can_run_on_big_core_(std::move(set_can_run_on_big_core)),
+        get_max_frequencies_(std::move(get_max_frequencies)) {}
+
+  ~NetworkServiceBigCoreAffinityController() override = default;
+
+  void Initialize() {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    if (initialized_) {
+      return;
+    }
+    initialized_ = true;
+
+    // Gate topology, observer availability, and conflicting affinity features
+    // before querying `kNetworkServiceExcludeBigCoreAffinity` so ineligible
+    // clients do not enroll in the experiment.
+    if (!base::IsEligibleForBigCoreAffinityChange() ||
+        !HasSingleBigCore(get_max_frequencies_.Run())) {
+      return;
+    }
+    scoped_refptr<performance_scenarios::PerformanceScenarioObserverList>
+        observer_list =
+            performance_scenarios::PerformanceScenarioObserverList::GetForScope(
+                performance_scenarios::ScenarioScope::kGlobal);
+    if (!observer_list) {
+      return;
+    }
+    if (base::FeatureList::IsEnabled(base::kRestrictBigCoreThreadAffinity)) {
+      return;
+    }
+    if (!base::FeatureList::IsEnabled(kNetworkServiceExcludeBigCoreAffinity)) {
+      return;
+    }
+
+    observer_list_ = std::move(observer_list);
+    observation_.Observe(observer_list_.get());
+
+    if (performance_scenarios::CurrentScenariosMatch(
+            performance_scenarios::ScenarioScope::kGlobal,
+            scenario_pattern())) {
+      ApplyCanRunOnBigCore(/*can_run=*/false);
+    }
+  }
+
+  void Shutdown() {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    initialized_ = false;
+    if (big_core_excluded_) {
+      ApplyCanRunOnBigCore(/*can_run=*/true);
+    }
+    observation_.Reset();
+    observer_list_.reset();
+  }
+
+  // performance_scenarios::MatchingScenarioObserver:
+  void OnScenarioMatchChanged(performance_scenarios::ScenarioScope scope,
+                              bool matches_pattern) override {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    if (matches_pattern == big_core_excluded_) {
+      return;
+    }
+    ApplyCanRunOnBigCore(/*can_run=*/!matches_pattern);
+  }
+
+ private:
+  // Include both kVisiblePageLoading and kFocusedPageLoading (they are mutually
+  // exclusive) across all input states so foreground loads match even during
+  // scrolling or taps.
+  static constexpr performance_scenarios::ScenarioPattern
+      kVisibleOrFocusedPageLoadingPattern = {
+          .loading =
+              {
+                  performance_scenarios::LoadingScenario::kVisiblePageLoading,
+                  performance_scenarios::LoadingScenario::kFocusedPageLoading,
+              },
+      };
+
+  void ApplyCanRunOnBigCore(bool can_run) {
+    big_core_excluded_ = !can_run;
+    TRACE_EVENT_INSTANT("loading", "NetworkServiceBigCoreAffinity",
+                        "can_run_on_big_core", can_run);
+    set_can_run_on_big_core_.Run(can_run);
+  }
+
+  THREAD_CHECKER(thread_checker_);
+  const SetCanRunOnBigCoreCallback set_can_run_on_big_core_;
+  const GetMaxFrequenciesCallback get_max_frequencies_;
+  scoped_refptr<performance_scenarios::PerformanceScenarioObserverList>
+      observer_list_;
+  base::ScopedObservation<
+      performance_scenarios::PerformanceScenarioObserverList,
+      performance_scenarios::MatchingScenarioObserver>
+      observation_{this};
+  bool initialized_ = false;
+  bool big_core_excluded_ = false;
+};
+#endif  // BUILDFLAG(IS_ANDROID)
+
 std::unique_ptr<network::NetworkService>& GetLocalNetworkService() {
   static base::SequenceLocalStorageSlot<
       std::unique_ptr<network::NetworkService>>
@@ -306,6 +456,11 @@ void CreateInProcessNetworkServiceOnThread(
 
 void DestroyInProcessNetworkServiceOnThread() {
   BoostNetworkThreadPriority::GetInstance().Shutdown();
+#if BUILDFLAG(IS_ANDROID)
+  if (base::FeatureList::IsEnabled(kNetworkServiceDedicatedThread)) {
+    NetworkServiceBigCoreAffinityController::GetInstance().Shutdown();
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
   delete g_in_process_instance;
   g_in_process_instance = nullptr;
 }
@@ -395,6 +550,12 @@ void CreateInProcessNetworkService(
           }));
     }
     task_runner = dedicated_thread->task_runner();
+#if BUILDFLAG(IS_ANDROID)
+    task_runner->PostTask(
+        FROM_HERE, base::BindOnce([]() {
+          NetworkServiceBigCoreAffinityController::GetInstance().Initialize();
+        }));
+#endif  // BUILDFLAG(IS_ANDROID)
   } else {
     task_runner = GetIOThreadTaskRunner({});
   }
@@ -506,8 +667,9 @@ void CreateNetworkServiceOnIOForTesting(
   GetLocalNetworkService()->Initialize(
       network::mojom::NetworkServiceParams::New(),
       true /* mock_network_change_notifier */);
-  if (completion_event)
+  if (completion_event) {
     completion_event->Signal();
+  }
 }
 
 void BindNetworkChangeManagerReceiver(
@@ -1173,5 +1335,22 @@ void CreateNetworkContextInNetworkService(
       base::BindOnce(&CreateNetworkContextInternal, std::move(context)));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
+
+#if BUILDFLAG(IS_ANDROID)
+base::ScopedClosureRunner
+CreateNetworkServiceBigCoreAffinityControllerForTesting(
+    base::RepeatingCallback<void(bool can_run)> set_can_run_on_big_core,
+    std::vector<uint64_t> max_frequencies) {
+  auto controller = std::make_unique<NetworkServiceBigCoreAffinityController>(
+      std::move(set_can_run_on_big_core),
+      base::BindRepeating(
+          [](const std::vector<uint64_t>& freqs) { return freqs; },
+          std::move(max_frequencies)));
+  controller->Initialize();
+  return base::ScopedClosureRunner(
+      base::BindOnce(&NetworkServiceBigCoreAffinityController::Shutdown,
+                     std::move(controller)));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace content
