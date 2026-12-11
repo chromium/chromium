@@ -3422,12 +3422,6 @@ ci.thin_tester(
             "win10_intel_uhd_630_stable",
         ],
         per_test_modifications = {
-            "webgpu_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
@@ -3478,12 +3472,6 @@ ci.thin_tester(
             "win10_nvidia_gtx_1660_stable",
         ],
         per_test_modifications = {
-            "webgpu_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
@@ -3532,14 +3520,6 @@ ci.thin_tester(
         mixins = [
             "gpu_win_gce_stable",
         ],
-        per_test_modifications = {
-            "webgpu_swiftshader_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_swiftshader_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-        },
     ),
     targets_settings = targets.settings(
         browser_config = targets.browser_config.RELEASE,
@@ -3716,12 +3696,6 @@ ci.thin_tester(
             "win10_intel_uhd_630_stable",
         ],
         per_test_modifications = {
-            "webgpu_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
@@ -3770,12 +3744,6 @@ ci.thin_tester(
             "win10_nvidia_gtx_1660_stable",
         ],
         per_test_modifications = {
-            "webgpu_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
             "webgpu_cts_fxc_with_validation_tests": targets.remove(
                 reason = [
                     "Disable testing with validation on x86 where they frequently OOM.",
@@ -3822,14 +3790,6 @@ ci.thin_tester(
         mixins = [
             "gpu_win_gce_stable",
         ],
-        per_test_modifications = {
-            "webgpu_swiftshader_blink_web_tests": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-            "webgpu_swiftshader_blink_web_tests_with_backend_validation": targets.remove(
-                reason = "crbug.com/570690123",
-            ),
-        },
     ),
     targets_settings = targets.settings(
         browser_config = targets.browser_config.RELEASE,
