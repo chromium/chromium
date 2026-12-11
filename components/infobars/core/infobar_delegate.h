@@ -220,6 +220,7 @@ class InfoBarDelegate {
     CONTEXTUAL_CUE_INFOBAR_DELEGATE_IOS = 140,
     NON_MODAL_SIGNIN_PROMO_INFOBAR_DELEGATE_IOS = 141,
     DEFAULT_BROWSER_NON_MODAL_PROMO_INFOBAR_DELEGATE_IOS = 142,
+    VERTICAL_TABS_UNDO_INFOBAR_DELEGATE = 143,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/browser/enums.xml:InfoBarIdentifier)
 

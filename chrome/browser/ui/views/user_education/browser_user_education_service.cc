@@ -54,6 +54,7 @@
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toasts/toast_view.h"
@@ -2312,13 +2313,10 @@ void MaybeRegisterChromeFeaturePromos(
                   if (!browser) {
                     return;
                   }
-                  auto* const controller =
-                      tabs::VerticalTabStripStateController::From(browser);
-                  if (controller && !controller->ShouldDisplayVerticalTabs()) {
-                    controller->SetVerticalTabsEnabled(true);
-                    tabs::RecordVerticalTabStripModeChanged(
-                        true, tabs::VerticalTabStripEntryPoint::kIph);
-                  }
+                  tabs::EnableVerticalTabsFromAsymmetricalEntryPoint(
+                      browser->GetProfile(),
+                      tabs::VerticalTabStripStateController::From(browser),
+                      tabs::VerticalTabStripEntryPoint::kIph);
                 }))
             .SetBubbleArrow(HelpBubbleArrow::kNone)
             .SetBubbleIcon(kLightbulbOutlineIcon)

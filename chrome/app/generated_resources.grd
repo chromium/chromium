@@ -10064,6 +10064,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_VERTICAL_TABS_VIEW_MENU_TOGGLE_COLLAPSE" desc="In Title Case: The mac view menu item that toggles the collapse state.">
             Collapse Vertical Tabs
       </message>
+      <message name="IDS_VERTICAL_TABS_UNDO_INFOBAR_MESSAGE" desc="Message shown in the infobar when vertical tabs are enabled for the first time.">
+        Switched to vertical tabs
+      </message>
+      <message name="IDS_VERTICAL_TABS_UNDO_INFOBAR_GOT_IT_BUTTON" desc="In Sentence Case: Primary button label in the infobar acknowledging the switch to vertical tabs.">
+        Got it
+      </message>
+      <message name="IDS_VERTICAL_TABS_UNDO_INFOBAR_UNDO_BUTTON" desc="Secondary button label in the infobar to revert back to horizontal tabs.">
+        Undo
+      </message>
       <!-- /Vertical Tab Strings -->
 
       <!-- Tab Scroll Strings -->

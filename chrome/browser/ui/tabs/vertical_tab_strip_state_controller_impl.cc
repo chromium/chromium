@@ -13,6 +13,8 @@
 #include "base/strings/to_string.h"
 #include "base/timer/timer.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_factory.h"
@@ -22,6 +24,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
@@ -30,6 +33,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/infobars/core/infobar_delegate.h"
 #include "components/prefs/pref_notifier_impl.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_id.h"
@@ -265,6 +269,15 @@ void VerticalTabStripStateControllerImpl::OnModeChanged() {
     base::RecordAction(
         base::UserMetricsAction("VerticalTabs_EnabledFirstTime"));
     pref_service_->SetBoolean(prefs::kVerticalTabsEnabledFirstTime, true);
+  }
+  if (!new_enabled) {
+    if (auto* manager =
+            infobars::BrowserInfoBarManager::From(g_browser_process)) {
+      if (ShouldShowVerticalTabsUndoInfoBar(&browser_window_.get())) {
+        manager->Hide(
+            infobars::InfoBarDelegate::VERTICAL_TABS_UNDO_INFOBAR_DELEGATE);
+      }
+    }
   }
   if (enable_state_lock_count_ > 0) {
     if (new_enabled != is_vertical_tabs_enabled_) {

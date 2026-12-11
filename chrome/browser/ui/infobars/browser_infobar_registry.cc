@@ -8,6 +8,8 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/i18n/rtl.h"
 #include "base/location.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -27,11 +29,15 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_delegate.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/infobars/core/infobar_delegate.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/navigation_controller.h"
@@ -595,6 +601,40 @@ void RegisterInfoBars() {
             .SetExpireOnNavigation(false)
             .AddOkButton(l10n_util::GetStringUTF16(IDS_APP_OK),
                          base::DoNothing())
+            .Build();
+    browser_infobar_manager->Register(std::move(spec));
+  }
+
+  {
+    auto spec =
+        InfoBarSpec::Builder(
+            InfoBarDelegate::VERTICAL_TABS_UNDO_INFOBAR_DELEGATE)
+            .SetMessageText(l10n_util::GetStringUTF16(
+                IDS_VERTICAL_TABS_UNDO_INFOBAR_MESSAGE))
+            .SetIcon(base::i18n::IsRTL() ? kDockToLeftIcon : kDockToRightIcon)
+            .SetScope(InfoBarScope::kGlobal)
+            .SetExpireOnNavigation(false)
+            .SetBrowserFilter(
+                base::BindRepeating(&tabs::ShouldShowVerticalTabsUndoInfoBar))
+            .AddOkButton(l10n_util::GetStringUTF16(
+                             IDS_VERTICAL_TABS_UNDO_INFOBAR_GOT_IT_BUTTON),
+                         base::DoNothing())
+            .AddCancelButton(
+                l10n_util::GetStringUTF16(
+                    IDS_VERTICAL_TABS_UNDO_INFOBAR_UNDO_BUTTON),
+                base::BindRepeating([](content::WebContents* web_contents) {
+                  auto* const tab =
+                      tabs::TabInterface::MaybeGetFromContents(web_contents);
+                  CHECK(tab);
+                  auto* const controller =
+                      tabs::VerticalTabStripStateController::From(
+                          tab->GetBrowserWindowInterface());
+                  CHECK(controller);
+                  controller->SetVerticalTabsEnabled(false);
+                  tabs::RecordVerticalTabStripModeChanged(
+                      /*is_vertical=*/false,
+                      tabs::VerticalTabStripEntryPoint::kUndoInfoBar);
+                }))
             .Build();
     browser_infobar_manager->Register(std::move(spec));
   }

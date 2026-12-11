@@ -32,7 +32,9 @@
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_enablement_utils.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/browser/user_education/tutorial_identifiers.h"
@@ -432,10 +434,12 @@ void BrowserCommandHandler::OpenSplitView() {
 }
 
 void BrowserCommandHandler::EnableVerticalTabs() {
-  profile_->GetPrefs()->SetBoolean(prefs::kVerticalTabsEnabled, true);
-
-  tabs::RecordVerticalTabStripModeChanged(
-      true, tabs::VerticalTabStripEntryPoint::kWhatsNew);
+  BrowserWindowInterface* const browser =
+      web_contents_ ? webui::GetBrowserWindowInterface(web_contents_) : nullptr;
+  auto* const controller =
+      browser ? tabs::VerticalTabStripStateController::From(browser) : nullptr;
+  tabs::EnableVerticalTabsFromAsymmetricalEntryPoint(
+      profile_, controller, tabs::VerticalTabStripEntryPoint::kWhatsNew);
 }
 
 void BrowserCommandHandler::OpenFeedbackForm() {

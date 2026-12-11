@@ -353,6 +353,7 @@ chromium-metrics-reviews@google.com.
   <int value="141" label="NON_MODAL_SIGNIN_PROMO_INFOBAR_DELEGATE_IOS"/>
   <int value="142"
       label="DEFAULT_BROWSER_NON_MODAL_PROMO_INFOBAR_DELEGATE_IOS"/>
+  <int value="143" label="VERTICAL_TABS_UNDO_INFOBAR_DELEGATE"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/infobars/core/infobar_delegate.h:InfoBarIdentifier) -->
