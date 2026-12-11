@@ -4837,6 +4837,7 @@ test("ash_pixeltests") {
     "shelf/login_shelf_view_pixeltest.cc",
     "shelf/scrollable_shelf_view_pixeltest.cc",
     "shelf/shelf_layout_manager_pixeltest.cc",
+    "style/combobox_pixeltest.cc",
     "system/accessibility/accessibility_detailed_view_pixeltest.cc",
     "system/audio/audio_detailed_view_pixeltest.cc",
     "system/bluetooth/bluetooth_detailed_view_impl_pixeltest.cc",
