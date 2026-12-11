@@ -26,7 +26,7 @@ import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_laz
 import type {CrToolbarElement} from 'chrome://resources/cr_elements/cr_toolbar/cr_toolbar.js';
 import {FindShortcutMixinLit} from 'chrome://resources/cr_elements/find_shortcut_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
-import {listenOnce} from 'chrome://resources/js/util.js';
+import {hasKeyModifiers, listenOnce} from 'chrome://resources/js/util.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -36,6 +36,7 @@ import {loadTimeData} from '../i18n_setup.js';
 import {routes} from '../route.js';
 import type {Route} from '../router.js';
 import {RouteObserverMixinLit, Router} from '../router.js';
+import type {SettingsSearchDropdownElement} from '../search/settings_search_dropdown.js';
 import {SearchMetricsRecorder} from '../search_metrics_recorder.js';
 import type {SearchFinishedDetail, SettingsMainElement} from '../settings_main/settings_main.js';
 import type {SettingsMenuElement} from '../settings_menu/settings_menu.js';
@@ -268,6 +269,47 @@ export class SettingsUiElement extends SettingsUiElementBase {
             new URLSearchParams('search=' + encodeURIComponent(query)) :
             undefined,
         /* removeSearch */ true);
+  }
+
+  private getSearchDropdown_(): SettingsSearchDropdownElement {
+    const dropdown = this.shadowRoot.querySelector('settings-search-dropdown');
+    assert(dropdown);
+    return dropdown;
+  }
+
+  /**
+   * Lets the arrow keys and Enter act on the search dropdown's results while
+   * focus stays in the search input. The input is in the toolbar, outside the
+   * dropdown, so the keys are forwarded from here, and the dropdown keeps
+   * owning the selection. <cr-toolbar> has no key event for its search input,
+   * so this listens on the toolbar and checks that the input has focus.
+   */
+  protected onToolbarKeydown_(e: KeyboardEvent) {
+    if (!this.isSettingsSearch2026Enabled_ || e.isComposing ||
+        hasKeyModifiers(e) ||
+        !this.$.toolbar.getSearchField().isSearchFocused()) {
+      return;
+    }
+
+    let handled = false;
+    switch (e.key) {
+      case 'ArrowDown':
+        handled = this.getSearchDropdown_().selectNext();
+        break;
+      case 'ArrowUp':
+        handled = this.getSearchDropdown_().selectPrevious();
+        break;
+      case 'Enter':
+        handled = this.getSearchDropdown_().navigateToSelected();
+        break;
+      default:
+        return;
+    }
+    if (handled) {
+      // Keep the key from also acting on the search input, e.g. moving the
+      // caret.
+      e.preventDefault();
+    }
   }
 
   /**

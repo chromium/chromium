@@ -8,10 +8,18 @@ import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {Route, SearchResult, SettingsSearchDropdownElement} from 'chrome://settings/settings.js';
 import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SettingId, settingsSearchBrowserProxyFactory, SettingsSearchManagerImpl} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createSearchResult, TestSettingsSearchHandler} from './test_settings_search_handler.js';
 // clang-format on
+
+function resetSettingsState() {
+  // The dropdown is only shown with SettingsRefresh2026 enabled, see
+  // IsSettingsSearch2026Enabled() in chrome/browser/ui/ui_features.cc.
+  loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
+  resetPageVisibilityForTesting();
+  resetRouterForTesting();
+}
 
 suite('SettingsSearchDropdown', () => {
   let dropdown: SettingsSearchDropdownElement;
@@ -49,11 +57,7 @@ suite('SettingsSearchDropdown', () => {
   }
 
   setup(() => {
-    // The dropdown is only shown with SettingsRefresh2026 enabled, see
-    // IsSettingsSearch2026Enabled() in chrome/browser/ui/ui_features.cc.
-    loadTimeData.overrideValues({settingsRefresh2026: 'settings-refresh-2026'});
-    resetPageVisibilityForTesting();
-    resetRouterForTesting();
+    resetSettingsState();
 
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     handler = new TestSettingsSearchHandler();
@@ -287,5 +291,202 @@ suite('SettingsSearchDropdown', () => {
         Router.getInstance().getQueryParameters().toString());
     assertEquals(historyLength, window.history.length);
     assertFalse(isVisible(dropdown.$.dropdown));
+  });
+});
+
+suite('SettingsSearchDropdownKeyboard', () => {
+  let dropdown: SettingsSearchDropdownElement;
+  let handler: TestSettingsSearchHandler;
+
+  const appearance = createSearchResult({
+    id: SettingId.kAppearance,
+    title: 'Appearance',
+    breadcrumbs: [],
+  });
+  const theme =
+      createSearchResult({title: 'Theme', breadcrumbs: ['Appearance']});
+  const fontSize = createSearchResult({
+    id: SettingId.kFontSize,
+    title: 'Font size',
+    breadcrumbs: ['Appearance', 'Customize fonts'],
+  });
+
+  function getSelectedTitles(): string[] {
+    return Array.from(
+        dropdown.$.dropdown.querySelectorAll<HTMLElement>(
+            '.result[aria-selected="true"] .result-title'),
+        el => el.textContent.trim());
+  }
+
+  async function simulateSearchQuery(query: string) {
+    dropdown.query = query;
+    await microtasksFinished();
+  }
+
+  setup(async () => {
+    resetSettingsState();
+
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = new TestSettingsSearchHandler();
+    handler.setSearchResults([appearance, theme, fontSize]);
+    settingsSearchBrowserProxyFactory.setInstance({handler});
+    SettingsSearchManagerImpl.resetInstanceForTesting();
+
+    dropdown = document.createElement('settings-search-dropdown');
+    document.body.appendChild(dropdown);
+    await microtasksFinished();
+    await simulateSearchQuery('appearance');
+  });
+
+  test('SelectNextAndSelectPreviousSelectResults', async () => {
+    assertDeepEquals([], getSelectedTitles());
+
+    assertTrue(dropdown.selectNext());
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+
+    assertTrue(dropdown.selectNext());
+    await microtasksFinished();
+    assertDeepEquals(['Theme'], getSelectedTitles());
+
+    assertTrue(dropdown.selectPrevious());
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+  });
+
+  test('SelectNextWrapsToFirstResult', async () => {
+    dropdown.selectNext();
+    dropdown.selectNext();
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Font size'], getSelectedTitles());
+
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+  });
+
+  test('SelectPreviousWrapsToLastResult', async () => {
+    dropdown.selectPrevious();
+    await microtasksFinished();
+    assertDeepEquals(['Font size'], getSelectedTitles());
+  });
+
+  test('NewResultsClearSelection', async () => {
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+
+    handler.setSearchResults([theme]);
+    await simulateSearchQuery('theme');
+    assertDeepEquals([], getSelectedTitles());
+  });
+
+  test('NavigateToSelectedNavigatesToSelectedResult', async () => {
+    dropdown.selectNext();
+    dropdown.selectNext();
+
+    // Fired so that <settings-ui> keeps the query, as when clicking a result.
+    const whenSelected = eventToPromise('search-result-selected', dropdown);
+    assertTrue(dropdown.navigateToSelected());
+    await whenSelected;
+    await microtasksFinished();
+    const router = Router.getInstance();
+    assertEquals(theme.route, router.getCurrentRoute().path);
+    assertEquals(
+        `settingId=${theme.id}`, router.getQueryParameters().toString());
+    assertFalse(isVisible(dropdown.$.dropdown));
+  });
+
+  test('NavigateToSelectedNavigatesToFirstResultWithoutSelection', () => {
+    assertTrue(dropdown.navigateToSelected());
+    const router = Router.getInstance();
+    assertEquals(appearance.route, router.getCurrentRoute().path);
+    assertEquals(
+        `settingId=${appearance.id}`, router.getQueryParameters().toString());
+  });
+
+  test('DoesNothingWhenClosed', async () => {
+    // Navigating closes the dropdown.
+    Router.getInstance().navigateTo(routes.ABOUT);
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    assertFalse(dropdown.selectNext());
+    assertFalse(dropdown.selectPrevious());
+    assertFalse(dropdown.navigateToSelected());
+    await microtasksFinished();
+    assertDeepEquals([], getSelectedTitles());
+    assertEquals(routes.ABOUT, Router.getInstance().getCurrentRoute());
+  });
+
+  test('DoesNothingWithoutResults', async () => {
+    handler.setSearchResults([]);
+    await simulateSearchQuery('xyz');
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    assertFalse(dropdown.selectNext());
+    assertFalse(dropdown.selectPrevious());
+    assertFalse(dropdown.navigateToSelected());
+    assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
+  });
+
+  test('ReopeningClearsSelection', async () => {
+    dropdown.selectNext();
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Theme'], getSelectedTitles());
+
+    // Navigating closes the dropdown.
+    Router.getInstance().navigateTo(routes.ABOUT);
+    await microtasksFinished();
+    assertFalse(isVisible(dropdown.$.dropdown));
+
+    // Changing the query reopens the dropdown.
+    await simulateSearchQuery('appearances');
+    assertTrue(isVisible(dropdown.$.dropdown));
+    assertDeepEquals([], getSelectedTitles());
+
+    // Selection starts from the top after reopening.
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+  });
+
+  test('PointerEnterSelectsResult', async () => {
+    dropdown.selectNext();
+    await microtasksFinished();
+    assertDeepEquals(['Appearance'], getSelectedTitles());
+
+    const rows = dropdown.$.dropdown.querySelectorAll<HTMLElement>('.result');
+    const fontSizeRow = rows[2];
+    assertTrue(!!fontSizeRow);
+    fontSizeRow.dispatchEvent(new PointerEvent('pointerenter'));
+    await microtasksFinished();
+    assertDeepEquals(['Font size'], getSelectedTitles());
+
+    assertTrue(dropdown.navigateToSelected());
+    assertEquals(
+        `settingId=${fontSize.id}`,
+        Router.getInstance().getQueryParameters().toString());
+  });
+
+  test('PointerLeaveClearsSelection', async () => {
+    const rows = dropdown.$.dropdown.querySelectorAll<HTMLElement>('.result');
+    const fontSizeRow = rows[2];
+    assertTrue(!!fontSizeRow);
+    fontSizeRow.dispatchEvent(new PointerEvent('pointerenter'));
+    await microtasksFinished();
+    assertDeepEquals(['Font size'], getSelectedTitles());
+
+    dropdown.$.dropdown.dispatchEvent(new PointerEvent('pointerleave'));
+    await microtasksFinished();
+    assertDeepEquals([], getSelectedTitles());
+
+    // Without a selection, navigating opens the first result.
+    assertTrue(dropdown.navigateToSelected());
+    assertEquals(
+        `settingId=${appearance.id}`,
+        Router.getInstance().getQueryParameters().toString());
   });
 });

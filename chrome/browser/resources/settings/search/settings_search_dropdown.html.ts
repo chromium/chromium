@@ -8,10 +8,14 @@ import type {SettingsSearchDropdownElement} from './settings_search_dropdown.js'
 
 export function getHtml(this: SettingsSearchDropdownElement) {
   return html`<!--_html_template_start_-->
-<!-- TODO(b:578148914): Add keyboard navigation and listbox/option roles. -->
-<div id="dropdown" ?hidden="${this.shouldHideDropdown_()}">
+<div id="dropdown" role="listbox" aria-label="${this.getListboxAriaLabel_()}"
+    ?hidden="${this.shouldHideDropdown_()}"
+    @pointerleave="${this.onDropdownPointerleave_}">
   ${this.results_.map((item, index) => html`
-    <div class="result" data-index="${index}" @click="${this.onResultClick_}">
+    <div class="result" role="option"
+        aria-selected="${index === this.selectedIndex_}" data-index="${index}"
+        @click="${this.onResultClick_}"
+        @pointerenter="${this.onResultPointerenter_}">
       <cr-icon class="result-icon" icon="${this.getResultIcon_(item)}"
           aria-hidden="true">
       </cr-icon>

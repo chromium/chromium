@@ -20,12 +20,18 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {loadTimeData} from '../i18n_setup.js';
 import {RouteObserverMixinLit, Router} from '../router.js';
 import type {SearchResult} from '../settings_search.mojom-webui.js';
 
 import {getCss} from './settings_search_dropdown.css.js';
 import {getHtml} from './settings_search_dropdown.html.js';
 import {SettingsSearchManagerImpl} from './settings_search_manager.js';
+
+/** Returns the index of the result whose row `e` was fired on. */
+function getResultIndex(e: Event): number {
+  return Number((e.currentTarget as HTMLElement).dataset['index']);
+}
 
 export interface SettingsSearchDropdownElement {
   $: {
@@ -52,22 +58,31 @@ export class SettingsSearchDropdownElement extends
   static override get properties() {
     return {
       query: {type: String},
-      open_: {type: Boolean},
+      dismissed_: {type: Boolean},
       results_: {type: Array},
+      selectedIndex_: {type: Number},
     };
   }
 
   accessor query: string = '';
-  private accessor open_: boolean = false;
+  private accessor dismissed_: boolean = false;
   protected accessor results_: SearchResult[] = [];
+  protected accessor selectedIndex_: number = -1;
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
-    // Reopen whenever the query changes. Empty and short queries have no
-    // results, so the dropdown stays hidden for them.
+    // Clear any prior dismissal whenever the query changes. Empty and short
+    // queries have no results, so the dropdown stays hidden for them.
     if (changedProperties.has('query')) {
-      this.open_ = true;
+      this.dismissed_ = false;
+    }
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('dismissed_') ||
+        changedPrivateProperties.has('results_')) {
+      this.selectedIndex_ = -1;
     }
   }
 
@@ -83,9 +98,70 @@ export class SettingsSearchDropdownElement extends
   }
 
   override currentRouteChanged() {
-    // Close on every navigation, including Back/Forward and navigating to a
+    // Dismiss on every navigation, including Back/Forward and navigating to a
     // result, so that results aren't shown over the new page.
-    this.open_ = false;
+    this.dismissed_ = true;
+  }
+
+  /**
+   * Selects the result after the selected one, or the first result if the
+   * last or no result is selected.
+   * @return Whether a result was selected, i.e. whether results are shown.
+   */
+  selectNext(): boolean {
+    if (this.shouldHideDropdown_()) {
+      return false;
+    }
+    this.selectedIndex_ = (this.selectedIndex_ + 1) % this.results_.length;
+    return true;
+  }
+
+  /**
+   * Selects the result before the selected one, or the last result if the
+   * first or no result is selected.
+   * @return Whether a result was selected, i.e. whether results are shown.
+   */
+  selectPrevious(): boolean {
+    if (this.shouldHideDropdown_()) {
+      return false;
+    }
+    this.selectedIndex_ = this.selectedIndex_ <= 0 ? this.results_.length - 1 :
+                                                     this.selectedIndex_ - 1;
+    return true;
+  }
+
+  /**
+   * Navigates to the selected result, or to the first (most relevant) result
+   * if none is selected.
+   * @return Whether it navigated, i.e. whether results are shown.
+   */
+  navigateToSelected(): boolean {
+    if (this.shouldHideDropdown_()) {
+      return false;
+    }
+    const result = this.results_[Math.max(this.selectedIndex_, 0)];
+    assert(result);
+    this.navigateToResult_(result);
+    return true;
+  }
+
+  protected getListboxAriaLabel_(): string {
+    return loadTimeData.getStringF('searchResults', this.query.trim());
+  }
+
+  /**
+   * Selects the row under the pointer, so that Enter opens what's highlighted.
+   */
+  protected onResultPointerenter_(e: Event) {
+    this.selectedIndex_ = getResultIndex(e);
+  }
+
+  /**
+   * Clears the selection when the pointer leaves the dropdown, so that a
+   * hovered row doesn't stay highlighted.
+   */
+  protected onDropdownPointerleave_() {
+    this.selectedIndex_ = -1;
   }
 
   /** Requests results for `query` and shows them. */
@@ -113,14 +189,17 @@ export class SettingsSearchDropdownElement extends
   }
 
   protected shouldHideDropdown_(): boolean {
-    return !this.open_ || !this.results_.length;
+    return this.dismissed_ || !this.results_.length;
   }
 
-  /** Navigates to the clicked result's setting. */
   protected onResultClick_(e: Event) {
-    const index = Number((e.currentTarget as HTMLElement).dataset['index']);
-    const result = this.results_[index];
+    const result = this.results_[getResultIndex(e)];
     assert(result);
+    this.navigateToResult_(result);
+  }
+
+  /** Navigates to `result`'s setting. */
+  private navigateToResult_(result: SearchResult) {
     const router = Router.getInstance();
     const route = router.getRouteForPath(result.route);
     assert(route);
