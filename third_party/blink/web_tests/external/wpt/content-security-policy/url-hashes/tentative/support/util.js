@@ -8,9 +8,9 @@ const test_type = location.search.substring(1);
 
 // Returns the hash of the UTF-8 encoding of |value|, e.g. a URL string or the
 // content of an inline script, with |algorithm| "sha256", "sha384" or "sha512".
-async function hash_of(value, algorithm = 'sha256') {
+async function hash_of(value, algorithm = "sha256") {
   const data = new TextEncoder().encode(value);
-  const name = {sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512'};
+  const name = {sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512"};
   return new Uint8Array(await crypto.subtle.digest(name[algorithm], data));
 }
 
@@ -18,9 +18,9 @@ async function hash_of(value, algorithm = 'sha256') {
 // 'url-sha256-' followed by the hash in base64url. |algorithm| can be
 // "sha384" or "sha512", |alphabet| "base64", and with |uppercase|, the source
 // is in uppercase except for the hash.
-async function url_hash(
-    url_string,
-    {algorithm = 'sha256', alphabet = 'base64url', uppercase = false} = {}) {
+async function url_hash(url_string, {algorithm = "sha256",
+                                     alphabet = "base64url",
+                                     uppercase = false} = {}) {
   const hash = (await hash_of(url_string, algorithm)).toBase64({alphabet});
   const prefix = `url-${algorithm}-`;
   return `'${uppercase ? prefix.toUpperCase() : prefix}${hash}'`;
@@ -160,10 +160,8 @@ function url_string_test({name, csp, script_url, expected, frame = "iframe",
       params.push(["link_url", link_url]);
     }
 
-    const result = await load_frame(
-        t,
-        get_support_url(test_type, frame, full_policy,
-                        params.filter(([, value]) => value !== undefined)),
+    const result = await load_frame(t, get_support_url(test_type, frame,
+        full_policy, params.filter(([, value]) => value !== undefined)),
         {expected});
     assert_result(result, expected, {blocked_url});
   }, name);
