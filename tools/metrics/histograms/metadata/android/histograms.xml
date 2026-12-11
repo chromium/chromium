@@ -1738,7 +1738,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.ChildProcessBinding.BatchScopeDurationOnMainThread"
-    units="ms" expires_after="2027-01-10">
+    units="ms" expires_after="2027-12-09">
   <owner>kawasin@google.com</owner>
   <owner>yfriedman@chromium.org</owner>
   <summary>
@@ -1747,16 +1747,6 @@ chromium-metrics-reviews@google.com.
     is recorded regardless of whether the service binding batching feature is
     enabled. ScopedServiceBindingBatch can be nested. This metrics measures the
     duration of the outermost batching scope.
-  </summary>
-</histogram>
-
-<histogram name="Android.ChildProcessBinding.BinderIPC.Count" units="calls"
-    expires_after="2026-09-27">
-  <owner>kawasin@google.com</owner>
-  <owner>yfriedman@chromium.org</owner>
-  <summary>
-    Records the number of BindService.doBindService() calls. This is emitted
-    every 5 minutes on Chrome on Android while in the foreground.
   </summary>
 </histogram>
 
@@ -1894,7 +1884,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.ChildProcessRanking.{RankType}.Count" units="count"
-    expires_after="2026-12-06">
+    expires_after="2027-12-09">
   <owner>kawasin@google.com</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
