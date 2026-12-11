@@ -202,7 +202,6 @@ void ChromeUnitTestSuite::Shutdown() {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   extensions_client_.reset();
 #endif
-  ui::ResourceBundle::CleanupSharedInstance();
   ChromeTestSuite::Shutdown();
 }
 
