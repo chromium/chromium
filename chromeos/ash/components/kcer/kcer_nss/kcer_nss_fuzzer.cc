@@ -1547,8 +1547,10 @@ void KcerFuzzer::RunSetCertProvisioningProfileId() {
   expected_key->cert_provisioning_profile_id = cert_prov_id;
   // Tests share the attribute id for `cert_provisioning_profile_id` and
   // `browser_enterprise_client_cert_tag` custom attributes, so their values are
-  // unfortunately populated together.
-  expected_key->browser_enterprise_client_cert_tag = true;
+  // unfortunately populated together. Match the decoding logic in
+  // GetBrowserEnterpriseClientCertTagOnWorkerThread().
+  expected_key->browser_enterprise_client_cert_tag =
+      !cert_prov_id.empty() && cert_prov_id[0] != '\0';
 }
 
 void KcerFuzzer::RunSetBrowserEnterpriseClientCertTag() {
