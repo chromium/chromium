@@ -6,7 +6,6 @@ import("//build/config/rust.gni")
 import("//build/rust/gni_impl/crubit_shared_args.gni")
 import("//build/rust/gni_impl/libclang_args.gni")
 import("//build/rust/rust_static_library.gni")
-import("//build/toolchain/kythe.gni")
 import("//build_overrides/crubit.gni")
 
 # Template to generate and build Rust bindings for a set of C++ headers using
@@ -498,18 +497,6 @@ template("rust_api_from_cpp") {
       "--target=${_current_lib_target_full_label}",
       "--crubit_support_path_format=${crubit_support_path_format}",
     ]
-    if (defined(rustfmt_exe_path)) {
-      inputs += [
-        rustfmt_exe_path,
-        rustfmt_config_path,
-      ]
-      args += [
-        "--rustfmt_exe_path=" + rebase_path(rustfmt_exe_path, root_build_dir),
-        "--rustfmt_config_path=" +
-            rebase_path(rustfmt_config_path, root_build_dir),
-      ]
-    }
-
     if (defined(invoker.root_namespaces)) {
       args += [ "--reexported_namespaces=" +
                 string_join(",", invoker.root_namespaces) ]
@@ -526,22 +513,8 @@ template("rust_api_from_cpp") {
                 string_join(",", invoker.unstable_rust_features) ]
     }
 
-    # TODO(https://crbug.com/40226863): Use
-    # `rust_enable_generated_code_formatting` (see https://crrev.com/c/8494684)
-    # to decide whether to format the impl/thunks-containing C++ files (i.e.
-    # whether to pass `clang_format_exe_path` below).
-    if (defined(clang_format_exe_path)) {
-      inputs += [ clang_format_exe_path ]
-      args += [ "--clang_format_exe_path=" +
-                rebase_path(clang_format_exe_path, root_build_dir) ]
-    }
-
-    if (enable_kythe_annotations) {
-      args += [
-        "--kythe_annotations",
-        "--kythe_default_corpus=${kythe_corpus}",
-      ]
-    }
+    inputs += crubit_formatting_inputs
+    args += rust_api_from_cpp_formatting_and_kythe_args
 
     # Several important compiler flags come from default_compiler_configs
     # (and those may not be inherited via `public_configs` of `bindings_target`)

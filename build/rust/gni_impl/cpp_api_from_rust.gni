@@ -4,7 +4,6 @@
 
 import("//build/config/rust.gni")
 import("//build/rust/gni_impl/crubit_shared_args.gni")
-import("//build/toolchain/kythe.gni")
 
 # Defines a C++ `source_set` (and supporting targets) that contains C++
 # bindings for using/calling-into a given Rust crate.
@@ -250,21 +249,6 @@ template("cpp_api_from_rust") {
 
       "--crubit-support-path-format",
       crubit_support_path_format,
-    ]
-    if (defined(rustfmt_exe_path)) {
-      inputs += [
-        rustfmt_exe_path,
-        rustfmt_config_path,
-      ]
-      args += [
-        "--rustfmt-exe-path",
-        rebase_path(rustfmt_exe_path, root_build_dir),
-
-        "--rustfmt-config-path",
-        rebase_path(rustfmt_config_path, root_build_dir),
-      ]
-    }
-    args += [
       "--crate-namespace",
       "self=${_cpp_namespace}",
     ]
@@ -274,20 +258,8 @@ template("cpp_api_from_rust") {
         "self=${_feature}",
       ]
     }
-    if (defined(clang_format_exe_path)) {
-      inputs += [ clang_format_exe_path ]
-      args += [
-        "--clang-format-exe-path",
-        rebase_path(clang_format_exe_path, root_build_dir),
-      ]
-    }
-    if (enable_kythe_annotations) {
-      args += [
-        "--kythe-annotations",
-        "--kythe-default-corpus",
-        kythe_corpus,
-      ]
-    }
+    inputs += crubit_formatting_inputs
+    args += cpp_api_from_rust_formatting_and_kythe_args
   }
 
   # Using `rust_library` instead of `rust_static_library` to minimize

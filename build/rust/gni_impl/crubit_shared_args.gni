@@ -7,6 +7,7 @@
 
 import("//build/config/rust.gni")
 import("//build/rust/crubit/features/denylist.gni")
+import("//build/toolchain/kythe.gni")
 
 crubit_support_path_format = "\"third_party/crubit/support/{header}\""
 rustfmt_config_path = "//.rustfmt.toml"
@@ -38,4 +39,54 @@ if (rust_crubit_root == "//third_party/rust-toolchain") {
   } else if (host_os == "win") {
     clang_format_exe_path = "//buildtools/win-format/clang-format.exe"
   }
+}
+
+crubit_formatting_inputs = []
+cpp_api_from_rust_formatting_and_kythe_args = []
+rust_api_from_cpp_formatting_and_kythe_args = []
+
+if (defined(rustfmt_exe_path)) {
+  crubit_formatting_inputs += [
+    rustfmt_exe_path,
+    rustfmt_config_path,
+  ]
+  cpp_api_from_rust_formatting_and_kythe_args += [
+    "--rustfmt-exe-path",
+    rebase_path(rustfmt_exe_path, root_build_dir),
+
+    "--rustfmt-config-path",
+    rebase_path(rustfmt_config_path, root_build_dir),
+  ]
+  rust_api_from_cpp_formatting_and_kythe_args += [
+    "--rustfmt_exe_path=" + rebase_path(rustfmt_exe_path, root_build_dir),
+    "--rustfmt_config_path=" + rebase_path(rustfmt_config_path, root_build_dir),
+  ]
+}
+
+if (defined(clang_format_exe_path)) {
+  crubit_formatting_inputs += [ clang_format_exe_path ]
+  cpp_api_from_rust_formatting_and_kythe_args += [
+    "--clang-format-exe-path",
+    rebase_path(clang_format_exe_path, root_build_dir),
+  ]
+
+  # TODO(https://crbug.com/40226863): Use `rust_enable_generated_code_formatting`
+  # (see https://crrev.com/c/8494684) to decide whether to format the
+  # impl/thunks-containing C++ files (i.e. whether to pass
+  # `clang_format_exe_path` below).
+  rust_api_from_cpp_formatting_and_kythe_args +=
+      [ "--clang_format_exe_path=" +
+        rebase_path(clang_format_exe_path, root_build_dir) ]
+}
+
+if (enable_kythe_annotations) {
+  cpp_api_from_rust_formatting_and_kythe_args += [
+    "--kythe-annotations",
+    "--kythe-default-corpus",
+    kythe_corpus,
+  ]
+  rust_api_from_cpp_formatting_and_kythe_args += [
+    "--kythe_annotations",
+    "--kythe_default_corpus=${kythe_corpus}",
+  ]
 }
