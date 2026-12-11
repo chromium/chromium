@@ -21,8 +21,10 @@
 #include "build/build_config.h"
 #include "chrome/test/base/chrome_render_view_test.h"
 #include "content/public/renderer/render_frame.h"
+#include "media/base/audio_buffer.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_parameters.h"
+#include "media/base/audio_sample_types.h"
 #include "media/mojo/mojom/audio_data.mojom.h"
 #include "media/mojo/mojom/speech_recognition.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -53,6 +55,7 @@ class FakeSpeechRecognitionRecognizer
       media::mojom::AudioDataS16Ptr buffer,
       std::optional<base::TimeDelta> media_start_pts) override {
     received_audio_.push_back(std::move(buffer));
+    received_media_start_pts_.push_back(media_start_pts);
   }
   void MarkDone() override {}
   void OnLanguageChanged(const std::string& language) override {
@@ -66,11 +69,16 @@ class FakeSpeechRecognitionRecognizer
   const std::vector<media::mojom::AudioDataS16Ptr>& received_audio() const {
     return received_audio_;
   }
+  const std::vector<std::optional<base::TimeDelta>>& received_media_start_pts()
+      const {
+    return received_media_start_pts_;
+  }
   const std::string& last_language() const { return last_language_; }
 
  private:
   mojo::Receiver<media::mojom::SpeechRecognitionRecognizer> receiver_{this};
   std::vector<media::mojom::AudioDataS16Ptr> received_audio_;
+  std::vector<std::optional<base::TimeDelta>> received_media_start_pts_;
   std::string last_language_;
 };
 
@@ -167,6 +175,15 @@ std::unique_ptr<media::AudioBus> CreateAudioBusWithValue(
     std::ranges::fill(channel, value);
   }
   return bus;
+}
+
+scoped_refptr<media::AudioBuffer> CreateAudioBufferWithValue(
+    const media::AudioParameters& params,
+    base::TimeDelta timestamp,
+    float value) {
+  auto bus = CreateAudioBusWithValue(params, value);
+  return media::AudioBuffer::CopyFrom(
+      params.channel_layout(), params.sample_rate(), timestamp, bus.get());
 }
 
 }  // namespace
@@ -272,8 +289,10 @@ TEST_F(ChromeSpeechRecognitionClientTest,
   ASSERT_EQ(recognizer_.received_audio().size(), 2u);
   ASSERT_FALSE(recognizer_.received_audio()[0]->data.empty());
   ASSERT_FALSE(recognizer_.received_audio()[1]->data.empty());
-  EXPECT_NEAR(recognizer_.received_audio()[0]->data[0], 3277, 2);
-  EXPECT_NEAR(recognizer_.received_audio()[1]->data[0], 6553, 2);
+  EXPECT_EQ(recognizer_.received_audio()[0]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.1f));
+  EXPECT_EQ(recognizer_.received_audio()[1]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.2f));
 
   // After the main sequence has drained and returned the buses to the pool,
   // subsequent AddAudio calls should succeed again.
@@ -284,5 +303,59 @@ TEST_F(ChromeSpeechRecognitionClientTest,
 
   ASSERT_EQ(recognizer_.received_audio().size(), 3u);
   ASSERT_FALSE(recognizer_.received_audio()[2]->data.empty());
-  EXPECT_NEAR(recognizer_.received_audio()[2]->data[0], 16384, 2);
+  EXPECT_EQ(recognizer_.received_audio()[2]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.5f));
+}
+
+TEST_F(ChromeSpeechRecognitionClientTest,
+       DropsAudioBuffersWhenPendingQueueFullAndResumesAfterDrain) {
+  ASSERT_NO_FATAL_FAILURE(CreateAndInitializeClient());
+
+  // Each buffer holds 2s of audio (16000 frames at 8000Hz). With a 5s pending
+  // cap checked before enqueueing, the first 3 buffers (0s, 2s, 4s queued
+  // beforehand -> 6s total) are queued and subsequent buffers are dropped until
+  // the main sequence drains.
+  const media::AudioParameters params(media::AudioParameters::AUDIO_PCM_LINEAR,
+                                      media::ChannelLayoutConfig::Stereo(),
+                                      /*sample_rate=*/8000,
+                                      /*frames_per_buffer=*/16000);
+
+  for (int i = 1; i <= 5; ++i) {
+    const base::TimeDelta timestamp = base::Seconds(2 * (i - 1));
+    auto buffer = CreateAudioBufferWithValue(params, timestamp, 0.1f * i);
+    client_->AddAudio(std::move(buffer),
+                      i == 1 ? std::optional(timestamp) : std::nullopt);
+  }
+
+  ASSERT_NO_FATAL_FAILURE(FlushPendingAudio("flush-buffers-1"));
+
+  ASSERT_EQ(recognizer_.received_audio().size(), 3u);
+  ASSERT_EQ(recognizer_.received_media_start_pts().size(), 3u);
+  ASSERT_FALSE(recognizer_.received_audio()[0]->data.empty());
+  ASSERT_FALSE(recognizer_.received_audio()[1]->data.empty());
+  ASSERT_FALSE(recognizer_.received_audio()[2]->data.empty());
+  EXPECT_EQ(recognizer_.received_audio()[0]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.1f));
+  EXPECT_EQ(recognizer_.received_audio()[1]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.2f));
+  EXPECT_EQ(recognizer_.received_audio()[2]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.3f));
+  EXPECT_EQ(recognizer_.received_media_start_pts()[0], base::Seconds(0));
+  EXPECT_EQ(recognizer_.received_media_start_pts()[1], std::nullopt);
+  EXPECT_EQ(recognizer_.received_media_start_pts()[2], std::nullopt);
+
+  // After the main sequence drains, AddAudio resumes and resends the buffer
+  // timestamp as media_start_pts to reflect the gap from dropped buffers.
+  auto resumed_buffer =
+      CreateAudioBufferWithValue(params, base::Seconds(10), 0.6f);
+  client_->AddAudio(std::move(resumed_buffer), std::nullopt);
+
+  ASSERT_NO_FATAL_FAILURE(FlushPendingAudio("flush-buffers-2"));
+
+  ASSERT_EQ(recognizer_.received_audio().size(), 4u);
+  ASSERT_EQ(recognizer_.received_media_start_pts().size(), 4u);
+  ASSERT_FALSE(recognizer_.received_audio()[3]->data.empty());
+  EXPECT_EQ(recognizer_.received_audio()[3]->data[0],
+            media::SignedInt16SampleTypeTraits::FromFloat(0.6f));
+  EXPECT_EQ(recognizer_.received_media_start_pts()[3], base::Seconds(10));
 }

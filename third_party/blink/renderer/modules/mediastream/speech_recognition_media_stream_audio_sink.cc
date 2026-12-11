@@ -4,8 +4,12 @@
 
 #include "third_party/blink/renderer/modules/mediastream/speech_recognition_media_stream_audio_sink.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <memory>
 
+#include "base/numerics/safe_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "media/base/audio_bus.h"
@@ -23,12 +27,11 @@
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 
 namespace {
-// Allocate 500ms worth of audio buffers. Audio is received on a real-time
-// thread and is posted to the main thread, which has a bit lower priority and
-// may also be blocked for long intervals due to garbage collection, for
-// example. As soon as the pool reaches maximum capacity, it will fall back to
-// allocating new buffers on the real-time thread until the main thread cathces
-// up and processes the whole pool.
+// Preallocate 500ms worth of audio buffers. Audio is received on a real-time
+// thread and is posted to the main thread, which has lower priority and may be
+// blocked (e.g. by garbage collection) or paused/frozen. If the pool empties,
+// audio is dropped rather than allocating on the real-time thread and growing
+// the main-thread task queue unboundedly.
 constexpr base::TimeDelta kAudioBusPoolDuration = base::Milliseconds(500);
 }  // namespace
 
@@ -52,7 +55,10 @@ void SpeechRecognitionMediaStreamAudioSink::OnData(
     base::TimeTicks estimated_capture_time) {
   CHECK(audio_bus_pool_);
   std::unique_ptr<media::AudioBus> audio_bus_copy =
-      audio_bus_pool_->GetAudioBus();
+      audio_bus_pool_->TryGetAudioBus();
+  if (!audio_bus_copy) {
+    return;
+  }
   CHECK_EQ(audio_bus.channels(), audio_bus_copy->channels());
   CHECK_EQ(audio_bus.frames(), audio_bus_copy->frames());
   audio_bus.CopyTo(audio_bus_copy.get());
@@ -86,10 +92,11 @@ void SpeechRecognitionMediaStreamAudioSink::OnSetFormat(
 
   // Initialize the audio bus pool on the real-time thread so that it's
   // immediately available in `OnData()`.
-  int number_of_audio_buses =
-      std::ceil(kAudioBusPoolDuration / audio_parameters.GetBufferDuration());
+  const size_t num_audio_buses = base::checked_cast<size_t>(std::max(
+      1.0,
+      std::ceil(kAudioBusPoolDuration / audio_parameters.GetBufferDuration())));
   audio_bus_pool_ = std::make_unique<media::AudioBusPoolImpl>(
-      audio_parameters, number_of_audio_buses, number_of_audio_buses);
+      audio_parameters, num_audio_buses, num_audio_buses);
 }
 
 void SpeechRecognitionMediaStreamAudioSink::Trace(Visitor* visitor) const {

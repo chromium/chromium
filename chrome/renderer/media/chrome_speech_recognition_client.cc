@@ -4,6 +4,8 @@
 
 #include "chrome/renderer/media/chrome_speech_recognition_client.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <utility>
 
 #include "base/metrics/histogram_functions.h"
@@ -16,12 +18,25 @@
 #include "media/base/audio_parameters.h"
 #include "media/base/audio_timestamp_helper.h"
 #include "media/base/channel_mixer.h"
+#include "media/base/timestamp_constants.h"
 #include "media/mojo/mojom/audio_data.mojom.h"
 #include "media/mojo/mojom/media_types.mojom.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 
+namespace {
+
 // Preallocate 500ms worth of buffers when using a ReconfigurableAudioBusPool.
 constexpr base::TimeDelta kAudioBusPoolDuration = base::Milliseconds(500);
+
+// Cap decoded audio queued from the media sequence to the main sequence via
+// AddAudio(scoped_refptr<media::AudioBuffer>, ...). Exceeds
+// AudioRendererAlgorithm's 3s max capacity so normal preroll/seek/refill bursts
+// are not dropped while preventing unbounded growth if the main sequence
+// stalls.
+constexpr base::TimeDelta kMaxPendingAudioBufferDuration = base::Seconds(5);
+constexpr size_t kMaxPendingAudioBuffers = 2048;
+
+}  // namespace
 
 ChromeSpeechRecognitionClient::ChromeSpeechRecognitionClient(
     content::RenderFrame* render_frame)
@@ -58,14 +73,40 @@ void ChromeSpeechRecognitionClient::AddAudio(
     scoped_refptr<media::AudioBuffer> buffer,
     std::optional<base::TimeDelta> media_start_pts) {
   DCHECK(buffer);
+  const base::TimeDelta duration =
+      std::max(base::TimeDelta(), buffer->duration());
+  bool is_multichannel_supported = false;
+  bool needs_media_start_pts = false;
+  {
+    base::AutoLock auto_lock(lock_);
+    // Drop decoded audio if the recognizer is unavailable or if the main
+    // sequence has fallen too far behind, avoiding unbounded AudioDataS16
+    // allocations and main-sequence task queue growth.
+    if (!is_recognizer_bound_ ||
+        pending_audio_buffer_duration_ >= kMaxPendingAudioBufferDuration ||
+        pending_audio_buffer_count_ >= kMaxPendingAudioBuffers) {
+      dropped_audio_buffer_ = true;
+      return;
+    }
+    pending_audio_buffer_duration_ += duration;
+    ++pending_audio_buffer_count_;
+    is_multichannel_supported = is_multichannel_supported_;
+    needs_media_start_pts = std::exchange(dropped_audio_buffer_, false);
+  }
+
+  if (needs_media_start_pts && !media_start_pts.has_value() &&
+      buffer->timestamp() != media::kNoTimestamp) {
+    media_start_pts = buffer->timestamp();
+  }
+
   send_audio_callback_.Run(
-      ConvertToAudioDataS16(std::move(buffer), is_multichannel_supported_),
-      std::move(media_start_pts));
+      ConvertToAudioDataS16(std::move(buffer), is_multichannel_supported),
+      std::move(media_start_pts), duration);
 }
 
 void ChromeSpeechRecognitionClient::AddAudio(const media::AudioBus& audio_bus) {
   // IsSpeechRecognitionAvailable() will return false if there is contention on
-  // is_recognizer_bound_lock_.
+  // lock_.
   if (!IsSpeechRecognitionAvailable()) {
     return;
   }
@@ -95,7 +136,7 @@ void ChromeSpeechRecognitionClient::AddAudio(const media::AudioBus& audio_bus) {
 }
 
 bool ChromeSpeechRecognitionClient::IsSpeechRecognitionAvailable() {
-  base::AutoTryLock try_locker(is_recognizer_bound_lock_);
+  base::AutoTryLock try_locker(lock_);
   if (try_locker.is_acquired()) {
     return is_recognizer_bound_;
   }
@@ -110,7 +151,7 @@ void ChromeSpeechRecognitionClient::SetOnReadyCallback(
     SpeechRecognitionClient::OnReadyCallback callback) {
   SpeechRecognitionClient::OnReadyCallback callback_to_run;
   {
-    base::AutoLock auto_lock(is_recognizer_bound_lock_);
+    base::AutoLock auto_lock(lock_);
     on_ready_callback_ = std::move(callback);
 
     // Immediately run the callback if speech recognition is already available.
@@ -135,7 +176,7 @@ void ChromeSpeechRecognitionClient::OnRecognizerBound(
     bool is_multichannel_supported) {
   SpeechRecognitionClient::OnReadyCallback callback_to_run;
   {
-    base::AutoLock auto_lock(is_recognizer_bound_lock_);
+    base::AutoLock auto_lock(lock_);
     is_recognizer_bound_ = true;
     is_multichannel_supported_ = is_multichannel_supported;
     callback_to_run = std::move(on_ready_callback_);
@@ -222,7 +263,7 @@ void ChromeSpeechRecognitionClient::Initialize() {
 }
 
 void ChromeSpeechRecognitionClient::Reset() {
-  base::AutoLock auto_lock(is_recognizer_bound_lock_);
+  base::AutoLock auto_lock(lock_);
   is_recognizer_bound_ = false;
   speech_recognition_context_.reset();
   speech_recognition_recognizer_.reset();
@@ -234,27 +275,42 @@ void ChromeSpeechRecognitionClient::AddAudioBusOnMainSequence(
     media::ChannelLayout channel_layout) {
   DCHECK(audio_bus);
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
+  bool is_multichannel_supported = false;
+  {
+    base::AutoLock auto_lock(lock_);
+    is_multichannel_supported = is_multichannel_supported_;
+  }
   send_audio_callback_.Run(
       ConvertToAudioDataS16(*audio_bus.get(), sample_rate, channel_layout,
-                            is_multichannel_supported_),
-      std::nullopt);
+                            is_multichannel_supported),
+      std::nullopt, std::nullopt);
 
   if (audio_bus_pool_) {
     audio_bus_pool_->InsertAudioBus(std::move(audio_bus));
   }
 }
+
 void ChromeSpeechRecognitionClient::SendAudioToSpeechRecognitionService(
     media::mojom::AudioDataS16Ptr audio_data,
-    std::optional<base::TimeDelta> media_start_pts) {
+    std::optional<base::TimeDelta> media_start_pts,
+    std::optional<base::TimeDelta> tracked_duration) {
   DCHECK(audio_data);
-  if (speech_recognition_recognizer_.is_bound() &&
-      IsSpeechRecognitionAvailable()) {
+  bool is_available = false;
+  if (tracked_duration.has_value()) {
+    base::AutoLock auto_lock(lock_);
+    pending_audio_buffer_duration_ -= *tracked_duration;
+    --pending_audio_buffer_count_;
+    is_available = is_recognizer_bound_;
+  } else {
+    is_available = IsSpeechRecognitionAvailable();
+  }
+  if (speech_recognition_recognizer_.is_bound() && is_available) {
     speech_recognition_recognizer_->SendAudioToSpeechRecognitionService(
         std::move(audio_data), std::move(media_start_pts));
   }
 }
 
 void ChromeSpeechRecognitionClient::OnRecognizerDisconnected() {
-  base::AutoLock auto_lock(is_recognizer_bound_lock_);
+  base::AutoLock auto_lock(lock_);
   is_recognizer_bound_ = false;
 }
