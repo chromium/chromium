@@ -153,6 +153,8 @@ public class BookmarkBarMediatorTest {
     @Mock private ImageServiceBridgeJni mImageServiceBridgeJni;
     @Mock private FaviconHelperJni mFaviconHelperJni;
     @Mock private ActivityWindowAndroid mWindowAndroid;
+    @Captor private ArgumentCaptor<ClickWithMetaStateCallback> mClickCallbackCaptor;
+    @Captor private ArgumentCaptor<Runnable> mRunnableCaptor;
     @Captor private ArgumentCaptor<Snackbar> mSnackbarCaptor;
     @Captor private ArgumentCaptor<ListItem> mListItemCaptor;
 
@@ -462,17 +464,8 @@ public class BookmarkBarMediatorTest {
         BookmarkId folderId =
                 mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Folder");
 
-        BookmarkItem folderItem = mBookmarkModel.getBookmarkById(folderId);
-
-        // 3. This will trigger #createListItemFor, which should now use the light theme saved in
-        // 1., and update the colors. In production, this line will be auomatically called after
-        // #onThemeChanged but we are calling it manually in the unit test.
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, folderItem, 0);
-
-        // Verify that mItemsModel.add() was called, and save the ListItem that was passed.
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
+        // 3. Trigger #createListItemFor, which should now use the light theme saved in 1.
+        PropertyModel itemModel = addBookmarkBarItem(folderId);
 
         assertEquals(
                 "New item should have the light text style",
@@ -495,17 +488,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(bookmarkId);
 
         var clickWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -537,7 +520,7 @@ public class BookmarkBarMediatorTest {
                         "Bookmark",
                         JUnitTestGURLs.URL_1);
 
-        captureClickCallbackForBarItem(mBookmarkModel.getBookmarkById(bookmarkId))
+        captureClickCallbackForBarItem(bookmarkId)
                 .onClickWithMeta(
                         KeyEvent.META_CTRL_ON | KeyEvent.META_SHIFT_ON, /* buttonState= */ 0);
 
@@ -557,7 +540,7 @@ public class BookmarkBarMediatorTest {
                         "Bookmark",
                         JUnitTestGURLs.URL_1);
 
-        captureClickCallbackForBarItem(mBookmarkModel.getBookmarkById(bookmarkId))
+        captureClickCallbackForBarItem(bookmarkId)
                 .onClickWithMeta(KeyEvent.META_SHIFT_ON, MotionEvent.BUTTON_TERTIARY);
 
         verify(mBookmarkOpener)
@@ -572,17 +555,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(bookmarkId);
 
         var clickWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -604,17 +577,7 @@ public class BookmarkBarMediatorTest {
     public void testOnBookmarkItemClick_Folder_Click() {
         BookmarkId folderId =
                 mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Folder");
-        BookmarkItem folderItem = mBookmarkModel.getBookmarkById(folderId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, folderItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(folderId);
 
         View itemView = mItemsRecyclerView.findViewHolderForAdapterPosition(0).itemView;
 
@@ -641,17 +604,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId folderId =
                 mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Folder");
         mBookmarkModel.addBookmark(folderId, 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem folderItem = mBookmarkModel.getBookmarkById(folderId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, folderItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(folderId);
 
         var clickWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -680,7 +633,7 @@ public class BookmarkBarMediatorTest {
                         mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "Folder");
         mBookmarkModel.addBookmark(folderId, /* index= */ 0, "Bookmark", JUnitTestGURLs.URL_1);
 
-        captureClickCallbackForBarItem(mBookmarkModel.getBookmarkById(folderId))
+        captureClickCallbackForBarItem(folderId)
                 .onClickWithMeta(KeyEvent.META_SHIFT_ON, MotionEvent.BUTTON_TERTIARY);
 
         verify(mBookmarkOpener)
@@ -692,17 +645,7 @@ public class BookmarkBarMediatorTest {
     public void testOnBookmarkItemClick_Folder_NullAnchorView_NoMetrics() {
         BookmarkId folderId =
                 mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Folder");
-        BookmarkItem folderItem = mBookmarkModel.getBookmarkById(folderId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, folderItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(folderId);
 
         var clickWatcher =
                 HistogramWatcher.newBuilder()
@@ -1023,17 +966,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(bookmarkId);
 
         View itemView = mItemsRecyclerView.findViewHolderForAdapterPosition(0).itemView;
 
@@ -1057,19 +990,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
-
-        ClickWithMetaStateCallback clickCallback =
-                itemModel.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
-        assertNotNull(clickCallback);
-
-        View itemView = mItemsRecyclerView.findViewHolderForAdapterPosition(0).itemView;
+        ClickWithMetaStateCallback clickCallback = captureClickCallbackForBarItem(bookmarkId);
 
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
@@ -1090,13 +1011,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
+        PropertyModel itemModel = addBookmarkBarItem(bookmarkId);
 
         View.OnLongClickListener longClickListener =
                 itemModel.get(BookmarkBarButtonProperties.LONG_CLICK_LISTENER);
@@ -1129,13 +1044,7 @@ public class BookmarkBarMediatorTest {
         BookmarkId bookmarkId =
                 mBookmarkModel.addBookmark(
                         mBookmarkModel.getDesktopFolderId(), 0, "Bookmark", JUnitTestGURLs.URL_1);
-        BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
-
-        mMediator.onBookmarkItemAdded(ObservationId.LOCAL, bookmarkItem, 0);
-
-        ArgumentCaptor<ListItem> listItemCaptor = ArgumentCaptor.forClass(ListItem.class);
-        verify(mItemsModel).add(eq(0), listItemCaptor.capture());
-        PropertyModel itemModel = listItemCaptor.getValue().model;
+        PropertyModel itemModel = addBookmarkBarItem(bookmarkId);
 
         View.OnLongClickListener longClickListener =
                 itemModel.get(BookmarkBarButtonProperties.LONG_CLICK_LISTENER);
@@ -1466,9 +1375,8 @@ public class BookmarkBarMediatorTest {
         RobolectricUtil.runAllBackgroundAndUi();
         mMediator.deleteBookmark(bookmarkId);
 
-        ArgumentCaptor<Snackbar> snackbarCaptor = ArgumentCaptor.forClass(Snackbar.class);
-        verify(mSnackbarManager).showSnackbar(snackbarCaptor.capture());
-        Snackbar snackbar = snackbarCaptor.getValue();
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        Snackbar snackbar = mSnackbarCaptor.getValue();
         assertNotNull(snackbar);
     }
 
@@ -1527,12 +1435,12 @@ public class BookmarkBarMediatorTest {
 
     @Test
     public void testOnAllBookmarksButtonClick() {
-        ArgumentCaptor<ClickWithMetaStateCallback> clickCallbackCaptor =
-                ArgumentCaptor.forClass(ClickWithMetaStateCallback.class);
         verify(mAllBookmarksButtonModel)
-                .set(eq(BookmarkBarButtonProperties.CLICK_CALLBACK), clickCallbackCaptor.capture());
+                .set(
+                        eq(BookmarkBarButtonProperties.CLICK_CALLBACK),
+                        mClickCallbackCaptor.capture());
 
-        ClickWithMetaStateCallback clickCallback = clickCallbackCaptor.getValue();
+        ClickWithMetaStateCallback clickCallback = mClickCallbackCaptor.getValue();
         assertNotNull(clickCallback);
 
         clickCallback.onClickWithMeta(0, 0);
@@ -1548,12 +1456,12 @@ public class BookmarkBarMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT)
     public void testOnAllBookmarksButtonClick_desktopLayoutEnabled() {
-        ArgumentCaptor<ClickWithMetaStateCallback> clickCallbackCaptor =
-                ArgumentCaptor.forClass(ClickWithMetaStateCallback.class);
         verify(mAllBookmarksButtonModel)
-                .set(eq(BookmarkBarButtonProperties.CLICK_CALLBACK), clickCallbackCaptor.capture());
+                .set(
+                        eq(BookmarkBarButtonProperties.CLICK_CALLBACK),
+                        mClickCallbackCaptor.capture());
 
-        ClickWithMetaStateCallback clickCallback = clickCallbackCaptor.getValue();
+        ClickWithMetaStateCallback clickCallback = mClickCallbackCaptor.getValue();
         assertNotNull(clickCallback);
 
         clickCallback.onClickWithMeta(0, 0);
@@ -1569,12 +1477,12 @@ public class BookmarkBarMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
     public void testOnAllBookmarksButtonClick_RightClickOrLongPress_NoContextMenu() {
-        ArgumentCaptor<ClickWithMetaStateCallback> clickCallbackCaptor =
-                ArgumentCaptor.forClass(ClickWithMetaStateCallback.class);
         verify(mAllBookmarksButtonModel)
-                .set(eq(BookmarkBarButtonProperties.CLICK_CALLBACK), clickCallbackCaptor.capture());
+                .set(
+                        eq(BookmarkBarButtonProperties.CLICK_CALLBACK),
+                        mClickCallbackCaptor.capture());
 
-        ClickWithMetaStateCallback clickCallback = clickCallbackCaptor.getValue();
+        ClickWithMetaStateCallback clickCallback = mClickCallbackCaptor.getValue();
         assertNotNull(clickCallback);
 
         // Simulate right click or long press (BUTTON_SECONDARY).
@@ -1587,13 +1495,12 @@ public class BookmarkBarMediatorTest {
 
     @Test
     public void testOnOverflowButtonClick() {
-        ArgumentCaptor<Runnable> callbackCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(mPropertyModel)
                 .set(
                         eq(BookmarkBarProperties.OVERFLOW_BUTTON_CLICK_CALLBACK),
-                        callbackCaptor.capture());
+                        mRunnableCaptor.capture());
 
-        Runnable callback = callbackCaptor.getValue();
+        Runnable callback = mRunnableCaptor.getValue();
         assertNotNull(callback);
 
         FrameLayout overflowButtonView = mBookmarkBarView.getOverflowButton();
@@ -1657,11 +1564,10 @@ public class BookmarkBarMediatorTest {
         mProfileSupplier.set(newProfile);
         RobolectricUtil.runAllBackgroundAndUi();
 
-        ArgumentCaptor<Runnable> runnableCaptor = ArgumentCaptor.forClass(Runnable.class);
-        verify(mockBookmarkModel).finishLoadingBookmarkModel(runnableCaptor.capture());
+        verify(mockBookmarkModel).finishLoadingBookmarkModel(mRunnableCaptor.capture());
 
         mMediator.destroy();
-        runnableCaptor.getValue().run();
+        mRunnableCaptor.getValue().run();
 
         verify(mockBookmarkModel, never()).addObserver(any());
     }
@@ -1704,11 +1610,16 @@ public class BookmarkBarMediatorTest {
         verify(mPopupCoordinator, never()).showContextMenuPopup(any(), any(), any(), anyBoolean());
     }
 
-    private ClickWithMetaStateCallback captureClickCallbackForBarItem(BookmarkItem item) {
+    private PropertyModel addBookmarkBarItem(BookmarkId itemId) {
+        BookmarkItem item = mBookmarkModel.getBookmarkById(itemId);
         mMediator.onBookmarkItemAdded(ObservationId.LOCAL, item, /* index= */ 0);
         verify(mItemsModel).add(eq(/* index= */ 0), mListItemCaptor.capture());
+        return mListItemCaptor.getValue().model;
+    }
+
+    private ClickWithMetaStateCallback captureClickCallbackForBarItem(BookmarkId itemId) {
         ClickWithMetaStateCallback clickCallback =
-                mListItemCaptor.getValue().model.get(BookmarkBarButtonProperties.CLICK_CALLBACK);
+                addBookmarkBarItem(itemId).get(BookmarkBarButtonProperties.CLICK_CALLBACK);
         assertNotNull(clickCallback);
         return clickCallback;
     }
