@@ -795,6 +795,73 @@ public class FullscreenSigninMediatorTest {
     }
 
     @Test
+    public void testNoAccounts_addingAllowed_showsSigninScreen() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+        when(mDelegateMock.shouldShowWelcomeScreenWhenNoAccountCanBeAdded()).thenReturn(true);
+
+        createMediator();
+        initializeNative();
+
+        assertTrue(mModel.get(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED));
+        assertEquals("title", mModel.get(FullscreenSigninProperties.TITLE_STRING));
+    }
+
+    @Test
+    public void testNoAccounts_addingBlocked_showsWelcomeScreen() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
+        when(mDelegateMock.shouldShowWelcomeScreenWhenNoAccountCanBeAdded()).thenReturn(true);
+
+        createMediator();
+        initializeNative();
+
+        assertFalse(mModel.get(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED));
+        assertEquals(
+                RuntimeEnvironment.getApplication().getString(R.string.fre_welcome),
+                mModel.get(FullscreenSigninProperties.TITLE_STRING));
+        assertNull(mModel.get(FullscreenSigninProperties.SUBTITLE_STRING));
+        assertTrue(mModel.get(FullscreenSigninProperties.SHOULD_HIDE_DISMISS_BUTTON));
+        assertLoadingSpinnerVisibility(false);
+    }
+
+    @Test
+    public void testNoAccounts_welcomeScreenNotRequested_showsSigninScreen() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+
+        createMediator();
+        initializeNative();
+
+        assertTrue(mModel.get(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED));
+        assertEquals("title", mModel.get(FullscreenSigninProperties.TITLE_STRING));
+        // The delegate is asked first, so the feature isn't queried and the device doesn't enter
+        // the field trial.
+        verify(mSigninManagerMock, never()).canAddAccount();
+    }
+
+    @Test
+    public void testNoAccounts_forcedSignin_showsSigninScreen() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+        enableForcedSigninPolicy();
+        when(mDelegateMock.shouldShowWelcomeScreenWhenNoAccountCanBeAdded()).thenReturn(true);
+
+        createMediator();
+        initializeNative();
+
+        assertTrue(mModel.get(FullscreenSigninProperties.IS_SIGNIN_SUPPORTED));
+        assertEquals(
+                RuntimeEnvironment.getApplication()
+                        .getString(R.string.signin_fre_title_signin_forced_by_policy),
+                mModel.get(FullscreenSigninProperties.TITLE_STRING));
+        // Forced sign-in is checked before canAddAccount(), so the feature isn't queried and the
+        // device doesn't enter the field trial.
+        verify(mSigninManagerMock, never()).canAddAccount();
+    }
+
+    @Test
     public void testSigninFunnel_signinButtonClicked_ignoredIfAlreadyClicked() {
         assumeFalse(mIsStateMachineEnabled);
         setUpSigninSupported(true);

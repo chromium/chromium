@@ -134,6 +134,15 @@ public class FullscreenSigninCoordinator implements IdentityManager.Observer {
         }
 
         /**
+         * Returns {@code true} if the screen should show its welcome version without sign-in when
+         * the device has no accounts and doesn't allow adding one. Otherwise the screen doesn't
+         * change in that case.
+         */
+        default boolean shouldShowWelcomeScreenWhenNoAccountCanBeAdded() {
+            return false;
+        }
+
+        /**
          * Called to display the management notice for the account identified by {@code accountId},
          * when {@code ChromeFeatureList.ANDROID_NEW_MANAGEMENT_NOTICE} is enabled. The host is
          * responsible for dismissing the notice and must report the user's decision via {@code

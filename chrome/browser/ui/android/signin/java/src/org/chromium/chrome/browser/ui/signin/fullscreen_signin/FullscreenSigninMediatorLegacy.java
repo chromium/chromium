@@ -358,6 +358,18 @@ class FullscreenSigninMediatorLegacy
             mIsSigninForcedByPolicy = false;
         }
 
+        // With no accounts and no way to add one, the user can't sign in on this screen, so a
+        // flow that asks for it (the first run) shows its welcome screen without sign-in.
+        // canAddAccount() is last because it can enter the device into the field trial.
+        // TODO(crbug.com/579875669): Do the same in FullscreenSigninMediator.
+        if (mIsSigninSupported
+                && accounts.isEmpty()
+                && mDelegate.shouldShowWelcomeScreenWhenNoAccountCanBeAdded()
+                && !ForcedSigninController.isForcedSigninPolicyEnabled()
+                && !mSigninManager.canAddAccount()) {
+            mIsSigninSupported = false;
+        }
+
         // The account of a sign-in deep link that isn't on the device would have to be added
         // first. When the device doesn't allow that, this screen can't sign the user in.
         final boolean isSelectedAccountMissing = isSelectedAccountMissing();

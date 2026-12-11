@@ -375,6 +375,38 @@ public class SigninFirstRunFragmentTest {
 
     @Test
     @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    public void testFragmentWhenNoAccountsAndAddingBlocked() {
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        launchActivityWithFragment();
+
+        // The first run shows its welcome screen without sign-in, like when Google Play services
+        // can't be used.
+        waitForView(withText(R.string.fre_welcome));
+        waitForView(withText(R.string.continue_button));
+        onView(withId(R.id.signin_fre_selected_account)).check(matches(not(isDisplayed())));
+        onView(withId(R.id.signin_fre_dismiss_button)).check(matches(not(isDisplayed())));
+        waitForView(withId(R.id.signin_fre_footer));
+    }
+
+    @Test
+    @MediumTest
+    @EnableFeatures(SigninFeatures.DISABLE_ADD_ACCOUNT_WHEN_RESTRICTED)
+    @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+    public void testFragmentWithDefaultAccountWhenAddingBlocked() {
+        mSigninTestRule.addAccount(TestAccounts.ACCOUNT1);
+        mSigninTestRule.setAddingAccountsAllowed(false);
+
+        launchActivityWithFragment();
+
+        // The device has an account to sign in with, so the screen doesn't change.
+        checkFragmentWithSelectedAccount(TestAccounts.ACCOUNT1);
+    }
+
+    @Test
+    @MediumTest
     public void testFragmentWhenSigninIsDisabledByPolicy() {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {

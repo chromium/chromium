@@ -371,6 +371,12 @@ public class SigninFirstRunFragment extends Fragment
         return true;
     }
 
+    /** Implements {@link FullscreenSigninCoordinator.Delegate}. */
+    @Override
+    public boolean shouldShowWelcomeScreenWhenNoAccountCanBeAdded() {
+        return true;
+    }
+
     @MainThread
     private void exitFirstRun() {
         // Make sure this function is called at most once.
