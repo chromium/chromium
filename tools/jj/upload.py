@@ -8,9 +8,12 @@ import argparse
 import json
 import logging
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Collection
+from typing import NamedTuple
 from util import jj_log
 from util import run_command
 from util import run_jj
@@ -19,6 +22,21 @@ from util import percent_encode_for_git_ref
 from util import split_description
 from util import IMMUTABLE_PARENTS
 from util import MUTABLE_PARENTS
+
+# Hashtag patterns from `ChangeDescription()` in depot_tools' `git_cl.py`.
+_STRIP_HASHTAG_PREFIX = re.compile(
+  r'^(\s*(revert|reland)( "|:)?\s*)*', re.IGNORECASE
+)
+_BRACKET_HASHTAG = re.compile(r'\s*\[(?P<tag>[^\[\]]+)\]')
+_COLON_SEPARATED_HASHTAG = re.compile(r'^(?P<tag>[a-zA-Z0-9_\- ]+):($|[^:])')
+_BAD_HASHTAG_CHUNK = re.compile(r'[^a-zA-Z0-9]+')
+
+
+class _Push(NamedTuple):
+  """Revisions to push to Gerrit together, with the hashtags to add."""
+
+  revisions: list[str]
+  hashtags: frozenset[str]
 
 
 def fatal(*args, **kwargs):
@@ -40,7 +58,35 @@ def check_presubmit_results(results: dict, allow_warnings: bool) -> None:
       exit(1)
 
 
-def get_refspec_opts(args) -> list[str]:
+def _sanitize_hashtag(tag: str) -> str:
+  """Returns a hashtag that can be used as a push option value."""
+  return _BAD_HASHTAG_CHUNK.sub('-', tag).strip('-').lower()
+
+
+def parse_description_hashtags(description: str) -> frozenset[str]:
+  """Extracts hashtags from a description's subject, like `git cl upload`.
+
+  Hashtags are either bracketed prefixes (`[foo][bar] Subject`) or, if there
+  are none, a colon-separated prefix (`foo: Subject`). Leading "Revert" and
+  "Reland" are ignored.
+  """
+  lines = description.strip().splitlines()
+  subject = _STRIP_HASHTAG_PREFIX.sub('', lines[0] if lines else '')
+
+  tags, start = [], 0
+  while match := _BRACKET_HASHTAG.match(subject, start):
+    tags.append(match.group('tag'))
+    start = match.end()
+
+  if not tags:
+    if match := _COLON_SEPARATED_HASHTAG.match(subject):
+      tags.append(match.group('tag'))
+  return frozenset(map(_sanitize_hashtag, tags))
+
+
+def get_refspec_opts(
+  args: argparse.Namespace, hashtags: Collection[str] = ()
+) -> list[str]:
   # Extra options that can be specified at push time. Doc:
   # https://gerrit-review.googlesource.com/Documentation/user-upload.html
   refspec_opts = []
@@ -61,6 +107,8 @@ def get_refspec_opts(args) -> list[str]:
     refspec_opts.append(f'm={percent_encode_for_git_ref(args.title)}')
   for reviewer in args.reviewers:
     refspec_opts.append(f'r={reviewer}')
+  for hashtag in sorted(hashtags):
+    refspec_opts.append(f'hashtag={hashtag}')
   return refspec_opts
 
 
@@ -219,23 +267,42 @@ def main(args, unknown_args):
         + 'revision @. `git cl presubmit` will be skipped'
       )
 
-  refspec = get_refspec_opts(args)
-  refspec_suffix = '%' + ','.join(refspec) if refspec else ''
-
-  cmd = [
-    'gerrit',
-    'upload',
-    '--remote',
-    'origin',
-    '--remote-branch',
-    args.target_branch + refspec_suffix,
-  ] + unknown_args
-  for rev in revs:
-    cmd.extend(['-r', rev])
-  if args.upload:
-    run_jj(cmd)
+  # Push options apply to every change in a push, so changes with different
+  # hashtags must be pushed separately. Push parents first, so that pushing a
+  # child doesn't create a new patchset for (and add hashtags to) its parents.
+  explicit_hashtags = frozenset(map(_sanitize_hashtag, args.hashtag))
+  pushes = [
+    _Push(
+      revisions=[change['commit_id']],
+      hashtags=explicit_hashtags | parse_description_hashtags(change['desc']),
+    )
+    for change in reversed(to_upload)
+  ]
+  if not pushes:
+    fatal('No mutable revisions to upload')
+  if all(push.hashtags == pushes[0].hashtags for push in pushes):
+    pushes = [_Push(revisions=revs, hashtags=pushes[0].hashtags)]
   else:
-    logging.info('no-upload: Would otherwise run `%s`', ' '.join(cmd))
+    logging.info('Uploading changes separately because their hashtags differ')
+
+  for push in pushes:
+    refspec = get_refspec_opts(args, push.hashtags)
+    refspec_suffix = '%' + ','.join(refspec) if refspec else ''
+
+    cmd = [
+      'gerrit',
+      'upload',
+      '--remote',
+      'origin',
+      '--remote-branch',
+      args.target_branch + refspec_suffix,
+    ] + unknown_args
+    for rev in push.revisions:
+      cmd.extend(['-r', rev])
+    if args.upload:
+      run_jj(cmd)
+    else:
+      logging.info('no-upload: Would otherwise run `%s`', ' '.join(cmd))
 
 
 if __name__ == '__main__':
@@ -288,6 +355,16 @@ if __name__ == '__main__':
     action='append',
     default=[],
     help='reviewer email addresses',
+  )
+  parser.add_argument(
+    '--hashtag',
+    action='append',
+    default=[],
+    help=(
+      'Gerrit hashtag to add to every uploaded change; can be applied '
+      "multiple times. Each change also gets the hashtags in its subject's "
+      'bracketed or colon-separated prefix (e.g., "[foo] Subject").'
+    ),
   )
   parser.add_argument(
     '-s',
