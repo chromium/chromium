@@ -51,7 +51,6 @@ class WMTestSuite : public base::TestSuite {
 
   void Shutdown() override {
     env_.reset();
-    ui::ResourceBundle::CleanupSharedInstance();
     base::TestSuite::Shutdown();
   }
 
