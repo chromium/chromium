@@ -8,7 +8,6 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
@@ -20,7 +19,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
-import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -32,6 +31,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorObserver;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.image_fetcher.ImageFetcher;
+import org.chromium.components.prefs.PrefChangeRegistrar;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.net.NetworkTrafficAnnotationTag;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -82,8 +83,7 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
     private final ImageFetcher mImageFetcher;
     private final ModuleDelegate mModuleDelegate;
     private final @ModuleType int mModuleType;
-    private final SharedPreferences mSharedPreferences;
-    private final SharedPreferences.OnSharedPreferenceChangeListener mPriceAnnotationsPrefListener;
+    private final PrefChangeRegistrar mPriceAnnotationsPrefChangeRegistrar;
 
     PriceChangeModuleMediator(
             Context context,
@@ -92,8 +92,7 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
             TabModelSelector tabModelSelector,
             FaviconHelper faviconHelper,
             ImageFetcher imageFetcher,
-            ModuleDelegate moduleDelegate,
-            SharedPreferences sharedPreferences) {
+            ModuleDelegate moduleDelegate) {
         mContext = context;
         mModel = model;
         mProfile = profile;
@@ -104,17 +103,15 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
         mImageFetcher = imageFetcher;
         mModuleDelegate = moduleDelegate;
         mModuleType = ModuleType.PRICE_CHANGE;
-        mSharedPreferences = sharedPreferences;
-        mPriceAnnotationsPrefListener =
-                (sharedPrefs, key) -> {
-                    if (!PriceTrackingUtilities.TRACK_PRICES_ON_TABS.equals(key)) return;
-                    if (!sharedPrefs.getBoolean(
-                            PriceTrackingUtilities.TRACK_PRICES_ON_TABS,
-                            PriceTrackingFeatures.isPriceAnnotationsEnabled(profile))) {
-                        mModuleDelegate.removeModule(getModuleType());
-                    }
-                };
-        mSharedPreferences.registerOnSharedPreferenceChangeListener(mPriceAnnotationsPrefListener);
+        mPriceAnnotationsPrefChangeRegistrar =
+                PriceTrackingUtilities.observeTrackPricesOnTabs(
+                        profile,
+                        () -> {
+                            if (!UserPrefs.get(profile.getOriginalProfile())
+                                    .getBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS)) {
+                                mModuleDelegate.removeModule(getModuleType());
+                            }
+                        });
     }
 
     /** Show the price change module. */
@@ -233,8 +230,7 @@ public class PriceChangeModuleMediator implements TabModelSelectorObserver {
     }
 
     void destroy() {
-        mSharedPreferences.unregisterOnSharedPreferenceChangeListener(
-                mPriceAnnotationsPrefListener);
+        mPriceAnnotationsPrefChangeRegistrar.destroy();
         mTabModelSelector.removeObserver(this);
         mFaviconHelper.destroy();
     }

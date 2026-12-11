@@ -14,6 +14,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.content.Context;
 
@@ -28,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -37,6 +39,8 @@ import org.chromium.chrome.browser.tasks.tab_management.MessageCardView.ServiceD
 import org.chromium.chrome.browser.tasks.tab_management.PriceMessageService.PriceMessageType;
 import org.chromium.chrome.browser.tasks.tab_management.PriceMessageService.PriceTabData;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageType;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit tests for {@link PriceMessageService}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -57,9 +61,13 @@ public class PriceMessageServiceUnitTest {
 
     private PriceMessageService mMessageService;
     private PriceTabData mPriceTabData;
+    private PrefService mPrefService;
 
     @Before
     public void setUp() {
+        mPrefService = PriceTrackingUtilities.createPrefServiceForTesting();
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         mPriceTabData =
                 new PriceTabData(
@@ -70,10 +78,9 @@ public class PriceMessageServiceUnitTest {
 
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeInt(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT, INITIAL_SHOW_COUNT);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
+        mPrefService.setInteger(
+                Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT, INITIAL_SHOW_COUNT);
         assertTrue(PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mProfile));
 
         mMessageService =
@@ -84,18 +91,18 @@ public class PriceMessageServiceUnitTest {
 
     @Test(expected = AssertionError.class)
     public void testPrepareMessage_PriceWelcome_MessageDisabled() {
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, false);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, false);
         mMessageService.preparePriceMessage(PriceMessageType.PRICE_WELCOME, mPriceTabData);
     }
 
     @Test
     public void testPrepareMessage_PriceWelcome_ExceedMaxShowCount() {
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeInt(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT, MAX_SHOW_COUNT);
+        mPrefService.setInteger(
+                Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT, MAX_SHOW_COUNT);
         mMessageService.preparePriceMessage(PriceMessageType.PRICE_WELCOME, mPriceTabData);
         assertEquals(
-                MAX_SHOW_COUNT + 1, PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount());
+                MAX_SHOW_COUNT + 1,
+                PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount(mProfile));
         assertFalse(PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mProfile));
     }
 
@@ -107,7 +114,7 @@ public class PriceMessageServiceUnitTest {
         assertFalse(mMessageService.getMessageItemsForTesting().isEmpty());
         assertEquals(
                 INITIAL_SHOW_COUNT + 1,
-                PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount());
+                PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount(mProfile));
     }
 
     @Test

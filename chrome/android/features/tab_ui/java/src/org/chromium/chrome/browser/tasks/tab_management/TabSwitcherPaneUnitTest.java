@@ -26,8 +26,6 @@ import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 
@@ -79,7 +77,6 @@ import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
-import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.Tab;
@@ -114,7 +111,6 @@ import org.chromium.components.tab_group_sync.SavedTabGroup;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
@@ -164,9 +160,8 @@ public class TabSwitcherPaneUnitTest {
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Mock private SharedPreferences mSharedPreferences;
-    @Mock private PrefService mPrefService;
-    @Mock private UserPrefs.Natives mUserPrefsJniMock;
+    private final PrefService mPrefService = PrefService.createForTesting();
+
     @Mock private Profile mProfile;
     @Mock private ProfileProvider mProfileProvider;
     @Mock private TabSwitcherPaneCoordinatorFactory mTabSwitcherPaneCoordinatorFactory;
@@ -186,9 +181,6 @@ public class TabSwitcherPaneUnitTest {
     @Mock private TabArchiveSettings mMockTabArchiveSettings;
 
     @Captor private ArgumentCaptor<NonNullObservableSupplier<Boolean>> mIsAnimatingSupplierCaptor;
-
-    @Captor
-    private ArgumentCaptor<OnSharedPreferenceChangeListener> mPriceAnnotationsPrefListenerCaptor;
 
     @Captor private ArgumentCaptor<Callback<Integer>> mOnTabClickedCallbackCaptor;
     @Captor private ArgumentCaptor<TabGroupObserver> mTabGroupObserverCaptor;
@@ -243,6 +235,8 @@ public class TabSwitcherPaneUnitTest {
 
         when(mProfileProvider.getOriginalProfile()).thenReturn(mProfile);
         mProfileProviderSupplier.set(mProfileProvider);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         mTabModel = spy(new MockTabModel(mProfile, null));
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
@@ -300,7 +294,6 @@ public class TabSwitcherPaneUnitTest {
         mTabSwitcherPane =
                 new TabSwitcherPane(
                         mContext,
-                        mSharedPreferences,
                         mProfileProviderSupplier,
                         mTabSwitcherPaneCoordinatorFactory,
                         () -> mTabModel,
@@ -314,23 +307,16 @@ public class TabSwitcherPaneUnitTest {
                         mMockArchivedTabsAutoDeletePromoManager,
                         /* xrSpaceModeObservableSupplier= */ ObservableSuppliers.alwaysFalse());
         RobolectricUtil.runAllBackgroundAndUi();
-        verify(mSharedPreferences)
-                .registerOnSharedPreferenceChangeListener(
-                        mPriceAnnotationsPrefListenerCaptor.capture());
 
-        when(mUserPrefsJniMock.get(mProfile)).thenReturn(mPrefService);
-        when(mPrefService.getBoolean(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS)).thenReturn(true);
+        mPrefService.setBoolean(Pref.AUTO_OPEN_SYNCED_TAB_GROUPS, true);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, true);
         when(mTabGroupSyncService.getVersioningMessageController()).thenReturn(mock());
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJniMock);
     }
 
     @After
     public void tearDown() {
         mTabSwitcherPane.destroy();
         verify(mTabSwitcherPaneCoordinator, times(mTimesCreated)).destroy();
-        verify(mSharedPreferences)
-                .unregisterOnSharedPreferenceChangeListener(
-                        mPriceAnnotationsPrefListenerCaptor.getValue());
     }
 
     @Test
@@ -768,37 +754,28 @@ public class TabSwitcherPaneUnitTest {
         mTabModel.setActive(true);
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
 
-        OnSharedPreferenceChangeListener listener = mPriceAnnotationsPrefListenerCaptor.getValue();
         // Check this doesn't crash if there is no coordinator.
-        listener.onSharedPreferenceChanged(
-                mSharedPreferences, PriceTrackingUtilities.TRACK_PRICES_ON_TABS);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, false);
 
         mTabSwitcherPane.initWithNative();
         mTabSwitcherPane.createTabSwitcherPaneCoordinator();
         TabSwitcherPaneCoordinator coordinator = mTabSwitcherPane.getTabSwitcherPaneCoordinator();
 
-        listener.onSharedPreferenceChanged(
-                mSharedPreferences, PriceTrackingUtilities.TRACK_PRICES_ON_TABS);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, true);
         verify(coordinator).resetWithListOfTabs(mTabList);
 
         when(mTabModel.isTabStateInitialized()).thenReturn(false);
-        listener.onSharedPreferenceChanged(
-                mSharedPreferences, PriceTrackingUtilities.TRACK_PRICES_ON_TABS);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, false);
         verify(coordinator).resetWithListOfTabs(mTabList);
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
 
         mTabModel.setActive(false);
-        listener.onSharedPreferenceChanged(
-                mSharedPreferences, PriceTrackingUtilities.TRACK_PRICES_ON_TABS);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, true);
         verify(coordinator).resetWithListOfTabs(mTabList);
         when(mTabModel.isTabStateInitialized()).thenReturn(true);
 
-        listener.onSharedPreferenceChanged(mSharedPreferences, "foo");
-        verify(coordinator).resetWithListOfTabs(mTabList);
-
         mTabSwitcherPane.notifyLoadHint(LoadHint.WARM);
-        listener.onSharedPreferenceChanged(
-                mSharedPreferences, PriceTrackingUtilities.TRACK_PRICES_ON_TABS);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, false);
         verify(coordinator).resetWithListOfTabs(mTabList);
     }
 

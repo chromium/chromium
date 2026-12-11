@@ -159,10 +159,10 @@ public class PriceMessageService extends MessageService<@MessageType Integer, @U
     boolean preparePriceMessage(@PriceMessageType int type, @Nullable PriceTabData priceTabData) {
         assert (type == PriceMessageType.PRICE_WELCOME
                 && PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mProfile));
-        PriceTrackingUtilities.increasePriceWelcomeMessageCardShowCount();
-        if (PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount()
+        PriceTrackingUtilities.increasePriceWelcomeMessageCardShowCount(mProfile);
+        if (PriceTrackingUtilities.getPriceWelcomeMessageCardShowCount(mProfile)
                 > MAX_PRICE_MESSAGE_SHOW_COUNT) {
-            PriceTrackingUtilities.disablePriceWelcomeMessageCard();
+            PriceTrackingUtilities.disablePriceWelcomeMessageCard(mProfile);
             return false;
         }
         // To avoid the confusion of different-type stale messages, invalidateMessage every time
@@ -208,7 +208,7 @@ public class PriceMessageService extends MessageService<@MessageType Integer, @U
             assert priceWelcomeMessageReviewActionProvider != null;
             priceWelcomeMessageReviewActionProvider.scrollToTab(bindingTabIndex);
             priceWelcomeMessageProvider.showPriceDropTooltip(bindingTabIndex);
-            PriceTrackingUtilities.disablePriceWelcomeMessageCard();
+            PriceTrackingUtilities.disablePriceWelcomeMessageCard(mProfile);
             mPriceTabData = null;
             RecordUserAction.record("Commerce.PriceWelcomeMessageCard.Reviewed");
         }
@@ -216,7 +216,7 @@ public class PriceMessageService extends MessageService<@MessageType Integer, @U
 
     @VisibleForTesting
     public void dismiss() {
-        PriceTrackingUtilities.disablePriceWelcomeMessageCard();
+        PriceTrackingUtilities.disablePriceWelcomeMessageCard(mProfile);
         mPriceTabData = null;
         RecordUserAction.record("Commerce.PriceWelcomeMessageCard.Dismissed");
         dismissShownMessage();

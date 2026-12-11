@@ -54,6 +54,24 @@ inline constexpr char kCommerceSubscriptionsChromeManagedTimestamp[] =
 inline constexpr char kPriceTrackingChromeManagedNotificationsTimestamps[] =
     "price_tracking.chrome_managed_notifications_timestamps";
 
+// Boolean indicating whether the price welcome message card may still be shown
+// in the tab switcher. Only used while price annotations are eligible. Migrated
+// from the Android SharedPreferences key "Chrome.PriceTracking.PriceWelcome".
+inline constexpr char kPriceTrackingPriceWelcomeMessageCardEnabled[] =
+    "price_tracking.price_welcome_message_card_enabled";
+
+// Integer containing the number of times the price welcome message card has
+// been shown in the tab switcher. Migrated from the Android SharedPreferences
+// key "Chrome.PriceTracking.PriceWelcomeShowCount".
+inline constexpr char kPriceTrackingPriceWelcomeMessageCardShowCount[] =
+    "price_tracking.price_welcome_message_card_show_count";
+
+// Boolean indicating whether the user has turned on tracking prices on tabs.
+// Only used while price annotations are eligible. Migrated from the Android
+// SharedPreferences key "Chrome.PriceTracking.TrackPricesOnTabs".
+inline constexpr char kPriceTrackingTrackPricesOnTabs[] =
+    "price_tracking.track_prices_on_tabs";
+
 // String containing a serialized JSON array of the times (in milliseconds
 // since the Unix epoch) at which recent user-managed price drop notifications
 // were shown. Migrated from the Android SharedPreferences key

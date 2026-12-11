@@ -11,7 +11,6 @@ import android.os.Handler;
 import android.util.Pair;
 import android.view.View.OnClickListener;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.LazyOneshotSupplier;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
@@ -224,7 +223,6 @@ public class TabSwitcherPaneFactory {
                                 xrSpaceModeObservableSupplier)
                         : new TabSwitcherPane(
                                 activity,
-                                ContextUtils.getAppSharedPreferences(),
                                 profileProviderSupplier,
                                 factory,
                                 tabModelSupplier,

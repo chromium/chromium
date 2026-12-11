@@ -85,6 +85,12 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterStringPref(
       commerce::kPriceTrackingChromeManagedNotificationsTimestamps,
       std::string());
+  registry->RegisterBooleanPref(
+      commerce::kPriceTrackingPriceWelcomeMessageCardEnabled, true);
+  registry->RegisterIntegerPref(
+      commerce::kPriceTrackingPriceWelcomeMessageCardShowCount, 0);
+  registry->RegisterBooleanPref(commerce::kPriceTrackingTrackPricesOnTabs,
+                                true);
   registry->RegisterStringPref(
       commerce::kPriceTrackingUserManagedNotificationsTimestamps,
       std::string());
@@ -154,6 +160,15 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
        commerce::kPriceTrackingChromeManagedNotificationsTimestamps, kString},
+      // Added 12/2026.
+      {"Chrome.PriceTracking.PriceWelcome",
+       commerce::kPriceTrackingPriceWelcomeMessageCardEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.PriceTracking.PriceWelcomeShowCount",
+       commerce::kPriceTrackingPriceWelcomeMessageCardShowCount, kInt},
+      // Added 12/2026.
+      {"Chrome.PriceTracking.TrackPricesOnTabs",
+       commerce::kPriceTrackingTrackPricesOnTabs, kBoolean},
       // Added 12/2026.
       {"Chrome.PriceTracking.UserManagedNotificationsTimestamps",
        commerce::kPriceTrackingUserManagedNotificationsTimestamps, kString},

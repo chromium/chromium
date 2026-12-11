@@ -84,6 +84,7 @@ import org.chromium.chrome.browser.hub.SingleChildViewManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
+import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -122,6 +123,7 @@ import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.visited_url_ranking.url_grouping.GroupSuggestionsService;
 import org.chromium.ui.KeyboardVisibilityDelegate;
 import org.chromium.ui.base.TestActivity;
@@ -214,6 +216,8 @@ public class TabSwitcherPaneCoordinatorUnitTest {
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(
+                mProfile, PriceTrackingUtilities.createPrefServiceForTesting());
         // Required to allow SendTabToSelfTabCardLabelData to be initialized.
         PersistedTabDataConfiguration.setUseTestConfig(true);
 

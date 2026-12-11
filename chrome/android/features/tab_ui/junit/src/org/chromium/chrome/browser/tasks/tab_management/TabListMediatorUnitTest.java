@@ -106,7 +106,6 @@ import org.chromium.base.Callback;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.FeatureOverrides;
-import org.chromium.base.ResettersForTesting;
 import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
@@ -142,6 +141,7 @@ import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFac
 import org.chromium.chrome.browser.optimization_guide.OptimizationGuideBridgeFactoryJni;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -227,6 +227,7 @@ import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.optimization_guide.OptimizationGuideDecision;
 import org.chromium.components.optimization_guide.proto.CommonTypesProto.Any;
 import org.chromium.components.optimization_guide.proto.HintsProto;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.tab_group_sync.LocalTabGroupId;
@@ -237,6 +238,7 @@ import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.NavigationController;
 import org.chromium.content_public.browser.NavigationHandle;
 import org.chromium.content_public.browser.WebContents;
@@ -462,6 +464,7 @@ public class TabListMediatorUnitTest {
     private Tab mTab1;
     private Tab mTab2;
     private TabListMediator mMediator;
+    private PrefService mPricePrefs;
     private TabListModel mModelList;
     private TabListConfig mTabListConfig;
     private RecyclerView.ViewHolder mFakeViewHolder1;
@@ -563,6 +566,9 @@ public class TabListMediatorUnitTest {
 
     @Before
     public void setUp() {
+        mPricePrefs = PriceTrackingUtilities.createPrefServiceForTesting();
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPricePrefs);
         OptimizationGuideBridgeFactoryJni.setInstanceForTesting(
                 mOptimizationGuideBridgeFactoryJniMock);
         TabGroupSyncFeaturesJni.setInstanceForTesting(mTabGroupSyncFeaturesJniMock);
@@ -3855,8 +3861,8 @@ public class TabListMediatorUnitTest {
                     doReturn(false).when(mediatorSpy).isTabInTabGroup(any());
                     PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(
                             signedInAndSyncEnabled);
-                    PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                            PriceTrackingUtilities.TRACK_PRICES_ON_TABS, priceTrackingEnabled);
+                    mPricePrefs.setBoolean(
+                            Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, priceTrackingEnabled);
                     Map<GURL, Any> responses = new HashMap<>();
                     responses.put(TAB1_URL, ANY_BUYABLE_PRODUCT_INITIAL);
                     responses.put(TAB2_URL, ANY_EMPTY);
@@ -4024,8 +4030,7 @@ public class TabListMediatorUnitTest {
         assertThat(mModelList.lastIndexForMessageItemFromType(PRICE_MESSAGE), equalTo(1));
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
+        mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
         mMediator.updateLayout();
         assertThat(mModelList.lastIndexForMessageItemFromType(PRICE_MESSAGE), equalTo(2));
     }
@@ -4108,12 +4113,7 @@ public class TabListMediatorUnitTest {
     public void testResetWithListOfTabs_CoalesceUpdateLayout() {
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
         setPriceTrackingEnabledForTesting(true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
-        ResettersForTesting.register(
-                () ->
-                        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.removeKey(
-                                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD));
+        mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
         if (mMediator != null) mMediator.destroy();
         mMediator =
                 new MediatorBuilder()
@@ -4299,8 +4299,7 @@ public class TabListMediatorUnitTest {
         ShoppingPersistedTabDataFetcher fetcher =
                 new ShoppingPersistedTabDataFetcher(mTab1, () -> mPriceWelcomeMessageController);
 
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, false);
+        mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, false);
         assertThat(
                 PriceTrackingUtilities.isPriceWelcomeMessageCardEnabled(mProfile), equalTo(false));
         fetcher.maybeShowPriceWelcomeMessage(mShoppingPersistedTabData);
@@ -7997,8 +7996,7 @@ public class TabListMediatorUnitTest {
         initAndAssertAllProperties();
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
+        mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
         PriceDrop priceDrop = new PriceDrop("1", "2");
         mPriceTabData = new PriceTabData(TAB1_ID, priceDrop);
         when(mShoppingPersistedTabData.getPriceDrop()).thenReturn(priceDrop);
@@ -9682,8 +9680,7 @@ public class TabListMediatorUnitTest {
                 .getSpanSize(anyInt());
         setPriceTrackingEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        PriceTrackingUtilities.SHARED_PREFERENCES_MANAGER.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, true);
+        mPricePrefs.setBoolean(Pref.PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_ENABLED, true);
         // Only the provider says incognito, so the price message isn't moved.
         when(mTabListDataProvider.isIncognitoBranded()).thenReturn(true);
 

@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.tasks.tab_management.PriceMessageService.Pric
 import org.chromium.chrome.browser.tasks.tab_management.PriceWelcomeMessageController.PriceMessageUpdateObserver;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties.UiType;
 import org.chromium.chrome.browser.tasks.tab_management.TabSwitcherMessageManager.MessageType;
+import org.chromium.components.user_prefs.UserPrefs;
 
 import java.util.List;
 
@@ -86,15 +87,18 @@ public class PriceWelcomeMessageControllerUnitTest {
 
     @Before
     public void setUp() {
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(
+                mProfile, PriceTrackingUtilities.createPrefServiceForTesting());
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
-        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(false);
+        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(mProfile, false);
 
         mTab = MockTab.createAndInitialize(TAB_ID, mProfile);
         MockTab.createAndInitialize(OTHER_TAB_ID, mProfile);
 
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
         PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
-        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(true);
+        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(mProfile, true);
 
         doNothing().when(mTabModel).addObserver(mTabModelObserverCaptor.capture());
         when(mTabModel.getCurrentTabSupplier()).thenReturn(mCurrentTabSupplier);
@@ -117,8 +121,6 @@ public class PriceWelcomeMessageControllerUnitTest {
     @After
     public void tearDown() {
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
-        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(true);
-        PriceTrackingUtilities.disablePriceWelcomeMessageCard();
     }
 
     @Test

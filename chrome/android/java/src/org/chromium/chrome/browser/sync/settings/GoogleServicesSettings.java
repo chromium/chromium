@@ -240,7 +240,7 @@ public class GoogleServicesSettings extends ChromeBaseSettingsFragment
             UnifiedConsentServiceBridge.setUrlKeyedAnonymizedDataCollectionEnabled(
                     getProfile(), (boolean) newValue);
         } else if (PREF_PRICE_TRACKING_ANNOTATIONS.equals(key)) {
-            PriceTrackingUtilities.setTrackPricesOnTabsEnabled((boolean) newValue);
+            PriceTrackingUtilities.setTrackPricesOnTabsEnabled(getProfile(), (boolean) newValue);
         }
         return true;
     }

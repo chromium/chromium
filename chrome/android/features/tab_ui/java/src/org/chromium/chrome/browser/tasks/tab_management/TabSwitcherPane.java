@@ -7,8 +7,6 @@ package org.chromium.chrome.browser.tasks.tab_management;
 import static org.chromium.chrome.browser.data_sharing.ui.versioning.VersionUpdateIphHandler.maybeShowVersioningIph;
 
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.os.Build;
 import android.view.View;
 import android.view.View.OnClickListener;
@@ -17,6 +15,7 @@ import androidx.annotation.PluralsRes;
 import androidx.core.util.Pair;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.Token;
 import org.chromium.base.ValueChangedCallback;
 import org.chromium.base.metrics.RecordUserAction;
@@ -57,6 +56,7 @@ import org.chromium.chrome.browser.user_education.IphCommandBuilder;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.feature_engagement.FeatureConstants;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.sensitive_content.SensitiveContentFeatures;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -101,10 +101,10 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
             new ValueChangedCallback<>(this::onTabSwitcherPaneCoordinatorChanged);
     private final Callback<Boolean> mScrollingObserver = this::onScrollingChanged;
     private final Callback<Boolean> mVisibilityObserver = this::onVisibilityChanged;
-    private final SharedPreferences mSharedPreferences;
     private final Supplier<TabModel> mTabModelSupplier;
     private final TabSwitcherPaneDrawableCoordinator mTabSwitcherPaneDrawableCoordinator;
-    private @Nullable OnSharedPreferenceChangeListener mPriceAnnotationsPrefListener;
+    private final CallbackController mCallbackController = new CallbackController();
+    private @Nullable PrefChangeRegistrar mPriceAnnotationsPrefChangeRegistrar;
     private @Nullable TabGroupSyncService mTabGroupSyncService;
     private final TabSwitcherDrawable mTabSwitcherDrawable;
     private final @Nullable ArchivedTabsAutoDeletePromoManager mArchivedTabsAutoDeletePromoManager;
@@ -112,7 +112,6 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
 
     /**
      * @param context The activity context.
-     * @param sharedPreferences The app shared preferences.
      * @param profileProviderSupplier The profile provider supplier.
      * @param factory The factory used to construct {@link TabSwitcherPaneCoordinator}s.
      * @param tabModelSupplier The supplier of the regular {@link TabModel}.
@@ -129,7 +128,6 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
      */
     TabSwitcherPane(
             Context context,
-            SharedPreferences sharedPreferences,
             OneshotSupplier<ProfileProvider> profileProviderSupplier,
             TabSwitcherPaneCoordinatorFactory factory,
             Supplier<TabModel> tabModelSupplier,
@@ -154,7 +152,6 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
                 tabGroupCreationUiDelegate,
                 xrSpaceModeObservableSupplier,
                 newTabButtonClickListener);
-        mSharedPreferences = sharedPreferences;
         mTabModelSupplier = tabModelSupplier;
         mTabSwitcherPaneDrawableCoordinator = tabSwitcherDrawableCoordinator;
 
@@ -173,7 +170,8 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
                         .setOnPress(this::onNewTabButtonClicked)
                         .build());
 
-        profileProviderSupplier.onAvailable(this::onProfileProviderAvailable);
+        profileProviderSupplier.onAvailable(
+                mCallbackController.makeCancelable(this::onProfileProviderAvailable));
         mIsVisibleSupplier.addSyncObserverAndPostIfNonNull(mVisibilityObserver);
         mTabSwitcherPaneCoordinatorSupplier.addSyncObserverAndPostIfNonNull(
                 mOnPaneCoordinatorChanged);
@@ -186,9 +184,10 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
         mTabSwitcherPaneCoordinatorSupplier.removeObserver(mOnPaneCoordinatorChanged);
         super.destroy();
         mTabSwitcherPaneDrawableCoordinator.destroy();
-        if (mPriceAnnotationsPrefListener != null) {
-            mSharedPreferences.unregisterOnSharedPreferenceChangeListener(
-                    mPriceAnnotationsPrefListener);
+        mCallbackController.destroy();
+        if (mPriceAnnotationsPrefChangeRegistrar != null) {
+            mPriceAnnotationsPrefChangeRegistrar.destroy();
+            mPriceAnnotationsPrefChangeRegistrar = null;
         }
         removeObservers();
         mTabSwitcherDrawable.removeTabSwitcherDrawableObserver(this);
@@ -298,21 +297,18 @@ public class TabSwitcherPane extends TabSwitcherPaneBase implements TabSwitcherD
                 && getTabListMode() == TabListMode.GRID) {
             return;
         }
-        mPriceAnnotationsPrefListener =
-                (_, key) -> {
-                    if (!PriceTrackingUtilities.TRACK_PRICES_ON_TABS.equals(key)
-                            || !mIsVisibleSupplier.get()) {
-                        return;
-                    }
-                    TabModel tabModel = mTabModelSupplier.get();
-                    TabSwitcherPaneCoordinator coordinator = getTabSwitcherPaneCoordinator();
-                    if (tabModel.isActiveModel()
-                            && tabModel.isTabStateInitialized()
-                            && coordinator != null) {
-                        coordinator.resetWithListOfTabs(tabModel.getRepresentativeTabList());
-                    }
-                };
-        mSharedPreferences.registerOnSharedPreferenceChangeListener(mPriceAnnotationsPrefListener);
+        mPriceAnnotationsPrefChangeRegistrar =
+                PriceTrackingUtilities.observeTrackPricesOnTabs(
+                        profile, this::onTrackPricesOnTabsChanged);
+    }
+
+    private void onTrackPricesOnTabsChanged() {
+        if (!mIsVisibleSupplier.get()) return;
+        TabModel tabModel = mTabModelSupplier.get();
+        TabSwitcherPaneCoordinator coordinator = getTabSwitcherPaneCoordinator();
+        if (tabModel.isActiveModel() && tabModel.isTabStateInitialized() && coordinator != null) {
+            coordinator.resetWithListOfTabs(tabModel.getRepresentativeTabList());
+        }
     }
 
     private void onVisibilityChanged(boolean visible) {

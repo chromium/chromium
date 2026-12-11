@@ -37,13 +37,13 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate.ModuleType;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingUtilities;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -58,6 +58,8 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
 import org.chromium.chrome.browser.ui.favicon.FaviconHelper.FaviconImageCallback;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.shadows.ShadowAppCompatResources;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -88,6 +90,7 @@ public class PriceChangeModuleMediatorUnitTest {
     private Context mContext;
     private PriceChangeModuleMediator mMediator;
     private SharedPreferencesManager mSharedPreferenceManager;
+    private PrefService mPrefService;
     private PropertyModel mModel;
     private MockTab mTab;
     private int mFaviconSize;
@@ -108,6 +111,9 @@ public class PriceChangeModuleMediatorUnitTest {
         doReturn(mTab).when(mTabModel).getTabById(mTab.getId());
         doReturn(true).when(mTabModelSelector).isTabStateInitialized();
         ShoppingPersistedTabDataService.setServiceForTesting(mService);
+        mPrefService = PriceTrackingUtilities.createPrefServiceForTesting();
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         mContext = RuntimeEnvironment.getApplication();
         mModel = new PropertyModel(PriceChangeModuleProperties.ALL_KEYS);
@@ -119,8 +125,7 @@ public class PriceChangeModuleMediatorUnitTest {
                         mTabModelSelector,
                         mFaviconHelper,
                         mImageFetcher,
-                        mModuleDelegate,
-                        ContextUtils.getAppSharedPreferences());
+                        mModuleDelegate);
         mSharedPreferenceManager = ChromeSharedPreferences.getInstance();
         mFaviconSize = mContext.getResources().getDimensionPixelSize(R.dimen.default_favicon_size);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
@@ -130,9 +135,6 @@ public class PriceChangeModuleMediatorUnitTest {
     public void tearDown() {
         mSharedPreferenceManager.writeStringSet(
                 PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP, new HashSet<>());
-        mSharedPreferenceManager.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, false);
-        mSharedPreferenceManager.writeBoolean(PriceTrackingUtilities.TRACK_PRICES_ON_TABS, false);
     }
 
     @Test
@@ -289,15 +291,10 @@ public class PriceChangeModuleMediatorUnitTest {
     @Test
     public void testPriceAnnotationSettingChange() {
         // Enabling the price annotation won't trigger any change.
-        mSharedPreferenceManager.writeBoolean(PriceTrackingUtilities.TRACK_PRICES_ON_TABS, true);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, true);
         verify(mModuleDelegate, never()).removeModule(mMediator.getModuleType());
 
-        // Irrelevant SharedPreferences change won't trigger any change.
-        mSharedPreferenceManager.writeBoolean(
-                PriceTrackingUtilities.PRICE_WELCOME_MESSAGE_CARD, false);
-        verify(mModuleDelegate, never()).removeModule(mMediator.getModuleType());
-
-        mSharedPreferenceManager.writeBoolean(PriceTrackingUtilities.TRACK_PRICES_ON_TABS, false);
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, false);
         verify(mModuleDelegate).removeModule(mMediator.getModuleType());
     }
 
@@ -305,7 +302,8 @@ public class PriceChangeModuleMediatorUnitTest {
     public void testDestroy() {
         mMediator.destroy();
 
-        mSharedPreferenceManager.writeBoolean(PriceTrackingUtilities.TRACK_PRICES_ON_TABS, false);
+        // The setting is no longer observed.
+        mPrefService.setBoolean(Pref.PRICE_TRACKING_TRACK_PRICES_ON_TABS, false);
         verify(mModuleDelegate, never()).removeModule(mMediator.getModuleType());
         verify(mTabModelSelector).removeObserver(eq(mMediator));
     }

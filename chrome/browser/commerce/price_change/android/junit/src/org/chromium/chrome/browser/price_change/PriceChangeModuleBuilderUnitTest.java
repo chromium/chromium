@@ -9,6 +9,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -38,6 +39,7 @@ import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.commerce.core.CommerceFeatureUtils;
 import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.shadows.ShadowAppCompatResources;
 
 /** Test relating to {@link PriceChangeModuleBuilder} */
@@ -62,6 +64,9 @@ public class PriceChangeModuleBuilderUnitTest {
         FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
         when(mProfile.isOffTheRecord()).thenReturn(false);
         when(mModuleDelegate.getProfile()).thenReturn(mProfile);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(
+                mProfile, PriceTrackingUtilities.createPrefServiceForTesting());
         CommerceFeatureUtilsJni.setInstanceForTesting(mCommerceFeatureUtilsJniMock);
         doReturn(true).when(mCommerceFeatureUtilsJniMock).isPriceAnnotationsEnabled(anyLong());
 
@@ -90,5 +95,28 @@ public class PriceChangeModuleBuilderUnitTest {
         assertTrue(mModuleBuilder.isEligible(mProfile));
         assertTrue(mModuleBuilder.build(mModuleDelegate, mBuildCallback));
         verify(mBuildCallback, times(1)).onResult(any(ModuleProvider.class));
+    }
+
+    @Test
+    public void testTrackPricesOnTabs_PerProfile() {
+        PriceTrackingFeatures.setIsSignedInAndSyncEnabledForTesting(true);
+        PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(true);
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(otherProfile);
+        UserPrefs.setPrefServiceForTesting(
+                otherProfile, PriceTrackingUtilities.createPrefServiceForTesting());
+        Profile incognitoProfile = mock(Profile.class);
+        when(incognitoProfile.isOffTheRecord()).thenReturn(true);
+        when(incognitoProfile.getOriginalProfile()).thenReturn(mProfile);
+
+        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(mProfile, true);
+        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(otherProfile, false);
+
+        assertTrue(PriceTrackingUtilities.isTrackPricesOnTabsEnabled(mProfile));
+        assertFalse(PriceTrackingUtilities.isTrackPricesOnTabsEnabled(otherProfile));
+        // Off-the-record profiles use the setting of their original profile.
+        assertTrue(PriceTrackingUtilities.isTrackPricesOnTabsEnabled(incognitoProfile));
+        PriceTrackingUtilities.setTrackPricesOnTabsEnabled(incognitoProfile, false);
+        assertFalse(PriceTrackingUtilities.isTrackPricesOnTabsEnabled(mProfile));
     }
 }

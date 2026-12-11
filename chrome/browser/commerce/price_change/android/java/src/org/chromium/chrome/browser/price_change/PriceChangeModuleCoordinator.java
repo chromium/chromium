@@ -6,7 +6,6 @@ package org.chromium.chrome.browser.price_change;
 
 import android.content.Context;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.magic_stack.ModuleDelegate;
 import org.chromium.chrome.browser.magic_stack.ModuleProvider;
@@ -45,8 +44,7 @@ public class PriceChangeModuleCoordinator implements ModuleProvider {
                                 ImageFetcherConfig.IN_MEMORY_WITH_DISK_CACHE,
                                 profile.getProfileKey(),
                                 GlobalDiscardableReferencePool.getReferencePool()),
-                        moduleDelegate,
-                        ContextUtils.getAppSharedPreferences());
+                        moduleDelegate);
     }
 
     /** Show price change module. */

@@ -614,18 +614,6 @@ public final class ChromePreferenceKeys {
     public static final String PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP =
             "Chrome.PriceTracking.IDsForTabsWithPriceDrop";
 
-    /** Whether the PriceWelcomeMessageCard is enabled. */
-    public static final String PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD =
-            "Chrome.PriceTracking.PriceWelcome";
-
-    /** Indicates how many times the PriceWelcomeMessageCard has shown in the tab switcher. */
-    public static final String PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT =
-            "Chrome.PriceTracking.PriceWelcomeShowCount";
-
-    /** Whether users turn on the feature track prices on tabs. */
-    public static final String PRICE_TRACKING_TRACK_PRICES_ON_TABS =
-            "Chrome.PriceTracking.TrackPricesOnTabs";
-
     /** Is this client in a metrics reporting group. */
     public static final String PRIVACY_IN_SAMPLE_FOR_METRICS = "in_metrics_sample";
 
@@ -1052,9 +1040,12 @@ public final class ChromePreferenceKeys {
                 // Migrated 12/2026 to prefs::kPriceTrackingChromeManagedNotificationsTimestamps.
                 "Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
                 PRICE_TRACKING_IDS_FOR_TABS_WITH_PRICE_DROP,
-                PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD,
-                PRICE_TRACKING_PRICE_WELCOME_MESSAGE_CARD_SHOW_COUNT,
-                PRICE_TRACKING_TRACK_PRICES_ON_TABS,
+                // Migrated 12/2026 to prefs::kPriceTrackingPriceWelcomeMessageCardEnabled.
+                "Chrome.PriceTracking.PriceWelcome",
+                // Migrated 12/2026 to prefs::kPriceTrackingPriceWelcomeMessageCardShowCount.
+                "Chrome.PriceTracking.PriceWelcomeShowCount",
+                // Migrated 12/2026 to prefs::kPriceTrackingTrackPricesOnTabs.
+                "Chrome.PriceTracking.TrackPricesOnTabs",
                 // Migrated 12/2026 to prefs::kPriceTrackingUserManagedNotificationsTimestamps.
                 "Chrome.PriceTracking.UserManagedNotificationsTimestamps",
                 PRIVACY_IN_SAMPLE_FOR_CRASHES,
