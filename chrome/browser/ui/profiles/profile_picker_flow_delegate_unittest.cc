@@ -12,6 +12,7 @@
 #include "base/not_fatal_until.h"
 #include "base/test/gtest_util.h"
 #include "base/test/mock_callback.h"
+#include "chrome/browser/ui/profiles/profile_picker.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
@@ -68,24 +69,14 @@ TEST_F(ProfilePickerFlowDelegateTest, ScopedBindingLifecycle) {
   binding.reset();
 }
 
-TEST_F(ProfilePickerFlowDelegateTest, ScopedBindingEnforcesNonNullAndUnique) {
+TEST(ProfilePickerFlowDelegateDeathTest, ScopedBindingRejectsNullWebContents) {
   StubProfilePickerFlowDelegate delegate;
-  std::unique_ptr<content::WebContents> contents =
-      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
-
   EXPECT_CHECK_DEATH(
       ProfilePickerFlowDelegate::ScopedBinding(nullptr, &delegate));
-  EXPECT_CHECK_DEATH(
-      ProfilePickerFlowDelegate::ScopedBinding(contents.get(), nullptr));
-
-  ProfilePickerFlowDelegate::ScopedBinding binding(contents.get(), &delegate);
-  EXPECT_CHECK_DEATH(
-      ProfilePickerFlowDelegate::ScopedBinding(contents.get(), &delegate));
 }
 
-TEST_F(ProfilePickerFlowDelegateTest, DefaultClassicOnlyMethodsHitNotReached) {
+TEST(ProfilePickerFlowDelegateDeathTest, DefaultSwitchToSignInHitsNotReached) {
   StubProfilePickerFlowDelegate delegate;
-
   EXPECT_NOTREACHED_DEATH(
       delegate.SwitchToSignIn(SK_ColorBLUE, base::OnceCallback<void(bool)>()),
       base::NotFatalUntil::M165, UNTIL_THEN({
@@ -96,10 +87,13 @@ TEST_F(ProfilePickerFlowDelegateTest, DefaultClassicOnlyMethodsHitNotReached) {
         // Null callback is also safe while non-fatal.
         delegate.SwitchToSignIn(SK_ColorBLUE, base::OnceCallback<void(bool)>());
       }));
+}
 
+TEST(ProfilePickerFlowDelegateDeathTest, DefaultSwitchToReauthHitsNotReached) {
+  StubProfilePickerFlowDelegate delegate;
   EXPECT_NOTREACHED_DEATH(
       delegate.SwitchToReauth(
-          &profile_, base::OnceCallback<void(bool)>(),
+          /*profile=*/nullptr, base::OnceCallback<void(bool)>(),
           base::OnceCallback<void(const ForceSigninUIError&)>()),
       base::NotFatalUntil::M165, UNTIL_THEN({
         base::MockCallback<base::OnceCallback<void(bool)>> switch_callback;
@@ -107,26 +101,58 @@ TEST_F(ProfilePickerFlowDelegateTest, DefaultClassicOnlyMethodsHitNotReached) {
             error_callback;
         EXPECT_CALL(switch_callback, Run(false));
         EXPECT_CALL(error_callback, Run).Times(0);
-        delegate.SwitchToReauth(&profile_, switch_callback.Get(),
+        delegate.SwitchToReauth(/*profile=*/nullptr, switch_callback.Get(),
                                 error_callback.Get());
       }));
+}
 
+TEST(ProfilePickerFlowDelegateDeathTest,
+     DefaultSwitchToSignedOutPostIdentityFlowHitsNotReached) {
+  StubProfilePickerFlowDelegate delegate;
   EXPECT_NOTREACHED_DEATH(
       delegate.SwitchToSignedOutPostIdentityFlow(SK_ColorGREEN),
       base::NotFatalUntil::M165, UNTIL_THEN({
         delegate.SwitchToSignedOutPostIdentityFlow(SK_ColorGREEN);
       }));
+}
 
+TEST(ProfilePickerFlowDelegateDeathTest,
+     DefaultCancelSignInFlowHitsNotReached) {
+  StubProfilePickerFlowDelegate delegate;
   EXPECT_NOTREACHED_DEATH(delegate.CancelSignInFlow(),
                           base::NotFatalUntil::M165,
                           UNTIL_THEN({ delegate.CancelSignInFlow(); }));
+}
 
+TEST(ProfilePickerFlowDelegateDeathTest,
+     DefaultConfirmProfileSwitchToLockedProfileHitsNotReached) {
+  StubProfilePickerFlowDelegate delegate;
   EXPECT_NOTREACHED_DEATH(delegate.ConfirmProfileSwitchToLockedProfile(
                               base::FilePath(FILE_PATH_LITERAL("ignored"))),
                           base::NotFatalUntil::M165, UNTIL_THEN({
                             delegate.ConfirmProfileSwitchToLockedProfile(
                                 base::FilePath(FILE_PATH_LITERAL("ignored")));
                           }));
+}
+
+using ProfilePickerFlowDelegateBindingDeathTest = ProfilePickerFlowDelegateTest;
+
+TEST_F(ProfilePickerFlowDelegateBindingDeathTest,
+       ScopedBindingRejectsNullDelegate) {
+  std::unique_ptr<content::WebContents> contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  EXPECT_CHECK_DEATH(
+      ProfilePickerFlowDelegate::ScopedBinding(contents.get(), nullptr));
+}
+
+TEST_F(ProfilePickerFlowDelegateBindingDeathTest,
+       ScopedBindingRejectsDuplicateBinding) {
+  StubProfilePickerFlowDelegate delegate;
+  std::unique_ptr<content::WebContents> contents =
+      content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+  ProfilePickerFlowDelegate::ScopedBinding binding(contents.get(), &delegate);
+  EXPECT_CHECK_DEATH(
+      ProfilePickerFlowDelegate::ScopedBinding(contents.get(), &delegate));
 }
 
 }  // namespace
