@@ -139,6 +139,8 @@ ToolbarIconContainerView::ToolbarIconContainerView(
 ToolbarIconContainerView::~ToolbarIconContainerView() {
   // |this| observes its child buttons and binds callbacks to them in
   // ObserveButton(), so destroy them while |this| is still intact.
+  highlighted_buttons_.clear();
+  main_item_ = nullptr;
   RemoveAllChildViews();
 }
 
@@ -148,6 +150,8 @@ void ToolbarIconContainerView::AddMainItem(views::View* item) {
   auto* const main_button = views::Button::AsButton(item);
   if (main_button) {
     ObserveButton(main_button);
+  } else {
+    observed_views_.AddObservation(main_item_);
   }
 
   AddChildViewRaw(main_item_.get());
@@ -164,7 +168,7 @@ void ToolbarIconContainerView::ObserveButton(views::Button* button) {
   }
   subscriptions_.push_back(button->AddStateChangedCallback(base::BindRepeating(
       &ToolbarIconContainerView::UpdateHighlight, base::Unretained(this))));
-  button->AddObserver(this);
+  observed_views_.AddObservation(button);
 }
 
 bool ToolbarIconContainerView::GetHighlighted() const {
@@ -217,6 +221,14 @@ void ToolbarIconContainerView::OnViewFocused(views::View* observed_view) {
 
 void ToolbarIconContainerView::OnViewBlurred(views::View* observed_view) {
   UpdateHighlight();
+}
+
+void ToolbarIconContainerView::OnViewIsDeleting(views::View* observed_view) {
+  if (observed_view == main_item_) {
+    main_item_ = nullptr;
+  }
+  highlighted_buttons_.erase(observed_view);
+  observed_views_.RemoveObservation(observed_view);
 }
 
 views::AnimatingLayoutManager*

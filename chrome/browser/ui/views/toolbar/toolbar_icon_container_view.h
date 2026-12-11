@@ -6,8 +6,10 @@
 #define CHROME_BROWSER_UI_VIEWS_TOOLBAR_TOOLBAR_ICON_CONTAINER_VIEW_H_
 
 #include <list>
+#include <set>
 
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/compositor/layer_delegate.h"
@@ -51,6 +53,7 @@ class ToolbarIconContainerView : public views::View,
   // views::ViewObserver:
   void OnViewFocused(views::View* observed_view) override;
   void OnViewBlurred(views::View* observed_view) override;
+  void OnViewIsDeleting(views::View* observed_view) override;
 
   bool uses_highlight() const { return uses_highlight_; }
 
@@ -105,18 +108,18 @@ class ToolbarIconContainerView : public views::View,
 
   // The main view is nominally always present and is last child in the view
   // hierarchy.
-  raw_ptr<views::View, AcrossTasksDanglingUntriaged> main_item_ = nullptr;
+  raw_ptr<views::View> main_item_ = nullptr;
 
   // Points to the child buttons that we know are currently highlighted.
-  // TODO(pbos): Consider observing buttons leaving our hierarchy and removing
-  // them from this set.
-  std::set<raw_ptr<const views::Button, DanglingUntriaged>>
-      highlighted_buttons_;
+  std::set<raw_ptr<const views::View>> highlighted_buttons_;
 
   RoundRectBorder border_{this};
 
   // Tracks when the widget is restored and resets the layout.
   std::unique_ptr<WidgetRestoreObserver> restore_observer_;
+
+  base::ScopedMultiSourceObservation<views::View, views::ViewObserver>
+      observed_views_{this};
 
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       widget_observation_{this};
