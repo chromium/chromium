@@ -717,6 +717,7 @@
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 картица}one{# картица}few{# картице}other{# картица}}</translation>
 <translation id="3792938779249970121">Изаберите налог</translation>
 <translation id="3795154175078851242">Копирај слику са линком</translation>
+<translation id="3795436270513738622">Отвори линк у подељеном приказу</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, изабрана закачена картица без архивирања са звуком</translation>
 <translation id="3810973564298564668">Управљај</translation>
 <translation id="3819178904835489326">Избрисана преузимања: <ph name="NUMBER_OF_DOWNLOADS" /></translation>

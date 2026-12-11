@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">તમારા ડિવાઇસમાંની ફાઇલોમાં કે ફોલ્ડરોમાં ફેરફાર કરવાની મંજૂરી નથી</translation>
 <translation id="1177548198167638471">ફરીથી પૂછશો નહીં</translation>
 <translation id="1177863135347784049">કસ્ટમ</translation>
+<translation id="1177936198506050342">કનેક્શન નિષ્ફળ થયું (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">આ સાઇટ વાંચવા અને તેમાં ફેરફાર કરવાની મંજૂરી આપી છે</translation>
 <translation id="1178581264944972037">થોભો</translation>
 <translation id="117916940443676133">તમારી સુરક્ષા કી પિન વડે સુરક્ષિત નથી. સાઇન-ઇન ડેટા મેનેજ કરવા માટે, પહેલાં પિન બનાવો.</translation>
 <translation id="1179400851034021914">IBAN અમાન્ય છે</translation>
 <translation id="118057123461613219">વધુ પ્રમાણમાં મેમરી બચત</translation>
 <translation id="1181037720776840403">કાઢી નાખો</translation>
+<translation id="1182836053331840193">છુપાયેલા. 'Chromeને કસ્ટમાઇઝ કરો'માં વિજેટ શોધો</translation>
 <translation id="1184037892196730210">સ્ક્રીનને કાસ્ટ કરી શકતા નથી</translation>
 <translation id="1187214683155615962">પર્ફોર્મન્સ સંબંધી સમસ્યાનું અલર્ટ</translation>
 <translation id="1187722533808055681">નિષ્ક્રિય વેકઅપ્સ</translation>
@@ -967,6 +969,7 @@
 <translation id="2051669996101374349">જ્યારે પણ શક્ય હોય ત્યારે HTTPSનો ઉપયોગ કરો અને તેને સપોર્ટ કરતી ન હોય તેવી સાઇટને લોડ કરતા પહેલાં ચેતવણી મેળવો. તમે વિગતવાર સુરક્ષાનું સેટિંગ ચાલુ કરેલું હોવાથી તમે આ સેટિંગ બદલી શકતા નથી.</translation>
 <translation id="2052353138844549871">મેનેજ ન થતી પ્રોફાઇલ સાથે Gemini Enterpriseનો ઉપયોગ કરવાનો સુઝાવ આપવામાં આવતો નથી</translation>
 <translation id="2052723746739622752">Geminiને અનપિન કરો</translation>
+<translation id="2054657007637467767">સેવા ઉપલબ્ધ નથી; થોડા સમય પછી ફરી પ્રયાસ કરો.</translation>
 <translation id="2061366302742593739">બતાવવા માટે કંઈ નથી</translation>
 <translation id="2061589908388230480">જો Chromiumને તમારો કોઈ પાસવર્ડ સાર્વજનિક ડેટા ઉલ્લંઘનમાં જોવા મળે અને જો તમે સાઇન ઇન કર્યું હોય, તો Google Password Manager તમારા માટે તમારો પાસવર્ડ બદલવાની ઑફર કરી શકે છે. <ph name="BEGIN_LINK" />ઑટોમૅટિક રીતે પાસવર્ડ બદલવાની સુવિધા વિશે વધુ<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">તમે બધી વિન્ડો બંધ કરો ત્યારે ડેટા ડિલીટ કરો. ડેટા પર તમે જોઈ રહ્યા હો તે સાઇટને સમાન જ પ્રક્રિયા કરવામાં આવે છે</translation>
@@ -1934,6 +1937,7 @@
 <translation id="3109161228145689140">ખાનગી, અનામી, છૂપું, ગુપ્ત, સલામતી, ટ્રૅકિંગ સુરક્ષા, કુકી, સાફ કરો, કૅશ મેમરી, છૂપી વિન્ડો ખોલો</translation>
 <translation id="3109206895301430738">સાચવેલા ટૅબના ગ્રૂપ</translation>
 <translation id="3109724472072898302">સંકુચિત</translation>
+<translation id="3111160012329776038">આ પેજને તમારું બનાવો</translation>
 <translation id="3112378005171663295">સંકુચિત કરો</translation>
 <translation id="3112532142993641404">તમારા અન્ય ડિવાઇસમાંના તમારા ટૅબ મેળવવા માટે, સાઇન ઇન કરો અને ઇતિહાસ સિંક કરો. તમને તમારા બધા ડિવાઇસ પર તમારા બુકમાર્ક તેમજ બીજું ઘણું મળશે. તમે કોઈપણ સમયે સેટિંગમાં જઈને સિંક કરવાનું બંધ કરી શકો છો. Google તમારા ઇતિહાસના આધારે Search અને અન્ય સેવાઓને મનગમતી બનાવી શકે છે.</translation>
 <translation id="311347022006935575">આ ટૅબ ઉમેરવામાં આવ્યું</translation>
@@ -2474,6 +2478,7 @@
 <translation id="3666196264870170605">Intel વાઇ-ફાઇ NICs ડીબગ ડમ્પ</translation>
 <translation id="3666971425390608309">ડાઉનલોડ થોભાવ્યું: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">તમારા <ph name="DEVICE_TYPE" /> પર તમારા ટૅબના ગ્રૂપનો ઉપયોગ કરો</translation>
+<translation id="3668645023570871543">તમારા રિસર્ચ, પ્લાન અને નોંધને એક નજરમાં જોઈ શકાય તે રીતે રાખો.</translation>
 <translation id="3668703890943804691">ટાસ્ક રોકવામાં આવ્યો</translation>
 <translation id="3670113805793654926">કોઈ પણ વિક્રેતા પાસે ઉપલબ્ધ ડિવાઇસની શ્રેણી</translation>
 <translation id="3670159164851218963">AI મોડ ઇતિહાસ</translation>
@@ -2893,6 +2898,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">સેટિંગ સાચવી. સિંક શરૂ થયું.</translation>
+<translation id="4091346685368677743">સિસ્ટમ ઑડિયો સાથે શેર કરો. પ્રતિસાદ ટાળવા માટે આ ડિવાઇસ મ્યૂટ કરવામાં આવશે.</translation>
 <translation id="4092709865241032354">Google Password Managerને તમારી સાઇન-ઇનની માહિતી સાચવવામાં સહાય કરવા માટે, આ સાઇટ માટેનું તમારું વપરાશકર્તાનું નામ ઉમેરો</translation>
 <translation id="4093955363990068916">સ્થાનિક ફાઇલ:</translation>
 <translation id="4095425503313512126">બ્રાઉઝ કરવું અને શોધવું વધુ ઝડપી બને છે</translation>
@@ -4190,6 +4196,7 @@
 <translation id="5541091577812545428">પાસવર્ડ બદલાયો નથી</translation>
 <translation id="5542132724887566711">પ્રોફાઇલ</translation>
 <translation id="5543983818738093899">સ્થિતિ માટે તપાસી રહ્યું છે...</translation>
+<translation id="5544910982070988770">કાર્ડમાં તમારો દિવસ</translation>
 <translation id="554517701842997186">રેન્ડરર</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{ગ્રૂપમાં ટૅબ ઉમેરો}one{ગ્રૂપમાં ટૅબ ઉમેરો}other{ગ્રૂપમાં ટૅબ ઉમેરો}}</translation>
 <translation id="554535686826424776">કૂપન શોધો</translation>
@@ -5134,6 +5141,7 @@
 <translation id="6602937173026466876">તમારા પ્રિન્ટરને ઍક્સેસ કરો</translation>
 <translation id="6603185457265641428">ઇતિહાસ સિંક કરવો કે નહીં, તે પસંદ કરો</translation>
 <translation id="6605847144724004692">કોઈ વપરાશકર્તાએ હજુ રેટ કરેલ નથી.</translation>
+<translation id="6607616419565585433">અમાન્ય લૉગ ઇન વિગતો (સર્વર દ્વારા લૉગ ઇન વિગતો નકારવામાં આવી).</translation>
 <translation id="6607831829715835317">વધુ સા&amp;ધનો</translation>
 <translation id="6608725880745776452"><ph name="DEVICE" />માંથી તમારા પાસવર્ડ અને બીજું ઘણું મેળવો</translation>
 <translation id="6609478180749378879">તમે 'છૂપા મોડ'થી બહાર નીકળો, તે પછી સાઇન-ઇન ડેટા આ ડિવાઇસ પર સ્ટોર કરવામાં આવશે. તમે તમારા ડિવાઇસ વડે આ વેબસાઇટમાં થોડા સમય પછી સાઇન ઇન કરી શકશો.</translation>
@@ -5490,6 +5498,7 @@
 <translation id="697312151395002334">પૉપ-અપ મોકલવા અને રીડાયરેક્ટનો ઉપયોગ કરવાની મંજૂરી છે</translation>
 <translation id="69739764870135975">જો Google તમારું ડિફૉલ્ટ શોધ એન્જિન પણ હોય, તો તમને બહેતર અને સંદર્ભ સાથે સંબંધિત સૂચનો જોવા મળશે</translation>
 <translation id="6975703659587052829">મહત્ત્વપૂર્ણ સુરક્ષા અપડેટ</translation>
+<translation id="6977072448896632778">વિનંતી રદ કરી.</translation>
 <translation id="6978121630131642226">શોધ એન્જિન</translation>
 <translation id="6979041727349121225">એનર્જી સેવર</translation>
 <translation id="6979044105893951891">મેનેજ કરેલા અતિથિ સત્રો લૉન્ચ કરો અને બહાર નીકળો</translation>
@@ -5991,6 +6000,7 @@
 <translation id="749028671485790643">વ્યક્તિ <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">બાકીના પાસવર્ડ ચેક કરો</translation>
 <translation id="7493355200491857618">સંરક્ષિત કન્ટેન્ટના ઓળખકર્તાઓને નકારવામાં આવ્યા</translation>
+<translation id="7496914811650928195">શોધ અને શૉર્ટકટ</translation>
 <translation id="7497981768003291373">તમારી પાસે તાજેતરમાં કૅપ્ચર કરેલ કોઈ WebRTC ટેક્સ્ટ લૉગ નથી.</translation>
 <translation id="7502220299952823578">"આ સાઇટને હંમેશાં સક્રિય રાખો" સૂચિમાં ઉમેરો</translation>
 <translation id="7502528909759062987"><ph name="DEVICE_NAME" /> પર ટૅબ કાસ્ટ કરવાનું થોભાવો</translation>
@@ -6947,6 +6957,7 @@
 <translation id="8564894539416715395">નવું ટૅબ પેજ</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" />ને કાઢી નાખીએ?</translation>
 <translation id="8566916288687510520">નવો પાસવર્ડ મેળવ્યો</translation>
+<translation id="8567071953506976243">વિજેટ બ્રાઉઝ કરો</translation>
 <translation id="8569682776816196752">કોઈ ગંતવ્યો મળ્યાં નથી</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" />ની પૉલિસીઓ</translation>
 <translation id="8571213806525832805">છેલ્લા 4 અઠવાડિયા</translation>

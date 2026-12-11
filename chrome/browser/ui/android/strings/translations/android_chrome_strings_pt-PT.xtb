@@ -717,6 +717,7 @@ Só alguém com a sua frase de acesso pode ler os dados encriptados. A Google n�
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 separador}other{# separadores}}</translation>
 <translation id="3792938779249970121">Selecione a conta</translation>
 <translation id="3795154175078851242">Copiar imagem com link</translation>
+<translation id="3795436270513738622">Abrir link na vista dividida</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, separador de navegação anónima audível fixado selecionado</translation>
 <translation id="3810973564298564668">Administrar</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> transferências eliminadas</translation>

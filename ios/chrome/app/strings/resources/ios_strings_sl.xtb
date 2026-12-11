@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Tega dejanja ni mogoče razveljaviti</translation>
 <translation id="2969979262385602596">Failed to sign in. Please try again later.</translation>
 <translation id="2975761176769946178">Vnesti morate URL.</translation>
+<translation id="2976021065742004496">Nakupujte, načrtujte in vprašajte o čemer koli na strani</translation>
 <translation id="297667759942911166">Sodelujte v skupinah zavihkov</translation>
 <translation id="2986080119218811913">Nazaj na <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Če želite uporabljati Geminija v Chromu, se prijavite v Chrome z računom Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Sprotna zaščita z uporabo umetne inteligence pred nevarnimi spletnimi mesti, prenosi in razširitvami, ki temelji na podatkih brskanja, poslanih Googlu</translation>
 <translation id="4231395118547300571">Obvestila varnostnega preverjanja so vklopljena</translation>
 <translation id="4232817129213135694">Nastavitev ključev za dostop za to napravo</translation>
+<translation id="4235373062340853035">Vprašajte o čemer koli na strani</translation>
 <translation id="4237377247299956313">Dotaknite se možnosti za <ph name="BEGIN_BOLD" />privzeto aplikacijo za brskanje<ph name="END_BOLD" />.</translation>
 <translation id="424063167283213501">Shranite številko rednega potnika</translation>
 <translation id="4241893428331130998">Ni shranjenih gesel ali ključev za dostop</translation>
@@ -1221,7 +1223,6 @@
 <translation id="4840495572919996524">Vaši zaznamki, zgodovina, gesla in drugo ne bodo več sinhronizirani z Google Računom.</translation>
 <translation id="484280513275854557">Bili ste odjavljeni; podatki brskanja so bili izbrisani</translation>
 <translation id="484462545196658690">Samodejno</translation>
-<translation id="4846662396507502151">Hitreje brskajte z novo orodno vrstico</translation>
 <translation id="4850669014075537160">Drsenje</translation>
 <translation id="4850886885716139402">Prikaži</translation>
 <translation id="4854068532375923088">Aplikaciji »Gemini« omogočite uporabo fotoaparata</translation>
@@ -1346,7 +1347,6 @@
 <translation id="518997337573684769">Pošiljanje poročila o zrušitvah …</translation>
 <translation id="519528950056409240">Dovolite Denarnici deljenje podatkov</translation>
 <translation id="519530786644929958">Prenos ni uspel in ga ni mogoče poskusiti znova.</translation>
-<translation id="519620255540220054">Prilagodite domačo stran</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Razvrščanje zavihkov v skupine</translation>
 <translation id="5200894869889836319">Možnosti za nastavitev dovoljenj</translation>
@@ -1472,6 +1472,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="5613297089029360427">Razvrsti glede na najnovejše</translation>
 <translation id="561349411957324076">Dokončano</translation>
 <translation id="5614553682702429503">Želite shraniti geslo?</translation>
+<translation id="5614666236296939157">Samodejno iskanje</translation>
 <translation id="5617769621178348890">Odpri v aplikaciji Datoteke</translation>
 <translation id="5619871095170816857">Na tej kartici je prikazan nazadnje uporabljen odprti zavihek v vseh sinhroniziranih napravah v zadnjih 24 urah.</translation>
 <translation id="5624120631404540903">Upravljanje gesel</translation>
@@ -1844,7 +1845,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6685259053455152195">Bližnjice za hitro spreminjanje nastavitev in uporabo funkcij v naslovni vrstici.</translation>
 <translation id="6689342293888598653">Ozadje v beli barvi</translation>
 <translation id="6689685206615181381">Na voljo je samo anonimni način</translation>
-<translation id="6705491067826837934">Vaši kontrolniki, kjer jih potrebujete</translation>
 <translation id="6708501134077648845">Možnosti gesel</translation>
 <translation id="6709964700841491574">Način zaklepa</translation>
 <translation id="6710079714193676716">Upravlja vaša organizacija. Nekatere funkcije morda niso na voljo. <ph name="BEGIN_LINK" />Več o tem<ph name="END_LINK" /></translation>
@@ -1913,7 +1913,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6903282483217634857">Premik desno</translation>
 <translation id="6903907808598579934">Vklopi sinhronizacijo</translation>
 <translation id="6906448540340261898">Poskrbite, da boste v računu Google lahko vedno uporabljali gesla</translation>
-<translation id="6906978870282539723">Prejmite pomoč v zvezi z zavihki in opravili</translation>
 <translation id="6908734251759299256">Posodobite brskalnik</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Samo v tej napravi.</translation>
 <translation id="6914583639806229067">Iskanje slike, ki ste jo kopirali</translation>
@@ -1984,6 +1983,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="7154417656353909837">Odstrani naslove</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sinhronizirajte zaznamke, zgodovino in drugo v vseh napravah</translation>
+<translation id="7164359352230417740">Primerjajte in povzemite v več zavihkih</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">Spletno mesto <ph name="SITE_DOMAIN" /> lahko uporablja kamero, kadar koli obiščete to spletno mesto</translation>
 <translation id="7173114856073700355">Odpri nastavitve</translation>
@@ -2340,6 +2340,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="8233237502828137700">Zapiranje promocijske pasice</translation>
 <translation id="823339794112333264">Vklop mikrofona</translation>
 <translation id="8244387390464017490">Prilagoditev novega zavihka</translation>
+<translation id="824542549449245880">Zapiranje Geminija</translation>
 <translation id="8250920743982581267">Dokumenti</translation>
 <translation id="8258734532103758067">Podatki so bili izvoženi</translation>
 <translation id="8258999165172757081">Dodano</translation>

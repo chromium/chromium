@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">Vaše záložky, historie, hesla a další nastavení již nebudou synchronizovány do účtu Google.</translation>
 <translation id="484280513275854557">Byli jste odhlášeni a byly vymazány údaje o prohlížení</translation>
 <translation id="484462545196658690">Automaticky</translation>
-<translation id="4846662396507502151">Procházejte rychleji s novou lištou</translation>
 <translation id="4850669014075537160">Posouvání</translation>
 <translation id="4850886885716139402">Zobrazit</translation>
 <translation id="4854068532375923088">Povolte Gemini používat fotoaparát</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">Odesílání zprávy o selhání…</translation>
 <translation id="519528950056409240">Povolte Peněžence sdílet data</translation>
 <translation id="519530786644929958">Stahování neúspěšné, nelze obnovit.</translation>
-<translation id="519620255540220054">Přizpůsobit domovskou stránku</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Uspořádejte si karty do skupin</translation>
 <translation id="5200894869889836319">Možnosti nastavení oprávnění</translation>
@@ -1844,7 +1842,6 @@ Funkce Handoff musí být povolena také v Nastavení v sekci Obecné a zaříze
 <translation id="6685259053455152195">Zkratky k rychlé úpravě nastavení a používání funkcí z adresního řádku.</translation>
 <translation id="6689342293888598653">Bílá barva pozadí</translation>
 <translation id="6689685206615181381">Je k dispozici pouze anonymní režim</translation>
-<translation id="6705491067826837934">Ovládací prvky, kde je potřebujete</translation>
 <translation id="6708501134077648845">Možnosti hesel</translation>
 <translation id="6709964700841491574">Režim blokování</translation>
 <translation id="6710079714193676716">Spravováno vaší organizací. Některé funkce mohou být nedostupné. <ph name="BEGIN_LINK" />Další informace<ph name="END_LINK" /></translation>
@@ -1913,7 +1910,6 @@ Pokud chcete pokračovat z počítače, přepněte na <ph name="OTHER_EMAIL" />
 <translation id="6903282483217634857">Přesunout doprava</translation>
 <translation id="6903907808598579934">Zapnout synchronizaci</translation>
 <translation id="6906448540340261898">Zajistěte, abyste vždy mohli používat hesla ve svém účtu Google</translation>
-<translation id="6906978870282539723">Nechte si pomoct s kartami a úkoly</translation>
 <translation id="6908734251759299256">Aktualizujte prohlížeč</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Pouze na tomto zařízení</translation>
 <translation id="6914583639806229067">Vyhledat zkopírovaný obrázek</translation>

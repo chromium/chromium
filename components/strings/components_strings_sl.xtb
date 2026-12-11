@@ -858,6 +858,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2413528052993050574">Strežniku ni uspelo dokazati, da je <ph name="DOMAIN" />; njegovo varnostno potrdilo je bilo morda preklicano. Razlog za to je lahko napačna konfiguracija ali napadalčevo prestrezanje povezave.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Temno</translation>
+<translation id="2425492359998362660">Nepodpisano</translation>
 <translation id="2429702686644080813">Prijavite se, če želite shraniti videoposnetek</translation>
 <translation id="2429716554270894715">Fabric (Waterproof)</translation>
 <translation id="2436186046335138073">Dovoli gostitelju <ph name="HANDLER_HOSTNAME" /> odpreti vse povezave za <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2679659833697380">Vaši podatki so shranjeni v napravi</translation>
 <translation id="2683195745483370038">Najdeni so bili drugi rezultati</translation>
 <translation id="2686919536310834199">Pošlji povratne informacije za funkcijo »Pomoč pri pisanju«.</translation>
+<translation id="2687416458665007743">Preberite več in upravljajte v nastavitvah</translation>
 <translation id="2687555958734450033">Najustreznejše</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Da, nadaljuj</translation>
@@ -1171,6 +1173,7 @@ V nasprotnem primeru bodo to blokirale nastavitve zasebnosti. S tem bo vsebina, 
 <translation id="2962073860865348475">12 x 18 palcev</translation>
 <translation id="2965779286557330949">Samo še nekaj sekund …</translation>
 <translation id="2967098518029543669">shranite ga v računu Google</translation>
+<translation id="2970246374182665350">Ko ste prijavljeni, lahko <ph name="DOMAIN" /> na podprtih spletnih mestih potrdi <ph name="EMAIL" />, da vam ni treba preverjati nabiralnika za prejeto pošto. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Uveljavi</translation>
 <translation id="2974468223369775963">Te številke IBAN ni bilo mogoče shraniti v računu Google. Namesto tega je shranjena v Chromu v tej napravi. Chrome vas bo ob naslednji uporabi te številke IBAN znova vprašal.</translation>
 <translation id="297667759942911166">Sodelujte v skupinah zavihkov</translation>

@@ -717,6 +717,7 @@
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 раздел}other{# раздела}}</translation>
 <translation id="3792938779249970121">Избиране на профил</translation>
 <translation id="3795154175078851242">Копиране на изображението с връзка</translation>
+<translation id="3795436270513738622">Отваряне на връзката в режим на разделен изглед</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" /> – избран фиксиран раздел в режим „инкогнито“, който възпроизвежда звук</translation>
 <translation id="3810973564298564668">Управление</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> изтегляния бяха изтрити</translation>

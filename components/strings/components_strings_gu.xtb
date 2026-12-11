@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">આ સર્વર સાબિત કરી શક્યું નથી કે તે <ph name="DOMAIN" /> છે; તેનું સુરક્ષા પ્રમાણપત્ર રદબાતલ થયું હશે. આ કોઈ ખોટી ગોઠવણીને કારણે થયું હશે અથવા કોઈ હુમલાખોર તમારા કનેક્શનને અટકાવી રહ્યો છે.</translation>
 <translation id="2414676293664737497">માર્કડાઉન</translation>
 <translation id="2414886740292270097">ઘાટું</translation>
+<translation id="2425492359998362660">સહી વિનાનું</translation>
 <translation id="2429702686644080813">તમારો વીડિયો સાચવવા માટે સાઇન ઇન કરો</translation>
 <translation id="2429716554270894715">કાપડ (વૉટરપ્રૂફ)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> ને બધી <ph name="PROTOCOL" /> લિંક્સ ખોલવાની મંજૂરી આપીએ?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">તમારી માહિતી તમારા ડિવાઇસમાં સાચવવામાં આવી છે</translation>
 <translation id="2683195745483370038">અન્ય પરિણામો મળ્યા</translation>
 <translation id="2686919536310834199">લખવામાં મારી મદદ કરો સુવિધા માટે પ્રતિસાદ મોકલો.</translation>
+<translation id="2687416458665007743">વધુ જાણો અને સેટિંગમાં મેનેજ કરો</translation>
 <translation id="2687555958734450033">શ્રેષ્ઠ ફિટ</translation>
 <translation id="2688186765492306706">500 x 760 મિમી</translation>
 <translation id="2688969097326701645">હા, ચાલુ રાખો</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 ઇંચ</translation>
 <translation id="2965779286557330949">બસ હવે થોડીક જ સેકન્ડ બાકી છે...</translation>
 <translation id="2967098518029543669">તેને તમારા Google એકાઉન્ટમાં સાચવો</translation>
+<translation id="2970246374182665350">જ્યારે તમે સાઇન ઇન કરેલું હોય, ત્યારે <ph name="DOMAIN" /> સપોર્ટેડ સાઇટ પર <ph name="EMAIL" /> કન્ફર્મ કરી શકે છે, જેથી તમારે તમારું ઇનબૉક્સ ચેક કરવું ન પડે. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;ફરી કરો</translation>
 <translation id="2974468223369775963">આ IBAN તમારા Google એકાઉન્ટમાં સાચવી શકાયો નથી. એના બદલે તેને આ ડિવાઇસ પર Chromeમાં સાચવવામાં આવ્યો છે. આગલી વખતે તમે આ IBANનો ઉપયોગ કરશો, ત્યારે Chrome તમને ફરીથી પૂછશે.</translation>
 <translation id="297667759942911166">ટૅબના ગ્રૂપમાં સહયોગ કરો</translation>

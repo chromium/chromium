@@ -717,6 +717,7 @@ Numai un utilizator care deține expresia ta de acces îți poate citi datele cr
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{O filă}few{# file}other{# de file}}</translation>
 <translation id="3792938779249970121">Selectează un cont</translation>
 <translation id="3795154175078851242">Copiază imaginea cu linkul</translation>
+<translation id="3795436270513738622">Deschide linkul în afișarea împărțită</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, filă incognito cu sunet fixată și selectată</translation>
 <translation id="3810973564298564668">Gestionează</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> descărcări șterse</translation>

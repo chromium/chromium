@@ -2954,6 +2954,7 @@
 <translation id="4172051516777682613">常に表示</translation>
 <translation id="4172944993779635350">「<ph name="URL" />」のパスワードがこのデバイスのみに保存されています。他のデバイスで使用するには、アカウントに保存してください。</translation>
 <translation id="4173129130568053653">Gemini が予約やショッピング カートの作成など、さまざまなタスクをサポートします。</translation>
+<translation id="4174920474171386888">Gemini in Chrome をもう一度使いたいときは、ウィンドウの上部にある Gemini ボタンをクリックするだけでいつでもアクセスできます。</translation>
 <translation id="4175137578744761569">明るい紫と白</translation>
 <translation id="4176463684765177261">停止中</translation>
 <translation id="4176864026061939326">このデバイスは管理されています。デバイスの管理者がアカウント <ph name="USER_EMAIL_ADDRESS" /> の新しいプロフィールを作成するよう求めています</translation>
@@ -3932,6 +3933,7 @@
 <translation id="5235050375939235066">アプリをアンインストールしますか？</translation>
 <translation id="5235750401727657667">新しいタブを開いたときの表示ページを変更する</translation>
 <translation id="5235961530490811036">入力中にスペル、文法、句読点の修正を提案します</translation>
+<translation id="5237529163603674330">次回ページについて質問したいときは、ここをクリックしてください</translation>
 <translation id="5238301240406177137">アカウントに保存</translation>
 <translation id="523862956770478816">サイトの権限</translation>
 <translation id="5240247138804326767">分割表示を変更</translation>
@@ -3957,6 +3959,7 @@
 <translation id="526622169288322445"><ph name="ADDRESS_SUMMARY" /> に対するその他の操作</translation>
 <translation id="5267544731219369573">スキルを使用するには、Gemini in Chrome が有効になっている Google アカウントで Chrome にログインしてください</translation>
 <translation id="5267572070504076962">セーフ ブラウジングをオンにすると危険なサイトから保護されます</translation>
+<translation id="5269594127152097328">最近閉じたタブはありません</translation>
 <translation id="5269659747698455324">パスキーのロックを解除</translation>
 <translation id="5269977353971873915">印刷の失敗</translation>
 <translation id="5271124474068841290">タブを切り替えても、現在のタブを Gemini と共有します。ユーザーのデータが生成 AI モデルの改善に使用されることはありません。</translation>
@@ -4346,6 +4349,7 @@
 <translation id="5723508132121499792">実行中のバックグラウンド アプリはありません</translation>
 <translation id="5724723163580775373">フォーカス（大）</translation>
 <translation id="5725112283692663422">[AI を使用してテーマを作成] に関するフィードバックを送信</translation>
+<translation id="5726517098373055214">次回ページについて質問したいときは、ここをクリックするか、<ph name="HOTKEY" /> を押してください</translation>
 <translation id="5727728807527375859">拡張機能、アプリ、テーマはパソコンに悪影響を与える可能性があります。処理を続けてもよろしいですか？</translation>
 <translation id="5728072125198221967">リンクされている Google サービス</translation>
 <translation id="5729712731028706266">表示(&amp;V)</translation>
@@ -4835,6 +4839,7 @@
 <translation id="6273677812470008672">品質</translation>
 <translation id="6276246115230302286">お使いのすべてのデバイスのブックマークを使用して、お気に入りのサイトにすばやくアクセスするには、<ph name="EMAIL" /> としてログインします</translation>
 <translation id="6277105963844135994">ネットワークがタイムアウトしました</translation>
+<translation id="6278129681073705328">次回ページについて質問したいときは、ウィンドウ上部の [Gemini] ボタンを選択してください</translation>
 <translation id="6278428485366576908">モード</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Google アカウントを管理(&amp;G)</translation>
@@ -5644,6 +5649,7 @@
 <translation id="7137771508221868414">サイトにより保存された <ph name="TOTAL_USAGE" /> のデータとインストールされたアプリが削除されます</translation>
 <translation id="7138678301420049075">その他</translation>
 <translation id="7141844554192012199">チェックアップ</translation>
+<translation id="7142647359534494366">Gemini in Chrome をもう一度使いたいときは、いつでもワンクリックでアクセスできます。</translation>
 <translation id="714301620504747562">ブラウジングと検索が標準のプリロードよりも高速になります</translation>
 <translation id="7144856456372460176"><ph name="APP" /> をインストール(&amp;I)...</translation>
 <translation id="7144878232160441200">再読み込み</translation>
@@ -6470,6 +6476,7 @@
 <translation id="803771048473350947">ファイル</translation>
 <translation id="8037801708772278989">前回の確認: たった今</translation>
 <translation id="8038111231936746805">（デフォルト）</translation>
+<translation id="8040059848165158050">閉じたタブやウィンドウは 1 時間ここに表示されます。</translation>
 <translation id="804060420274176929">iOS で通知</translation>
 <translation id="8041089156583427627">フィードバックを送信</translation>
 <translation id="8041093619605951337">幸せ</translation>
@@ -7400,6 +7407,7 @@
 <translation id="9042893549633094279">プライバシーとセキュリティ</translation>
 <translation id="9043264199499366189">ChromeOS Flex のシステム イベントに登録する</translation>
 <translation id="9046240419485318563">メモリーをブラウジング</translation>
+<translation id="9047064072195978514">次回ページについて質問したいときは、ウィンドウ上部の Gemini ボタンを選択するか、<ph name="HOTKEY" /> を押してください</translation>
 <translation id="9050666287014529139">パスフレーズ</translation>
 <translation id="905137631551495997">拡張機能</translation>
 <translation id="905145695813415387">「<ph name="LOCAL_FOLDER" />」は、このデバイスのみに保存されます。このフォルダを「<ph name="LOCAL_FOLDER" />」に移動すると、他のデバイスからはアクセスできなくなります。</translation>

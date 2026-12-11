@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">‏لن تتم مزامنة الإشارات المرجعية والسجلّ وكلمات المرور وغيرها مع حسابك على Google بعد الآن.</translation>
 <translation id="484280513275854557">تم تسجيل خروجك من الحساب وحذف بيانات التصفُّح</translation>
 <translation id="484462545196658690">تلقائي</translation>
-<translation id="4846662396507502151">أصبح التصفّح أسرع باستخدام شريط الأدوات الجديد</translation>
 <translation id="4850669014075537160">التمرير</translation>
 <translation id="4850886885716139402">عرض</translation>
 <translation id="4854068532375923088">‏السماح لـ Gemini باستخدام الكاميرا</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">جارٍ إرسال تقارير الأعطال…</translation>
 <translation id="519528950056409240">‏السماح لـ "محفظة Google" بمشاركة البيانات</translation>
 <translation id="519530786644929958">تعذّر تنزيل الملف ولا يمكن إعادة المحاولة.</translation>
-<translation id="519620255540220054">تخصيص الصفحة الرئيسية</translation>
 <translation id="5197255632782567636">الإنترنت</translation>
 <translation id="519726997675893421">يمكنك تنظيم علامات التبويب في مجموعات</translation>
 <translation id="5200894869889836319">خيارات ضبط الأذونات</translation>
@@ -1842,7 +1840,6 @@
 <translation id="6685259053455152195">اختصارات لتعديل الإعدادات بسرعة واستخدام الميزات من شريط العناوين</translation>
 <translation id="6689342293888598653">لون خلفية أبيض</translation>
 <translation id="6689685206615181381">لا يتوفّر سوى "وضع التصفُّح المتخفي"</translation>
-<translation id="6705491067826837934">عناصر التحكّم في متناول يدك</translation>
 <translation id="6708501134077648845">خيارات كلمات السر</translation>
 <translation id="6709964700841491574">وضع التأمين</translation>
 <translation id="6710079714193676716">تتم إدارة المتصفِّح من خلال مؤسستك. وقد تكون بعض الميزات غير متوفِّرة. <ph name="BEGIN_LINK" />مزيد من المعلومات<ph name="END_LINK" /></translation>
@@ -1911,7 +1908,6 @@
 <translation id="6903282483217634857">الانتقال يمينًا</translation>
 <translation id="6903907808598579934">تفعيل المزامنة</translation>
 <translation id="6906448540340261898">‏يُرجى التأكُّد من أنّه يمكنك استخدام كلمات المرور في حسابك على Google في أي وقت.</translation>
-<translation id="6906978870282539723">يمكنك الحصول على مساعدة في مهامك وعلامات التبويب</translation>
 <translation id="6908734251759299256">تحديث المتصفِّح</translation>
 <translation id="6913136913033237761">سيتم حفظ المجلد باسم "<ph name="FOLDER_NAME" />" على هذا الجهاز فقط.</translation>
 <translation id="6914583639806229067">البحث عن الصورة التي نسختها</translation>

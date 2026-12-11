@@ -1223,7 +1223,6 @@
 <translation id="4840495572919996524">ブックマーク、履歴、パスワードなどの設定は Google アカウントと同期されなくなります。</translation>
 <translation id="484280513275854557">ログアウトして閲覧データを削除しました</translation>
 <translation id="484462545196658690">自動</translation>
-<translation id="4846662396507502151">新しいツールバーですばやくブラウジングできます</translation>
 <translation id="4850669014075537160">スクロール</translation>
 <translation id="4850886885716139402">表示</translation>
 <translation id="4854068532375923088">「Gemini」にカメラの使用を許可する</translation>
@@ -1348,7 +1347,6 @@
 <translation id="518997337573684769">クラッシュ レポートを送信しています…</translation>
 <translation id="519528950056409240">ウォレットにデータの共有を許可する</translation>
 <translation id="519530786644929958">ダウンロードに失敗し、再試行できません。</translation>
-<translation id="519620255540220054">ホームページをカスタマイズする</translation>
 <translation id="5197255632782567636">インターネット</translation>
 <translation id="519726997675893421">タブをグループにまとめます</translation>
 <translation id="5200894869889836319">権限設定のオプション</translation>
@@ -1847,7 +1845,6 @@
 <translation id="6685259053455152195">設定をすばやく変更したり、アドレスバーの機能を使用したりするためのショートカット。</translation>
 <translation id="6689342293888598653">白の背景色</translation>
 <translation id="6689685206615181381">シークレット モードのみ使用できます</translation>
-<translation id="6705491067826837934">必要な操作を、使いやすい場所に</translation>
 <translation id="6708501134077648845">パスワードのオプション</translation>
 <translation id="6709964700841491574">ロックダウン モード</translation>
 <translation id="6710079714193676716">組織によって管理されています。一部の機能は使用できません。<ph name="BEGIN_LINK" />詳細<ph name="END_LINK" /></translation>
@@ -1916,7 +1913,6 @@
 <translation id="6903282483217634857">右に移動</translation>
 <translation id="6903907808598579934">同期をオンにする</translation>
 <translation id="6906448540340261898">Google アカウントのパスワードを常に使用できるようにしてください</translation>
-<translation id="6906978870282539723">タブの操作やタスクの実行をサポートします</translation>
 <translation id="6908734251759299256">ブラウザを更新してください</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />、このデバイスのみ。</translation>
 <translation id="6914583639806229067">コピーした画像を検索</translation>

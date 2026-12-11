@@ -717,6 +717,7 @@
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 個分頁}other{# 個分頁}}</translation>
 <translation id="3792938779249970121">選取帳戶</translation>
 <translation id="3795154175078851242">複製圖片和連結</translation>
+<translation id="3795436270513738622">在分割畫面開啟連結</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />，選取的固定無痕分頁，正在播放音訊</translation>
 <translation id="3810973564298564668">管理</translation>
 <translation id="3819178904835489326">已刪除 <ph name="NUMBER_OF_DOWNLOADS" /> 個下載項目</translation>

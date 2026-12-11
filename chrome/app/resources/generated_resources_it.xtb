@@ -182,12 +182,14 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1176471985365269981">Non autorizzati a modificare file o cartelle sul dispositivo</translation>
 <translation id="1177548198167638471">Non chiedermelo più</translation>
 <translation id="1177863135347784049">Personalizzati</translation>
+<translation id="1177936198506050342">Connessione non riuscita (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Estensione autorizzata a leggere e modificare questo sito</translation>
 <translation id="1178581264944972037">Pausa</translation>
 <translation id="117916940443676133">Il token di sicurezza non è protetto tramite PIN. Per poter gestire i dati di accesso devi creare un PIN.</translation>
 <translation id="1179400851034021914">L'IBAN non è valido</translation>
 <translation id="118057123461613219">Enormi risparmi</translation>
 <translation id="1181037720776840403">Rimuovi</translation>
+<translation id="1182836053331840193">Nascosto. Trova i widget in Personalizza Chrome</translation>
 <translation id="1184037892196730210">Impossibile trasmettere lo schermo</translation>
 <translation id="1187214683155615962">Avviso di problemi di prestazioni</translation>
 <translation id="1187722533808055681">Riattivazioni</translation>
@@ -966,6 +968,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2051669996101374349">Se possibile, utilizza HTTPS e ricevi un avviso prima di caricare i siti che non lo supportano. Non puoi modificare questa impostazione perché hai attivato la protezione avanzata.</translation>
 <translation id="2052353138844549871">Potrebbe non essere consigliato usare Gemini Enterprise con un profilo non gestito</translation>
 <translation id="2052723746739622752">Stacca Gemini</translation>
+<translation id="2054657007637467767">Servizio non disponibile; riprova più tardi.</translation>
 <translation id="2061366302742593739">Nulla da mostrare</translation>
 <translation id="2061589908388230480">Se Chromium rileva che una delle tue password è stata compromessa nell'ambito di una violazione dei dati pubblici, Gestore delle password di Google può offrirti di cambiarla automaticamente se hai eseguito l'accesso. <ph name="BEGIN_LINK" />Scopri di più sulla modifica automatica delle password<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Elimina i dati alla chiusura di tutte le finestre. I dati vengono trattati allo stesso modo del sito che stai visualizzando</translation>
@@ -1932,6 +1935,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3109161228145689140">privato, anonimo, invisibile, segreto, sicurezza, protezione antitracciamento, cookie, cancella, cache, apri finestra Incognito</translation>
 <translation id="3109206895301430738">Gruppi di schede salvati</translation>
 <translation id="3109724472072898302">Compresso</translation>
+<translation id="3111160012329776038">Personalizza questa pagina</translation>
 <translation id="3112378005171663295">Comprimi</translation>
 <translation id="3112532142993641404">Accedi e sincronizza la cronologia per recuperare le schede dagli altri tuoi dispositivi. Potrai anche accedere ai preferiti e ad altri dati su tutti i tuoi dispositivi. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
 <translation id="311347022006935575">Ha aggiunto questa scheda</translation>
@@ -2472,6 +2476,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="3666196264870170605">Dump di debug delle NIC WiFi Intel</translation>
 <translation id="3666971425390608309">Download in pausa: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Usa i gruppi di schede sul tuo <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Tieni le tue ricerche, i tuoi piani e le tue note a portata di mano.</translation>
 <translation id="3668703890943804691">Attività interrotta</translation>
 <translation id="3670113805793654926">Dispositivi di qualsiasi fornitore</translation>
 <translation id="3670159164851218963">Cronologia di AI Mode</translation>
@@ -2891,6 +2896,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Impostazioni salvate. Sincronizzazione avviata.</translation>
+<translation id="4091346685368677743">Condividi con audio di sistema. Per evitare feedback, l'audio di questo dispositivo verrà disattivato.</translation>
 <translation id="4092709865241032354">Per aiutare Gestore delle password di Google a salvare i tuoi dati di accesso, aggiungi il tuo nome utente per questo sito</translation>
 <translation id="4093955363990068916">File locale:</translation>
 <translation id="4095425503313512126">La navigazione e la ricerca sono più veloci</translation>
@@ -4187,6 +4193,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="5541091577812545428">La password non è stata modificata</translation>
 <translation id="5542132724887566711">Profilo</translation>
 <translation id="5543983818738093899">Verifica dello stato in corso...</translation>
+<translation id="5544910982070988770">La tua giornata in schede</translation>
 <translation id="554517701842997186">Renderer</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Aggiungi scheda a gruppo}other{Aggiungi schede a gruppo}}</translation>
 <translation id="554535686826424776">Trova coupon</translation>
@@ -5125,6 +5132,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="6602937173026466876">Accedi alle stampanti</translation>
 <translation id="6603185457265641428">Scegli se sincronizzare la cronologia</translation>
 <translation id="6605847144724004692">Nessuna valutazione disponibile.</translation>
+<translation id="6607616419565585433">Credenziali non valide (credenziali rifiutate dal server).</translation>
 <translation id="6607831829715835317">A&amp;ltri strumenti</translation>
 <translation id="6608725880745776452">Trova le password e altri dati dal <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">I dati di accesso verranno memorizzati su questo dispositivo quando uscirai dalla modalità Incognito. Potrai accedere di nuovo a questo sito web con il tuo dispositivo in un secondo momento.</translation>
@@ -5481,6 +5489,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="697312151395002334">Possono inviare popup e utilizzare reindirizzamenti</translation>
 <translation id="69739764870135975">Se Google è anche il tuo motore di ricerca predefinito, riceverai suggerimenti migliori e pertinenti al contesto</translation>
 <translation id="6975703659587052829">Importante aggiornamento della sicurezza</translation>
+<translation id="6977072448896632778">Richiesta annullata.</translation>
 <translation id="6978121630131642226">Motori di ricerca</translation>
 <translation id="6979041727349121225">Risparmio energetico</translation>
 <translation id="6979044105893951891">Avvio e chiusura di sessioni Ospite gestite</translation>
@@ -5982,6 +5991,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="749028671485790643">Persona <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Controlla le password rimanenti</translation>
 <translation id="7493355200491857618">Identificatori di contenuti protetti non consentiti</translation>
+<translation id="7496914811650928195">Ricerca e scorciatoie</translation>
 <translation id="7497981768003291373">Nessun log di testo WebRTC acquisito di recente.</translation>
 <translation id="7502220299952823578">Aggiungi all'elenco "mantieni questi siti sempre attivi"</translation>
 <translation id="7502528909759062987">Metti in pausa la trasmissione della scheda su <ph name="DEVICE_NAME" /></translation>
@@ -6943,6 +6953,7 @@ Conserva il file di chiave in un luogo sicuro. Ti servirà per creare nuove vers
 <translation id="8564894539416715395">Pagina Nuova scheda</translation>
 <translation id="8565021320663436446">Rimuovere <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Nuova password ricevuta</translation>
+<translation id="8567071953506976243">Sfoglia i widget</translation>
 <translation id="8569682776816196752">Nessuna destinazione trovata</translation>
 <translation id="857026972772582291">Policy di <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">Ultime 4 settimane</translation>

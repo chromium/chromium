@@ -859,6 +859,7 @@
 <translation id="2413528052993050574">यह सर्वर यह प्रमाणित नहीं कर सका कि यह <ph name="DOMAIN" />; इसका सुरक्षा प्रमाणपत्र निरस्त कर दिया गया है. ऐसा गलत कॉन्फ़िगरेशन के कारण या किसी आक्रमणकर्ता द्वारा आपके कनेक्शन में अवरोध डालने के कारण हो सकता है.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">गहरा</translation>
+<translation id="2425492359998362660">हस्ताक्षर नहीं किया गया</translation>
 <translation id="2429702686644080813">वीडियो सेव करने के लिए साइन इन करें</translation>
 <translation id="2429716554270894715">फ़ैब्रिक (वॉटरप्रूफ़)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> को सभी <ph name="PROTOCOL" /> लिंक खोलने दें?</translation>
@@ -1022,6 +1023,7 @@
 <translation id="2679659833697380">आपकी जानकारी आपके डिवाइस में सेव हो गई है</translation>
 <translation id="2683195745483370038">अन्य नतीजे मिले</translation>
 <translation id="2686919536310834199">'लिखने में मेरी मदद करें' सुविधा के लिए सुझाव/राय भेजें या शिकायत करें.</translation>
+<translation id="2687416458665007743">ज़्यादा जानें और सेटिंग में जाकर मैनेज करें</translation>
 <translation id="2687555958734450033">सबसे बढ़िया फ़िटिंग</translation>
 <translation id="2688186765492306706">500 x 760 मि॰मी॰</translation>
 <translation id="2688969097326701645">हां, जारी रखें</translation>
@@ -1172,6 +1174,7 @@
 <translation id="2962073860865348475">12 x 18 इंच</translation>
 <translation id="2965779286557330949">बस कुछ सेकंड और...</translation>
 <translation id="2967098518029543669">इसे अपने Google खाते में सेव करें</translation>
+<translation id="2970246374182665350">साइन इन रहने पर, <ph name="DOMAIN" /> उन साइटों पर <ph name="EMAIL" /> की पुष्टि कर सकता है जिन पर यह सुविधा उपलब्ध है. इससे आपको अपना इनबॉक्स देखने की ज़रूरत नहीं पड़ेगी. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;फिर से करें</translation>
 <translation id="2974468223369775963">इस IBAN को आपके Google खाते में सेव नहीं किया जा सका. इसके बजाय, इसे इस डिवाइस पर Chrome में सेव किया गया है. अगली बार इस IBAN का इस्तेमाल करने पर, Chrome इसे सेव करने के लिए आपसे दोबारा पूछेगा.</translation>
 <translation id="297667759942911166">टैब ग्रुप में मिलकर काम करें</translation>

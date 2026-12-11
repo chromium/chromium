@@ -717,6 +717,7 @@
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 个标签页}other{# 个标签页}}</translation>
 <translation id="3792938779249970121">选择账号</translation>
 <translation id="3795154175078851242">复制图片且含链接</translation>
+<translation id="3795436270513738622">在拆分视图中打开链接</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />，已选择的固定无痕式标签页，正在播放音频</translation>
 <translation id="3810973564298564668">管理</translation>
 <translation id="3819178904835489326">已删除 <ph name="NUMBER_OF_DOWNLOADS" /> 项下载内容</translation>

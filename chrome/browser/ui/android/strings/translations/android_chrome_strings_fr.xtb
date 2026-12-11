@@ -717,6 +717,7 @@ Seule une personne connaissant votre phrase secrète peut lire vos données chif
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 onglet}one{# onglet}other{# onglets}}</translation>
 <translation id="3792938779249970121">Sélectionner un compte</translation>
 <translation id="3795154175078851242">Copier l'image avec le lien</translation>
+<translation id="3795436270513738622">Ouvrir le lien en vue fractionnée</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, onglet de navigation privée épinglé sélectionné avec audio</translation>
 <translation id="3810973564298564668">Gérer</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> téléchargements supprimés</translation>

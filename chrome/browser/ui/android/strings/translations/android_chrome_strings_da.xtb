@@ -717,6 +717,7 @@ Kun personer med din adgangssætning kan læse dine krypterede data. Adgangssæt
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 fane}one{# fane}other{# faner}}</translation>
 <translation id="3792938779249970121">Vælg konto</translation>
 <translation id="3795154175078851242">Kopiér billede med link</translation>
+<translation id="3795436270513738622">Åbn link i opdelt visning</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, valgt inkognitofane, der er fastgjort og afspiller lyd</translation>
 <translation id="3810973564298564668">Administrer</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> downloads blev slettet</translation>

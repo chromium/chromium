@@ -1223,7 +1223,6 @@
 <translation id="4840495572919996524">Bokmärken, historik, lösenord och annat synkroniseras inte längre med ditt Google-konto.</translation>
 <translation id="484280513275854557">Du har loggats ut och webbinformation har raderats</translation>
 <translation id="484462545196658690">Auto</translation>
-<translation id="4846662396507502151">Surfa snabbare med det nya verktygsfältet</translation>
 <translation id="4850669014075537160">Rullning</translation>
 <translation id="4850886885716139402">Visa</translation>
 <translation id="4854068532375923088">Tillåt att Gemini använder kameran</translation>
@@ -1348,7 +1347,6 @@
 <translation id="518997337573684769">Skickar felrapport …</translation>
 <translation id="519528950056409240">Tillåt att Wallet delar data</translation>
 <translation id="519530786644929958">Nedladdningen misslyckades. Det går inte att försöka igen.</translation>
-<translation id="519620255540220054">Anpassa startsida</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Ordna flikar i grupper</translation>
 <translation id="5200894869889836319">Alternativ för att ställa in behörigheter</translation>
@@ -1847,7 +1845,6 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="6685259053455152195">Genvägar till att snabbt ändra inställningar och använda funktioner från adressfältet.</translation>
 <translation id="6689342293888598653">Vit bakgrundsfärg</translation>
 <translation id="6689685206615181381">Endast inkognitoläget är tillgängligt</translation>
-<translation id="6705491067826837934">Dina kontroller, där du behöver dem</translation>
 <translation id="6708501134077648845">Lösenordsalternativ</translation>
 <translation id="6709964700841491574">Låsningsläge</translation>
 <translation id="6710079714193676716">Hanteras av organisationen. Vissa funktioner kanske inte är tillgängliga. <ph name="BEGIN_LINK" />Läs mer<ph name="END_LINK" /></translation>
@@ -1916,7 +1913,6 @@ Byt till <ph name="OTHER_EMAIL" /> om du vill fortsätta på datorn. Du får lö
 <translation id="6903282483217634857">Flytta åt höger</translation>
 <translation id="6903907808598579934">Aktivera synkronisering</translation>
 <translation id="6906448540340261898">Se till att du alltid kan använda lösenorden i Google-kontot</translation>
-<translation id="6906978870282539723">Få hjälp med flikar och uppgifter</translation>
 <translation id="6908734251759299256">Uppdatera webbläsaren</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Bara på den här enheten.</translation>
 <translation id="6914583639806229067">Sök efter kopierad bild</translation>

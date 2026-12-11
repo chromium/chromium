@@ -890,6 +890,7 @@
 <translation id="1947136734041527201">Таныг таниулбарын үйлчилгээтэй бүртгэлээ ашиглан вебсайтуудад нэвтрэх боломжийг олгоно</translation>
 <translation id="1949054568937504107">Таны бүс нутагт эрэлттэй</translation>
 <translation id="1949332606889020901">Гэмтлийн ID-ууд</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> шууд)</translation>
 <translation id="1949980990364952348">Аппын нэр</translation>
 <translation id="1951823516285577843">Өөр өргөтгөл олох</translation>
 <translation id="1953626242273481999">Алсын дебаг хийхийг зөвшөөрөх үү?</translation>
@@ -2118,6 +2119,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" />-г хураах</translation>
 <translation id="3275778913554317645">Цонх хэлбэрээр нээ</translation>
 <translation id="3277325180914877290">Текстийн хэмжээг томруулах</translation>
+<translation id="3278775704893809168">Босоо таб руу сэлгэж хуудасны гарчгийг бүрэн харах боломжтой, табын бүлгийг удирдахад илүү хялбар болгоорой</translation>
 <translation id="3280237271814976245">... гэх хадгалах</translation>
 <translation id="3280243678470289153">Chrome-д үлдэх</translation>
 <translation id="3282210178675490297">Табыг <ph name="APP_NAME" />-тай хуваалцаж байна</translation>
@@ -2862,6 +2864,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> хуудаснаас буцах</translation>
 <translation id="4031179711345676612">Микрофоныг зөвшөөрсөн</translation>
 <translation id="4031527940632463547">Мэдрэгчийг хориглосон</translation>
+<translation id="4032175885665689035">Табууд бөөгнөрсөн үү?</translation>
 <translation id="4033471457476425443">Шинэ фолдер нэмэх</translation>
 <translation id="4033963223187371752">Аюулгүй сайтууд аюултай зураг эсвэл вебийн фрейм зэрэг контентыг оруулж магадгүй</translation>
 <translation id="4034824040120875894">Хэвлэгч</translation>
@@ -6460,6 +6463,7 @@
 <translation id="8018298733481692628">Энэ профайлыг устгах уу?</translation>
 <translation id="8018313076035239964">Вебсайтын ашиглах боломжтой мэдээлэл болон танд харуулах агуулгыг удирдах</translation>
 <translation id="801927266093816478">Сайтууд күүки, өгөгдлийг тань хэрхэн ашиглахыг удирдах</translation>
+<translation id="8019287756929464919">Эдгээр онцлогийн зарим нь Google рүү өгөгдөл илгээдэг. Дэлгэрэнгүй мэдээлэл авах бол холбогдох тохиргоог хянана уу</translation>
 <translation id="802154636333426148">Татаж чадсангүй</translation>
 <translation id="8023133589013344428">Хэлнүүдийг ChromeOS Flex-н тохиргоонд удирдах</translation>
 <translation id="8023801379949507775">Өргөтгөлийг одоо шинэчил</translation>
@@ -6600,6 +6604,7 @@
 <translation id="8163152278172770963">Сайтуудад дэлгэц доторх дэлгэцэд автоматаар орохыг бүү зөвшөөр</translation>
 <translation id="8163708146810922598">хамгийн хуучин</translation>
 <translation id="8164842729077473463">Энэ сайтыг хамгаалагдсан контент тоглуулахад танигч ашиглахыг үргэлжлүүлэн блоклох</translation>
+<translation id="8165789580595874008">Одоо туршиж үзэх</translation>
 <translation id="8168423969194642240">Та одоо ажилд зориулж бүтээсэн Gemini-р үзэх боломжтой. Энэ нь танай байгууллагын файл, үйлчилгээнд тулгуурласан мэдээлэл олж, хариулт өгөх боломжтой.</translation>
 <translation id="8168435359814927499">Агуулга</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Унших жагсаалтад Таб нэмэх}other{Унших жагсаалтад Табууд нэмэх}}</translation>
@@ -6691,6 +6696,7 @@
 <translation id="8260177673299865994">Таталтын хамгаалалтыг сайжруулах</translation>
 <translation id="8261378640211443080">Энэ өргөтгөл нь <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />-ийн нь жагсаалтад ороогүй байгаа бөгөөд танд мэдэгдэхгүйгээр нэмэгдсэн байж болно.</translation>
 <translation id="8261506727792406068">Устгах</translation>
+<translation id="8262511836401011407">Хуудасныхаа гарчгийг илүү ихээр хараарай</translation>
 <translation id="8263149565724023141">Холбоотой аппликэйшн</translation>
 <translation id="8263228331881858381">Нэвтрэх түлхүүрийг хадгалсан</translation>
 <translation id="8264024885325823677">Энэ тохиргоог таны администратор удирддаг.</translation>
@@ -6814,6 +6820,7 @@
 <translation id="8398877366907290961">Ямарч байсан үргэлжлүүлье</translation>
 <translation id="8399282673057829204">Нууц үгийг харах</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Хавчуурга}=1{Хавчуурга ({SELECTED_ITEMS})}other{Хавчуурга ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Табуудаа хажуу тийш зөөж үзнэ үү</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> таныг нууц үгнүүдээ хадгалсан үед тэдгээрийг шалгах боломжтой</translation>
 <translation id="8405118833120731611">{0,plural, =1{Энэ профайлыг хаах}other{Энэ профайлыг хаах (# цонх)}}</translation>
 <translation id="8407199357649073301">Логийн түвшин:</translation>

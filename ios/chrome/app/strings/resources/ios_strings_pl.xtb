@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">Twoje zakładki, historia, hasła i inne ustawienia przestaną być synchronizowane z Twoim kontem Google.</translation>
 <translation id="484280513275854557">Nastąpiło wylogowanie, a dane przeglądania zostały usunięte</translation>
 <translation id="484462545196658690">Automatycznie</translation>
-<translation id="4846662396507502151">Przeglądaj szybciej dzięki nowemu paskowi narzędzi</translation>
 <translation id="4850669014075537160">Przewijanie</translation>
 <translation id="4850886885716139402">Wyświetl</translation>
 <translation id="4854068532375923088">Zezwól „Gemini” na korzystanie z aparatu</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">Wysyłam raport o awarii…</translation>
 <translation id="519528950056409240">Zezwól Portfelowi na udostępnianie danych</translation>
 <translation id="519530786644929958">Pobieranie się nie udało i nie można go powtórzyć.</translation>
-<translation id="519620255540220054">Dostosuj stronę główną</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Porządkuj i grupuj karty</translation>
 <translation id="5200894869889836319">Opcje ustawiania uprawnień</translation>
@@ -1844,7 +1842,6 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="6685259053455152195">Skróty pozwalające na szybką zmianę ustawień i korzystanie z funkcji z paska adresu.</translation>
 <translation id="6689342293888598653">Kolor tła: biały</translation>
 <translation id="6689685206615181381">Dostępny jest tylko tryb incognito</translation>
-<translation id="6705491067826837934">Potrzebne opcje zawsze pod ręką</translation>
 <translation id="6708501134077648845">Opcje dotyczące haseł</translation>
 <translation id="6709964700841491574">Tryb blokady</translation>
 <translation id="6710079714193676716">Zarządzana przez Twoją organizację. Niektóre funkcje mogą być niedostępne. <ph name="BEGIN_LINK" />Więcej informacji<ph name="END_LINK" /></translation>
@@ -1913,7 +1910,6 @@ Aby kontynuować na komputerze, przełącz się na <ph name="OTHER_EMAIL" />. B�
 <translation id="6903282483217634857">Przejdź w prawo</translation>
 <translation id="6903907808598579934">Włącz synchronizację</translation>
 <translation id="6906448540340261898">Upewnij się, że zawsze możesz używać haseł na swoim koncie Google</translation>
-<translation id="6906978870282539723">Uzyskuj pomoc dotyczącą kart i zadań</translation>
 <translation id="6908734251759299256">Zaktualizuj przeglądarkę</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Tylko na tym urządzeniu.</translation>
 <translation id="6914583639806229067">Wyszukaj skopiowany obraz</translation>

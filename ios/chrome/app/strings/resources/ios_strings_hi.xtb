@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">मिटाने के बाद इस ऑटोमेशन को वापस नहीं पाया जा सकता</translation>
 <translation id="2969979262385602596">साइन इन नहीं हो पाया. बाद में फिर से कोशिश करें.</translation>
 <translation id="2975761176769946178">यूआरएल ज़रूरी है</translation>
+<translation id="2976021065742004496">खरीदारी करें, प्लान बनाएं, और पेज पर मौजूद कॉन्टेंट के बारे में कोई भी सवाल पूछें</translation>
 <translation id="297667759942911166">टैब ग्रुप में मिलकर काम करें</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" /> पर वापस जाएं</translation>
 <translation id="298696743524648170">'Chrome में Gemini' का इस्तेमाल करने के लिए, अपने Google खाते से Chrome में साइन इन करें</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Google को भेजे जाने वाले आपके ब्राउज़िंग डेटा के आधार पर, नुकसान पहुंचाने वाली साइटों, डाउनलोड, और एक्सटेंशन से रीयल-टाइम में एआई की मदद से सुरक्षा मिलती है</translation>
 <translation id="4231395118547300571">सुरक्षा जांच से जुड़ी सूचनाएं पाने की सुविधा चालू की गई</translation>
 <translation id="4232817129213135694">इस डिवाइस के लिए पासकी सेट अप करें</translation>
+<translation id="4235373062340853035">पेज पर मौजूद कॉन्टेंट के बारे में कोई भी सवाल पूछें</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />डिफ़ॉल्ट ब्राउज़र ऐप्लिकेशन<ph name="END_BOLD" /> पर टैप करें</translation>
 <translation id="424063167283213501">नोन ट्रैवलर नंबर को सेव करें</translation>
 <translation id="4241893428331130998">कोई पासवर्ड या पासकी सेव नहीं है</translation>
@@ -1221,7 +1223,6 @@
 <translation id="4840495572919996524">आपके बुकमार्क, इतिहास, पासवर्ड वगैरह अब आपके Google खाते में सिंक नहीं किए जाएंगे.</translation>
 <translation id="484280513275854557">आपको साइन आउट कर दिया गया था. साथ ही, ब्राउज़िंग डेटा मिटा दिया गया था</translation>
 <translation id="484462545196658690">ऑटो</translation>
-<translation id="4846662396507502151">नया टूलबार आज़माएं और तेज़ी से ब्राउज़ करें</translation>
 <translation id="4850669014075537160">स्क्रॉल करना</translation>
 <translation id="4850886885716139402">देखें</translation>
 <translation id="4854068532375923088">“Gemini” को अपने डिवाइस का कैमरा इस्तेमाल करने की अनुमति दें</translation>
@@ -1346,7 +1347,6 @@
 <translation id="518997337573684769">क्रैश रिपोर्ट भेजी जा रही है…</translation>
 <translation id="519528950056409240">Wallet को डेटा शेयर करने की अनुमति दें</translation>
 <translation id="519530786644929958">डाउनलोड नहीं की जा सकी. दोबारा कोशिश नहीं की जा सकती.</translation>
-<translation id="519620255540220054">होम पेज को पसंद के मुताबिक बनाएं</translation>
 <translation id="5197255632782567636">इंटरनेट</translation>
 <translation id="519726997675893421">अपने टैब, ग्रुप में व्यवस्थित करें</translation>
 <translation id="5200894869889836319">अनुमतियां सेट करने के विकल्प</translation>
@@ -1472,6 +1472,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="5613297089029360427">'सबसे नए' के मुताबिक क्रम से लगाएं</translation>
 <translation id="561349411957324076">पूर्ण</translation>
 <translation id="5614553682702429503">पासवर्ड सेव करें?</translation>
+<translation id="5614666236296939157">अपने-आप खोजने की सुविधा</translation>
 <translation id="5617769621178348890">Files ऐप्लिकेशन में खोलें</translation>
 <translation id="5619871095170816857">यह कार्ड, पिछले 24 घंटों में आपके सिंक किए गए सभी डिवाइसों पर, पिछली बार इस्तेमाल किया गया टैब दिखाता है.</translation>
 <translation id="5624120631404540903">पासवर्ड मैनेज करें</translation>
@@ -1844,7 +1845,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6685259053455152195">सेटिंग में तेज़ी से बदलाव करने और पता बार से सुविधाएं इस्तेमाल करने के लिए शॉर्टकट.</translation>
 <translation id="6689342293888598653">बैकग्राउंड का सफ़ेद रंग</translation>
 <translation id="6689685206615181381">सिर्फ़ गुप्त मोड उपलब्ध है</translation>
-<translation id="6705491067826837934">ज़रूरत के हिसाब से कंट्रोल</translation>
 <translation id="6708501134077648845">पासवर्ड के विकल्प</translation>
 <translation id="6709964700841491574">लॉकडाउन मोड</translation>
 <translation id="6710079714193676716">आपका संगठन प्रबंधित करता है. हो सकता है कि कुछ सुविधाएं उपलब्ध न रहें. <ph name="BEGIN_LINK" />ज़्यादा जानें<ph name="END_LINK" /></translation>
@@ -1913,7 +1913,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6903282483217634857">दाईं ओर ले जाएं</translation>
 <translation id="6903907808598579934">सिंक करना चालू करें</translation>
 <translation id="6906448540340261898">यह पक्का करें कि आप जब चाहें, अपने Google खाते में पासवर्ड का इस्तेमाल कर सकें</translation>
-<translation id="6906978870282539723">अपने टैब और टास्क मैनेज करने में मदद पाएं</translation>
 <translation id="6908734251759299256">अपना ब्राउज़र अपडेट करें</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. सिर्फ़ इस डिवाइस पर.</translation>
 <translation id="6914583639806229067">जो इमेज आपने कॉपी की थी वह खोजें</translation>
@@ -1984,6 +1983,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="7154417656353909837">पते हटाएं</translation>
 <translation id="715826717368497238">बेटर टुगेदर</translation>
 <translation id="7161230316646448869">सभी डिवाइसों पर, अपने बुकमार्क, इतिहास, और दूसरी कई चीज़ें सिंक करें</translation>
+<translation id="7164359352230417740">एक से ज़्यादा टैब में मौजूद जानकारी की तुलना करें और खास जानकारी पाएं</translation>
 <translation id="7165323152084385463">वीआईएन</translation>
 <translation id="7171738306460065883">जब भी इस साइट पर विज़िट किया जाएगा, तब <ph name="SITE_DOMAIN" /> के पास आपके कैमरे को ऐक्सेस करने की अनुमति होगी</translation>
 <translation id="7173114856073700355">सेटिंग खोलें</translation>
@@ -2340,6 +2340,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="8233237502828137700">बैनर प्रोमो बंद करें</translation>
 <translation id="823339794112333264">माइक्रोफ़ोन चालू करें</translation>
 <translation id="8244387390464017490">'नया टैब' पेज कस्टमाइज़ करें</translation>
+<translation id="824542549449245880">Gemini को बंद करें</translation>
 <translation id="8250920743982581267">दस्तावेज़</translation>
 <translation id="8258734532103758067">मैंने अपना डेटा एक्सपोर्ट कर लिया है</translation>
 <translation id="8258999165172757081">जोड़ा गया</translation>

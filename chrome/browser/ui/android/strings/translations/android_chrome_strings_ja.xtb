@@ -717,6 +717,7 @@ Chrome を使いやすくするためにデータを使用するその他の設�
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 個のタブ}other{# 個のタブ}}</translation>
 <translation id="3792938779249970121">アカウントの選択</translation>
 <translation id="3795154175078851242">リンク付きで画像をコピー</translation>
+<translation id="3795436270513738622">分割ビューでリンクを開く</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />、選択された音声ありの固定のシークレット タブ</translation>
 <translation id="3810973564298564668">管理</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> 件のダウンロードを削除しました</translation>

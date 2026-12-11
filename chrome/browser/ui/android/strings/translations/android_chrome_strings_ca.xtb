@@ -205,7 +205,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="1791662854739702043">Instal·lat</translation>
 <translation id="1792959175193046959">Canvia la ubicació predeterminada de baixada en qualsevol moment</translation>
 <translation id="1796666869097395659">Minimitza la pestanya per tornar-hi més endavant</translation>
-<translation id="1799920918471566157">Consells per a Chrome</translation>
+<translation id="1799920918471566157">Consells de Chrome</translation>
 <translation id="1803799720926799756">Mida del fitxer</translation>
 <translation id="1807246157184219062">Clar</translation>
 <translation id="1807709131360304325">Obre una finestra nova</translation>
@@ -717,6 +717,7 @@ Només les persones que sàpiguen la teva frase de contrasenya podran llegir les
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 pestanya}other{# pestanyes}}</translation>
 <translation id="3792938779249970121">Selecciona un compte</translation>
 <translation id="3795154175078851242">Copia la imatge amb l'enllaç</translation>
+<translation id="3795436270513738622">Obre l'enllaç amb la vista dividida</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, pestanya d'incògnit audible i fixada seleccionada</translation>
 <translation id="3810973564298564668">Gestiona</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> baixades suprimides</translation>

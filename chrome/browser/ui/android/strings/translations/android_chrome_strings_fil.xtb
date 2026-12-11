@@ -717,6 +717,7 @@ Ang taong may passphrase mo lang ang makakabasa ng iyong naka-encrypt na data. H
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 tab}one{# tab}other{# na tab}}</translation>
 <translation id="3792938779249970121">Pumili ng account</translation>
 <translation id="3795154175078851242">Kopyahin ang larawan nang may link</translation>
+<translation id="3795436270513738622">Buksan ang link sa split view</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, Piniling Naka-pin na Tab na Incognito na May Naririnig na Audio</translation>
 <translation id="3810973564298564668">Pamahalaan</translation>
 <translation id="3819178904835489326">Na-delete ang <ph name="NUMBER_OF_DOWNLOADS" /> (na) pag-download</translation>

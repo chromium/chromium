@@ -543,6 +543,13 @@ Nota: questa policy impedisce solo l'eliminazione manuale dall'UI delle impostaz
 <translation id="1392703142209771447">Espressione regolare per trovare corrispondenze con l'ID stampante.</translation>
 <translation id="1393485621820363363">Stampanti aziendali associate ai dispositivi attive</translation>
 <translation id="1395505489889158859">Viene attivato l'invio di nome utente e nome file alle stampanti native</translation>
+<translation id="1395535539622745621">Il valore dell'intestazione, che può contenere segnaposto che il browser espanderà in modo dinamico:
+
+* "${profile_id}": si espande in un identificatore univoco e stabile che rappresenta il profilo del browser specifico sul dispositivo (generato dal servizio ID del browser per la generazione del profilo).
+
+* '${accept_language}': si espande alle lingue preferite correnti del browser.
+
+* "${is_isolated_mode}": si espande in "true" se la richiesta proviene da un profilo aziendale in modalità isolata aziendale, altrimenti in "false". Disponibile a partire dalla versione 161.</translation>
 <translation id="1395988776118675626">Attiva la funzionalità "Memorizza la password" per Kerberos</translation>
 <translation id="1396119629372155901">Funzionalità ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes disattivata</translation>
 <translation id="1397855852561539316">URL di suggerimento del provider di ricerca predefinito</translation>
@@ -2990,6 +2997,17 @@ Se la policy viene disattivata o se non viene configurata, gli utenti possono tr
       Quando questa policy non è impostata o è impostata su true, il visualizzatore PDF può aggiungere annotazioni nei PDF.
 
       Quando questa policy è impostata su false, il visualizzatore PDF non può aggiungere annotazioni sui PDF.</translation>
+<translation id="2768760584140302840">Questa policy determina se gli utenti possono importare i propri dati di navigazione esistenti in un profilo gestito, creato a seguito dell'accesso di un account gestito all'area dei contenuti.
+
+Se questa policy non viene impostata o se viene impostata su <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (valore 1), l'utente può scegliere se importare i dati di navigazione esistenti nel profilo gestito. La casella di controllo nella finestra di dialogo di creazione del profilo sarà visibile e deselezionata per impostazione predefinita.
+
+Se questa policy viene impostata su <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (valore 2), l'utente può scegliere se importare i dati di navigazione esistenti nel profilo gestito. La casella di controllo nella finestra di dialogo di creazione del profilo sarà visibile e selezionata per impostazione predefinita. Questa opzione è consentita solo sui dispositivi gestiti e ha effetto solo se configurata a livello di macchina. La configurazione di questa opzione a livello di utente per l'account di accesso non ha alcun effetto.
+
+Se questa policy viene impostata su <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (valore 3), l'utente non può importare i dati di navigazione esistenti nel profilo gestito. La casella di controllo nella finestra di dialogo di creazione del profilo non sarà visibile.
+
+Se aggiungi i dati di navigazione esistenti nel profilo gestito, il profilo corrente diventerà gestito. Non verrà creato un nuovo profilo.
+
+Il mancato trasferimento dei dati di navigazione esistenti nel profilo gestito comporta la creazione di un nuovo profilo pulito. I dati di navigazione esistenti rimarranno in un profilo non gestito, che sarà comunque accessibile all'utente tramite il selettore del profilo.</translation>
 <translation id="2769952903507981510">Configura il nome di dominio richiesto per gli host di accesso remoto</translation>
 <translation id="2770376586681635746">Consente di stabilire se gli utenti possono o meno aggiungere account Kerberos.
 
@@ -5305,6 +5323,13 @@ Per informazioni dettagliate sui pattern URL di siti validi, visita la pagina ht
 
 Se questa policy non viene impostata, per tutti i siti viene usato il valore predefinito globale, configurato dalla policy <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (Impostazione predefinita rilevamento inattività), se impostato, o altrimenti dalla configurazione personale dell'utente.</translation>
 <translation id="4248277954659222481">Consenti la riproduzione automatica dei contenuti multimediali per una lista consentita di pattern URL</translation>
+<translation id="4248722430554973477">Se la policy è impostata su True, all'avvio <ph name="PRODUCT_NAME" /> verifica sempre di essere il browser predefinito e, se possibile, si registra automaticamente. Se la policy è impostata su False, <ph name="PRODUCT_NAME" /> non verifica mai di essere il browser predefinito e disattiva i controlli degli utenti per questa opzione.
+
+      Se la policy non è configurata, <ph name="PRODUCT_NAME" /> consente agli utenti di controllare se è impostato come browser predefinito e, in caso contrario, se devono essere visualizzate le notifiche per gli utenti.
+
+      Nota per gli amministratori di <ph name="MS_WIN_NAME" />: la configurazione di questa impostazione funziona solo con le macchine che eseguono Windows 7. Per le versioni successive, è necessario fare il deployment di un file "default application associations" che imposti <ph name="PRODUCT_NAME" /> come gestore dei protocolli <ph name="HTTPS_PROTOCOL" /> e <ph name="HTTP_PROTOCOL" /> (e facoltativamente del protocollo <ph name="FTP_PROTOCOL" /> e di altri formati file). Consulta la Guida di Chrome ( https://support.google.com/chrome?p=make_chrome_default_win).
+
+      Su <ph name="ANDROID_NAME" />, <ph name="PRODUCT_NAME" /> non può registrarsi automaticamente come browser predefinito. Se la policy viene impostata su True, <ph name="PRODUCT_NAME" /> non mostrerà più automaticamente i prompt per impostarlo come browser predefinito dopo la prima esecuzione. Se la policy viene impostata su False, vengono disattivati tutti i prompt per impostare <ph name="PRODUCT_NAME" /> come browser predefinito, anche durante la prima esecuzione, e vengono nascosti i controlli utente per questa opzione nelle impostazioni e nel menu dell'app. Per impostare il browser predefinito sui dispositivi gestiti, utilizza le policy predefinite per le app della soluzione di gestione <ph name="ANDROID_NAME" />.</translation>
 <translation id="4250680216510889253">No</translation>
 <translation id="4251370222792468420">Chrome tenta di fare l'upgrade di alcuni tipi di sottorisorse di contenuto misto (HTTP su un sito HTTPS) su iOS.
 Per informazioni dettagliate, visita la pagina https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md.
@@ -5581,6 +5606,23 @@ Se la policy viene configurata, gli utenti non possono modificarla in <ph name="
 <translation id="4447668084338250480">Comportamento di reindirizzamento Intranet</translation>
 <translation id="4449469846627734399">Consente di impostare la configurazione giornaliera della variazione dei picchi energetici</translation>
 <translation id="4449545651113180484">Ruota lo schermo in senso orario di 270°</translation>
+<translation id="4451614606665615389">Configura un elenco di domini di provisioning (PvD) che <ph name="PRODUCT_NAME" /> utilizzerà per recuperare dinamicamente le configurazioni del proxy.
+
+Questa policy consente di specificare un elenco di nomi di dominio (facoltativamente con una porta, ad esempio "api.prod.securegateway.goog:443") che rappresentano i domini di provisioning come definiti in RFC 8801 ("Discovering Provisioning Domain Names and Data"). Per ogni PvD, il browser risolve la configurazione JSON corrispondente inviando una richiesta HTTPS al percorso dell'endpoint noto: "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd".
+
+Ogni voce dell'elenco specifica:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: l'identificatore del dominio di provisioning come nome di dominio (facoltativamente con un suffisso ":port"), senza uno schema URL (come "https://") o un percorso.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: la configurazione di autenticazione facoltativa. In assenza di configurazione o se questa è impostata su "none", non viene eseguita alcuna autenticazione. Se impostato su "profile_bearer_token", il browser recupera un token di accesso OAuth2 con l'ambito fornito per l'account principale con cui è stato fatto l'accesso e lo inserisce nell'header "Authorization" come token "Bearer".
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: un elenco facoltativo di header HTTP personalizzate da includere nelle query all'endpoint PvD. È possibile inserire valori dinamici, ad esempio "profile_id" (che rappresenta un identificatore univoco e stabile del profilo del browser sul dispositivo, consentendo il targeting della configurazione per profilo), "accept_language" (che rappresenta le lingue preferite del browser) o "is_isolated_mode" (disponibile a partire dalla versione 161; si espande in "true" o "false" a seconda che la richiesta provenga o meno da un profilo aziendale in modalità isolata).
+
+Le configurazioni recuperate vengono analizzate in base allo schema RFC 8801. Vengono applicati solo i proxy e le regole di instradamento correlate alla configurazione del proxy contenuti nel payload JSON del PvD. Se questa policy non viene configurata, non verrà fatta alcuna query sui domini di provisioning e questi non verranno utilizzati per recuperare le configurazioni del proxy.
+
+Questa policy può essere impostata a livello di utente solo se il browser è associato all'account in uso, se il browser non è gestito o se la policy <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> è impostata su 1 a livello di macchina. Sui dispositivi Android (profilo di lavoro o dispositivi completamente gestiti tramite EMM) e iOS (gestiti tramite MDM) gestiti dalla piattaforma, <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> con ambito utente richiede l'affiliazione utente di Chrome Browser Cloud Management o l'impostazione di <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> su 1 a livello di macchina.
+
+Questa policy si applica ai profili standard e ai profili aziendali in modalità isolata, ma non alla modalità Incognito, ai profili ospite o alle schede personalizzate temporanee su Android, incluse le configurazioni che utilizzano l'autenticazione "profile_bearer_token". Per impedire agli utenti di bypassare i domini di provisioning configurati, gli amministratori possono configurare <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> per disattivare la modalità Incognito (tieni presente che questa operazione non blocca le schede personalizzate temporanee su Android) e <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> per disattivare i profili ospite.</translation>
 <translation id="4452653762766030431">Consente di controllare la disponibilità della funzione Condivisioni file di rete per ChromeOS</translation>
 <translation id="445270821089253489">Consente di stabilire i tipi di informazioni su dispositivi e utenti da segnalare.</translation>
 <translation id="4453913621209182880">Consenti solo la stampa con immagini di sfondo</translation>
@@ -8281,6 +8323,7 @@ Se il valore viene impostato su false, non potranno accedere alla funzionalità.
 <translation id="6075316301208933536">Se la policy <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> viene impostata su <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />, la configurazione di <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> consente di personalizzare quando viene interrotta la ricarica della batteria, in base alla percentuale di carica. Il valore della policy <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> deve essere inferiore di almeno 5 punti percentuali rispetto a quello della policy <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />.
 
       Se la policy non viene configurata, viene applicata la modalità di ricarica della batteria di <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />.</translation>
+<translation id="6075775203983932320">L'ID PvD del dominio di provisioning come nome di dominio (facoltativamente con ":port"), senza uno schema URL o un percorso. L'URL completo del PvD sarà https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Se la policy viene impostata su Attivata, Navigazione sicura considera attendibili i domini indicati. Non farà alcun controllo su questi domini per risorse pericolose come phishing, malware o software indesiderato. Il servizio di protezione dei download di Navigazione sicura (non supportato su iOS) non farà alcun controllo sui download ospitati su questi domini. Il servizio di protezione delle password di Navigazione sicura non farà alcun controllo per il riutilizzo delle password.
 
 Se la policy non viene configurata, la protezione predefinita di Navigazione sicura viene applicata a tutte le risorse.
@@ -8592,6 +8635,13 @@ Per maggiori informazioni, visita la pagina https://developer.chrome.com/blog/im
 <translation id="626942726350419209">Consenti ai siti di scaricare automaticamente più file</translation>
 <translation id="6270615143812355589">Attiva l'input audio</translation>
 <translation id="6270791075656665237">Non consentire QUIC</translation>
+<translation id="627113547395002135">Consente di configurare la quantità di memoria che una singola istanza di <ph name="PRODUCT_NAME" /> può utilizzare prima che le schede vengano eliminate (ossia la memoria utilizzata dalla scheda verrà liberata e la scheda dovrà essere ricaricata quando l'utente la seleziona) per risparmiare memoria.
+
+      Se la policy viene impostata, una volta superato il limite il browser inizierà a eliminare le schede per risparmiare memoria. Non vi è, tuttavia, alcuna garanzia che il browser venga sempre eseguito al di sotto di questo limite. Qualsiasi valore inferiore a 1024 verrà arrotondato per eccesso a 1024.
+
+      Se questa policy non viene impostata, il browser farà dei tentativi per risparmiare memoria solo una volta rilevato che la memoria fisica del computer è in esaurimento.
+
+      Su <ph name="LINUX_OS_NAME" />, la memoria utilizzata viene misurata come footprint totale della memoria privata tra i processi (corrispondente a Task Manager di <ph name="PRODUCT_NAME" />). Su <ph name="MS_WIN_NAME" /> e <ph name="MAC_OS_NAME" />, viene misurata come la somma delle dimensioni del set residente per processo.</translation>
 <translation id="6273015149273504999">
       Consente di specificare un elenco di app ed estensioni che vengono installate automaticamente nella schermata di accesso, senza l'interazione dell'utente, e che non possono essere disinstallate o disattivate dall'utente.
 

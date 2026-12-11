@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Ta se radnja ne može poništiti</translation>
 <translation id="2969979262385602596">Prijava nije uspjela. Pokušajte ponovo kasnije.</translation>
 <translation id="2975761176769946178">Potreban je URL</translation>
+<translation id="2976021065742004496">Kupujte, planirajte i postavite pitanje o bilo čemu na svojoj stranici</translation>
 <translation id="297667759942911166">Surađujte u grupama kartica</translation>
 <translation id="2986080119218811913">Natrag na <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Da biste upotrebljavali Gemini u Chromeu, prijavite se u Chrome svojim Google računom</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Zaštita u stvarnom vremenu s primjenom AI-ja od opasnih web-lokacija, preuzimanja i proširenja koja se temelji na slanju vaših podataka o pregledavanju Googleu</translation>
 <translation id="4231395118547300571">Uključene su obavijesti sigurnosne provjere</translation>
 <translation id="4232817129213135694">Postavljanje pristupnih ključeva za ovaj uređaj</translation>
+<translation id="4235373062340853035">Postavite pitanje o bilo čemu na svojoj stranici</translation>
 <translation id="4237377247299956313">Dodirnite opciju <ph name="BEGIN_BOLD" />Zadana aplikacija preglednika<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Spremite broj poznatog putnika</translation>
 <translation id="4241893428331130998">Nema spremljenih zaporki ili pristupnih ključeva</translation>
@@ -1221,7 +1223,6 @@
 <translation id="4840495572919996524">Vaše oznake, povijest, zaporke i druge stavke više se neće sinkronizirati s vašim Google računom.</translation>
 <translation id="484280513275854557">Odjavljeni ste; izbrisani su podaci o pregledavanju</translation>
 <translation id="484462545196658690">Automatski</translation>
-<translation id="4846662396507502151">Brže pregledavajte uz novu alatnu traku</translation>
 <translation id="4850669014075537160">Pomicanje</translation>
 <translation id="4850886885716139402">Prikaz</translation>
 <translation id="4854068532375923088">Dopustite da Gemini upotrebljava vašu kameru</translation>
@@ -1346,7 +1347,6 @@
 <translation id="518997337573684769">Slanje izvješća o rušenju…</translation>
 <translation id="519528950056409240">Dopusti Walletu da dijeli podatke</translation>
 <translation id="519530786644929958">Preuzimanje nije uspjelo i nije moguće pokušati ponovno.</translation>
-<translation id="519620255540220054">Prilagodite početnu stranicu</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Organizirajte kartice u grupe</translation>
 <translation id="5200894869889836319">Opcije postavljanja dopuštenja</translation>
@@ -1472,6 +1472,7 @@ Handoff mora biti omogućen i u odjeljku Općenito u Postavkama, a vaši uređaj
 <translation id="5613297089029360427">Poredaj od najnovijeg</translation>
 <translation id="561349411957324076">Dovršeno</translation>
 <translation id="5614553682702429503">Želite li spremiti zaporku?</translation>
+<translation id="5614666236296939157">Automatsko pretraživanje</translation>
 <translation id="5617769621178348890">Otvori u aplikaciji Datoteke</translation>
 <translation id="5619871095170816857">Na toj se kartici prikazuje otvorena kartica koju ste posljednju upotrebljavali na svim vašim sinkroniziranim uređajima u posljednja 24 sata.</translation>
 <translation id="5624120631404540903">Upravljanje zaporkama</translation>
@@ -1844,7 +1845,6 @@ Handoff mora biti omogućen i u odjeljku Općenito u Postavkama, a vaši uređaj
 <translation id="6685259053455152195">Prečaci za brzu izmjenu postavki i upotrebu značajki iz adresne trake.</translation>
 <translation id="6689342293888598653">Boja pozadine: bijela</translation>
 <translation id="6689685206615181381">Dostupan je samo anonimni način</translation>
-<translation id="6705491067826837934">Vaše kontrole, tamo gdje su vam potrebne</translation>
 <translation id="6708501134077648845">Opcije zaporke</translation>
 <translation id="6709964700841491574">Način zaključavanja</translation>
 <translation id="6710079714193676716">Pod upravljanjem vaše organizacije. Neke značajke možda nisu dostupne. <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
@@ -1913,7 +1913,6 @@ Da biste nastavili s računala, prebacite se na <ph name="OTHER_EMAIL" />. Dohva
 <translation id="6903282483217634857">Premjesti udesno</translation>
 <translation id="6903907808598579934">Uključi sinkronizaciju</translation>
 <translation id="6906448540340261898">Provjerite možete li uvijek upotrebljavati zaporke na svom Google računu</translation>
-<translation id="6906978870282539723">Zatražite pomoć s karticama i zadacima</translation>
 <translation id="6908734251759299256">Ažurirajte preglednik</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Samo na ovom uređaju.</translation>
 <translation id="6914583639806229067">Pretraživanje slike koju ste kopirali</translation>
@@ -1984,6 +1983,7 @@ Da biste nastavili s računala, prebacite se na <ph name="OTHER_EMAIL" />. Dohva
 <translation id="7154417656353909837">Ukloni adrese</translation>
 <translation id="715826717368497238">Bolji zajedno</translation>
 <translation id="7161230316646448869">Sinkronizirajte svoje oznake, povijest i drugo na svim uređajima</translation>
+<translation id="7164359352230417740">Usporedite i sažmite na više kartica</translation>
 <translation id="7165323152084385463">Broj šasije (VIN)</translation>
 <translation id="7171738306460065883">Web-lokaciji <ph name="SITE_DOMAIN" /> dopuštena je upotreba vaše kamere kad god posjetite tu web-lokaciju</translation>
 <translation id="7173114856073700355">Otvorite Postavke</translation>
@@ -2340,6 +2340,7 @@ Možete ponovno pokrenuti bilo kada.</translation>
 <translation id="8233237502828137700">Zatvorite natpis promocije</translation>
 <translation id="823339794112333264">Uključi mikrofon</translation>
 <translation id="8244387390464017490">Prilagodite novu karticu</translation>
+<translation id="824542549449245880">Zatvori Gemini</translation>
 <translation id="8250920743982581267">Dokumenti</translation>
 <translation id="8258734532103758067">Izvezao/izvezla sam svoje podatke</translation>
 <translation id="8258999165172757081">Dodano</translation>

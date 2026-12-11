@@ -717,6 +717,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 टैब}one{# टैब}other{# टैब}}</translation>
 <translation id="3792938779249970121">खाता चुनें</translation>
 <translation id="3795154175078851242">लिंक के साथ इमेज कॉपी करें</translation>
+<translation id="3795436270513738622">लिंक को स्प्लिट व्यू में खोलें</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, चुना गया ऐसा गुप्त टैब जिसे पिन किया गया है और जिसमें ऑडियो चल रहा है</translation>
 <translation id="3810973564298564668">मैनेज करें</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> डाउनलोड हटाए गए</translation>
@@ -941,6 +942,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="4628972300801601502">360° स्टीरियोस्कोपिक</translation>
 <translation id="4634124774493850572">पासवर्ड का इस्तेमाल करें</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 पासवर्ड और अन्य आइटम सिर्फ़ इस डिवाइस में सेव किए गए हैं. अपने दूसरे डिवाइसों पर इनका इस्तेमाल करने के लिए, इन्हें अपने Google खाते में सेव करें.}one{# पासवर्ड और अन्य आइटम सिर्फ़ इस डिवाइस में सेव किए गए हैं. अपने दूसरे डिवाइसों पर इनका इस्तेमाल करने के लिए, इन्हें अपने Google खाते में सेव करें.}other{# पासवर्ड और अन्य आइटम सिर्फ़ इस डिवाइस में सेव किए गए हैं. अपने दूसरे डिवाइसों पर इनका इस्तेमाल करने के लिए, इन्हें अपने Google खाते में सेव करें.}}</translation>
+<translation id="4634967805680719927">Gemini और Chrome को आपके डिवाइस का कैमरा इस्तेमाल करने की अनुमति चाहिए</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 पासवर्ड या तो हैक हुआ है या चोरी हुआ है}one{# पासवर्ड या तो हैक हुआ है या चोरी हुआ है}other{# पासवर्ड या तो हैक हुए हैं या चोरी हुए हैं}}</translation>
 <translation id="4641919525231168205">अगले पेज पर जाएं</translation>
 <translation id="4642472735733036929">कीमत ट्रैक करने की सुविधा बंद हो गई है</translation>
@@ -1043,6 +1045,7 @@ Chrome के अनुभव को बेहतर बनाने के ल�
 <translation id="4996042648402406470">पाएं</translation>
 <translation id="4996095658297597226">क्या आपको सुझाए गए पासवर्ड का इस्तेमाल करना है?</translation>
 <translation id="4996275162531289114">Google की सबसे सुरक्षित ब्राउज़िंग सुविधा</translation>
+<translation id="4999530514893182271">प्रोफ़ाइल फ़ोटो बदलें</translation>
 <translation id="5007392906805964215">समीक्षा करें</translation>
 <translation id="5010886807652684893">विज़ुअल व्यू</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> कनेक्ट करना चाहती है</translation>

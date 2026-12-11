@@ -717,6 +717,7 @@ Solo alguien con tu frase de contraseña puede leer los datos encriptados. Googl
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 pestaña}other{# pestañas}}</translation>
 <translation id="3792938779249970121">Selecciona una cuenta</translation>
 <translation id="3795154175078851242">Copiar imagen con el vínculo</translation>
+<translation id="3795436270513738622">Abrir vínculo en vista dividida</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, pestaña de incógnito con sonido fijada y seleccionada</translation>
 <translation id="3810973564298564668">Administrar</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> descargas borradas</translation>

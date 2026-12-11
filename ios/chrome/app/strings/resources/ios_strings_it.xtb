@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Questa operazione non può essere annullata</translation>
 <translation id="2969979262385602596">Impossibile accedere. Riprova più tardi.</translation>
 <translation id="2975761176769946178">È necessario specificare un URL</translation>
+<translation id="2976021065742004496">Acquista, pianifica e chiedi informazioni su tutti i contenuti della pagina</translation>
 <translation id="297667759942911166">Collabora a gruppi di schede</translation>
 <translation id="2986080119218811913">Torna a <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Per usare Gemini in Chrome, accedi a Chrome con il tuo Account Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Protezione basata sull'AI in tempo reale da estensioni, siti e download pericolosi in base ai tuoi dati di navigazione inviati a Google</translation>
 <translation id="4231395118547300571">Notifiche del controllo di sicurezza attivate</translation>
 <translation id="4232817129213135694">Configura le passkey per questo dispositivo</translation>
+<translation id="4235373062340853035">Chiedi informazioni su qualsiasi cosa nella pagina</translation>
 <translation id="4237377247299956313">Tocca <ph name="BEGIN_BOLD" />App browser predefinita<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Salva Known Traveler Number</translation>
 <translation id="4241893428331130998">Nessuna password o passkey salvata</translation>
@@ -1221,7 +1223,6 @@
 <translation id="4840495572919996524">I preferiti, la cronologia, le password e altre impostazioni non verranno più sincronizzati con il tuo Account Google.</translation>
 <translation id="484280513275854557">Il tuo account è stato disconnesso; i dati di navigazione sono stati eliminati</translation>
 <translation id="484462545196658690">Automatico</translation>
-<translation id="4846662396507502151">Naviga più velocemente con la nuova barra degli strumenti</translation>
 <translation id="4850669014075537160">Scorrimento</translation>
 <translation id="4850886885716139402">Visualizza</translation>
 <translation id="4854068532375923088">Consenti a "Gemini" di usare la fotocamera</translation>
@@ -1346,7 +1347,6 @@
 <translation id="518997337573684769">Invio report sugli arresti anomali in corso…</translation>
 <translation id="519528950056409240">Consenti a Wallet di condividere i dati</translation>
 <translation id="519530786644929958">Download non riuscito. Impossibile riprovare.</translation>
-<translation id="519620255540220054">Personalizza home page</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Organizza le schede in gruppi</translation>
 <translation id="5200894869889836319">Opzioni per impostare le autorizzazioni</translation>
@@ -1472,6 +1472,7 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="5613297089029360427">Ordina per Più recenti</translation>
 <translation id="561349411957324076">Completato</translation>
 <translation id="5614553682702429503">Salvare la password?</translation>
+<translation id="5614666236296939157">Ricerca automatica</translation>
 <translation id="5617769621178348890">Apri nell'app File</translation>
 <translation id="5619871095170816857">Questa scheda mostra l'ultima scheda aperta usata su tutti i dispositivi sincronizzati nelle ultime 24 ore.</translation>
 <translation id="5624120631404540903">Gestisci password</translation>
@@ -1844,7 +1845,6 @@ La funzione Handoff deve anche essere attivata nella sezione Generali di Imposta
 <translation id="6685259053455152195">Scorciatoie per modificare rapidamente le impostazioni e utilizzare le funzionalità dalla barra degli indirizzi.</translation>
 <translation id="6689342293888598653">Colore sfondo bianco</translation>
 <translation id="6689685206615181381">Disponibile solo la modalità Incognito</translation>
-<translation id="6705491067826837934">I tuoi controlli, dove ti servono</translation>
 <translation id="6708501134077648845">Opzioni password</translation>
 <translation id="6709964700841491574">Modalità di blocco</translation>
 <translation id="6710079714193676716">Gestito dalla tua organizzazione. Alcune funzionalità potrebbero non essere disponibili. <ph name="BEGIN_LINK" />Scopri di più<ph name="END_LINK" /></translation>
@@ -1913,7 +1913,6 @@ Per continuare dal computer, passa a <ph name="OTHER_EMAIL" />. Potrai usare le 
 <translation id="6903282483217634857">Sposta a destra</translation>
 <translation id="6903907808598579934">Attiva la sincronizzazione</translation>
 <translation id="6906448540340261898">Assicurati di poter usare sempre le password nel tuo Account Google</translation>
-<translation id="6906978870282539723">Fatti aiutare con le schede e le attività</translation>
 <translation id="6908734251759299256">Aggiorna il browser</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Solo su questo dispositivo.</translation>
 <translation id="6914583639806229067">Cerca l'immagine copiata</translation>
@@ -1984,6 +1983,7 @@ Per continuare dal computer, passa a <ph name="OTHER_EMAIL" />. Potrai usare le 
 <translation id="7154417656353909837">Rimuovi indirizzi</translation>
 <translation id="715826717368497238">Insieme è meglio</translation>
 <translation id="7161230316646448869">Sincronizza i tuoi preferiti, la tua cronologia e altro su tutti i tuoi dispositivi</translation>
+<translation id="7164359352230417740">Confronta e riassumi su più schede</translation>
 <translation id="7165323152084385463">Numero telaio</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> può usare la fotocamera ogni volta che visiti questo sito</translation>
 <translation id="7173114856073700355">Apri Impostazioni</translation>
@@ -2340,6 +2340,7 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="8233237502828137700">Chiudi banner promozionale</translation>
 <translation id="823339794112333264">Attiva microfono</translation>
 <translation id="8244387390464017490">Personalizza Nuova scheda</translation>
+<translation id="824542549449245880">Chiudi Gemini</translation>
 <translation id="8250920743982581267">Documenti</translation>
 <translation id="8258734532103758067">Ho esportato i miei dati</translation>
 <translation id="8258999165172757081">Aggiunto</translation>

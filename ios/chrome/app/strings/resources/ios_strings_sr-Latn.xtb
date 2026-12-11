@@ -180,7 +180,7 @@
 <translation id="1509486075633541495">Prijavite se na veb-sajt</translation>
 <translation id="1509922846321012406">Istražite još načina da poboljšate privatnost i bezbednost</translation>
 <translation id="1513858653616922153">Izbriši lozinku</translation>
-<translation id="1517166097004694782">Sakrij opciju Nastavi da koristiš ovu karticu</translation>
+<translation id="1517166097004694782">Sakrij opciju Nastavite sa ovom karticom</translation>
 <translation id="1520027731907768768">Dobijajte obaveštenja o sniženjima za proizvode koje pratite.</translation>
 <translation id="1523567067736644845">Otključajte da bi se prikazala lozinka</translation>
 <translation id="1524563461097350801">Ne, hvala</translation>
@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">Obeleživači, istorija, lozinke i drugi podaci više se neće sinhronizovati sa Google nalogom.</translation>
 <translation id="484280513275854557">Odjavljeni ste; podaci pregledanja su izbrisani</translation>
 <translation id="484462545196658690">Automatski</translation>
-<translation id="4846662396507502151">Pregledajte brže pomoću nove trake s alatkama</translation>
 <translation id="4850669014075537160">Pomeranje</translation>
 <translation id="4850886885716139402">Prikaz</translation>
 <translation id="4854068532375923088">Dozvolite Gemini-ju da koristi kameru</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">Šalje se izveštaj o otkazivanju…</translation>
 <translation id="519528950056409240">Dozvoli Novčaniku da deli podatke</translation>
 <translation id="519530786644929958">Neuspelo preuzimanje. Ne možete da ponovite.</translation>
-<translation id="519620255540220054">Prilagodite početnu stranicu</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Organizujte kartice u grupe</translation>
 <translation id="5200894869889836319">Opcije za podešavanje dozvola</translation>
@@ -1844,7 +1842,6 @@ Handoff treba da se omogući u odeljku General (Opšte) u meniju Settings (Pode
 <translation id="6685259053455152195">Prečice za brzo menjanje podešavanja i korišćenje funkcija iz trake za adresu.</translation>
 <translation id="6689342293888598653">Bela boja pozadine</translation>
 <translation id="6689685206615181381">Dostupan je samo režim bez arhiviranja</translation>
-<translation id="6705491067826837934">Kontrole na dohvat ruke</translation>
 <translation id="6708501134077648845">Opcije za lozinke</translation>
 <translation id="6709964700841491574">Režim zaključavanja</translation>
 <translation id="6710079714193676716">Ovim upravlja organizacija. Neke funkcije možda nisu dostupne. <ph name="BEGIN_LINK" />Saznajte više<ph name="END_LINK" /></translation>
@@ -1913,7 +1910,6 @@ Da biste nastavili sa računara, pređite na <ph name="OTHER_EMAIL" />. Dobiće
 <translation id="6903282483217634857">Pomeri udesno</translation>
 <translation id="6903907808598579934">Uključi sinhronizaciju</translation>
 <translation id="6906448540340261898">Uverite se da uvek možete da koristite lozinke na Google nalogu</translation>
-<translation id="6906978870282539723">Zatražite pomoć za kartice i zadatke</translation>
 <translation id="6908734251759299256">Ažurirajte pregledač</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />Samo na ovom uređaju</translation>
 <translation id="6914583639806229067">Potražite sliku koju ste kopirali</translation>

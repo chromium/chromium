@@ -717,6 +717,7 @@
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 பக்கம்}other{# பக்கங்கள்}}</translation>
 <translation id="3792938779249970121">கணக்கைத் தேர்ந்தெடுக்கவும்</translation>
 <translation id="3795154175078851242">படத்தை இணைப்புடன் நகலெடு</translation>
+<translation id="3795436270513738622">காட்சிப் பிரிப்புப் பயன்முறையில் இணைப்பைத் திற</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, தேர்ந்தெடுக்கப்பட்ட பின் செய்யப்பட்ட ஒலியடக்கப்படாத மறைநிலைப் பக்கம்</translation>
 <translation id="3810973564298564668">நிர்வகி</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> பதிவிறக்கங்கள் உள்ளன</translation>
@@ -941,6 +942,7 @@
 <translation id="4628972300801601502">360° ஸ்டீரியோஸ்கோப்</translation>
 <translation id="4634124774493850572">கடவுச்சொல்லைப் பயன்படுத்து</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 கடவுச்சொல்லும் பிற தரவுகளும் இந்தச் சாதனத்தில் மட்டுமே சேமிக்கப்பட்டுள்ளன. உங்களின் பிற சாதனங்களில் அவற்றைப் பயன்படுத்த, உங்கள் Google கணக்கில் சேமியுங்கள்.}other{# கடவுச்சொற்களும் பிற தரவுகளும் இந்தச் சாதனத்தில் மட்டுமே சேமிக்கப்பட்டுள்ளன. உங்களின் பிற சாதனங்களில் அவற்றைப் பயன்படுத்த, உங்கள் Google கணக்கில் சேமியுங்கள்.}}</translation>
+<translation id="4634967805680719927">உங்கள் கேமராவைப் பயன்படுத்த Gemini மற்றும் Chromeமிற்கு அனுமதி தேவை</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 களவாடப்பட்ட கடவுச்சொல்}other{# களவாடப்பட்ட கடவுச்சொற்கள்}}</translation>
 <translation id="4641919525231168205">அடுத்த பக்கத்திற்குச் செல்லும்</translation>
 <translation id="4642472735733036929">விலையைக் கண்காணிப்பது நிறுத்தப்பட்டது</translation>
@@ -1043,6 +1045,7 @@
 <translation id="4996042648402406470">பெறுக</translation>
 <translation id="4996095658297597226">பரிந்துரைக்கப்பட்ட கடவுச்சொல்லைப் பயன்படுத்த வேண்டுமா?</translation>
 <translation id="4996275162531289114">Googleளின் மிகவும் பாதுகாப்பான பிரவுசிங் அனுபவம்</translation>
+<translation id="4999530514893182271">சுயவிவரப் படத்தை மாற்றலாம்</translation>
 <translation id="5007392906805964215">சரிபார்</translation>
 <translation id="5010886807652684893">விஷுவல் காட்சி</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> இணைய விரும்புகிறது</translation>

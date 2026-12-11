@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">Your bookmarks, history, passwords and more will no longer be synced to your Google Account.</translation>
 <translation id="484280513275854557">You were signed out; browsing data was deleted</translation>
 <translation id="484462545196658690">Auto</translation>
-<translation id="4846662396507502151">Browse faster with the new toolbar</translation>
 <translation id="4850669014075537160">Scrolling</translation>
 <translation id="4850886885716139402">View</translation>
 <translation id="4854068532375923088">Allow 'Gemini' to use your camera</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">Sending crash report…</translation>
 <translation id="519528950056409240">Allow Wallet to share data</translation>
 <translation id="519530786644929958">Download failed and cannot be retried.</translation>
-<translation id="519620255540220054">Customise home page</translation>
 <translation id="5197255632782567636">Internet</translation>
 <translation id="519726997675893421">Organise your tabs into groups</translation>
 <translation id="5200894869889836319">Options to set permissions</translation>
@@ -1844,7 +1842,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6685259053455152195">Shortcuts to quickly modify settings and use features from the address bar.</translation>
 <translation id="6689342293888598653">White background colour</translation>
 <translation id="6689685206615181381">Only Incognito mode is available</translation>
-<translation id="6705491067826837934">Your controls, where you need them</translation>
 <translation id="6708501134077648845">Password options</translation>
 <translation id="6709964700841491574">Lockdown mode</translation>
 <translation id="6710079714193676716">Managed by your organisation. Some features may be unavailable. <ph name="BEGIN_LINK" />Learn more<ph name="END_LINK" /></translation>
@@ -1913,7 +1910,6 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL" />. You'll get 
 <translation id="6903282483217634857">Move Right</translation>
 <translation id="6903907808598579934">Turn on sync</translation>
 <translation id="6906448540340261898">Make sure that you can always use the passwords in your Google Account</translation>
-<translation id="6906978870282539723">Get help with your tabs and tasks</translation>
 <translation id="6908734251759299256">Update your browser</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />. Only on this device.</translation>
 <translation id="6914583639806229067">Search for image that you copied</translation>

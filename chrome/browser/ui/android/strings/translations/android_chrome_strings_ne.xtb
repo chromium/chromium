@@ -717,6 +717,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{१ ट्याब}other{# वटा ट्याब}}</translation>
 <translation id="3792938779249970121">खाता चयन गर्नुहोस्</translation>
 <translation id="3795154175078851242">लिंक भएको फोटो कपी गर्नुहोस्</translation>
+<translation id="3795436270513738622">यो लिंक स्प्लिट भ्यूमा खोल्नुहोस्</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, चयन गरिएको पिन गरिएको अडिबल इन्कोग्निटो ट्याब</translation>
 <translation id="3810973564298564668">व्यवस्थित गर्नुहोस्</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> डाउनलोडहरूलाई मेटाइयो</translation>
@@ -940,6 +941,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4628972300801601502">३६०° स्टेरियोस्कोपिक</translation>
 <translation id="4634124774493850572">पासवर्ड प्रयोग गर्नुहोस्</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{एउटा पासवर्ड र अन्य सामग्री यो डिभाइसमा मात्र सेभ गरिएका छन्। यी बुकमार्क आफ्ना अन्य डिभाइसमा प्रयोग गर्न यिनलाई आफ्नो Google खातामा सेभ गर्नुहोस्।}other{# वटा पासवर्ड र अन्य सामग्रीहरू यो डिभाइसमा मात्र सेभ गरिएका छन्। यी बुकमार्क आफ्ना अन्य डिभाइसमा प्रयोग गर्न यिनलाई आफ्नो Google खातामा सेभ गर्नुहोस्।}}</translation>
+<translation id="4634967805680719927">Gemini र Chrome लाई तपाईंको क्यामेरा प्रयोग गर्ने अनुमति चाहिन्छ</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{अरूले देखेको १ पासवर्ड फेला पर्‍यो}other{अरूले देखेका # वटा पासवर्ड फेला परे}}</translation>
 <translation id="4641919525231168205">अर्को पेजमा जानुहोस्</translation>
 <translation id="4642472735733036929">मूल्य ट्र्याक गर्ने प्रक्रिया रोकिएको छ</translation>
@@ -1042,6 +1044,7 @@ Chrome मा तपाईंलाई अझ राम्रो ब्राउ
 <translation id="4996042648402406470">प्राप्त गर्नुहोस्</translation>
 <translation id="4996095658297597226">सिफारिस गरिएको पासवर्ड प्रयोग गर्ने हो?</translation>
 <translation id="4996275162531289114">Google को सबैभन्दा सुरक्षित ब्राउजिङ सुविधा</translation>
+<translation id="4999530514893182271">प्रोफाइल फोटो बदल्नुहोस्</translation>
 <translation id="5007392906805964215">समीक्षा गर्नुहोस्</translation>
 <translation id="5010886807652684893">भिजुअल भ्यू</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> जडान गर्न चाहन्छ</translation>

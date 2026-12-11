@@ -717,6 +717,7 @@ Csak az Ön összetett jelszava ismeretében tudja bárki is megtekinteni a titk
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{1 lap}other{# lap}}</translation>
 <translation id="3792938779249970121">Fiók kiválasztása</translation>
 <translation id="3795154175078851242">Kép másolása linkkel együtt</translation>
+<translation id="3795436270513738622">Link megnyitása osztott nézetben</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, kiválasztott rögzített, hangot lejátszó inkognitó lap</translation>
 <translation id="3810973564298564668">Kezelés</translation>
 <translation id="3819178904835489326"><ph name="NUMBER_OF_DOWNLOADS" /> letöltés törölve</translation>

@@ -717,6 +717,7 @@ Chrome 환경을 개선하는 데 데이터를 사용하는 설정을 더 보려
 <translation id="3791957072666773229">{TAB_COUNT,plural, =1{탭 1개}other{탭 #개}}</translation>
 <translation id="3792938779249970121">계정 선택</translation>
 <translation id="3795154175078851242">링크가 있는 이미지 복사</translation>
+<translation id="3795436270513738622">분할 뷰에서 링크 열기</translation>
 <translation id="3807999512799921804"><ph name="TAB_TITLE" />, 선택되고 고정되고 청취 가능한 시크릿 탭</translation>
 <translation id="3810973564298564668">관리</translation>
 <translation id="3819178904835489326">다운로드 <ph name="NUMBER_OF_DOWNLOADS" />개 삭제됨</translation>

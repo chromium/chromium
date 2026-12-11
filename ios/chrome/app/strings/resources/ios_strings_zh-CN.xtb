@@ -1221,7 +1221,6 @@
 <translation id="4840495572919996524">您的书签、历史记录、密码和其他信息将不再同步到您的 Google 账号中。</translation>
 <translation id="484280513275854557">您已退出账号；浏览数据已被删除</translation>
 <translation id="484462545196658690">自动</translation>
-<translation id="4846662396507502151">使用新工具栏，浏览速度更快</translation>
 <translation id="4850669014075537160">滚动</translation>
 <translation id="4850886885716139402">查看</translation>
 <translation id="4854068532375923088">允许“Gemini”使用摄像头</translation>
@@ -1346,7 +1345,6 @@
 <translation id="518997337573684769">正在发送崩溃报告…</translation>
 <translation id="519528950056409240">允许 Google 钱包分享数据</translation>
 <translation id="519530786644929958">下载失败，无法重试。</translation>
-<translation id="519620255540220054">自定义主页</translation>
 <translation id="5197255632782567636">互联网</translation>
 <translation id="519726997675893421">将标签页整理到分组中</translation>
 <translation id="5200894869889836319">权限设置选项</translation>
@@ -1844,7 +1842,6 @@
 <translation id="6685259053455152195">在地址栏中输入快捷字词，即可快速修改设置以及使用某些功能。</translation>
 <translation id="6689342293888598653">白色背景颜色</translation>
 <translation id="6689685206615181381">仅无痕模式可用</translation>
-<translation id="6705491067826837934">随心掌控，触手可及</translation>
 <translation id="6708501134077648845">密码选项</translation>
 <translation id="6709964700841491574">锁定模式</translation>
 <translation id="6710079714193676716">由贵组织管理。未必能使用所有功能。<ph name="BEGIN_LINK" />了解详情<ph name="END_LINK" /></translation>
@@ -1913,7 +1910,6 @@
 <translation id="6903282483217634857">右移</translation>
 <translation id="6903907808598579934">开启同步功能</translation>
 <translation id="6906448540340261898">请确保您可以一直使用 Google 账号的密码</translation>
-<translation id="6906978870282539723">获取标签页和任务方面的帮助</translation>
 <translation id="6908734251759299256">更新浏览器</translation>
 <translation id="6913136913033237761"><ph name="FOLDER_NAME" />。仅在该设备上。</translation>
 <translation id="6914583639806229067">搜索您复制的图片</translation>
