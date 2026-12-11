@@ -177,9 +177,9 @@ void AddVariationHeaders(network::ResourceRequest* request,
                          bool is_off_the_record) {
   // We only care about the experiment IDs from the variations server which do
   // not require knowing the signed-in state.
-  variations::AppendVariationsHeaderUnknownSignedIn(
+  variations::AppendVariationsHeader(
       request->url, variations::InIncognitoFromBool(is_off_the_record),
-      request);
+      variations::SignedIn::kUnknown, request);
 }
 
 // Adds query params to the url from the search terms args

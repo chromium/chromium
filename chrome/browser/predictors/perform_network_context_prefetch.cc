@@ -145,8 +145,8 @@ void PrefetchResource(network::mojom::NetworkContext* network_context,
       blink::network_utils::GetAcceptHeaderForDestination(destination));
 
   // Add the X-Client-Data header for requests to Google properties.
-  variations::AppendVariationsHeaderUnknownSignedIn(
-      url, variations::InIncognito::kNo, &request);
+  variations::AppendVariationsHeader(url, variations::InIncognito::kNo,
+                                     variations::SignedIn::kUnknown, &request);
 
   request.load_flags =
       net::LOAD_SUPPORT_ASYNC_REVALIDATION | net::LOAD_PREFETCH;

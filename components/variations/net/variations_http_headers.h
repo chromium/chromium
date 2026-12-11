@@ -126,14 +126,6 @@ bool AppendVariationsHeaderWithCustomValue(
     const variations::mojom::VariationsHeaders* variations_headers,
     net::URLRequest* request);
 
-// Adds Chrome experiment and metrics state as a custom header to |request|
-// when the signed-in state is not known to the caller; See above for details.
-// TODO(crbug.com/592201496): Migrate remaining callers to
-// AppendVariationsHeader() with SignedIn::kUnknown and remove this overload.
-bool AppendVariationsHeaderUnknownSignedIn(const GURL& url,
-                                           InIncognito incognito,
-                                           network::ResourceRequest* request);
-
 // Returns true if the request to `url` on the given `incognito` mode should
 // include a variations header.
 bool ShouldAppendVariationsHeader(const GURL& url, InIncognito incognito);
@@ -162,21 +154,6 @@ CreateSimpleURLLoaderWithVariationsHeader(
     std::unique_ptr<network::ResourceRequest> request,
     InIncognito incognito,
     SignedIn signed_in,
-    const net::NetworkTrafficAnnotationTag& annotation_tag);
-
-// Creates a SimpleURLLoader that will include the variations header for
-// requests to Google when the signed-in state is unknown and ensures they're
-// removed if a redirect to a non-Google URL occurs. The content of the headers
-// will depend on |incognito| parameters. The |incognito| param must be the
-// actual Incognito state. It is not correct to pass InIncognito:kNo if the
-// state is unknown.
-// TODO(crbug.com/592201496): Migrate remaining callers to
-// CreateSimpleURLLoaderWithVariationsHeader() with SignedIn::kUnknown and
-// remove this overload.
-std::unique_ptr<network::SimpleURLLoader>
-CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-    std::unique_ptr<network::ResourceRequest> request,
-    InIncognito incognito,
     const net::NetworkTrafficAnnotationTag& annotation_tag);
 
 // Returns if |request| contains the variations header.

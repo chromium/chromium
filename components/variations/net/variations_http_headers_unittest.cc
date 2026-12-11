@@ -306,7 +306,7 @@ class PopulateRequestContextHistogramTest
   //    variations::VariationsIdsProvider::InitVariationIDsCacheIfNeeded
   //    variations::VariationsIdsProvider::GetClientDataHeader
   //    variations::VariationsHeaderHelper::VariationsHeaderHelper
-  //    variations::AppendVariationsHeaderUnknownSignedIn
+  //    variations::AppendVariationsHeader
   base::test::SingleThreadTaskEnvironment task_environment_;
 };
 

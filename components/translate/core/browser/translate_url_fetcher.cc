@@ -112,12 +112,10 @@ bool TranslateURLFetcherImpl::Request(const GURL& url,
   resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   resource_request->headers.MergeFrom(extra_request_header_);
 
-  simple_loader_ =
-      variations::CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-          std::move(resource_request),
-          is_incognito ? variations::InIncognito::kYes
-                       : variations::InIncognito::kNo,
-          traffic_annotation);
+  simple_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(resource_request),
+      variations::InIncognitoFromBool(is_incognito),
+      variations::SignedIn::kUnknown, traffic_annotation);
   // Set retry parameter for HTTP status code 5xx. This doesn't work against
   // 106 (net::ERR_INTERNET_DISCONNECTED) and so on.
   // TranslateLanguageList handles network status, and implements retry.

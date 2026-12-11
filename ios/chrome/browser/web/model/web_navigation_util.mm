@@ -40,13 +40,11 @@ NSDictionary<NSString*, NSString*>* VariationHeadersForURL(const GURL& url,
   NSMutableDictionary* result = [NSMutableDictionary dictionary];
 
   network::ResourceRequest resource_request;
-  if (!variations::AppendVariationsHeaderUnknownSignedIn(
-          url,
-          is_incognito ? variations::InIncognito::kYes
-                       : variations::InIncognito::kNo,
-          &resource_request)) {
-    // AppendVariationsHeaderUnknownSignedIn returns NO if custom headers
-    // were not added. In that case, return an empty dictionary.
+  if (!variations::AppendVariationsHeader(
+          url, variations::InIncognitoFromBool(is_incognito),
+          variations::SignedIn::kUnknown, &resource_request)) {
+    // AppendVariationsHeader returns false if custom headers were not added.
+    // In that case, return an empty dictionary.
     return @{};
   }
   // The variations header appears in cors_exempt_headers rather than in

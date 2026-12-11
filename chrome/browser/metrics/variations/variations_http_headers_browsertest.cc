@@ -1293,8 +1293,8 @@ IN_PROC_BROWSER_TEST_F(
   resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
 
   std::unique_ptr<network::SimpleURLLoader> loader =
-      CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-          std::move(resource_request), InIncognito::kNo,
+      CreateSimpleURLLoaderWithVariationsHeader(
+          std::move(resource_request), InIncognito::kNo, SignedIn::kUnknown,
           TRAFFIC_ANNOTATION_FOR_TESTS);
 
   content::StoragePartition* partition =
@@ -1327,8 +1327,8 @@ IN_PROC_BROWSER_TEST_F(
   resource_request->url = url;
 
   std::unique_ptr<network::SimpleURLLoader> loader =
-      CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-          std::move(resource_request), InIncognito::kNo,
+      CreateSimpleURLLoaderWithVariationsHeader(
+          std::move(resource_request), InIncognito::kNo, SignedIn::kUnknown,
           TRAFFIC_ANNOTATION_FOR_TESTS);
 
   network::SharedURLLoaderFactory* loader_factory =

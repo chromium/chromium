@@ -527,9 +527,9 @@ void LogoServiceImpl::FetchLogo() {
   bool variations_headers_added = false;
   if (is_google_) {
     // Incognito NTP does not have a Logo.
-    variations_headers_added =
-        variations::AppendVariationsHeaderUnknownSignedIn(
-            request->url, variations::InIncognito::kNo, request.get());
+    variations_headers_added = variations::AppendVariationsHeader(
+        request->url, variations::InIncognito::kNo,
+        variations::SignedIn::kUnknown, request.get());
   }
   loader_ =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);

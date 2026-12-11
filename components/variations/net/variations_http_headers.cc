@@ -337,12 +337,6 @@ bool AppendVariationsHeaderWithCustomValue(
   return false;
 }
 
-bool AppendVariationsHeaderUnknownSignedIn(const GURL& url,
-                                           InIncognito incognito,
-                                           network::ResourceRequest* request) {
-  return AppendVariationsHeader(url, incognito, SignedIn::kNo, request);
-}
-
 bool ShouldAppendVariationsHeader(const GURL& url, InIncognito incognito) {
   // Note the criteria for attaching client experiment headers:
   // 1. We only transmit to Google owned domains which can evaluate
@@ -393,15 +387,6 @@ CreateSimpleURLLoaderWithVariationsHeader(
     SetVariationsRedirectCallback(simple_url_loader.get(), incognito);
   }
   return simple_url_loader;
-}
-
-std::unique_ptr<network::SimpleURLLoader>
-CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-    std::unique_ptr<network::ResourceRequest> request,
-    InIncognito incognito,
-    const net::NetworkTrafficAnnotationTag& annotation_tag) {
-  return CreateSimpleURLLoaderWithVariationsHeader(
-      std::move(request), incognito, SignedIn::kNo, annotation_tag);
 }
 
 bool HasVariationsHeader(const network::ResourceRequest& request) {

@@ -75,12 +75,10 @@ void BoundSessionRefreshCookieDebugReportFetcher::Start(
   request->trusted_params->isolation_info =
       net::IsolationInfo::CreateForInternalRequest(origin);
 
-  url_loader_ =
-      variations::CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-          std::move(request),
-          is_off_the_record_profile_ ? variations::InIncognito::kYes
-                                     : variations::InIncognito::kNo,
-          kTrafficAnnotation);
+  url_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(request),
+      variations::InIncognitoFromBool(is_off_the_record_profile_),
+      variations::SignedIn::kUnknown, kTrafficAnnotation);
   url_loader_->SetRetryOptions(
       3, network::SimpleURLLoader::RETRY_ON_NETWORK_CHANGE);
   // `base::Unretained(this)` is safe as `this` owns `url_loader_`.

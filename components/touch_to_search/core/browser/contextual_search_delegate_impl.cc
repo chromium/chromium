@@ -308,12 +308,11 @@ void ContextualSearchDelegateImpl::ResolveSearchTermFromContext(
 
   // Add Chrome experiment state to the request headers.
   // Reset will delete any previous loader, and we won't get any callback.
-  url_loader_ =
-      variations::CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
-          std::move(resource_request),
-          variations::InIncognito::kNo,  // Impossible to be incognito at this
-                                         // point.
-          traffic_annotation);
+  url_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(resource_request),
+      variations::InIncognito::kNo,  // Impossible to be incognito at this
+                                     // point.
+      variations::SignedIn::kUnknown, traffic_annotation);
 
   url_loader_->SetOnRedirectCallback(base::BindRepeating(&OnRedirect));
 

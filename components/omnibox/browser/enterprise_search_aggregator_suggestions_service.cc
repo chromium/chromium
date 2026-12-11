@@ -91,8 +91,9 @@ void EnterpriseSearchAggregatorSuggestionsService::
     requests[i]->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
 
     requests[i]->site_for_cookies = net::SiteForCookies::FromUrl(suggest_url);
-    variations::AppendVariationsHeaderUnknownSignedIn(
-        requests[i]->url, variations::InIncognito::kNo, requests[i].get());
+    variations::AppendVariationsHeader(
+        requests[i]->url, variations::InIncognito::kNo,
+        variations::SignedIn::kUnknown, requests[i].get());
 
     creation_callback.Run(requests[i].get());
   }

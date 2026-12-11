@@ -148,9 +148,9 @@ void DocumentSuggestionsService::CreateDocumentSuggestionsRequest(
   // It is expected that the user is signed in here. But we only care about
   // experiment IDs from the variations server, which do not require the
   // signed-in version of this method.
-  variations::AppendVariationsHeaderUnknownSignedIn(
+  variations::AppendVariationsHeader(
       request->url, variations::InIncognitoFromBool(is_incognito),
-      request.get());
+      variations::SignedIn::kUnknown, request.get());
 
   std::move(creation_callback).Run(request.get());
 
