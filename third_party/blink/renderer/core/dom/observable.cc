@@ -643,7 +643,9 @@ class OperatorFromPromiseSubscribeDelegate final
   explicit OperatorFromPromiseSubscribeDelegate(ScriptPromise<IDLAny> promise)
       : promise_(promise) {}
 
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     promise_.Unwrap().Then(
         script_state,
         MakeGarbageCollected<ObservablePromiseResolverFunction>(
@@ -706,7 +708,9 @@ class OperatorCatchSubscribeDelegate final
                                  V8CatchCallback* catch_callback)
       : source_observable_(source_observable),
         catch_callback_(catch_callback) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -842,7 +846,9 @@ class OperatorFinallySubscribeDelegate final
   OperatorFinallySubscribeDelegate(Observable* source_observable,
                                    V8VoidFunction* callback)
       : source_observable_(source_observable), callback_(callback) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     subscriber->addTeardown(callback_);
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
@@ -923,7 +929,9 @@ class OperatorInspectSubscribeDelegate final
         complete_callback_(complete_callback),
         subscribe_callback_(subscribe_callback),
         abort_callback_(abort_callback) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     if (subscribe_callback_) {
       // `ScriptState::Scope` can only be created in a valid context, so
       // early-return if we're in a detached one.
@@ -1146,7 +1154,9 @@ class OperatorSwitchMapSubscribeDelegate final
   OperatorSwitchMapSubscribeDelegate(Observable* source_observable,
                                      V8Mapper* mapper)
       : source_observable_(source_observable), mapper_(mapper) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -1366,7 +1376,9 @@ class OperatorFlatMapSubscribeDelegate final
   OperatorFlatMapSubscribeDelegate(Observable* source_observable,
                                    V8Mapper* mapper)
       : source_observable_(source_observable), mapper_(mapper) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -1598,7 +1610,9 @@ class OperatorFromAsyncIterableSubscribeDelegate final
 
   // "Return a new Observable whose subscribe callback is an algorithm that
   // takes a Subscriber |subscriber| and does the following:"
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     if (subscriber->signal()->aborted()) {
       return;
     }
@@ -1945,7 +1959,9 @@ class OperatorFromIterableSubscribeDelegate final
   explicit OperatorFromIterableSubscribeDelegate(ScriptValue iterable)
       : iterable_(iterable) {}
 
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     if (subscriber->signal()->aborted()) {
       return;
     }
@@ -2092,7 +2108,9 @@ class OperatorDropSubscribeDelegate final
                                 uint64_t number_to_drop)
       : source_observable_(source_observable),
         number_to_drop_(number_to_drop) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -2160,7 +2178,9 @@ class OperatorTakeSubscribeDelegate final
                                 uint64_t number_to_take)
       : source_observable_(source_observable),
         number_to_take_(number_to_take) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     if (number_to_take_ == 0) {
       subscriber->complete(script_state);
       return;
@@ -2236,7 +2256,9 @@ class OperatorFilterSubscribeDelegate final
   OperatorFilterSubscribeDelegate(Observable* source_observable,
                                   V8Predicate* predicate)
       : source_observable_(source_observable), predicate_(predicate) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -2314,7 +2336,9 @@ class OperatorMapSubscribeDelegate final
  public:
   OperatorMapSubscribeDelegate(Observable* source_observable, V8Mapper* mapper)
       : source_observable_(source_observable), mapper_(mapper) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -2391,7 +2415,9 @@ class OperatorTakeUntilSubscribeDelegate final
   OperatorTakeUntilSubscribeDelegate(Observable* source_observable,
                                      Observable* notifier)
       : source_observable_(source_observable), notifier_(notifier) {}
-  void OnSubscribe(Subscriber* subscriber, ScriptState* script_state) override {
+  void OnSubscribe(Subscriber* subscriber,
+                   ScriptState* script_state,
+                   ScriptState* incumbent_script_state) override {
     SubscribeOptions* options = MakeGarbageCollected<SubscribeOptions>();
     options->setSignal(subscriber->signal());
 
@@ -2623,7 +2649,11 @@ void Observable::SubscribeInternal(
       << "Exactly one of subscribe_callback_ or subscribe_delegate_ should be "
          "non-null";
   if (subscribe_delegate_) {
-    subscribe_delegate_->OnSubscribe(weak_subscriber_, script_state);
+    v8::Isolate* isolate = script_state->GetIsolate();
+    ScriptState* incumbent_script_state =
+        ScriptState::From(isolate, isolate->GetIncumbentContext());
+    subscribe_delegate_->OnSubscribe(weak_subscriber_, script_state,
+                                     incumbent_script_state);
     return;
   }
 
