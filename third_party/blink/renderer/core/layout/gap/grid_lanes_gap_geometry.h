@@ -25,11 +25,11 @@ using GridLanesEmptyOpenings = Vector<Vector<TrackOpeningCoordinates>>;
 // Records the start or end of an item's final border box in a lane.
 // Offsets are relative to the container fragment along the stacking axis.
 struct GridLanesOccupancyEvent {
-  // Orders item events at coincident offsets.
+  // Orders item events at coincident offsets so starts precede ends.
   enum class Kind : uint8_t {
     kItemStart,
-    kItemEnd,
     kOccupiedStart,
+    kItemEnd,
     kOccupiedEnd,
   };
 

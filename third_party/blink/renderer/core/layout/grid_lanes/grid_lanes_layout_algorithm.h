@@ -30,6 +30,7 @@ class GridSizingTree;
 class SubgriddedItemData;
 enum class GridItemContributionType;
 struct GridItemData;
+struct GridLanesCommittedGapItem;
 struct GridLanesFragmentationItem;
 struct GridLanesGapGeometryState;
 struct GridLanesItemData;
@@ -137,6 +138,10 @@ class CORE_EXPORT GridLanesLayoutAlgorithm
   struct FragmentationState;
   const LayoutResult* LayoutFragmented(FragmentationState&);
 
+  // Offset subtracted from stitched-container block offsets to produce
+  // fragment-local offsets (zero for the first fragment).
+  LayoutUnit StitchedBlockOffset() const;
+
   // Returns the resolved border-box block size of the container across all
   // fragments, not the block size of the current fragment.
   LayoutUnit SetFinalFragmentGeometry(const GridLayoutData& layout_data,
@@ -148,7 +153,8 @@ class CORE_EXPORT GridLanesLayoutAlgorithm
       GridLanesDataVector& grid_lanes,
       LayoutUnit total_intrinsic_block_size,
       LayoutUnit block_size,
-      HeapVector<Member<LayoutBox>>& oof_children);
+      HeapVector<Member<LayoutBox>>& oof_children,
+      const GridLanesGapGeometryState* gap_geometry_state = nullptr);
   const LayoutResult* FinishLayout(const LayoutResult*);
 
   // Builds the grid-lanes sizing tree, runs track sizing (including any
@@ -220,8 +226,10 @@ class CORE_EXPORT GridLanesLayoutAlgorithm
   LayoutResult::EStatus PlaceGridLanesItemsForFragmentation(
       GridLanesDataVector& grid_lanes,
       const GridLayoutSubtree& layout_subtree,
+      LayoutUnit stitched_offset,
       wtf_size_t* first_eligible_row_idx,
-      LayoutUnit* total_intrinsic_block_size);
+      LayoutUnit* total_intrinsic_block_size,
+      HeapVector<GridLanesCommittedGapItem>* gap_items);
 
   // Returns one item's layout result and geometry, and records row break
   // values.

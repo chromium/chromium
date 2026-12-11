@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "third_party/blink/renderer/core/layout/box_fragment_builder.h"
+#include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
 #include "third_party/blink/renderer/core/layout/gap/grid_lanes_gap_geometry.h"
 #include "third_party/blink/renderer/core/layout/geometry/logical_rect.h"
 #include "third_party/blink/renderer/core/layout/grid/grid_layout_utils.h"
@@ -187,6 +188,40 @@ void AppendEmptyOpening(const TrackOpeningCoordinates& opening,
   lane_openings.push_back(opening);
 }
 
+// Returns the content-box block offset where this fragment breaks into a later
+// fragmentainer, or `LayoutUnit::Max()` when no outgoing break bound applies.
+LayoutUnit ComputeBlockEndBreakBound(const BoxFragmentBuilder& builder,
+                                     const BoxStrut& border_scrollbar_padding) {
+  const auto& space = builder.GetConstraintSpace();
+  if (!space.HasKnownFragmentainerBlockSize() || !builder.ShouldBreak()) {
+    return LayoutUnit::Max();
+  }
+  LayoutUnit bound =
+      builder.FragmentBlockSize() - border_scrollbar_padding.block_end;
+  if (builder.IsAtBlockEnd()) {
+    // A break in overflowing content can be past the end of the box.
+    bound = std::max(bound, FragmentainerSpaceLeft(builder,
+                                                   /*is_for_children=*/true));
+  }
+  return bound;
+}
+
+LayoutUnit MarginBoxBlockStart(const GridLanesCommittedGapItem& item) {
+  const LayoutUnit margin_start =
+      item.has_box_start ? item.item->grid_lanes_placement_data
+                               ->margin_block_start.ClampNegativeToZero()
+                         : LayoutUnit();
+  return item.border_box_block_start - margin_start;
+}
+
+LayoutUnit MarginBoxBlockEnd(const GridLanesCommittedGapItem& item) {
+  const LayoutUnit margin_end =
+      item.has_box_end ? item.item->grid_lanes_placement_data->margin_block_end
+                             .ClampNegativeToZero()
+                       : LayoutUnit();
+  return item.border_box_block_end + margin_end;
+}
+
 auto CrossGapLess(GridTrackSizingDirection direction) {
   return [direction](const CrossGap& a, const CrossGap& b) {
     return std::pair{a.GetGapOffset(direction), a.GetType()} <
@@ -309,6 +344,15 @@ class LaneBoundaryFilter {
 };
 
 }  // namespace
+
+LayoutUnit GridLanesCommittedGapItem::StitchedToLocalStartOffset() const {
+  return border_box_block_start - item->PlacementData().offset.block_offset;
+}
+
+LayoutUnit GridLanesCommittedGapItem::StitchedToLocalEndOffset() const {
+  return border_box_block_end - item->PlacementData().offset.block_offset -
+         item->grid_lanes_placement_data->total_block_size;
+}
 
 GridLanesGapAccumulator::GridLanesGapAccumulator(const ComputedStyle& style)
     : gap_geometry_(MakeGarbageCollected<GridLanesGapGeometry>()) {
@@ -435,6 +479,18 @@ void GridLanesGapAccumulator::BuildEmptyOpenings(
   gap_geometry_->SetEmptyOpenings(std::move(empty_openings));
 }
 
+void GridLanesGapAccumulator::SetStackingAxisGeometry(LayoutUnit start,
+                                                      LayoutUnit end,
+                                                      LayoutUnit stacking_gap) {
+  if (gap_geometry_->GetMainDirection() == kForColumns) {
+    gap_geometry_->SetContentBlockOffsets(start, end);
+    gap_geometry_->SetBlockGapSize(stacking_gap);
+  } else {
+    gap_geometry_->SetContentInlineOffsets(start, end);
+    gap_geometry_->SetInlineGapSize(stacking_gap);
+  }
+}
+
 const GapGeometry* GridLanesGapAccumulator::FinalizeGapGeometry(
     const GridLanesDataVector& grid_lanes,
     const GridLanesGapGeometryState& state,
@@ -442,17 +498,8 @@ const GapGeometry* GridLanesGapAccumulator::FinalizeGapGeometry(
     LayoutUnit stacking_content_end,
     const BoxFragmentBuilder& builder) {
   CHECK(tracks_);
-  const bool is_for_columns = gap_geometry_->GetMainDirection() == kForColumns;
-
-  if (is_for_columns) {
-    gap_geometry_->SetContentBlockOffsets(stacking_content_start,
-                                          stacking_content_end);
-    gap_geometry_->SetBlockGapSize(state.stacking_gap);
-  } else {
-    gap_geometry_->SetContentInlineOffsets(stacking_content_start,
-                                           stacking_content_end);
-    gap_geometry_->SetInlineGapSize(state.stacking_gap);
-  }
+  SetStackingAxisGeometry(stacking_content_start, stacking_content_end,
+                          state.stacking_gap);
 
   Vector<Lane> lanes;
   ItemAlignmentSpaces item_alignment_spaces;
@@ -472,7 +519,68 @@ const GapGeometry* GridLanesGapAccumulator::FinalizeGapGeometry(
       BuildEmptyOpenings(lanes, item_alignment_spaces, state);
     }
   }
-  return BuildCrossGaps(lanes, item_alignment_spaces, state, builder);
+  return BuildCrossGaps(lanes, item_alignment_spaces, state, builder,
+                        StackingAxisClipping::kNone);
+}
+
+std::optional<GridLanesGapGeometryState::StackingContentBounds>
+GridLanesGapAccumulator::ComputeFragmentContentBounds(
+    const HeapVector<GridLanesCommittedGapItem>& items,
+    const BoxFragmentBuilder& builder,
+    const BoxStrut& border_scrollbar_padding,
+    const FragmentBreakBounds& break_bounds) {
+  const LayoutUnit content_start = border_scrollbar_padding.block_start;
+  LayoutUnit content_end =
+      builder.FragmentBlockSize() - border_scrollbar_padding.block_end;
+  for (const auto& item : items) {
+    if (!item.is_overflow_only) {
+      content_end = std::max(content_end, MarginBoxBlockEnd(item));
+    }
+  }
+  content_end = std::min(content_end, break_bounds.block_end);
+  // Skip gap geometry when the fragment has no content area, for example when
+  // it is empty or only holds borders, scrollbars, and padding.
+  if (content_end <= content_start) {
+    return std::nullopt;
+  }
+  // TODO(crbug.com/343257585): Apply explicit content alignment bounds.
+  return GridLanesGapGeometryState::StackingContentBounds{content_start,
+                                                          content_end};
+}
+
+// Use the accepted fragment's bounds, not its nominal fragmentainer size.
+// In-flow overflow and shifts from initial placement can extend the rules.
+const GapGeometry* GridLanesGapAccumulator::FinalizeFragmentGapGeometry(
+    const GridLanesGapGeometryState& state,
+    const HeapVector<GridLanesCommittedGapItem>& items,
+    const BoxFragmentBuilder& builder) {
+  CHECK(tracks_);
+  CHECK_EQ(gap_geometry_->GetMainDirection(), kForColumns);
+  // TODO(crbug.com/343257585): Add
+  // BoxFragmentBuilder::ApplicableBorderScrollbarPadding() and use it across
+  // gap accumulators.
+  const BoxStrut border_scrollbar_padding = builder.ApplicableBorders() +
+                                            builder.ApplicableScrollbar() +
+                                            builder.ApplicablePadding();
+  const FragmentBreakBounds break_bounds{
+      .block_start = IsBreakInside(builder.PreviousBreakToken())
+                         ? border_scrollbar_padding.block_start
+                         : LayoutUnit::Min(),
+      .block_end =
+          ComputeBlockEndBreakBound(builder, border_scrollbar_padding)};
+  const auto content_bounds = ComputeFragmentContentBounds(
+      items, builder, border_scrollbar_padding, break_bounds);
+  if (!content_bounds) {
+    return nullptr;
+  }
+  SetStackingAxisGeometry(content_bounds->start, content_bounds->end,
+                          state.stacking_gap);
+
+  Vector<Lane> lanes(UncollapsedTrackCount(*tracks_));
+  CollectFragmentLaneItems(items, lanes);
+  BuildFragmentLaneGaps(state, items, break_bounds, lanes);
+  return BuildCrossGaps(lanes, ItemAlignmentSpaces(), state, builder,
+                        StackingAxisClipping::kFragment);
 }
 
 LogicalRect GridLanesGapAccumulator::FinalItemBounds(
@@ -491,15 +599,23 @@ Vector<CrossGap> GridLanesGapAccumulator::BuildArtificialCrossGaps(
     const ItemAlignmentSpaces& item_alignment_spaces,
     const GridLanesGapGeometryState& state,
     const BoxFragmentBuilder& builder,
+    StackingAxisClipping clipping,
     Vector<GridLanesOccupancyEvent>& occupancy,
     Vector<TrackOpeningCoordinates>& blocked_intervals) const {
   const auto direction = gap_geometry_->GetMainDirection();
   const auto cross_direction = OppositeDirection(direction);
   const bool is_for_columns = direction == kForColumns;
+  const bool clip_stacking_axis = clipping == StackingAxisClipping::kFragment;
   const LayoutUnit grid_axis_offset =
       gap_geometry_->GridAxisOffsetForLaneBoundary(compact_track_index);
   const LayoutUnit lane_end =
       gap_geometry_->GridAxisOffsetForLaneBoundary(compact_track_index + 1);
+  const LayoutUnit content_start = is_for_columns
+                                       ? gap_geometry_->GetContentBlockStart()
+                                       : gap_geometry_->GetContentInlineStart();
+  const LayoutUnit content_end = is_for_columns
+                                     ? gap_geometry_->GetContentBlockEnd()
+                                     : gap_geometry_->GetContentInlineEnd();
   using Kind = GridLanesOccupancyEvent::Kind;
   const auto& lane_items = lanes[compact_track_index].items;
   occupancy.ReserveInitialCapacity(2 * lane_items.size());
@@ -519,37 +635,67 @@ Vector<CrossGap> GridLanesGapAccumulator::BuildArtificialCrossGaps(
     if (!occupies_lane && !item.is_spanner) {
       continue;
     }
-    const LayoutUnit start = is_for_columns ? item_bounds.BlockStartOffset()
-                                            : item_bounds.InlineStartOffset();
-    const LayoutUnit end = is_for_columns ? item_bounds.BlockEndOffset()
-                                          : item_bounds.InlineEndOffset();
+    LayoutUnit start = is_for_columns ? item_bounds.BlockStartOffset()
+                                      : item_bounds.InlineStartOffset();
+    LayoutUnit end = is_for_columns ? item_bounds.BlockEndOffset()
+                                    : item_bounds.InlineEndOffset();
     if (item.is_spanner) {
-      const TrackOpeningCoordinates interval{start - state.stacking_gap,
-                                             end + state.stacking_gap};
-      spanner_starts.push_back(interval.start_position);
-      spanner_ends.push_back(interval.end_position);
-      // Only non-start entries span the main gap before this lane.
-      if (compact_track_index > 0 && !item.is_item_start) {
-        blocked_intervals.push_back(interval);
+      TrackOpeningCoordinates interval{start - state.stacking_gap,
+                                       end + state.stacking_gap};
+      if (clip_stacking_axis) {
+        // Add clearance at real spanner edges, but not where a spanner
+        // continues through a fragment boundary.
+        interval.start_position =
+            std::max(item.has_box_start ? interval.start_position : start,
+                     content_start);
+        interval.end_position = std::min(
+            item.has_box_end ? interval.end_position : end, content_end);
+      }
+      if (!clip_stacking_axis ||
+          interval.end_position > interval.start_position) {
+        spanner_starts.push_back(interval.start_position);
+        spanner_ends.push_back(interval.end_position);
+        // Only non-start entries span the main gap before this lane.
+        if (compact_track_index > 0 && !item.is_item_start) {
+          blocked_intervals.push_back(interval);
+        }
       }
     }
 
     if (!occupies_lane) {
       continue;
     }
+    if (clip_stacking_axis) {
+      // Skip items that fall completely outside this fragment's content area,
+      // such as items shifted by relative positioning or overflowing past a
+      // fragment break.
+      if (end < content_start || start > content_end) {
+        continue;
+      }
+      const bool had_extent = start < end;
+      start = std::max(start, content_start);
+      end = std::min(end, content_end);
+      if (had_extent && start >= end) {
+        continue;
+      }
+    }
     const bool has_alignment_space =
+        !clip_stacking_axis &&
         item_alignment_spaces[item.child_index].HasSpace();
+    // When a fragment break drops the gutter next to a real box edge, keep that
+    // edge even without alignment space so `between` stops at the item
+    // boundary.
+    const bool may_need_start =
+        has_alignment_space || (clip_stacking_axis && !item.has_gutter_before);
+    const bool may_need_end =
+        has_alignment_space || (clip_stacking_axis && !item.has_gutter_after);
     occupancy.push_back(GridLanesOccupancyEvent{
-        start, has_alignment_space ? Kind::kItemStart : Kind::kOccupiedStart});
+        start, may_need_start && item.has_box_start ? Kind::kItemStart
+                                                    : Kind::kOccupiedStart});
     occupancy.push_back(GridLanesOccupancyEvent{
-        end, has_alignment_space ? Kind::kItemEnd : Kind::kOccupiedEnd});
+        end, may_need_end && item.has_box_end ? Kind::kItemEnd
+                                              : Kind::kOccupiedEnd});
   }
-  const LayoutUnit content_start = is_for_columns
-                                       ? gap_geometry_->GetContentBlockStart()
-                                       : gap_geometry_->GetContentInlineStart();
-  const LayoutUnit content_end = is_for_columns
-                                     ? gap_geometry_->GetContentBlockEnd()
-                                     : gap_geometry_->GetContentInlineEnd();
   const auto occupancy_less = [](const GridLanesOccupancyEvent& a,
                                  const GridLanesOccupancyEvent& b) {
     return std::pair{a.offset, a.kind} < std::pair{b.offset, b.kind};
@@ -792,11 +938,128 @@ void GridLanesGapAccumulator::CollectLaneEntries(
   });
 }
 
+void GridLanesGapAccumulator::CollectFragmentLaneItems(
+    const HeapVector<GridLanesCommittedGapItem>& fragment_items,
+    Vector<Lane>& lanes) const {
+  Vector<wtf_size_t> compact_indexes;
+  if (!tracks_->CollapsedTrackIndexes().empty()) {
+    compact_indexes.Fill(kNotFound, tracks_->EndLineOfImplicitGrid());
+    ForEachUncollapsedTrack(*tracks_, [&](wtf_size_t raw, wtf_size_t compact) {
+      compact_indexes[raw] = compact;
+    });
+  }
+  for (wtf_size_t child_index = 0; child_index < fragment_items.size();
+       ++child_index) {
+    const auto& item = fragment_items[child_index];
+    if (item.is_overflow_only) {
+      continue;
+    }
+    const auto* item_data = item.item->item.Get();
+    const auto& span = item_data->Span(kForColumns);
+    for (wtf_size_t raw = span.StartLine(); raw < span.EndLine(); ++raw) {
+      const wtf_size_t compact =
+          compact_indexes.empty() ? raw : compact_indexes[raw];
+      if (compact != kNotFound) {
+        // TODO(crbug.com/343257585): Track items with alignment space across
+        // fragments.
+        lanes[compact].items.push_back(
+            LaneItem{.child_index = child_index,
+                     .is_item_start = raw == span.StartLine(),
+                     .is_spanner = span.SpanSize() > 1,
+                     .has_box_start = item.has_box_start,
+                     .has_box_end = item.has_box_end});
+      }
+    }
+  }
+}
+
+void GridLanesGapAccumulator::BuildFragmentLaneGaps(
+    const GridLanesGapGeometryState& state,
+    const HeapVector<GridLanesCommittedGapItem>& fragment_items,
+    const FragmentBreakBounds& break_bounds,
+    Vector<Lane>& lanes) {
+  const LayoutUnit half_gap = state.stacking_gap / 2;
+  const LayoutUnit other_half = state.stacking_gap - half_gap;
+  const LayoutUnit gap_before_center =
+      state.is_fill_reverse ? half_gap : other_half;
+  const LayoutUnit gap_after_center =
+      state.is_fill_reverse ? other_half : half_gap;
+
+  Vector<std::optional<LayoutUnit>> gutter_centers(fragment_items.size());
+  const auto record_gutter = [&](wtf_size_t child_index) {
+    auto& gutter_center = gutter_centers[child_index];
+    if (gutter_center) {
+      return;
+    }
+    const auto& item = fragment_items[child_index];
+    // In fill-reverse the gutter follows the box. A resumed piece's start
+    // cannot position it.
+    const LayoutUnit delta = state.is_fill_reverse
+                                 ? item.StitchedToLocalEndOffset()
+                                 : item.StitchedToLocalStartOffset();
+    const LayoutUnit center = FinalGutterCenter(*item.item, state) + delta;
+    // Drop a gutter only if its span crosses past a fragment break bound. A
+    // gutter whose edge merely touches `break_bounds.block_start` or
+    // `break_bounds.block_end` (for example next to a zero-height item) belongs
+    // to this fragment.
+    if (!break_bounds.Contains(center - gap_before_center,
+                               center + gap_after_center)) {
+      return;
+    }
+    gutter_center = center;
+  };
+
+  for (const auto& lane : lanes) {
+    for (wtf_size_t i = 1; i < lane.items.size(); ++i) {
+      const LaneItem& before = lane.items[i - 1];
+      const LaneItem& after = lane.items[i];
+      if (before.has_box_end && after.has_box_start) {
+        record_gutter((state.is_fill_reverse ? before : after).child_index);
+      }
+    }
+  }
+
+  // A spanner gets the same gutter in every lane if any lane had an eligible
+  // neighbor. Append in lane order to preserve each lane's paint slots.
+  for (wtf_size_t track = 0; track < lanes.size(); ++track) {
+    auto& [items, gutters] = lanes[track];
+    for (wtf_size_t i = 0; i < items.size(); ++i) {
+      const auto& center = gutter_centers[items[i].child_index];
+      if (!center) {
+        continue;
+      }
+      AppendGutter(*center, track, gutters);
+      if (state.is_fill_reverse) {
+        items[i].has_gutter_after = true;
+        if (i + 1 < items.size() &&
+            MarginBoxBlockStart(fragment_items[items[i + 1].child_index]) <=
+                *center + gap_after_center) {
+          items[i + 1].has_gutter_before = true;
+        }
+      } else {
+        items[i].has_gutter_before = true;
+        if (i > 0 &&
+            MarginBoxBlockEnd(fragment_items[items[i - 1].child_index]) >=
+                *center - gap_before_center) {
+          items[i - 1].has_gutter_after = true;
+        }
+      }
+    }
+    EnsureCrossGapsOrdered(gutters, kForRows);
+  }
+  if (HasMainGaps()) {
+    // TODO(crbug.com/343257585): Project per-fragment empty openings for
+    // `rule-visibility-items: around`.
+    gap_geometry_->SetEmptyOpenings(GridLanesEmptyOpenings(lanes.size()));
+  }
+}
+
 const GapGeometry* GridLanesGapAccumulator::BuildCrossGaps(
     const Vector<Lane>& lanes,
     const ItemAlignmentSpaces& item_alignment_spaces,
     const GridLanesGapGeometryState& state,
-    const BoxFragmentBuilder& builder) {
+    const BoxFragmentBuilder& builder,
+    StackingAxisClipping clipping) {
   GridLanesItemOccupancy item_occupancy(
       HasMainGaps() ? UncollapsedTrackCount(*tracks_) : 0);
 
@@ -807,7 +1070,7 @@ const GapGeometry* GridLanesGapAccumulator::BuildCrossGaps(
     if (HasMainGaps()) {
       boundaries = BuildArtificialCrossGaps(
           compact_track_index, lanes, item_alignment_spaces, state, builder,
-          item_occupancy[compact_track_index], blocked_intervals);
+          clipping, item_occupancy[compact_track_index], blocked_intervals);
     }
     AppendLaneCrossGaps(lanes[compact_track_index].gutters, boundaries,
                         compact_track_index);
