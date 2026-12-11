@@ -1,0 +1,11 @@
+Tests that Page.getAppManifest returns the text direction.
+With dir:
+Manifest errors: [
+]
+Direction: kRTL
+
+Without dir:
+Manifest errors: [
+]
+Direction: kAuto
+

@@ -342,7 +342,7 @@ void GotManifest(std::optional<std::string> manifest_id,
     manifest.SetDescription(
         base::UTF16ToUTF8(input_manifest->description().value()));
   }
-  // TODO(crbug.com/331214986): Fill the WebAppManifest.dir (direction).
+  manifest.SetDir(base::ToString(input_manifest->dir()));
   manifest.SetDisplay(base::ToString(input_manifest->display()));
   if (!input_manifest->display_override().empty()) {
     auto display_overrides = std::make_unique<protocol::Array<std::string>>();
