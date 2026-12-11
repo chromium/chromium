@@ -1586,19 +1586,30 @@ TEST_F(BrowserAccessibilityMacEmptyGroupSubroleTest, FocusableGroupIsNotEmpty) {
 // NSAccessibilityGroupRole but must not be flattened to AXEmptyGroup even when
 // childless, or VoiceOver would skip a critical announcement region; they keep
 // their native subrole. This is what protects the native form-validation bubble
-// (a childless alert whose message lives in its description) -- via the role,
-// not the description (cf. OwnDescriptionDoesNotPreventEmptyGroup).
+// (a childless alert whose message lives in its description). An alert needs
+// its own name or description for that (see UnnamedEmptyAlertIsEmptyGroup).
 TEST_F(BrowserAccessibilityMacEmptyGroupSubroleTest,
        LiveRegionRolesKeepTheirSubrole) {
   BuildTree(R"HTML(
     ++1 kRootWebArea
-    ++++2 kAlert
+    ++++2 kAlert stringAttribute=kDescription,Message
     ++++3 kStatus
     ++++4 kLog
   )HTML");
   ExpectSubrole(2, CFToNSPtrCast(kAXApplicationAlertSubrole));
   ExpectSubrole(3, CFToNSPtrCast(kAXApplicationStatusSubrole));
   ExpectSubrole(4, CFToNSPtrCast(kAXApplicationLogSubrole));
+}
+
+// An alert without its own name or description and without announceable
+// content has nothing to announce, so it is AXEmptyGroup, as in WebKit.
+TEST_F(BrowserAccessibilityMacEmptyGroupSubroleTest,
+       UnnamedEmptyAlertIsEmptyGroup) {
+  BuildTree(R"HTML(
+    ++1 kRootWebArea
+    ++++2 kAlert
+  )HTML");
+  ExpectEmptyGroupSubrole(2);
 }
 
 // Contract #4: empty landmark wrappers report AXEmptyGroup, not the landmark

@@ -782,7 +782,8 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
 //   - it is focusable (a tab stop; skipping it in linear nav while it stays a
 //     tab stop is inconsistent), or
 //   - it is a live region (alert / status / log), which must not be hidden from
-//     linear navigation.
+//     linear navigation. The exception is an alert without its own name or
+//     description: with nothing to announce it is empty, as in WebKit.
 // Descendants use the full per-node predicate (-resolveEmptyGroupSubtree),
 // which is how named / text leaves stay reachable.
 - (BOOL)isEmptyGroupSubtree {
@@ -798,9 +799,13 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
   // Checked before the cache fast-path because that cache is keyed on
   // -resolveEmptyGroupSubtree, which does not consult the live-region role.
   const ui::AXNodeData& data = _owner->GetData();
+  const bool is_unnamed_alert =
+      data.role == ax::mojom::Role::kAlert &&
+      data.GetStringAttribute(ax::mojom::StringAttribute::kName).empty() &&
+      data.GetStringAttribute(ax::mojom::StringAttribute::kDescription).empty();
   if (data.HasState(ax::mojom::State::kFocusable) ||
       data.HasStringAttribute(ax::mojom::StringAttribute::kChildTreeId) ||
-      ui::IsLiveRegion(data.role)) {
+      (ui::IsLiveRegion(data.role) && !is_unnamed_alert)) {
     return NO;
   }
   // Fast path: a cached descendant "empty" implies root-empty too (the root

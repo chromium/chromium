@@ -920,6 +920,10 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaAlert) {
   RunAriaTest(FILE_PATH_LITERAL("aria-alert.html"));
 }
 
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaAlertEmpty) {
+  RunAriaTest(FILE_PATH_LITERAL("aria-alert-empty.html"));
+}
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaAccordion) {
   RunApgPatternTest(FILE_PATH_LITERAL("aria-accordion.html"));
 }

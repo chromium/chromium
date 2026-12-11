@@ -1,0 +1,5 @@
+AXWebArea
+++AXGroup AXSubrole=AXEmptyGroup
+++AXGroup AXSubrole=AXApplicationAlert AXDescription='Named' AXTitle='Named'
+++AXGroup AXSubrole=AXApplicationAlert
+++++AXStaticText AXValue='Message'

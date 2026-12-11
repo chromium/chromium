@@ -1294,6 +1294,8 @@ data/accessibility/aria/aria-activedescendant-reference-target.html
 data/accessibility/aria/aria-activedescendant-target-id-change-expected-blink.txt
 data/accessibility/aria/aria-activedescendant-target-id-change.html
 data/accessibility/aria/aria-activedescendant.html
+data/accessibility/aria/aria-alert-empty-expected-mac.txt
+data/accessibility/aria/aria-alert-empty.html
 data/accessibility/aria/aria-alert-expected-android-assist-data.txt
 data/accessibility/aria/aria-alert-expected-android-external.txt
 data/accessibility/aria/aria-alert-expected-android.txt
