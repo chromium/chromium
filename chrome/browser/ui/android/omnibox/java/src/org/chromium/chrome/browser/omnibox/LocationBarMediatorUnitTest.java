@@ -320,6 +320,7 @@ public class LocationBarMediatorUnitTest {
 
     // Members capturing final state of the LocationBarLayout elements.
     private boolean mNavigateButtonIsVisible;
+    private String mUrlTextWithAutocomplete = "";
 
     /**
      * Pre-warms Robolectric bytecode instrumentation and Mockito ByteBuddy dynamic mock generation
@@ -473,7 +474,10 @@ public class LocationBarMediatorUnitTest {
                 .doReturn(mFuseboxLayoutModeSupplier)
                 .when(mFuseboxCoordinator)
                 .getFuseboxLayoutModeSupplier();
-        lenient().doReturn("").when(mUrlCoordinator).getTextWithAutocomplete();
+        lenient()
+                .doAnswer(_ -> mUrlTextWithAutocomplete)
+                .when(mUrlCoordinator)
+                .getTextWithAutocomplete();
 
         ComposeboxQueryControllerBridge.setInstanceForTesting(mComposeboxBridge);
 
@@ -815,6 +819,17 @@ public class LocationBarMediatorUnitTest {
     private void setWillFulfillInAim(boolean willFulfillInAim) {
         mInputStateSupplier.set(
                 new InputStateBuilder().withWillFulfillInAim(willFulfillInAim).build());
+    }
+
+    /** Makes entering explicit AI Mode switch the session to AI Mode fulfillment, like native. */
+    private void stubEnterExplicitAimModeSwitchesToAim() {
+        doAnswer(
+                        _ -> {
+                            setWillFulfillInAim(true);
+                            return null;
+                        })
+                .when(mComposeboxBridge)
+                .enterExplicitAimMode();
     }
 
     /** Stubs the views needed for the location bar to reparent into the suggestions container. */
@@ -6790,13 +6805,13 @@ public class LocationBarMediatorUnitTest {
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
         input.setRequestType(AutocompleteRequestType.AI_MODE);
-        assertEquals(AiModeButtonState.VISIBLE_SEND, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_ACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         doReturn("").when(mUrlCoordinator).getTextWithAutocomplete();
         assertEquals(AiModeButtonState.VISIBLE_ACTIVE, mMediator.computeAiModeButtonState());
 
         mHasAttachmentsSupplier.set(true);
-        assertEquals(AiModeButtonState.VISIBLE_SEND, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_ACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         // Tool modes behave like AI Mode; only content decides between ACTIVE and SEND.
         mHasAttachmentsSupplier.set(false);
@@ -6813,7 +6828,7 @@ public class LocationBarMediatorUnitTest {
         clearInvocations(mLocationBarLayout);
 
         mHasAttachmentsSupplier.set(true);
-        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_SEND);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
         verify(mLocationBarLayout, atLeastOnce())
                 .setAiModeButtonIcons(
                         /* icon= */ any(Drawable.class),
@@ -6842,7 +6857,7 @@ public class LocationBarMediatorUnitTest {
         doReturn("query").when(mUrlCoordinator).getTextWithAutocomplete();
         mMediator.onUrlTextChanged("query");
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonState(AiModeButtonState.VISIBLE_SEND);
+                .setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
         verify(mLocationBarLayout, atLeastOnce())
                 .setAiModeButtonIcons(
                         /* icon= */ any(Drawable.class),
@@ -6981,13 +6996,14 @@ public class LocationBarMediatorUnitTest {
         beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
-        doReturn("query").when(mUrlCoordinator).getTextWithAutocomplete();
-        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        doReturn("query").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "query";
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         setWillFulfillInAim(true);
-        assertEquals(AiModeButtonState.VISIBLE_SEND, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_ACTIVE_SEND, mMediator.computeAiModeButtonState());
 
-        doReturn("").when(mUrlCoordinator).getTextWithAutocomplete();
+        mUrlTextWithAutocomplete = "";
         assertEquals(AiModeButtonState.VISIBLE_ACTIVE, mMediator.computeAiModeButtonState());
     }
 
@@ -7003,7 +7019,7 @@ public class LocationBarMediatorUnitTest {
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
         mHasAttachmentsSupplier.set(true);
-        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         mHasAttachmentsSupplier.set(false);
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
@@ -7022,15 +7038,18 @@ public class LocationBarMediatorUnitTest {
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
         mHasAttachmentsSupplier.set(true);
-        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
-        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
 
         setWillFulfillInAim(true);
         assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
 
         setWillFulfillInAim(false);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+
+        mHasAttachmentsSupplier.set(false);
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
     }
 
@@ -7107,17 +7126,213 @@ public class LocationBarMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
         mMediator.onUrlFocusChange(/* hasFocus= */ true);
-        doReturn("query").when(mUrlCoordinator).getTextWithAutocomplete();
+        mFuseboxStateSupplier.set(FuseboxState.EXPANDED);
+        doReturn("query").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "query";
         clearInvocations(mLocationBarLayout);
 
         setWillFulfillInAim(true);
-        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_SEND);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
         verify(mLocationBarLayout).setNavigateButtonVisibility(false);
 
         clearInvocations(mLocationBarLayout);
         setWillFulfillInAim(false);
-        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
-        verify(mLocationBarLayout).setNavigateButtonVisibility(true);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE_SEND);
+        verify(mLocationBarLayout).setNavigateButtonVisibility(false);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButton_statefulDisabled_srpSendShowsArrowAndHidesNavigateButton() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        mFuseboxStateSupplier.set(FuseboxState.EXPANDED);
+        clearInvocations(mLocationBarLayout);
+
+        mHasAttachmentsSupplier.set(true);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE_SEND);
+        verify(mLocationBarLayout, atLeastOnce())
+                .setAiModeButtonIcons(
+                        /* icon= */ any(Drawable.class),
+                        /* tintWithTextColor= */ eq(true),
+                        /* isSend= */ eq(true));
+        assertFalse(mNavigateButtonIsVisible);
+
+        clearInvocations(mLocationBarLayout);
+        setWillFulfillInAim(true);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.HIDDEN);
+        assertTrue(mNavigateButtonIsVisible);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButton_inactiveSend_windowFocusRegained_hidesNavigateButton() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        mFuseboxStateSupplier.set(FuseboxState.EXPANDED);
+
+        // Attachments arrive while a picker window has focus.
+        mWindowHasFocusSupplier.set(false);
+        mHasAttachmentsSupplier.set(true);
+        assertTrue(mNavigateButtonIsVisible);
+
+        mWindowHasFocusSupplier.set(true);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+        assertFalse(mNavigateButtonIsVisible);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonLabels_inactiveSend_keepsEnterLabels() {
+        mAiModeButtonUiConfigSupplier.set(createTestAiModeButtonUiConfig());
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        clearInvocations(mActivationChip);
+
+        mHasAttachmentsSupplier.set(true);
+        verify(mActivationChip).setContentDescription("AI Mode button");
+        verify(mActivationChip).setTooltipText("Ask AI Mode");
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonClicked_inactiveSend_imageOnly_entersAimAndSubmits() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        mHasAttachmentsSupplier.set(true);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+        stubEnterExplicitAimModeSwitchesToAim();
+        doAnswer(
+                        _ -> {
+                            assertEquals(
+                                    FulfillmentMode.AIM,
+                                    (int) mSessionState.getFulfillmentModeSupplier().get());
+                            return null;
+                        })
+                .when(mUrlCoordinator)
+                .dispatchGoEvent();
+
+        mMediator.onActivationChipClicked(/* viaKeyboard= */ false);
+
+        verify(mUrlCoordinator).dispatchGoEvent();
+        assertEquals(AutocompleteRequestType.AI_MODE, input.getRequestType());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testAiModeButtonClicked_inactiveSend_srpRoutedToolWithText_keepsToolAndSubmits() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        doReturn("a cat").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "a cat";
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+        stubEnterExplicitAimModeSwitchesToAim();
+        doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+        selectionController.selectNextItem();
+        assertEquals(Integer.valueOf(1), selectionController.getPosition());
+        doAnswer(
+                        _ -> {
+                            assertEquals(Integer.valueOf(0), selectionController.getPosition());
+                            return null;
+                        })
+                .when(mUrlCoordinator)
+                .dispatchGoEvent();
+
+        mMediator.onActivationChipClicked(/* viaKeyboard= */ true);
+
+        verify(mUrlCoordinator).dispatchGoEvent();
+        assertEquals(AutocompleteRequestType.IMAGE_GENERATION, input.getRequestType());
+        assertEquals(FulfillmentMode.AIM, (int) mSessionState.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonClicked_inactiveSend_conventionalSearchWithText_routesToAiMode() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
+        doReturn("a cat").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "a cat";
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+        stubEnterExplicitAimModeSwitchesToAim();
+
+        mMediator.onActivationChipClicked(/* viaKeyboard= */ false);
+
+        verify(mUrlCoordinator).dispatchGoEvent();
+        assertEquals(AutocompleteRequestType.AI_MODE, input.getRequestType());
+        assertEquals(FulfillmentMode.AIM, (int) mSessionState.getFulfillmentModeSupplier().get());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonState_conventionalSearch_unchangedPageUrl_noSendArrow() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
+        // Focusing the omnibox on a web page keeps the page URL in the URL bar.
+        input.setPreviewMatchUrl(null);
+        input.setInitialUserText("example.com").setUserText("example.com");
+        doReturn("example.com").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "example.com";
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+
+        input.setUserText("cats");
+        doReturn("cats").when(mUrlCoordinator).getTextWithoutAutocomplete();
+        mUrlTextWithAutocomplete = "cats";
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE_SEND, mMediator.computeAiModeButtonState());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonState_thirdPartyEngineWithText_noSendArrow() {
+        doReturn(false).when(mSearchEngineService).isDefaultSearchEngineGoogle();
+        mAiModeButtonUiConfigSupplier.set(
+                createTestAiModeButtonUiConfig(
+                        "https://3p.com/ai?q={searchTerms}", new GURL("https://3p.com/ai")));
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.SEARCH);
+        mUrlTextWithAutocomplete = "cat pictures";
+
+        // Third party engines keep the click that navigates to their own AI Mode destination.
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
     }
 
     @Test
@@ -7143,7 +7358,19 @@ public class LocationBarMediatorUnitTest {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         AutocompleteInput input = beginPopoverInputForAiModeButton();
         input.setRequestType(AutocompleteRequestType.AI_MODE);
-        doReturn("query").when(mUrlCoordinator).getTextWithAutocomplete();
+        mUrlTextWithAutocomplete = "query";
+        doReturn(View.VISIBLE).when(mActivationChip).getVisibility();
+        LocationBarSelectionController selectionController =
+                mMediator.getSelectionControllerForTesting();
+        selectionController.selectNextItem();
+        assertEquals(Integer.valueOf(1), selectionController.getPosition());
+        doAnswer(
+                        _ -> {
+                            assertEquals(Integer.valueOf(0), selectionController.getPosition());
+                            return null;
+                        })
+                .when(mUrlCoordinator)
+                .dispatchGoEvent();
 
         mMediator.onActivationChipClicked(/* viaKeyboard= */ true);
 

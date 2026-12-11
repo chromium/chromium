@@ -2411,7 +2411,6 @@ public class LocationBarMediator
     }
 
     private void onHasAttachmentsChanged(boolean hasAttachments) {
-        updateNavigateButtonVisibility();
         updateActivationChip();
     }
 
@@ -2437,13 +2436,13 @@ public class LocationBarMediator
     private void updateNavigateButtonVisibility() {
         boolean isExpandedFusebox =
                 mFuseboxCoordinator.getFuseboxStateSupplier().get() == FuseboxState.EXPANDED;
-        // The navigate button is the original send button. In VISIBLE_SEND, the stateful AI Mode
-        // button takes its place.
+        // The navigate button is the original send button. In a send state, the AI Mode button
+        // takes its place.
         boolean navigateButtonVisible =
                 mUrlHasFocus
                         && isExpandedFusebox
                         && hasTextOrAttachments()
-                        && computeAiModeButtonState() != AiModeButtonState.VISIBLE_SEND;
+                        && !isSendState(computeAiModeButtonState());
         mLocationBarLayout.setNavigateButtonVisibility(navigateButtonVisible);
     }
 
@@ -2705,7 +2704,6 @@ public class LocationBarMediator
         }
         mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
         updateDeleteButtonVisibility();
-        updateNavigateButtonVisibility();
         updateActivationChip();
     }
 
@@ -3917,10 +3915,15 @@ public class LocationBarMediator
         updateAiModeButtonIcons(computeAiModeButtonState());
     }
 
+    private static boolean isSendState(@AiModeButtonState int state) {
+        return state == AiModeButtonState.VISIBLE_ACTIVE_SEND
+                || state == AiModeButtonState.VISIBLE_INACTIVE_SEND;
+    }
+
     private void updateAiModeButtonIcons(@AiModeButtonState int state) {
         if (mAiModeButtonIcon == null) return;
         mLocationBarLayout.setAiModeButtonIcons(
-                mAiModeButtonIcon, mTintAiModeButtonIcon, state == AiModeButtonState.VISIBLE_SEND);
+                mAiModeButtonIcon, mTintAiModeButtonIcon, isSendState(state));
     }
 
     /* package */ void updateActivationChip() {
@@ -3931,13 +3934,16 @@ public class LocationBarMediator
         mActivationChipVisibilitySupplier.set(state != AiModeButtonState.HIDDEN);
         updateUrlBarAccessibilityOrder(state != AiModeButtonState.HIDDEN);
         updateActivationChipCompact();
+        // The navigate button is hidden while the AI Mode button is in a send state.
+        updateNavigateButtonVisibility();
     }
 
     /**
      * Derives how the AI Mode button should be presented from where the current query will be
      * fulfilled and whether there is content to submit. Without {@link
-     * OmniboxFeatures#isStatefulAiModeButtonEnabled()}, the button is only ever {@link
-     * AiModeButtonState#HIDDEN} or {@link AiModeButtonState#VISIBLE_INACTIVE}.
+     * OmniboxFeatures#isStatefulAiModeButtonEnabled()}, the button is hidden during AI Mode
+     * fulfillment. During SRP fulfillment it stays unpressed, and shows the send arrow when {@link
+     * #canSubmitToAiModeFromSrp()}.
      */
     /* package */ @AiModeButtonState
     int computeAiModeButtonState() {
@@ -3948,15 +3954,17 @@ public class LocationBarMediator
                 return AiModeButtonState.HIDDEN;
             }
             return hasTextOrAttachments()
-                    ? AiModeButtonState.VISIBLE_SEND
+                    ? AiModeButtonState.VISIBLE_ACTIVE_SEND
                     : AiModeButtonState.VISIBLE_ACTIVE;
         }
         // Queries fulfilled on the SRP keep the button unpressed, even for implicit AI Mode or
-        // SRP-routed tools.
+        // SRP-routed tools. Like desktop, it shows the send arrow once there is content to submit.
         @AutocompleteRequestType int requestType = mCurrentInput.getRequestType();
         if (requestType == AutocompleteRequestType.SEARCH
                 || ToolModeUtils.isAimRequest(requestType)) {
-            return AiModeButtonState.VISIBLE_INACTIVE;
+            return canSubmitToAiModeFromSrp()
+                    ? AiModeButtonState.VISIBLE_INACTIVE_SEND
+                    : AiModeButtonState.VISIBLE_INACTIVE;
         }
         return AiModeButtonState.HIDDEN;
     }
@@ -3993,13 +4001,29 @@ public class LocationBarMediator
     }
 
     /**
+     * Returns whether the unpressed AI Mode button submits the SRP-fulfilled query to AI Mode, like
+     * desktop. This needs Google's Fusebox with dynamic fulfillment, and text the user entered or
+     * attachments. The unchanged page URL does not count, and third party engines keep navigating
+     * to their own AI Mode destination.
+     */
+    private boolean canSubmitToAiModeFromSrp() {
+        if (!mIsFuseboxEligible || !OmniboxFeatures.isDynamicAimFulfillmentEnabled()) {
+            return false;
+        }
+        boolean hasEnteredText =
+                !isUrlBarTextUnchanged()
+                        && !TextUtils.isEmpty(mUrlCoordinator.getTextWithAutocomplete());
+        return hasEnteredText || mFuseboxCoordinator.getHasAttachmentsSupplier().get();
+    }
+
+    /**
      * Updates the AI Mode button's accessibility label and tooltip to describe its click action.
      */
     private void updateAiModeButtonLabels(@AiModeButtonState int state) {
         @Nullable String label;
         @Nullable String tooltip;
         switch (state) {
-            case AiModeButtonState.VISIBLE_SEND -> {
+            case AiModeButtonState.VISIBLE_ACTIVE_SEND -> {
                 label = mResourceProvider.getString(R.string.ntp_compose_send_a11y_label);
                 tooltip = label;
             }
@@ -4007,6 +4031,7 @@ public class LocationBarMediator
                 label = mResourceProvider.getString(R.string.ntp_compose_exit_a11y_label);
                 tooltip = label;
             }
+            // Like desktop, the unpressed send state keeps the enter AI Mode label.
             default -> {
                 label = mAiModeButtonUiConfig != null ? mAiModeButtonUiConfig.a11yLabel : null;
                 tooltip = mAiModeButtonUiConfig != null ? mAiModeButtonUiConfig.tooltip : null;
@@ -4073,14 +4098,26 @@ public class LocationBarMediator
 
         switch (computeAiModeButtonState()) {
             case AiModeButtonState.VISIBLE_INACTIVE -> enterAiMode(viaKeyboard);
+            case AiModeButtonState.VISIBLE_INACTIVE_SEND -> {
+                activateExplicitAiMode(viaKeyboard);
+                mSelectionController.reset();
+                mUrlCoordinator.dispatchGoEvent();
+            }
             // Unlike the delete button, exits even with a custom tool active, matching desktop.
             case AiModeButtonState.VISIBLE_ACTIVE -> exitAiMode();
-            case AiModeButtonState.VISIBLE_SEND -> mUrlCoordinator.dispatchGoEvent();
+            case AiModeButtonState.VISIBLE_ACTIVE_SEND -> {
+                mSelectionController.reset();
+                mUrlCoordinator.dispatchGoEvent();
+            }
         }
     }
 
+    /**
+     * Records the AI Mode entrypoint metrics, switches the session to explicit AI Mode, and routes
+     * the request to AI Mode.
+     */
     @RequiresNonNull("mCurrentInput")
-    private void enterAiMode(boolean viaKeyboard) {
+    private void activateExplicitAiMode(boolean viaKeyboard) {
         boolean userTextPresent =
                 !isUrlBarTextUnchanged()
                         && (!TextUtils.isEmpty(mCurrentInput.getUserText())
@@ -4100,6 +4137,11 @@ public class LocationBarMediator
             mCurrentInput.setRequestType(AutocompleteRequestType.AI_MODE);
         }
         FuseboxMetrics.notifyAiModeActivated(AiModeActivationSource.DEDICATED_BUTTON);
+    }
+
+    @RequiresNonNull("mCurrentInput")
+    private void enterAiMode(boolean viaKeyboard) {
+        activateExplicitAiMode(viaKeyboard);
 
         if (maybeLoadAiModeNavigationUrl()) return;
 

@@ -1116,6 +1116,23 @@ public class LocationBarTabletUnitTest {
     }
 
     @Test
+    public void testSetAiModeButtonState_inactiveSend_visibleAndUnactivated() {
+        ChipView chip = mLocationBarTablet.getActivationChip();
+
+        mLocationBarTablet.setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE_SEND);
+        assertEquals(View.VISIBLE, chip.getVisibility());
+        assertFalse(chip.isActivated());
+
+        mLocationBarTablet.setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
+        assertEquals(View.VISIBLE, chip.getVisibility());
+        assertTrue(chip.isActivated());
+
+        mLocationBarTablet.setAiModeButtonState(AiModeButtonState.HIDDEN);
+        assertEquals(View.GONE, chip.getVisibility());
+        assertFalse(chip.isActivated());
+    }
+
+    @Test
     public void testSetAiModeButtonIcons() {
         ChipView chip = mLocationBarTablet.getActivationChip();
         ImageView startIcon = chip.findViewById(R.id.chip_view_start_icon);

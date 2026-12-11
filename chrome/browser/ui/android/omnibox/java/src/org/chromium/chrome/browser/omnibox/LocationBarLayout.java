@@ -668,7 +668,7 @@ public class LocationBarLayout extends ConstraintLayout {
         setButtonVisibility(mActivationChip, state != AiModeButtonState.HIDDEN);
         mActivationChip.setActivated(
                 state == AiModeButtonState.VISIBLE_ACTIVE
-                        || state == AiModeButtonState.VISIBLE_SEND);
+                        || state == AiModeButtonState.VISIBLE_ACTIVE_SEND);
     }
 
     /**
