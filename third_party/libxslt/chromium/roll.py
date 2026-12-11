@@ -82,6 +82,7 @@ PATCHES = [
     '0011-Check-allocation-failure-in-xsltAddTextString.patch',
     '0012-Traverse-xslt-data-structures-better-when-normalizin.patch',
     '0013-Convert-CDATA-nodes-to-text-on-implicit-HTML-output.patch',
+    '0014-Avoid-mutating-template-content-across-includes.patch',
 ]
 
 

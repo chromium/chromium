@@ -1356,6 +1356,8 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
         }
 
 	if (node->type == XML_ELEMENT_NODE) {
+	    xmlNsPtr ns = node->ns;
+
 	    /*
 	     * Add namespaces as they are needed
 	     */
@@ -1370,6 +1372,18 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
 		    xsltCopyNamespaceListInternal(copy, node->nsDef);
 	    }
 
+	    if ((ns == NULL) && isLRE && (ctxt != NULL)) {
+		xsltStylesheetPtr style = ctxt->style;
+		while (style != NULL) {
+		    if (style->defaultAlias != NULL) {
+			ns = xmlSearchNsByHref(node->doc, node,
+			    style->defaultAlias);
+			break;
+		    }
+		    style = xsltNextImport(style);
+		}
+	    }
+
 	    /*
 	    * URGENT TODO: The problem with this is that it does not
 	    *  copy over all namespace nodes in scope.
@@ -1377,17 +1391,17 @@ xsltShallowCopyElem(xsltTransformContextPtr ctxt, xmlNodePtr node,
 	    *  use the xmlGetNsList(), for every single node; this is
 	    *  also done in xsltCopyTree(), but only for the top node.
 	    */
-	    if (node->ns != NULL) {
+	    if (ns != NULL) {
 		if (isLRE) {
 		    /*
 		    * REVISIT TODO: Since the non-refactored code still does
 		    *  ns-aliasing, we need to call xsltGetNamespace() here.
 		    *  Remove this when ready.
 		    */
-		    copy->ns = xsltGetNamespace(ctxt, node, node->ns, copy);
+		    copy->ns = xsltGetNamespace(ctxt, node, ns, copy);
 		} else {
 		    copy->ns = xsltGetSpecialNamespace(ctxt,
-			node, node->ns->href, node->ns->prefix, copy);
+			node, ns->href, ns->prefix, copy);
 
 		}
 	    } else if ((insert->type == XML_ELEMENT_NODE) &&

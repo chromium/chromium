@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
@@ -990,6 +991,84 @@ TEST_P(XMLDocumentParserParameterizedSimTest,
             "<span id=\"inner\">sample_data</span>");
   EXPECT_EQ(body->getAttribute(AtomicString("data-frag-matches-explicit")),
             "true");
+}
+
+TEST_F(XMLDocumentParserSimTest,
+       XsltDuplicateIncludeWithDefaultNamespaceAlias) {
+  ScopedXSLTForTest enable_xslt(true);
+
+  KURL inc_url = url_test_helpers::ToKURL("https://example.com/inc.xsl");
+  url_test_helpers::RegisterMockedURLLoad(
+      inc_url, test::CoreTestDataPath("inc.xsl"), "text/xsl");
+
+  SimRequest main_resource("https://example.com/test.xml", "application/xml");
+  SimSubresourceRequest sheet_resource("https://example.com/sheet.xsl",
+                                       "text/xsl");
+  LoadURL("https://example.com/test.xml");
+  main_resource.Write(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<root><item>Hello</item></root>");
+  main_resource.Finish();
+
+  sheet_resource.Complete(
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+      "<xsl:namespace-alias stylesheet-prefix=\"#default\" "
+      "result-prefix=\"xsl\"/>"
+      "<xsl:include href=\"inc.xsl\"/>"
+      "<xsl:include href=\"inc.xsl\"/>"
+      "</xsl:stylesheet>");
+  test::RunPendingTasks();
+  Document* transformed_doc = MainFrame().GetFrame()->GetDocument();
+  ASSERT_TRUE(transformed_doc);
+  Element* output_root = transformed_doc->documentElement();
+  ASSERT_TRUE(output_root);
+  EXPECT_EQ(output_root->localName(), "text");
+  EXPECT_EQ(output_root->namespaceURI(),
+            "http://www.w3.org/1999/XSL/Transform");
+  EXPECT_EQ(output_root->textContent(), "Transformed");
+
+  url_test_helpers::RegisterMockedURLUnregister(inc_url);
+}
+
+TEST_F(XMLDocumentParserSimTest,
+       XsltDuplicateIncludeSimplifiedStylesheetWithDefaultNamespaceAlias) {
+  ScopedXSLTForTest enable_xslt(true);
+
+  KURL inc_url = url_test_helpers::ToKURL("https://example.com/inc_simple.xsl");
+  url_test_helpers::RegisterMockedURLLoad(
+      inc_url, test::CoreTestDataPath("inc_simple.xsl"), "text/xsl");
+
+  SimRequest main_resource("https://example.com/test.xml", "application/xml");
+  SimSubresourceRequest sheet_resource("https://example.com/sheet.xsl",
+                                       "text/xsl");
+  LoadURL("https://example.com/test.xml");
+  main_resource.Write(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<root><item>Hello</item></root>");
+  main_resource.Finish();
+
+  sheet_resource.Complete(
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+      "<xsl:namespace-alias stylesheet-prefix=\"#default\" "
+      "result-prefix=\"xsl\"/>"
+      "<xsl:include href=\"inc_simple.xsl\"/>"
+      "<xsl:include href=\"inc_simple.xsl\"/>"
+      "</xsl:stylesheet>");
+  test::RunPendingTasks();
+  Document* transformed_doc = MainFrame().GetFrame()->GetDocument();
+  ASSERT_TRUE(transformed_doc);
+  Element* output_root = transformed_doc->documentElement();
+  ASSERT_TRUE(output_root);
+  EXPECT_EQ(output_root->localName(), "stylesheet");
+  EXPECT_EQ(output_root->namespaceURI(),
+            "http://www.w3.org/1999/XSL/Transform");
+  EXPECT_EQ(output_root->textContent(), "Simplified");
+
+  url_test_helpers::RegisterMockedURLUnregister(inc_url);
 }
 
 }  // namespace
