@@ -9,24 +9,12 @@
   </head>
   <body>
     <script>
-      function graphBuilder() {
-        const context = new OfflineAudioContext(1, 48000, 48000);
-        const source = new ConstantSourceNode(context);
-        const testNodes = createAndConnectNodesInSeries(
-            context, 'PannerNode', 100, {panningModel: 'HRTF'});
-        source.connect(testNodes.head);
-        testNodes.tail.connect(context.destination);
-        source.start();
-        return context;
-      }
-
-      RunWebAudioPerfTest({
+      runSeriesNodePerfTest({
         description: 'Test performance of 100 PannerNodes (HRTF)',
-        graphBuilder: graphBuilder,
-        tracingOptions: {
-          targetCategory: 'disabled-by-default-webaudio.audionode',
-          targetEvents: ['PannerHandler::Process'],
-        }
+        nodeConstructor: PannerNode,
+        nodeCount: 100,
+        nodeOptions: {panningModel: 'HRTF'},
+        targetEvents: ['PannerHandler::Process'],
       });
     </script>
   </body>

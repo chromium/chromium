@@ -8,36 +8,31 @@
   </head>
   <body>
     <script>
-      // Number of events to insert.
-      let numberOfEvents = 10000;
-      let sampleRate = 44100;
+      'use strict';
+
+      const numberOfEvents = 10000;
+      const sampleRate = 44100;
+      const timeInterval = 0.03;
+      const initialValue = 1;
+      const startingValueDelta = initialValue / numberOfEvents;
+      const renderLength =
+          Math.floor(0.5 + (numberOfEvents + 1) * timeInterval * sampleRate);
+
+      /** @type {GainNode|null} */
       let gainNode = null;
-      let timeInterval = .03;
-      let initialValue = 1;
-      let startingValueDelta = initialValue / numberOfEvents;
-
-      // Convert time (in seconds) to sample frames.
-      function timeToSampleFrame(time, sampleRate) {
-        return Math.floor(0.5 + time * sampleRate);
-      }
-
-      function renderLength(numberOfEvents) {
-        return timeToSampleFrame((numberOfEvents + 1) * timeInterval, sampleRate);
-      }
 
       PerfTestRunner.measureTime({
-        description: "Measures performance of 10k InsertEvents using calls to setValueAtTime.",
-
-        setup: function () {
-          let context =
-                new OfflineAudioContext(2, renderLength(numberOfEvents), sampleRate);
+        description:
+            'Measures performance of 10k InsertEvents using calls to ' +
+            'setValueAtTime.',
+        setup: () => {
+          const context = new OfflineAudioContext(2, renderLength, sampleRate);
           gainNode = context.createGain();
         },
-
-        run: function() {
+        run: () => {
           let value = initialValue;
           for (let k = 0; k < numberOfEvents; ++k) {
-            let startTime = k * timeInterval;
+            const startTime = k * timeInterval;
             gainNode.gain.setValueAtTime(value, startTime);
             value -= startingValueDelta;
           }

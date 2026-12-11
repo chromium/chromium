@@ -9,28 +9,20 @@
   </head>
   <body>
     <script>
-      function graphBuilder() {
-        const context = new OfflineAudioContext(1, 48000, 48000);
-        // Use 0 offset to ensure we are pre-knee
-        const source = new ConstantSourceNode(context, {offset: 0});
-        const testNodes = createNodes(
-	    context, 'DynamicsCompressorNode', 100,
-            {attack: .003, knee: 30, ratio: 12, release: .25, threshold: -24});
-        for (let i = 0; i < testNodes.length; ++i) {
-          source.connect(testNodes[i]);
-          testNodes[i].connect(context.destination);
-        }
-        source.start();
-        return context;
-      }
-
-      RunWebAudioPerfTest({
+      // Use a 0 offset to ensure the compressor operates pre-knee.
+      runParallelNodePerfTest({
         description: 'Test performance of 100 DynamicsCompressorNodes',
-        graphBuilder: graphBuilder,
-        tracingOptions: {
-          targetCategory: 'disabled-by-default-webaudio.audionode',
-          targetEvents: ['DynamicsCompressorHandler::Process'],
-        }
+        nodeConstructor: DynamicsCompressorNode,
+        nodeCount: 100,
+        sourceOffset: 0,
+        nodeOptions: {
+          attack: 0.003,
+          knee: 30,
+          ratio: 12,
+          release: 0.25,
+          threshold: -24,
+        },
+        targetEvents: ['DynamicsCompressorHandler::Process'],
       });
     </script>
   </body>

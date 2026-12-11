@@ -9,27 +9,26 @@
   </head>
   <body>
     <script>
-      function graphBuilder() {
-        const context = new OfflineAudioContext(1, 48000, 48000);
-        const buffer = createMonoRampBuffer(4800, 48000);
-        const testNodes =
-            createNodes(context, 'AudioBufferSourceNode', 100, {buffer});
+      'use strict';
 
-        // All the test nodes fan-in to the destination node.
-        testNodes.forEach(node => {
-          node.connect(context.destination);
-          node.start();
-        });
-        return context;
-      }
-
-      RunWebAudioPerfTest({
+      runWebAudioPerfTest({
         description: 'Test performance of 100 AudioBufferSourceNodes',
-        graphBuilder: graphBuilder,
+        graphBuilder: () => {
+          const context = new OfflineAudioContext(1, 48000, 48000);
+          const buffer = createMonoRampBuffer(4800, 48000);
+          const testNodes = createNodes(
+              context, AudioBufferSourceNode, 100, {buffer});
+
+          // All the test nodes fan-in to the destination node.
+          for (const node of testNodes) {
+            node.connect(context.destination);
+            node.start();
+          }
+          return context;
+        },
         tracingOptions: {
-          targetCategory: 'disabled-by-default-webaudio.audionode',
           targetEvents: ['AudioBufferSourceHandler::Process'],
-        }
+        },
       });
     </script>
   </body>
