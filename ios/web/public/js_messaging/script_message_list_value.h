@@ -7,11 +7,14 @@
 
 #include <Foundation/Foundation.h>
 
+#include <cstddef>
+#include <iterator>
 #include <optional>
 
 #include "base/types/pass_key.h"
 
 namespace web {
+class ScriptMessageListValue;
 class ScriptMessageValue;
 
 // An iterator that traverses a ScriptMessageListValue.
@@ -73,11 +76,11 @@ class ScriptMessageListValue {
   std::optional<ScriptMessageValue> back() const;
 
   // Returns an iterator used to traverse the list.
-  iterator begin();
+  iterator begin() const;
 
   // Returns an iterator used to traverse the list in reverse starting at the
   // end.
-  iterator end();
+  iterator end() const;
 
   // Return the underlying `data_` property.
   // TODO(crbug.com/514993435): Remove once all JavaScriptFeature callsites

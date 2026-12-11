@@ -55,6 +55,8 @@ class ScriptMessageValue {
 
   // Returns the stored dictionary if the type matches, or `nullptr` otherwise.
   const ScriptMessageDictValue* GetIfDict() const;
+  // Returns the stored list if the type matches, or `nullptr` otherwise.
+  const ScriptMessageListValue* GetIfList() const LIFETIME_BOUND;
   // Returns the stored string if the type matches, or `std::nullopt` otherwise.
   std::optional<std::string_view> GetIfStr() const LIFETIME_BOUND;
 

@@ -7,6 +7,7 @@
 #import <string_view>
 
 #import "base/values.h"
+#import "ios/web/public/js_messaging/script_message_list_value.h"
 #import "ios/web/public/js_messaging/script_message_value.h"
 #import "testing/platform_test.h"
 
@@ -71,6 +72,44 @@ TEST_F(ScriptMessageValueTest, GetIfDict) {
   NSArray* ns_array = @[ @"key", @"value" ];
   ScriptMessageValue list_value(ns_array);
   EXPECT_EQ(nullptr, list_value.GetIfDict());
+}
+
+// Tests that `GetIfList()` returns a pointer to the list when the value is a
+// list, and `nullptr` otherwise.
+TEST_F(ScriptMessageValueTest, GetIfList) {
+  const ScriptMessageValue list_value(@[ @"key", @"value" ]);
+  const ScriptMessageListValue* list = list_value.GetIfList();
+  ASSERT_NE(nullptr, list);
+  ASSERT_EQ(2u, list->size());
+  std::optional<ScriptMessageValue> front = list->front();
+  ASSERT_TRUE(front.has_value());
+  EXPECT_EQ("key", front->GetIfStr());
+  std::optional<ScriptMessageValue> back = list->back();
+  ASSERT_TRUE(back.has_value());
+  EXPECT_EQ("value", back->GetIfStr());
+
+  const ScriptMessageValue empty_list_value(@[]);
+  const ScriptMessageListValue* empty_list = empty_list_value.GetIfList();
+  ASSERT_NE(nullptr, empty_list);
+  EXPECT_TRUE(empty_list->empty());
+
+  const ScriptMessageValue none_value;
+  EXPECT_EQ(nullptr, none_value.GetIfList());
+
+  const ScriptMessageValue bool_value(true);
+  EXPECT_EQ(nullptr, bool_value.GetIfList());
+
+  const ScriptMessageValue int_value(42);
+  EXPECT_EQ(nullptr, int_value.GetIfList());
+
+  const ScriptMessageValue double_value(3.14);
+  EXPECT_EQ(nullptr, double_value.GetIfList());
+
+  const ScriptMessageValue string_value(std::string("value"));
+  EXPECT_EQ(nullptr, string_value.GetIfList());
+
+  const ScriptMessageValue dict_value(@{@"key" : @"value"});
+  EXPECT_EQ(nullptr, dict_value.GetIfList());
 }
 
 // Tests that `GetIfStr()` returns a view of the stored string for all string

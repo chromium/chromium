@@ -76,12 +76,12 @@ std::optional<ScriptMessageValue> ScriptMessageListValue::back() const {
   return std::nullopt;
 }
 
-ScriptMessageListIterator ScriptMessageListValue::begin() {
+ScriptMessageListIterator ScriptMessageListValue::begin() const {
   using PassKey = ScriptMessageListIterator::PassKey;
   return ScriptMessageListIterator(PassKey{}, data_, 0);
 }
 
-ScriptMessageListIterator ScriptMessageListValue::end() {
+ScriptMessageListIterator ScriptMessageListValue::end() const {
   using PassKey = ScriptMessageListIterator::PassKey;
   return ScriptMessageListIterator(PassKey{}, data_, [data_ count]);
 }

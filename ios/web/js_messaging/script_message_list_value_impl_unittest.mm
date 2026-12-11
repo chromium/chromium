@@ -207,4 +207,20 @@ TEST_F(ScriptMessageListValueTest, ListValueSupportsRangeBasedLoopSyntax) {
   EXPECT_EQ(10u, index);
 }
 
+// Tests that a const ScriptMessageListValue can be iterated over using
+// range-based loop syntax.
+TEST_F(ScriptMessageListValueTest, ConstListValueSupportsRangeBasedLoopSyntax) {
+  NSArray* array_of_nums = @[ @0, @1, @2, @3, @4, @5, @6, @7, @8, @9 ];
+  const ScriptMessageListValue list(array_of_nums);
+
+  size_t index = 0;
+  for (const ScriptMessageValue& value : list) {
+    ASSERT_EQ(base::Value::Type::INTEGER, value.type());
+    EXPECT_NSEQ(@(value.GetValue().GetInt()), array_of_nums[index]);
+    index++;
+  }
+
+  EXPECT_EQ(10u, index);
+}
+
 }  // namespace web
