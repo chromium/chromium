@@ -22,7 +22,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Features.EnableFeatures;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -250,7 +249,7 @@ public class LocationPermissionSubpageSettingsTest {
         assertTrue(warning.isVisible());
     }
 
-    private static Website createWebsiteWithGeolocationPermission(GeolocationSetting setting) {
+    private Website createWebsiteWithGeolocationPermission(GeolocationSetting setting) {
         WebsiteAddress address = WebsiteAddress.create(EXAMPLE_ADDRESS);
         Website website = new Website(address, address);
         PermissionInfo info =
@@ -262,15 +261,16 @@ public class LocationPermissionSubpageSettingsTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         info.setGeolocationSetting(
-                                ProfileManager.getLastUsedRegularProfile(), setting));
+                                mCtaTestRule.getProfile(/* incognito= */ false), setting));
         website.setPermissionInfo(info);
         return website;
     }
 
-    private static GeolocationSetting getGeolocationSetting(Website website) {
+    private GeolocationSetting getGeolocationSetting(Website website) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         website.getPermissionInfo(ContentSettingsType.GEOLOCATION_WITH_OPTIONS)
-                                .getGeolocationSetting(ProfileManager.getLastUsedRegularProfile()));
+                                .getGeolocationSetting(
+                                        mCtaTestRule.getProfile(/* incognito= */ false)));
     }
 }

@@ -65,7 +65,6 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -184,7 +183,7 @@ public class SiteSettingsCookiesTest {
         }
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger(COOKIE_CONTROLS_MODE, CookieControlsMode.INCOGNITO_ONLY);
                 });
     }
@@ -217,7 +216,7 @@ public class SiteSettingsCookiesTest {
                     }
 
                     private boolean doesAcceptCookies() {
-                        return UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        return UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                                         .getInteger(COOKIE_CONTROLS_MODE)
                                 == CookieControlsMode.INCOGNITO_ONLY;
                     }
@@ -279,7 +278,7 @@ public class SiteSettingsCookiesTest {
                             "Third Party Cookie Blocking should be "
                                     + (expected ? "managed" : "unmanaged"),
                             expected,
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                            UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                                     .isManagedPreference(COOKIE_CONTROLS_MODE));
                 });
     }

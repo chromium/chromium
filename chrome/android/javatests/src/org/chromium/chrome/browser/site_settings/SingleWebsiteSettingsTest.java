@@ -72,7 +72,6 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.LeakCanaryChecker.LeakCheckHook;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -313,7 +312,7 @@ public class SingleWebsiteSettingsTest {
         runGeolocationTest(allowSetting, blockSetting, "Allowed • Approximate", "Not allowed");
     }
 
-    private static void runGeolocationTest(
+    private void runGeolocationTest(
             GeolocationSetting allowSetting,
             GeolocationSetting blockSetting,
             String allowedText,
@@ -662,11 +661,11 @@ public class SingleWebsiteSettingsTest {
                 .perform(click());
     }
 
-    private static GeolocationSetting getGeolocationSetting(Website website) {
+    private GeolocationSetting getGeolocationSetting(Website website) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     return website.getPermissionInfo(ContentSettingsType.GEOLOCATION_WITH_OPTIONS)
-                            .getGeolocationSetting(ProfileManager.getLastUsedRegularProfile());
+                            .getGeolocationSetting(mCtaTestRule.getProfile(/* incognito= */ false));
                 });
     }
 
@@ -798,7 +797,7 @@ public class SingleWebsiteSettingsTest {
                                             .getFileEditingInfo()
                                             .getGrants()
                                             .isEmpty());
-                            return ProfileManager.getLastUsedRegularProfile();
+                            return mCtaTestRule.getProfile(/* incognito= */ false);
                         });
         verify(mChromeSiteSettingsDelegateJni)
                 .revokeFileSystemAccessGrants(eq(profile), eq(EXAMPLE_ADDRESS));
@@ -920,7 +919,7 @@ public class SingleWebsiteSettingsTest {
         activity.finish();
     }
 
-    private static int getStorageAccessSetting(
+    private int getStorageAccessSetting(
             @ContentSettingsType.EnumType int contentSettingType,
             GURL primaryUrl,
             GURL secondaryUrl) {
@@ -929,7 +928,7 @@ public class SingleWebsiteSettingsTest {
                 () -> {
                     result[0] =
                             WebsitePreferenceBridge.getContentSetting(
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mCtaTestRule.getProfile(/* incognito= */ false),
                                     contentSettingType,
                                     primaryUrl,
                                     secondaryUrl);
@@ -1422,7 +1421,7 @@ public class SingleWebsiteSettingsTest {
     }
 
     /** Test case class that check whether a toggle exists for a given content setting. */
-    private static class SingleExceptionTestCase {
+    private class SingleExceptionTestCase {
         @ContentSetting final int mContentSettingValue;
         @ContentSettingsType.EnumType final int mContentSettingsType;
 
@@ -1509,7 +1508,7 @@ public class SingleWebsiteSettingsTest {
                 type, value, ProviderType.PREF_PROVIDER, false);
     }
 
-    private static Website createWebsiteWithGeolocationPermission(
+    private Website createWebsiteWithGeolocationPermission(
             GeolocationSetting setting, boolean isOneTime) {
         WebsiteAddress address = WebsiteAddress.create(EXAMPLE_ADDRESS);
         Website website = new Website(address, address);
@@ -1524,12 +1523,12 @@ public class SingleWebsiteSettingsTest {
                     if (isOneTime) {
                         WebsitePreferenceBridgeJni.get()
                                 .setGeolocationEphemeralGrantForTesting(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        mCtaTestRule.getProfile(/* incognito= */ false),
                                         new GURL(website.getAddress().getOrigin()),
                                         setting);
                     } else {
                         info.setGeolocationSetting(
-                                ProfileManager.getLastUsedRegularProfile(), setting);
+                                mCtaTestRule.getProfile(/* incognito= */ false), setting);
                     }
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -1537,7 +1536,7 @@ public class SingleWebsiteSettingsTest {
         return website;
     }
 
-    private static Website createWebsiteWithGeolocationPermission(
+    private Website createWebsiteWithGeolocationPermission(
             @ContentSetting int setting, boolean isOneTime) {
         WebsiteAddress address = WebsiteAddress.create(EXAMPLE_ADDRESS);
         Website website = new Website(address, address);
@@ -1552,12 +1551,13 @@ public class SingleWebsiteSettingsTest {
                     if (isOneTime) {
                         WebsitePreferenceBridgeJni.get()
                                 .setEphemeralGrantForTesting(
-                                        ProfileManager.getLastUsedRegularProfile(),
+                                        mCtaTestRule.getProfile(/* incognito= */ false),
                                         ContentSettingsType.GEOLOCATION,
                                         new GURL(website.getAddress().getOrigin()),
                                         new GURL(website.getAddress().getOrigin()));
                     } else {
-                        info.setContentSetting(ProfileManager.getLastUsedRegularProfile(), setting);
+                        info.setContentSetting(
+                                mCtaTestRule.getProfile(/* incognito= */ false), setting);
                     }
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -1565,7 +1565,7 @@ public class SingleWebsiteSettingsTest {
         return website;
     }
 
-    private static Website createWebsiteWithNotificationPermission(@ContentSetting int setting) {
+    private Website createWebsiteWithNotificationPermission(@ContentSetting int setting) {
         WebsiteAddress address = WebsiteAddress.create(EXAMPLE_ADDRESS);
         Website website = new Website(address, address);
         PermissionInfo info =
@@ -1576,13 +1576,14 @@ public class SingleWebsiteSettingsTest {
                         /* isEmbargoed= */ false);
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    info.setContentSetting(ProfileManager.getLastUsedRegularProfile(), setting);
+                    info.setContentSetting(
+                            mCtaTestRule.getProfile(/* incognito= */ false), setting);
                 });
         website.setPermissionInfo(info);
         return website;
     }
 
-    private static Website createWebsiteWithStorageAccessPermission(
+    private Website createWebsiteWithStorageAccessPermission(
             String origin,
             String embedder,
             @ContentSetting int setting,
@@ -1601,14 +1602,15 @@ public class SingleWebsiteSettingsTest {
         // Set setting explicitly to write it to prefs.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    info.setContentSetting(ProfileManager.getLastUsedRegularProfile(), setting);
+                    info.setContentSetting(
+                            mCtaTestRule.getProfile(/* incognito= */ false), setting);
                 });
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         website.addEmbeddedPermission(info);
         return website;
     }
 
-    private static Website createWebsiteWithStorageAccessPermission(
+    private Website createWebsiteWithStorageAccessPermission(
             String origin, String embedder, @ContentSetting int setting) {
         return createWebsiteWithStorageAccessPermission(
                 origin, embedder, setting, ProviderType.NONE);
