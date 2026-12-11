@@ -171,6 +171,9 @@ ToplevelWindowEventHandler::ScopedWindowResizer::ScopedWindowResizer(
     bool grab_capture)
     : handler_(handler), resizer_(std::move(resizer)), grabbed_capture_(false) {
   aura::Window* target = resizer_->GetTarget();
+  // `handler_` does not own `this` yet and would miss the destruction of
+  // `target`, so block it while notifying observers and setting capture.
+  aura::Window::ScopedDeleteBlocker blocker(target);
   target->AddObserver(this);
   WindowState::Get(target)->AddObserver(this);
 
