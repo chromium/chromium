@@ -2549,7 +2549,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-[ Linux ] external/wpt/encoding/unsupported-labels.window.html [ Timeout ]
+crbug.com/596090161 [ Linux ] external/wpt/encoding/unsupported-labels.window.html [ Timeout ]
 crbug.com/595906135 [ Android ] external/wpt/webdriver/tests/bidi/browser/create_user_context/unhandled_prompt_behavior.py [ Failure ]
 crbug.com/595745123 external/wpt/css/css-content/quotes-036.html [ Failure ]
 crbug.com/595675725 external/wpt/css/css-text/word-break/word-break-keep-hangul-001.html [ Failure ]
