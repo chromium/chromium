@@ -13,11 +13,9 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "components/feature_engagement/test/scoped_iph_feature_list.h"
 #import "components/feature_engagement/test/test_tracker.h"
-#import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
-#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
@@ -29,17 +27,13 @@ class SafariDataImportEntryPointMediatorTest : public PlatformTest {
     list_.InitAndEnableFeatures(
         {feature_engagement::kIPHiOSSafariImportFeature});
 
-    ProfileState* profile_state = [[ProfileState alloc] initWithAppState:nil];
-    scene_state_ = [[SceneState alloc] init];
-    scene_state_.profileState = profile_state;
     promos_manager_ = std::make_unique<MockPromosManager>();
     tracker_ = feature_engagement::CreateTestTracker();
     tracker_->AddOnInitializedCallback(BoolArgumentQuitClosure());
     run_loop_.Run();
 
     mediator_ = [[SafariDataImportEntryPointMediator alloc]
-              initWithSceneState:scene_state_
-                   promosManager:promos_manager_.get()
+           initWithPromosManager:promos_manager_.get()
         featureEngagementTracker:tracker_.get()
                      prefService:nil];
 
@@ -65,7 +59,6 @@ class SafariDataImportEntryPointMediatorTest : public PlatformTest {
   feature_engagement::test::ScopedIphFeatureList list_;
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
-  SceneState* scene_state_;
   std::unique_ptr<MockPromosManager> promos_manager_;
   std::unique_ptr<feature_engagement::Tracker> tracker_;
   SafariDataImportEntryPointMediator* mediator_;

@@ -14,12 +14,8 @@
 #import "ios/chrome/browser/ntp/model/set_up_list_prefs.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
-#import "ios/chrome/browser/scoped_ui_blocker/ui_bundled/scoped_ui_blocker.h"
 
 @implementation SafariDataImportEntryPointMediator {
-  /// UI blocker used while the workflow is presenting. This makes sure that the
-  /// promos manager would not attempt to show another promo in the meantime.
-  std::unique_ptr<ScopedUIBlocker> _UIBlocker;
   /// Promos manager that is used to register the reminder.
   raw_ptr<PromosManager> _promosManager;
   /// Feature engagement tracker used for the reminder.
@@ -30,15 +26,12 @@
   BOOL _disconnected;
 }
 
-- (instancetype)initWithSceneState:(SceneState*)sceneState
-                     promosManager:(PromosManager*)promosManager
-          featureEngagementTracker:(feature_engagement::Tracker*)tracker
-                       prefService:(PrefService*)prefService {
+- (instancetype)initWithPromosManager:(PromosManager*)promosManager
+             featureEngagementTracker:(feature_engagement::Tracker*)tracker
+                          prefService:(PrefService*)prefService {
   self = [super init];
   if (self) {
-    CHECK(sceneState);
     CHECK(promosManager);
-    _UIBlocker = ScopedUIBlocker::ProfileScoped(sceneState);
     _promosManager = promosManager;
     _tracker = tracker;
     _prefService = prefService;
@@ -69,7 +62,6 @@
 - (void)disconnect {
   _promosManager = nullptr;
   _tracker = nullptr;
-  _UIBlocker.reset();
   _prefService = nullptr;
   _disconnected = YES;
 }

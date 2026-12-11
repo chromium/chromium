@@ -6,6 +6,8 @@
 
 #import <UIKit/UIKit.h>
 
+#import <memory>
+
 #import "base/check.h"
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
@@ -21,9 +23,9 @@
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_entry_point.h"
 #import "ios/chrome/browser/safari_data_import/public/safari_data_import_ui_handler.h"
 #import "ios/chrome/browser/safari_data_import/ui/safari_data_import_entry_point_view_controller.h"
+#import "ios/chrome/browser/scoped_ui_blocker/ui_bundled/scoped_ui_blocker.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
 
@@ -46,6 +48,9 @@
   /// process. Its view controller will be presented on top of
   /// `_viewController`.
   SafariDataImportExportCoordinator* _exportCoordinator;
+  /// UI blocker used while the workflow is presenting. This makes sure that the
+  /// promos manager would not attempt to show another promo in the meantime.
+  std::unique_ptr<ScopedUIBlocker> _UIBlocker;
 }
 
 - (instancetype)initFromEntryPoint:(SafariDataImportEntryPoint)entryPoint
@@ -70,13 +75,15 @@
       _entryPoint != SafariDataImportEntryPoint::kSetting;
   _viewController.modalInPresentation = YES;
   _viewController.actionHandler = self;
+  SceneState* sceneState = self.sceneState;
+  CHECK(sceneState);
+  _UIBlocker = ScopedUIBlocker::ProfileScoped(sceneState);
   PromosManager* promosManager =
       PromosManagerFactory::GetForProfile(self.profile);
   feature_engagement::Tracker* tracker =
       feature_engagement::TrackerFactory::GetForProfile(self.profile);
   _mediator = [[SafariDataImportEntryPointMediator alloc]
-            initWithSceneState:self.browser->GetSceneState()
-                 promosManager:promosManager
+         initWithPromosManager:promosManager
       featureEngagementTracker:tracker
                    prefService:GetApplicationContext()->GetLocalState()];
   _navigationController = [[UINavigationController alloc]
@@ -93,13 +100,14 @@
   self.delegate = nil;
   [_exportCoordinator stop];
   _exportCoordinator = nil;
-  SafariDataImportEntryPointMediator* mediator = _mediator;
+  [_mediator disconnect];
   _mediator = nil;
   __weak id<SafariDataImportUIHandler> UIHandler = self.UIHandler;
   self.UIHandler = nil;
   UINavigationController* navigationController = _navigationController;
   _navigationController = nil;
   _viewController = nil;
+  std::unique_ptr<ScopedUIBlocker> UIBlocker = std::move(_UIBlocker);
   if (navigationController.presentingViewController) {
     // Wrap `UIHandler` cleanup in a `ScopedClosureRunner` so it runs once
     // whether UIKit invokes the completion block or drops it during teardown.
@@ -113,13 +121,15 @@
                            completion:^{
                              dismissRunner.RunAndReset();
                            }];
-    // Disconnect `mediator` synchronously so it still runs if UIKit drops the
+    // Release `UIBlocker` synchronously so it still resets if UIKit drops the
     // dismissal completion block. Starting dismissal first ensures the view is
     // already dismissing before the UI blocker is released, so observers
     // waiting on the unblock don't try to present over it and get dropped.
-    [mediator disconnect];
+    UIBlocker.reset();
   } else {
-    [mediator disconnect];
+    // `UIBlocker` needs to be released before notifying `UIHandler`, as it may
+    // immediately present the next flow (e.g., post-FRE screens).
+    UIBlocker.reset();
     // This call can destroy `self`, so nothing should be added after it.
     [UIHandler safariDataImportDidDismiss];
   }

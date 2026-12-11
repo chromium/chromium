@@ -33,6 +33,7 @@
 @property(nonatomic, assign) NSUInteger dismissCallCount;
 @property(nonatomic, assign) BOOL stopCoordinatorOnDismiss;
 @property(nonatomic, readonly) BOOL hasCoordinator;
+@property(nonatomic, readonly) BOOL hadUIBlockerOnDismiss;
 
 // Creates and starts `SafariDataImportMainCoordinator`.
 - (void)startWithBaseViewController:(UIViewController*)baseViewController
@@ -54,6 +55,7 @@
 
 @implementation FakeSafariDataImportCoordinatorOwner {
   SafariDataImportMainCoordinator* _safariDataImportCoordinator;
+  ProfileState* _profileState;
 }
 
 #pragma mark - Public
@@ -65,6 +67,7 @@
 - (void)startWithBaseViewController:(UIViewController*)baseViewController
                             browser:(Browser*)browser
                          entryPoint:(SafariDataImportEntryPoint)entryPoint {
+  _profileState = browser->GetSceneState().profileState;
   _safariDataImportCoordinator = [[SafariDataImportMainCoordinator alloc]
           initFromEntryPoint:entryPoint
       withBaseViewController:baseViewController
@@ -102,6 +105,7 @@
 
 - (void)safariDataImportDidDismiss {
   self.dismissCallCount++;
+  _hadUIBlockerOnDismiss = [_profileState currentUIBlocker] != nil;
   if (self.stopCoordinatorOnDismiss) {
     [self stopSafariDataImportCoordinator];
   }
@@ -147,6 +151,7 @@ TEST_F(SafariDataImportMainCoordinatorTest,
   [owner startWithBaseViewController:base_view_controller_
                              browser:browser_.get()
                           entryPoint:SafariDataImportEntryPoint::kFirstRun];
+  ASSERT_EQ([profile_state_ currentUIBlocker], scene_state_);
   [owner triggerPrimaryAction];
 
   // Stopping the coordinator triggers `safariDataImportDidDismiss`, which
@@ -155,6 +160,7 @@ TEST_F(SafariDataImportMainCoordinatorTest,
   [owner stopSafariDataImportCoordinator];
 
   EXPECT_EQ(1u, owner.dismissCallCount);
+  EXPECT_FALSE(owner.hadUIBlockerOnDismiss);
   EXPECT_FALSE(owner.hasCoordinator);
 }
 
