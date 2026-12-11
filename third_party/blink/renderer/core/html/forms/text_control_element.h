@@ -135,7 +135,7 @@ class CORE_EXPORT TextControlElement : public HTMLFormControlElementWithState {
 
   virtual String Value() const = 0;
   virtual void SetValue(
-      const String&,
+      const String,
       TextFieldEventBehavior = TextFieldEventBehavior::kDispatchNoEvent,
       TextControlSetValueSelection =
           TextControlSetValueSelection::kSetSelectionToEnd,

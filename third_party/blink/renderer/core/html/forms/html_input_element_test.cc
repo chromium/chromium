@@ -1599,4 +1599,24 @@ TEST_F(HTMLInputElementTest, PasswordRevealEmptyInsertion) {
   EXPECT_EQ(button->EnsureComputedStyle()->Display(), EDisplay::kBlock);
 }
 
+TEST_F(HTMLInputElementTest, SetValuePreservesSuggestedValueAlias) {
+  SetBodyContent("<input id=test type=text value='initial'>");
+  UpdateAllLifecyclePhasesForTest();
+  HTMLInputElement& input = TestElement();
+
+  input.SetSuggestedValue("suggested_value");
+  ASSERT_EQ("suggested_value", input.SuggestedValue());
+  // `SuggestedValue()` returns a reference to `suggested_value_`, which
+  // `SetValue()` clears before sanitizing and committing the new value.
+  input.SetValue(input.SuggestedValue());
+  EXPECT_EQ("suggested_value", input.Value());
+  EXPECT_TRUE(input.SuggestedValue().IsNull());
+
+  input.SetSuggestedValue("renderer_suggested");
+  ASSERT_EQ("renderer_suggested", input.SuggestedValue());
+  input.SetValueFromRenderer(input.SuggestedValue());
+  EXPECT_EQ("renderer_suggested", input.Value());
+  EXPECT_TRUE(input.SuggestedValue().IsNull());
+}
+
 }  // namespace blink

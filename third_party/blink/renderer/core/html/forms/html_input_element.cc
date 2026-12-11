@@ -1424,7 +1424,7 @@ void HTMLInputElement::setValueForBinding(const String& value,
   }
 }
 
-void HTMLInputElement::SetValue(const String& value,
+void HTMLInputElement::SetValue(const String value,
                                 TextFieldEventBehavior event_behavior,
                                 TextControlSetValueSelection selection,
                                 WebAutofillState autofill_state) {
@@ -1552,7 +1552,7 @@ Decimal HTMLInputElement::RatioValue() const {
   return step_range.ProportionFromValue(step_range.ClampValue(old_value));
 }
 
-void HTMLInputElement::SetValueFromRenderer(const String& value) {
+void HTMLInputElement::SetValueFromRenderer(const String value) {
   // File upload controls will never use this.
   DCHECK_NE(FormControlType(), FormControlType::kInputFile);
 

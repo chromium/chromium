@@ -1428,9 +1428,9 @@ void TextControlElement::SetSuggestedValue(const String& value) {
   // non-null one indicates it should be hidden so that the suggested value can
   // be shown.
   if (auto* editor = InnerEditorElement()) {
-    if (!value.IsNull() && !InnerEditorValue().empty()) {
+    if (!new_suggested_value.IsNull() && !InnerEditorValue().empty()) {
       editor->SetVisibility(false);
-    } else if (value.IsNull()) {
+    } else if (new_suggested_value.IsNull()) {
       editor->SetVisibility(true);
     }
   }

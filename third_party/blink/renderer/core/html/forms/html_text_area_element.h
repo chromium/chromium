@@ -51,7 +51,7 @@ class CORE_EXPORT HTMLTextAreaElement final : public TextControlElement {
 
   String Value() const override;
   void SetValue(
-      const String&,
+      const String,
       TextFieldEventBehavior = TextFieldEventBehavior::kDispatchNoEvent,
       TextControlSetValueSelection =
           TextControlSetValueSelection::kSetSelectionToEnd,

@@ -587,7 +587,7 @@ void HTMLTextAreaElement::setValueForBinding(const String& value) {
   }
 }
 
-void HTMLTextAreaElement::SetValue(const String& value,
+void HTMLTextAreaElement::SetValue(const String value,
                                    TextFieldEventBehavior event_behavior,
                                    TextControlSetValueSelection selection,
                                    WebAutofillState autofill_state) {
