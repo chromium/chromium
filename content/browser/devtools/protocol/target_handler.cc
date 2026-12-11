@@ -1134,11 +1134,10 @@ void TargetHandler::SetAttachedTargetsOfType(
   // collect strong references to the hosts that need to be detached while all
   // entries are still alive and valid.
   std::vector<scoped_refptr<DevToolsAgentHost>> hosts_to_detach;
-  for (const auto& entry : auto_attached_sessions_) {
-    scoped_refptr<DevToolsAgentHost> host(entry.first);
+  for (const auto& [agent_host, session] : auto_attached_sessions_) {
+    scoped_refptr<DevToolsAgentHost> host(agent_host.get());
     if (host->GetType() == type &&
-        entry.second->auto_attacher_id_ ==
-            reinterpret_cast<uintptr_t>(source) &&
+        session->auto_attacher_id_ == reinterpret_cast<uintptr_t>(source) &&
         !new_hosts.contains(host)) {
       hosts_to_detach.push_back(std::move(host));
     }
@@ -1332,8 +1331,8 @@ void TargetHandler::AutoAttachRelated(
   flatten_auto_attach_ = true;
   auto_attach_target_filter_ = TargetFilter::Create(std::move(filter));
   AutoAttach(auto_attacher_, host.get(), false);
-  auto inserted = auto_attach_related_targets_.insert(
-      std::make_pair(auto_attacher, wait_for_debugger_on_start));
+  auto inserted = auto_attach_related_targets_.emplace(
+      auto_attacher, wait_for_debugger_on_start);
   if (!inserted.second) {
     auto_attacher->UpdateWaitForDebuggerOnStart(
         this, wait_for_debugger_on_start,

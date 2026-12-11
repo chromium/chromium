@@ -836,9 +836,9 @@ MediaWebContentsObserver::GetWeakPtrForFrame(
   if (iter != per_frame_factory_.end())
     return iter->second->GetWeakPtr();
 
-  auto result = per_frame_factory_.emplace(std::make_pair(
+  auto result = per_frame_factory_.emplace(
       render_frame_host,
-      std::make_unique<base::WeakPtrFactory<MediaWebContentsObserver>>(this)));
+      std::make_unique<base::WeakPtrFactory<MediaWebContentsObserver>>(this));
   return result.first->second->GetWeakPtr();
 }
 

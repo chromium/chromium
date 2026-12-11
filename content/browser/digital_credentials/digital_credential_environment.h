@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
@@ -73,7 +74,7 @@ class CONTENT_EXPORT DigitalCredentialEnvironment
   // Removes the VirtualWallet registered for |node| and stops observing it.
   void DisableVirtualWalletFor(FrameTreeNode* node);
 
-  base::flat_map<FrameTreeNode*, std::unique_ptr<ObservedWallet>>
+  base::flat_map<raw_ptr<FrameTreeNode>, std::unique_ptr<ObservedWallet>>
       virtual_wallets_;
 
   SEQUENCE_CHECKER(sequence_checker_);

@@ -66,7 +66,8 @@ class SharedWorkerDevToolsManager {
   base::ObserverList<Observer> observer_list_;
 
   // We retatin agent hosts as long as the shared worker is alive.
-  std::map<SharedWorkerHost*, scoped_refptr<SharedWorkerDevToolsAgentHost>>
+  std::map<raw_ptr<SharedWorkerHost>,
+           scoped_refptr<SharedWorkerDevToolsAgentHost>>
       live_hosts_;
   // Clients may retain agent host for the terminated shared worker,
   // and we reconnect them when shared worker is restarted.

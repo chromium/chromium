@@ -331,8 +331,9 @@ void VizProcessTransportFactory::DisableGpuCompositing(
   // so first copy the compositors to a new set.
   base::flat_set<ui::Compositor*> all_compositors;
   all_compositors.reserve(compositor_data_map_.size());
-  for (auto& pair : compositor_data_map_)
-    all_compositors.insert(pair.first);
+  for (const auto& [compositor, _] : compositor_data_map_) {
+    all_compositors.insert(compositor.get());
+  }
 
   // Remove the FrameSink from every compositor that needs to fall back to
   // software compositing.

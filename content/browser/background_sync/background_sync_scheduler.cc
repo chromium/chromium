@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "content/browser/browser_context_impl.h"
@@ -17,7 +18,8 @@
 namespace content {
 
 using DelayedProcessingInfoMap =
-    std::map<StoragePartitionImpl*, std::unique_ptr<base::OneShotTimer>>;
+    std::map<raw_ptr<StoragePartitionImpl, DanglingUntriaged>,
+             std::unique_ptr<base::OneShotTimer>>;
 
 // static
 BackgroundSyncScheduler* BackgroundSyncScheduler::GetFor(

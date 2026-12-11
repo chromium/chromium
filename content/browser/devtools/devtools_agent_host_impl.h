@@ -193,7 +193,8 @@ class CONTENT_EXPORT DevToolsAgentHostImpl : public DevToolsAgentHost {
 
   const std::string id_;
   std::vector<raw_ptr<DevToolsSession, DanglingUntriaged>> sessions_;
-  base::flat_map<DevToolsAgentHostClient*, std::unique_ptr<DevToolsSession>>
+  base::flat_map<raw_ptr<DevToolsAgentHostClient>,
+                 std::unique_ptr<DevToolsSession>>
       session_by_client_;
   DevToolsIOContext io_context_;
   DevToolsRendererChannel renderer_channel_;

@@ -2810,7 +2810,9 @@ class UpdateOpenerProxyObserver : public RenderFrameProxyHost::TestObserver {
     remote_frames_[proxy_host] = std::make_unique<Remote>(proxy_host);
   }
 
-  std::map<RenderFrameProxyHost*, std::unique_ptr<Remote>> remote_frames_;
+  std::map<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>,
+           std::unique_ptr<Remote>>
+      remote_frames_;
 };
 
 // Test that opener proxies are created properly with a cycle on the opener
@@ -3097,7 +3099,9 @@ class PageFocusProxyObserver : public RenderFrameProxyHost::TestObserver {
     remote_frames_[proxy_host] = std::make_unique<Remote>(proxy_host);
   }
 
-  std::map<RenderFrameProxyHost*, std::unique_ptr<Remote>> remote_frames_;
+  std::map<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>,
+           std::unique_ptr<Remote>>
+      remote_frames_;
 };
 
 // Check that when a window is focused/blurred, the message that sets
@@ -3919,7 +3923,9 @@ class InsecureRequestPolicyProxyObserver
     remote_frames_[proxy_host] = std::make_unique<RemoteFrame>(proxy_host);
   }
 
-  std::map<RenderFrameProxyHost*, std::unique_ptr<RemoteFrame>> remote_frames_;
+  std::map<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>,
+           std::unique_ptr<RemoteFrame>>
+      remote_frames_;
 };
 
 // Tests that frame proxies receive updates when a frame's enforcement
@@ -4044,7 +4050,9 @@ class StartStopLoadingProxyObserver
     remote_frames_[proxy_host] = std::make_unique<Remote>(proxy_host);
   }
 
-  std::map<RenderFrameProxyHost*, std::unique_ptr<Remote>> remote_frames_;
+  std::map<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>,
+           std::unique_ptr<Remote>>
+      remote_frames_;
 };
 
 // Tests that new frame proxies receive an IPC to update their loading state,
@@ -4629,7 +4637,7 @@ class RenderFrameHostManagerAdTaggingSignalTest
   std::set<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>>
       ad_frames_on_proxy_created_;
 
-  std::map<RenderFrameProxyHost*,
+  std::map<raw_ptr<RenderFrameProxyHost, DanglingUntriaged>,
            std::unique_ptr<AdStatusInterceptingRemoteFrame>>
       proxy_map_;
 };

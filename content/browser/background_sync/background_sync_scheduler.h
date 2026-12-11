@@ -7,6 +7,7 @@
 
 #include <map>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -59,7 +60,8 @@ class CONTENT_EXPORT BackgroundSyncScheduler
   friend class base::DeleteHelper<BackgroundSyncScheduler>;
   friend class BackgroundSyncSchedulerTest;
 
-  std::map<StoragePartitionImpl*, std::unique_ptr<base::OneShotTimer>>&
+  std::map<raw_ptr<StoragePartitionImpl, DanglingUntriaged>,
+           std::unique_ptr<base::OneShotTimer>>&
   GetDelayedProcessingInfoMap(blink::mojom::BackgroundSyncType sync_type);
   void RunDelayedTaskAndPruneInfoMap(blink::mojom::BackgroundSyncType sync_type,
                                      StoragePartitionImpl* storage_partition,
@@ -70,9 +72,11 @@ class CONTENT_EXPORT BackgroundSyncScheduler
       StoragePartitionImpl* storage_partition);
 #endif
 
-  std::map<StoragePartitionImpl*, std::unique_ptr<base::OneShotTimer>>
+  std::map<raw_ptr<StoragePartitionImpl, DanglingUntriaged>,
+           std::unique_ptr<base::OneShotTimer>>
       delayed_processing_info_one_shot_;
-  std::map<StoragePartitionImpl*, std::unique_ptr<base::OneShotTimer>>
+  std::map<raw_ptr<StoragePartitionImpl, DanglingUntriaged>,
+           std::unique_ptr<base::OneShotTimer>>
       delayed_processing_info_periodic_;
 
   std::map<blink::mojom::BackgroundSyncType, base::TimeTicks>

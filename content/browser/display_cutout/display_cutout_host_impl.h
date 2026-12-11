@@ -62,7 +62,7 @@ class CONTENT_EXPORT DisplayCutoutHostImpl : public SafeAreaInsetsHost {
   base::WeakPtr<RenderFrameHostImpl> current_rfh_;
 
   // Stores a map of RenderFrameHosts and their current viewport fit values.
-  std::map<RenderFrameHost*, blink::mojom::ViewportFit> values_;
+  std::map<raw_ptr<RenderFrameHost>, blink::mojom::ViewportFit> values_;
 };
 
 }  // namespace content

@@ -279,11 +279,11 @@ class MediaSessionImplServiceRoutingTest
   raw_ptr<TestRenderFrameHost> main_frame_;
   raw_ptr<TestRenderFrameHost> sub_frame_;
 
-  using ServiceMap = std::map<TestRenderFrameHost*,
+  using ServiceMap = std::map<raw_ptr<TestRenderFrameHost>,
                               std::unique_ptr<MockMediaSessionServiceImpl>>;
   ServiceMap services_;
 
-  using PlayerMap = std::map<TestRenderFrameHost*,
+  using PlayerMap = std::map<raw_ptr<TestRenderFrameHost>,
                              std::unique_ptr<MockMediaSessionPlayerObserver>>;
   PlayerMap players_;
 

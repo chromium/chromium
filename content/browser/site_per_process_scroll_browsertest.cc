@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/single_thread_task_runner.h"
@@ -630,7 +631,7 @@ class ScrollBubblingProxyObserver : RenderFrameProxyHost::TestObserver {
     interceptors_.erase(proxy_host);
   }
 
-  std::map<RenderFrameProxyHost*,
+  std::map<raw_ptr<RenderFrameProxyHost>,
            std::unique_ptr<SynchronizeVisualPropertiesInterceptor>>
       interceptors_;
 };

@@ -370,7 +370,7 @@ class CONTENT_EXPORT MediaWebContentsObserver
   std::unique_ptr<MediaSessionControllersManager> session_controllers_manager_;
   raw_ptr<MediaPowerExperimentManager> power_experiment_manager_ = nullptr;
 
-  std::map<RenderFrameHost*,
+  std::map<raw_ptr<RenderFrameHost>,
            std::unique_ptr<base::WeakPtrFactory<MediaWebContentsObserver>>>
       per_frame_factory_;
 

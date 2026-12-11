@@ -143,7 +143,7 @@ class VizProcessTransportFactory : public ui::ContextFactory,
 
   std::unique_ptr<cc::SingleThreadTaskGraphRunner> task_graph_runner_;
 
-  base::flat_map<ui::Compositor*, CompositorData> compositor_data_map_;
+  base::flat_map<raw_ptr<ui::Compositor>, CompositorData> compositor_data_map_;
 
   viz::FrameSinkIdAllocator frame_sink_id_allocator_;
   viz::SubtreeCaptureIdAllocator subtree_capture_id_allocator_;
