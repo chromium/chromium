@@ -866,6 +866,7 @@ source_set("unit_tests") {
     "contextual_tasks_ui_service_test_base.h",
     "contextual_tasks_ui_service_unittest.cc",
     "contextual_tasks_ui_unittest.cc",
+    "contextual_tasks_web_contents_user_data_unittest.cc",
     "contextual_tasks_window_tracker_manager_unittest.cc",
     "contextual_tasks_window_tracker_unittest.cc",
     "entry_point_eligibility_manager_unittest.cc",
@@ -885,7 +886,6 @@ source_set("unit_tests") {
       "contextual_tasks_panel_host_desktop_unittest.cc",
       "contextual_tasks_permission_controller_unittest.cc",
       "contextual_tasks_utils_unittest.cc",
-      "contextual_tasks_web_contents_user_data_unittest.cc",
       "contextual_tasks_web_view_unittest.cc",
     ]
   }
@@ -928,6 +928,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/actions",
     "//chrome/browser/ui/actions:actions_headers",
     "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
     "//chrome/browser/ui/contextual_search",
     "//chrome/browser/ui/hats",
     "//chrome/browser/ui/side_panel:test_support",
@@ -960,6 +961,7 @@ source_set("unit_tests") {
     "//components/variations:test_support",
     "//components/vector_icons",
     "//content/test:test_support",
+    "//extensions/buildflags",
     "//google_apis:test_support",
     "//services/network:test_support",
     "//services/network/public/cpp",

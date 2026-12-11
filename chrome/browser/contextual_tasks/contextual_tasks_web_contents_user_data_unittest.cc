@@ -15,10 +15,13 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/active_task_context_provider.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
@@ -26,6 +29,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
@@ -34,12 +38,15 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
 #include "components/contextual_tasks/public/features.h"
@@ -51,6 +58,7 @@
 #include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/test/mock_permission_prompt_factory.h"
@@ -65,6 +73,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/web_contents_tester.h"
+#include "extensions/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
@@ -73,24 +82,13 @@
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
-#include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
-#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-#include "components/contextual_search/mock_contextual_search_context_controller.h"
-#include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
-#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
-#endif
-
 namespace contextual_tasks {
 
-#if !BUILDFLAG(IS_ANDROID)
 class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
  public:
   MOCK_METHOD(void, AddObserver, (Observer * observer), (override));
@@ -110,7 +108,6 @@ class MockActiveTaskContextProvider : public ActiveTaskContextProvider {
               (override));
   MOCK_METHOD(void, ClearAllLocalTabUnderlines, (), (override));
 };
-#endif
 
 std::unique_ptr<KeyedService> BuildTestSigninClient(
     content::BrowserContext* context) {
@@ -1508,7 +1505,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
           web_contents_);
   ASSERT_NE(user_data, nullptr);
 
-#if !BUILDFLAG(IS_ANDROID)
   ui::UnownedUserDataHost unowned_user_data_host;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
   ON_CALL(mock_browser_window, GetUnownedUserDataHost())
@@ -1528,7 +1524,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
         webui::SetBrowserWindowInterface(wc, nullptr);
       },
       web_contents_.get()));
-#endif
 
   // Before `HandshakeResponse` disables `TABS`, Smart Tab Sharing is active by
   // default when `CanShareTabContext(profile_)` is true.
@@ -1575,17 +1570,13 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   // Receive a `HandshakeResponse` that advertises `LENS` only (omitting
   // `TABS`).
   dispatched_messages.clear();
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_CALL(mock_active_task_context_provider, RefreshContext()).Times(1);
-#endif
   resp->add_capabilities(lens::SearchToClientMessage::HandshakeResponse::LENS);
   handshake_bytes.resize(handshake_msg.ByteSizeLong());
   handshake_msg.SerializeToArray(handshake_bytes.data(),
                                  handshake_bytes.size());
   EXPECT_TRUE(user_data->OnSearchMessageReceived(handshake_bytes));
-#if !BUILDFLAG(IS_ANDROID)
   testing::Mock::VerifyAndClearExpectations(&mock_active_task_context_provider);
-#endif
 
   // Smart Tab Sharing should now be inactive, `CONTEXT_LIBRARY` must be
   // unmounted, context state must reset to `CONTEXT_STATE_NONE`, and suggest
@@ -1817,7 +1808,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
       "ContextualTasks.ThreadContextLibrary.TimeFromHandshakeToFirstUpdate", 2);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(
     ContextualTasksWebContentsUserDataTest,
     HandleThreadContextLibraryUpdateFromAim_SuccessWithTaskIdAndRestoredTabs) {
@@ -1927,7 +1917,6 @@ TEST_F(
   web_contents_ = nullptr;
   web_contents_factory_.reset();
 }
-#endif
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        SmartTabSharing_DisabledWhenRearchitectureParamFalse) {
@@ -2176,7 +2165,8 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 
   ContextualTasksWebContentsUserData::PageSearchDebugState updated_debug_state =
       const_user_data->GetPageSearchDebugState();
-  EXPECT_FALSE(updated_debug_state.connected_document_id.empty());
+  EXPECT_EQ(updated_debug_state.connected_document_id.empty(),
+            !BUILDFLAG(ENABLE_EXTENSIONS_CORE));
   EXPECT_TRUE(updated_debug_state.is_handshake_complete);
 
   const base::flat_map<int32_t, int32_t>& mappings =
@@ -2318,7 +2308,6 @@ class FakePageContextEligibilityHelper
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksWebContentsUserDataTest,
        UpdateTabPickerVisibility_InjectsAndHidesTabPicker) {
   ui::UnownedUserDataHost unowned_user_data_host;
@@ -2680,7 +2669,6 @@ TEST_F(
 
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
-#endif
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        UpdateContextState_PopulatesInputTypesAndDeduplicatesBySerializedBytes) {
@@ -3270,7 +3258,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 namespace {
 
 class StubTabContextualizationController
@@ -3489,6 +3476,7 @@ TEST_F(
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleOnSubmitQueryRequest_DelegateDropsIncognitoAndCrossProfileTabs) {
   base::test::ScopedFeatureList feature_list;
@@ -3788,6 +3776,7 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
 
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        HandleOnSubmitQueryRequest_RecordsSubmitMetricsAndPanelInteraction) {
@@ -4555,6 +4544,7 @@ TEST_F(
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(
     ContextualTasksWebContentsUserDataTest,
     CachedVisualSelection_InvalidatedOnTabCloseOrUrlChangeAndClearedOnRemoveLensCrop) {
@@ -4654,6 +4644,7 @@ TEST_F(
   user_data->RemoveLensCrop();
   EXPECT_EQ(std::nullopt, user_data->GetLensOverlayToken());
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(
     ContextualTasksWebContentsUserDataTest,
@@ -4769,6 +4760,7 @@ TEST_F(
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
 
+#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksWebContentsUserDataTest,
        CaptureAndUploadTabContext_RejectsCrossProfileAndNullProfile) {
   base::test::ScopedFeatureList feature_list;
@@ -4869,6 +4861,7 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   }
   EXPECT_FALSE(get_page_context_called);
 }
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        DeleteTabContext_RejectsCrossProfileAndHandlesDetachedWindowSafely) {
@@ -5034,9 +5027,11 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
                                       "Same Tab");
   EXPECT_CALL(other_provider, RemoveLocalTabUnderline(testing::_, testing::_))
       .Times(0);
+#if !BUILDFLAG(IS_ANDROID)
   EXPECT_CALL(own_provider,
               RemoveLocalTabUnderline(same_tab.GetHandle(), testing::_))
       .Times(testing::AtLeast(1));
+#endif  // !BUILDFLAG(IS_ANDROID)
   user_data->DeleteTabContext(same_tab.GetHandle().raw_value());
   EXPECT_TRUE(mock_handle->GetTabContextState().attached.empty());
 
@@ -5120,8 +5115,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   EXPECT_EQ(user_data->GetTabHandleForSessionTabId(otr_session_id.id()),
             std::nullopt);
 }
-
-#endif
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        HasUnsubmittedQuery_ManualTabAndLensCrop) {
@@ -5207,7 +5200,6 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   EXPECT_FALSE(user_data->HasUnsubmittedQuery());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ContextualTasksWebContentsUserDataTest,
        UpdateContextState_AutoAttachedTabSetsHasExplicitContextFalse) {
   ui::UnownedUserDataHost unowned_user_data_host;
@@ -5790,7 +5782,6 @@ TEST_F(
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
   webui::SetBrowserWindowInterface(web_contents_, nullptr);
 }
-#endif
 
 TEST_F(ContextualTasksWebContentsUserDataTest,
        OnContextLibraryStateChanged_SelectionAndDeselectionTransitions) {
