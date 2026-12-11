@@ -160,6 +160,10 @@ BASE_FEATURE(kSettingsSearch2026, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables the standalone Toolbar subpage (chrome://settings/appearance/toolbar)
 // in Settings.
 BASE_FEATURE(kSettingsToolbarSubpage, base::FEATURE_DISABLED_BY_DEFAULT);
+// Groups configured (non-default) permissions above default permissions on the
+// Site Details settings page. See crbug.com/534671161.
+BASE_FEATURE(kSiteDetailsHighlightConfiguredPermissions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables search in the app Chrome menu. Only takes effect when
 // kAppMenuGlowUp is also enabled, since the search bar is part of the
 // action-based app menu.

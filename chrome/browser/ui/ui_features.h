@@ -87,6 +87,9 @@ BASE_DECLARE_FEATURE(kSettingsSearch2026);
 // Enables the standalone Toolbar subpage (chrome://settings/appearance/toolbar)
 // in Settings.
 BASE_DECLARE_FEATURE(kSettingsToolbarSubpage);
+// Groups configured (non-default) permissions above default permissions on the
+// Site Details settings page. See crbug.com/534671161.
+BASE_DECLARE_FEATURE(kSiteDetailsHighlightConfiguredPermissions);
 // Enables search in the app Chrome menu.
 BASE_DECLARE_FEATURE(kChroMenuSearch);
 // Enables the redesigned History page refresh features.

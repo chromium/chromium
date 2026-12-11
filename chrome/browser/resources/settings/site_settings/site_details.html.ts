@@ -117,7 +117,8 @@ export function getHtml(this: SiteDetailsElement) {
     </localized-link>
   </div>
 
-  <div class="list-frame">
+  <div id="permissionsList" class="list-frame">
+    <hr id="permissionSeparator" hidden>
     <site-details-permission .category="${ContentSettingsTypes.GEOLOCATION}"
         icon="settings:location-on" label="$i18n{siteSettingsLocation}">
     </site-details-permission>

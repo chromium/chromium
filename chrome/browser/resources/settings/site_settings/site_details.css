@@ -48,3 +48,9 @@
 .detail cr-icon {
   margin-inline-end: 16px;
 }
+
+#permissionSeparator {
+  border: none;
+  border-top: var(--cr-separator-height) solid var(--cr-separator-color);
+  margin-block: 8px;
+}

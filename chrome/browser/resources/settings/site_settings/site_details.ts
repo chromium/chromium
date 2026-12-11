@@ -34,7 +34,7 @@ import {Router} from '../router.js';
 import {SettingsViewMixinLit} from '../settings_page/settings_view_mixin_lit.js';
 
 import type {ContentSettingsTypes} from './constants.js';
-import {ContentSetting, JavascriptOptimizerSetting} from './constants.js';
+import {ContentSetting, JavascriptOptimizerSetting, SiteSettingSource} from './constants.js';
 import {getCss} from './site_details.css.js';
 import {getHtml} from './site_details.html.js';
 import type {SiteDetailsPermissionElement} from './site_details_permission.js';
@@ -52,6 +52,8 @@ export interface SiteDetailsElement {
     confirmClearStorage: CrDialogElement,
     confirmResetSettings: CrDialogElement,
     noStorage: HTMLElement,
+    permissionSeparator: HTMLElement,
+    permissionsList: HTMLElement,
     storage: HTMLElement,
     usage: HTMLElement,
   };
@@ -143,9 +145,11 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
    * The origin that this widget is showing details for.
    */
   private origin_: string = '';
+  private originLoadId_: number = 0;
   private websiteUsageProxy_: WebsiteUsageBrowserProxy =
       WebsiteUsageBrowserProxyImpl.getInstance();
   private parentAppOrigin_: string|null = null;
+  private permissionElements_: SiteDetailsPermissionElement[] = [];
 
   override connectedCallback() {
     super.connectedCallback();
@@ -182,6 +186,7 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
   override currentRouteChanged(route: Route, oldRoute?: Route) {
     super.currentRouteChanged(route, oldRoute);
 
+    const loadId = ++this.originLoadId_;
     if (route !== routes.SITE_SETTINGS_SITE_DETAILS) {
       return;
     }
@@ -189,14 +194,26 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
     const site = Router.getInstance().getQueryParameters().get('site') ?? '';
     this.origin_ = site;
     this.browserProxy.isOriginValid(this.origin_).then((valid) => {
+      if (loadId !== this.originLoadId_) {
+        return;
+      }
       if (!valid) {
         Router.getInstance().navigateToPreviousRoute();
       } else {
         this.storedData_ = '';
         this.websiteUsageProxy_.fetchUsageTotal(this.origin_);
-        this.browserProxy.getCategoryList(this.origin_).then((categoryList) => {
-          this.updatePermissions_(categoryList, /*hideOthers=*/ true);
-        });
+        this.browserProxy.getCategoryList(this.origin_)
+            .then((categoryList) => {
+              return this.updatePermissions_(
+                  categoryList, /*hideOthers=*/ true);
+            })
+            .then(() => {
+              if (loadId === this.originLoadId_ &&
+                  loadTimeData.getBoolean(
+                      'siteDetailsHighlightConfiguredPermissions')) {
+                this.groupPermissions_();
+              }
+            });
 
         this.browserProxy.getSubAppsPermissionExplanation(this.origin_)
             .then((info) => {
@@ -249,6 +266,14 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
     }
   }
 
+  private getPermissionElements_(): SiteDetailsPermissionElement[] {
+    if (this.permissionElements_.length === 0) {
+      this.permissionElements_ = Array.from(
+          this.shadowRoot.querySelectorAll('site-details-permission'));
+    }
+    return this.permissionElements_;
+  }
+
   /**
    * Retrieves the permissions listed in |categoryList| from the backend for
    * |this.origin_|.
@@ -257,21 +282,21 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
    *     |categoryList| will be hidden.
    */
   private updatePermissions_(
-      categoryList: ContentSettingsTypes[], hideOthers: boolean) {
+      categoryList: ContentSettingsTypes[],
+      hideOthers: boolean): Promise<void> {
     const permissionsMap =
         new Map<ContentSettingsTypes, SiteDetailsPermissionElement>();
-    this.shadowRoot.querySelectorAll('site-details-permission')
-        .forEach(element => {
-          assert(element.category);
-          if (categoryList.includes(element.category)) {
-            permissionsMap.set(element.category, element);
-          } else if (hideOthers) {
-            // This will hide any permission not in the category list.
-            element.site = null;
-          }
-        });
+    for (const element of this.getPermissionElements_()) {
+      assert(element.category);
+      if (categoryList.includes(element.category)) {
+        permissionsMap.set(element.category, element);
+      } else if (hideOthers) {
+        // This will hide any permission not in the category list.
+        element.site = null;
+      }
+    }
 
-    this.browserProxy.getOriginPermissions(this.origin_, categoryList)
+    return this.browserProxy.getOriginPermissions(this.origin_, categoryList)
         .then((exceptionList) => {
           exceptionList.forEach((exception, i) => {
             // |exceptionList| should be in the same order as
@@ -289,7 +314,52 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
           const firstException = exceptionList[0];
           assert(firstException);
           this.pageTitle_ = firstException.displayName;
+
+          return Promise
+              .all(Array.from(permissionsMap.values())
+                       .map(element => element.waitForChooserExceptions()))
+              .then(() => undefined);
         });
+  }
+
+  private isPermissionConfigured_(element: SiteDetailsPermissionElement):
+      boolean {
+    if (!element.site) {
+      return false;
+    }
+    if (element.hasChooserExceptions()) {
+      return true;
+    }
+    return element.site.setting !== ContentSetting.DEFAULT &&
+        element.site.source !== SiteSettingSource.DEFAULT &&
+        element.site.source !== SiteSettingSource.INSECURE_ORIGIN &&
+        element.site.source !== SiteSettingSource.KILL_SWITCH;
+  }
+
+  /**
+   * Splits permissions into configured (before #permissionSeparator) and
+   * default (after #permissionSeparator) sections, preserving their initial
+   * DOM declaration order.
+   *
+   * Note: All conditional permission blocks in #permissionsList are gated on
+   * static loadTimeData flags (never toggled after initial render), so
+   * reordering their <site-details-permission> children is safe.
+   */
+  private groupPermissions_() {
+    let hasConfigured = false;
+    let hasDefault = false;
+    const list = this.$.permissionsList;
+    const separator = this.$.permissionSeparator;
+    for (const element of this.getPermissionElements_()) {
+      if (this.isPermissionConfigured_(element)) {
+        list.insertBefore(element, separator);
+        hasConfigured = true;
+      } else {
+        list.appendChild(element);
+        hasDefault ||= element.site != null;
+      }
+    }
+    separator.hidden = !(hasConfigured && hasDefault);
   }
 
   protected onCloseDialogClick_(e: Event) {

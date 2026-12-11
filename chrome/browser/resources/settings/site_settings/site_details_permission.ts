@@ -128,6 +128,8 @@ export class SiteDetailsPermissionElement extends
   protected accessor chooserExceptions_: ChooserException[] = [];
   private accessor defaultSetting_: ContentSetting|undefined = undefined;
   private accessor systemPermissionWarningKey_: string|null = null;
+  private chooserExceptionsLoadPromise_: Promise<void> = Promise.resolve();
+  private chooserExceptionsRequestId_: number = 0;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -189,14 +191,37 @@ export class SiteDetailsPermissionElement extends
    * Update the chooser exception list for display.
    */
   private updateChooserExceptions_() {
+    const requestId = ++this.chooserExceptionsRequestId_;
     if (!this.site || this.chooserType === ChooserType.NONE) {
+      this.chooserExceptions_ = [];
+      this.chooserExceptionsLoadPromise_ = Promise.resolve();
       return;
     }
     // TODO(crbug.com/40887747): Use a backend handler to get chooser
     // exceptions with a given origin so avoid complex logic in
     // processChooserExceptions_.
-    this.browserProxy.getChooserExceptionList(this.chooserType)
-        .then(exceptionList => this.processChooserExceptions_(exceptionList));
+    this.chooserExceptionsLoadPromise_ =
+        this.browserProxy.getChooserExceptionList(this.chooserType)
+            .then(exceptionList => {
+              if (requestId !== this.chooserExceptionsRequestId_ ||
+                  !this.site) {
+                return;
+              }
+              this.processChooserExceptions_(exceptionList);
+            });
+  }
+
+  async waitForChooserExceptions(): Promise<void> {
+    await this.updateComplete;
+    const promise = this.chooserExceptionsLoadPromise_;
+    await promise;
+    if (this.chooserExceptionsLoadPromise_ !== promise) {
+      return this.waitForChooserExceptions();
+    }
+  }
+
+  hasChooserExceptions(): boolean {
+    return this.chooserExceptions_.length > 0;
   }
 
   private updateOsPermissionWarning_() {

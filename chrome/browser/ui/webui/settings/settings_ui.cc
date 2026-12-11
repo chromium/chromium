@@ -537,6 +537,11 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   html_source->AddBoolean("enableLocalNetworkAccessSetting",
                           settings_utils::IsLocalNetworkAccessSettingEnabled());
 
+  html_source->AddBoolean(
+      "siteDetailsHighlightConfiguredPermissions",
+      base::FeatureList::IsEnabled(
+          features::kSiteDetailsHighlightConfiguredPermissions));
+
   // Autofill
   const auto& autofill_client =
       *autofill::ContentAutofillClient::FromWebContents(

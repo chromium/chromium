@@ -848,4 +848,64 @@ suite('SiteDetailsPermission', function() {
                 'cr-policy-pref-indicator'));
         assertTrue(isVisible(deviceEntries[0]!.$.resetSite));
       });
+
+  test(
+      'stale chooser exception response does not overwrite newer state',
+      async function() {
+        const origin = 'https://www.example.com';
+        testElement.category = ContentSettingsTypes.USB_DEVICES;
+        testElement.chooserType = ChooserType.USB_DEVICES;
+        testElement.label = 'USB';
+
+        let resolveFirstCall!: (value: typeof firstResponse) => void;
+        const firstResponse = [
+          createRawChooserException(
+              ChooserType.USB_DEVICES, [createRawSiteException(origin)],
+              {displayName: 'Stale Gadget'}),
+        ];
+        const secondResponse = [
+          createRawChooserException(
+              ChooserType.USB_DEVICES, [createRawSiteException(origin)],
+              {displayName: 'Fresh Gizmo'}),
+        ];
+
+        let callCount = 0;
+        browserProxy.getChooserExceptionList = (_chooserType: ChooserType) => {
+          callCount++;
+          if (callCount === 1) {
+            return new Promise(resolve => {
+              resolveFirstCall = resolve;
+            });
+          }
+          return Promise.resolve(secondResponse);
+        };
+
+        // Trigger first load, then supersede it before it resolves.
+        testElement.site = createRawSiteException(origin, {
+          origin,
+          embeddingOrigin: origin,
+          setting: ContentSetting.ASK,
+          source: SiteSettingSource.DEFAULT,
+        });
+        await testElement.updateComplete;
+        const waitPromise = testElement.waitForChooserExceptions();
+        webUIListenerCallback(
+            'contentSettingChooserPermissionChanged',
+            ContentSettingsTypes.USB_DEVICES, ChooserType.USB_DEVICES);
+
+        // Resolve stale first call; waitForChooserExceptions() must still
+        // settle on the newer second call's result without being overwritten.
+        resolveFirstCall(firstResponse);
+        await waitPromise;
+        await microtasksFinished();
+
+        assertTrue(testElement.hasChooserExceptions());
+        const deviceEntries = testElement.shadowRoot.querySelectorAll(
+            'site-details-permission-device-entry');
+        assertEquals(1, deviceEntries.length);
+        assertEquals(
+            'Fresh Gizmo',
+            deviceEntries[0]!.shadowRoot.querySelector('.url-directionality')!
+                .textContent.trim());
+      });
 });
