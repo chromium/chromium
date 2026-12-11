@@ -26,4 +26,11 @@ BASE_FEATURE(kTrustedVaultRefreshStalePreEnrollmentKey,
              base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+// Validates downloaded keys against all locally known keys and rejects
+// non-contiguous or older-than-known keys in `DownloadKeysResponseHandler`.
+BASE_FEATURE(kTrustedVaultValidateDownloadedKeyChain,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
+
 }  // namespace trusted_vault

@@ -18,6 +18,10 @@ BASE_DECLARE_FEATURE(kTrustedVaultClearLocalStateOnReset);
 BASE_DECLARE_FEATURE(kTrustedVaultRefreshStalePreEnrollmentKey);
 #endif
 
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+BASE_DECLARE_FEATURE(kTrustedVaultValidateDownloadedKeyChain);
+#endif
+
 }  // namespace trusted_vault
 
 #endif  // COMPONENTS_TRUSTED_VAULT_FEATURES_H_

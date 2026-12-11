@@ -8,6 +8,7 @@
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 
 namespace trusted_vault {
 
@@ -146,7 +147,7 @@ void PhysicalDeviceRecoveryFactor::AttemptRecovery(
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection_->DownloadNewKeys(
           primary_account_, security_domain_id,
-          TrustedVaultKeyAndVersion(vault_keys.back(), last_vault_key_version),
+          GetTrustedVaultKeysWithVersions(vault_keys, last_vault_key_version),
           std::move(key_pair),
           // `this` outlives `ongoing_recoveries_`.
           base::BindOnce(&PhysicalDeviceRecoveryFactor::OnKeysDownloaded,

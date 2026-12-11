@@ -19,6 +19,7 @@
 namespace trusted_vault {
 
 enum class SecurityDomainId;
+struct TrustedVaultKeyAndVersion;
 
 class TrustedVaultThrottlingConnectionImpl
     : public TrustedVaultThrottlingConnection {
@@ -57,7 +58,7 @@ class TrustedVaultThrottlingConnectionImpl
   std::unique_ptr<Request> DownloadNewKeys(
       const CoreAccountInfo& account_info,
       SecurityDomainId security_domain,
-      const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+      const std::vector<TrustedVaultKeyAndVersion>& known_trusted_vault_keys,
       std::unique_ptr<SecureBoxKeyPair> device_key_pair,
       DownloadNewKeysCallback callback) override;
 

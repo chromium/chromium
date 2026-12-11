@@ -17,6 +17,8 @@
 
 namespace trusted_vault {
 
+struct TrustedVaultKeyAndVersion;
+
 class MockTrustedVaultThrottlingConnection
     : public TrustedVaultThrottlingConnection {
  public:
@@ -44,7 +46,7 @@ class MockTrustedVaultThrottlingConnection
       DownloadNewKeys,
       (const CoreAccountInfo& account_info,
        SecurityDomainId security_domain,
-       const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+       const std::vector<TrustedVaultKeyAndVersion>& known_trusted_vault_keys,
        std::unique_ptr<SecureBoxKeyPair> device_key_pair,
        DownloadNewKeysCallback callback),
       (override));

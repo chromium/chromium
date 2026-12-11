@@ -982,7 +982,7 @@ std::unique_ptr<TrustedVaultConnection::Request>
 TrustedVaultConnectionImpl::DownloadNewKeys(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,
-    const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+    const std::vector<TrustedVaultKeyAndVersion>& known_trusted_vault_keys,
     std::unique_ptr<SecureBoxKeyPair> device_key_pair,
     DownloadNewKeysCallback callback) {
   // TODO(crbug.com/40255601): consider retries for keys downloading after
@@ -998,13 +998,13 @@ TrustedVaultConnectionImpl::DownloadNewKeys(
       MakeFetchStatusCallback(security_domain,
                               TrustedVaultURLFetchReasonForUMA::kDownloadKeys));
 
-  request->FetchAccessTokenAndSendRequest(
-      base::BindOnce(&ProcessDownloadKeysResponse,
-                     /*response_processor=*/
-                     std::make_unique<DownloadKeysResponseHandler>(
-                         security_domain, last_trusted_vault_key_and_version,
-                         std::move(device_key_pair)),
-                     std::move(callback)));
+  request->FetchAccessTokenAndSendRequest(base::BindOnce(
+      &ProcessDownloadKeysResponse,
+      /*response_processor=*/
+      std::make_unique<DownloadKeysResponseHandler>(security_domain,
+                                                    known_trusted_vault_keys,
+                                                    std::move(device_key_pair)),
+      std::move(callback)));
 
   return request;
 }

@@ -4,15 +4,20 @@
 
 #include "components/trusted_vault/download_keys_response_handler.h"
 
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "base/strings/string_number_conversions.h"
+#include "base/test/scoped_feature_list.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_crypto.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -68,31 +73,58 @@ void AddSecurityDomainMembership(
   }
 }
 
-std::string CreateGetSecurityDomainMemberResponseWithSyncMembership(
-    const std::vector<std::vector<uint8_t>>& trusted_vault_keys,
-    const std::vector<int>& trusted_vault_keys_versions,
-    const std::vector<std::vector<uint8_t>>& signing_keys) {
-  trusted_vault_pb::SecurityDomainMember member;
-  AddSecurityDomainMembership(
-      GetSecurityDomainPath(SecurityDomainId::kChromeSync),
-      MakeTestKeyPair()->public_key(), trusted_vault_keys,
-      trusted_vault_keys_versions, signing_keys, &member);
-  return member.SerializeAsString();
-}
-
 class DownloadKeysResponseHandlerTest : public testing::Test {
  public:
   DownloadKeysResponseHandlerTest()
       : handler_(SecurityDomainId::kChromeSync,
-                 TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
-                                           kKnownTrustedVaultKeyVersion),
+                 {TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
+                                            kKnownTrustedVaultKeyVersion)},
                  MakeTestKeyPair()) {}
 
   ~DownloadKeysResponseHandlerTest() override = default;
 
   const DownloadKeysResponseHandler& handler() const { return handler_; }
 
+  DownloadKeysResponseHandler CreateHandler(
+      std::vector<TrustedVaultKeyAndVersion> known_keys) const {
+    return DownloadKeysResponseHandler(SecurityDomainId::kChromeSync,
+                                       std::move(known_keys),
+                                       MakeTestKeyPair());
+  }
+
+  DownloadKeysResponseHandler CreateMultiKeyHandler() const {
+    return CreateHandler(
+        {TrustedVaultKeyAndVersion(kOlderKnownKey,
+                                   kKnownTrustedVaultKeyVersion - 1),
+         TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
+                                   kKnownTrustedVaultKeyVersion)});
+  }
+
+  DownloadKeysResponseHandler::ProcessedResponse ProcessSuccessfulResponse(
+      const DownloadKeysResponseHandler& handler,
+      const std::vector<std::vector<uint8_t>>& trusted_vault_keys,
+      const std::vector<int>& trusted_vault_keys_versions,
+      const std::vector<std::vector<uint8_t>>& signing_keys) const {
+    trusted_vault_pb::SecurityDomainMember member;
+    AddSecurityDomainMembership(
+        GetSecurityDomainPath(SecurityDomainId::kChromeSync),
+        MakeTestKeyPair()->public_key(), trusted_vault_keys,
+        trusted_vault_keys_versions, signing_keys, &member);
+    return handler.ProcessResponse(
+        /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
+        /*response_body=*/member.SerializeAsString());
+  }
+
+  DownloadKeysResponseHandler::ProcessedResponse ProcessSuccessfulResponse(
+      const std::vector<std::vector<uint8_t>>& trusted_vault_keys,
+      const std::vector<int>& trusted_vault_keys_versions,
+      const std::vector<std::vector<uint8_t>>& signing_keys) const {
+    return ProcessSuccessfulResponse(handler(), trusted_vault_keys,
+                                     trusted_vault_keys_versions, signing_keys);
+  }
+
   const int kKnownTrustedVaultKeyVersion = 5;
+  const std::vector<uint8_t> kOlderKnownKey = {1, 2, 3, 3};
   const std::vector<uint8_t> kKnownTrustedVaultKey = {1, 2, 3, 4};
   const std::vector<uint8_t> kTrustedVaultKey1 = {1, 2, 3, 5};
   const std::vector<uint8_t> kTrustedVaultKey2 = {1, 2, 3, 6};
@@ -146,14 +178,11 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleHttpErrors) {
 // kKnownTrustedVaultKey -> kTrustedVaultKey1 key chain.
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleSingleKeyRotation) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1},
-              /*signing_keys=*/{{}, kKnownTrustedVaultKey}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1},
+          /*signing_keys=*/{{}, kKnownTrustedVaultKey});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kSuccess));
@@ -167,16 +196,13 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleSingleKeyRotation) {
 // chain is kKnownTrustedVaultKey -> kTrustedVaultKey1 -> kTrustedVaultKey2.
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleMultipleKeyRotations) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/
-              {kKnownTrustedVaultKey, kTrustedVaultKey1, kTrustedVaultKey2},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1,
-               kKnownTrustedVaultKeyVersion + 2},
-              /*signing_keys=*/{{}, kKnownTrustedVaultKey, kTrustedVaultKey1}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/
+          {kKnownTrustedVaultKey, kTrustedVaultKey1, kTrustedVaultKey2},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1,
+           kKnownTrustedVaultKeyVersion + 2},
+          /*signing_keys=*/{{}, kKnownTrustedVaultKey, kTrustedVaultKey1});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kSuccess));
@@ -195,17 +221,13 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleMultipleKeyRotations) {
 TEST_F(DownloadKeysResponseHandlerTest,
        ShouldHandleAbsenceOfKnownKeyWhenKeyChainIsRecoverable) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/
-              {kTrustedVaultKey1, kTrustedVaultKey2},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion + 1,
-               kKnownTrustedVaultKeyVersion + 2},
-              /*signing_keys=*/
-              {kKnownTrustedVaultKey, kTrustedVaultKey1}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/
+          {kTrustedVaultKey1, kTrustedVaultKey2},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion + 1, kKnownTrustedVaultKeyVersion + 2},
+          /*signing_keys=*/
+          {kKnownTrustedVaultKey, kTrustedVaultKey1});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kSuccess));
@@ -224,17 +246,13 @@ TEST_F(DownloadKeysResponseHandlerTest,
 TEST_F(DownloadKeysResponseHandlerTest,
        ShouldHandleAbsenceOfKnownKeyWhenKeyChainIsNotRecoverable) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/
-              {kTrustedVaultKey2, kTrustedVaultKey3},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion + 2,
-               kKnownTrustedVaultKeyVersion + 3},
-              /*signing_keys=*/
-              {kTrustedVaultKey1, kTrustedVaultKey2}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/
+          {kTrustedVaultKey2, kTrustedVaultKey3},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion + 2, kKnownTrustedVaultKeyVersion + 3},
+          /*signing_keys=*/
+          {kTrustedVaultKey1, kTrustedVaultKey2});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed));
@@ -272,14 +290,11 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleUndecryptableKey) {
 TEST_F(DownloadKeysResponseHandlerTest,
        ShouldHandleInvalidKeyProofOnSingleKeyRotation) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1},
-              /*signing_keys=*/{{}, kTrustedVaultKey2}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1},
+          /*signing_keys=*/{{}, kTrustedVaultKey2});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed));
@@ -293,16 +308,13 @@ TEST_F(DownloadKeysResponseHandlerTest,
 TEST_F(DownloadKeysResponseHandlerTest,
        ShouldHandleInvalidKeyProofOnMultipleKeyRotations) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1,
-                                      kTrustedVaultKey2},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1,
-               kKnownTrustedVaultKeyVersion + 2},
-              /*signing_keys=*/{{}, kTrustedVaultKey2, kTrustedVaultKey1}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1,
+                                  kTrustedVaultKey2},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1,
+           kKnownTrustedVaultKeyVersion + 2},
+          /*signing_keys=*/{{}, kTrustedVaultKey2, kTrustedVaultKey1});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kKeyProofsVerificationFailed));
@@ -312,14 +324,11 @@ TEST_F(DownloadKeysResponseHandlerTest,
 // In this scenario client already has most recent trusted vault key.
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAbsenceOfNewKeys) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kKnownTrustedVaultKey},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion},
-              /*signing_keys=*/{{}}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}});
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kNoNewKeys));
   EXPECT_THAT(processed_response.downloaded_keys,
@@ -395,8 +404,8 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleAllSecurityDomains) {
     const DownloadKeysResponseHandler::ProcessedResponse processed_response =
         DownloadKeysResponseHandler(
             security_domain,
-            TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
-                                      kKnownTrustedVaultKeyVersion),
+            {TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
+                                       kKnownTrustedVaultKeyVersion)},
             MakeTestKeyPair())
             .ProcessResponse(
                 /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
@@ -447,13 +456,10 @@ TEST_F(DownloadKeysResponseHandlerTest,
   // Server sends a different key at same version, with no rotation proof.
   const std::vector<uint8_t> kDifferentKey = {9, 9, 9, 9};
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kDifferentKey},
-              /*trusted_vault_keys_versions=*/{kKnownTrustedVaultKeyVersion},
-              /*signing_keys=*/{{}}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kDifferentKey},
+          /*trusted_vault_keys_versions=*/{kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
@@ -464,14 +470,11 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleVersionRegression) {
   // Server sends key with a lower version, no rotation proof.
   const std::vector<uint8_t> kLowerVersionKey = {9, 9, 9, 9};
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/{kLowerVersionKey},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion - 1},
-              /*signing_keys=*/{{}}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kLowerVersionKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1},
+          /*signing_keys=*/{{}});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
@@ -480,17 +483,13 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleVersionRegression) {
 
 TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleRotationsToNewKeys) {
   const DownloadKeysResponseHandler::ProcessedResponse processed_response =
-      handler().ProcessResponse(
-          /*http_status=*/TrustedVaultRequest::HttpStatus::kSuccess,
-          /*response_body=*/
-          CreateGetSecurityDomainMemberResponseWithSyncMembership(
-              /*trusted_vault_keys=*/
-              {kTrustedVaultKey1, kTrustedVaultKey2},
-              /*trusted_vault_keys_versions=*/
-              {kKnownTrustedVaultKeyVersion + 1,
-               kKnownTrustedVaultKeyVersion + 2},
-              /*signing_keys=*/
-              {kKnownTrustedVaultKey, kTrustedVaultKey1}));
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/
+          {kTrustedVaultKey1, kTrustedVaultKey2},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion + 1, kKnownTrustedVaultKeyVersion + 2},
+          /*signing_keys=*/
+          {kKnownTrustedVaultKey, kTrustedVaultKey1});
 
   EXPECT_THAT(processed_response.status,
               Eq(TrustedVaultDownloadKeysStatus::kSuccess));
@@ -498,6 +497,169 @@ TEST_F(DownloadKeysResponseHandlerTest, ShouldHandleRotationsToNewKeys) {
               ElementsAre(kTrustedVaultKey1, kTrustedVaultKey2));
   EXPECT_THAT(processed_response.last_key_version,
               Eq(kKnownTrustedVaultKeyVersion + 2));
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldHandleMultipleKnownKeysWithoutNewKeys) {
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          CreateMultiKeyHandler(),
+          /*trusted_vault_keys=*/{kOlderKnownKey, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, kOlderKnownKey});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kNoNewKeys));
+  EXPECT_THAT(processed_response.downloaded_keys,
+              ElementsAre(kOlderKnownKey, kKnownTrustedVaultKey));
+  EXPECT_THAT(processed_response.last_key_version,
+              Eq(kKnownTrustedVaultKeyVersion));
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldHandleMultipleKnownKeysWithRotation) {
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          CreateMultiKeyHandler(),
+          /*trusted_vault_keys=*/
+          {kOlderKnownKey, kKnownTrustedVaultKey, kTrustedVaultKey1},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion,
+           kKnownTrustedVaultKeyVersion + 1},
+          /*signing_keys=*/{{}, kOlderKnownKey, kKnownTrustedVaultKey});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kSuccess));
+  EXPECT_THAT(
+      processed_response.downloaded_keys,
+      ElementsAre(kOlderKnownKey, kKnownTrustedVaultKey, kTrustedVaultKey1));
+  EXPECT_THAT(processed_response.last_key_version,
+              Eq(kKnownTrustedVaultKeyVersion + 1));
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldHandleMultipleKnownKeysWhenServerPrunedOldestKnownKey) {
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          CreateMultiKeyHandler(),
+          /*trusted_vault_keys=*/{kKnownTrustedVaultKey, kTrustedVaultKey1},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion, kKnownTrustedVaultKeyVersion + 1},
+          /*signing_keys=*/{{}, kKnownTrustedVaultKey});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kSuccess));
+  EXPECT_THAT(processed_response.downloaded_keys,
+              ElementsAre(kKnownTrustedVaultKey, kTrustedVaultKey1));
+  EXPECT_THAT(processed_response.last_key_version,
+              Eq(kKnownTrustedVaultKeyVersion + 1));
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldRejectTamperedLowerVersionKnownKey) {
+  const std::vector<uint8_t> kTamperedKey = {9, 9, 9, 9};
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          CreateMultiKeyHandler(),
+          /*trusted_vault_keys=*/{kTamperedKey, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, {}});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
+  EXPECT_THAT(processed_response.downloaded_keys, IsEmpty());
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldRejectKeyOlderThanMinKnownWhenNoNewKeys) {
+  const std::vector<uint8_t> kInjectedKey = {9, 9, 9, 9};
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kInjectedKey, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, {}});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
+  EXPECT_THAT(processed_response.downloaded_keys, IsEmpty());
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldRejectKeyOlderThanMinKnownOnKeyRotation) {
+  const std::vector<uint8_t> kInjectedKey = {9, 9, 9, 9};
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/
+          {kInjectedKey, kKnownTrustedVaultKey, kTrustedVaultKey1},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion,
+           kKnownTrustedVaultKeyVersion + 1},
+          /*signing_keys=*/{{}, {}, kKnownTrustedVaultKey});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
+  EXPECT_THAT(processed_response.downloaded_keys, IsEmpty());
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldRejectNonContiguousVersionsWithinKnownRange) {
+  const std::vector<uint8_t> kKey3 = {1, 2, 3, 2};
+  const DownloadKeysResponseHandler::ProcessedResponse processed_response =
+      ProcessSuccessfulResponse(
+          CreateHandler(
+              {TrustedVaultKeyAndVersion(kKey3,
+                                         kKnownTrustedVaultKeyVersion - 2),
+               TrustedVaultKeyAndVersion(kOlderKnownKey,
+                                         kKnownTrustedVaultKeyVersion - 1),
+               TrustedVaultKeyAndVersion(kKnownTrustedVaultKey,
+                                         kKnownTrustedVaultKeyVersion)}),
+          /*trusted_vault_keys=*/{kKey3, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 2, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, {}});
+
+  EXPECT_THAT(processed_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kMembershipCorrupted));
+  EXPECT_THAT(processed_response.downloaded_keys, IsEmpty());
+}
+
+TEST_F(DownloadKeysResponseHandlerTest,
+       ShouldUseLegacyBehaviorWhenValidationFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kTrustedVaultValidateDownloadedKeyChain);
+
+  const std::vector<uint8_t> kUnverifiedKey = {9, 9, 9, 9};
+  const DownloadKeysResponseHandler::ProcessedResponse older_than_min_response =
+      ProcessSuccessfulResponse(
+          /*trusted_vault_keys=*/{kUnverifiedKey, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, {}});
+
+  EXPECT_THAT(older_than_min_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kNoNewKeys));
+  EXPECT_THAT(older_than_min_response.downloaded_keys,
+              ElementsAre(kUnverifiedKey, kKnownTrustedVaultKey));
+  EXPECT_THAT(older_than_min_response.last_key_version,
+              Eq(kKnownTrustedVaultKeyVersion));
+
+  const DownloadKeysResponseHandler::ProcessedResponse tampered_lower_response =
+      ProcessSuccessfulResponse(
+          CreateMultiKeyHandler(),
+          /*trusted_vault_keys=*/{kUnverifiedKey, kKnownTrustedVaultKey},
+          /*trusted_vault_keys_versions=*/
+          {kKnownTrustedVaultKeyVersion - 1, kKnownTrustedVaultKeyVersion},
+          /*signing_keys=*/{{}, {}});
+
+  EXPECT_THAT(tampered_lower_response.status,
+              Eq(TrustedVaultDownloadKeysStatus::kNoNewKeys));
+  EXPECT_THAT(tampered_lower_response.downloaded_keys,
+              ElementsAre(kUnverifiedKey, kKnownTrustedVaultKey));
+  EXPECT_THAT(tampered_lower_response.last_key_version,
+              Eq(kKnownTrustedVaultKeyVersion));
 }
 
 }  // namespace

@@ -213,7 +213,7 @@ TEST_F(TrustedVaultThrottlingConnectionImplTest, ShouldCallDownloadNewKeys) {
   std::unique_ptr<TrustedVaultConnection::Request> request =
       throttling_connection()->DownloadNewKeys(
           account_info(), SecurityDomainId::kChromeSync,
-          TrustedVaultKeyAndVersion(std::vector<uint8_t>(), 0),
+          {TrustedVaultKeyAndVersion(std::vector<uint8_t>(), 0)},
           SecureBoxKeyPair::GenerateRandom(), base::DoNothing());
   EXPECT_THAT(request, NotNull());
 }

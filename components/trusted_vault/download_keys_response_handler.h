@@ -17,6 +17,7 @@ namespace trusted_vault {
 
 enum class SecurityDomainId;
 class SecureBoxKeyPair;
+struct TrustedVaultKeyAndVersion;
 
 // Helper class to extract and validate trusted vault keys for a specific
 // security domain from a GetSecurityDomainMember response.
@@ -44,11 +45,15 @@ class DownloadKeysResponseHandler {
   static std::optional<TrustedVaultDownloadKeysStatus> GetErrorFromHttpStatus(
       TrustedVaultRequest::HttpStatus http_status);
 
-  // |device_key_pair| must not be null. It will be verified that the new keys
-  // are result of rotating |last_trusted_vault_key_and_version|.
+  // `known_trusted_vault_keys` must be non-empty and have strictly ascending,
+  // contiguous versions. `device_key_pair` must not be null. Returned keys
+  // must have contiguous versions starting at or above
+  // `known_trusted_vault_keys.front().version`, match
+  // `known_trusted_vault_keys` byte-for-byte within the known version range,
+  // and rotate forward from `known_trusted_vault_keys.back()`.
   DownloadKeysResponseHandler(
       SecurityDomainId security_domain,
-      const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+      std::vector<TrustedVaultKeyAndVersion> known_trusted_vault_keys,
       std::unique_ptr<SecureBoxKeyPair> device_key_pair);
   DownloadKeysResponseHandler(const DownloadKeysResponseHandler& other) =
       delete;
@@ -61,7 +66,7 @@ class DownloadKeysResponseHandler {
 
  private:
   const SecurityDomainId security_domain_;
-  const TrustedVaultKeyAndVersion last_trusted_vault_key_and_version_;
+  const std::vector<TrustedVaultKeyAndVersion> known_trusted_vault_keys_;
   const std::unique_ptr<SecureBoxKeyPair> device_key_pair_;
 };
 

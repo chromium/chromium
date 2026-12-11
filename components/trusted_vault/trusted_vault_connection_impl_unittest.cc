@@ -1021,8 +1021,8 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultKeyAndVersion(/*key=*/std::vector<uint8_t>(),
-                                    /*version=*/1),
+          {TrustedVaultKeyAndVersion(/*key=*/std::vector<uint8_t>(),
+                                     /*version=*/1)},
           /*device_key_pair=*/MakeTestKeyPair(), base::DoNothing());
   EXPECT_THAT(request, NotNull());
 
@@ -1048,8 +1048,8 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultKeyAndVersion(/*key=*/std::vector<uint8_t>(),
-                                    /*version=*/1),
+          {TrustedVaultKeyAndVersion(/*key=*/std::vector<uint8_t>(),
+                                     /*version=*/1)},
           /*device_key_pair=*/MakeTestKeyPair(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -1076,9 +1076,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultKeyAndVersion(
+          {TrustedVaultKeyAndVersion(
               /*key=*/std::vector<uint8_t>(),
-              /*version=*/1),
+              /*version=*/1)},
           /*device_key_pair=*/MakeTestKeyPair(), callback.Get());
   ASSERT_THAT(request, NotNull());
 
@@ -1093,9 +1093,9 @@ TEST_P(TrustedVaultConnectionImplTest,
   std::unique_ptr<TrustedVaultConnection::Request> request =
       connection()->DownloadNewKeys(
           /*account_info=*/CoreAccountInfo(), security_domain(),
-          TrustedVaultKeyAndVersion(
+          {TrustedVaultKeyAndVersion(
               /*key=*/std::vector<uint8_t>(),
-              /*version=*/1),
+              /*version=*/1)},
           /*device_key_pair=*/MakeTestKeyPair(), callback.Get());
   ASSERT_THAT(request, NotNull());
 

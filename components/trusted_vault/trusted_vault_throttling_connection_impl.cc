@@ -15,6 +15,7 @@
 #include "base/time/default_clock.h"
 #include "components/trusted_vault/proto_time_conversion.h"
 #include "components/trusted_vault/securebox.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 
 namespace trusted_vault {
@@ -108,11 +109,11 @@ std::unique_ptr<TrustedVaultConnection::Request>
 TrustedVaultThrottlingConnectionImpl::DownloadNewKeys(
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain,
-    const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+    const std::vector<TrustedVaultKeyAndVersion>& known_trusted_vault_keys,
     std::unique_ptr<SecureBoxKeyPair> device_key_pair,
     DownloadNewKeysCallback callback) {
   return delegate_->DownloadNewKeys(
-      account_info, security_domain, last_trusted_vault_key_and_version,
+      account_info, security_domain, known_trusted_vault_keys,
       std::move(device_key_pair), std::move(callback));
 }
 

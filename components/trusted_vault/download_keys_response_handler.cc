@@ -5,17 +5,24 @@
 #include "components/trusted_vault/download_keys_response_handler.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
+#include "base/feature_list.h"
+#include "base/numerics/safe_conversions.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_crypto.h"
+#include "components/trusted_vault/trusted_vault_key_and_version.h"
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 
 namespace trusted_vault {
@@ -171,11 +178,12 @@ DownloadKeysResponseHandler::GetErrorFromHttpStatus(
 
 DownloadKeysResponseHandler::DownloadKeysResponseHandler(
     SecurityDomainId security_domain,
-    const TrustedVaultKeyAndVersion& last_trusted_vault_key_and_version,
+    std::vector<TrustedVaultKeyAndVersion> known_trusted_vault_keys,
     std::unique_ptr<SecureBoxKeyPair> device_key_pair)
     : security_domain_(security_domain),
-      last_trusted_vault_key_and_version_(last_trusted_vault_key_and_version),
+      known_trusted_vault_keys_(std::move(known_trusted_vault_keys)),
       device_key_pair_(std::move(device_key_pair)) {
+  CHECK(!known_trusted_vault_keys_.empty());
   DCHECK(device_key_pair_);
 }
 
@@ -219,31 +227,67 @@ DownloadKeysResponseHandler::ProcessResponse(
     return ProcessedResponse(
         /*status=*/TrustedVaultDownloadKeysStatus::kMembershipEmpty);
   }
-  if (extracted_keys->back().version <
-      last_trusted_vault_key_and_version_.version) {
-    // |current_member| appears corrupt, as its keys have a lower version than
-    // the last currently trusted one.
+  const TrustedVaultKeyAndVersion& last_known_key =
+      known_trusted_vault_keys_.back();
+  if (extracted_keys->back().version < last_known_key.version) {
+    // The membership appears corrupt, as its keys have a lower version than the
+    // last currently trusted one.
     return ProcessedResponse(
         /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
   }
 
-  if (auto it = std::ranges::find(*extracted_keys,
-                                  last_trusted_vault_key_and_version_.version,
-                                  &ExtractedSharedKey::version);
-      it != extracted_keys->end() &&
-      it->trusted_vault_key != last_trusted_vault_key_and_version_.key) {
-    // |current_member| appears corrupt, as its key with the version of the
-    // last trusted vault key doesn't match the key bytes of the last
-    // trusted vault key.
-    return ProcessedResponse(
-        /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
+  if (base::FeatureList::IsEnabled(kTrustedVaultValidateDownloadedKeyChain)) {
+    const int min_known_version = known_trusted_vault_keys_.front().version;
+    // Reject responses containing keys older than the client's oldest locally
+    // known key, since those keys cannot be authenticated locally.
+    if (extracted_keys->front().version < min_known_version) {
+      return ProcessedResponse(
+          /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
+    }
+
+    // Verify that all returned keys have strictly monotonically increasing,
+    // contiguous versions with no gaps. Server epochs are untrusted `int32`
+    // values; `extracted_keys` is strictly ascending (populated from
+    // `std::map`), so subtracting 1 cannot underflow.
+    for (size_t i = 1; i < extracted_keys->size(); ++i) {
+      if ((*extracted_keys)[i].version - 1 !=
+          (*extracted_keys)[i - 1].version) {
+        return ProcessedResponse(
+            /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
+      }
+    }
+
+    // Verify exact byte equality for every returned key with version in
+    // `[min_known_version, last_known_key.version]`.
+    for (const ExtractedSharedKey& key : *extracted_keys) {
+      if (key.version > last_known_key.version) {
+        break;
+      }
+      const size_t known_index =
+          base::checked_cast<size_t>(int64_t{key.version} - min_known_version);
+      if (key.trusted_vault_key != known_trusted_vault_keys_[known_index].key) {
+        // The membership appears corrupt, as a returned key within the locally
+        // known version range does not match the locally stored key bytes.
+        return ProcessedResponse(
+            /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
+      }
+    }
+  } else {
+    if (auto it = std::ranges::find(*extracted_keys, last_known_key.version,
+                                    &ExtractedSharedKey::version);
+        it != extracted_keys->end() &&
+        it->trusted_vault_key != last_known_key.key) {
+      // The membership appears corrupt, as its key with the version of the last
+      // trusted vault key doesn't match the key bytes of the last trusted vault
+      // key.
+      return ProcessedResponse(
+          /*status=*/TrustedVaultDownloadKeysStatus::kMembershipCorrupted);
+    }
   }
 
-  if (extracted_keys->back().version >
-          last_trusted_vault_key_and_version_.version &&
-      !IsValidKeyChain(*extracted_keys, last_trusted_vault_key_and_version_)) {
-    // New keys provided by |current_member| failed rotation proof
-    // verification.
+  if (extracted_keys->back().version > last_known_key.version &&
+      !IsValidKeyChain(*extracted_keys, last_known_key)) {
+    // New keys provided by the membership failed rotation proof verification.
     return ProcessedResponse(
         /*status=*/TrustedVaultDownloadKeysStatus::
             kKeyProofsVerificationFailed);
@@ -256,8 +300,7 @@ DownloadKeysResponseHandler::ProcessResponse(
 
   TrustedVaultDownloadKeysStatus status =
       TrustedVaultDownloadKeysStatus::kSuccess;
-  if (extracted_keys->back().version ==
-      last_trusted_vault_key_and_version_.version) {
+  if (extracted_keys->back().version == last_known_key.version) {
     status = TrustedVaultDownloadKeysStatus::kNoNewKeys;
   }
 
