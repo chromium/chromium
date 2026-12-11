@@ -12597,28 +12597,6 @@
             ]
         }
     ],
-    "Icu4xTransliterator": [
-        {
-            "platforms": [
-                "android",
-                "android_desktop",
-                "android_webview",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled_20261211",
-                    "enable_features": [
-                        "UseIcu4xTransliterator"
-                    ]
-                }
-            ]
-        }
-    ],
     "IcuNormalizerMigration": [
         {
             "platforms": [
