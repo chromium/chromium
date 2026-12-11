@@ -15,6 +15,7 @@
 #include "net/base/isolation_info.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "url/origin.h"
 
 namespace base {
@@ -111,17 +112,19 @@ class DownloadDriver {
 
   // Resumes the download
   void Resume(const std::string& guid) {
-    ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt);
+    ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt, std::nullopt);
   }
 
   // Resumes a paused/interrupted download while providing a brand new
-  // URLLoaderFactory, request initiator, and isolation info. Used by clients
-  // that need to repopulate these parameters during repreparation.
+  // URLLoaderFactory, request initiator, isolation info, and fetch request
+  // mode. Used by clients that need to repopulate these parameters during
+  // repreparation.
   virtual void ResumeWithFactory(
       const std::string& guid,
       scoped_refptr<network::SharedURLLoaderFactory> factory,
       const std::optional<url::Origin>& request_initiator,
-      const std::optional<net::IsolationInfo>& isolation_info) = 0;
+      const std::optional<net::IsolationInfo>& isolation_info,
+      std::optional<::network::mojom::RequestMode> fetch_request_mode) = 0;
 
   // Finds a download record from low level download library.
   virtual std::optional<DriverEntry> Find(const std::string& guid) = 0;

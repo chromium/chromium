@@ -7,6 +7,7 @@
 #include <inttypes.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
@@ -42,8 +43,9 @@
 #include "components/download/public/background_service/download_metadata.h"
 #include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/navigation_monitor.h"
+#include "components/download/public/common/download_utils.h"
 #include "net/base/isolation_info.h"
-#include "net/http/http_status_code.h"
+#include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -118,6 +120,46 @@ bool CanResumeOrRetryEntry(const Entry& entry) {
 // database lives on disk and its contents must not be trusted.
 bool IsSupportedUrl(const GURL& url) {
   return url.is_valid() && url.SchemeIsHTTPOrHTTPS();
+}
+
+bool ResponseHeadersEqual(
+    const scoped_refptr<const net::HttpResponseHeaders>& lhs,
+    const scoped_refptr<const net::HttpResponseHeaders>& rhs) {
+  if (lhs == rhs) {
+    return true;
+  }
+  return lhs && rhs && lhs->raw_headers() == rhs->raw_headers();
+}
+
+// Refreshes `entry->url_chain` and `entry->response_headers` from
+// `driver_entry`, preserving initial 2xx headers only on compatible same-URL
+// HTTP 206 continuations. Returns true if either field changed.
+bool UpdateEntryResponseMetadata(Entry* entry,
+                                 const DriverEntry& driver_entry) {
+  const bool same_url_chain = !driver_entry.url_chain.empty() &&
+                              driver_entry.url_chain == entry->url_chain;
+  const bool url_chain_changed = !driver_entry.url_chain.empty() &&
+                                 driver_entry.url_chain != entry->url_chain;
+  bool changed = false;
+  if (url_chain_changed) {
+    entry->url_chain = driver_entry.url_chain;
+    changed = true;
+  }
+  if (driver_entry.response_headers) {
+    if (!entry->response_headers || !same_url_chain ||
+        !IsCompatiblePartialResumeContinuation(
+            *entry->response_headers, *driver_entry.response_headers)) {
+      if (!ResponseHeadersEqual(entry->response_headers,
+                                driver_entry.response_headers)) {
+        entry->response_headers = driver_entry.response_headers;
+        changed = true;
+      }
+    }
+  } else if (url_chain_changed && entry->response_headers) {
+    entry->response_headers.reset();
+    changed = true;
+  }
+  return changed;
 }
 
 Model::EntryList GetRunnableEntries(const Model::EntryList& list) {
@@ -531,6 +573,9 @@ void ControllerImpl::OnDownloadFailed(const DriverEntry& download,
 
   if (!download.done && failure_type == FailureType::RECOVERABLE &&
       CanResumeOrRetryEntry(*entry)) {
+    if (UpdateEntryResponseMetadata(entry, download)) {
+      model_->Update(*entry);
+    }
     // Because the network offline signal comes later than actual download
     // failure, retry the download after a delay to avoid the retry to fail
     // immediately again.
@@ -568,6 +613,10 @@ void ControllerImpl::OnDownloadUpdated(const DriverEntry& download) {
   }
 
   DCHECK_EQ(download.state, DriverEntry::State::IN_PROGRESS);
+
+  if (UpdateEntryResponseMetadata(entry, download)) {
+    model_->Update(*entry);
+  }
 
   log_sink_->OnServiceDownloadChanged(entry->guid);
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -1133,10 +1182,10 @@ void ControllerImpl::UpdateDriverState(Entry* entry) {
       // replaying in-flight non-GET/upload requests.
     } else if (driver_entry.has_value() && can_resume_or_retry &&
                !requires_custom_params) {
-      driver_->ResumeWithFactory(entry->guid,
-                                 entry->request_params.url_loader_factory,
-                                 entry->request_params.initiator,
-                                 entry->request_params.isolation_info);
+      driver_->ResumeWithFactory(
+          entry->guid, entry->request_params.url_loader_factory,
+          entry->request_params.initiator, entry->request_params.isolation_info,
+          entry->request_params.fetch_request_mode);
     } else {
       if (driver_entry.has_value() && !can_resume_or_retry) {
         // Non-GET or upload requests cannot be resumed, they must be restarted.
@@ -1237,7 +1286,8 @@ void ControllerImpl::OnDownloadReadyToStart(const std::string& guid,
     DVLOG(1) << "Download already exists. Resuming.";
     driver_->ResumeWithFactory(
         entry->guid, entry->request_params.url_loader_factory,
-        entry->request_params.initiator, entry->request_params.isolation_info);
+        entry->request_params.initiator, entry->request_params.isolation_info,
+        entry->request_params.fetch_request_mode);
     return;
   }
 
@@ -1366,18 +1416,7 @@ void ControllerImpl::HandleCompleteDownload(CompletionType type,
            << ", file size:" << file_size;
 
   if (driver_entry.has_value()) {
-    const bool url_chain_changed = !driver_entry->url_chain.empty() &&
-                                   !entry->url_chain.empty() &&
-                                   driver_entry->url_chain != entry->url_chain;
-    if (!driver_entry->url_chain.empty()) {
-      entry->url_chain = driver_entry->url_chain;
-    }
-    if (driver_entry->response_headers &&
-        (!entry->response_headers || url_chain_changed ||
-         driver_entry->response_headers->response_code() !=
-             net::HTTP_PARTIAL_CONTENT)) {
-      entry->response_headers = driver_entry->response_headers;
-    }
+    UpdateEntryResponseMetadata(entry, *driver_entry);
   }
 
   if (type == CompletionType::SUCCEED) {

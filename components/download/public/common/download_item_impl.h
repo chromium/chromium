@@ -366,6 +366,8 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItemImpl
   DownloadCreationType GetDownloadCreationType() const override;
   ::network::mojom::CredentialsMode GetCredentialsMode() const override;
   ::network::mojom::RequestMode GetFetchRequestMode() const override;
+  void SetFetchRequestMode(
+      ::network::mojom::RequestMode fetch_request_mode) override;
   const std::optional<net::IsolationInfo>& GetIsolationInfo() const override;
   void SetIsolationInfo(
       const std::optional<net::IsolationInfo>& isolation_info) override;

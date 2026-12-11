@@ -105,7 +105,9 @@ void TestDownloadDriver::ResumeWithFactory(
     const std::string& guid,
     scoped_refptr<network::SharedURLLoaderFactory> factory,
     const std::optional<url::Origin>& request_initiator,
-    const std::optional<net::IsolationInfo>& isolation_info) {
+    const std::optional<net::IsolationInfo>& isolation_info,
+    std::optional<::network::mojom::RequestMode> fetch_request_mode) {
+  last_resume_fetch_request_mode_ = fetch_request_mode;
   auto it = entries_.find(guid);
   if (it == entries_.end())
     return;

@@ -365,15 +365,23 @@ class TrackingFakeDownloadItem : public content::FakeDownloadItem {
     file_deleted_ = true;
     std::move(callback).Run(true);
   }
+  void SetFetchRequestMode(::network::mojom::RequestMode mode) override {
+    fetch_request_mode_ = mode;
+    content::FakeDownloadItem::SetFetchRequestMode(mode);
+  }
 
   bool resumed() const { return resumed_; }
   bool paused() const { return paused_; }
   bool file_deleted() const { return file_deleted_; }
+  std::optional<::network::mojom::RequestMode> fetch_request_mode() const {
+    return fetch_request_mode_;
+  }
 
  private:
   bool resumed_ = false;
   bool paused_ = false;
   bool file_deleted_ = false;
+  std::optional<::network::mojom::RequestMode> fetch_request_mode_;
 };
 
 }  // namespace
@@ -462,7 +470,7 @@ TEST_F(DownloadDriverImplTest, RejectsTrackedItemOutsideStorageDirectory) {
   task_runner_->RunUntilIdle();
 
   EXPECT_FALSE(driver_->Find(external_guid).has_value());
-  driver_->ResumeWithFactory(external_guid, nullptr, std::nullopt,
+  driver_->ResumeWithFactory(external_guid, nullptr, std::nullopt, std::nullopt,
                              std::nullopt);
   driver_->Pause(external_guid);
   driver_->Remove(external_guid, /*remove_file=*/true);
@@ -499,7 +507,7 @@ TEST_F(DownloadDriverImplTest, RejectsNonTransientItem) {
       .WillByDefault(Return(&non_transient_item));
   EXPECT_FALSE(driver_->Find(non_transient_guid).has_value());
   driver_->ResumeWithFactory(non_transient_guid, nullptr, std::nullopt,
-                             std::nullopt);
+                             std::nullopt, std::nullopt);
   EXPECT_FALSE(non_transient_item.resumed());
 }
 
@@ -564,7 +572,8 @@ TEST_F(DownloadDriverImplTest, AllowsValidTransientItemLifecycle) {
   valid_item.SetTargetFilePath(valid_path);
   valid_item.SetState(DownloadState::INTERRUPTED);
   EXPECT_TRUE(driver_->Find(valid_guid).has_value());
-  driver_->ResumeWithFactory(valid_guid, nullptr, std::nullopt, std::nullopt);
+  driver_->ResumeWithFactory(valid_guid, nullptr, std::nullopt, std::nullopt,
+                             std::nullopt);
   EXPECT_TRUE(valid_item.resumed());
 
   valid_item.SetDummyFilePath(valid_path);
@@ -703,7 +712,7 @@ TEST_F(DownloadDriverImplTest, RejectsTransientItemWithExternalForcedFilePath) {
 
   EXPECT_FALSE(driver_->Find(forced_escape_guid).has_value());
   driver_->ResumeWithFactory(forced_escape_guid, nullptr, std::nullopt,
-                             std::nullopt);
+                             std::nullopt, std::nullopt);
   EXPECT_FALSE(forced_escape_item.resumed());
   driver_->Remove(forced_escape_guid, /*remove_file=*/true);
   EXPECT_FALSE(task_runner_->HasPendingTask());
@@ -727,7 +736,8 @@ TEST_F(DownloadDriverImplTest, RejectsTransientItemWithInvalidGuid) {
       .WillByDefault(Return(&invalid_guid_item));
 
   EXPECT_FALSE(driver_->Find(invalid_guid).has_value());
-  driver_->ResumeWithFactory(invalid_guid, nullptr, std::nullopt, std::nullopt);
+  driver_->ResumeWithFactory(invalid_guid, nullptr, std::nullopt, std::nullopt,
+                             std::nullopt);
   EXPECT_FALSE(invalid_guid_item.resumed());
   driver_->Remove(invalid_guid, /*remove_file=*/true);
   EXPECT_FALSE(task_runner_->HasPendingTask());
@@ -785,11 +795,41 @@ TEST_F(DownloadDriverImplTest, RejectsItemsWhenStorageDirectoryIsEmpty) {
   ON_CALL(mock_manager_, GetDownloadByGuid(guid)).WillByDefault(Return(&item));
 
   EXPECT_FALSE(driver_->Find(guid).has_value());
-  driver_->ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt);
+  driver_->ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt,
+                             std::nullopt);
   EXPECT_FALSE(item.resumed());
   driver_->Remove(guid, /*remove_file=*/true);
   EXPECT_FALSE(task_runner_->HasPendingTask());
   EXPECT_FALSE(item.removed());
+}
+
+TEST_F(DownloadDriverImplTest, ResumeWithFactoryPropagatesFetchRequestMode) {
+  using DownloadState = download::DownloadItem::DownloadState;
+  const base::FilePath storage_dir(kTestStorageDir);
+  InitializeReadyDriver();
+
+  const std::string guid = "resume-mode-guid";
+  TrackingFakeDownloadItem item;
+  item.SetGuid(guid);
+  item.SetIsTransient(true);
+  item.SetState(DownloadState::INTERRUPTED);
+  item.SetTargetFilePath(storage_dir.AppendASCII(guid));
+  ON_CALL(mock_manager_, GetDownloadByGuid(guid)).WillByDefault(Return(&item));
+
+  // Passing std::nullopt does not call SetFetchRequestMode or overwrite the
+  // existing mode.
+  driver_->ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt,
+                             std::nullopt);
+  EXPECT_TRUE(item.resumed());
+  EXPECT_FALSE(item.fetch_request_mode().has_value());
+  EXPECT_EQ(item.GetFetchRequestMode(),
+            ::network::mojom::RequestMode::kNavigate);
+
+  // Passing kCors propagates the mode before resuming.
+  driver_->ResumeWithFactory(guid, nullptr, std::nullopt, std::nullopt,
+                             ::network::mojom::RequestMode::kCors);
+  EXPECT_EQ(item.fetch_request_mode(), ::network::mojom::RequestMode::kCors);
+  EXPECT_EQ(item.GetFetchRequestMode(), ::network::mojom::RequestMode::kCors);
 }
 
 }  // namespace download

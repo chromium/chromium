@@ -46,6 +46,7 @@
 #include "net/base/isolation_info.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
 #include "net/http/http_version.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -73,6 +74,13 @@ constexpr char kRetryUrl[] = "https://retry.example/secret";
 constexpr char kRedirectedUrl[] = "https://initial.example/redirected";
 constexpr char kExampleOriginUrl[] = "https://example.com";
 constexpr char kExampleFileUrl[] = "https://example.com/file";
+constexpr char kAccessControlAllowOriginHeader[] =
+    "Access-Control-Allow-Origin";
+constexpr char kInitialMarkerHeader[] = "X-Initial";
+constexpr char kContentRangeHeader[] = "Content-Range";
+constexpr char kContinuationContentRange[] = "bytes 10-19/20";
+constexpr char kFullRestartContentRange[] = "bytes 0-19/20";
+constexpr char kRestart206Header[] = "X-Restart-206";
 
 bool GuidInEntryList(const std::vector<Entry>& entries,
                      const std::string& guid) {
@@ -3085,19 +3093,20 @@ TEST_F(DownloadServiceControllerImplTest,
 
 TEST_F(DownloadServiceControllerImplTest,
        RefreshesHeadersAndUrlChainOnNonPartialSuccess) {
+  static constexpr char kRetryHeader[] = "X-Retry";
   Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
   entry.request_params.url = GURL(kInitialUrl);
   entry.url_chain = {GURL(kInitialUrl)};
   entry.response_headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
-          .AddHeader("Access-Control-Allow-Origin", "*")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
           .Build();
 
   DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
   dentry.url_chain = {GURL(kRetryUrl)};
   dentry.response_headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
-          .AddHeader("X-Retry", "1")
+          .AddHeader(kRetryHeader, "1")
           .Build();
 
   CompletionInfo completion_info;
@@ -3117,9 +3126,10 @@ TEST_F(DownloadServiceControllerImplTest,
 
   EXPECT_EQ(completion_info.url_chain, std::vector<GURL>({GURL(kRetryUrl)}));
   ASSERT_TRUE(completion_info.response_headers);
-  EXPECT_TRUE(completion_info.response_headers->HasHeaderValue("X-Retry", "1"));
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRetryHeader, "1"));
   EXPECT_FALSE(completion_info.response_headers->HasHeader(
-      "Access-Control-Allow-Origin"));
+      kAccessControlAllowOriginHeader));
 }
 
 TEST_F(DownloadServiceControllerImplTest,
@@ -3129,15 +3139,17 @@ TEST_F(DownloadServiceControllerImplTest,
   entry.url_chain = {GURL(kInitialUrl)};
   entry.response_headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
-          .AddHeader("Access-Control-Allow-Origin", "*")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
           .Build();
 
   DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
   dentry.url_chain = {GURL(kInitialUrl)};
-  dentry.response_headers = net::HttpResponseHeaders::Builder(
-                                net::HttpVersion(1, 1), "206 Partial Content")
-                                .AddHeader("Content-Range", "bytes 10-19/20")
-                                .Build();
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
 
   CompletionInfo completion_info;
   EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
@@ -3155,9 +3167,9 @@ TEST_F(DownloadServiceControllerImplTest,
   task_runner_->RunUntilIdle();
 
   ASSERT_TRUE(completion_info.response_headers);
-  EXPECT_EQ(completion_info.response_headers->response_code(), 200);
+  EXPECT_EQ(completion_info.response_headers->response_code(), net::HTTP_OK);
   EXPECT_TRUE(completion_info.response_headers->HasHeaderValue(
-      "Access-Control-Allow-Origin", "*"));
+      kAccessControlAllowOriginHeader, "*"));
 }
 
 TEST_F(DownloadServiceControllerImplTest,
@@ -3167,15 +3179,202 @@ TEST_F(DownloadServiceControllerImplTest,
   entry.url_chain = {GURL(kInitialUrl)};
   entry.response_headers =
       net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
-          .AddHeader("Access-Control-Allow-Origin", "*")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
           .Build();
 
   DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
   dentry.url_chain = {GURL(kInitialUrl), GURL(kRedirectedUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnPartialContentWhenEntryUrlChainEmpty) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain.clear();
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnSameUrlPartialRestartFromZero) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kFullRestartContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnSameUrlPartialContentAfterErrorStatus) {
+  static constexpr char kPartialAfterErrorHeader[] = "X-Partial-After-Error";
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "404 Not Found")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kPartialAfterErrorHeader, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(completion_info.response_headers->HasHeaderValue(
+      kPartialAfterErrorHeader, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnSameUrlPartialContentWithoutContentRange) {
+  static constexpr char kNoRange206Header[] = "X-No-Range-206";
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
   dentry.response_headers = net::HttpResponseHeaders::Builder(
                                 net::HttpVersion(1, 1), "206 Partial Content")
-                                .AddHeader("Content-Range", "bytes 0-19/20")
-                                .AddHeader("X-Restart-206", "1")
+                                .AddHeader(kAccessControlAllowOriginHeader, "*")
+                                .AddHeader(kNoRange206Header, "1")
                                 .Build();
 
   CompletionInfo completion_info;
@@ -3191,15 +3390,103 @@ TEST_F(DownloadServiceControllerImplTest,
       DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
 
   driver_->NotifyDownloadSucceeded(dentry);
-  task_runner_->RunUntilIdle();
+  task_runner_->FastForwardUntilNoTasksRemain();
 
   EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
   ASSERT_TRUE(completion_info.response_headers);
-  EXPECT_EQ(completion_info.response_headers->response_code(), 206);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
   EXPECT_TRUE(
-      completion_info.response_headers->HasHeaderValue("X-Restart-206", "1"));
-  EXPECT_FALSE(completion_info.response_headers->HasHeader(
-      "Access-Control-Allow-Origin"));
+      completion_info.response_headers->HasHeaderValue(kNoRange206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailedDownloadPreservesInitialHeadersOnPartialContinuation) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .WillOnce(SaveArg<1>(&completion_info));
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  dentry.state = DriverEntry::State::INTERRUPTED;
+  dentry.done = true;
+  driver_->NotifyDownloadFailed(dentry, FailureType::NOT_RECOVERABLE);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(), net::HTTP_OK);
+  EXPECT_TRUE(completion_info.response_headers->HasHeaderValue(
+      kAccessControlAllowOriginHeader, "*"));
+  EXPECT_FALSE(completion_info.response_headers->HasHeader(kRestart206Header));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailedDownloadRefreshesHeadersOnPartialRestartFromZero) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kFullRestartContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .WillOnce(SaveArg<1>(&completion_info));
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  dentry.state = DriverEntry::State::INTERRUPTED;
+  dentry.done = true;
+  driver_->NotifyDownloadFailed(dentry, FailureType::NOT_RECOVERABLE);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
 }
 
 TEST_F(DownloadServiceControllerImplTest,
@@ -3439,6 +3726,364 @@ TEST_F(DownloadServiceControllerImplTest,
   std::optional<DriverEntry> started_entry = driver_->Find(entry.guid);
   ASSERT_TRUE(started_entry.has_value());
   EXPECT_EQ(started_entry->state, DriverEntry::State::IN_PROGRESS);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       MultiResumeViaOnDownloadUpdatedPersistsAndPreservesV2Headers) {
+  static constexpr char kVersionHeader[] = "X-Version";
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kVersionHeader, "v1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers = entry.response_headers;
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  const size_t initial_updates = store_->updated_entries().size();
+
+  // First update carries a restarted 200 (v2) response, which refreshes the
+  // persisted entry metadata.
+  auto v2_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kVersionHeader, "v2")
+          .Build();
+  dentry.response_headers = v2_headers;
+  driver_->NotifyDownloadUpdate(dentry);
+  EXPECT_EQ(store_->updated_entries().size(), initial_updates + 1);
+  ASSERT_TRUE(model_->Get(entry.guid)->response_headers);
+  EXPECT_TRUE(model_->Get(entry.guid)
+                  ->response_headers->HasHeaderValue(kVersionHeader, "v2"));
+
+  // Second update with identical v2 headers (different object, same raw
+  // headers) must not trigger a redundant store write.
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kVersionHeader, "v2")
+          .Build();
+  dentry.bytes_downloaded = 512;
+  driver_->NotifyDownloadUpdate(dentry);
+  EXPECT_EQ(store_->updated_entries().size(), initial_updates + 1);
+
+  // Subsequent compatible 206 continuation completes with v2 headers.
+  dentry.state = DriverEntry::State::COMPLETE;
+  dentry.done = true;
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(), net::HTTP_OK);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kVersionHeader, "v2"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       MultiResumeViaRecoverableOnDownloadFailedPersistsAndPreservesV2Headers) {
+  static constexpr char kVersionHeader[] = "X-Version";
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kVersionHeader, "v1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers = entry.response_headers;
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  const size_t initial_updates = store_->updated_entries().size();
+
+  DriverEntry dentry_v2_restart = dentry;
+  dentry_v2_restart.state = DriverEntry::State::INTERRUPTED;
+  dentry_v2_restart.done = false;
+  dentry_v2_restart.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kVersionHeader, "v2")
+          .Build();
+  driver_->NotifyDownloadFailed(dentry_v2_restart, FailureType::RECOVERABLE);
+  EXPECT_EQ(store_->updated_entries().size(), initial_updates + 1);
+  ASSERT_TRUE(store_->LastUpdatedEntry()->response_headers);
+  EXPECT_TRUE(store_->LastUpdatedEntry()->response_headers->HasHeaderValue(
+      kVersionHeader, "v2"));
+
+  // Compatible 206 continuation after recovery preserves v2 headers.
+  DriverEntry dentry_done = dentry_v2_restart;
+  dentry_done.state = DriverEntry::State::COMPLETE;
+  dentry_done.done = true;
+  dentry_done.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
+  driver_->NotifyDownloadSucceeded(dentry_done);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(), net::HTTP_OK);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kVersionHeader, "v2"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnPartialContentWhenDriverUrlChainEmpty) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kInitialMarkerHeader, "1")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain.clear();
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, std::vector<GURL>({GURL(kInitialUrl)}));
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_FALSE(
+      completion_info.response_headers->HasHeader(kInitialMarkerHeader));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       ClearsStaleHeadersWhenUrlChainChangesWithNullResponseHeaders) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kRetryUrl)};
+  dentry.response_headers = nullptr;
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(completion_info.url_chain, std::vector<GURL>({GURL(kRetryUrl)}));
+  EXPECT_FALSE(completion_info.response_headers);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnSameUrlPartialContinuationDroppingAcao) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_FALSE(completion_info.response_headers->HasHeader(
+      kAccessControlAllowOriginHeader));
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnSameUrlPartialContinuationWithConflictingETag) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader("ETag", "\"v1\"")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                        "206 Partial Content")
+          .AddHeader(kContentRangeHeader, kContinuationContentRange)
+          .AddHeader(kAccessControlAllowOriginHeader, "*")
+          .AddHeader("ETag", "\"v2\"")
+          .AddHeader(kRestart206Header, "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(),
+            net::HTTP_PARTIAL_CONTENT);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue(kRestart206Header, "1"));
+  EXPECT_EQ(completion_info.response_headers->GetNormalizedHeader("ETag"),
+            "\"v2\"");
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       ResumeWithFactoryPropagatesFetchRequestMode) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  const net::IsolationInfo isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(origin);
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_initiator(origin);
+  client3_->set_custom_isolation_info(isolation_info);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_, OnDownloadFailed(_, _, _)).Times(0);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(driver_->last_resume_fetch_request_mode(),
+            network::mojom::RequestMode::kCors);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       DirectResumeViaUpdateDriverStatePropagatesFetchRequestMode) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(driver_->last_resume_fetch_request_mode(),
+            network::mojom::RequestMode::kCors);
 }
 
 }  // namespace download

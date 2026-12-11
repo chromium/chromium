@@ -317,7 +317,8 @@ void DownloadDriverImpl::ResumeWithFactory(
     const std::string& guid,
     scoped_refptr<network::SharedURLLoaderFactory> factory,
     const std::optional<url::Origin>& request_initiator,
-    const std::optional<net::IsolationInfo>& isolation_info) {
+    const std::optional<net::IsolationInfo>& isolation_info,
+    std::optional<::network::mojom::RequestMode> fetch_request_mode) {
   if (DownloadItem* item = GetValidServiceDownloadItem(guid)) {
     if (factory) {
       item->SetURLLoaderFactory(std::move(factory));
@@ -327,6 +328,9 @@ void DownloadDriverImpl::ResumeWithFactory(
     }
     if (isolation_info) {
       item->SetIsolationInfo(isolation_info);
+    }
+    if (fetch_request_mode) {
+      item->SetFetchRequestMode(*fetch_request_mode);
     }
     item->Resume(true);
   }

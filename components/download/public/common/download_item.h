@@ -372,6 +372,8 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
 
   // The fetch request mode of the request.
   virtual ::network::mojom::RequestMode GetFetchRequestMode() const = 0;
+  virtual void SetFetchRequestMode(
+      ::network::mojom::RequestMode fetch_request_mode);
 
   // The isolation mode of the request.
   virtual const std::optional<net::IsolationInfo>& GetIsolationInfo() const = 0;

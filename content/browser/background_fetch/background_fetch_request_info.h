@@ -18,6 +18,7 @@
 #include "content/browser/background_fetch/background_fetch_constants.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/background_fetch_response.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
 #include "url/gurl.h"
@@ -55,6 +56,9 @@ class CONTENT_EXPORT BackgroundFetchRequestInfo
   // Extracts the headers and the status code.
   void PopulateWithResponse(std::unique_ptr<BackgroundFetchResponse> response);
 
+  // Stores the completed download result and refreshes response metadata unless
+  // the result is a compatible same-URL 206 continuation of an initial 2xx
+  // response.
   void SetResult(std::unique_ptr<BackgroundFetchResult> result);
 
   // Creates an empty result, with no response, and assigns |failure_reason|
@@ -148,6 +152,7 @@ class CONTENT_EXPORT BackgroundFetchRequestInfo
   int response_code_ = 0;
   std::string response_text_;
   std::map<std::string, std::string> response_headers_;
+  scoped_refptr<const net::HttpResponseHeaders> raw_response_headers_;
   std::vector<GURL> url_chain_;
   bool can_populate_body_ = false;
 

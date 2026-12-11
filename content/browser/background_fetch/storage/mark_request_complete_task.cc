@@ -105,19 +105,13 @@ void MarkRequestCompleteTask::Start() {
 }
 
 void MarkRequestCompleteTask::StoreResponse(base::OnceClosure done_closure) {
-  response_ = blink::mojom::FetchAPIResponse::New();
-  response_->url_list = request_info_->GetURLChain();
-  if (!request_info_->GetURLChain().empty() &&
-      !url::Origin::Create(request_info_->GetURLChain().back())
-           .IsSameOriginWith(registration_id_.storage_key().origin())) {
-    response_->response_type = network::mojom::FetchResponseType::kCors;
-  } else {
-    response_->response_type = network::mojom::FetchResponseType::kDefault;
-  }
-  response_->response_time = request_info_->GetResponseTime();
-
-  if (request_info_->GetURLChain().empty()) {
-    // The URL chain was not provided, so this is a failed response.
+  if (request_info_->GetURLChain().empty() ||
+      (!request_info_->IsResultSuccess() &&
+       (IsOK(*request_info_) || request_info_->GetResponseCode() <= 0))) {
+    // The URL chain was not provided or the download failed without a non-2xx
+    // HTTP error response, so this is a failed response. Leave `response_`
+    // null so live observers reject responseReady consistently with cache
+    // reads and never receive a kCors error response.
     CHECK(!request_info_->IsResultSuccess());
     failure_reason_ = proto::BackgroundFetchRegistration::FETCH_ERROR;
     CreateAndStoreCompletedRequest(std::move(done_closure));
@@ -129,13 +123,22 @@ void MarkRequestCompleteTask::StoreResponse(base::OnceClosure done_closure) {
   BackgroundFetchCrossOriginFilter filter(
       registration_id_.storage_key().origin(), *request_info_);
   if (!filter.CanPopulateBody()) {
-    // Don't expose the initial URL in case of cross-origin redirects.
-    response_->url_list.resize(1);
     failure_reason_ = proto::BackgroundFetchRegistration::FETCH_ERROR;
-    // No point writing the response to the cache since it won't be exposed.
+    // Leave `response_` null and skip writing to the cache since it won't be
+    // exposed.
     CreateAndStoreCompletedRequest(std::move(done_closure));
     return;
   }
+
+  response_ = blink::mojom::FetchAPIResponse::New();
+  response_->url_list = request_info_->GetURLChain();
+  if (!url::Origin::Create(request_info_->GetURLChain().back())
+           .IsSameOriginWith(registration_id_.storage_key().origin())) {
+    response_->response_type = network::mojom::FetchResponseType::kCors;
+  } else {
+    response_->response_type = network::mojom::FetchResponseType::kDefault;
+  }
+  response_->response_time = request_info_->GetResponseTime();
 
   // Include the status code, status text and the response's body as a blob
   // when this is allowed by the CORS protocol.

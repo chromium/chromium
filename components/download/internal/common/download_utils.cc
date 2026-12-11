@@ -4,6 +4,7 @@
 
 #include "components/download/public/common/download_utils.h"
 
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -19,6 +20,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
@@ -37,6 +39,7 @@
 #include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/header_util.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/origin.h"
@@ -1072,6 +1075,59 @@ bool IsValidPersistedDownloadPath(
       return false;
     }
   }
+  return true;
+}
+
+bool IsCompatiblePartialResumeContinuation(
+    const net::HttpResponseHeaders& initial_headers,
+    const net::HttpResponseHeaders& candidate_headers) {
+  if (!network::IsSuccessfulStatus(initial_headers.response_code())) {
+    return false;
+  }
+  if (candidate_headers.response_code() != net::HTTP_PARTIAL_CONTENT) {
+    return false;
+  }
+  int64_t first_byte = -1;
+  int64_t last_byte = -1;
+  int64_t length = -1;
+  if (!candidate_headers.GetContentRangeFor206(&first_byte, &last_byte,
+                                               &length) ||
+      first_byte <= 0) {
+    return false;
+  }
+
+  if (auto initial_acao =
+          initial_headers.GetNormalizedHeader("Access-Control-Allow-Origin")) {
+    auto candidate_acao =
+        candidate_headers.GetNormalizedHeader("Access-Control-Allow-Origin");
+    if (!candidate_acao || *candidate_acao != *initial_acao) {
+      return false;
+    }
+  }
+  if (auto initial_acac = initial_headers.GetNormalizedHeader(
+          "Access-Control-Allow-Credentials")) {
+    auto candidate_acac = candidate_headers.GetNormalizedHeader(
+        "Access-Control-Allow-Credentials");
+    if (!candidate_acac ||
+        !base::EqualsCaseInsensitiveASCII(*candidate_acac, *initial_acac)) {
+      return false;
+    }
+  }
+
+  auto initial_etag = initial_headers.GetNormalizedHeader("ETag");
+  auto candidate_etag = candidate_headers.GetNormalizedHeader("ETag");
+  if (initial_etag && candidate_etag && *initial_etag != *candidate_etag) {
+    return false;
+  }
+  std::optional<std::string_view> initial_last_modified =
+      initial_headers.EnumerateHeader(nullptr, "Last-Modified");
+  std::optional<std::string_view> candidate_last_modified =
+      candidate_headers.EnumerateHeader(nullptr, "Last-Modified");
+  if (initial_last_modified && candidate_last_modified &&
+      *initial_last_modified != *candidate_last_modified) {
+    return false;
+  }
+
   return true;
 }
 

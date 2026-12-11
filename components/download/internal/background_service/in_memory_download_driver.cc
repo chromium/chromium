@@ -139,7 +139,8 @@ void InMemoryDownloadDriver::ResumeWithFactory(
     const std::string& guid,
     scoped_refptr<network::SharedURLLoaderFactory> factory,
     const std::optional<url::Origin>& request_initiator,
-    const std::optional<net::IsolationInfo>& isolation_info) {
+    const std::optional<net::IsolationInfo>& isolation_info,
+    std::optional<::network::mojom::RequestMode> fetch_request_mode) {
   auto it = downloads_.find(guid);
   if (it != downloads_.end()) {
     it->second->Resume();

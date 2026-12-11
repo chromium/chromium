@@ -29,6 +29,9 @@ void DownloadItem::SetURLLoaderFactory(
 void DownloadItem::SetRequestInitiator(
     const std::optional<url::Origin>& request_initiator) {}
 
+void DownloadItem::SetFetchRequestMode(
+    ::network::mojom::RequestMode fetch_request_mode) {}
+
 void DownloadItem::SetIsolationInfo(
     const std::optional<net::IsolationInfo>& isolation_info) {}
 

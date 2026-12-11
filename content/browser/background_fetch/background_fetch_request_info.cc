@@ -11,6 +11,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
 #include "components/download/public/common/download_item.h"
+#include "components/download/public/common/download_utils.h"
 #include "content/public/browser/background_fetch_response.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/service_worker_context.h"
@@ -54,12 +55,32 @@ void BackgroundFetchRequestInfo::SetResult(
   result_ = std::move(result);
   // The BackgroundFetchResponse was extracted when the download started.
   // This is sent over again when the download was complete in case the
-  // browser was restarted or the download was retried with a new response.
-  if (result_->response &&
-      (response_headers_.empty() || result_->response->headers)) {
-    PopulateWithResponse(std::move(result_->response));
-  } else {
-    result_->response.reset();
+  // browser was restarted, or if the download was retried/restarted with a
+  // new response (anything other than a compatible same-URL 206 continuation
+  // of an initial 2xx response).
+  if (result_->response) {
+    const bool same_url_chain = !result_->response->url_chain.empty() &&
+                                result_->response->url_chain == url_chain_;
+    const bool url_chain_changed = !result_->response->url_chain.empty() &&
+                                   result_->response->url_chain != url_chain_;
+    if (result_->response->headers) {
+      if (!raw_response_headers_ || !same_url_chain ||
+          !download::IsCompatiblePartialResumeContinuation(
+              *raw_response_headers_, *result_->response->headers)) {
+        PopulateWithResponse(std::move(result_->response));
+      } else {
+        result_->response.reset();
+      }
+    } else if (url_chain_changed) {
+      url_chain_ = result_->response->url_chain;
+      response_code_ = 0;
+      response_text_.clear();
+      response_headers_.clear();
+      raw_response_headers_.reset();
+      result_->response.reset();
+    } else {
+      result_->response.reset();
+    }
   }
 
   // Get the response size.
@@ -83,11 +104,15 @@ void BackgroundFetchRequestInfo::PopulateWithResponse(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M158);
   CHECK(response, base::NotFatalUntil::M158);
 
-  url_chain_ = response->url_chain;
+  if (!response->url_chain.empty()) {
+    url_chain_ = response->url_chain;
+  }
 
   // |headers| can be null when the request fails.
   if (!response->headers)
     return;
+
+  raw_response_headers_ = response->headers;
 
   // The response code, text and headers all are stored in the
   // net::HttpResponseHeaders object, shared by the |download_item|.

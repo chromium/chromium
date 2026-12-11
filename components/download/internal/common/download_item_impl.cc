@@ -1307,6 +1307,11 @@ DownloadItem::DownloadCreationType DownloadItemImpl::GetDownloadCreationType()
   return request_info_.fetch_request_mode;
 }
 
+void DownloadItemImpl::SetFetchRequestMode(
+    ::network::mojom::RequestMode fetch_request_mode) {
+  request_info_.fetch_request_mode = fetch_request_mode;
+}
+
 const std::optional<net::IsolationInfo>& DownloadItemImpl::GetIsolationInfo()
     const {
   return request_info_.isolation_info;

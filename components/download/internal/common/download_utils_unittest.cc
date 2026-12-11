@@ -261,5 +261,193 @@ TEST(DownloadUtilsTest, HandleResponseHeadersPopulatesSaveInfoLastModified) {
   }
 }
 
+TEST(DownloadUtilsTest, IsCompatiblePartialResumeContinuation_Compatible) {
+  auto initial_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+          .AddHeader("Access-Control-Allow-Credentials", "true")
+          .AddHeader("ETag", "\"v1\"")
+          .AddHeader("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT")
+          .Build();
+
+  // Matching CORS headers and matching validators.
+  {
+    auto candidate =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "TRUE")
+            .AddHeader("ETag", "\"v1\"")
+            .AddHeader("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT")
+            .Build();
+    EXPECT_TRUE(
+        IsCompatiblePartialResumeContinuation(*initial_headers, *candidate));
+  }
+
+  // Omitted ETag and Last-Modified on the 206 continuation.
+  {
+    auto candidate =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_TRUE(
+        IsCompatiblePartialResumeContinuation(*initial_headers, *candidate));
+  }
+
+  // No ACAO on initial 200.
+  {
+    auto headerless_initial =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+            .Build();
+    auto candidate = net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                                       "206 Partial Content")
+                         .AddHeader("Content-Range", "bytes 10-19/20")
+                         .Build();
+    EXPECT_TRUE(
+        IsCompatiblePartialResumeContinuation(*headerless_initial, *candidate));
+  }
+}
+
+TEST(DownloadUtilsTest, IsCompatiblePartialResumeContinuation_Rejected) {
+  auto initial_200 =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+          .AddHeader("Access-Control-Allow-Credentials", "true")
+          .AddHeader("ETag", "\"v1\"")
+          .AddHeader("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT")
+          .Build();
+
+  // Non-2xx initial response.
+  {
+    auto initial_404 = net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                                         "404 Not Found")
+                           .Build();
+    auto candidate = net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                                       "206 Partial Content")
+                         .AddHeader("Content-Range", "bytes 10-19/20")
+                         .Build();
+    EXPECT_FALSE(
+        IsCompatiblePartialResumeContinuation(*initial_404, *candidate));
+  }
+
+  // Non-206 candidate response.
+  {
+    auto candidate_200 =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_FALSE(
+        IsCompatiblePartialResumeContinuation(*initial_200, *candidate_200));
+  }
+
+  // Byte-0 206 restart.
+  {
+    auto candidate_byte_zero =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 0-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(*initial_200,
+                                                       *candidate_byte_zero));
+  }
+
+  // 206 missing Content-Range.
+  {
+    auto candidate_no_range =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(*initial_200,
+                                                       *candidate_no_range));
+  }
+
+  // Dropped ACAO.
+  {
+    auto candidate_dropped_acao =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(
+        *initial_200, *candidate_dropped_acao));
+  }
+
+  // Mismatched ACAO.
+  {
+    auto candidate_mismatched_acao =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://other.example")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(
+        *initial_200, *candidate_mismatched_acao));
+  }
+
+  // Dropped ACAC.
+  {
+    auto candidate_dropped_acac =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(
+        *initial_200, *candidate_dropped_acac));
+  }
+
+  // Mismatched ACAC.
+  {
+    auto candidate_mismatched_acac =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "false")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(
+        *initial_200, *candidate_mismatched_acac));
+  }
+
+  // Conflicting ETag.
+  {
+    auto candidate_bad_etag =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .AddHeader("ETag", "\"v2\"")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(*initial_200,
+                                                       *candidate_bad_etag));
+  }
+
+  // Conflicting Last-Modified.
+  {
+    auto candidate_bad_last_modified =
+        net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1),
+                                          "206 Partial Content")
+            .AddHeader("Content-Range", "bytes 10-19/20")
+            .AddHeader("Access-Control-Allow-Origin", "https://example.com")
+            .AddHeader("Access-Control-Allow-Credentials", "true")
+            .AddHeader("Last-Modified", "Thu, 22 Oct 2015 07:28:00 GMT")
+            .Build();
+    EXPECT_FALSE(IsCompatiblePartialResumeContinuation(
+        *initial_200, *candidate_bad_last_modified));
+  }
+}
+
 }  // namespace
 }  // namespace download

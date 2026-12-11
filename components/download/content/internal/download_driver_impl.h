@@ -59,7 +59,8 @@ class DownloadDriverImpl : public DownloadDriver,
       const std::string& guid,
       scoped_refptr<network::SharedURLLoaderFactory> factory,
       const std::optional<url::Origin>& request_initiator,
-      const std::optional<net::IsolationInfo>& isolation_info) override;
+      const std::optional<net::IsolationInfo>& isolation_info,
+      std::optional<::network::mojom::RequestMode> fetch_request_mode) override;
   std::optional<DriverEntry> Find(const std::string& guid) override;
   std::set<std::string> GetActiveDownloads() override;
   size_t EstimateMemoryUsage() const override;

@@ -221,6 +221,17 @@ COMPONENTS_DOWNLOAD_EXPORT bool IsValidPersistedDownloadPath(
     const std::optional<base::FilePath>& allowed_dir,
     bool require_crdownload_extension);
 
+// Returns true if `candidate_headers` represents a compatible HTTP 206 partial
+// resume continuation (Content-Range starting after byte 0) of a 2xx
+// `initial_headers` response. Returns false if `initial_headers` is not 2xx,
+// `candidate_headers` is not a valid 206 continuation, `candidate_headers`
+// drops or changes Access-Control-Allow-Origin or
+// Access-Control-Allow-Credentials present on `initial_headers`, or presents a
+// conflicting ETag or Last-Modified validator.
+COMPONENTS_DOWNLOAD_EXPORT bool IsCompatiblePartialResumeContinuation(
+    const net::HttpResponseHeaders& initial_headers,
+    const net::HttpResponseHeaders& candidate_headers);
+
 }  // namespace download
 
 #endif  // COMPONENTS_DOWNLOAD_PUBLIC_COMMON_DOWNLOAD_UTILS_H_

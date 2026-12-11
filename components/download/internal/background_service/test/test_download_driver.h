@@ -7,10 +7,12 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "components/download/internal/background_service/download_driver.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 
 namespace download {
 namespace test {
@@ -54,10 +56,16 @@ class TestDownloadDriver : public DownloadDriver {
       const std::string& guid,
       scoped_refptr<network::SharedURLLoaderFactory> factory,
       const std::optional<url::Origin>& request_initiator,
-      const std::optional<net::IsolationInfo>& isolation_info) override;
+      const std::optional<net::IsolationInfo>& isolation_info,
+      std::optional<::network::mojom::RequestMode> fetch_request_mode) override;
   std::optional<DriverEntry> Find(const std::string& guid) override;
   std::set<std::string> GetActiveDownloads() override;
   size_t EstimateMemoryUsage() const override;
+
+  std::optional<::network::mojom::RequestMode> last_resume_fetch_request_mode()
+      const {
+    return last_resume_fetch_request_mode_;
+  }
 
  private:
   bool is_ready_;
@@ -65,6 +73,7 @@ class TestDownloadDriver : public DownloadDriver {
 
   // Map of guid --> DriverEntry.
   std::map<std::string, DriverEntry> entries_;
+  std::optional<::network::mojom::RequestMode> last_resume_fetch_request_mode_;
 };
 
 }  // namespace test
