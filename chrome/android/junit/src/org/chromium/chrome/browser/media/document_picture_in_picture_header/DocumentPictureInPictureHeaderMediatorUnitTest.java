@@ -36,6 +36,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -64,7 +65,8 @@ import java.util.List;
 /** Unit tests for {@link DocumentPictureInPictureHeaderMediator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DocumentPictureInPictureHeaderMediatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private DesktopWindowStateManager mDesktopWindowStateManager;
     @Mock private AppHeaderState mAppHeaderState;
@@ -133,7 +135,6 @@ public class DocumentPictureInPictureHeaderMediatorUnitTest {
 
     private void createMediator(boolean isBackToTabShown, GURL url) {
         when(mOpenerWebContents.getLastCommittedUrl()).thenReturn(url);
-        when(mOpenerWebContents.getVisibleUrl()).thenReturn(url);
         mMediator =
                 new DocumentPictureInPictureHeaderMediator(
                         mModel,
@@ -325,18 +326,6 @@ public class DocumentPictureInPictureHeaderMediatorUnitTest {
         createMediator();
         when(mAppHeaderState.isInDesktopWindow()).thenReturn(true);
         when(mDelegate.isWindowPinned()).thenReturn(false);
-
-        int minWidthPx =
-                mContext.getResources()
-                        .getDimensionPixelSize(
-                                DeviceInfo.isDesktop()
-                                        ? R.dimen
-                                                .document_picture_in_picture_header_min_unoccluded_width_desktop
-                                        : R.dimen
-                                                .document_picture_in_picture_header_min_unoccluded_width);
-
-        int unoccludedWidthPx = minWidthPx - 20;
-        when(mAppHeaderState.getUnoccludedRectWidth()).thenReturn(unoccludedWidthPx);
 
         mMediator.onAppHeaderStateChanged(mAppHeaderState);
 
