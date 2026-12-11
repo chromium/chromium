@@ -183,6 +183,11 @@ class DownloadBubbleContentsViewTest
     profile_ = nullptr;
     bubble_delegate_ = nullptr;
     mock_sentiment_service_ = nullptr;
+    // Like DownloadToolbarUIController, let the contents view drop its pointers
+    // to the bubble delegate before the bubble widget deletes it.
+    if (contents_view_) {
+      contents_view_->OnBubbleClosing();
+    }
     // All windows need to be closed before tear down.
     anchor_widget_.reset();
     ChromeViewsTestBase::TearDown();

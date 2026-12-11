@@ -119,6 +119,11 @@ class DownloadBubbleSecurityView
 
   const offline_items_collection::ContentId& content_id() const;
 
+  // Clears the pointer to the bubble's delegate. Must be called when the
+  // bubble's widget is closing, since the Widget deletes the delegate before it
+  // destroys this view.
+  void OnBubbleClosing();
+
  private:
   friend class DownloadBubbleSecurityViewTest;
   FRIEND_TEST_ALL_PREFIXES(DownloadBubbleSecurityViewTest,
@@ -176,8 +181,9 @@ class DownloadBubbleSecurityView
   raw_ref<const DownloadBubbleSecurityViewInfo> info_;
 
   base::WeakPtr<DownloadBubbleNavigationHandler> navigation_handler_ = nullptr;
-  raw_ptr<views::BubbleDialogDelegate, DanglingUntriaged> bubble_delegate_ =
-      nullptr;
+  // The owning bubble's delegate. The Widget deletes the delegate before it
+  // destroys this view, so this is cleared in OnBubbleClosing().
+  raw_ptr<views::BubbleDialogDelegate> bubble_delegate_ = nullptr;
 
   raw_ptr<views::StyledLabel> title_ = nullptr;
   raw_ptr<views::ImageView> icon_ = nullptr;

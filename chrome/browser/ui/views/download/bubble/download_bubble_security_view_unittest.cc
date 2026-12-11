@@ -232,6 +232,12 @@ class DownloadBubbleSecurityViewTest : public ChromeViewsTestBase {
 
   void TearDown() override {
     delegate_.reset();
+    // `bubble_delegate_` and `security_view_` are owned by the bubble widget,
+    // which is destroyed along with `anchor_widget_`. Clear them first so they
+    // don't dangle.
+    security_view_->OnBubbleClosing();
+    bubble_delegate_ = nullptr;
+    security_view_ = nullptr;
     // All windows need to be closed before tear down.
     anchor_widget_.reset();
     ChromeViewsTestBase::TearDown();
@@ -249,10 +255,8 @@ class DownloadBubbleSecurityViewTest : public ChromeViewsTestBase {
   testing::NiceMock<download::MockDownloadItem> download_item2_;
   std::unique_ptr<MockDownloadBubbleSecurityViewDelegate>
       security_view_delegate_;
-  raw_ptr<views::BubbleDialogDelegate, DanglingUntriaged> bubble_delegate_ =
-      nullptr;
-  raw_ptr<DownloadBubbleSecurityView, DanglingUntriaged> security_view_ =
-      nullptr;
+  raw_ptr<views::BubbleDialogDelegate> bubble_delegate_ = nullptr;
+  raw_ptr<DownloadBubbleSecurityView> security_view_ = nullptr;
   std::unique_ptr<views::Widget> anchor_widget_;
   std::unique_ptr<DownloadBubbleSecurityViewInfo> security_view_info_;
   std::unique_ptr<MockDownloadBubbleNavigationHandler> bubble_navigator_;

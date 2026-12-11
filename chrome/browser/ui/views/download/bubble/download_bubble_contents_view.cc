@@ -146,6 +146,11 @@ DownloadBubbleContentsView::Page DownloadBubbleContentsView::VisiblePage()
   return page_;
 }
 
+void DownloadBubbleContentsView::OnBubbleClosing() {
+  bubble_delegate_ = nullptr;
+  security_view_->OnBubbleClosing();
+}
+
 void DownloadBubbleContentsView::InitializeSecurityView(const ContentId& id) {
   info_->InitializeSecurityView(id);
 }

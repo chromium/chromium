@@ -796,5 +796,9 @@ void DownloadBubbleSecurityView::OnContentIdChanged() {
   did_log_action_ = false;
 }
 
+void DownloadBubbleSecurityView::OnBubbleClosing() {
+  bubble_delegate_ = nullptr;
+}
+
 BEGIN_METADATA(DownloadBubbleSecurityView)
 END_METADATA

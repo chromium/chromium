@@ -748,6 +748,11 @@ void DownloadToolbarUIController::OnBubbleAnchorAssembled(
 
 void DownloadToolbarUIController::OnBubbleClosing() {
   immersive_revealed_lock_.reset();
+  // The Widget deletes `bubble_delegate_` before it destroys
+  // `bubble_contents_`, so the contents must drop their pointers to it now.
+  if (bubble_contents_) {
+    bubble_contents_->OnBubbleClosing();
+  }
   bubble_delegate_ = nullptr;
   bubble_contents_ = nullptr;
   bubble_closer_.reset();

@@ -74,6 +74,11 @@ class DownloadBubbleContentsView : public views::View,
   // Which page is currently visible.
   Page VisiblePage() const;
 
+  // Clears the pointers to the bubble's delegate held by this view and the
+  // security view. Must be called when the bubble's widget is closing, since
+  // the Widget deletes the delegate before it destroys this view.
+  void OnBubbleClosing();
+
   // DownloadBubbleSecurityView::Delegate
   void ProcessSecuritySubpageButtonPress(
       const offline_items_collection::ContentId& id,
@@ -120,10 +125,9 @@ class DownloadBubbleContentsView : public views::View,
   base::WeakPtr<DownloadBubbleUIController> bubble_controller_;
   base::WeakPtr<DownloadBubbleNavigationHandler> navigation_handler_;
 
-  // TODO(crbug.com/40232473): The delegate should outlive the views.
-  // Currently, the delegate is deleted in OnNativeWidetDestroyed(),
-  // invalidating this pointer before this view is destroyed.
-  raw_ptr<views::BubbleDialogDelegate, DanglingUntriaged> bubble_delegate_;
+  // The owning bubble's delegate. The Widget deletes the delegate before it
+  // destroys this view, so this is cleared in OnBubbleClosing().
+  raw_ptr<views::BubbleDialogDelegate> bubble_delegate_;
 
   // May be a DownloadBubblePartialView or a DownloadDialogView (main view).
   raw_ptr<DownloadBubblePrimaryView> primary_view_ = nullptr;
