@@ -579,8 +579,6 @@ void SessionControllerImpl::OnPointerSnapshotCaptureStarted(
     const gfx::PointF& point) {
   // The user is shown the spot when they say the word, not when the model
   // calls get_pointer, which can be seconds later.
-  // TODO(crbug.com/594454478): Measure how often a word is reported that no
-  // get_pointer call then answers with.
   const gfx::Point rounded_point = gfx::ToRoundedPoint(point);
   NotifyPointerLocationsReported(base::span_from_ref(rounded_point));
 }
