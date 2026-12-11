@@ -50,6 +50,18 @@ def ContainsAtLeastOne(expected_values, checked_value):
 
 
 class BrowserMinidumpTest(tab_test_case.TabTestCase):
+  @classmethod
+  def CustomizeBrowserOptions(cls, options):
+    super().CustomizeBrowserOptions(options)
+    if sys.platform == 'win32':
+      # In non-official Windows builds, ContentMainRunnerImpl::Initialize()
+      # installs StackDumpExceptionFilter in child processes unless
+      # --disable-in-process-stack-traces is set. On intentional crashes like
+      # chrome://gpucrash, StackDumpExceptionFilter invokes DbgHelp/DIA to load
+      # chrome.dll.pdb in-process before forwarding to Crashpad, which can
+      # exceed WAIT_FOR_MINIDUMP_TIMEOUT under load.
+      options.AppendExtraBrowserArgs(['--disable-in-process-stack-traces'])
+
   def setUp(self):
     # If something is wrong with minidump symbolization, we want to get all the
     # debugging information we can from the bots since it may be difficult to

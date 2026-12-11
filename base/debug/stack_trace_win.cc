@@ -30,9 +30,11 @@ namespace base::debug {
 
 namespace {
 
-// Previous unhandled filter. Will be called if not NULL when we intercept an
-// exception. Only used in unit tests.
-LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = NULL;
+// Previous unhandled filter. Will be called if non-null when we intercept an
+// exception. Used in non-official builds and tests when in-process stack
+// dumping is enabled.
+LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
+bool g_stack_dump_filter_installed = false;
 
 bool g_initialized_symbols = false;
 DWORD g_init_error = ERROR_SUCCESS;
@@ -368,7 +370,10 @@ class SymbolContext {
 bool EnableInProcessStackDumping() {
   // Add stack dumping support on exception on Windows. Similar to OS_POSIX
   // signal() handling in process_util_posix.cc.
-  g_previous_filter = SetUnhandledExceptionFilter(&StackDumpExceptionFilter);
+  if (!g_stack_dump_filter_installed) {
+    g_previous_filter = SetUnhandledExceptionFilter(&StackDumpExceptionFilter);
+    g_stack_dump_filter_installed = true;
+  }
 
   // Need to initialize symbols early in the process or else this fails on
   // swarming (since symbols are in different directory than in the exes) and
@@ -380,7 +385,20 @@ bool EnableInProcessStackDumping() {
 }
 
 bool DisableInProcessStackDumpingForTesting() {
-  g_previous_filter = SetUnhandledExceptionFilter(g_previous_filter);
+  if (g_stack_dump_filter_installed) {
+    LPTOP_LEVEL_EXCEPTION_FILTER current_filter =
+        SetUnhandledExceptionFilter(g_previous_filter);
+    if (current_filter != &StackDumpExceptionFilter) {
+      // Another component registered an exception filter after
+      // EnableInProcessStackDumping(); restore it rather than clobbering it,
+      // and keep `g_previous_filter` intact in case it chains to
+      // `StackDumpExceptionFilter`.
+      SetUnhandledExceptionFilter(current_filter);
+    } else {
+      g_previous_filter = nullptr;
+      g_stack_dump_filter_installed = false;
+    }
+  }
   g_should_use_dbghelp = false;
   return true;
 }

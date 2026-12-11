@@ -38,6 +38,12 @@
 #include "base/test/multiprocess_test.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "base/debug/alias.h"
+#endif
+
 namespace base::debug {
 
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -549,6 +555,85 @@ TEST(StackTraceTest, UnsymbolizedStackTraces) {
   auto as_string = trace.ToString();
   EXPECT_THAT(as_string,
               ::testing::ContainsRegex("Dumping unresolved backtrace"));
+
+  // Restore global state.
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+}
+
+namespace {
+
+LONG WINAPI DummyExceptionFilter(EXCEPTION_POINTERS*) {
+  NO_CODE_FOLDING();
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+LONG WINAPI ExternalExceptionFilter(EXCEPTION_POINTERS*) {
+  NO_CODE_FOLDING();
+  return EXCEPTION_CONTINUE_SEARCH;
+}
+
+}  // namespace
+
+TEST(StackTraceTest, DisableWithoutEnablePreservesExceptionFilter) {
+  // Disable first so StackDumpExceptionFilter is not installed (the test suite
+  // enables it at startup).
+  ASSERT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+
+  LPTOP_LEVEL_EXCEPTION_FILTER original_filter =
+      ::SetUnhandledExceptionFilter(&DummyExceptionFilter);
+
+  // Calling DisableInProcessStackDumpingForTesting() when stack dumping is not
+  // installed must not clobber an existing unhandled exception filter (such as
+  // Crashpad's).
+  EXPECT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+  EXPECT_EQ(::SetUnhandledExceptionFilter(original_filter),
+            &DummyExceptionFilter);
+
+  // Restore global state.
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+}
+
+TEST(StackTraceTest, RepeatedEnablePreservesPreviousFilter) {
+  ASSERT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+
+  LPTOP_LEVEL_EXCEPTION_FILTER original_filter =
+      ::SetUnhandledExceptionFilter(&DummyExceptionFilter);
+
+  // Calling EnableInProcessStackDumping() twice must not overwrite the saved
+  // previous filter with StackDumpExceptionFilter.
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+  EXPECT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+  EXPECT_EQ(::SetUnhandledExceptionFilter(original_filter),
+            &DummyExceptionFilter);
+
+  // Restore global state.
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+}
+
+TEST(StackTraceTest, DisableDoesNotClobberExternalExceptionFilter) {
+  ASSERT_NE(&DummyExceptionFilter, &ExternalExceptionFilter);
+  ASSERT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+
+  LPTOP_LEVEL_EXCEPTION_FILTER original_filter =
+      ::SetUnhandledExceptionFilter(&DummyExceptionFilter);
+
+  EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
+  LPTOP_LEVEL_EXCEPTION_FILTER stack_dump_filter =
+      ::SetUnhandledExceptionFilter(&ExternalExceptionFilter);
+  EXPECT_NE(stack_dump_filter, &DummyExceptionFilter);
+
+  // If another component installed a filter after
+  // EnableInProcessStackDumping(), disabling stack dumping must not clobber it.
+  EXPECT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+  EXPECT_EQ(::SetUnhandledExceptionFilter(stack_dump_filter),
+            &ExternalExceptionFilter);
+
+  // Once the external filter is removed, disabling restores the original
+  // previous filter.
+  EXPECT_TRUE(base::debug::DisableInProcessStackDumpingForTesting());
+  EXPECT_EQ(::SetUnhandledExceptionFilter(original_filter),
+            &DummyExceptionFilter);
 
   // Restore global state.
   EXPECT_TRUE(base::debug::EnableInProcessStackDumping());
