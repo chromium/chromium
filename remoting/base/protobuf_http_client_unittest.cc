@@ -29,6 +29,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/ssl/client_cert_store.h"
 #include "net/ssl/ssl_cert_request_info.h"
@@ -217,6 +218,9 @@ TEST_F(ProtobufHttpClientTest, SendRequestAndDecodeResponse) {
   ASSERT_THAT(
       pending_request->request.headers.GetHeader(kAuthorizationHeaderKey),
       testing::Optional(std::string(kFakeAccessTokenHeaderValue)));
+  EXPECT_THAT(pending_request->request.headers.GetHeader(
+                  net::HttpRequestHeaders::kContentType),
+              testing::Optional(std::string("application/x-protobuf")));
   const auto& data_element =
       pending_request->request.request_body->elements()->front();
   ASSERT_EQ(data_element.type(), network::DataElement::Tag::kBytes);
@@ -228,6 +232,74 @@ TEST_F(ProtobufHttpClientTest, SendRequestAndDecodeResponse) {
 
   // Respond.
   test_url_loader_factory_.AddResponse(kTestFullUrl,
+                                       CreateSerializedEchoResponse());
+  run_loop.Run();
+  ASSERT_FALSE(client_.HasPendingRequests());
+}
+
+TEST_F(ProtobufHttpClientTest, SendGetRequestAndDecodeResponse) {
+  base::RunLoop run_loop;
+
+  ExpectCallWithTokenSuccess();
+
+  MockEchoResponseCallback response_callback;
+  EXPECT_CALL(response_callback,
+              Run(HasErrorCode(HttpStatus::Code::OK), IsDefaultResponseText()))
+      .WillOnce([&]() { run_loop.Quit(); });
+
+  auto request_config =
+      std::make_unique<ProtobufHttpRequestConfig>(TRAFFIC_ANNOTATION_FOR_TESTS);
+  request_config->path = kTestRpcPath;
+  request_config->method = net::HttpRequestHeaders::kGetMethod;
+  auto request = CreateDefaultTestRequest(std::move(request_config));
+  request->SetResponseCallback(response_callback.Get());
+  client_.ExecuteRequest(std::move(request));
+
+  // Verify request.
+  const std::string expected_url = std::string(kTestFullUrl) + "?alt=proto";
+  ASSERT_TRUE(test_url_loader_factory_.IsPending(expected_url));
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  EXPECT_EQ(pending_request->request.method,
+            net::HttpRequestHeaders::kGetMethod);
+  EXPECT_EQ(pending_request->request.request_body, nullptr);
+  EXPECT_FALSE(pending_request->request.headers.HasHeader(
+      net::HttpRequestHeaders::kContentType));
+  EXPECT_THAT(
+      pending_request->request.headers.GetHeader(kAuthorizationHeaderKey),
+      testing::Optional(std::string(kFakeAccessTokenHeaderValue)));
+
+  // Respond.
+  test_url_loader_factory_.AddResponse(expected_url,
+                                       CreateSerializedEchoResponse());
+  run_loop.Run();
+  ASSERT_FALSE(client_.HasPendingRequests());
+}
+
+TEST_F(ProtobufHttpClientTest, SendGetRequestWithQueryParamsAppendsAltProto) {
+  base::RunLoop run_loop;
+
+  ExpectCallWithTokenSuccess();
+
+  MockEchoResponseCallback response_callback;
+  EXPECT_CALL(response_callback,
+              Run(HasErrorCode(HttpStatus::Code::OK), IsDefaultResponseText()))
+      .WillOnce([&]() { run_loop.Quit(); });
+
+  auto request_config =
+      std::make_unique<ProtobufHttpRequestConfig>(TRAFFIC_ANNOTATION_FOR_TESTS);
+  request_config->path = std::string(kTestRpcPath) + "?foo=bar";
+  request_config->method = net::HttpRequestHeaders::kGetMethod;
+  auto request = CreateDefaultTestRequest(std::move(request_config));
+  request->SetResponseCallback(response_callback.Get());
+  client_.ExecuteRequest(std::move(request));
+
+  const std::string expected_url =
+      std::string(kTestFullUrl) + "?foo=bar&alt=proto";
+  ASSERT_TRUE(test_url_loader_factory_.IsPending(expected_url));
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+  test_url_loader_factory_.AddResponse(expected_url,
                                        CreateSerializedEchoResponse());
   run_loop.Run();
   ASSERT_FALSE(client_.HasPendingRequests());

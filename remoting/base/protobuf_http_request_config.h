@@ -59,13 +59,18 @@ struct ProtobufHttpRequestConfig {
       const net::NetworkTrafficAnnotationTag& traffic_annotation);
   ~ProtobufHttpRequestConfig();
 
-  // Runs DCHECK's on the fields to make sure all fields have been set up.
+  // Runs CHECKs on the fields to make sure all fields have been set up.
   void Validate() const;
+
+  // Returns true if `method` carries a serialized protobuf request body.
+  bool HasRequestBody() const;
 
   // This is equivalent to setting `retry_policy` to GetSimpleRetryPolicy().
   void UseSimpleRetryPolicy();
 
   const net::NetworkTrafficAnnotationTag traffic_annotation;
+  // Must be non-null when HasRequestBody() is true (e.g. POST, PATCH), and
+  // must be null for GET requests.
   std::unique_ptr<google::protobuf::MessageLite> request_message;
   std::string path;
   bool authenticated = true;

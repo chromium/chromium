@@ -4,9 +4,11 @@
 
 #include "remoting/base/protobuf_http_request_config.h"
 
+#include "base/check.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
+#include "net/http/http_request_headers.h"
 #include "third_party/protobuf/src/google/protobuf/message_lite.h"
 
 namespace remoting {
@@ -45,8 +47,18 @@ ProtobufHttpRequestConfig::ProtobufHttpRequestConfig(
 ProtobufHttpRequestConfig::~ProtobufHttpRequestConfig() = default;
 
 void ProtobufHttpRequestConfig::Validate() const {
-  DCHECK(request_message);
-  DCHECK(!path.empty());
+  if (HasRequestBody()) {
+    CHECK(request_message);
+  } else {
+    CHECK(!request_message);
+  }
+  CHECK(!path.empty());
+}
+
+bool ProtobufHttpRequestConfig::HasRequestBody() const {
+  // Only GET is currently used as a bodyless RPC method; revisit if bodyless
+  // DELETE endpoints are added.
+  return method != net::HttpRequestHeaders::kGetMethod;
 }
 
 void ProtobufHttpRequestConfig::UseSimpleRetryPolicy() {

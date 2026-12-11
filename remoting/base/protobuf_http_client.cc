@@ -18,6 +18,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
+#include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
 #include "net/ssl/client_cert_store.h"
 #include "remoting/base/certificate_helpers.h"
@@ -216,14 +217,27 @@ ProtobufHttpClient::CreateSimpleUrlLoader(
         std::move(observer);
   }
 
+  if (!config.HasRequestBody()) {
+    CHECK(!config.request_message);
+    // Bodyless GET requests cannot attach an upload body, and HTTP
+    // intermediaries may strip Content-Type on bodyless GETs, so pass alt=proto
+    // so OnePlatform/ESF returns a binary protobuf response.
+    resource_request->url = net::AppendOrReplaceQueryParameter(
+        resource_request->url, "alt", "proto");
+  }
+
   std::unique_ptr<network::SimpleURLLoader> send_url_loader =
       network::SimpleURLLoader::Create(std::move(resource_request),
                                        config.traffic_annotation);
   if (!timeout_duration.is_zero()) {
     send_url_loader->SetTimeoutDuration(timeout_duration);
   }
-  send_url_loader->AttachStringForUpload(
-      config.request_message->SerializeAsString(), "application/x-protobuf");
+  if (config.HasRequestBody()) {
+    CHECK(config.request_message);
+    static constexpr char kProtobufContentType[] = "application/x-protobuf";
+    send_url_loader->AttachStringForUpload(
+        config.request_message->SerializeAsString(), kProtobufContentType);
+  }
   send_url_loader->SetAllowHttpErrorResults(true);
   return send_url_loader;
 }
