@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
-
 import static com.google.common.truth.Truth.assertThat;
 
 import static org.junit.Assert.assertEquals;
@@ -18,7 +16,6 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.when;
 
-import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.browser.tabmodel.TabGroupTitleUtils.UNSET_TAB_GROUP_TITLE;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.clickFirstCardFromTabSwitcher;
 
@@ -60,6 +57,7 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ActionConfirmationDialogFacility;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.split_tabs.SplitTabLayout;
 import org.chromium.components.split_tabs.SplitTabVisualData;
@@ -1391,12 +1389,14 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(tab1.getTabGroupId());
         assertTabsInOrderAre(List.of(tab0, tab1));
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mCollectionModel.pinTab(tab1.getId(), /* showUngroupDialog= */ true);
-                });
-
-        waitForView(withText(R.string.delete_tab_group_action)).click();
+        ActionConfirmationDialogFacility dialog = new ActionConfirmationDialogFacility();
+        dialog.declarePositiveButton(R.string.delete_tab_group_action);
+        dialog.declareStopShowingCheckBox();
+        mInitialPageStation
+                .runOnUiThreadTo(
+                        () -> mCollectionModel.pinTab(tab1.getId(), /* showUngroupDialog= */ true))
+                .enterFacility(dialog);
+        dialog.clickConfirm();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -1415,12 +1415,14 @@ public class TabCollectionTabModelImplTest {
         assertNotNull(tab1.getTabGroupId());
         assertTabsInOrderAre(List.of(tab0, tab1));
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    mCollectionModel.pinTab(tab1.getId(), /* showUngroupDialog= */ true);
-                });
-
-        waitForView(withText(R.string.cancel)).click();
+        ActionConfirmationDialogFacility dialog = new ActionConfirmationDialogFacility();
+        dialog.declareNegativeButton(R.string.cancel);
+        dialog.declareStopShowingCheckBox();
+        mInitialPageStation
+                .runOnUiThreadTo(
+                        () -> mCollectionModel.pinTab(tab1.getId(), /* showUngroupDialog= */ true))
+                .enterFacility(dialog);
+        dialog.clickCancel();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {

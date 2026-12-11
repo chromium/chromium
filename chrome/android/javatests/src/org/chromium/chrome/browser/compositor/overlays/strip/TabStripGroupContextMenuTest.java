@@ -35,7 +35,6 @@ import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread
 
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
 
@@ -55,7 +54,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Condition;
 import org.chromium.base.test.transit.TripBuilder;
-import org.chromium.base.test.transit.ViewElement;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
@@ -77,7 +75,7 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.tab_strip.StripGroupTitleFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
 import org.chromium.chrome.test.transit.tab_strip.TabStripGroupContextMenuFacility;
-import org.chromium.chrome.test.transit.ui.ModalDialogFacility;
+import org.chromium.chrome.test.transit.ui.ActionConfirmationDialogFacility;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
@@ -661,16 +659,11 @@ public class TabStripGroupContextMenuTest {
 
     private void confirmActionDialog(
             TripBuilder openDialogTrigger, @StringRes int buttonTextRes, TabModel tabModel) {
-        // ActionConfirmationDialog sets CUSTOM_BUTTON_BAR_VIEW with DualControlLayout
-        // (R.id.button_primary), leaving ModalDialogView's standard R.id.positive_button GONE.
-        ModalDialogFacility dialog = new ModalDialogFacility();
-        ViewElement<Button> confirmButton =
-                dialog.declareView(
-                        dialog.dialogElement.descendant(
-                                Button.class,
-                                allOf(withId(R.id.button_primary), withText(buttonTextRes))));
+        ActionConfirmationDialogFacility dialog = new ActionConfirmationDialogFacility();
+        dialog.declarePositiveButton(buttonTextRes);
+        dialog.declareStopShowingCheckBox();
         openDialogTrigger.enterFacility(dialog);
-        confirmButton.clickTo().exitFacilityAnd().waitFor(tabGroupRemoved(tabModel));
+        dialog.positiveButtonElement.clickTo().exitFacilityAnd().waitFor(tabGroupRemoved(tabModel));
     }
 
     private Condition tabGroupRemoved(TabModel tabModel) {

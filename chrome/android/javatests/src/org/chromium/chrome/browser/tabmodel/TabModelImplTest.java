@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.tabmodel;
 
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
-
 import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.assertEquals;
@@ -17,7 +15,6 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.browser.tabmodel.TabModelOrderControllerImpl.willOpenInForeground;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getIndexOnUiThread;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
@@ -62,6 +59,7 @@ import org.chromium.chrome.test.transit.Journeys;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.ActionConfirmationDialogFacility;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.common.ResourceRequestBody;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -1817,15 +1815,21 @@ public class TabModelImplTest {
         createTabGroup(1, tabModel); // Group with 1 tab.
         // 0:Tab0 | Group0: 1:Tab1
 
-        Tab tab1 = ThreadUtils.runOnUiThreadBlocking(() -> mTabModelJni.getTabAt(1));
+        Tab tab1 =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Tab tab = mTabModelJni.getTabAt(1);
+                            assertNotNull(tab.getTabGroupId());
+                            return tab;
+                        });
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    assertNotNull(tab1.getTabGroupId());
-
-                    mTabModelJni.pinTab(tab1.getId(), /* showUngroupDialog= */ true);
-                });
-        waitForView(withText(R.string.delete_tab_group_action)).click();
+        ActionConfirmationDialogFacility dialog = new ActionConfirmationDialogFacility();
+        dialog.declarePositiveButton(R.string.delete_tab_group_action);
+        dialog.declareStopShowingCheckBox();
+        mPage.runOnUiThreadTo(
+                        () -> mTabModelJni.pinTab(tab1.getId(), /* showUngroupDialog= */ true))
+                .enterFacility(dialog);
+        dialog.clickConfirm();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -1848,15 +1852,21 @@ public class TabModelImplTest {
         createTabGroup(1, tabModel); // Group with 1 tab.
         // 0:Tab0 | Group0: 1:Tab1
 
-        Tab tab1 = ThreadUtils.runOnUiThreadBlocking(() -> mTabModelJni.getTabAt(1));
+        Tab tab1 =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Tab tab = mTabModelJni.getTabAt(1);
+                            assertNotNull(tab.getTabGroupId());
+                            return tab;
+                        });
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    assertNotNull(tab1.getTabGroupId());
-
-                    mTabModelJni.pinTab(tab1.getId(), /* showUngroupDialog= */ true);
-                });
-        waitForView(withText(R.string.cancel)).click();
+        ActionConfirmationDialogFacility dialog = new ActionConfirmationDialogFacility();
+        dialog.declareNegativeButton(R.string.cancel);
+        dialog.declareStopShowingCheckBox();
+        mPage.runOnUiThreadTo(
+                        () -> mTabModelJni.pinTab(tab1.getId(), /* showUngroupDialog= */ true))
+                .enterFacility(dialog);
+        dialog.clickCancel();
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
