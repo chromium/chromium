@@ -729,7 +729,7 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
     return RespondNow(Error(kTaskAlreadyActiveError, context->conversation_id));
   }
 
-  if (context->service->auto_approve_permissions()) {
+  if (context->service->GetAutoApprovePermissions()) {
     if (!context->service->StartTask(extension_id(), context->conversation_id,
                                      std::move(*task))) {
       return RespondNow(
@@ -808,7 +808,7 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
     return RespondNow(Error(kNoActiveTaskError, context->conversation_id));
   }
 
-  if (context->service->auto_approve_permissions()) {
+  if (context->service->GetAutoApprovePermissions()) {
     if (!context->service->UpdateTaskPermissions(extension_id(),
                                                  context->conversation_id,
                                                  std::move(*permissions))) {

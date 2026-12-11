@@ -171,7 +171,7 @@ class AgentService : public KeyedService,
 
   // Returns whether agent permission requests are auto-approved without
   // prompting the user.
-  bool auto_approve_permissions() const;
+  bool GetAutoApprovePermissions() const;
 
   // Updates the persisted auto-approve permissions preference.
   void SetAutoApprovePermissions(bool auto_approve);

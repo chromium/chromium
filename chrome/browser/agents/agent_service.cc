@@ -295,7 +295,7 @@ bool AgentService::NotifyFlyoutAction(
   return true;
 }
 
-bool AgentService::auto_approve_permissions() const {
+bool AgentService::GetAutoApprovePermissions() const {
   const Profile* profile = Profile::FromBrowserContext(context_);
   const PrefService* pref_service = profile ? profile->GetPrefs() : nullptr;
   return pref_service &&

@@ -1380,15 +1380,15 @@ TEST_F(AgentServiceTest, AutoApprovePermissions) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
 
-  EXPECT_FALSE(service->auto_approve_permissions());
+  EXPECT_FALSE(service->GetAutoApprovePermissions());
   EXPECT_FALSE(pref_service->GetBoolean(prefs::kAgentsAutoApprovePermissions));
 
   service->SetAutoApprovePermissions(true);
-  EXPECT_TRUE(service->auto_approve_permissions());
+  EXPECT_TRUE(service->GetAutoApprovePermissions());
   EXPECT_TRUE(pref_service->GetBoolean(prefs::kAgentsAutoApprovePermissions));
 
   pref_service->SetBoolean(prefs::kAgentsAutoApprovePermissions, false);
-  EXPECT_FALSE(service->auto_approve_permissions());
+  EXPECT_FALSE(service->GetAutoApprovePermissions());
 }
 
 }  // namespace
