@@ -2340,12 +2340,12 @@
   {
     "name": "context-management-in-composebox",
     "owners": [ "ananyaseelam@google.com", "chrome-desktop-search@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "context-management-in-omnibox",
     "owners": [ "wenhuc@google.com", "ananyaseelam@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "context-menu-animation-limiting",
