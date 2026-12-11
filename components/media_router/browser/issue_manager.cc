@@ -95,6 +95,18 @@ void IssueManager::ClearTopIssueForSink(const MediaSink::Id& sink_id) {
   }
 }
 
+void IssueManager::ClearIssuesWithRouteId(const MediaRoute::Id& route_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (route_id.empty()) {
+    return;
+  }
+  if (base::EraseIf(issues_map_, [&route_id](const auto& pair) {
+        return pair.second.info().route_id == route_id;
+      })) {
+    MaybeUpdateTopIssue();
+  }
+}
+
 void IssueManager::RegisterObserver(IssuesObserver* observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(observer);

@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -46,6 +47,7 @@ class DesktopMediaPickerController;
 namespace content {
 class BrowserContext;
 struct DesktopMediaID;
+class MediaSession;
 }  // namespace content
 
 namespace media {
@@ -69,6 +71,13 @@ class MediaRouterDesktop : public MediaRouterBase, public mojom::MediaRouter {
   MediaRouterDesktop& operator=(const MediaRouterDesktop&&) = delete;
 
   ~MediaRouterDesktop() override;
+
+  // Overrides the MediaSession used when observing tab mirroring routes in
+  // tests. The returned AutoReset retains `media_session` (which must outlive
+  // the AutoReset when non-null) and restores the previous override on
+  // destruction. Passing nullptr disables the override.
+  [[nodiscard]] static base::AutoReset<content::MediaSession*>
+  SetMediaSessionForTest(content::MediaSession* media_session);
 
  private:
   // ::media_router::MediaRouter implementation:
@@ -429,6 +438,8 @@ class MediaRouterDesktop : public MediaRouterBase, public mojom::MediaRouter {
     std::vector<raw_ptr<MediaRoutesObserver>> new_observers_;
   };
 
+  class EncryptedMediaRouteObserver;
+
   IssueManager issue_manager_;
 
   std::vector<MediaRoute> current_routes_;
@@ -448,6 +459,12 @@ class MediaRouterDesktop : public MediaRouterBase, public mojom::MediaRouter {
 
   base::flat_map<MediaRoute::Id, std::unique_ptr<MirroringMediaControllerHost>>
       mirroring_media_controller_hosts_;
+
+  base::flat_map<MediaSink::Id, base::WeakPtr<content::WebContents>>
+      pending_tab_mirroring_web_contents_;
+
+  base::flat_map<MediaRoute::Id, std::unique_ptr<EncryptedMediaRouteObserver>>
+      encrypted_media_route_observers_;
 
   // Receivers for Mojo remotes to `this` held by media route providers.
   mojo::ReceiverSet<mojom::MediaRouter> receivers_;

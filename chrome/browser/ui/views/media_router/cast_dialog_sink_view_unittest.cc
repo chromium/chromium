@@ -8,10 +8,13 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/media_router/common/issue.h"
 #include "components/prefs/pref_service.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/label_button.h"
+#include "ui/views/view_utils.h"
 
 namespace media_router {
 namespace {
@@ -339,6 +342,27 @@ TEST_F(CastDialogSinkViewTest, ButtonsAccessibleName) {
             l10n_util::GetStringFUTF16(
                 IDS_MEDIA_ROUTER_SINK_VIEW_RESUME_SCREEN_ACCESSIBLE_NAME,
                 sink_6.friendly_name));
+}
+
+TEST_F(CastDialogSinkViewTest, ConnectedSinkWithIssue) {
+  UIMediaSink sink = CreateNonfreezableSink();
+  IssueInfo issue_info("Protected video can't be cast",
+                       IssueInfo::Severity::WARNING, sink.id);
+  sink.issue = Issue::CreateIssueWithIssueInfo(issue_info);
+
+  CastDialogSinkView sink_view(
+      &profile_, sink, views::Button::PressedCallback(),
+      views::Button::PressedCallback(), views::Button::PressedCallback(),
+      views::Button::PressedCallback());
+
+  auto* subtitle_button =
+      views::AsViewClass<views::LabelButton>(sink_view.subtitle_for_test());
+  ASSERT_NE(nullptr, subtitle_button);
+  EXPECT_EQ(u"Protected video can't be cast", subtitle_button->GetText());
+  EXPECT_EQ(gfx::ALIGN_LEFT, subtitle_button->GetHorizontalAlignment());
+  EXPECT_EQ(gfx::Insets(), subtitle_button->GetInsets());
+  EXPECT_EQ(u"Protected video can't be cast",
+            subtitle_button->GetViewAccessibility().GetCachedName());
 }
 
 }  // namespace media_router

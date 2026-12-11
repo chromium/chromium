@@ -52,6 +52,8 @@ std::unique_ptr<views::View> CreateSubtitle(
     auto subtitle_button = std::make_unique<views::LabelButton>(
         std::move(issue_pressed_callback), sink.GetStatusTextForDisplay());
     subtitle_button->SetLabelStyle(views::style::STYLE_SECONDARY);
+    subtitle_button->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    subtitle_button->SetBorder(views::NullBorder());
     subtitle_button->GetViewAccessibility().SetName(
         sink.GetStatusTextForDisplay());
     return subtitle_button;

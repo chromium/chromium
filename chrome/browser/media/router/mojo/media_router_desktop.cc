@@ -14,6 +14,7 @@
 #include "base/containers/linear_find.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/observer_list.h"
@@ -33,6 +34,7 @@
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/grit/branded_strings.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/media_router/browser/issues_observer.h"
 #include "components/media_router/browser/media_router.h"
 #include "components/media_router/browser/media_router_factory.h"
@@ -52,6 +54,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "services/network/public/mojom/socket_factory.mojom.h"
@@ -75,6 +78,15 @@ namespace {
 const int kDefaultFrameTreeNodeId = -1;
 
 constexpr char kLoggerComponent[] = "MediaRouterDesktop";
+
+content::MediaSession* g_media_session_for_test = nullptr;
+
+content::MediaSession* GetMediaSession(content::WebContents* web_contents) {
+  if (g_media_session_for_test) {
+    return g_media_session_for_test;
+  }
+  return content::MediaSession::Get(web_contents);
+}
 
 DesktopMediaPickerController::Params MakeDesktopPickerParams(
     content::WebContents* web_contents) {
@@ -125,6 +137,73 @@ std::vector<MediaRoute> GetRouteSetDifference(
 }
 
 }  // namespace
+
+// Observes the MediaSession of a tab being mirrored and reports a warning
+// issue to IssueManager when hardware-protected (e.g. Widevine L1) video is
+// playing, which cannot be captured via tab mirroring and renders as a black
+// video frame. Software-protected (L3) playback is unaffected.
+class MediaRouterDesktop::EncryptedMediaRouteObserver
+    : public media_session::mojom::MediaSessionObserver {
+ public:
+  // `media_session` is only used during construction to register the observer
+  // and is not retained. `issue_manager` is retained and must outlive this
+  // observer.
+  EncryptedMediaRouteObserver(const MediaRoute& route,
+                              content::MediaSession& media_session,
+                              IssueManager& issue_manager)
+      : route_(route), issue_manager_(issue_manager) {
+    media_session.AddObserver(observer_receiver_.BindNewPipeAndPassRemote());
+  }
+  EncryptedMediaRouteObserver(const EncryptedMediaRouteObserver&) = delete;
+  EncryptedMediaRouteObserver& operator=(const EncryptedMediaRouteObserver&) =
+      delete;
+  ~EncryptedMediaRouteObserver() override {
+    if (has_encrypted_media_issue_) {
+      issue_manager_->ClearIssuesWithRouteId(route_.media_route_id());
+    }
+  }
+
+  // media_session::mojom::MediaSessionObserver:
+  void MediaSessionInfoChanged(
+      media_session::mojom::MediaSessionInfoPtr session_info) override {
+    const bool is_hw_secure_playing =
+        session_info &&
+        session_info->playback_state ==
+            media_session::mojom::MediaPlaybackState::kPlaying &&
+        session_info->has_hardware_secure_video;
+
+    if (is_hw_secure_playing && !has_encrypted_media_issue_) {
+      has_encrypted_media_issue_ = true;
+      IssueInfo issue_info(
+          l10n_util::GetStringUTF8(
+              IDS_MEDIA_ROUTER_ISSUE_ENCRYPTED_MEDIA_TAB_MIRROR),
+          IssueInfo::Severity::WARNING, route_.media_sink_id());
+      issue_info.route_id = route_.media_route_id();
+      issue_manager_->AddIssue(issue_info);
+    } else if (!is_hw_secure_playing && has_encrypted_media_issue_) {
+      has_encrypted_media_issue_ = false;
+      issue_manager_->ClearIssuesWithRouteId(route_.media_route_id());
+    }
+  }
+  void MediaSessionMetadataChanged(
+      const std::optional<media_session::MediaMetadata>& metadata) override {}
+  void MediaSessionActionsChanged(
+      const std::vector<media_session::mojom::MediaSessionAction>& actions)
+      override {}
+  void MediaSessionImagesChanged(
+      const base::flat_map<media_session::mojom::MediaSessionImageType,
+                           std::vector<media_session::MediaImage>>& images)
+      override {}
+  void MediaSessionPositionChanged(
+      const std::optional<media_session::MediaPosition>& position) override {}
+
+ private:
+  const MediaRoute route_;
+  const raw_ref<IssueManager> issue_manager_;
+  bool has_encrypted_media_issue_ = false;
+  mojo::Receiver<media_session::mojom::MediaSessionObserver> observer_receiver_{
+      this};
+};
 
 MediaRouterDesktop::MediaRouterDesktop(content::BrowserContext* context)
     : context_(context),
@@ -182,6 +261,20 @@ void MediaRouterDesktop::CreateRoute(const MediaSource::Id& source_id,
 
   const MediaSource source(source_id);
   if (source.IsTabMirroringSource()) {
+    if (web_contents) {
+      pending_tab_mirroring_web_contents_[sink_id] = web_contents->GetWeakPtr();
+      callback = base::BindOnce(
+          [](base::WeakPtr<MediaRouterDesktop> router,
+             const MediaSink::Id& sink_id, MediaRouteResponseCallback callback,
+             mojom::RoutePresentationConnectionPtr connection,
+             const RouteRequestResult& result) {
+            if (!result.route() && router) {
+              router->pending_tab_mirroring_web_contents_.erase(sink_id);
+            }
+            std::move(callback).Run(std::move(connection), result);
+          },
+          weak_factory_.GetWeakPtr(), sink_id, std::move(callback));
+    }
     // Ensure the CastRemotingConnector is created before mirroring starts.
     CastRemotingConnector* const connector =
         CastRemotingConnector::Get(web_contents);
@@ -663,6 +756,7 @@ void MediaRouterDesktop::OnRoutesUpdated(
   }
   for (const auto& route : removed_routes) {
     mirroring_media_controller_hosts_.erase(route.media_route_id());
+    encrypted_media_route_observers_.erase(route.media_route_id());
   }
 
   routes_query_.NotifyObservers();
@@ -737,7 +831,13 @@ void MediaRouterDesktop::OnTerminateRouteResult(
 void MediaRouterDesktop::OnRouteAdded(mojom::MediaRouteProviderId provider_id,
                                       const MediaRoute& route) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
-  routes_query_.AddRouteForProvider(provider_id, route);
+  if (routes_query_.AddRouteForProvider(provider_id, route)) {
+    current_routes_ =
+        routes_query_.cached_route_list().value_or(std::vector<MediaRoute>{});
+    if (route.IsLocalMirroringRoute()) {
+      AddMirroringMediaControllerHost(route);
+    }
+  }
   routes_query_.NotifyObservers();
 }
 
@@ -787,6 +887,14 @@ void MediaRouterDesktop::OnMediaControllerBound(const MediaRoute::Id& route_id,
   MediaRouterMojoMetrics::RecordMediaRouteControllerCreationResult(success);
 }
 
+// static
+base::AutoReset<content::MediaSession*>
+MediaRouterDesktop::SetMediaSessionForTest(
+    content::MediaSession* media_session) {
+  return base::AutoReset<content::MediaSession*>(&g_media_session_for_test,
+                                                 media_session);
+}
+
 void MediaRouterDesktop::AddMirroringMediaControllerHost(
     const MediaRoute& route) {
   mojo::Remote<media_router::mojom::MediaController> controller_remote;
@@ -798,6 +906,20 @@ void MediaRouterDesktop::AddMirroringMediaControllerHost(
   GetMediaController(route.media_route_id(), std::move(controller_receiver),
                      std::move(observer_remote));
   mirroring_media_controller_hosts_[route.media_route_id()] = std::move(host);
+
+  auto it = pending_tab_mirroring_web_contents_.find(route.media_sink_id());
+  if (it != pending_tab_mirroring_web_contents_.end()) {
+    content::WebContents* web_contents = it->second.get();
+    pending_tab_mirroring_web_contents_.erase(it);
+    if (web_contents && route.media_source().IsTabMirroringSource()) {
+      if (content::MediaSession* media_session =
+              GetMediaSession(web_contents)) {
+        encrypted_media_route_observers_[route.media_route_id()] =
+            std::make_unique<EncryptedMediaRouteObserver>(route, *media_session,
+                                                          issue_manager_);
+      }
+    }
+  }
 }
 
 void MediaRouterDesktop::InitializeMediaRouteProviders() {

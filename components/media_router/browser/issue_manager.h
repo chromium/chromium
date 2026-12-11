@@ -47,6 +47,9 @@ class IssueManager {
   // Clears the top issue if it belongs to the given sink_id.
   void ClearTopIssueForSink(const MediaSink::Id& sink_id);
 
+  // Clears all issues associated with the given route_id.
+  void ClearIssuesWithRouteId(const MediaRoute::Id& route_id);
+
   // Registers an issue observer |observer|. The observer will be triggered
   // when the highest priority issue changes.
   // If there is already an observer registered with this instance, do nothing.

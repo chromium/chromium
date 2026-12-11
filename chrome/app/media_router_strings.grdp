@@ -78,6 +78,9 @@
   <message name="IDS_MEDIA_ROUTER_ISSUE_CANNOT_TERMINATE" desc="Title of an issue shown when a Cast session cannot be stopped from Chrome side, and needs to be stopped using the remote control for the Cast device where the Cast session is running.">
       Use remote to stop casting
   </message>
+  <message name="IDS_MEDIA_ROUTER_ISSUE_ENCRYPTED_MEDIA_TAB_MIRROR" desc="Title of an issue shown when the user is mirroring a tab that is playing protected content, which cannot be captured and appears black on the receiving screen.">
+      Protected video can't be cast
+  </message>
 
 <!-- Sink List -->
   <message name="IDS_MEDIA_ROUTER_STATUS_LOOKING_FOR_DEVICES" desc="Status text temporarily shown while searching for Cast devices but none have been found.">

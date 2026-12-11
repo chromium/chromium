@@ -239,6 +239,7 @@ if (!is_android) {
     deps = [
       ":media_router_feature",
       ":router",
+      "//chrome/app:generated_resources",
       "//chrome/browser:browser_process",
       "//chrome/browser/media",
       "//chrome/browser/media/router/discovery",
@@ -248,7 +249,9 @@ if (!is_android) {
       "//components/media_router/common/providers/cast/channel",
       "//components/openscreen_platform",
       "//media/cast:common",
+      "//services/media_session/public/mojom",
       "//services/metrics/public/cpp:ukm_builders",
+      "//ui/base",
     ]
   }
 }
@@ -416,6 +419,7 @@ source_set("unittests") {
     deps += [
       ":logger_list",
       ":test_support",
+      "//chrome/app:generated_resources",
       "//chrome/browser/media/router/discovery",
       "//chrome/browser/media/router/discovery/access_code:access_code_cast_feature",
       "//chrome/browser/media/router/discovery/access_code:access_code_sink_service",
@@ -425,8 +429,10 @@ source_set("unittests") {
       "//components/sync_preferences:test_support",
       "//content/test:test_support",
       "//media/cast:common",
+      "//services/media_session/public/mojom",
       "//services/preferences/public/cpp",
       "//third_party/openscreen/src/cast/common:public",
+      "//ui/base",
     ]
   }
 

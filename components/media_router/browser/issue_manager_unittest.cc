@@ -224,6 +224,40 @@ TEST_F(IssueManagerTest, ClearTopIssueForSink) {
   testing::Mock::VerifyAndClearExpectations(&observer);
 }
 
+TEST_F(IssueManagerTest, ClearIssuesWithRouteId) {
+  MockIssuesObserver observer(&manager_);
+  observer.Init();
+
+  IssueInfo issue_info1("title1", IssueInfo::Severity::WARNING, "sinkId1");
+  issue_info1.route_id = "routeId1";
+  IssueInfo issue_info2("title2", IssueInfo::Severity::WARNING, "sinkId2");
+  issue_info2.route_id = "routeId2";
+
+  EXPECT_CALL(observer, OnIssue(_));
+  manager_.AddIssue(issue_info1);
+  manager_.AddIssue(issue_info2);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Clearing an empty or unrelated route_id should be a no-op.
+  EXPECT_CALL(observer, OnIssue(_)).Times(0);
+  EXPECT_CALL(observer, OnIssuesCleared()).Times(0);
+  manager_.ClearIssuesWithRouteId("");
+  manager_.ClearIssuesWithRouteId("unrelatedRoute");
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // Clearing routeId1 should promote issue_info2 to top issue.
+  Issue top_issue = Issue::CreateIssueWithIssueInfo(IssueInfo());
+  EXPECT_CALL(observer, OnIssue(_)).WillOnce(SaveArg<0>(&top_issue));
+  manager_.ClearIssuesWithRouteId("routeId1");
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_EQ(issue_info2, top_issue.info());
+
+  // Clearing routeId2 should clear all issues.
+  EXPECT_CALL(observer, OnIssuesCleared());
+  manager_.ClearIssuesWithRouteId("routeId2");
+  testing::Mock::VerifyAndClearExpectations(&observer);
+}
+
 TEST_F(IssueManagerTest, ReentrantClearIssue) {
   MockIssuesObserver observer1(&manager_);
   MockIssuesObserver observer2(&manager_);
