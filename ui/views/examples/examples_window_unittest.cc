@@ -4,6 +4,7 @@
 
 #include "ui/views/examples/examples_window.h"
 
+#include <algorithm>
 #include <memory>
 #include <set>
 #include <string>
@@ -12,14 +13,18 @@
 #include "base/functional/callback_helpers.h"
 #include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/actions/actions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/tabbed_pane/tabbed_pane.h"
+#include "ui/views/examples/actions_example.h"
 #include "ui/views/examples/create_examples.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/examples/example_descriptor.h"
+#include "ui/views/examples/examples_action_id.h"
 #include "ui/views/examples/examples_window_internal.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/examples/label_example.h"
@@ -137,6 +142,34 @@ TEST_F(ExampleDescriptorsTest, ExamplesCanBeCreatedAgain) {
   }
 }
 
+namespace {
+
+// Returns how many actions with `action_id` are registered in the global
+// ActionManager.
+int CountActions(actions::ActionId action_id) {
+  actions::ActionItemVector items;
+  actions::ActionManager::Get().GetActions(items, nullptr);
+  return std::ranges::count_if(items, [action_id](actions::ActionItem* item) {
+    return item->GetActionId() == action_id;
+  });
+}
+
+}  // namespace
+
+// ActionsExample removes its actions from the global ActionManager when it's
+// destroyed, so re-creating it doesn't duplicate them. Checks an action from
+// each of the example's two root action trees.
+TEST_F(ExampleDescriptorsTest, ActionsExampleRemovesItsActions) {
+  for (int i = 0; i < 2; ++i) {
+    SCOPED_TRACE(i);
+    auto example = std::make_unique<ActionsExample>();
+    EXPECT_EQ(1, CountActions(kActionTest1));
+    EXPECT_EQ(1, CountActions(kActionCreateControl));
+  }
+  EXPECT_EQ(0, CountActions(kActionTest1));
+  EXPECT_EQ(0, CountActions(kActionCreateControl));
+}
+
 class ExamplesWindowLazyLoadTest : public ViewsTestBase {
  public:
   void SetUp() override {
@@ -166,18 +199,25 @@ class ExamplesWindowLazyLoadTest : public ViewsTestBase {
     ASSERT_TRUE(GetExamplesWidget());
   }
 
-  TabbedPane* GetTabbedPane() {
+  // Returns the first direct child of the window's contents view of type `T`.
+  template <typename T>
+  T* GetContentsChild() {
     // Widget::GetContentsView() returns the NonClientView for a window with a
     // frame, so use the delegate's contents view.
     View* contents_view =
         GetExamplesWidget()->widget_delegate()->GetContentsView();
     for (View* child : contents_view->children()) {
-      if (auto* tabbed_pane = AsViewClass<TabbedPane>(child)) {
-        return tabbed_pane;
+      if (auto* view = AsViewClass<T>(child)) {
+        return view;
       }
     }
     return nullptr;
   }
+
+  TabbedPane* GetTabbedPane() { return GetContentsChild<TabbedPane>(); }
+
+  // The status area at the bottom of the window.
+  Label* GetStatusLabel() { return GetContentsChild<Label>(); }
 
   // Returns whether the example in tab `index` has been created. The tab
   // contents only have a child while the example is realized.
@@ -189,9 +229,9 @@ class ExamplesWindowLazyLoadTest : public ViewsTestBase {
   std::unique_ptr<gfx::ScopedAnimationDurationScaleMode> normal_duration_mode_;
 };
 
-// Only the initially selected example is created when the window is shown;
-// the other examples are created when their tab is selected.
-TEST_F(ExamplesWindowLazyLoadTest, ExamplesAreCreatedWhenSelected) {
+// Only the selected example exists: it is created when its tab is selected and
+// destroyed when another tab is selected.
+TEST_F(ExamplesWindowLazyLoadTest, OnlySelectedExampleExists) {
   ASSERT_NO_FATAL_FAILURE(ShowWindow(CreateExampleDescriptors()));
   TabbedPane* tabbed_pane = GetTabbedPane();
   ASSERT_TRUE(tabbed_pane);
@@ -199,21 +239,24 @@ TEST_F(ExamplesWindowLazyLoadTest, ExamplesAreCreatedWhenSelected) {
   ASSERT_GT(tab_count, 2u);
   ASSERT_EQ(0u, tabbed_pane->GetSelectedTabIndex());
 
-  auto expect_realized = [&](size_t realized_count) {
+  auto expect_only_realized = [&](size_t selected) {
     for (size_t i = 0; i < tab_count; ++i) {
-      EXPECT_EQ(i < realized_count, IsRealized(i)) << "Tab " << i;
+      EXPECT_EQ(i == selected, IsRealized(i))
+          << "Tab " << i << ", selected " << selected;
     }
+    // The tab contents hold exactly one container with the example.
+    EXPECT_EQ(1u, tabbed_pane->GetTabContents(selected)->children().size());
   };
-  expect_realized(1);
+  expect_only_realized(0);
 
-  // Selecting a couple of other tabs is enough to verify laziness; creating
-  // every example is covered by ExamplesCanBeCreatedAgain.
-  tabbed_pane->SelectTabAt(1, /*animate=*/false);
-  expect_realized(2);
+  // Selecting another tab destroys the previous example and creates the new
+  // one; selecting the first tab again re-creates its example. A couple of
+  // tabs is enough; creating every example is covered by
+  // ExamplesCanBeCreatedAgain.
   tabbed_pane->SelectTabAt(2, /*animate=*/false);
-  expect_realized(3);
-  // The tab contents hold exactly one container with the example.
-  EXPECT_EQ(1u, tabbed_pane->GetTabContents(2)->children().size());
+  expect_only_realized(2);
+  tabbed_pane->SelectTabAt(0, /*animate=*/false);
+  expect_only_realized(0);
 }
 
 TEST_F(ExamplesWindowLazyLoadTest, EmptyExampleList) {
@@ -221,6 +264,96 @@ TEST_F(ExamplesWindowLazyLoadTest, EmptyExampleList) {
   TabbedPane* tabbed_pane = GetTabbedPane();
   ASSERT_TRUE(tabbed_pane);
   EXPECT_EQ(0u, tabbed_pane->GetTabCount());
+}
+
+// ActionsExample can be unselected and selected again. Unselecting it destroys
+// the example, which removes its actions, before its views (e.g. the combobox
+// that lists the actions).
+TEST_F(ExamplesWindowLazyLoadTest, ActionsExampleCanBeSelectedAgain) {
+  ExampleDescriptorVector examples;
+  examples.push_back(MakeExampleDescriptor<ActionsExample>("Actions"));
+  examples.push_back(MakeExampleDescriptor<TestExample>("Test Example"));
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(std::move(examples)));
+  TabbedPane* tabbed_pane = GetTabbedPane();
+  ASSERT_TRUE(tabbed_pane);
+  // Tabs are sorted by name, so ActionsExample is selected.
+  ASSERT_EQ(u"Actions", tabbed_pane->GetTabAt(0)->GetTitleText());
+  ASSERT_EQ(0u, tabbed_pane->GetSelectedTabIndex());
+  EXPECT_EQ(1, CountActions(kActionTest1));
+  EXPECT_EQ(1, CountActions(kActionCreateControl));
+
+  tabbed_pane->SelectTabAt(1, /*animate=*/false);
+  EXPECT_FALSE(IsRealized(0));
+  EXPECT_EQ(0, CountActions(kActionTest1));
+  EXPECT_EQ(0, CountActions(kActionCreateControl));
+
+  tabbed_pane->SelectTabAt(0, /*animate=*/false);
+  EXPECT_TRUE(IsRealized(0));
+  EXPECT_EQ(1, CountActions(kActionTest1));
+  EXPECT_EQ(1, CountActions(kActionCreateControl));
+}
+
+// Widgets opened by an example (e.g. dialogs) are closed when another example
+// is selected, so that they don't outlive the example.
+TEST_F(ExamplesWindowLazyLoadTest,
+       OwnedWidgetsAreClosedWhenExampleIsUnselected) {
+  ExampleDescriptorVector examples;
+  examples.push_back(MakeExampleDescriptor<TestExample>("Test Example"));
+  examples.push_back(MakeExampleDescriptor<TestExample>("Second Test Example"));
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(std::move(examples)));
+  TabbedPane* tabbed_pane = GetTabbedPane();
+  ASSERT_TRUE(tabbed_pane);
+  ASSERT_EQ(0u, tabbed_pane->GetSelectedTabIndex());
+
+  // A widget opened by the selected example, owned by the examples window.
+  Widget::InitParams params = CreateParamsForTestWidget(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_POPUP);
+  params.parent = GetExamplesWidget()->GetNativeView();
+  params.bounds = gfx::Rect(0, 0, 100, 100);
+  std::unique_ptr<Widget> owned_widget = CreateTestWidget(std::move(params));
+  owned_widget->Show();
+  ASSERT_FALSE(owned_widget->IsClosed());
+
+  tabbed_pane->SelectTabAt(1, /*animate=*/false);
+  EXPECT_TRUE(owned_widget->IsClosed());
+}
+
+namespace {
+
+// An example that prints a status when it's destroyed, e.g. like an example
+// that reports closing its dialog.
+class StatusOnCloseExample : public ExampleBase {
+ public:
+  StatusOnCloseExample() = default;
+  ~StatusOnCloseExample() override { PrintStatus("Closed"); }
+
+  // ExampleBase:
+  void CreateExampleView(View* container) override {}
+};
+
+}  // namespace
+
+// A status printed while the previous example is destroyed (e.g. when its
+// dialog is closed) doesn't remain visible after switching tabs.
+TEST_F(ExamplesWindowLazyLoadTest, StatusIsHiddenAfterSwitchingTabs) {
+  ExampleDescriptorVector examples;
+  examples.push_back(MakeExampleDescriptor<TestExample>("Test Example"));
+  examples.push_back(
+      MakeExampleDescriptor<StatusOnCloseExample>("Status On Close Example"));
+  ASSERT_NO_FATAL_FAILURE(ShowWindow(std::move(examples)));
+  TabbedPane* tabbed_pane = GetTabbedPane();
+  ASSERT_TRUE(tabbed_pane);
+  Label* status_label = GetStatusLabel();
+  ASSERT_TRUE(status_label);
+  // Tabs are sorted by name, so the status example is selected.
+  ASSERT_EQ(u"Status On Close Example",
+            tabbed_pane->GetTabAt(0)->GetTitleText());
+  ASSERT_EQ(0u, tabbed_pane->GetSelectedTabIndex());
+
+  // Switching away destroys the status example, which prints a status.
+  tabbed_pane->SelectTabAt(1, /*animate=*/false);
+  EXPECT_EQ(u"Closed", status_label->GetText());
+  EXPECT_FALSE(status_label->GetVisible());
 }
 
 }  // namespace views::examples

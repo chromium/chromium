@@ -39,6 +39,10 @@ class VIEWS_EXAMPLES_EXPORT BubbleExample : public ExampleBase {
   raw_ptr<Button> standard_shadow_;
   raw_ptr<Button> no_shadow_;
   raw_ptr<Button> persistent_;
+
+  // Indices of the arrow and the background color of the next bubble.
+  int arrow_index_ = 0;
+  int color_index_ = 0;
 };
 
 }  // namespace examples

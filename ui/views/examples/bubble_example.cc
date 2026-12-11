@@ -131,10 +131,10 @@ void BubbleExample::ShowBubble(raw_ptr<Button>* button,
                                BubbleBorder::Shadow shadow,
                                bool persistent,
                                const ui::Event& event) {
-  static int arrow_index = 0, color_index = 0;
   static const int count = std::size(arrows);
-  arrow_index = (arrow_index + count + (event.IsShiftDown() ? -1 : 1)) % count;
-  BubbleBorder::Arrow arrow = arrows[arrow_index];
+  arrow_index_ =
+      (arrow_index_ + count + (event.IsShiftDown() ? -1 : 1)) % count;
+  BubbleBorder::Arrow arrow = arrows[arrow_index_];
   if (event.IsControlDown()) {
     arrow = BubbleBorder::NONE;
   } else if (event.IsAltDown()) {
@@ -143,7 +143,7 @@ void BubbleExample::ShowBubble(raw_ptr<Button>* button,
 
   // |bubble| will be destroyed by its widget when the widget is destroyed.
   auto bubble = std::make_unique<ExampleBubble>(*button, arrow);
-  bubble->SetBackgroundColor(colors[(color_index++) % std::size(colors)]);
+  bubble->SetBackgroundColor(colors[(color_index_++) % std::size(colors)]);
   bubble->set_shadow_config({.shadow_type = shadow});
   if (persistent) {
     bubble->set_close_on_deactivate(false);

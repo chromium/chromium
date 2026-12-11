@@ -148,7 +148,8 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     // set, so TabSelectedAt() isn't called for it. Realize it explicitly. If
     // there are no examples, the index is TabbedPaneTabStrip::kNoSelectedTab,
     // which RealizeExample() ignores.
-    RealizeExample(tabbed_pane_->GetSelectedTabIndex());
+    selected_index_ = tabbed_pane_->GetSelectedTabIndex();
+    RealizeExample(selected_index_);
   }
 
   // Sets the status area (at the bottom of the window) to |status|.
@@ -158,8 +159,10 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
   }
 
   void TabSelectedAt(int index) override {
+    DestroyExample(selected_index_);
     status_label_->SetVisible(false);
-    RealizeExample(base::checked_cast<size_t>(index));
+    selected_index_ = base::checked_cast<size_t>(index);
+    RealizeExample(selected_index_);
   }
 
  private:
@@ -225,9 +228,34 @@ class ExamplesWindowContentsView : public View, public TabbedPaneListener {
     slot.host->AddChildView(std::move(container));
   }
 
+  // Destroys the example at `index` and its views, if it exists. The example is
+  // created again by the next RealizeExample() call.
+  void DestroyExample(size_t index) {
+    if (index >= slots_.size()) {
+      return;
+    }
+    ExampleSlot& slot = slots_[index];
+    if (!slot.instance) {
+      return;
+    }
+    // Close the widgets owned by the examples window (e.g. the example's
+    // dialogs and bubbles). They all belong to this example, since only
+    // the selected example exists.
+    if (Widget* widget = GetWidget()) {
+      Widget::ForEachOwnedWidget(
+          widget->GetNativeView(),
+          [](Widget* owned_widget) { owned_widget->CloseNow(); });
+    }
+    slot.instance.reset();
+    slot.host->RemoveAllChildViews();
+  }
+
   raw_ptr<Label> status_label_ = nullptr;
   raw_ptr<TabbedPane> tabbed_pane_ = nullptr;
   std::vector<ExampleSlot> slots_;
+
+  // Index of the selected example, the only one that is realized.
+  size_t selected_index_ = TabbedPaneTabStrip::kNoSelectedTab;
 };
 
 class ExamplesWindowContents : public WidgetDelegate {

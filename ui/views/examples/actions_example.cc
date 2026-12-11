@@ -9,11 +9,13 @@
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -158,12 +160,18 @@ class ActionItemComboboxModel : public ui::ComboboxModel {
   actions::ActionItem* GetActionItemAt(size_t index) const;
 
  private:
-  actions::ActionItemVector items_;
+  // Weak pointers, since ActionsExample removes the actions when it's
+  // destroyed, which happens before the combobox owning this model is.
+  std::vector<base::WeakPtr<actions::ActionItem>> items_;
 };
 
 ActionItemComboboxModel::ActionItemComboboxModel(
     actions::ActionItem* action_scope) {
-  actions::ActionManager::Get().GetActions(items_, action_scope);
+  actions::ActionItemVector items;
+  actions::ActionManager::Get().GetActions(items, action_scope);
+  for (actions::ActionItem* item : items) {
+    items_.push_back(item->GetAsWeakPtr());
+  }
 }
 
 size_t ActionItemComboboxModel::GetItemCount() const {
@@ -171,12 +179,13 @@ size_t ActionItemComboboxModel::GetItemCount() const {
 }
 
 std::u16string ActionItemComboboxModel::GetItemAt(size_t index) const {
-  return std::u16string(GetActionItemAt(index)->GetText());
+  actions::ActionItem* item = GetActionItemAt(index);
+  return item ? std::u16string(item->GetText()) : std::u16string();
 }
 
 actions::ActionItem* ActionItemComboboxModel::GetActionItemAt(
     size_t index) const {
-  return items_[index];
+  return items_[index].get();
 }
 
 class ControlTypeComboboxModel : public ui::ComboboxModel {
@@ -215,7 +224,18 @@ ActionsExample::ActionsExample() {
                               base::Unretained(this))));
 }
 
-ActionsExample::~ActionsExample() = default;
+ActionsExample::~ActionsExample() {
+  // Remove the actions this example added to the global ActionManager. Their
+  // callbacks are bound to this example, and re-creating the example would
+  // otherwise add a second set of actions with the same IDs.
+  actions::ActionManager& manager = actions::ActionManager::Get();
+  for (raw_ptr<actions::ActionItem>* action :
+       {&example_actions_, &control_actions_}) {
+    if (*action) {
+      manager.RemoveAction(action->ExtractAsDangling());
+    }
+  }
+}
 
 void ActionsExample::CreateExampleView(View* container) {
   Builder<View>(container)
@@ -398,6 +418,7 @@ void ActionsExample::CreateActions(actions::ActionManager* manager) {
                            .SetActionId(kActionTest3))
           .Build(),
       actions::ActionItem::Builder()
+          .CopyAddressTo(&control_actions_)
           .AddChildren(
               actions::ActionItem::Builder(
                   base::BindRepeating(&ActionsExample::AssignAction,
@@ -464,27 +485,26 @@ void ActionsExample::AssignAction(actions::ActionItem* action,
 
 void ActionsExample::CreateControl(actions::ActionItem* action,
                                    actions::ActionInvocationContext context) {
-  static int control_num = 0;
   std::unique_ptr<View> new_view;
   const std::optional<size_t> selected_index =
       available_controls_->GetSelectedIndex();
   switch (selected_index.value_or(0)) {
     case 0:
       new_view = Builder<MdTextButton>()
-                     .SetText(u"Button " + base::NumberToString16(control_num))
+                     .SetText(u"Button " + base::NumberToString16(control_num_))
                      .Build();
       break;
     case 1:
       new_view =
           Builder<Checkbox>()
-              .SetText(u"Checkbox " + base::NumberToString16(control_num))
+              .SetText(u"Checkbox " + base::NumberToString16(control_num_))
               .Build();
       break;
     default:
       NOTREACHED();
   }
   action_panel_->AddChildView(std::move(new_view));
-  ++control_num;
+  ++control_num_;
 }
 
 actions::ActionItem* ActionsExample::GetSelectedAction() const {

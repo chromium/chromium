@@ -309,9 +309,8 @@ void ButtonExample::LabelButtonPressed(LabelButton* label_button,
               ? ui::ImageModel::FromImageSkia(*icon_)
               : ui::ImageModel());
     } else {
-      static int alignment = 0;
       label_button->SetHorizontalAlignment(
-          static_cast<gfx::HorizontalAlignment>(++alignment % 3));
+          static_cast<gfx::HorizontalAlignment>(++alignment_ % 3));
     }
   } else if (event.IsShiftDown()) {
     if (event.IsAltDown()) {

@@ -57,6 +57,9 @@ class VIEWS_EXAMPLES_EXPORT ButtonExample : public ExampleBase {
 
   // The number of times the buttons are pressed.
   int count_ = 0;
+
+  // Selects the next horizontal alignment of `label_button_`.
+  int alignment_ = 0;
 };
 
 }  // namespace examples

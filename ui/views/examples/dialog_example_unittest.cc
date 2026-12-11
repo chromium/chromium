@@ -21,12 +21,15 @@
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/combobox/combobox.h"
+#include "ui/views/controls/tabbed_pane/tabbed_pane.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/examples/example_descriptor.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/dialog_delegate.h"
@@ -34,6 +37,15 @@
 namespace views::examples {
 
 namespace {
+
+// An example to select instead of DialogExample, which destroys it.
+class OtherExample : public ExampleBase {
+ public:
+  OtherExample() = default;
+
+  // ExampleBase:
+  void CreateExampleView(View* container) override {}
+};
 
 // A way to show a dialog in DialogExample: the mode (the index in the mode
 // combobox) and the state of the Bubble and Persistent checkboxes.
@@ -69,10 +81,11 @@ class DialogExampleTest : public ViewsTestBase {
           example_ = example.get();
           return example;
         })));
+    examples.push_back(MakeExampleDescriptor<OtherExample>("Other Example"));
     ShowExamplesWindow(base::DoNothing(), std::move(examples), GetContext(),
                        /*under_test=*/true);
     ASSERT_TRUE(GetExamplesWidget());
-    // DialogExample is the only example, so it's selected and created.
+    // Tabs are sorted by name, so DialogExample is selected.
     ASSERT_TRUE(example_);
   }
 
@@ -84,6 +97,12 @@ class DialogExampleTest : public ViewsTestBase {
   }
 
  protected:
+  // Destroys the example by selecting another one.
+  void SelectOtherExample() {
+    example_ = nullptr;
+    GetTabbedPane()->SelectTabAt(1, /*animate=*/false);
+  }
+
   // Closes the examples window, which also destroys the example.
   void CloseExamplesWindow() {
     example_ = nullptr;
@@ -115,6 +134,19 @@ class DialogExampleTest : public ViewsTestBase {
   DialogDelegate* GetOpenDialog() { return example_->GetOpenDialog(); }
 
  private:
+  TabbedPane* GetTabbedPane() {
+    // Widget::GetContentsView() returns the NonClientView for a window with a
+    // frame, so use the delegate's contents view.
+    View* contents_view =
+        GetExamplesWidget()->widget_delegate()->GetContentsView();
+    for (View* child : contents_view->children()) {
+      if (auto* tabbed_pane = AsViewClass<TabbedPane>(child)) {
+        return tabbed_pane;
+      }
+    }
+    return nullptr;
+  }
+
   // The example while it exists. Reset before the example is destroyed.
   raw_ptr<DialogExample> example_ = nullptr;
 };
@@ -139,6 +171,17 @@ TEST_P(DialogExampleModeTest, ShowTwiceKeepsOneDialog) {
 
   SetTitle(u"New title");
   EXPECT_EQ(u"New title", second->widget_delegate()->GetWindowTitle());
+}
+
+// The dialog is closed when the example is destroyed because another example
+// is selected.
+TEST_P(DialogExampleModeTest, SelectingOtherExampleClosesDialog) {
+  SetMode(GetParam());
+  base::WeakPtr<Widget> dialog = PressShow();
+  ASSERT_TRUE(dialog);
+
+  SelectOtherExample();
+  EXPECT_FALSE(dialog);
 }
 
 // The dialog is closed when the examples window is closed, including a dialog
