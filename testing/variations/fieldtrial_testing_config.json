@@ -10421,14 +10421,14 @@
             ]
         }
     ],
-    "GlicColdWarmingInitiallyHidden": [
+    "GlicColdWarmingChromeOS": [
         {
             "platforms": [
                 "chromeos"
             ],
             "experiments": [
                 {
-                    "name": "Enabled_Warming300s_20261203",
+                    "name": "Enabled",
                     "params": {
                         "glic-warming-delay-ms": "300000",
                         "glic-warming-min-required-ram-mb": "7168"
