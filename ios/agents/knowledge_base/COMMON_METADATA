@@ -728,4 +728,11 @@ agentic_review {
     content_patterns: "\\bTestProfileManagerIOS\\b"
     rules: "ios/agents/knowledge_base/rules/chrome/declare-scoped-testing-local-state-before-profiles.md"
   }
+  capability_groups {
+    path_expression: "ios/(?:.*/)?[^/]*\\.(?:cc|h|mm)"
+    path_expression_exclusion: "ios/third_party/.*"
+    content_patterns: "\\}\\s*else\\b"
+    content_patterns: "(?m)^[ \\t]*else\\b"
+    rules: "ios/agents/knowledge_base/rules/general/prefer-early-return-over-else.md"
+  }
 }

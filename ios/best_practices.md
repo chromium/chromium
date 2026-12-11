@@ -411,6 +411,15 @@ ______________________________________________________________________
     only exception is `DCHECK_CALLED_ON_VALID_SEQUENCE()` /
     `DCHECK_CALLED_ON_VALID_THREAD()`, which have no `CHECK` equivalent.)
 
+### Control Flow and Early Returns
+
+- **Prefer early returns over unnecessary `else` blocks:** Keep control flow
+  flat by omitting `else` after `return`, `continue`, or `break`, and returning
+  early from a clearly shorter final branch. Leave `if (@available(...))` and
+  `if constexpr` blocks intact. When neither branch exits early, keep
+  `if`/`else` for `else if` chains, short symmetric branches, or when code
+  follows.
+
 ### Deallocation and Deterministic Cleanup
 
 Objective-C object deallocation timing (`-dealloc`) is non-deterministic: UIKit
