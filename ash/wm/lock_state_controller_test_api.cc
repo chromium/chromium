@@ -14,4 +14,8 @@ LockStateControllerTestApi::LockStateControllerTestApi(
 
 LockStateControllerTestApi::~LockStateControllerTestApi() = default;
 
+void LockStateControllerTestApi::TriggerPostUnlockFailTimeout() {
+  controller_->post_unlock_fail_timer_.FireNow();
+}
+
 }  // namespace ash

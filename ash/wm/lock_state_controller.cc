@@ -593,6 +593,13 @@ void LockStateController::OnLockStateChanged(bool locked) {
       kPauseTimeout);
 
   if (locked) {
+    // Discard any in-flight post-unlock animation state before re-locking so
+    // neither its timeout nor a stale completion callback runs while locked.
+    post_unlock_fail_timer_.Stop();
+    post_unlock_weak_ptr_factory_.InvalidateWeakPtrs();
+    animating_unlock_ = false;
+    pb_pressed_during_unlock_ = false;
+
     StartPostLockAnimation();
 
     lock_fail_timer_.Stop();
@@ -681,6 +688,17 @@ void LockStateController::StartPostLockAnimation() {
                               &LockStateController::OnPostLockFailTimeout);
 }
 
+void LockStateController::OnPostLockFailTimeout() {
+  VLOG(1) << "OnPostLockFailTimeout";
+  PostLockAnimationFinished(true);
+}
+
+void LockStateController::OnPostUnlockFailTimeout() {
+  VLOG(1) << "OnPostUnlockFailTimeout";
+  post_unlock_weak_ptr_factory_.InvalidateWeakPtrs();
+  UnlockAnimationAfterLockUIDestroyedFinished(/*aborted=*/true);
+}
+
 void LockStateController::StartUnlockAnimationBeforeLockUIDestroyed(
     base::OnceClosure callback) {
   VLOG(1) << "StartUnlockAnimationBeforeLockUIDestroyed";
@@ -701,9 +719,16 @@ void LockStateController::StartUnlockAnimationBeforeLockUIDestroyed(
 
 void LockStateController::StartUnlockAnimationAfterLockUIDestroyed() {
   VLOG(1) << "StartUnlockAnimationAfterLockUIDestroyed";
+  // Amount of time to wait for our post-unlock animation before giving up.
+  static constexpr base::TimeDelta kPostUnlockFailTimeout =
+      base::Seconds(2 * kTimeoutMultiplier);
+  animating_unlock_ = true;
+  post_unlock_weak_ptr_factory_.InvalidateWeakPtrs();
+  post_unlock_fail_timer_.Start(FROM_HERE, kPostUnlockFailTimeout, this,
+                                &LockStateController::OnPostUnlockFailTimeout);
   auto next_animation_starter = base::BindOnce(
       &LockStateController::UnlockAnimationAfterLockUIDestroyedFinished,
-      weak_ptr_factory_.GetWeakPtr());
+      post_unlock_weak_ptr_factory_.GetWeakPtr());
   SessionStateAnimator::AnimationSequence* animation_sequence =
       animator_->BeginAnimationSequence(std::move(next_animation_starter));
 
@@ -753,11 +778,6 @@ void LockStateController::PreLockAnimationFinished(bool request_lock,
   lock_duration_timer_ = std::make_unique<base::ElapsedTimer>();
 }
 
-void LockStateController::OnPostLockFailTimeout() {
-  VLOG(1) << "OnPostLockFailTimeout";
-  PostLockAnimationFinished(true);
-}
-
 void LockStateController::PostLockAnimationFinished(bool aborted) {
   VLOG(1) << "PostLockAnimationFinished: aborted=" << aborted;
   if (!animating_lock_)
@@ -774,6 +794,11 @@ void LockStateController::UnlockAnimationAfterLockUIDestroyedFinished(
     bool aborted) {
   VLOG(1) << "UnlockAnimationAfterLockUIDestroyedFinished: aborted=" << aborted;
   animating_unlock_ = false;
+  post_unlock_fail_timer_.Stop();
+  if (system_is_locked_) {
+    pb_pressed_during_unlock_ = false;
+    return;
+  }
   if (pb_pressed_during_unlock_) {
     Shell::Get()->session_controller()->LockScreen();
     pb_pressed_during_unlock_ = false;

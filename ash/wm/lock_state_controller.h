@@ -161,6 +161,7 @@ class ASH_EXPORT LockStateController : public aura::WindowTreeHostObserver,
                         bool request_lock_on_completion);
   void StartPostLockAnimation();
   void OnPostLockFailTimeout();
+  void OnPostUnlockFailTimeout();
   // This method calls |callback| when animation completes.
   void StartUnlockAnimationBeforeLockUIDestroyed(base::OnceClosure callback);
   void StartUnlockAnimationAfterLockUIDestroyed();
@@ -315,6 +316,11 @@ class ASH_EXPORT LockStateController : public aura::WindowTreeHostObserver,
   // that our request got dropped.
   base::OneShotTimer post_lock_fail_timer_;
 
+  // Started when we call `StartUnlockAnimationAfterLockUIDestroyed()`. When it
+  // fires, we assume the unlock animation completion callback was dropped so
+  // `animating_unlock_` does not remain stuck.
+  base::OneShotTimer post_unlock_fail_timer_;
+
   // Started when a cancelable shutdown requested and the shutdown animation
   // triggered. When it fires, the real non-cancelable shutdown will start.
   base::OneShotTimer cancelable_shutdown_timer_;
@@ -365,6 +371,9 @@ class ASH_EXPORT LockStateController : public aura::WindowTreeHostObserver,
   std::optional<viz::FrameEvictionManager::ScopedPause>
       scoped_frame_eviction_pause_;
 
+  // Invalidated on post-unlock timeout or when a new post-unlock animation
+  // starts, so stale post-unlock completion callbacks are ignored.
+  base::WeakPtrFactory<LockStateController> post_unlock_weak_ptr_factory_{this};
   base::WeakPtrFactory<LockStateController> weak_ptr_factory_{this};
 };
 

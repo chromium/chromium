@@ -26,6 +26,7 @@
 #include "ash/utility/layer_copy_animator.h"
 #include "ash/wallpaper/views/wallpaper_view.h"
 #include "ash/wallpaper/views/wallpaper_widget_controller.h"
+#include "ash/wallpaper/wallpaper_controller_impl.h"
 #include "ash/wm/lock_state_controller_test_api.h"
 #include "ash/wm/overview/overview_controller.h"
 #include "ash/wm/session_state_animator.h"
@@ -931,6 +932,127 @@ TEST_P(LockStateControllerAnimationTest, TestHiddenWallpaperLockUnlock) {
   ExpectUnlockAfterUIDestroyedAnimationFinished("13");
 
   ExpectUnlockedState("14");
+}
+
+// Tests that a stalled post-unlock animation times out, clears
+// `animating_unlock_`, and allows subsequent `LockWithoutAnimation()` calls to
+// lock.
+TEST_F(LockStateControllerTest,
+       PostUnlockAnimationTimeoutClearsAnimatingUnlock) {
+  LockScreen();
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  ExpectLockedState("locked");
+
+  SuccessfulAuthentication(nullptr);
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  UnlockScreen();
+  EXPECT_TRUE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+
+  // Simulate the unlock animation completion callback timing out.
+  lock_state_test_api_->TriggerPostUnlockFailTimeout();
+  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_FALSE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+
+  // Subsequent `LockWithoutAnimation()` calls are no longer deferred.
+  lock_state_controller_->LockWithoutAnimation();
+  GetSessionControllerClient()->FlushForTest();
+  EXPECT_TRUE(lock_state_test_api_->is_animating_lock());
+  EXPECT_TRUE(Shell::Get()->session_controller()->IsScreenLocked());
+}
+
+// Tests that completing the post-unlock animation normally stops the timeout
+// timer.
+TEST_F(LockStateControllerTest, PostUnlockAnimationCompletionStopsTimeout) {
+  LockScreen();
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  SuccessfulAuthentication(nullptr);
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  UnlockScreen();
+  ASSERT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_FALSE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+}
+
+// Tests that starting a new post-unlock animation invalidates any pending
+// completion callback from the previous sequence so it cannot clear
+// `animating_unlock_` or stop the new timer.
+TEST_F(LockStateControllerTest, NewPostUnlockAnimationDropsPreviousCallback) {
+  LockScreen();
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  SuccessfulAuthentication(nullptr);
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  UnlockScreen();
+  LockScreen();
+  UnlockScreen();
+  EXPECT_TRUE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+}
+
+// Tests that calling `LockWithoutAnimation()` during the post-unlock animation
+// still locks the screen when the post-unlock animation times out, and a late
+// completion afterward does not interfere with the locked state.
+TEST_F(LockStateControllerTest,
+       LockWithoutAnimationDuringPostUnlockTimeoutRelocks) {
+  LockScreen();
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  ExpectLockedState("locked");
+
+  SuccessfulAuthentication(nullptr);
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  UnlockScreen();
+  ASSERT_TRUE(lock_state_test_api_->is_animating_unlock());
+  ASSERT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+
+  lock_state_controller_->LockWithoutAnimation();
+  GetSessionControllerClient()->FlushForTest();
+  auto* session_controller = Shell::Get()->session_controller();
+  EXPECT_FALSE(session_controller->IsScreenLocked());
+
+  lock_state_test_api_->TriggerPostUnlockFailTimeout();
+  GetSessionControllerClient()->FlushForTest();
+  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_FALSE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+  EXPECT_TRUE(session_controller->IsScreenLocked());
+
+  // A late completion callback from the timed-out sequence must be ignored.
+  auto* wallpaper_controller = Shell::Get()->wallpaper_controller();
+  wallpaper_controller->UpdateWallpaperBlurForLockState(true);
+  ASSERT_TRUE(wallpaper_controller->IsWallpaperBlurredForLockState());
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  EXPECT_TRUE(session_controller->IsScreenLocked());
+  EXPECT_TRUE(wallpaper_controller->IsWallpaperBlurredForLockState());
+}
+
+// Tests that re-locking while the post-unlock animation is still in flight
+// cancels the pending post-unlock timeout and completion callback, keeping
+// lock-screen wallpaper blur intact when the stale animation finishes.
+TEST_F(LockStateControllerTest,
+       RelockDuringPostUnlockAnimationCancelsTimeoutAndKeepsBlur) {
+  LockScreen();
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  ExpectLockedState("locked");
+
+  SuccessfulAuthentication(nullptr);
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  UnlockScreen();
+  ASSERT_TRUE(lock_state_test_api_->is_animating_unlock());
+  ASSERT_TRUE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+
+  // Lock directly while the post-unlock animation is still in flight.
+  LockScreen();
+  EXPECT_FALSE(lock_state_test_api_->is_animating_unlock());
+  EXPECT_FALSE(lock_state_test_api_->post_unlock_fail_timer_is_running());
+  auto* wallpaper_controller = Shell::Get()->wallpaper_controller();
+  wallpaper_controller->UpdateWallpaperBlurForLockState(true);
+  ASSERT_TRUE(wallpaper_controller->IsWallpaperBlurredForLockState());
+
+  // Advancing the stale unlock animation sequence must not clear lock blur.
+  Advance(SessionStateAnimator::ANIMATION_SPEED_MOVE_WINDOWS);
+  EXPECT_TRUE(Shell::Get()->session_controller()->IsScreenLocked());
+  EXPECT_TRUE(wallpaper_controller->IsWallpaperBlurredForLockState());
 }
 
 // Tests the default behavior of disabling the touchscreen when the screen is
