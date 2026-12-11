@@ -5,13 +5,16 @@
 #ifndef ASH_PUBLIC_CPP_LOGIN_SCREEN_H_
 #define ASH_PUBLIC_CPP_LOGIN_SCREEN_H_
 
+#include <memory>
 #include <string>
 
 #include "ash/public/cpp/ash_public_export.h"
 #include "ash/public/cpp/login_types.h"
 #include "ash/public/cpp/management_disclosure_client.h"
-#include "base/functional/callback_forward.h"
-#include "ui/views/widget/widget.h"
+
+namespace views {
+class Widget;
+}  // namespace views
 
 namespace ash {
 
