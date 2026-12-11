@@ -139,7 +139,8 @@ class AwWebContentsDelegateAdapter extends AwWebContentsDelegate {
 
     private boolean tryToMoveFocus(int direction) {
         View focus = mContainerView.focusSearch(direction);
-        return focus != null && focus != mContainerView && focus.requestFocus();
+        // Hosts like Compose's AndroidComposeView need the direction to run their own focus search.
+        return focus != null && focus != mContainerView && focus.requestFocus(direction);
     }
 
     @Override

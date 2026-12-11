@@ -273,6 +273,41 @@ public class AwImeTest extends AwParameterizedTest {
                 });
     }
 
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView", "TextInput"})
+    public void testShiftTabMovesFocusToViewAboveWebView() throws Throwable {
+        mActivityTestRule.loadHtmlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                "<a id='a' href='#'>Link</a>");
+        ThreadUtils.runOnUiThreadBlocking((Runnable) () -> mTestContainerView.requestFocus());
+        String focusLinkJs = "document.getElementById('a').focus(); document.hasFocus()";
+        CriteriaHelper.pollInstrumentationThread(
+                () ->
+                        "true"
+                                .equals(
+                                        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                                                mTestContainerView.getAwContents(),
+                                                mContentsClient,
+                                                focusLinkJs)));
+
+        KeyEvent shiftTab =
+                new KeyEvent(
+                        /* downTime= */ 0,
+                        /* eventTime= */ 0,
+                        KeyEvent.ACTION_DOWN,
+                        KeyEvent.KEYCODE_TAB,
+                        /* repeat= */ 0,
+                        KeyEvent.META_SHIFT_ON);
+        ThreadUtils.runOnUiThreadBlocking(() -> mTestContainerView.dispatchKeyEvent(shiftTab));
+
+        CriteriaHelper.pollUiThread(
+                () ->
+                        Criteria.checkThat(
+                                mActivityTestRule.getActivity().getCurrentFocus(), is(mEditText)));
+    }
+
     private void scrollBottomOfNodeIntoView(String nodeId) throws Exception {
         mActivityTestRule.executeJavaScriptAndWaitForResult(
                 mTestContainerView.getAwContents(),
