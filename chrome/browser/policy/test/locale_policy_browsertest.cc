@@ -35,10 +35,6 @@ class LocalePolicyTest : public PolicyTest {
                  POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD, base::Value("fr"),
                  nullptr);
     provider_.UpdateChromePolicy(policies);
-    // The "en-US" ResourceBundle is always loaded before this step for tests,
-    // but in this test we want the browser to load the bundle as it
-    // normally would.
-    ui::ResourceBundle::CleanupSharedInstance();
   }
 };
 
