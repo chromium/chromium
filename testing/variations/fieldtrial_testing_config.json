@@ -22012,6 +22012,24 @@
             ]
         }
     ],
+    "WebAuthnLargeBlobRustCompression": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "WebAuthnLargeBlobRustCompression"
+                    ]
+                }
+            ]
+        }
+    ],
     "WebContentsDiscard": [
         {
             "platforms": [
