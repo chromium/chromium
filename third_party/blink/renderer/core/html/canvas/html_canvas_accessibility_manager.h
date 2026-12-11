@@ -43,14 +43,15 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   // accessibility related information.
   static constexpr base::TimeDelta kUMATimerDelay = base::Seconds(5);
 
-  // Delay before triggering OCR after the canvas image becomes stable.
-  static constexpr base::TimeDelta kOCRDelay = base::Seconds(1);
+  // Delay before requesting annotation after the canvas image becomes stable.
+  static constexpr base::TimeDelta kAnnotationDelay = base::Seconds(1);
 
-  // Maximum time an OCR request can be postponed before rescheduling ceases.
-  static constexpr base::TimeDelta kMaxOCRDelay = base::Seconds(5);
+  // Maximum time an annotation request can be postponed before rescheduling
+  // ceases.
+  static constexpr base::TimeDelta kMaxAnnotationDelay = base::Seconds(5);
 
   // Threshold of text runs count beyond which too much text is considered
-  // extracted, requiring support from the OCR service.
+  // extracted, requiring visual annotation support.
   static constexpr size_t kMaxTextRuns = 10;
 
   // Minimum pixel size in either dimension for canvas text visibility.
@@ -112,8 +113,8 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   void OnUpdate();
 
   // Called when the canvas transitions from origin-clean to tainted. Cancels
-  // any pending OCR request and, in advanced mode, marks the canvas element
-  // dirty in AXObjectCache.
+  // any pending annotation request and, in advanced mode, marks the canvas
+  // element dirty in AXObjectCache.
   void OnOriginTainted();
 
   bool ShouldCaptureRenderedText() const;
@@ -126,8 +127,10 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   const String& CanvasAnnotation() const { return canvas_annotation_; }
   void UpdateAnnotation();
 
-  bool HasRequestedOCR() const { return has_requested_ocr_; }
-  void ClearHasRequestedOCR() { has_requested_ocr_ = false; }
+  // Returns true when Blink has requested renderer-side visual annotation for
+  // this canvas; cleared by the annotator once dispatched or no longer needed.
+  bool HasRequestedAnnotation() const { return has_requested_annotation_; }
+  void ClearHasRequestedAnnotation() { has_requested_annotation_ = false; }
 
   // Records the heuristic result to UMA if it hasn't been recorded yet. UMA is
   // recorded as a best effort in a timer to let the canvas element update its
@@ -139,17 +142,19 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
     return ShouldCaptureRenderedText();
   }
 
-  bool IsOCRTimerActiveForTesting() const { return ocr_timer_.IsActive(); }
+  bool IsAnnotationTimerActiveForTesting() const {
+    return annotation_timer_.IsActive();
+  }
 
  private:
   void SetHeuristicResult(HeuristicResult result);
   void RecordUma(TimerBase*);
   static bool IsTooSmall(const HTMLCanvasElement& canvas_element);
-  bool ShouldRunOCR() const;
-  void ScheduleOCRIfNeeded();
-  void TriggerOCR(TimerBase*);
-  void SetOCRDeadline();
-  void ClearOCRDeadline();
+  bool ShouldRequestAnnotation() const;
+  void ScheduleAnnotationIfNeeded();
+  void TriggerAnnotation(TimerBase*);
+  void SetAnnotationDeadline();
+  void ClearAnnotationDeadline();
 
   struct RenderedTextRun {
     String text;
@@ -161,8 +166,8 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   HeuristicResult heuristic_result_ = HeuristicResult::kUnknown;
 
   HeapTaskRunnerTimer<HTMLCanvasAccessibilityManager> uma_timer_;
-  HeapTaskRunnerTimer<HTMLCanvasAccessibilityManager> ocr_timer_;
-  base::TimeTicks ocr_deadline_;
+  HeapTaskRunnerTimer<HTMLCanvasAccessibilityManager> annotation_timer_;
+  base::TimeTicks annotation_deadline_;
   bool is_uma_recorded_ = false;
 
   // Owns this object and should outlive it.
@@ -170,7 +175,7 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
 
   Vector<RenderedTextRun> text_runs_;
   String canvas_annotation_;
-  bool has_requested_ocr_ = false;
+  bool has_requested_annotation_ = false;
 };
 
 }  // namespace blink

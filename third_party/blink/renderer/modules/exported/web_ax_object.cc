@@ -335,18 +335,18 @@ bool WebAXObject::CanvasHasFallbackContent() const {
   return private_->CanvasHasFallbackContent();
 }
 
-bool WebAXObject::HasRequestedOCR() const {
+bool WebAXObject::HasRequestedAnnotation() const {
   if (IsDetached()) {
     return false;
   }
-  return private_->HasRequestedOCR();
+  return private_->HasRequestedAnnotation();
 }
 
-void WebAXObject::ClearHasRequestedOCR() const {
+void WebAXObject::ClearHasRequestedAnnotation() const {
   if (IsDetached()) {
     return;
   }
-  private_->ClearHasRequestedOCR();
+  private_->ClearHasRequestedAnnotation();
 }
 
 ax::mojom::InvalidState WebAXObject::InvalidState() const {

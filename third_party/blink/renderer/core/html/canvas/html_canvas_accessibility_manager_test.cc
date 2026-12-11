@@ -431,7 +431,7 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   EXPECT_TRUE(canvas_element_->CanvasAnnotation().empty());
 }
 
-class HTMLCanvasAccessibilityManagerOCRTest
+class HTMLCanvasAccessibilityManagerAnnotationTest
     : public HTMLCanvasAccessibilityManagerTest {
  public:
   void SetUp() override {
@@ -492,25 +492,28 @@ class HTMLCanvasAccessibilityManagerOCRTest
   std::unique_ptr<TestWebGraphicsSharedImageInterfaceProvider> sii_provider_;
 };
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRTriggerFromEmptyTextRuns) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationTriggerFromEmptyTextRuns) {
   // Initially, canvas_annotation_ is empty, which meets the "no text extracted"
-  // criteria for ShouldRunOCR(). So UpdateAnnotation() should start the OCR
-  // timer.
+  // criteria for ShouldRequestAnnotation(). So UpdateAnnotation() should start
+  // the annotation timer.
   manager_->UpdateAnnotation();
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRNoTriggerWithValidTextRuns) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationNoTriggerWithValidTextRuns) {
   // If we record some text runs that are valid and non-empty (so
-  // canvas_annotation_ is neither empty nor too long), ShouldRunOCR() should be
-  // false, and the timer should stop.
+  // canvas_annotation_ is neither empty nor too long),
+  // ShouldRequestAnnotation() should be false, and the timer should stop.
   manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
   manager_->UpdateAnnotation();
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRTriggerWithTooManyTextRuns) {
-  // If too much text is extracted (exceeds kMaxTextRuns), the OCR timer
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationTriggerWithTooManyTextRuns) {
+  // If too much text is extracted (exceeds kMaxTextRuns), the annotation timer
   // should be active again.
   for (size_t i = 0; i < HTMLCanvasAccessibilityManager::kMaxTextRuns + 1;
        ++i) {
@@ -518,237 +521,246 @@ TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRTriggerWithTooManyTextRuns) {
         "A", gfx::RectF(0, static_cast<float>(i * 50), 100, 20), 12.0f);
   }
   manager_->UpdateAnnotation();
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRTriggerOnFirstCanvasDrawing) {
-  // OCR timer is active from initialization. Stop it by recording a valid text
-  // run.
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationTriggerOnFirstCanvasDrawing) {
+  // The annotation timer is active from initialization. Stop it by recording a
+  // valid text run.
   manager_->RecordRenderedText("Hello", gfx::RectF(0, 0, 100, 20), 12.0f);
   manager_->UpdateAnnotation();
-  ASSERT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 
   // Clear text runs (simulating canvas reset or redrawing).
   manager_->ClearRenderedText();
 
-  // First draw / frame finalization: triggers the OCR timer.
+  // First draw / frame finalization: triggers the annotation timer.
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       OCRRescheduleOnSubsequentCanvasDrawing) {
-  ASSERT_LT(HTMLCanvasAccessibilityManager::kOCRDelay,
-            HTMLCanvasAccessibilityManager::kMaxOCRDelay);
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationRescheduleOnSubsequentCanvasDrawing) {
+  ASSERT_LT(HTMLCanvasAccessibilityManager::kAnnotationDelay,
+            HTMLCanvasAccessibilityManager::kMaxAnnotationDelay);
 
-  // Trigger initial OCR timer scheduling.
+  // Trigger initial annotation timer scheduling.
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  ASSERT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
   const base::TimeDelta kRescheduleDelay =
-      HTMLCanvasAccessibilityManager::kOCRDelay / 2;
+      HTMLCanvasAccessibilityManager::kAnnotationDelay / 2;
 
   // Fast forward by reschedule interval.
   FastForwardBy(kRescheduleDelay);
-  ASSERT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
   // Second draw reschedules the timer.
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
-  // Fast forward a little before another complete OCR delay.
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay -
-                HTMLCanvasAccessibilityManager::kOCRDelay / 10);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  // Fast forward a little before another complete annotation delay.
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay -
+                HTMLCanvasAccessibilityManager::kAnnotationDelay / 10);
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRFiresAfterCanvasDrawingDelay) {
-  // Trigger initial OCR timer scheduling.
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationFiresAfterCanvasDrawingDelay) {
+  // Trigger initial annotation timer scheduling.
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  ASSERT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
-  // Fast forward past the OCR delay.
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay +
-                HTMLCanvasAccessibilityManager::kOCRDelay / 10);
+  // Fast forward past the annotation delay.
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay +
+                HTMLCanvasAccessibilityManager::kAnnotationDelay / 10);
 
   // The timer must have fired and become inactive.
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       OCRTriggerFromContinuousCanvasDrawing) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationTriggerFromContinuousCanvasDrawing) {
   // First draw / frame finalization.
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
   const base::TimeDelta kDrawInterval =
-      HTMLCanvasAccessibilityManager::kOCRDelay / 10;
+      HTMLCanvasAccessibilityManager::kAnnotationDelay / 10;
   base::TimeDelta total_draw_time = base::TimeDelta();
 
-  // Continuously draw at small intervals and check that OCR is still scheduled
-  // until the total drawn time is above the threshold.
-  while (total_draw_time < HTMLCanvasAccessibilityManager::kMaxOCRDelay) {
+  // Continuously draw at small intervals and check that annotation stays
+  // scheduled until the total drawn time is above the threshold.
+  while (total_draw_time <
+         HTMLCanvasAccessibilityManager::kMaxAnnotationDelay) {
     FastForwardBy(kDrawInterval);
     canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-    EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+    EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
     total_draw_time += kDrawInterval;
   }
 
-  // At this point, total_draw_time is >= kMaxOCRDelay.
+  // At this point, total_draw_time is >= kMaxAnnotationDelay.
   // The last slot where we rescheduled was at (total_draw_time -
   // kDrawInterval). So the timer is scheduled to run at: (total_draw_time -
-  // kDrawInterval) + HTMLCanvasAccessibilityManager::kOCRDelay
+  // kDrawInterval) + HTMLCanvasAccessibilityManager::kAnnotationDelay
   //
   // Since we are currently at total_draw_time, the remaining time until the
-  // timer fires is exactly: HTMLCanvasAccessibilityManager::kOCRDelay -
+  // timer fires is exactly: HTMLCanvasAccessibilityManager::kAnnotationDelay -
   // kDrawInterval
   //
   // For safety, fast forward by a duration slightly less than this remaining
   // time and check that the timer is still active.
   const base::TimeDelta time_before_fire =
-      HTMLCanvasAccessibilityManager::kOCRDelay - kDrawInterval - kDrawInterval;
+      HTMLCanvasAccessibilityManager::kAnnotationDelay - kDrawInterval -
+      kDrawInterval;
   FastForwardBy(time_before_fire);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
   // Fast forward past the fire time and check that it has fired (inactive).
   FastForwardBy(kDrawInterval * 2);
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest, OCRNeededSignalPropagation) {
-  // Verify that canvas_element_->HasRequestedOCR() is initially false.
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       AnnotationNeededSignalPropagation) {
+  // Verify that canvas_element_->HasRequestedAnnotation() is initially false.
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
 
-  // Call PostFinalizeFrame to trigger ocr_timer_ scheduling (since text_runs_
-  // is empty).
+  // Call PostFinalizeFrame to trigger `annotation_timer_` scheduling (since
+  // `text_runs_` is empty).
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
 
-  // Fast forward by the OCR delay to let the timer fire.
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  // Fast forward by the annotation delay to let the timer fire.
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 
-  // Verify that canvas_element_->HasRequestedOCR() becomes true.
-  EXPECT_TRUE(canvas_element_->HasRequestedOCR());
+  // Verify that canvas_element_->HasRequestedAnnotation() becomes true.
+  EXPECT_TRUE(canvas_element_->HasRequestedAnnotation());
 
   // Access the WebAXObject for the canvas element.
   WebAXObject web_ax_object = WebAXObject::FromWebNode(canvas_element_.Get());
   ASSERT_FALSE(web_ax_object.IsNull());
 
-  // Verify web_ax_object.HasRequestedOCR() is true.
-  EXPECT_TRUE(web_ax_object.HasRequestedOCR());
+  // Verify web_ax_object.HasRequestedAnnotation() is true.
+  EXPECT_TRUE(web_ax_object.HasRequestedAnnotation());
 
-  // Reset it back to false by calling web_ax_object.ClearHasRequestedOCR().
-  web_ax_object.ClearHasRequestedOCR();
-  EXPECT_FALSE(web_ax_object.HasRequestedOCR());
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  // Reset it back to false by calling
+  // web_ax_object.ClearHasRequestedAnnotation().
+  web_ax_object.ClearHasRequestedAnnotation();
+  EXPECT_FALSE(web_ax_object.HasRequestedAnnotation());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       TaintedCanvasDoesNotScheduleOrRequestOCR) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       TaintedCanvasDoesNotScheduleOrRequestAnnotation) {
   AXObjectCache& cache = FlushAXObjectCache();
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
-  // Transitioning from clean to origin-tainted cancels the pending OCR timer
-  // and marks the canvas element dirty once so AXCanvasAnnotator can drop any
-  // cached OCR state.
+  // Transitioning from clean to origin-tainted cancels the pending annotation
+  // timer and marks the canvas element dirty once so AXCanvasAnnotator can drop
+  // any cached annotation state.
   canvas_element_->SetOriginTainted();
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
   EXPECT_TRUE(cache.IsDirty());
 
-  // Subsequent frames on an already-tainted canvas must neither schedule OCR
+  // Subsequent frames on an already-tainted canvas must neither schedule
+  // annotation
   // nor redundantly re-dirty the accessibility tree on every frame.
   FlushAXObjectCache();
   canvas_element_->SetOriginTainted();
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
   EXPECT_FALSE(cache.IsDirty());
 
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
 
   WebAXObject web_ax_object = WebAXObject::FromWebNode(canvas_element_.Get());
   ASSERT_FALSE(web_ax_object.IsNull());
-  EXPECT_FALSE(web_ax_object.HasRequestedOCR());
+  EXPECT_FALSE(web_ax_object.HasRequestedAnnotation());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       TaintedCanvasCapturesRenderedTextWithoutSchedulingOCR) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       TaintedCanvasCapturesRenderedTextWithoutSchedulingAnnotation) {
   canvas_element_->SetOriginTainted();
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  ASSERT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 
   // Same-origin Basic Mode text drawn via fillText/strokeText remains
-  // functional on a tainted canvas without scheduling OCR.
+  // functional on a tainted canvas without scheduling annotation.
   manager_->RecordRenderedText("Label", gfx::RectF(0, 0, 100, 20), 12.0f);
   manager_->UpdateAnnotation();
   EXPECT_EQ(manager_->CanvasAnnotation(), "Label");
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       TaintedAfterOCRRequestedClearsRequestAndMarksDirty) {
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       TaintedAfterAnnotationRequestedClearsRequestAndMarksDirty) {
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
   WebAXObject web_ax_object = WebAXObject::FromWebNode(canvas_element_.Get());
   ASSERT_FALSE(web_ax_object.IsNull());
   AXObjectCache& cache = FlushAXObjectCache();
-  ASSERT_TRUE(web_ax_object.HasRequestedOCR());
+  ASSERT_TRUE(web_ax_object.HasRequestedAnnotation());
 
-  // Tainting before serialization consumes the request clears HasRequestedOCR
-  // and marks the element dirty so stale OCR state can be flushed.
+  // Tainting before serialization consumes the request clears
+  // `HasRequestedAnnotation()` and marks the element dirty so stale
+  // annotation state can be flushed.
   canvas_element_->SetOriginTainted();
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
-  EXPECT_FALSE(web_ax_object.HasRequestedOCR());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
+  EXPECT_FALSE(web_ax_object.HasRequestedAnnotation());
   EXPECT_TRUE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       HeuristicExitClearsOCRRequestAndSubsequentTaintMarksDirty) {
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
-  ASSERT_TRUE(canvas_element_->HasRequestedOCR());
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       HeuristicExitClearsAnnotationRequestAndSubsequentTaintMarksDirty) {
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
+  ASSERT_TRUE(canvas_element_->HasRequestedAnnotation());
 
   // Adding an aria-label transitions out of kNeedsA11ySupport and clears the
-  // pending OCR request.
+  // pending annotation request.
   canvas_element_->setAttribute(html_names::kAriaLabelAttr,
                                 AtomicString("Chart"));
   UpdateAllLifecyclePhasesForTest();
   ASSERT_FALSE(manager_->NeedsA11ySupport());
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
 
   // Tainting after exiting kNeedsA11ySupport still marks the element dirty so
-  // cached pre-taint OCR text is purged.
+  // cached pre-taint annotation text is purged.
   AXObjectCache& cache = FlushAXObjectCache();
   canvas_element_->SetOriginTainted();
   EXPECT_TRUE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       TaintedOffscreenCanvasFrameCancelsOCRAndMarksDirtyOnce) {
-  // Deliver an origin-clean OffscreenCanvas frame and let the OCR timer fire.
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       TaintedOffscreenCanvasFrameCancelsAnnotationAndMarksDirtyOnce) {
+  // Deliver an origin-clean OffscreenCanvas frame and let the annotation timer
+  // fire.
   DeliverOffscreenFrame(/*origin_clean=*/true);
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
-  ASSERT_TRUE(canvas_element_->HasRequestedOCR());
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
+  ASSERT_TRUE(canvas_element_->HasRequestedAnnotation());
   AXObjectCache& cache = FlushAXObjectCache();
 
-  // Delivering a tainted OffscreenCanvas frame clears the pending OCR request
-  // and marks the placeholder dirty once even though SetOriginTainted() is not
-  // invoked on HTMLCanvasElement.
+  // Delivering a tainted OffscreenCanvas frame clears the pending annotation
+  // request and marks the placeholder dirty once even though
+  // SetOriginTainted() is not invoked on HTMLCanvasElement.
   DeliverOffscreenFrame(/*origin_clean=*/false);
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
-  EXPECT_FALSE(canvas_element_->HasRequestedOCR());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
+  EXPECT_FALSE(canvas_element_->HasRequestedAnnotation());
   EXPECT_TRUE(cache.IsDirty());
 
   // Subsequent tainted OffscreenCanvas frames do not redundantly re-dirty the
   // accessibility cache.
   FlushAXObjectCache();
   DeliverOffscreenFrame(/*origin_clean=*/false);
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
   EXPECT_FALSE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
        TaintedBeforeUnignoredPostTaskDrainsMarksDirty) {
   // Hide the canvas via CSS visibility and drain the posted
   // NotifyCanvasIgnoredStateChanged(true) task.
@@ -774,7 +786,7 @@ TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
   EXPECT_TRUE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
        TaintingWhenCanvasReadingDisabledDoesNotMarkDirty) {
   GetDocument().GetSettings()->SetDisableReadingFromCanvas(true);
   AXObjectCache& cache = FlushAXObjectCache();
@@ -785,8 +797,8 @@ TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
   EXPECT_FALSE(cache.IsDirty());
 }
 
-TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
-       ClearingTaintedCanvasReenablesOCR) {
+TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
+       ClearingTaintedCanvasReenablesAnnotation) {
   // Attach a 2D context so resetting width clears the canvas and resets its
   // origin-clean flag per the HTML specification.
   CanvasContextCreationAttributesCore attributes;
@@ -795,23 +807,24 @@ TEST_F(HTMLCanvasAccessibilityManagerOCRTest,
             nullptr);
 
   canvas_element_->SetOriginTainted();
-  ASSERT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  ASSERT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
 
   // Resetting width clears the 2D canvas and transitions it back to
-  // origin-clean, allowing subsequent draws to schedule and request OCR again.
+  // origin-clean, allowing subsequent draws to schedule and request annotation
+  // again.
   canvas_element_->setWidth(canvas_element_->width(),
                             IGNORE_EXCEPTION_FOR_TESTING);
   AXObjectCache& cache = FlushAXObjectCache();
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
-  EXPECT_TRUE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager_->IsAnnotationTimerActiveForTesting());
 
-  FastForwardBy(HTMLCanvasAccessibilityManager::kOCRDelay);
-  EXPECT_TRUE(canvas_element_->HasRequestedOCR());
+  FastForwardBy(HTMLCanvasAccessibilityManager::kAnnotationDelay);
+  EXPECT_TRUE(canvas_element_->HasRequestedAnnotation());
   EXPECT_TRUE(cache.IsDirty());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest,
-       OCRTriggeredOnAccessibilityEnabledLater) {
+       AnnotationTriggeredOnAccessibilityEnabledLater) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(
       ::features::kAccessibilityCanvas,
@@ -833,9 +846,10 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
   ASSERT_TRUE(manager);
   EXPECT_TRUE(manager->NeedsA11ySupport());
 
-  // Since accessibility was enabled later, the manager should schedule OCR
+  // Since accessibility was enabled later, the manager should schedule
+  // annotation
   // immediately.
-  EXPECT_TRUE(manager->IsOCRTimerActiveForTesting());
+  EXPECT_TRUE(manager->IsAnnotationTimerActiveForTesting());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerTest,
@@ -858,7 +872,7 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 
   // When AXObject subsequently reports `is_ignored = false`, `SetIsIgnored`
   // must initialize full AX annotation (starting `uma_timer_` and scheduling
-  // OCR).
+  // the annotation request).
   canvas_element_->OnAxObjectIgnoredStateChanged(/*is_ignored=*/false);
   WaitForAccessibilityManagerUpdate();
 
@@ -1090,7 +1104,7 @@ TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
   AXObjectCache& cache = FlushAXObjectCache();
 
   canvas_element_->SetOriginTainted();
-  EXPECT_FALSE(manager_->IsOCRTimerActiveForTesting());
+  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
   EXPECT_FALSE(cache.IsDirty());
 }
 

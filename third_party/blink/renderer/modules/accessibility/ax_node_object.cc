@@ -1533,7 +1533,7 @@ bool AXNodeObject::ComputeIsIgnored(IgnoredReasons* ignored_reasons) const {
       // When canvas accessibility is enabled, rendered canvases that meet the
       // minimum size threshold (matching
       // HTMLCanvasAccessibilityManager::kMinPixelSizeForTextVisibility) are
-      // included in the accessibility tree so automatic text capture and OCR
+      // included in the accessibility tree so automatic text capture and visual
       // annotations can run. Smaller unlabeled canvases will not be annotated
       // and remain ignored.
       if (base::FeatureList::IsEnabled(::features::kAccessibilityCanvas)) {
@@ -3702,22 +3702,22 @@ String AXNodeObject::CanvasAnnotation() const {
   return String();
 }
 
-bool AXNodeObject::HasRequestedOCR() const {
+bool AXNodeObject::HasRequestedAnnotation() const {
   if (IsDetached()) {
     return false;
   }
   if (auto* canvas = DynamicTo<HTMLCanvasElement>(GetNode())) {
-    return canvas->HasRequestedOCR();
+    return canvas->HasRequestedAnnotation();
   }
   return false;
 }
 
-void AXNodeObject::ClearHasRequestedOCR() {
+void AXNodeObject::ClearHasRequestedAnnotation() {
   if (IsDetached()) {
     return;
   }
   if (auto* canvas = DynamicTo<HTMLCanvasElement>(GetNode())) {
-    canvas->ClearHasRequestedOCR();
+    canvas->ClearHasRequestedAnnotation();
   }
 }
 

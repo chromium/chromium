@@ -263,8 +263,9 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
     return;
   }
 
-  // Do not initiate image extraction if OCR was not requested for this canvas.
-  if (!src.HasRequestedOCR()) {
+  // Do not initiate image extraction if annotation was not requested for this
+  // canvas.
+  if (!src.HasRequestedAnnotation()) {
     return;
   }
 
@@ -303,13 +304,15 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
   }
 
   if (!ConnectOcrIfNeeded()) {
-    // Keep HasRequestedOCR() set so a later update retries once connected.
+    // Keep HasRequestedAnnotation() set so a later update retries once
+    // connected.
     return;
   }
 
-  // Only clear the OCR requested state on the source node once the bitmap and
-  // OCR service connection have succeeded and the request is being dispatched.
-  src.ClearHasRequestedOCR();
+  // Only clear the annotation request flag on the source node once the
+  // bitmap and OCR service connection have succeeded and the request is being
+  // dispatched.
+  src.ClearHasRequestedAnnotation();
 
   info.pending_request_weak_factory.emplace(this);
   info.last_bitmap_hash = bitmap_hash;
@@ -322,7 +325,7 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
 
 void AXCanvasAnnotator::EvictCanvasAnnotation(const blink::WebAXObject& src,
                                               int ax_id) {
-  src.ClearHasRequestedOCR();
+  src.ClearHasRequestedAnnotation();
   canvas_annotations_.erase(ax_id);
 }
 
@@ -330,7 +333,7 @@ void AXCanvasAnnotator::KeepCachedCanvasAnnotation(
     const blink::WebAXObject& src) {
   // Keep `text` and `last_bitmap_hash` in `canvas_annotations_` and clear
   // Blink's request flag since the pixel contents have not changed.
-  src.ClearHasRequestedOCR();
+  src.ClearHasRequestedAnnotation();
 }
 
 void AXCanvasAnnotator::SetCanvasAnnotation(CanvasAnnotationInfo& info,
@@ -411,8 +414,8 @@ void AXCanvasAnnotator::ApplyCanvasAnnotation(
 
   // Dirty the canvas and schedule immediate serialization when the annotation
   // text changed or when another frame was queued while this request was in
-  // flight (`canvas.HasRequestedOCR()`).
-  if (text_changed || canvas.HasRequestedOCR()) {
+  // flight (`canvas.HasRequestedAnnotation()`).
+  if (text_changed || canvas.HasRequestedAnnotation()) {
     MarkCanvasDirty(canvas, ax_context);
   }
 }

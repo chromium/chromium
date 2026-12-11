@@ -159,8 +159,10 @@ class BLINK_EXPORT WebAXObject {
   bool IsEditable() const;
   bool AriaOwns(std::vector<WebAXObject>& owns_elements) const;
   bool CanvasHasFallbackContent() const;
-  bool HasRequestedOCR() const;
-  void ClearHasRequestedOCR() const;
+  // Returns true when Blink has requested renderer-side visual annotation for
+  // this canvas; cleared by the annotator once dispatched or no longer needed.
+  bool HasRequestedAnnotation() const;
+  void ClearHasRequestedAnnotation() const;
   ax::mojom::InvalidState InvalidState() const;
   int HeadingLevel() const;
   int HierarchicalLevel() const;

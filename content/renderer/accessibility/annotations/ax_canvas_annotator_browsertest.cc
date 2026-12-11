@@ -181,7 +181,7 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
 
   // Transfers a solid-color ImageBitmap into the canvas inside a Blink timer
   // task so DidProcessTask runs PostFinalizeFrame() and starts Blink's
-  // 1-second OCR debounce timer without requiring a GPU channel in
+  // 1-second annotation debounce timer without requiring a GPU channel in
   // RenderViewTest.
   void DrawSolidBitmap(SkColor color) {
     std::string script = base::StringPrintf(
@@ -203,9 +203,9 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
     ExecuteJavaScriptForTests(script);
   }
 
-  // Advances mock time past Blink's 1-second kOCRDelay and flushes pending
-  // accessibility updates to AXCanvasAnnotator.
-  void AdvancePastOcrDelayAndSerialize() {
+  // Advances mock time past Blink's 1-second `kAnnotationDelay` and flushes
+  // pending accessibility updates to AXCanvasAnnotator.
+  void AdvancePastAnnotationDelayAndSerialize() {
     task_environment_.FastForwardBy(base::Milliseconds(1200));
     SendPendingAccessibilityEvents();
   }
@@ -226,12 +226,12 @@ class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
     LoadHTMLAndRefreshAccessibilityTree(html.c_str());
   }
 
-  // Draws `color`, advances past Blink's OCR debounce delay, waits for the
-  // resulting Mojo OCR request, and returns its 0-based callback index.
+  // Draws `color`, advances past Blink's annotation debounce delay, waits for
+  // the resulting Mojo OCR request, and returns its 0-based callback index.
   size_t DrawAndWaitForOcrRequest(SkColor color) {
     const size_t request_index = fake_annotator_.call_count();
     DrawSolidBitmap(color);
-    AdvancePastOcrDelayAndSerialize();
+    AdvancePastAnnotationDelayAndSerialize();
     fake_annotator_.WaitForCalls(request_index + 1);
     return request_index;
   }
@@ -279,7 +279,7 @@ TEST_F(AXCanvasAnnotatorTest, SkipsDuplicateOcrWhenPixelsAreUnchanged) {
   // Redrawing identical pixels must preserve the cached annotation without
   // dispatching a duplicate PerformOcrAndReturnAnnotation request.
   DrawSolidBitmap(SK_ColorRED);
-  AdvancePastOcrDelayAndSerialize();
+  AdvancePastAnnotationDelayAndSerialize();
   EXPECT_EQ(fake_annotator_.call_count(), 1u);
   EXPECT_EQ(GetLatestCanvasAnnotation(), "First frame");
 
@@ -297,9 +297,9 @@ TEST_F(AXCanvasAnnotatorTest, WaitsForPendingOcrBeforeDispatchingNextFrame) {
 
   // Mutating the canvas while the first OCR request is still in flight must
   // not dispatch a concurrent second request yet, while keeping
-  // HasRequestedOCR() armed for the follow-up serialization pass.
+  // `HasRequestedAnnotation()` armed for the follow-up serialization pass.
   DrawSolidBitmap(SK_ColorGREEN);
-  AdvancePastOcrDelayAndSerialize();
+  AdvancePastAnnotationDelayAndSerialize();
   EXPECT_EQ(fake_annotator_.call_count(), 1u);
 
   // Completing the first request triggers immediate re-serialization, which
@@ -578,7 +578,7 @@ TEST_F(AXCanvasAnnotatorLazyModeTest,
        LazilyCreatesAnnotatorOnScreenReaderModeAndReusesCache) {
   LoadCanvasPage();
   DrawSolidBitmap(SK_ColorRED);
-  AdvancePastOcrDelayAndSerialize();
+  AdvancePastAnnotationDelayAndSerialize();
 
   // Without kScreenReader, AXCanvasAnnotator is not created and no OCR pipe is
   // bound.
@@ -587,7 +587,8 @@ TEST_F(AXCanvasAnnotatorLazyModeTest,
   EXPECT_TRUE(GetLatestCanvasAnnotation().empty());
 
   // Enabling kScreenReader lazily creates AXCanvasAnnotator in `ax_annotators_`
-  // and processes the pending HasRequestedOCR() state without navigating.
+  // and processes the pending `HasRequestedAnnotation()` state without
+  // navigating.
   ui::AXMode screen_reader_mode = ui::kAXModeComplete;
   screen_reader_mode.set_mode(ui::AXMode::kScreenReader, true);
   SetMode(screen_reader_mode);
@@ -623,7 +624,7 @@ TEST_F(AXCanvasAnnotatorOcrDisabledTest,
        SkipsOcrWhenScreenAiOcrFeatureIsDisabled) {
   LoadCanvasPage();
   DrawSolidBitmap(SK_ColorRED);
-  AdvancePastOcrDelayAndSerialize();
+  AdvancePastAnnotationDelayAndSerialize();
 
   EXPECT_EQ(fake_annotator_.bind_count(), 0u);
   EXPECT_EQ(fake_annotator_.call_count(), 0u);

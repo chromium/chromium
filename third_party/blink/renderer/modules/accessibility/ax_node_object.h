@@ -166,8 +166,8 @@ class MODULES_EXPORT AXNodeObject : public AXObject {
   float FontWeight() const final;
   bool CanvasHasFallbackContent() const final;
   String CanvasAnnotation() const final;
-  bool HasRequestedOCR() const final;
-  void ClearHasRequestedOCR() final;
+  bool HasRequestedAnnotation() const final;
+  void ClearHasRequestedAnnotation() final;
   int HeadingLevel() const final;
   unsigned HierarchicalLevel() const final;
   void SerializeMarkerAttributes(ui::AXNodeData* node_data) const override;

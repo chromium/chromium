@@ -2346,13 +2346,14 @@ String HTMLCanvasElement::CanvasAnnotation() const {
   return String();
 }
 
-bool HTMLCanvasElement::HasRequestedOCR() const {
-  return accessibility_manager_ && accessibility_manager_->HasRequestedOCR();
+bool HTMLCanvasElement::HasRequestedAnnotation() const {
+  return accessibility_manager_ &&
+         accessibility_manager_->HasRequestedAnnotation();
 }
 
-void HTMLCanvasElement::ClearHasRequestedOCR() {
+void HTMLCanvasElement::ClearHasRequestedAnnotation() {
   if (accessibility_manager_) {
-    accessibility_manager_->ClearHasRequestedOCR();
+    accessibility_manager_->ClearHasRequestedAnnotation();
   }
 }
 

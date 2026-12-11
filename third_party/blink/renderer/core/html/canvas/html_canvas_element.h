@@ -297,8 +297,8 @@ class CORE_EXPORT HTMLCanvasElement final
   void ClearRenderedText() override;
   bool ShouldCaptureRenderedText() override;
   String CanvasAnnotation() const;
-  bool HasRequestedOCR() const;
-  void ClearHasRequestedOCR();
+  bool HasRequestedAnnotation() const;
+  void ClearHasRequestedAnnotation();
 
   void Trace(Visitor*) const override;
 

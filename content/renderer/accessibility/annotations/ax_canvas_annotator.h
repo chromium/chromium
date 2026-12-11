@@ -89,12 +89,12 @@ class CONTENT_EXPORT AXCanvasAnnotator : public AXAnnotator {
   // cached state accordingly.
   void RefreshCanvasAnnotation(const blink::WebAXObject& src, int ax_id);
 
-  // Clears Blink's OCR request flag on `src` and removes any cached or pending
-  // annotation for `ax_id`.
+  // Clears Blink's annotation request flag on `src` and removes any cached or
+  // pending annotation for `ax_id`.
   void EvictCanvasAnnotation(const blink::WebAXObject& src, int ax_id);
 
-  // Clears Blink's OCR request flag on `src` while retaining the existing
-  // cached annotation.
+  // Clears Blink's annotation request flag on `src` while retaining the
+  // existing cached annotation.
   void KeepCachedCanvasAnnotation(const blink::WebAXObject& src);
 
   // Stores the completed OCR `text` in `info` and clears its pending state.

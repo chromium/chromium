@@ -71,9 +71,9 @@ HTMLCanvasAccessibilityManager::HTMLCanvasAccessibilityManager(
     HTMLCanvasElement* canvas_element)
     : is_ignored_(is_ignored),
       uma_timer_(task_runner, this, &HTMLCanvasAccessibilityManager::RecordUma),
-      ocr_timer_(std::move(task_runner),
-                 this,
-                 &HTMLCanvasAccessibilityManager::TriggerOCR),
+      annotation_timer_(std::move(task_runner),
+                        this,
+                        &HTMLCanvasAccessibilityManager::TriggerAnnotation),
       canvas_element_(canvas_element) {
   if (is_ignored_.has_value()) {
     OnUpdate();
@@ -201,14 +201,14 @@ void HTMLCanvasAccessibilityManager::OnUpdate() {
 }
 
 void HTMLCanvasAccessibilityManager::OnOriginTainted() {
-  ocr_timer_.Stop();
-  ClearOCRDeadline();
-  has_requested_ocr_ = false;
+  annotation_timer_.Stop();
+  ClearAnnotationDeadline();
+  has_requested_annotation_ = false;
   // In advanced mode, mark the canvas element dirty so AXCanvasAnnotator drops
-  // cached or in-flight OCR state even if ARIA attributes or fallback content
-  // caused the canvas to exit kNeedsA11ySupport after an earlier OCR, or if a
-  // posted NotifyCanvasIgnoredStateChanged(false) task has not yet updated
-  // `is_ignored_`.
+  // cached or in-flight annotation state even if ARIA attributes or fallback
+  // content caused the canvas to exit kNeedsA11ySupport after an earlier
+  // annotation, or if a posted NotifyCanvasIgnoredStateChanged(false) task has
+  // not yet updated `is_ignored_`.
   if (features::GetCanvasAccessibilityMode() ==
       features::CanvasAccessibilityMode::kAdvanced) {
     if (AXObjectCache* cache =
@@ -244,18 +244,18 @@ void HTMLCanvasAccessibilityManager::SetHeuristicResult(
   }
 
   if (heuristic_result_ != HeuristicResult::kNeedsA11ySupport) {
-    // Accessibility support is not needed; cancel pending OCR and clear
-    // captured text runs.
-    ocr_timer_.Stop();
-    ClearOCRDeadline();
-    has_requested_ocr_ = false;
+    // Accessibility support is not needed; cancel pending annotation request
+    // and clear captured text runs.
+    annotation_timer_.Stop();
+    ClearAnnotationDeadline();
+    has_requested_annotation_ = false;
     ClearRenderedText();
     canvas_annotation_ = String();
     return;
   }
 
   if (base::FeatureList::IsEnabled(::features::kAccessibilityCanvas)) {
-    ScheduleOCRIfNeeded();
+    ScheduleAnnotationIfNeeded();
   }
 }
 
@@ -367,77 +367,78 @@ void HTMLCanvasAccessibilityManager::UpdateAnnotation() {
     }
   }
 
-  ScheduleOCRIfNeeded();
+  ScheduleAnnotationIfNeeded();
 }
 
-void HTMLCanvasAccessibilityManager::ClearOCRDeadline() {
+void HTMLCanvasAccessibilityManager::ClearAnnotationDeadline() {
   // Reset the deadline to null.
-  ocr_deadline_ = base::TimeTicks();
+  annotation_deadline_ = base::TimeTicks();
 }
 
-void HTMLCanvasAccessibilityManager::SetOCRDeadline() {
-  // Set the deadline to `kMaxOCRDelay` after now to ensure that OCR is not
-  // rescheduled beyond the deadline.
-  ocr_deadline_ =
-      base::TimeTicks::Now() + HTMLCanvasAccessibilityManager::kMaxOCRDelay;
+void HTMLCanvasAccessibilityManager::SetAnnotationDeadline() {
+  // Set the deadline to `kMaxAnnotationDelay` after now to ensure that
+  // annotation is not rescheduled beyond the deadline.
+  annotation_deadline_ = base::TimeTicks::Now() +
+                         HTMLCanvasAccessibilityManager::kMaxAnnotationDelay;
 }
 
-bool HTMLCanvasAccessibilityManager::ShouldRunOCR() const {
+bool HTMLCanvasAccessibilityManager::ShouldRequestAnnotation() const {
   if (features::GetCanvasAccessibilityMode() !=
       features::CanvasAccessibilityMode::kAdvanced) {
     return false;
   }
-  // Never run OCR on canvases that are tainted by cross-origin data or blocked
-  // from readback by document settings (crbug.com/581379623).
+  // Never request annotation on canvases that are tainted by cross-origin data
+  // or blocked from readback by document settings (crbug.com/581379623).
   if (!NeedsA11ySupport() || !canvas_element_->OriginClean()) {
     return false;
   }
-  // OCR is needed if no text is extracted, or too much text is extracted.
-  // TODO(crbug.com/498093320): Add histogram metrics on OCR results to help
-  // planning for threshold updates, including:
+  // Visual annotation is needed if no text is extracted, or too much text is
+  // extracted.
+  // TODO(crbug.com/498093320): Add histogram metrics on annotation results to
+  // help planning for threshold updates, including:
   //  - How much text gets extracted from canvases with zero text runs?
-  //  - For various ranges of text run size, how different is the OCR'ed text
-  //    from the canvas annotation?
-  //  - What percentage of canvases that need OCR never get OCR'ed? (e.g. due to
-  //    the timer getting reset constantly.)
+  //  - For various ranges of text run size, how different is the visual
+  //    annotation from the canvas annotation?
+  //  - What percentage of canvases that need visual annotation never get
+  //    annotated? (e.g. due to the timer getting reset constantly.)
   return text_runs_.empty() ||
          text_runs_.size() > HTMLCanvasAccessibilityManager::kMaxTextRuns;
 }
 
-void HTMLCanvasAccessibilityManager::TriggerOCR(TimerBase*) {
-  ClearOCRDeadline();
-  has_requested_ocr_ = true;
+void HTMLCanvasAccessibilityManager::TriggerAnnotation(TimerBase*) {
+  ClearAnnotationDeadline();
+  has_requested_annotation_ = true;
   if (AXObjectCache* cache =
           canvas_element_->GetDocument().ExistingAXObjectCache()) {
     // Marking the element dirty forces an accessibility tree serialization
     // update, during which AXCanvasAnnotator will see the dirty state and
-    // invoke the Screen AI OCR service.
+    // invoke the annotation service.
     cache->MarkElementDirty(canvas_element_);
   }
 }
 
-void HTMLCanvasAccessibilityManager::ScheduleOCRIfNeeded() {
-  if (ShouldRunOCR()) {
-    if (!ocr_timer_.IsActive()) {
-      SetOCRDeadline();
-      ocr_timer_.StartOneShot(HTMLCanvasAccessibilityManager::kOCRDelay,
-                              FROM_HERE);
+void HTMLCanvasAccessibilityManager::ScheduleAnnotationIfNeeded() {
+  if (ShouldRequestAnnotation()) {
+    if (!annotation_timer_.IsActive()) {
+      SetAnnotationDeadline();
+      annotation_timer_.StartOneShot(
+          HTMLCanvasAccessibilityManager::kAnnotationDelay, FROM_HERE);
     } else {
-      if (base::TimeTicks::Now() < ocr_deadline_) {
-        ocr_timer_.StartOneShot(HTMLCanvasAccessibilityManager::kOCRDelay,
-                                FROM_HERE);
+      if (base::TimeTicks::Now() < annotation_deadline_) {
+        annotation_timer_.StartOneShot(
+            HTMLCanvasAccessibilityManager::kAnnotationDelay, FROM_HERE);
       }
     }
   } else {
-    ocr_timer_.Stop();
-    ClearOCRDeadline();
-    has_requested_ocr_ = false;
+    annotation_timer_.Stop();
+    ClearAnnotationDeadline();
+    has_requested_annotation_ = false;
   }
 }
 
 void HTMLCanvasAccessibilityManager::Trace(Visitor* visitor) const {
   visitor->Trace(uma_timer_);
-  visitor->Trace(ocr_timer_);
+  visitor->Trace(annotation_timer_);
   visitor->Trace(canvas_element_);
 }
 
