@@ -4,12 +4,18 @@
 
 #include "services/network/pervasive_resources/shared_resource_checker.h"
 
+#include <list>
+#include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/strings/string_split.h"
 #include "base/time/time.h"
+#include "base/trace_event/trace_event.h"
 #include "components/content_settings/core/common/cookie_settings_base.h"
 #include "components/url_pattern/simple_url_pattern_matcher.h"
 #include "net/base/load_flags.h"
@@ -63,9 +69,12 @@ bool IsValidPervasivePattern(std::string_view entry) {
 class SharedResourceChecker::PatternEntry {
  public:
   ~PatternEntry() = default;
-  PatternEntry(const std::string& pattern, const GURL& base_url) {
+  explicit PatternEntry(const std::string& pattern) {
+    // Patterns are validated as absolute https:// URLs in
+    // LoadPervasivePatterns(), so no base URL is needed.
     auto pattern_create_result =
-        url_pattern::SimpleUrlPatternMatcher::Create(pattern, &base_url);
+        url_pattern::SimpleUrlPatternMatcher::Create(pattern,
+                                                     /*base_url=*/nullptr);
     if (pattern_create_result.has_value()) {
       url_pattern_ = std::move(pattern_create_result.value());
     }
@@ -114,6 +123,13 @@ class SharedResourceChecker::PatternEntry {
   std::unique_ptr<url_pattern::SimpleUrlPatternMatcher> url_pattern_;
 };
 
+SharedResourceChecker::OriginPatterns::OriginPatterns() = default;
+SharedResourceChecker::OriginPatterns::~OriginPatterns() = default;
+SharedResourceChecker::OriginPatterns::OriginPatterns(
+    OriginPatterns&&) noexcept = default;
+SharedResourceChecker::OriginPatterns&
+SharedResourceChecker::OriginPatterns::operator=(OriginPatterns&&) = default;
+
 SharedResourceChecker::SharedResourceChecker(
     const content_settings::CookieSettingsBase& cookie_settings)
     : cookie_settings_(cookie_settings) {
@@ -125,10 +141,26 @@ SharedResourceChecker::SharedResourceChecker(
 
 SharedResourceChecker::~SharedResourceChecker() = default;
 
+// static
+void SharedResourceChecker::CompileOriginPatterns(
+    OriginPatterns& origin_patterns) {
+  TRACE_EVENT("net", "SharedResourceChecker::CompileOriginPatterns");
+  origin_patterns.compiled_patterns.reserve(
+      origin_patterns.compiled_patterns.size() +
+      origin_patterns.raw_patterns.size());
+  for (const std::string& raw_pattern : origin_patterns.raw_patterns) {
+    auto pattern = std::make_unique<PatternEntry>(raw_pattern);
+    CHECK(pattern->is_valid());
+    origin_patterns.compiled_patterns.push_back(std::move(pattern));
+  }
+  std::vector<std::string>().swap(origin_patterns.raw_patterns);
+}
+
 void SharedResourceChecker::LoadPervasivePatterns(
     const uint8_t* compressed_patterns,
     size_t compressed_patterns_size,
     const base::Time::Exploded& expiration) {
+  TRACE_EVENT("net", "SharedResourceChecker::LoadPervasivePatterns");
   loaded_ = true;
   patterns_.clear();
 
@@ -165,26 +197,23 @@ void SharedResourceChecker::LoadPervasivePatterns(
   }
 
   // Build the origin-indexed list of URL Patterns.
+  const bool lazy_patterns_enabled =
+      base::FeatureList::IsEnabled(features::kLazyPervasiveResourcePatterns);
   std::vector<std::string> lines = base::SplitString(
       patterns, "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  for (const std::string& entry : lines) {
+  for (std::string& entry : lines) {
     CHECK(IsValidPervasivePattern(entry));
     GURL pattern_as_url(entry);
     CHECK(pattern_as_url.is_valid());
 
-    std::unique_ptr<PatternEntry> pattern =
-        std::make_unique<PatternEntry>(entry, pattern_as_url);
-    CHECK(pattern->is_valid());
-
     url::Origin key = url::Origin::Create(pattern_as_url);
-    auto result = patterns_.find(key);
-    if (result != patterns_.end()) {
-      result->second->push_back(std::move(pattern));
+    OriginPatterns& origin_patterns = patterns_[key];
+    if (lazy_patterns_enabled) {
+      origin_patterns.raw_patterns.push_back(std::move(entry));
     } else {
-      std::unique_ptr<UrlPatternList> pattern_list =
-          std::make_unique<UrlPatternList>();
-      pattern_list->push_back(std::move(pattern));
-      patterns_.emplace(key, std::move(pattern_list));
+      auto pattern = std::make_unique<PatternEntry>(entry);
+      CHECK(pattern->is_valid());
+      origin_patterns.compiled_patterns.push_back(std::move(pattern));
     }
   }
 }
@@ -251,7 +280,10 @@ bool SharedResourceChecker::IsSharedResource(
   if (result == patterns_.end()) {
     return false;
   }
-  for (auto const& pattern : *result->second) {
+  if (!result->second.raw_patterns.empty()) {
+    CompileOriginPatterns(result->second);
+  }
+  for (const auto& pattern : result->second.compiled_patterns) {
     if (pattern->Match(request.url)) {
       return true;
     }

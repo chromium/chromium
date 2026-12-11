@@ -5,8 +5,9 @@
 #ifndef SERVICES_NETWORK_PERVASIVE_RESOURCES_SHARED_RESOURCE_CHECKER_H_
 #define SERVICES_NETWORK_PERVASIVE_RESOURCES_SHARED_RESOURCE_CHECKER_H_
 
-#include <list>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/memory/raw_ref.h"
@@ -62,6 +63,23 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) SharedResourceChecker {
                              size_t compressed_patterns_size,
                              const base::Time::Exploded& expiration);
 
+  // Stores uncompiled and compiled patterns for a single origin. When loading
+  // is deferred, `raw_patterns` holds strings until the first eligible lookup
+  // compiles them into `compiled_patterns` and clears `raw_patterns`.
+  struct OriginPatterns {
+    OriginPatterns();
+    ~OriginPatterns();
+    OriginPatterns(OriginPatterns&&) noexcept;
+    OriginPatterns& operator=(OriginPatterns&&);
+
+    std::vector<std::string> raw_patterns;
+    std::vector<std::unique_ptr<PatternEntry>> compiled_patterns;
+  };
+
+  // Compiles `origin_patterns.raw_patterns`, appends the results to
+  // `origin_patterns.compiled_patterns`, and clears `raw_patterns`.
+  static void CompileOriginPatterns(OriginPatterns& origin_patterns);
+
   // Keep track of the last time each top-level document origin had a request
   // that had an associated user gesture or a main document navigation
   // (and prune stale entries from the tracking map). Returns true if the
@@ -80,10 +98,10 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) SharedResourceChecker {
   bool enabled_ = false;
   bool loaded_ = false;
 
-  // Processed URLPatterns for matching URLs for shared static resource.
-  // The patterns are stored in lists, indexed by origin.
-  typedef std::list<std::unique_ptr<PatternEntry>> UrlPatternList;
-  absl::flat_hash_map<url::Origin, std::unique_ptr<UrlPatternList>> patterns_;
+  // URL patterns indexed by origin. Under kLazyPervasiveResourcePatterns,
+  // `raw_patterns` holds uncompiled pattern strings until the first eligible
+  // request to that origin moves them into `compiled_patterns`.
+  absl::flat_hash_map<url::Origin, OriginPatterns> patterns_;
 
   // Keep track of the last time each top-level site had a request triggered
   // by user gesture or document navigation (to prevent background attacks at

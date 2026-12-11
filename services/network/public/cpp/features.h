@@ -231,6 +231,11 @@ BASE_DECLARE_FEATURE(kCSPEmbeddedEnforcementTrustedTypes);
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
 BASE_DECLARE_FEATURE(kCacheSharingForPervasiveResources);
 
+// Defers SimpleUrlPatternMatcher compilation in SharedResourceChecker until an
+// origin is first requested.
+COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)
+BASE_DECLARE_FEATURE(kLazyPervasiveResourcePatterns);
+
 // When enabled along with kCacheSharingForPervasiveResources, pervasive
 // shared dictionaries are supported via an unpartitioned, single-keyed store.
 COMPONENT_EXPORT(NETWORK_CPP_FLAGS_AND_SWITCHES)

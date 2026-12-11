@@ -5,6 +5,7 @@
 #include "services/network/pervasive_resources/shared_resource_checker.h"
 
 #include <string>
+#include <tuple>
 
 #include "base/feature_list.h"
 #include "base/test/scoped_feature_list.h"
@@ -119,13 +120,16 @@ static const char* kUrlVariants[] = {
     "https://www.example.test/wildcard/end/match4",
 };
 
-class SharedResourceCheckerTest : public testing::Test,
-                                  public testing::WithParamInterface<bool> {
+class SharedResourceCheckerTest
+    : public testing::Test,
+      public testing::WithParamInterface<std::tuple<bool, bool>> {
  public:
   SharedResourceCheckerTest() {
-    enabled_ = GetParam();
-    scoped_feature_list_.InitWithFeatureState(
-        features::kCacheSharingForPervasiveResources, enabled_);
+    std::tie(enabled_, lazy_enabled_) = GetParam();
+    scoped_feature_list_.InitWithFeatureStates({
+        {features::kCacheSharingForPervasiveResources, enabled_},
+        {features::kLazyPervasiveResourcePatterns, lazy_enabled_},
+    });
     shared_resource_checker_ =
         std::make_unique<SharedResourceChecker>(cookie_settings_);
 
@@ -137,6 +141,7 @@ class SharedResourceCheckerTest : public testing::Test,
   }
   void BlockAllCookies() { cookie_settings_.set_block_all(true); }
   bool enabled() const { return enabled_; }
+  bool lazy_enabled() const { return lazy_enabled_; }
   const std::unique_ptr<SharedResourceChecker>& shared_resource_checker()
       const {
     return shared_resource_checker_;
@@ -152,7 +157,29 @@ class SharedResourceCheckerTest : public testing::Test,
     shared_resource_checker_->LoadPervasivePatterns(
         internal::kPervasivePatternsZstd,
         sizeof(internal::kPervasivePatternsZstd), expiration);
+    for (auto& [origin, origin_patterns] :
+         shared_resource_checker_->patterns_) {
+      if (!origin_patterns.raw_patterns.empty()) {
+        SharedResourceChecker::CompileOriginPatterns(origin_patterns);
+      }
+    }
     return !shared_resource_checker_->patterns_.empty();
+  }
+  size_t CompiledPatternCountForOrigin(const char* url) const {
+    auto it = shared_resource_checker_->patterns_.find(
+        url::Origin::Create(GURL(url)));
+    if (it == shared_resource_checker_->patterns_.end()) {
+      return 0;
+    }
+    return it->second.compiled_patterns.size();
+  }
+  size_t RawPatternCountForOrigin(const char* url) const {
+    auto it = shared_resource_checker_->patterns_.find(
+        url::Origin::Create(GURL(url)));
+    if (it == shared_resource_checker_->patterns_.end()) {
+      return 0;
+    }
+    return it->second.raw_patterns.size();
   }
 
  private:
@@ -160,6 +187,7 @@ class SharedResourceCheckerTest : public testing::Test,
   std::unique_ptr<SharedResourceChecker> shared_resource_checker_;
   base::test::ScopedFeatureList scoped_feature_list_;
   bool enabled_ = false;
+  bool lazy_enabled_ = false;
 };
 
 constexpr mojom::RequestDestination kAllDestinations[] = {
@@ -374,8 +402,79 @@ TEST_P(SharedResourceCheckerTest, DefaultPatternsAreValid) {
   EXPECT_TRUE(LoadDefaultPervasivePatterns());
 }
 
-INSTANTIATE_TEST_SUITE_P(/*no prefix*/,
-                         SharedResourceCheckerTest,
-                         testing::Bool());
+TEST_P(SharedResourceCheckerTest, LazyPerOriginCompilation) {
+  if (!enabled()) {
+    return;
+  }
+
+  // Arrange: patterns are already loaded in the fixture constructor.
+  if (lazy_enabled()) {
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www.example.test/exact"),
+              0u);
+    EXPECT_EQ(RawPatternCountForOrigin("https://www.example.test/exact"), 5u);
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www2.example.test/exact"),
+              0u);
+    EXPECT_EQ(RawPatternCountForOrigin("https://www2.example.test/exact"), 1u);
+  } else {
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www.example.test/exact"),
+              5u);
+    EXPECT_EQ(RawPatternCountForOrigin("https://www.example.test/exact"), 0u);
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www2.example.test/exact"),
+              1u);
+    EXPECT_EQ(RawPatternCountForOrigin("https://www2.example.test/exact"), 0u);
+  }
+
+  // Act 1: requesting an unlisted origin or ineligible request compiles
+  // nothing.
+  ResourceRequest unlisted_request =
+      CreateResourceRequest("https://www3.example.test/exact");
+  std::optional<url::Origin> unlisted_origin =
+      url::Origin::Create(unlisted_request.url);
+  EXPECT_FALSE(shared_resource_checker()->IsSharedResource(
+      unlisted_request, unlisted_origin, std::nullopt));
+  ResourceRequest ineligible_request =
+      CreateResourceRequest("https://www.example.test/exact",
+                            /*has_user_gesture=*/false);
+  std::optional<url::Origin> ineligible_origin =
+      url::Origin::Create(ineligible_request.url);
+  EXPECT_FALSE(shared_resource_checker()->IsSharedResource(
+      ineligible_request, ineligible_origin, std::nullopt));
+  if (lazy_enabled()) {
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www.example.test/exact"),
+              0u);
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www2.example.test/exact"),
+              0u);
+  }
+
+  // Act 2: requesting www.example.test compiles only that origin.
+  ResourceRequest request1 =
+      CreateResourceRequest("https://www.example.test/exact");
+  std::optional<url::Origin> origin1 = url::Origin::Create(request1.url);
+  EXPECT_TRUE(shared_resource_checker()->IsSharedResource(request1, origin1,
+                                                          std::nullopt));
+  EXPECT_EQ(CompiledPatternCountForOrigin("https://www.example.test/exact"),
+            5u);
+  EXPECT_EQ(RawPatternCountForOrigin("https://www.example.test/exact"), 0u);
+  if (lazy_enabled()) {
+    EXPECT_EQ(CompiledPatternCountForOrigin("https://www2.example.test/exact"),
+              0u);
+    EXPECT_EQ(RawPatternCountForOrigin("https://www2.example.test/exact"), 1u);
+  }
+
+  // Act 3: requesting www2.example.test compiles the remaining origin.
+  ResourceRequest request2 =
+      CreateResourceRequest("https://www2.example.test/exact");
+  std::optional<url::Origin> origin2 = url::Origin::Create(request2.url);
+  EXPECT_TRUE(shared_resource_checker()->IsSharedResource(request2, origin2,
+                                                          std::nullopt));
+  EXPECT_EQ(CompiledPatternCountForOrigin("https://www2.example.test/exact"),
+            1u);
+  EXPECT_EQ(RawPatternCountForOrigin("https://www2.example.test/exact"), 0u);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /*no prefix*/,
+    SharedResourceCheckerTest,
+    testing::Combine(testing::Bool(), testing::Bool()));
 
 }  // namespace network

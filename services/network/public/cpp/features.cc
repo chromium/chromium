@@ -401,6 +401,8 @@ BASE_FEATURE(kCSPEmbeddedEnforcementTrustedTypes,
 BASE_FEATURE(kCacheSharingForPervasiveResources,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kLazyPervasiveResourcePatterns, base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kPervasiveSharedDictionaries, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSendSameSiteLaxForFedCM, base::FEATURE_DISABLED_BY_DEFAULT);
