@@ -14,11 +14,13 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -61,6 +63,7 @@ import org.chromium.components.browser_ui.adaptive_ui.DismissReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
@@ -224,6 +227,9 @@ public class SecurePaymentConfirmationControllerTest {
         doReturn(true)
                 .when(mBottomSheetController)
                 .requestShowContent(any(BottomSheetContent.class), anyBoolean());
+        doReturn(ShowContentResult.SHOWN)
+                .when(mBottomSheetController)
+                .requestShowContentWithResult(any(BottomSheetContent.class), anyBoolean());
         BottomSheetControllerProvider.setInstanceForTesting(mBottomSheetController);
 
         CurrencyFormatter.Natives currencyFormatter = mock(CurrencyFormatter.Natives.class);
@@ -412,7 +418,10 @@ public class SecurePaymentConfirmationControllerTest {
 
         assertTrue(mController.show());
         verify(mBottomSheetController)
-                .requestShowContent(any(BottomSheetContent.class), anyBoolean());
+                .requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(/* animate= */ true));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mBottomSheetObserver).begin(eq(mController));
     }
 
@@ -428,28 +437,73 @@ public class SecurePaymentConfirmationControllerTest {
     }
 
     @Test
-    public void testShow_whenRequestShowContentReturnsFalse() {
-        doReturn(false)
+    public void testShow_whenRequestShowContentReturnsQueued() {
+        doReturn(ShowContentResult.QUEUED)
                 .when(mBottomSheetController)
-                .requestShowContent(any(BottomSheetContent.class), anyBoolean());
+                .requestShowContentWithResult(any(BottomSheetContent.class), anyBoolean());
 
         createController(/* showOptOut= */ false, /* informOnly= */ false);
 
         assertFalse(mController.show());
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(contentCaptor.capture(), eq(/* animate= */ true));
+        verify(mBottomSheetController).hideContent(contentCaptor.getValue(), /* animate= */ false);
         verifyNoInteractions(mBottomSheetObserver);
     }
 
     @Test
-    public void testHide_afterFailedShow_removesQueuedContent() {
-        createController(/* showOptOut= */ false, /* informOnly= */ false);
-        doReturn(false)
+    public void testShow_whenRequestShowContentReturnsFailed() {
+        doReturn(ShowContentResult.FAILED)
                 .when(mBottomSheetController)
-                .requestShowContent(any(BottomSheetContent.class), anyBoolean());
+                .requestShowContentWithResult(any(BottomSheetContent.class), anyBoolean());
+
+        createController(/* showOptOut= */ false, /* informOnly= */ false);
+
+        assertFalse(mController.show());
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(/* animate= */ true));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verifyNoInteractions(mBottomSheetObserver);
+    }
+
+    @Test
+    public void testHide_afterFailedShow() {
+        createController(/* showOptOut= */ false, /* informOnly= */ false);
+        doReturn(ShowContentResult.FAILED)
+                .when(mBottomSheetController)
+                .requestShowContentWithResult(any(BottomSheetContent.class), anyBoolean());
         assertFalse(mController.show());
 
         mController.hide();
 
-        verify(mBottomSheetController).hideContent(any(BottomSheetContent.class), anyBoolean());
+        verify(mBottomSheetController)
+                .hideContent(any(BottomSheetContent.class), eq(/* animate= */ true));
+        verifyNoInteractions(mResponseCallback);
+    }
+
+    @Test
+    public void testHide_afterQueuedShow() {
+        createController(/* showOptOut= */ false, /* informOnly= */ false);
+        doReturn(ShowContentResult.QUEUED)
+                .when(mBottomSheetController)
+                .requestShowContentWithResult(any(BottomSheetContent.class), anyBoolean());
+        assertFalse(mController.show());
+        ArgumentCaptor<BottomSheetContent> contentCaptor =
+                ArgumentCaptor.forClass(BottomSheetContent.class);
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(contentCaptor.capture(), eq(/* animate= */ true));
+        verify(mBottomSheetController).hideContent(contentCaptor.getValue(), /* animate= */ false);
+        verifyNoInteractions(mBottomSheetObserver);
+
+        mController.hide();
+
+        verify(mBottomSheetObserver).end();
+        verify(mBottomSheetObserver, never()).begin(any());
+        verify(mBottomSheetController).hideContent(contentCaptor.getValue(), /* animate= */ true);
         verifyNoInteractions(mResponseCallback);
     }
 
@@ -714,7 +768,8 @@ public class SecurePaymentConfirmationControllerTest {
         assertEquals(View.VISIBLE, mController.getViewForTesting().mContinueButton.getVisibility());
         assertTrue(mController.show());
         verify(mBottomSheetController)
-                .requestShowContent(any(BottomSheetContent.class), anyBoolean());
+                .requestShowContentWithResult(
+                        any(BottomSheetContent.class), eq(/* animate= */ true));
     }
 
     @Test

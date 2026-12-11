@@ -26,6 +26,7 @@ import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiProperties;
 import org.chromium.components.browser_ui.adaptive_ui.AdaptiveUiScope;
 import org.chromium.components.browser_ui.adaptive_ui.DismissReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
 import org.chromium.components.payments.PaymentApp.PaymentEntityLogo;
@@ -131,11 +132,23 @@ public class SecurePaymentConfirmationController implements ControllerDelegate {
 
         @Override
         public boolean show() {
-            if (!mBottomSheetController.requestShowContent(mContent, /* animate= */ true)) {
-                return false;
+            @ShowContentResult
+            int result =
+                    mBottomSheetController.requestShowContentWithResult(
+                            mContent, /* animate= */ true);
+            switch (result) {
+                case ShowContentResult.SHOWN:
+                    mObserver.begin(SecurePaymentConfirmationController.this);
+                    return true;
+                case ShowContentResult.QUEUED:
+                    // SPC fails instead of waiting in a queue, so retract any queued content.
+                    mBottomSheetController.hideContent(mContent, /* animate= */ false);
+                    return false;
+                case ShowContentResult.FAILED:
+                case ShowContentResult.UNKNOWN:
+                default:
+                    return false;
             }
-            mObserver.begin(SecurePaymentConfirmationController.this);
-            return true;
         }
 
         @Override
