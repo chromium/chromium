@@ -446,17 +446,20 @@ void ManagePasswordsUIController::OnOpenPasswordDetailsBubble(
 #endif
 
   AuthenticateUserWithMessage(
-      message, base::BindOnce(
-                   [](ManagePasswordsUIController* self,
-                      password_manager::PasswordForm form, bool auth_success) {
-                     if (auth_success && !ShouldBeSuppressedDueToFullscreen(
-                                             self->web_contents())) {
-                       self->passwords_data_.OpenPasswordDetailsBubble(form);
-                       self->bubble_status_ = BubbleStatus::SHOULD_POP_UP;
-                       self->UpdateBubbleAndIconVisibility();
-                     }
-                   },
-                   this, form));
+      message, base::BindOnce(&ManagePasswordsUIController::
+                                  OnOpenPasswordDetailsBubbleAuthCompleted,
+                              auth_weak_ptr_factory_.GetWeakPtr(), form));
+}
+
+void ManagePasswordsUIController::OnOpenPasswordDetailsBubbleAuthCompleted(
+    const password_manager::PasswordForm& form,
+    bool auth_success) {
+  if (!auth_success || ShouldBeSuppressedDueToFullscreen(web_contents())) {
+    return;
+  }
+  passwords_data_.OpenPasswordDetailsBubble(form);
+  bubble_status_ = BubbleStatus::SHOULD_POP_UP;
+  UpdateBubbleAndIconVisibility();
 }
 
 bool ManagePasswordsUIController::OnChooseCredentials(
@@ -1299,7 +1302,7 @@ void ManagePasswordsUIController::AuthenticateUserWithMessage(
 #else
   base::OnceClosure on_reauth_completed =
       base::BindOnce(&ManagePasswordsUIController::OnReauthCompleted,
-                     weak_ptr_factory_.GetWeakPtr());
+                     auth_weak_ptr_factory_.GetWeakPtr());
 
   CancelAnyOngoingBiometricAuth();
   biometric_authenticator_ = passwords_data_.client()->GetDeviceAuthenticator();
@@ -1623,6 +1626,8 @@ void ManagePasswordsUIController::WebContentsDestroyed() {
 void ManagePasswordsUIController::Cleanup() {
   ResetAutoSaveAfterErrorResolution(
       SaveWithTrustedVaultErrorOutcome::kTabDestroyed);
+  auth_weak_ptr_factory_.InvalidateWeakPtrs();
+  biometric_authenticator_.reset();
   if (!web_contents()) {
     return;
   }

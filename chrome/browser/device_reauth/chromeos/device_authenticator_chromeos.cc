@@ -4,7 +4,13 @@
 
 #include "chrome/browser/device_reauth/chromeos/device_authenticator_chromeos.h"
 
+#include <utility>
+
+#include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
@@ -56,15 +62,21 @@ bool DeviceAuthenticatorChromeOS::CanAuthenticateWithBiometricOrScreenLock() {
 void DeviceAuthenticatorChromeOS::AuthenticateWithMessage(
     const std::u16string& message,
     AuthenticateCallback callback) {
-  if (!NeedsToAuthenticate()) {
-    RecordAuthResultSkipped();
-
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), /*success=*/true));
+  // Callers must ensure that previous authentication is finished or canceled.
+  CHECK(!callback_, base::NotFatalUntil::M165);
+  if (callback_) {
     return;
   }
 
   callback_ = std::move(callback);
+  if (!NeedsToAuthenticate()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &DeviceAuthenticatorChromeOS::OnSkippedAuthenticationCompleted,
+            weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
 
   authenticator_->AuthenticateUser(
       message, source_,
@@ -75,17 +87,27 @@ void DeviceAuthenticatorChromeOS::AuthenticateWithMessage(
 void DeviceAuthenticatorChromeOS::Cancel() {
   // TODO(b/292097975): Cancel the in session auth dialog.
   if (callback_) {
-    std::move(callback_).Run(false);
+    weak_ptr_factory_.InvalidateWeakPtrs();
+    // No code should be run after the callback as the callback could already be
+    // destroying `this`.
+    std::exchange(callback_, {}).Run(/*success=*/false);
   }
 }
 
 void DeviceAuthenticatorChromeOS::OnAuthenticationCompleted(bool success) {
-  if (!callback_) {
-    return;
-  }
-
+  CHECK(callback_);
   RecordAuthenticationTimeIfSuccessful(success);
-  std::move(callback_).Run(success);
+  // No code should be run after the callback as the callback could already be
+  // destroying `this`.
+  std::exchange(callback_, {}).Run(success);
+}
+
+void DeviceAuthenticatorChromeOS::OnSkippedAuthenticationCompleted() {
+  CHECK(callback_);
+  RecordAuthResultSkipped();
+  // No code should be run after the callback as the callback could already be
+  // destroying `this`.
+  std::exchange(callback_, {}).Run(/*success=*/true);
 }
 
 // static

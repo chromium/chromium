@@ -4,18 +4,24 @@
 
 #include "chrome/browser/device_reauth/chromeos/device_authenticator_chromeos.h"
 
+#include <utility>
+
 #include "ash/constants/ash_features.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/not_fatal_until.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "chrome/test/base/testing_browser_process_death_test_mixin.h"
 #include "components/device_reauth/device_reauth_metrics_util.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -96,6 +102,11 @@ class DeviceAuthenticatorChromeOSTest : public testing::Test {
   base::test::TaskEnvironment& task_environment() { return task_environment_; }
 
   base::HistogramTester& histogram_tester() { return histogram_tester_; }
+
+  void ResetAuthenticator() {
+    system_authenticator_ = nullptr;
+    authenticator_.reset();
+  }
 
   void ExpectAuthenticationAndSetResult(bool result) {
     EXPECT_CALL(system_authenticator(), AuthenticateUser)
@@ -216,6 +227,179 @@ TEST_F(DeviceAuthenticatorChromeOSTest, RecordFailAuthHistogram) {
 
   histogram_tester().ExpectUniqueSample(kHistogramName, ReauthResult::kFailure,
                                         1);
+}
+
+// Verifies that Cancel() invokes the pending callback with false and ignores a
+// subsequent OS completion callback even if a new request starts.
+TEST_F(DeviceAuthenticatorChromeOSTest, CancelOngoingAuthentication) {
+  base::OnceCallback<void(bool)> first_system_callback;
+  base::OnceCallback<void(bool)> second_system_callback;
+  EXPECT_CALL(system_authenticator(), AuthenticateUser)
+      .WillOnce(MoveArg<2>(&first_system_callback))
+      .WillOnce(MoveArg<2>(&second_system_callback));
+
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> first_callback;
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", first_callback.Get());
+
+  EXPECT_CALL(first_callback, Run(/*auth_succeeded=*/false));
+  authenticator()->Cancel();
+  testing::Mock::VerifyAndClearExpectations(&first_callback);
+
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> second_callback;
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.",
+      second_callback.Get());
+
+  EXPECT_CALL(first_callback, Run).Times(0);
+  EXPECT_CALL(second_callback, Run).Times(0);
+  std::move(first_system_callback).Run(/*auth_succeeded=*/false);
+  testing::Mock::VerifyAndClearExpectations(&second_callback);
+  histogram_tester().ExpectTotalCount(kHistogramName, 0);
+
+  EXPECT_CALL(second_callback, Run(/*auth_succeeded=*/true));
+  std::move(second_system_callback).Run(/*auth_succeeded=*/true);
+  histogram_tester().ExpectUniqueSample(kHistogramName, ReauthResult::kSuccess,
+                                        1);
+}
+
+// Verifies that Cancel() cancels a pending skipped-authentication task, runs
+// the callback with false, and does not record ReauthResult::kSkipped.
+TEST_F(DeviceAuthenticatorChromeOSTest, CancelSkippedAuthentication) {
+  ExpectAuthenticationAndSetResult(true);
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", base::DoNothing());
+  task_environment().RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&system_authenticator());
+
+  EXPECT_CALL(system_authenticator(), AuthenticateUser).Times(0);
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> result_callback;
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.",
+      result_callback.Get());
+
+  EXPECT_CALL(result_callback, Run(/*auth_succeeded=*/false));
+  authenticator()->Cancel();
+  testing::Mock::VerifyAndClearExpectations(&result_callback);
+
+  EXPECT_CALL(result_callback, Run).Times(0);
+  task_environment().RunUntilIdle();
+
+  histogram_tester().ExpectBucketCount(kHistogramName, ReauthResult::kSkipped,
+                                       0);
+}
+
+// Verifies that destroying the authenticator before a posted
+// skipped-authentication task runs cancels the task without invoking the
+// callback.
+TEST_F(DeviceAuthenticatorChromeOSTest,
+       DestroyAuthenticatorDropsSkippedAuthTask) {
+  ExpectAuthenticationAndSetResult(true);
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", base::DoNothing());
+  task_environment().RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&system_authenticator());
+
+  EXPECT_CALL(system_authenticator(), AuthenticateUser).Times(0);
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> result_callback;
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.",
+      result_callback.Get());
+
+  EXPECT_CALL(result_callback, Run).Times(0);
+  ResetAuthenticator();
+  task_environment().RunUntilIdle();
+
+  histogram_tester().ExpectBucketCount(kHistogramName, ReauthResult::kSkipped,
+                                       0);
+}
+
+// `DeviceAuthenticatorChromeOSTest::SetUp()` accesses `TestingBrowserProcess`,
+// which is not initialized by test listeners in death-test subprocesses.
+class DeviceAuthenticatorChromeOSDeathTest
+    : public chrome_test_utils::TestingBrowserProcessDeathTestMixin,
+      public DeviceAuthenticatorChromeOSTest {};
+
+// Verifies that starting a second authentication while one is already in
+// progress hits the non-fatal CHECK and, until M165, is ignored without
+// disturbing the pending request.
+TEST_F(DeviceAuthenticatorChromeOSDeathTest,
+       OverlappingAuthenticationIsIgnoredUntilM165) {
+  base::OnceCallback<void(bool)> system_callback;
+  EXPECT_CALL(system_authenticator(), AuthenticateUser)
+      .WillOnce(MoveArg<2>(&system_callback));
+
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> first_callback;
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", first_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&system_authenticator());
+
+  EXPECT_CHECK_DEATH(
+      authenticator()->AuthenticateWithMessage(
+          /*message=*/u"Chrome is trying to show passwords.",
+          base::DoNothing()),
+      base::NotFatalUntil::M165, UNTIL_THEN({
+        EXPECT_CALL(system_authenticator(), AuthenticateUser).Times(0);
+        base::MockCallback<DeviceAuthenticator::AuthenticateCallback>
+            second_callback;
+        EXPECT_CALL(second_callback, Run).Times(0);
+        authenticator()->AuthenticateWithMessage(
+            /*message=*/u"Chrome is trying to show passwords.",
+            second_callback.Get());
+      }));
+
+  EXPECT_CALL(first_callback, Run(/*auth_succeeded=*/true));
+  std::move(system_callback).Run(/*auth_succeeded=*/true);
+}
+
+// Verifies that destroying the authenticator synchronously from the callback
+// invoked by Cancel() is safe and drops the posted skipped-auth task.
+TEST_F(DeviceAuthenticatorChromeOSTest, DestroyAuthenticatorInCancelCallback) {
+  ExpectAuthenticationAndSetResult(true);
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", base::DoNothing());
+  task_environment().RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&system_authenticator());
+
+  EXPECT_CALL(system_authenticator(), AuthenticateUser).Times(0);
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> result_callback;
+  EXPECT_CALL(result_callback, Run(/*auth_succeeded=*/false)).WillOnce([this] {
+    ResetAuthenticator();
+  });
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.",
+      result_callback.Get());
+
+  authenticator()->Cancel();
+  task_environment().RunUntilIdle();
+
+  histogram_tester().ExpectBucketCount(kHistogramName, ReauthResult::kSkipped,
+                                       0);
+}
+
+// Verifies that destroying the authenticator synchronously from the
+// skipped-authentication completion callback is safe.
+TEST_F(DeviceAuthenticatorChromeOSTest,
+       DestroyAuthenticatorInSkippedAuthCallback) {
+  ExpectAuthenticationAndSetResult(true);
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.", base::DoNothing());
+  task_environment().RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(&system_authenticator());
+
+  EXPECT_CALL(system_authenticator(), AuthenticateUser).Times(0);
+  base::MockCallback<DeviceAuthenticator::AuthenticateCallback> result_callback;
+  EXPECT_CALL(result_callback, Run(/*auth_succeeded=*/true)).WillOnce([this] {
+    ResetAuthenticator();
+  });
+  authenticator()->AuthenticateWithMessage(
+      /*message=*/u"Chrome is trying to show passwords.",
+      result_callback.Get());
+
+  task_environment().RunUntilIdle();
+
+  histogram_tester().ExpectBucketCount(kHistogramName, ReauthResult::kSkipped,
+                                       1);
 }
 
 // Test that CacheIfPinIsAvailable correctly calls the authenticator and sets

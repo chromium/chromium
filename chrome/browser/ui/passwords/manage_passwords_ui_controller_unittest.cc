@@ -15,6 +15,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -79,6 +80,7 @@
 #include "components/trusted_vault/trusted_vault_client.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/web_contents_delegate.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_utils.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -383,6 +385,7 @@ class ManagePasswordsUIControllerTest : public ChromeRenderViewHostTestHarness {
     return static_cast<TestManagePasswordsUIController*>(
         ManagePasswordsUIController::FromWebContents(web_contents()));
   }
+  void ResetController() { controller_.reset(); }
   tabs::MockTabInterface& mock_tab() { return mock_tab_; }
 
   void WaitForPasswordStore();
@@ -2301,6 +2304,87 @@ TEST_F(ManagePasswordsUIControllerTest, PasswordDetails_IsntShownIfAuthFailed) {
       controller()->GetManagePasswordsSingleCredentialDetailsModeCredential(),
       std::nullopt);
   EXPECT_EQ(controller()->GetState(), password_manager::ui::INACTIVE_STATE);
+}
+
+// Verifies that completing device authentication after
+// `ManagePasswordsUIController` is destroyed is a no-op.
+TEST_F(ManagePasswordsUIControllerTest,
+       PasswordDetails_CallbackIgnoredAfterControllerDestroyed) {
+  auto mock_authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  EXPECT_CALL(*mock_authenticator, AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+  EXPECT_CALL(client(), GetDeviceAuthenticator)
+      .WillOnce(Return(testing::ByMove(std::move(mock_authenticator))));
+
+  controller()->OnOpenPasswordDetailsBubble(test_local_form());
+  ResetController();
+  DeleteContents();
+
+  ASSERT_TRUE(auth_callback);
+  std::move(auth_callback).Run(/*auth_succeeded=*/true);
+}
+
+// Verifies that `Cleanup()` invalidates the pending password-details auth
+// callback so a late completion is ignored.
+TEST_F(ManagePasswordsUIControllerTest,
+       PasswordDetails_CleanupIgnoresLateCallback) {
+  auto mock_authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  EXPECT_CALL(*mock_authenticator, AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+  EXPECT_CALL(client(), GetDeviceAuthenticator)
+      .WillOnce(Return(testing::ByMove(std::move(mock_authenticator))));
+
+  TestManagePasswordsUIController* const ui_controller = controller();
+  ui_controller->OnOpenPasswordDetailsBubble(test_local_form());
+
+  EXPECT_CALL(*ui_controller, OnUpdateBubbleAndIconVisibility()).Times(0);
+  DeleteContents();
+
+  ASSERT_TRUE(auth_callback);
+  std::move(auth_callback).Run(/*auth_succeeded=*/true);
+  EXPECT_EQ(
+      ui_controller->GetManagePasswordsSingleCredentialDetailsModeCredential(),
+      std::nullopt);
+}
+
+// Verifies that bubble detachment (`weak_ptr_factory_.InvalidateWeakPtrs()`)
+// neither drops a pending password-details auth callback nor prevents
+// `OnReauthCompleted()` from resetting `biometric_authenticator_`.
+TEST_F(ManagePasswordsUIControllerTest,
+       PasswordDetails_AuthCallbackAndResetSurviveBubbleDetachment) {
+  auto mock_authenticator =
+      std::make_unique<device_reauth::MockDeviceAuthenticator>();
+  device_reauth::DeviceAuthenticator::AuthenticateCallback auth_callback;
+  EXPECT_CALL(*mock_authenticator, AuthenticateWithMessage)
+      .WillOnce(MoveArg<1>(&auth_callback));
+  EXPECT_CALL(*mock_authenticator, Cancel()).Times(0);
+  EXPECT_CALL(client(), GetDeviceAuthenticator)
+      .WillOnce(Return(testing::ByMove(std::move(mock_authenticator))));
+
+  controller()->OnOpenPasswordDetailsBubble(test_local_form());
+
+  base::WeakPtr<PasswordsModelDelegate> bubble_delegate =
+      controller()->GetModelDelegateProxy();
+  ASSERT_TRUE(bubble_delegate);
+  EXPECT_CALL(*controller(), OnUpdateBubbleAndIconVisibility()).Times(2);
+  controller()->OnPasskeySaved(/*gpm_pin_created=*/false, kExampleRpId);
+  EXPECT_FALSE(bubble_delegate);
+
+  ASSERT_TRUE(auth_callback);
+  std::move(auth_callback).Run(/*auth_succeeded=*/true);
+  EXPECT_EQ(
+      controller()->GetManagePasswordsSingleCredentialDetailsModeCredential(),
+      test_local_form());
+  EXPECT_EQ(controller()->GetState(), password_manager::ui::MANAGE_STATE);
+
+  // If `OnReauthCompleted()` had been dropped, `PrimaryPageChanged()` would
+  // cancel the still-retained `biometric_authenticator_`.
+  static_cast<content::WebContentsObserver*>(controller())
+      ->PrimaryPageChanged(web_contents()->GetPrimaryPage());
 }
 #endif
 

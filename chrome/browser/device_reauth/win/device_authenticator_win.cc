@@ -4,11 +4,15 @@
 
 #include "chrome/browser/device_reauth/win/device_authenticator_win.h"
 
+#include <utility>
+
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/browser_process.h"
 #include "components/password_manager/core/browser/features/password_features.h"
@@ -63,42 +67,44 @@ void DeviceAuthenticatorWin::AuthenticateWithMessage(
     const std::u16string& message,
     AuthenticateCallback callback) {
   // Callers must ensure that previous authentication is finished or canceled.
-  CHECK(!callback_);
-  if (!NeedsToAuthenticate()) {
-    RecordAuthResultSkipped();
-
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), /*success=*/true));
+  CHECK(!callback_, base::NotFatalUntil::M165);
+  if (callback_) {
     return;
   }
-
-  if (!base::FeatureList::IsEnabled(
-          password_manager::features::kDeviceAuthenticatorWinCancel)) {
-    authenticator_->AuthenticateUser(
-        message,
-        base::BindOnce(&DeviceAuthenticatorWin::OnAuthenticationCompleted,
-                       weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
-    return;
-  }
-
   callback_ = std::move(callback);
+
+  if (!NeedsToAuthenticate()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            &DeviceAuthenticatorWin::OnSkippedAuthenticationCompleted,
+            weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
+
+  is_os_auth_pending_ = true;
   authenticator_->AuthenticateUser(
       message,
       base::BindOnce(&DeviceAuthenticatorWin::OnAuthenticationCompleted,
-                     weak_ptr_factory_.GetWeakPtr(), base::NullCallback()));
+                     weak_ptr_factory_.GetWeakPtr()));
 }
 
 void DeviceAuthenticatorWin::Cancel() {
-  if (callback_) {
+  if (!callback_ ||
+      !base::FeatureList::IsEnabled(
+          password_manager::features::kDeviceAuthenticatorWinCancel)) {
+    return;
+  }
+  if (std::exchange(is_os_auth_pending_, false)) {
     // Note that `kFinished` will still be recorded when the OS prompt
     // eventually closes.
     base::UmaHistogramEnumeration("PasswordManager.AuthenticationStateWin",
                                   AuthenticationStateWin::kCanceledByChrome);
-    weak_ptr_factory_.InvalidateWeakPtrs();
-    // No code should be run after the callback as the callback could already be
-    // destroying "this".
-    std::move(callback_).Run(/*success=*/false);
   }
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  // No code should be run after the callback as the callback could already be
+  // destroying `this`.
+  std::exchange(callback_, {}).Run(/*success=*/false);
 }
 
 // static
@@ -107,21 +113,19 @@ void DeviceAuthenticatorWin::CacheIfBiometricsAvailable(
   authenticator->CheckIfBiometricsAvailable(base::BindOnce(&SaveAvailability));
 }
 
-void DeviceAuthenticatorWin::OnAuthenticationCompleted(
-    AuthenticateCallback callback,
-    bool success) {
-  if (!base::FeatureList::IsEnabled(
-          password_manager::features::kDeviceAuthenticatorWinCancel)) {
-    RecordAuthenticationTimeIfSuccessful(success);
-    CHECK(callback);
-    std::move(callback).Run(success);
-    return;
-  }
-  if (!callback_) {
-    return;
-  }
+void DeviceAuthenticatorWin::OnAuthenticationCompleted(bool success) {
+  CHECK(callback_);
+  is_os_auth_pending_ = false;
   RecordAuthenticationTimeIfSuccessful(success);
   // No code should be run after the callback as the callback could already be
-  // destroying "this".
-  std::move(callback_).Run(success);
+  // destroying `this`.
+  std::exchange(callback_, {}).Run(success);
+}
+
+void DeviceAuthenticatorWin::OnSkippedAuthenticationCompleted() {
+  CHECK(callback_);
+  RecordAuthResultSkipped();
+  // No code should be run after the callback as the callback could already be
+  // destroying `this`.
+  std::exchange(callback_, {}).Run(/*success=*/true);
 }

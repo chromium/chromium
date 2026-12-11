@@ -6,7 +6,9 @@
 #define CHROME_BROWSER_DEVICE_REAUTH_WIN_DEVICE_AUTHENTICATOR_WIN_H_
 
 #include <memory>
+#include <string>
 
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/device_reauth/win/authenticator_win.h"
 #include "components/device_reauth/device_authenticator.h"
 #include "components/device_reauth/device_authenticator_common.h"
@@ -45,14 +47,20 @@ class DeviceAuthenticatorWin : public DeviceAuthenticatorCommon {
       AuthenticatorWinInterface* authenticator);
 
  private:
-  // Records authentication status and executes `callback` (or `callback_` when
-  // `kDeviceAuthenticatorWinCancel` is enabled) with `success` parameter.
-  void OnAuthenticationCompleted(AuthenticateCallback callback, bool success);
+  // Records the OS authentication result and invokes `callback_`.
+  void OnAuthenticationCompleted(bool success);
+
+  // Records a skipped authentication and invokes `callback_` with true.
+  void OnSkippedAuthenticationCompleted();
 
   std::unique_ptr<AuthenticatorWinInterface> authenticator_;
 
   // Callback to be executed after the authentication completes.
   AuthenticateCallback callback_;
+
+  // Whether an OS authentication prompt is currently pending (as opposed to a
+  // skipped-auth task).
+  bool is_os_auth_pending_ = false;
 
   // Factory for weak pointers to this class.
   base::WeakPtrFactory<DeviceAuthenticatorWin> weak_ptr_factory_{this};

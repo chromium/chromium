@@ -318,6 +318,11 @@ class ManagePasswordsUIController
   PasswordsLeakDialogDelegate* GetPasswordsLeakDialogDelegate() override;
 
  private:
+  // Opens the password details bubble for `form` if `auth_success` is true and
+  // the bubble is not suppressed due to fullscreen.
+  void OnOpenPasswordDetailsBubbleAuthCompleted(
+      const password_manager::PasswordForm& form,
+      bool auth_success);
   void OnReauthCompleted();
 
   enum class BubbleStatus {
@@ -518,6 +523,10 @@ class ManagePasswordsUIController
   // with the old bubble.
   // Invalidating all the weak pointers will detach the current bubble.
   base::WeakPtrFactory<ManagePasswordsUIController> weak_ptr_factory_{this};
+
+  // Invalidated only on `Cleanup()` and destruction (not bubble detachment).
+  base::WeakPtrFactory<ManagePasswordsUIController> auth_weak_ptr_factory_{
+      this};
 };
 
 #endif  // CHROME_BROWSER_UI_PASSWORDS_MANAGE_PASSWORDS_UI_CONTROLLER_H_

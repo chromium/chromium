@@ -5,7 +5,11 @@
 #ifndef CHROME_BROWSER_DEVICE_REAUTH_CHROMEOS_DEVICE_AUTHENTICATOR_CHROMEOS_H_
 #define CHROME_BROWSER_DEVICE_REAUTH_CHROMEOS_DEVICE_AUTHENTICATOR_CHROMEOS_H_
 
+#include <memory>
+#include <string>
+
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/device_reauth/chromeos/authenticator_chromeos.h"
 #include "components/device_reauth/device_authenticator.h"
 #include "components/device_reauth/device_authenticator_common.h"
@@ -31,9 +35,11 @@ class DeviceAuthenticatorChromeOS : public DeviceAuthenticatorCommon {
       AuthenticatorChromeOSInterface* authenticator);
 
  private:
-  // Records authentication status and executes |callback| with |success|
-  // parameter.
+  // Records the OS authentication result and invokes `callback_`.
   void OnAuthenticationCompleted(bool success);
+
+  // Records a skipped authentication and invokes `callback_` with true.
+  void OnSkippedAuthenticationCompleted();
 
   std::unique_ptr<AuthenticatorChromeOSInterface> authenticator_;
 
