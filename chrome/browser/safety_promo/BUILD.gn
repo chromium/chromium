@@ -64,8 +64,11 @@ android_resources("java_resources") {
     "java/res/layout/safety_promo_fre_illustration_landscape_view.xml",
     "java/res/layout/safety_promo_fre_illustration_portrait_view.xml",
     "java/res/layout/safety_promo_show_me_how_bottom_sheet.xml",
+    "java/res/values-large/dimens.xml",
+    "java/res/values-large/integers.xml",
     "java/res/values-w600dp/dimens.xml",
     "java/res/values/dimens.xml",
+    "java/res/values/integers.xml",
   ]
   deps = [
     "//chrome/browser/ui/android/strings:ui_strings_grd",

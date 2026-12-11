@@ -14,9 +14,14 @@ found in the LICENSE file.
     <dimen name="safety_fre_card_subtitle_margin_top">4dp</dimen>
     <dimen name="safety_fre_card_chevron_size">24dp</dimen>
 
+    <!-- Shared by the Safety FRE portrait layouts. -->
+    <dimen name="safety_fre_portrait_spacing_horizontal">24dp</dimen>
+    <dimen name="safety_fre_portrait_spacing_vertical">24dp</dimen>
+
     <!-- Safety FRE with cards UI dimensions -->
     <dimen name="safety_fre_logo_size">48dp</dimen>
     <dimen name="safety_fre_title_margin_bottom">36dp</dimen>
+    <dimen name="safety_fre_cards_portrait_content_margin_bottom">24dp</dimen>
 
     <!-- Safety FRE animated illustration dimensions -->
     <dimen name="safety_fre_animated_illustration_width">238dp</dimen>
