@@ -172,6 +172,8 @@ blink_core_sources_html = [
   "forms/file_input_type.cc",
   "forms/file_input_type.h",
   "forms/form_associated.h",
+  "forms/form_control_disabled_state.cc",
+  "forms/form_control_disabled_state.h",
   "forms/form_controller.cc",
   "forms/form_controller.h",
   "forms/form_data.cc",

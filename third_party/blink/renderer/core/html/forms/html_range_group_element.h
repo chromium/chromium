@@ -10,7 +10,7 @@
 
 namespace blink {
 
-class HTMLInputElement;
+class FormControlDisabledState;
 class HTMLLegendElement;
 
 class CORE_EXPORT HTMLRangeGroupElement final : public HTMLFormControlElement {
@@ -25,15 +25,9 @@ class CORE_EXPORT HTMLRangeGroupElement final : public HTMLFormControlElement {
 
   bool IsDisabledFormControl() const override;
   HTMLLegendElement* Legend() const;
-  static void ReconcileDisabledStateAfterMove(Element& moved_subtree,
-                                              ContainerNode& old_parent);
 
  private:
-  friend class HTMLInputElement;
-
-  // Returns the nearest DOM-ancestor rangegroup when `input` is a range input.
-  // Nested rangegroups therefore own their inputs.
-  static HTMLRangeGroupElement* NearestAncestorForRangeInput(HTMLInputElement&);
+  friend class FormControlDisabledState;
 
   bool IsEnumeratable() const override { return true; }
   bool IsSubmittableElement() override { return false; }
@@ -46,7 +40,6 @@ class CORE_EXPORT HTMLRangeGroupElement final : public HTMLFormControlElement {
   void ChildrenChanged(const ChildrenChange&) override;
   bool AlwaysCreateUserAgentShadowRoot() const override { return false; }
 
-  void NotifyDescendantsDisabledStateChanged();
   void ParticipantDisabledStateChanged(DisabledChangedReason);
 
   // Only range participants contribute to this aggregate.

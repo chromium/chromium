@@ -31,6 +31,7 @@
 #include "third_party/blink/renderer/core/dom/layout_tree_builder_traversal.h"
 #include "third_party/blink/renderer/core/dom/node_lists_node_data.h"
 #include "third_party/blink/renderer/core/html/custom/element_internals.h"
+#include "third_party/blink/renderer/core/html/forms/form_control_disabled_state.h"
 #include "third_party/blink/renderer/core/html/forms/html_legend_element.h"
 #include "third_party/blink/renderer/core/html/html_collection.h"
 #include "third_party/blink/renderer/core/html_names.h"
@@ -94,31 +95,6 @@ bool HTMLFieldSetElement::IsSubmittableElement() {
   return false;
 }
 
-// Returns a disabled focused element if it's in descendants of |base|.
-Element*
-HTMLFieldSetElement::InvalidateDescendantDisabledStateAndFindFocusedOne(
-    Element& base,
-    DisabledChangedReason reason) {
-  Element* focused_element = AdjustedFocusedElementInTreeScope();
-  bool should_blur = false;
-  {
-    EventDispatchForbiddenScope event_forbidden;
-    for (HTMLElement& element : Traversal<HTMLElement>::DescendantsOf(base)) {
-      if (auto* control = DynamicTo<HTMLFormControlElement>(element)) {
-        control->AncestorDisabledStateWasChanged(reason);
-      } else if (element.IsFormAssociatedCustomElement()) {
-        element.EnsureElementInternals().AncestorDisabledStateWasChanged(
-            reason);
-      } else {
-        continue;
-      }
-      if (focused_element == &element && element.IsDisabledFormControl())
-        should_blur = true;
-    }
-  }
-  return should_blur ? focused_element : nullptr;
-}
-
 void HTMLFieldSetElement::DisabledAttributeChanged(
     DisabledChangedReason reason) {
   bool was_disabled = IsSelfDisabledIgnoringAncestors();
@@ -133,8 +109,9 @@ void HTMLFieldSetElement::DisabledAttributeChanged(
       document.IncrementDisabledFieldsetCount();
     }
   }
-  if (Element* focused_element =
-          InvalidateDescendantDisabledStateAndFindFocusedOne(*this, reason)) {
+  if (Element* focused_element = FormControlDisabledState::
+          InvalidateFieldsetDescendantsAndFindFocusedOne(*this, *this,
+                                                         reason)) {
     if (!RuntimeEnabledFeatures::
             AvoidSynchronousBlurOnFieldsetChangeEnabled()) {
       focused_element->blur();
@@ -181,8 +158,10 @@ void HTMLFieldSetElement::ChildrenChanged(const ChildrenChange& change) {
     EventDispatchForbiddenScope event_forbidden;
     for (HTMLLegendElement& legend :
          Traversal<HTMLLegendElement>::ChildrenOf(*this)) {
-      if (Element* element = InvalidateDescendantDisabledStateAndFindFocusedOne(
-              legend, DisabledChangedReason::kDisablednessDependencyChanged)) {
+      if (Element* element = FormControlDisabledState::
+              InvalidateFieldsetDescendantsAndFindFocusedOne(
+                  *this, legend,
+                  DisabledChangedReason::kDisablednessDependencyChanged)) {
         focused_element = element;
       }
     }

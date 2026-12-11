@@ -111,10 +111,10 @@
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element.h"
+#include "third_party/blink/renderer/core/html/forms/form_control_disabled_state.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
-#include "third_party/blink/renderer/core/html/forms/html_range_group_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
@@ -890,7 +890,7 @@ void Node::moveBefore(Node* new_child,
   if (moved_element && RuntimeEnabledFeatures::RangeGroupEnabled()) {
     // Keep disabled-state updates inside the atomic move so controls do not
     // synchronously dispatch focus or change events.
-    HTMLRangeGroupElement::ReconcileDisabledStateAfterMove(*moved_element,
+    FormControlDisabledState::ReconcileStatePreservingMove(*moved_element,
                                                            old_parent);
   }
   document.ClearStatePreservingAtomicMove();

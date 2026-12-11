@@ -73,6 +73,7 @@
 #include "third_party/blink/renderer/core/html/forms/date_time_chooser.h"
 #include "third_party/blink/renderer/core/html/forms/email_input_type.h"
 #include "third_party/blink/renderer/core/html/forms/file_input_type.h"
+#include "third_party/blink/renderer/core/html/forms/form_control_disabled_state.h"
 #include "third_party/blink/renderer/core/html/forms/form_controller.h"
 #include "third_party/blink/renderer/core/html/forms/html_data_list_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_data_list_options_collection.h"
@@ -461,7 +462,7 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
 
   HTMLRangeGroupElement* const old_range_group =
       RuntimeEnabledFeatures::RangeGroupEnabled()
-          ? HTMLRangeGroupElement::NearestAncestorForRangeInput(*this)
+          ? FormControlDisabledState::NearestRangeGroupForInput(*this)
           : nullptr;
 
   if (isConnected()) {
@@ -685,7 +686,8 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
   NotifyFormStateChanged();
 
   if (RuntimeEnabledFeatures::RangeGroupEnabled()) {
-    NotifyRangeGroupMembershipChanged(old_range_group);
+    FormControlDisabledState::InputRangeGroupMembershipChanged(*this,
+                                                               old_range_group);
   }
 }
 
@@ -2010,7 +2012,8 @@ Node::InsertionNotificationRequest HTMLInputElement::InsertedInto(
   if (RuntimeEnabledFeatures::RangeGroupEnabled() &&
       FormControlType() == FormControlType::kInputRange &&
       !IsInAtomicMoveSubtree()) {
-    NotifyRangeGroupMembershipChanged(nullptr);
+    FormControlDisabledState::InputRangeGroupMembershipChanged(
+        *this, /*old_group=*/nullptr);
   }
 
   // DidNotifySubtreeInsertionsToDocument() re-resolves the list attribute
@@ -2057,7 +2060,8 @@ void HTMLInputElement::RemovedFrom(ContainerNode& insertion_point) {
   }
 
   if (old_range_group) {
-    NotifyRangeGroupMembershipChanged(old_range_group);
+    FormControlDisabledState::InputRangeGroupMembershipChanged(*this,
+                                                               old_range_group);
   }
 }
 
@@ -2088,28 +2092,11 @@ void HTMLInputElement::RequiredAttributeChanged() {
 void HTMLInputElement::DisabledAttributeChanged(DisabledChangedReason reason) {
   TextControlElement::DisabledAttributeChanged(reason);
   // Update the group before the view can synchronously dispatch change.
-  if (HTMLRangeGroupElement* const range_group =
-          RuntimeEnabledFeatures::RangeGroupEnabled()
-              ? HTMLRangeGroupElement::NearestAncestorForRangeInput(*this)
-              : nullptr) {
-    range_group->ParticipantDisabledStateChanged(reason);
+  if (RuntimeEnabledFeatures::RangeGroupEnabled()) {
+    FormControlDisabledState::NotifyRangeGroupOfInputDisabledStateChange(
+        *this, reason);
   }
   input_type_view_->DisabledAttributeChanged(reason);
-}
-
-void HTMLInputElement::NotifyRangeGroupMembershipChanged(
-    HTMLRangeGroupElement* old_range_group) {
-  CHECK(RuntimeEnabledFeatures::RangeGroupEnabled());
-  HTMLRangeGroupElement* const new_range_group =
-      HTMLRangeGroupElement::NearestAncestorForRangeInput(*this);
-  if (old_range_group) {
-    old_range_group->ParticipantDisabledStateChanged(
-        DisabledChangedReason::kDisablednessDependencyChanged);
-  }
-  if (new_range_group && new_range_group != old_range_group) {
-    new_range_group->ParticipantDisabledStateChanged(
-        DisabledChangedReason::kDisablednessDependencyChanged);
-  }
 }
 
 void HTMLInputElement::SelectColorInColorChooser(const Color& color) {

@@ -47,7 +47,6 @@ class FileList;
 class OpaqueRange;
 class HTMLDataListElement;
 class HTMLImageLoader;
-class HTMLRangeGroupElement;
 class InputType;
 class InputTypeView;
 class KURL;
@@ -532,7 +531,6 @@ class CORE_EXPORT HTMLInputElement
   bool RecalcWillValidate() const final;
   void RequiredAttributeChanged() final;
   void DisabledAttributeChanged(DisabledChangedReason) final;
-  void NotifyRangeGroupMembershipChanged(HTMLRangeGroupElement*);
 
   void InitializeTypeInParsing();
   void UpdateType(const AtomicString&);
