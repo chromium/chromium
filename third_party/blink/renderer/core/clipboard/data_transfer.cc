@@ -499,8 +499,10 @@ void DataTransfer::setDragImage(Element* image, int x, int y) {
   // `LocalFrame::LayoutZoomFactor` converts from CSS px to physical px by
   // taking into account both device scale factor and page zoom.
   LocalFrame* frame = image->GetDocument().GetFrame();
-  gfx::Point location =
-      gfx::ScaleToRoundedPoint(gfx::Point(x, y), frame->LayoutZoomFactor());
+  // A frameless document has no layout zoom. Still replace any previous image,
+  // matching a detached element of this document.
+  const float zoom = frame ? frame->LayoutZoomFactor() : 1;
+  gfx::Point location = gfx::ScaleToRoundedPoint(gfx::Point(x, y), zoom);
 
   auto* html_image_element = DynamicTo<HTMLImageElement>(image);
   if (html_image_element && !image->isConnected())

@@ -5,7 +5,11 @@
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/core/clipboard/data_object.h"
+#include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -609,6 +613,26 @@ TEST_P(DataTransferTest, DragImageWithVeryLargeWidth) {
                               ? scale_dimension
                               : image->Size().height();
   EXPECT_EQ(gfx::Size(drag_width, drag_height), image->Size());
+}
+
+using DataTransferFramelessDragImageTest = RenderingTest;
+
+TEST_F(DataTransferFramelessDragImageTest,
+       SetDragImageToleratesFramelessElement) {
+  Document* frameless = GetDocument().implementation().createHTMLDocument();
+  ASSERT_TRUE(frameless);
+  ASSERT_FALSE(frameless->GetFrame());
+  ASSERT_TRUE(frameless->body());
+  DataTransfer* transfer = DataTransfer::Create(
+      DataTransfer::kDragAndDrop, DataTransferAccessPolicy::kWritable,
+      DataObject::Create());
+  ASSERT_TRUE(transfer);
+  transfer->setDragImage(frameless->body(), 4, 6);
+  gfx::Point location;
+  const std::unique_ptr<DragImage> image =
+      transfer->CreateDragImage(location, 1, &GetFrame());
+  EXPECT_FALSE(image);
+  EXPECT_EQ(gfx::Point(4, 6), location);
 }
 
 }  // namespace blink
