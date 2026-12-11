@@ -715,6 +715,13 @@ void HardwareRenderer::OnViz::DisplayWillDrawAndSwap(
 }
 
 // static
+bool HardwareRenderer::CanUseOverlays(OverlaysParams::Mode overlays_mode,
+                                      AwGLSurface* gl_surface) {
+  return overlays_mode == OverlaysParams::Mode::Enabled &&
+         (!gl_surface || !gl_surface->IsDrawingToFBO());
+}
+
+// static
 ChildFrameQueue HardwareRenderer::WaitAndPruneFrameQueue(
     ChildFrameQueue* child_frames_ptr) {
   ChildFrameQueue& child_frames = *child_frames_ptr;
@@ -961,9 +968,8 @@ void HardwareRenderer::DrawAndSwap(
 
   auto* overlay_processor = on_viz_->overlay_processor();
   const bool can_use_overlays =
-      overlays_params.overlays_mode == OverlaysParams::Mode::Enabled &&
-      output_surface_provider_.gl_surface() &&
-      !output_surface_provider_.gl_surface()->IsDrawingToFBO();
+      CanUseOverlays(overlays_params.overlays_mode,
+                     output_surface_provider_.gl_surface().get());
   if (can_use_overlays && overlay_processor) {
     DCHECK(overlays_params.get_surface_control);
     allow_surface_control.emplace(overlay_processor,

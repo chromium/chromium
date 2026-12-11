@@ -19,6 +19,7 @@
 
 namespace android_webview {
 
+class AwGLSurface;
 class AwVulkanContextProvider;
 class RenderThreadManager;
 
@@ -70,6 +71,12 @@ class HardwareRenderer {
   //   is left in queue.
   // * Append new frame without waiting on it.
   static ChildFrameQueue WaitAndPruneFrameQueue(ChildFrameQueue* child_frames);
+
+  // Returns whether SurfaceControl overlays may be used for the current draw.
+  // A null `gl_surface` (e.g., Vulkan with `kSkipDisabledGLContextOnDrDC`) is
+  // not drawing to an external-stencil GL FBO and therefore allows overlays.
+  static bool CanUseOverlays(OverlaysParams::Mode overlays_mode,
+                             AwGLSurface* gl_surface);
 
   HardwareRenderer(RenderThreadManager* state,
                    RootFrameSinkGetter root_frame_sink_getter,

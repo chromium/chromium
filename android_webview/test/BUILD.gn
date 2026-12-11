@@ -898,6 +898,7 @@ test("android_webview_unittests") {
     "../browser/file_system_access/aw_file_system_access_permission_context_unittest.cc",
     "../browser/gfx/begin_frame_source_webview_unittest.cc",
     "../browser/gfx/browser_view_renderer_unittest.cc",
+    "../browser/gfx/hardware_renderer_unittest.cc",
     "../browser/gfx/output_surface_provider_webview_unittest.cc",
     "../browser/gfx/test/fake_window.cc",
     "../browser/gfx/test/fake_window.h",
