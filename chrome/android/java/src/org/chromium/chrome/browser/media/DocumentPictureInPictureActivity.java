@@ -188,7 +188,7 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
                 sParentWebContentsForTesting != null
                         ? sParentWebContentsForTesting
                         : mWebContents.getDocumentPictureInPictureOpener();
-        Tab initiatorTab = TabUtils.fromWebContents(parentWebContents);
+        Tab initiatorTab = getInitiatorTab(parentWebContents);
         if (parentWebContents == null
                 || initiatorTab == null
                 // During activity recreation, the initiator tab activity may not be available
@@ -216,7 +216,35 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
         mWindowOptions = new PictureInPictureWindowOptions(windowOptionsBundle);
         mConfig = getResources().getConfiguration();
 
+        mInitiatorTabObserver =
+                new TabObserver() {
+                    @Override
+                    public void onClosingStateChanged(Tab tab, boolean closing) {
+                        if (closing) {
+                            finish();
+                        }
+                    }
+
+                    @Override
+                    public void onDestroyed(Tab tab) {
+                        if (tab.isClosing()) {
+                            finish();
+                        }
+                    }
+
+                    @Override
+                    public void onCrash(Tab tab) {
+                        finish();
+                    }
+                };
+        initiatorTab.addObserver(mInitiatorTabObserver);
+
         goIntoPinnedMode();
+    }
+
+    @VisibleForTesting
+    @Nullable Tab getInitiatorTab(@Nullable WebContents parentWebContents) {
+        return TabUtils.fromWebContents(parentWebContents);
     }
 
     private @Nullable WebContents getWebContentsFromInstanceStateOrIntent(
@@ -257,29 +285,6 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
     public void onStart() {
         super.onStart();
         assert isContentsInitialized();
-
-        mInitiatorTabObserver =
-                new TabObserver() {
-                    @Override
-                    public void onClosingStateChanged(Tab tab, boolean closing) {
-                        if (closing) {
-                            finish();
-                        }
-                    }
-
-                    @Override
-                    public void onDestroyed(Tab tab) {
-                        if (tab.isClosing()) {
-                            finish();
-                        }
-                    }
-
-                    @Override
-                    public void onCrash(Tab tab) {
-                        finish();
-                    }
-                };
-        mInitiatorTab.addObserver(mInitiatorTabObserver);
 
         // EdgeToEdgeStateProvider is set in ChromeBaseAppCompatActivity#onCreate.
         var edgeToEdgeStateProvider = getEdgeToEdgeStateProvider();
@@ -800,7 +805,7 @@ public class DocumentPictureInPictureActivity extends AsyncInitializationActivit
             AutoPictureInPicturePermissionController.handleWindowDestruction(mParentWebContents);
         }
 
-        if (mInitiatorTabObserver != null && mInitiatorTab != null) {
+        if (mInitiatorTab != null && mInitiatorTabObserver != null) {
             mInitiatorTab.removeObserver(mInitiatorTabObserver);
         }
 

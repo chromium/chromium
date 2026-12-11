@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.ActivityState;
@@ -42,9 +44,13 @@ import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.init.BrowserParts;
+import org.chromium.chrome.browser.init.ChromeBrowserInitializer;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.util.AndroidTaskUtils;
 import org.chromium.chrome.browser.util.PictureInPictureWindowOptions;
 import org.chromium.content_public.browser.RenderFrameHost;
@@ -56,6 +62,11 @@ import org.chromium.ui.insets.InsetObserver;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /** Unit tests for {@link DocumentPictureInPictureActivity}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class DocumentPictureInPictureActivityUnitTest {
@@ -63,6 +74,8 @@ public class DocumentPictureInPictureActivityUnitTest {
             extends DocumentPictureInPictureActivity {
         private ActivityWindowAndroid mTestWindowAndroid;
         private WindowManager mTestWindowManager;
+        private Tab mTestInitiatorTab;
+        private InsetObserver mTestInsetObserver;
         private int mFinishCount;
 
         @Override
@@ -83,10 +96,20 @@ public class DocumentPictureInPictureActivityUnitTest {
             return mTestWindowManager;
         }
 
-        // onCreate() doesn't run in these tests, so the inset observer is never created.
+        // onCreate() doesn't run in most unit tests, so the inset observer is never created.
         @Override
         protected InsetObserver getInsetObserver() {
-            return null;
+            return mTestInsetObserver;
+        }
+
+        @Override
+        Tab getInitiatorTab(WebContents parentWebContents) {
+            return mTestInitiatorTab;
+        }
+
+        @Override
+        protected boolean requiresFirstRunToBeCompleted(Intent intent) {
+            return false;
         }
     }
 
@@ -102,8 +125,16 @@ public class DocumentPictureInPictureActivityUnitTest {
     @Mock private DisplayAndroidManager mDisplayAndroidManager;
     @Mock private DocumentPictureInPictureActivity.Natives mMockActivityNatives;
     @Mock private Profile mProfile;
+    @Mock private WebContents mWebContents;
+    @Mock private WebContents mParentWebContents;
+    @Mock private Tab mInitiatorTab;
+    @Mock private RenderFrameHost mOpenerFrame;
+    @Mock private ChromeBrowserInitializer mBrowserInitializer;
+    @Mock private InsetObserver mInsetObserver;
 
+    private final Set<TabObserver> mInitiatorTabObservers = new LinkedHashSet<>();
     private TestDocumentPictureInPictureActivity mActivity;
+    private ActivityController<TestDocumentPictureInPictureActivity> mLifecycleController;
     private FrameLayout mContentLayout;
 
     @Before
@@ -149,9 +180,18 @@ public class DocumentPictureInPictureActivityUnitTest {
 
     @After
     public void tearDown() {
+        if (mLifecycleController != null) {
+            if (!mLifecycleController.get().isDestroyed()) {
+                mLifecycleController.destroy();
+            }
+            ContextUtils.getApplicationContext()
+                    .getSystemService(WindowManager.class)
+                    .removeViewImmediate(mLifecycleController.get().getWindow().getDecorView());
+        }
         ContextUtils.getApplicationContext()
                 .getSystemService(WindowManager.class)
                 .removeViewImmediate(mActivity.getWindow().getDecorView());
+        RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         AndroidTaskUtils.setMoveTaskDelegateForTesting(null);
         AndroidTaskUtils.setAppTaskForTesting(null);
         DisplayAndroidManager.resetInstanceForTesting();
@@ -600,5 +640,175 @@ public class DocumentPictureInPictureActivityUnitTest {
         verify(webContents).destroy();
         Assert.assertTrue(mActivity.isFinishing());
         verify(mMockActivityNatives, never()).registerJavaActivity(any(), any());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testInitiatorTabObserver_RegisteredOnceAcrossRestartCycle() {
+        startInitiatorTabActivity();
+
+        mLifecycleController.stop();
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+
+        mLifecycleController.start();
+
+        verify(mInitiatorTab).addObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testInitiatorTabObserver_ClosingWhileStoppedFinishesActivity() {
+        startInitiatorTabActivity();
+        mLifecycleController.stop();
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+
+        for (TabObserver observer : new ArrayList<>(mInitiatorTabObservers)) {
+            observer.onClosingStateChanged(mInitiatorTab, false);
+        }
+        Assert.assertFalse(mLifecycleController.get().isFinishing());
+
+        for (TabObserver observer : new ArrayList<>(mInitiatorTabObservers)) {
+            observer.onClosingStateChanged(mInitiatorTab, true);
+        }
+        Assert.assertTrue(mLifecycleController.get().isFinishing());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testInitiatorTabObserver_DestroyedWhileStoppedFinishesActivity() {
+        startInitiatorTabActivity();
+        mLifecycleController.stop();
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+
+        when(mInitiatorTab.isClosing()).thenReturn(false);
+        for (TabObserver observer : new ArrayList<>(mInitiatorTabObservers)) {
+            observer.onDestroyed(mInitiatorTab);
+        }
+        Assert.assertFalse(mLifecycleController.get().isFinishing());
+
+        when(mInitiatorTab.isClosing()).thenReturn(true);
+        for (TabObserver observer : new ArrayList<>(mInitiatorTabObservers)) {
+            observer.onDestroyed(mInitiatorTab);
+        }
+        Assert.assertTrue(mLifecycleController.get().isFinishing());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testInitiatorTabObserver_CrashWhileStoppedFinishesActivity() {
+        startInitiatorTabActivity();
+        mLifecycleController.stop();
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+
+        for (TabObserver observer : new ArrayList<>(mInitiatorTabObservers)) {
+            observer.onCrash(mInitiatorTab);
+        }
+        Assert.assertTrue(mLifecycleController.get().isFinishing());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testOnDestroy_UnregistersInitiatorTabObserver() {
+        startInitiatorTabActivity();
+        mLifecycleController.stop();
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
+
+        mLifecycleController.destroy();
+
+        verify(mInitiatorTab).removeObserver(any());
+        Assert.assertTrue(mInitiatorTabObservers.isEmpty());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.S)
+    public void testOnDestroy_SafeWhenInitiatorTabObserverNotInitialized() {
+        createInitiatorTabController(/* includeWindowOptions= */ false);
+
+        Assert.assertTrue(mLifecycleController.get().isFinishing());
+
+        mLifecycleController.destroy();
+
+        verify(mInitiatorTab, never()).addObserver(any());
+        verify(mInitiatorTab, never()).removeObserver(any());
+        Assert.assertTrue(mInitiatorTabObservers.isEmpty());
+    }
+
+    private void createInitiatorTabController(boolean includeWindowOptions) {
+        DocumentPictureInPictureActivity.setWebContentsForTesting(mWebContents);
+        DocumentPictureInPictureActivity.setParentWebContentsForTesting(mParentWebContents);
+        DocumentPictureInPictureActivity.setIgnoreSdkVersionForTesting(true);
+        ChromeBrowserInitializer.setForTesting(mBrowserInitializer);
+        doAnswer(
+                        invocation -> {
+                            BrowserParts parts = invocation.getArgument(0);
+                            parts.preInflationStartup();
+                            return null;
+                        })
+                .when(mBrowserInitializer)
+                .handlePreNativeStartupAndLoadLibraries(any());
+
+        mInitiatorTabObservers.clear();
+        doAnswer(
+                        invocation -> {
+                            mInitiatorTabObservers.add(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mInitiatorTab)
+                .addObserver(any());
+        doAnswer(
+                        invocation -> {
+                            mInitiatorTabObservers.remove(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mInitiatorTab)
+                .removeObserver(any());
+
+        when(mWebContents.isDestroyed()).thenReturn(false);
+        when(mMockActivityNatives.registerJavaActivity(any(), any())).thenReturn(true);
+        when(mParentWebContents.isDestroyed()).thenReturn(false);
+        when(mParentWebContents.getTopLevelNativeWindow()).thenReturn(mActivityWindowAndroid);
+        when(mInitiatorTab.getWebContents()).thenReturn(mParentWebContents);
+
+        GURL originUrl = new GURL("https://example.com/page");
+        when(mParentWebContents.getMainFrame()).thenReturn(mOpenerFrame);
+        when(mOpenerFrame.getLastCommittedOrigin()).thenReturn(Origin.create(originUrl));
+
+        Intent intent = new Intent();
+        intent.putExtra(
+                DocumentPictureInPictureActivity.INITIAL_OPENER_ORIGIN_KEY,
+                Origin.create(originUrl).toString());
+        if (includeWindowOptions) {
+            intent.putExtra(
+                    DocumentPictureInPictureActivity.WINDOW_OPTIONS_KEY,
+                    new PictureInPictureWindowOptions(new Rect(0, 0, 200, 200), false).toBundle());
+        }
+
+        mLifecycleController =
+                Robolectric.buildActivity(TestDocumentPictureInPictureActivity.class, intent);
+        TestDocumentPictureInPictureActivity activity = mLifecycleController.get();
+        activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        activity.mTestWindowAndroid = mActivityWindowAndroid;
+        activity.mTestWindowManager = mWindowManager;
+        activity.mTestInitiatorTab = mInitiatorTab;
+        activity.mTestInsetObserver = mInsetObserver;
+        when(mActivityWindowAndroid.getActivity()).thenReturn(new WeakReference<>(activity));
+
+        mLifecycleController.create();
+        ContextUtils.getApplicationContext()
+                .getSystemService(WindowManager.class)
+                .addView(activity.getWindow().getDecorView(), new WindowManager.LayoutParams());
+    }
+
+    private void startInitiatorTabActivity() {
+        createInitiatorTabController(/* includeWindowOptions= */ true);
+        mLifecycleController.start();
+        verify(mInitiatorTab).addObserver(any());
+        Assert.assertEquals(1, mInitiatorTabObservers.size());
     }
 }
