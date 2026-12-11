@@ -29,6 +29,7 @@ if (!is_android) {
       "//chrome/browser/preloading/prerender",
       "//chrome/browser/search_engines",
       "//chrome/browser/ui:browser_commands",
+      "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui/browser_window",
       "//chrome/test:test_support",
       "//chrome/test/base:browser_test_waiters",

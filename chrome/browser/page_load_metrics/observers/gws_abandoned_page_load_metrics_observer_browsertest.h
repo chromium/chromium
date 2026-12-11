@@ -78,6 +78,13 @@ class GWSAbandonedPageLoadMetricsObserverBrowserTest
 
   void SetUpOnMainThread() override;
 
+  // Shows or hides `contents` by switching the active tab in the tab strip
+  // (detaching the inactive tab on both Aura and Mac so asynchronous window
+  // activation/occlusion updates cannot flip it back to visible), then waits
+  // for `TimeTicks::Now()` to advance past the transition timestamp.
+  void ShowWebContents(content::WebContents* contents);
+  void HideWebContents(content::WebContents* contents);
+
   std::string GetMilestoneToAbandonHistogramName(
       NavigationMilestone milestone,
       std::optional<AbandonReason> abandon_reason = std::nullopt,

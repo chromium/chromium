@@ -308,16 +308,13 @@ std::string AbandonedPageLoadMetricsObserver::GetHistogramSuffix(
     }
 
     if (!started_in_foreground_) {
-      if (!first_shown_timestamp_.is_null() &&
-          event_time > first_shown_timestamp_) {
+      if (IsEventAfter(event_time, first_shown_timestamp_)) {
         suffix += internal::kSuffixTabWasHiddenAtStartLaterShown;
       } else {
         suffix += internal::kSuffixTabWasHiddenAtStartStaysHidden;
       }
     } else if (WasHidden() && event_time > first_hidden_timestamp_) {
-      if (!last_shown_timestamp_.is_null() &&
-          event_time > last_shown_timestamp_ &&
-          last_shown_timestamp_ > first_hidden_timestamp_) {
+      if (IsEventAfter(event_time, first_shown_timestamp_)) {
         // Hidden after navigation start, then shown.
         suffix += internal::kSuffixTabWasHiddenLaterShown;
       } else {
@@ -504,8 +501,8 @@ void AbandonedPageLoadMetricsObserver::LogUKMHistograms(
   // `GWSAbandonedPageLoadMetricsObserver` along with the other implementation
   // so that we have consistent place to record the metrics.
   for (const auto& loading_milestone : loading_milestones_) {
-    if (!IsEventAfter(event_time,
-                      loading_milestone.second + navigation_start_time_)) {
+    if (!IsEventAtOrAfter(event_time,
+                          loading_milestone.second + navigation_start_time_)) {
       continue;
     }
     auto time = loading_milestone.second.InMilliseconds();
@@ -868,7 +865,6 @@ AbandonedPageLoadMetricsObserver::OnShown() {
   if (first_shown_timestamp_.is_null()) {
     first_shown_timestamp_ = base::TimeTicks::Now();
   }
-  last_shown_timestamp_ = base::TimeTicks::Now();
   return CONTINUE_OBSERVING;
 }
 
@@ -982,7 +978,7 @@ void AbandonedPageLoadMetricsObserver::LogMetricsOnAbandon(
   // found, log it as an abandoned milesone later.
   std::optional<LoadingMilestone> latest_loading_milestone_to_abandon;
   for (const auto& milestone : loading_milestones_) {
-    if (abandon_timing <= milestone.second + navigation_start_time_) {
+    if (abandon_timing < milestone.second + navigation_start_time_) {
       continue;
     }
     if (!latest_loading_milestone_to_abandon.has_value() ||
@@ -1006,34 +1002,32 @@ void AbandonedPageLoadMetricsObserver::LogMetricsOnAbandon(
         abandon_reason, latest_loading_milestone_to_abandon->first,
         abandon_timing,
         latest_loading_milestone_to_abandon->second + navigation_start_time_);
-  } else if (!latest_navigation_handle_timing_.navigation_commit_sent_time
-                  .is_null() &&
-             abandon_timing >
-                 latest_navigation_handle_timing_.navigation_commit_sent_time) {
+  } else if (IsEventAtOrAfter(abandon_timing,
+                              latest_navigation_handle_timing_
+                                  .navigation_commit_sent_time)) {
     LogAbandonHistograms(
         abandon_reason, NavigationMilestone::kCommitSent, abandon_timing,
         latest_navigation_handle_timing_.navigation_commit_sent_time);
-  } else if (!latest_navigation_handle_timing_
-                  .non_redirect_response_loader_callback_time.is_null() &&
-             abandon_timing > latest_navigation_handle_timing_
-                                  .non_redirect_response_loader_callback_time) {
+  } else if (IsEventAtOrAfter(
+                 abandon_timing,
+                 latest_navigation_handle_timing_
+                     .non_redirect_response_loader_callback_time)) {
     LogAbandonHistograms(
         abandon_reason, NavigationMilestone::kNonRedirectResponseLoaderCallback,
         abandon_timing,
         latest_navigation_handle_timing_
             .non_redirect_response_loader_callback_time);
-  } else if (!latest_navigation_handle_timing_.first_loader_callback_time
-                  .is_null() &&
-             abandon_timing >
-                 latest_navigation_handle_timing_.first_loader_callback_time) {
+  } else if (IsEventAtOrAfter(
+                 abandon_timing,
+                 latest_navigation_handle_timing_.first_loader_callback_time)) {
     LogAbandonHistograms(
         abandon_reason,
         NavigationMilestone::kFirstRedirectResponseLoaderCallback,
         abandon_timing,
         latest_navigation_handle_timing_.first_loader_callback_time);
-  } else if (!latest_navigation_handle_timing_.loader_start_time.is_null() &&
-             abandon_timing >
-                 latest_navigation_handle_timing_.loader_start_time) {
+  } else if (IsEventAtOrAfter(
+                 abandon_timing,
+                 latest_navigation_handle_timing_.loader_start_time)) {
     LogAbandonHistograms(abandon_reason, NavigationMilestone::kLoaderStart,
                          abandon_timing,
                          latest_navigation_handle_timing_.loader_start_time);
@@ -1137,9 +1131,8 @@ void AbandonedPageLoadMetricsObserver::LogNetError(
   // abandonments mostly happen in the LoaderStart milestone. So we don't log
   // the milestone explicitly not to explode the histogram combination.
   NavigationMilestone milestone =
-      !latest_navigation_handle_timing_.loader_start_time.is_null() &&
-              navigation_abandon_time >
-                  latest_navigation_handle_timing_.loader_start_time
+      IsEventAtOrAfter(navigation_abandon_time,
+                       latest_navigation_handle_timing_.loader_start_time)
           ? NavigationMilestone::kLoaderStart
           : NavigationMilestone::kNavigationStart;
   std::string base_suffix =

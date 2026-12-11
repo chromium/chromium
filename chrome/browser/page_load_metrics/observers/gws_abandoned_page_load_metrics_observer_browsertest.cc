@@ -7,8 +7,11 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/page_load_metrics/integration_tests/metric_integration_test.h"
@@ -17,6 +20,7 @@
 #include "chrome/browser/page_load_metrics/observers/gws_abandoned_page_load_metrics_observer_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/https_upgrades_util.h"
+#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/chrome_test_utils.h"
@@ -31,6 +35,7 @@
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -44,8 +49,26 @@
 #include "services/metrics/public/cpp/metrics_utils.h"
 #include "services/network/public/cpp/network_quality_tracker.h"
 #include "ui/base/page_transition_types.h"
+#include "url/url_constants.h"
 
 namespace {
+
+// Waits until `base::TimeTicks::Now()` advances by at least one tick.
+// `AbandonedPageLoadMetricsObserver::GetHistogramSuffix()` uses strict `>`
+// comparisons against visibility timestamps (`event_time >
+// first_hidden_timestamp_` and `event_time > first_shown_timestamp_`). Calling
+// this after visibility transitions ensures subsequent navigation milestones do
+// not share the same tick as the transition.
+void AdvanceTimeTicks() {
+  const base::TimeTicks start = base::TimeTicks::Now();
+  while (base::TimeTicks::Now() <= start) {
+    if (base::TimeTicks::IsHighResolution()) {
+      base::PlatformThread::YieldCurrentThread();
+    } else {
+      base::PlatformThread::Sleep(base::Milliseconds(1));
+    }
+  }
+}
 
 const char kSRPDomain[] = "www.google.com";
 const char kSRPPath[] = "/search?q=";
@@ -228,6 +251,43 @@ void GWSAbandonedPageLoadMetricsObserverBrowserTest::SetUpOnMainThread() {
   Start();
 }
 
+void GWSAbandonedPageLoadMetricsObserverBrowserTest::ShowWebContents(
+    content::WebContents* contents) {
+  ASSERT_TRUE(contents);
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  if (tab_strip->count() == 1) {
+    // Open a background tab ahead of time so HideWebContents() can switch tabs
+    // immediately without creating a new tab during an active navigation.
+    chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/-1,
+                     /*foreground=*/false);
+  }
+  const int index = tab_strip->GetIndexOfWebContents(contents);
+  ASSERT_NE(index, TabStripModel::kNoTab);
+  tab_strip->ActivateTabAt(index);
+  // Explicitly call WasShown() in case overlapping test windows on bots leave
+  // the browser window occluded.
+  if (contents->GetVisibility() != content::Visibility::VISIBLE) {
+    contents->WasShown();
+  }
+  AdvanceTimeTicks();
+}
+
+void GWSAbandonedPageLoadMetricsObserverBrowserTest::HideWebContents(
+    content::WebContents* contents) {
+  ASSERT_TRUE(contents);
+  TabStripModel* tab_strip = browser()->GetTabStripModel();
+  const int index = tab_strip->GetIndexOfWebContents(contents);
+  ASSERT_NE(index, TabStripModel::kNoTab);
+  if (tab_strip->count() == 1) {
+    chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), /*index=*/-1,
+                     /*foreground=*/true);
+  } else {
+    tab_strip->ActivateTabAt(index == 0 ? 1 : 0);
+  }
+  EXPECT_EQ(contents->GetVisibility(), content::Visibility::HIDDEN);
+  AdvanceTimeTicks();
+}
+
 std::string GWSAbandonedPageLoadMetricsObserverBrowserTest::
     GetMilestoneToAbandonHistogramName(
         NavigationMilestone milestone,
@@ -391,6 +451,8 @@ void GWSAbandonedPageLoadMetricsObserverBrowserTest::TestNavigationAbandonment(
   // TODO(https://crbug.com/347706997): Test for abandonment after the commit
   // IPC is sent.
 
+  base::WeakPtr<content::WebContents> weak_contents =
+      web_contents->GetWeakPtr();
   std::move(after_nav_start_callback).Run(navigation.GetNavigationHandle());
 
   if (abandon_after_hiding_reason.has_value()) {
@@ -403,12 +465,13 @@ void GWSAbandonedPageLoadMetricsObserverBrowserTest::TestNavigationAbandonment(
   EXPECT_TRUE(navigation.WaitForNavigationFinished());
   EXPECT_EQ(expect_committed, navigation.was_committed());
 
-  // Navigate to a non-SRP page to flush metrics. Note that `web_contents`
-  // might already be closed at this point. It doesn't matter which
-  // WebContents we navigate for metrics flushing purposes, so we navigate
-  // the active one.
-  EXPECT_TRUE(content::NavigateToURL(
-      browser()->GetTabStripModel()->GetActiveWebContents(), url_non_srp()));
+  // Navigate to a non-SRP page to flush metrics. Prefer `web_contents` when it
+  // is still open (including when it was hidden by switching to another tab),
+  // falling back to the active tab if `web_contents` was closed.
+  content::WebContents* flush_contents =
+      weak_contents ? weak_contents.get()
+                    : browser()->GetTabStripModel()->GetActiveWebContents();
+  EXPECT_TRUE(content::NavigateToURL(flush_contents, url_non_srp()));
 
   bool redirected_from_non_srp = (target_url == url_non_srp_redirect_to_srp());
   bool has_redirect =
@@ -984,59 +1047,57 @@ IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
 // at various points during the navigation. Note that the navigation itself
 // might continue to commit, but we will count it as "abandoned" as soon as it's
 // hidden and stop recording navigation milestones metrics after that.
-// TODO(crbug.com/372878281, crbug.com/591046646): Flaky on Mac and Win builds.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/372878281): Flaky on Mac builds.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SearchTabHidden DISABLED_SearchTabHidden
 #else
 #define MAYBE_SearchTabHidden SearchTabHidden
 #endif
 IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
                        MAYBE_SearchTabHidden) {
+  content::WebContents* contents = web_contents();
   for (NavigationMilestone milestone : all_testable_milestones()) {
     // Make sure the WebContents is currently shown, before hiding it later.
-    web_contents()->WasShown();
+    ShowWebContents(contents);
 
-    TestNavigationAbandonment(
-        AbandonReason::kHidden, milestone, GetTargetURLForMilestone(milestone),
-        /*expect_milestone_successful=*/true,
-        /*expect_committed=*/true, web_contents(),
-        base::BindOnce(
-            [](content::WebContents* web_contents,
-               content::NavigationHandle* navigation_handle) {
-              // Hide the tab during navigation to SRP.
-              web_contents->WasHidden();
-            },
-            web_contents()),
-        std::nullopt, base::OnceCallback<void()>());
+    TestNavigationAbandonment(AbandonReason::kHidden, milestone,
+                              GetTargetURLForMilestone(milestone),
+                              /*expect_milestone_successful=*/true,
+                              /*expect_committed=*/true, contents,
+                              base::BindLambdaForTesting(
+                                  [this, contents](content::NavigationHandle*) {
+                                    // Hide the tab during navigation to SRP.
+                                    HideWebContents(contents);
+                                  }),
+                              std::nullopt, base::OnceCallback<void()>());
   }
 }
 
 // Similar to SearchTabHidden, but the navigation starts out with a non-SRP
 // URL, that later redirects to SRP.
-// TODO(crbug.com/372878281, crbug.com/591046646): Flaky on Mac and Win builds.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/372878281): Re-enable on Mac builds.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_NonSRPRedirectToSRP_Hidden DISABLED_NonSRPRedirectToSRP_Hidden
 #else
 #define MAYBE_NonSRPRedirectToSRP_Hidden NonSRPRedirectToSRP_Hidden
 #endif
 IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
                        MAYBE_NonSRPRedirectToSRP_Hidden) {
+  content::WebContents* contents = web_contents();
   for (NavigationMilestone milestone : all_throttleable_milestones()) {
     // Make sure the WebContents is currently shown, before hiding it later.
-    web_contents()->WasShown();
+    ShowWebContents(contents);
 
-    TestNavigationAbandonment(
-        AbandonReason::kHidden, milestone, url_non_srp_redirect_to_srp(),
-        /*expect_milestone_successful=*/true,
-        /*expect_committed=*/true, web_contents(),
-        base::BindOnce(
-            [](content::WebContents* web_contents,
-               content::NavigationHandle* navigation_handle) {
-              // Hide the tab during navigation to SRP.
-              web_contents->WasHidden();
-            },
-            web_contents()),
-        std::nullopt, base::OnceCallback<void()>());
+    TestNavigationAbandonment(AbandonReason::kHidden, milestone,
+                              url_non_srp_redirect_to_srp(),
+                              /*expect_milestone_successful=*/true,
+                              /*expect_committed=*/true, contents,
+                              base::BindLambdaForTesting(
+                                  [this, contents](content::NavigationHandle*) {
+                                    // Hide the tab during navigation to SRP.
+                                    HideWebContents(contents);
+                                  }),
+                              std::nullopt, base::OnceCallback<void()>());
   }
 }
 
@@ -1045,8 +1106,9 @@ IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
 // explicit cancellation.
 IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
                        SearchTabHiddenThenStopped) {
+  content::WebContents* contents = web_contents();
   // Make sure the WebContents is currently shown, before hiding it later.
-  web_contents()->WasShown();
+  ShowWebContents(contents);
 
   TestNavigationAbandonment(
       AbandonReason::kHidden,
@@ -1054,68 +1116,65 @@ IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
       // kNonRedirectResponseLoaderCallback.
       NavigationMilestone::kNavigationStart, url_srp(),
       /*expect_milestone_successful=*/true,
-      /*expect_committed=*/false, web_contents(),
-      base::BindOnce(
-          [](content::WebContents* web_contents,
-             content::NavigationHandle* navigation_handle) {
-            // Hide the tab during navigation to SRP.
-            web_contents->WasHidden();
-          },
-          web_contents()),
+      /*expect_committed=*/false, contents,
+      base::BindLambdaForTesting([this, contents](content::NavigationHandle*) {
+        // Hide the tab during navigation to SRP.
+        HideWebContents(contents);
+      }),
       AbandonReason::kExplicitCancellation,
       base::BindOnce(
           [](content::WebContents* web_contents) {
             // Stop the navigation to SRP.
             web_contents->Stop();
           },
-          web_contents()));
+          contents));
 }
 
 // Similar to above, but the navigation starts out with a non-SRP URL, that
 // later redirects to SRP.
 IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
                        SearchTabHiddenThenStopped_NonSRPRedirectToSRP) {
+  content::WebContents* contents = web_contents();
   for (NavigationMilestone milestone :
        {NavigationMilestone::kNavigationStart,
         NavigationMilestone::kFirstRedirectResponseLoaderCallback}) {
     // Make sure the WebContents is currently shown, before hiding it later.
-    web_contents()->WasShown();
+    ShowWebContents(contents);
 
     TestNavigationAbandonment(
         // Test hiding at `milestone`, then stop the navigation on
         // NON_REDIRECT_RESPONSE.
         AbandonReason::kHidden, milestone, url_non_srp_redirect_to_srp(),
         /*expect_milestone_successful=*/true,
-        /*expect_committed=*/false, web_contents(),
-        base::BindOnce(
-            [](content::WebContents* web_contents,
-               content::NavigationHandle* navigation_handle) {
+        /*expect_committed=*/false, contents,
+        base::BindLambdaForTesting(
+            [this, contents](content::NavigationHandle*) {
               // Hide the tab during navigation to SRP.
-              web_contents->WasHidden();
-            },
-            web_contents()),
+              HideWebContents(contents);
+            }),
         AbandonReason::kExplicitCancellation,
         base::BindOnce(
             [](content::WebContents* web_contents) {
               // Stop the navigation to SRP.
               web_contents->Stop();
             },
-            web_contents()));
+            contents));
   }
 }
 
 // Test that if a navigation was abandoned by hiding multiple times, only the
 // first hiding will be logged.
-// TODO(crbug.com/372878281, crbug.com/591046646): Flaky on Mac and Win builds.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/372878281): Flaky on Mac builds.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SearchTabHiddenMultipleTimes DISABLED_SearchTabHiddenMultipleTimes
 #else
 #define MAYBE_SearchTabHiddenMultipleTimes SearchTabHiddenMultipleTimes
 #endif
 IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
                        MAYBE_SearchTabHiddenMultipleTimes) {
+  content::WebContents* contents = web_contents();
   // Make sure the WebContents is currently shown, before hiding it later.
-  web_contents()->WasShown();
+  ShowWebContents(contents);
 
   TestNavigationAbandonment(
       AbandonReason::kHidden,
@@ -1123,22 +1182,16 @@ IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
       // kNonRedirectResponseLoaderCallback.
       NavigationMilestone::kNavigationStart, url_srp(),
       /*expect_milestone_successful=*/true,
-      /*expect_committed=*/true, web_contents(),
-      base::BindOnce(
-          [](content::WebContents* web_contents,
-             content::NavigationHandle* navigation_handle) {
-            // Hide the tab during navigation to SRP.
-            web_contents->WasHidden();
-          },
-          web_contents()),
-      AbandonReason::kHidden,
-      base::BindOnce(
-          [](content::WebContents* web_contents) {
-            // Stop the navigation to SRP.
-            web_contents->WasShown();
-            web_contents->WasHidden();
-          },
-          web_contents()));
+      /*expect_committed=*/true, contents,
+      base::BindLambdaForTesting([this, contents](content::NavigationHandle*) {
+        // Hide the tab during navigation to SRP.
+        HideWebContents(contents);
+      }),
+      AbandonReason::kHidden, base::BindLambdaForTesting([this, contents]() {
+        // Briefly show and re-hide the tab during navigation to SRP.
+        ShowWebContents(contents);
+        HideWebContents(contents);
+      }));
 }
 
 // Test SRP navigations that are cancelled by closing the WebContents at various
@@ -1319,7 +1372,7 @@ IN_PROC_BROWSER_TEST_F(GWSAbandonedPageLoadMetricsObserverBrowserTest,
   LogAFTBeacons();
 
   // Hide the tab during page load.
-  web_contents()->WasHidden();
+  HideWebContents(web_contents());
 
   auto milesone_name =
       GetMilestoneToAbandonHistogramName(NavigationMilestone::kAFTEnd);
