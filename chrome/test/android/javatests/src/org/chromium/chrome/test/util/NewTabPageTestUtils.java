@@ -5,7 +5,6 @@
 package org.chromium.chrome.test.util;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -81,16 +80,6 @@ public class NewTabPageTestUtils {
                                                     "isRendererReady")));
         }
         return trip.reach(RegularNewTabPageStation.newBuilder().shownIn(tab));
-    }
-
-    /**
-     * Like {@link #waitForNtpLoaded(Tab)}, but expects the regular native NTP even when the WebUI
-     * NTP override is enabled, e.g. after loading {@code chrome-native://newtab/}.
-     */
-    public static RegularNewTabPageStation waitForNativeNtpLoaded(final Tab tab) {
-        assertFalse("Tab is incognito", tab.isIncognito());
-        ChromeTabbedActivity activity = getActivityOfCurrentTab(tab);
-        return noopTo().reach(RegularNewTabPageStation.newNativeNtpBuilder().shownIn(tab));
     }
 
     private static ChromeTabbedActivity getActivityOfCurrentTab(Tab tab) {
