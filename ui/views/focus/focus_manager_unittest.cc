@@ -1813,6 +1813,65 @@ TEST_F(FocusManagerTest,
   GetFocusManager()->RemoveFocusChangeListener(&listener);
 }
 
+namespace {
+
+// Removes itself from its parent during the specified focus event.
+//
+// Destroying a View from inside its own focus callbacks is unsupported, and
+// code must not follow this pattern: it should defer the destruction until the
+// entire callback sequence has completed. The tests below only check that
+// View::Focus() and View::Blur() stop touching a View once it is destroyed, so
+// that code which does this anyway does not cause a use-after-free.
+class SelfDestructingView : public View {
+  METADATA_HEADER(SelfDestructingView, View)
+ public:
+  explicit SelfDestructingView(FocusTestEventType event) : event_(event) {
+    SetFocusBehavior(FocusBehavior::ALWAYS);
+  }
+  void OnFocus() override {
+    if (event_ == ON_FOCUS) {
+      // Unsupported pattern, see the class comment.
+      parent()->RemoveChildViewT(this);
+    }
+  }
+  void OnBlur() override {
+    if (event_ == ON_BLUR) {
+      parent()->RemoveChildViewT(this);
+    }
+  }
+
+ private:
+  const FocusTestEventType event_;
+};
+
+BEGIN_METADATA(SelfDestructingView)
+END_METADATA
+
+}  // namespace
+
+// Ensure graceful handling of View destruction during OnFocus(). This is
+// unsupported behavior that code should not rely on; see SelfDestructingView.
+TEST_F(FocusManagerTest, ViewDestroyedInOnFocus) {
+  ViewTracker view(GetContentsView()->AddChildView(
+      std::make_unique<SelfDestructingView>(ON_FOCUS)));
+  view.view()->RequestFocus();
+  EXPECT_FALSE(view);
+  EXPECT_EQ(nullptr, GetFocusManager()->GetFocusedView());
+}
+
+// Ensure graceful handling of View destruction during OnBlur().
+TEST_F(FocusManagerTest, ViewDestroyedInOnBlur) {
+  ViewTracker view(GetContentsView()->AddChildView(
+      std::make_unique<SelfDestructingView>(ON_BLUR)));
+  View* next = GetContentsView()->AddChildView(std::make_unique<View>());
+  next->SetFocusBehavior(View::FocusBehavior::ALWAYS);
+  view.view()->RequestFocus();
+  ASSERT_EQ(view.view(), GetFocusManager()->GetFocusedView());
+  next->RequestFocus();
+  EXPECT_FALSE(view);
+  EXPECT_EQ(next, GetFocusManager()->GetFocusedView());
+}
+
 TEST_F(FocusManagerTest,
        ShouldNotCrashIfViewDestroyedDuringAdvance_DidChangeFocus) {
   MockFocusChangeListener listener;
