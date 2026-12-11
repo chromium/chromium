@@ -74,6 +74,19 @@ WalletablePassSaveBubbleView::WalletablePassSaveBubbleView(
   SetButtonLabel(ui::mojom::DialogButton::kCancel,
                  l10n_util::GetStringUTF16(
                      IDS_WALLET_WALLETABLE_PASS_SAVE_DIALOG_NO_THANKS_BUTTON));
+
+  // Set header view
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  std::unique_ptr<views::ImageView> image_view =
+      std::make_unique<views::ImageView>(
+          bundle.GetThemedLottieImageNamed(GetHeaderImageResourceId()));
+  image_view->GetViewAccessibility().SetIsInvisible(true);
+  SetHeaderView(std::move(image_view));
+
+  // Set title view
+  SetTitleView(autofill::CreateWalletBubbleTitleView(
+      l10n_util::GetStringUTF16(GetDialogTitleResourceId()),
+      /*is_branding_2026=*/false));
 }
 
 WalletablePassSaveBubbleView::~WalletablePassSaveBubbleView() = default;
@@ -215,21 +228,6 @@ WalletablePassSaveBubbleView::GetBoardingPassAttributesView(
         base::TimeFormatShortDate(boarding_pass.date)));
   }
   return container;
-}
-
-void WalletablePassSaveBubbleView::AddedToWidget() {
-  // Set header view
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  std::unique_ptr<views::ImageView> image_view =
-      std::make_unique<views::ImageView>(
-          bundle.GetThemedLottieImageNamed(GetHeaderImageResourceId()));
-  image_view->GetViewAccessibility().SetIsInvisible(true);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-
-  // Set title view
-  GetBubbleFrameView()->SetTitleView(autofill::CreateWalletBubbleTitleView(
-      l10n_util::GetStringUTF16(GetDialogTitleResourceId()),
-      /*is_branding_2026=*/false));
 }
 
 std::unique_ptr<views::StyledLabel>

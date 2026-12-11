@@ -134,6 +134,14 @@ GmailOtpOptInBubbleView::GmailOtpOptInBubbleView(
   // screen reader will read IDS_AUTOFILL_GMAIL_OTP_OPT_IN_LEARN_MORE_A11Y_NAME
   // as expected instead of IDS_AUTOFILL_GMAIL_OTP_OPT_IN_DESCRIPTION.
   description_label_->GetViewAccessibility().SetIsIgnored(true);
+
+  // IDR_AUTOFILL_GMAIL_OTP_OPT_IN_HEADER is a static (non-animated) themed
+  // Lottie illustration.
+  auto image_view = std::make_unique<views::ImageView>(
+      ui::ResourceBundle::GetSharedInstance().GetThemedLottieImageNamed(
+          IDR_AUTOFILL_GMAIL_OTP_OPT_IN_HEADER));
+  image_view->GetViewAccessibility().SetIsIgnored(true);
+  SetHeaderView(std::move(image_view));
 }
 
 GmailOtpOptInBubbleView::~GmailOtpOptInBubbleView() = default;
@@ -145,14 +153,6 @@ void GmailOtpOptInBubbleView::Hide() {
 
 void GmailOtpOptInBubbleView::OnWidgetInitialized() {
   AutofillLocationBarBubble::OnWidgetInitialized();
-
-  // IDR_AUTOFILL_GMAIL_OTP_OPT_IN_HEADER is a static (non-animated) themed
-  // Lottie illustration.
-  auto image_view = std::make_unique<views::ImageView>(
-      ui::ResourceBundle::GetSharedInstance().GetThemedLottieImageNamed(
-          IDR_AUTOFILL_GMAIL_OTP_OPT_IN_HEADER));
-  image_view->GetViewAccessibility().SetIsIgnored(true);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
 
   if (views::LabelButton* ok_button = GetOkButton()) {
     ok_button->SetProperty(views::kElementIdentifierKey, kTurnOnButtonId);

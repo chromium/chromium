@@ -45,7 +45,6 @@ class AutofillAiImportDataBubbleView : public AutofillLocationBarBubble {
   void Hide() override;
 
   // LocationBarBubbleDelegateView:
-  void AddedToWidget() override;
   void WindowClosing() override;
 
   // Hides the dialog buttons and shows a throbber in their place.

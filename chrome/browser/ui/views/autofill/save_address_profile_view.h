@@ -52,9 +52,6 @@ class SaveAddressProfileView : public AddressBubbleBaseView {
   // AutofillBubbleBase:
   void Hide() override;
 
-  // View:
-  void AddedToWidget() override;
-
  private:
   // Sets the proper margins for icons (and other views) in the UI to make sure
   // all icons are vertically centered with corresponding text.

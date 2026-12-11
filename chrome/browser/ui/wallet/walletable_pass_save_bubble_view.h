@@ -37,9 +37,6 @@ class WalletablePassSaveBubbleView : public WalletablePassBubbleViewBase {
                                WalletablePassSaveBubbleController* controller);
   ~WalletablePassSaveBubbleView() override;
 
-  // LocationBarBubbleDelegateView:
-  void AddedToWidget() override;
-
  private:
   std::unique_ptr<views::StyledLabel> GetSubtitleLabel(
       const std::u16string& user_email);

@@ -71,6 +71,22 @@ WalletablePassConsentBubbleView::WalletablePassConsentBubbleView(
       ui::mojom::DialogButton::kCancel,
       l10n_util::GetStringUTF16(
           IDS_WALLET_WALLETABLE_PASS_CONSENT_DIALOG_NO_THANKS_BUTTON));
+
+  // Set header view
+  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+  // TODO(crbug.com/445826875): Replace with wallet-specific lottie image.
+  std::unique_ptr<views::ImageView> image_view =
+      std::make_unique<views::ImageView>(
+          bundle.GetThemedLottieImageNamed(GetHeaderImageResourceId()));
+  image_view->GetViewAccessibility().SetIsInvisible(true);
+
+  SetHeaderView(std::move(image_view));
+
+  // Set title view
+  SetTitleView(autofill::CreateWalletBubbleTitleView(
+      l10n_util::GetStringUTF16(
+          IDS_WALLET_WALLETABLE_PASS_CONSENT_DIALOG_TITLE),
+      /*is_branding_2026=*/false));
 }
 
 WalletablePassConsentBubbleView::~WalletablePassConsentBubbleView() = default;
@@ -111,24 +127,6 @@ WalletablePassConsentBubbleView::GetSubtitleActionLabel() {
       .SetHorizontalAlignment(gfx::HorizontalAlignment::ALIGN_LEFT)
       .AddStyleRange(learn_more_range, learn_more)
       .Build();
-}
-
-void WalletablePassConsentBubbleView::AddedToWidget() {
-  // Set header view
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  // TODO(crbug.com/445826875): Replace with wallet-specific lottie image.
-  std::unique_ptr<views::ImageView> image_view =
-      std::make_unique<views::ImageView>(
-          bundle.GetThemedLottieImageNamed(GetHeaderImageResourceId()));
-  image_view->GetViewAccessibility().SetIsInvisible(true);
-
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-
-  // Set title view
-  GetBubbleFrameView()->SetTitleView(autofill::CreateWalletBubbleTitleView(
-      l10n_util::GetStringUTF16(
-          IDS_WALLET_WALLETABLE_PASS_CONSENT_DIALOG_TITLE),
-      /*is_branding_2026=*/false));
 }
 
 int WalletablePassConsentBubbleView::GetHeaderImageResourceId() const {

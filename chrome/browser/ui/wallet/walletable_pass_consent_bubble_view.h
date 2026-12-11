@@ -32,9 +32,6 @@ class WalletablePassConsentBubbleView : public WalletablePassBubbleViewBase {
       WalletablePassConsentBubbleController* controller);
   ~WalletablePassConsentBubbleView() override;
 
-  // LocationBarBubbleDelegateView:
-  void AddedToWidget() override;
-
  private:
   std::unique_ptr<views::StyledLabel> GetSubtitleDescriptionLabel();
 

@@ -60,7 +60,7 @@ void AddressSignInPromoView::AddedToWidget() {
       bundle.GetThemedLottieImageNamed(IDR_AUTOFILL_SAVE_ADDRESS_LOTTIE));
   image_view->GetViewAccessibility().SetIsInvisible(true);
 
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
+  SetHeaderView(std::move(image_view));
 }
 
 void AddressSignInPromoView::Hide() {

@@ -231,6 +231,19 @@ SaveAddressProfileView::SaveAddressProfileView(
   CHECK(hats_service);
   hats_service->LaunchDelayedSurveyForWebContents(
       kHatsSurveyTriggerAutofillAddress, web_contents, 10000);
+
+  std::optional<SaveAddressBubbleController::HeaderImages> images =
+      controller_->GetHeaderImages();
+  if (images) {
+    if (!images->lottie.IsEmpty()) {
+      auto image_view = std::make_unique<views::ImageView>(images->lottie);
+      image_view->GetViewAccessibility().SetIsInvisible(true);
+      SetHeaderView(std::move(image_view));
+    } else {
+      SetHeaderView(std::make_unique<ThemeTrackingNonAccessibleImageView>(
+          images->light, images->dark, background_color()));
+    }
+  }
 }
 
 SaveAddressProfileView::~SaveAddressProfileView() = default;
@@ -262,22 +275,6 @@ void SaveAddressProfileView::Hide() {
   }
 
   controller_ = nullptr;
-}
-
-void SaveAddressProfileView::AddedToWidget() {
-  std::optional<SaveAddressBubbleController::HeaderImages> images =
-      controller_->GetHeaderImages();
-  if (images) {
-    if (!images->lottie.IsEmpty()) {
-      auto image_view = std::make_unique<views::ImageView>(images->lottie);
-      image_view->GetViewAccessibility().SetIsInvisible(true);
-      GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-    } else {
-      GetBubbleFrameView()->SetHeaderView(
-          std::make_unique<ThemeTrackingNonAccessibleImageView>(
-              images->light, images->dark, background_color()));
-    }
-  }
 }
 
 void SaveAddressProfileView::AlignIcons() {

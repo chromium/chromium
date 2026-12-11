@@ -170,6 +170,24 @@ AutofillAiImportDataBubbleView::AutofillAiImportDataBubbleView(
               &loading_throbber_))
           .Build());
   loading_throbber_->SetID(DialogViewId::LOADING_THROBBER);
+
+  if (controller_->IsSavePrompt()) {
+    int image = controller_->GetSaveUpdateDialogTitleImagesResourceId();
+    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+
+    std::unique_ptr<views::ImageView> image_view =
+        std::make_unique<views::ImageView>(
+            bundle.GetThemedLottieImageNamed(image));
+    image_view->GetViewAccessibility().SetIsInvisible(true);
+
+    SetHeaderView(std::move(image_view));
+  }
+  if (controller_->IsWalletableEntity() &&
+      !IsWalletPassBrandingSavePrompt(*controller_)) {
+    SetTitleView(CreateWalletBubbleTitleView(
+        controller_->GetSaveUpdateDialogTitle(),
+        controller_->IsBranding2026FeatureEnabled()));
+  }
 }
 
 AutofillAiImportDataBubbleView::~AutofillAiImportDataBubbleView() = default;
@@ -302,26 +320,6 @@ void AutofillAiImportDataBubbleView::Hide() {
         GetAutofillAiBubbleResultFromWidget(GetWidget()));
   }
   controller_ = nullptr;
-}
-
-void AutofillAiImportDataBubbleView::AddedToWidget() {
-  if (controller_->IsSavePrompt()) {
-    int image = controller_->GetSaveUpdateDialogTitleImagesResourceId();
-    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-
-    std::unique_ptr<views::ImageView> image_view =
-        std::make_unique<views::ImageView>(
-            bundle.GetThemedLottieImageNamed(image));
-    image_view->GetViewAccessibility().SetIsInvisible(true);
-
-    GetBubbleFrameView()->SetHeaderView(std::move(image_view));
-  }
-  if (controller_->IsWalletableEntity() &&
-      !IsWalletPassBrandingSavePrompt(*controller_)) {
-    GetBubbleFrameView()->SetTitleView(CreateWalletBubbleTitleView(
-        controller_->GetSaveUpdateDialogTitle(),
-        controller_->IsBranding2026FeatureEnabled()));
-  }
 }
 
 void AutofillAiImportDataBubbleView::WindowClosing() {
