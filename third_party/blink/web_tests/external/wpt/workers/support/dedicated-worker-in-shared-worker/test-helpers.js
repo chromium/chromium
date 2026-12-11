@@ -7,6 +7,7 @@ const SHARED_WORKER_HELPER_URL =
     new URL('shared-worker-helper.js', SUPPORT_DIR).href;
 const CHILD_WORKER_HELPER_URL =
     new URL('child-worker-helper.js', SUPPORT_DIR).href;
+const CONTROLLABLE_URL = new URL('controllable-script.py', SUPPORT_DIR).href;
 
 function createIframe(t, src = '/common/blank.html') {
   const frame = document.createElement('iframe');
@@ -83,10 +84,32 @@ async function assertLockHeld(lockName) {
                `Exclusive lock ${lockName} should be unavailable while held`);
 }
 
+async function assertLockNotHeld(lockName) {
+  let available = false;
+  await navigator.locks.request(
+      lockName, {mode: 'exclusive', ifAvailable: true}, lock => {
+        available = lock !== null;
+      });
+  assert_true(available,
+              `Exclusive lock ${lockName} should be immediately available`);
+}
+
 async function acquireExclusiveLock(lockName) {
   let acquired = false;
   await navigator.locks.request(lockName, {mode: 'exclusive'}, () => {
     acquired = true;
   });
   assert_true(acquired, `Exclusive lock ${lockName} should be acquired`);
+}
+
+async function waitForControllableRequest(t, reqKey) {
+  await t.step_wait(async () => {
+    const res = await fetch(
+        `${CONTROLLABLE_URL}?action=poll_requested&reqKey=${reqKey}`);
+    return (await res.text()) === 'requested';
+  }, 'Waiting for controllable script request to reach server');
+}
+
+async function releaseControllableRequest(relKey) {
+  await fetch(`${CONTROLLABLE_URL}?action=release&relKey=${relKey}`);
 }

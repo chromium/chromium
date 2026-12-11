@@ -1,4 +1,5 @@
 const children = new Map();
+const instanceId = Math.random().toString(36).slice(2);
 
 function defaultChildUrl() {
   return new URL('child-worker-helper.js', self.location.href).href;
@@ -36,6 +37,39 @@ onconnect = ({ports: [clientPort]}) => {
         self.close();
         return;
       }
+      if (msg.cmd === 'get-instance-id') {
+        reply({instanceId, hasDefaultChild: children.has('default')});
+        return;
+      }
+      if (msg.cmd === 'request-lock') {
+        const mode = msg.mode || 'shared';
+        let lockReplied = false;
+        const replyOnce = data => {
+          if (lockReplied) {
+            return;
+          }
+          lockReplied = true;
+          reply(data);
+        };
+        navigator.locks
+            .request(msg.lockName, {mode},
+                     () => {
+                       const ts = Date.now();
+                       if (msg.holdForever) {
+                         replyOnce({acquired: true, time: ts});
+                         return new Promise(() => {});
+                       }
+                       return ts;
+                     })
+            .then(
+                ts => {
+                  replyOnce({acquired: true, time: ts});
+                },
+                e => {
+                  replyOnce({error: String(e)});
+                });
+        return;
+      }
 
       if (typeof Worker === 'undefined') {
         reply({error: 'Worker is unavailable in SharedWorkerGlobalScope'});
@@ -70,7 +104,18 @@ onconnect = ({ports: [clientPort]}) => {
             entry = newEntry;
             children.set(key, entry);
           }
-          reply({spawned: true, url: entry.url});
+          if (msg.earlyMessages) {
+            for (const v of msg.earlyMessages) {
+              entry.worker.postMessage({cmd: 'early', value: v});
+            }
+          }
+          if (msg.terminateImmediately) {
+            entry.worker.terminate();
+            children.delete(key);
+            reply({terminatedImmediately: true});
+            return;
+          }
+          reply({spawned: true, url: entry.url, instanceId});
           return;
         }
 
@@ -87,49 +132,44 @@ onconnect = ({ports: [clientPort]}) => {
             return;
           }
           const {worker} = entry;
-          const {port1, port2} = new MessageChannel();
+          const channel = msg.raw ? null : new MessageChannel();
+          const replyTarget = channel ? channel.port1 : worker;
+          const transfer = channel ? [channel.port2] : [];
+          const controller = new AbortController();
           let settled = false;
           entry.activeSendCount++;
-          const cleanup = () => {
+          const finish = data => {
+            if (settled) {
+              return;
+            }
+            settled = true;
             entry.activeSendCount--;
-            port1.onmessage = null;
-            port1.onmessageerror = null;
-            port1.close();
-            worker.removeEventListener('error', onError);
-          };
-          const onError = e => {
-            if (settled) {
-              return;
+            controller.abort();
+            if (channel) {
+              channel.port1.close();
             }
-            settled = true;
+            reply(data);
+          };
+          replyTarget.addEventListener('message', e => finish(e.data),
+                                       {signal: controller.signal});
+          replyTarget.addEventListener(
+              'messageerror',
+              () => finish({error: 'child reply deserialization error'}),
+              {signal: controller.signal});
+          if (channel) {
+            channel.port1.start();
+          }
+          worker.addEventListener('error', e => {
             e.preventDefault();
-            cleanup();
-            reply({error: e.message || 'child error'});
-          };
-          port1.onmessage = e => {
-            if (settled) {
-              return;
-            }
-            settled = true;
-            cleanup();
-            reply(e.data);
-          };
-          port1.onmessageerror = () => {
-            if (settled) {
-              return;
-            }
-            settled = true;
-            cleanup();
-            reply({error: 'child reply deserialization error'});
-          };
-          worker.addEventListener('error', onError);
+            finish({error: e.message || 'child error'});
+          }, {signal: controller.signal});
           try {
-            worker.postMessage(msg.payload, [port2]);
+            worker.postMessage(msg.payload, transfer);
           } catch (e) {
-            settled = true;
-            cleanup();
-            port2.close();
-            reply({error: String(e)});
+            if (channel) {
+              channel.port2.close();
+            }
+            finish({error: String(e)});
           }
           return;
         }

@@ -1,0 +1,13 @@
+This is a testharness.js-based test.
+[FAIL] In-flight child script fetch cancelled by child.terminate() does not execute
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] Synchronously terminating child right after new Worker() prevents execution
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] In-flight child script fetch cancelled by SharedWorker self.close() does not execute
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] In-flight child script fetch cancelled when sole client disconnects
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] In-flight child script fetch completes for surviving client after creator client disconnects
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+Harness: the test ran to completion.
+
