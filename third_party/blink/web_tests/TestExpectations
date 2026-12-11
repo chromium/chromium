@@ -9093,3 +9093,8 @@ crbug.com/595175750 [ Win11-arm64 ] external/wpt/webnn/conformance_tests/gelu-ne
 
 # Gardener 2026-12-10
 crbug.com/595621576 [ Win10.20h2 ] external/wpt/FileAPI/blob/Blob-constructor-large-part.tentative.window.html [ Failure Pass ]
+
+# Gardener 2026-12-11
+crbug.com/596089913 [ Linux ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
+crbug.com/596089913 [ Mac ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
+crbug.com/596089913 [ Win ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
