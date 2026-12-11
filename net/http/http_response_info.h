@@ -121,6 +121,15 @@ class NET_EXPORT HttpResponseInfo {
   // Whether the request uses server authentication.
   bool did_use_server_http_auth = false;
 
+  // True if the response was fetched, revalidated, or extended with credentials
+  // allowed. Persisted in the HTTP cache so a cached credentialed response
+  // stays marked credentialed when served to an anonymous request. Defaults to
+  // true (fail-closed) when unpopulated or absent from disk.
+  //
+  // TODO(crbug.com/40186884): Remove once `kSplitCacheByIncludeCredentials`
+  // ships.
+  bool was_fetched_with_credentials = true;
+
   // True if the resource was originally fetched for a prefetch and has not been
   // used since.
   bool unused_since_prefetch = false;

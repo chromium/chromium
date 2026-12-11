@@ -1257,10 +1257,12 @@ class URLLoaderTest : public testing::Test {
   // Reads the response body from client()->response_body() until the channel is
   // closed. Expects client()->response_body() to already be populated, and
   // non-NULL.
-  std::string ReadBody() {
+  std::string ReadBody() { return ReadBody(client()->response_body()); }
+
+  std::string ReadBody(mojo::DataPipeConsumerHandle consumer_handle) {
     std::string body;
     while (true) {
-      MojoHandle consumer = client()->response_body().value();
+      MojoHandle consumer = consumer_handle.value();
 
       const void* buffer;
       uint32_t num_bytes;
@@ -1273,7 +1275,7 @@ class URLLoaderTest : public testing::Test {
         base::RunLoop run_loop;
 
         watcher.Watch(
-            client()->response_body(),
+            consumer_handle,
             MOJO_HANDLE_SIGNAL_READABLE | MOJO_HANDLE_SIGNAL_PEER_CLOSED,
             MOJO_WATCH_CONDITION_SATISFIED,
             base::BindRepeating(
@@ -9909,6 +9911,95 @@ TEST_F(URLLoaderTest, ProvidedResponseBodyStreamSmallPipeFailsClosedForOrb) {
   std::string body;
   EXPECT_TRUE(mojo::BlockingCopyToString(std::move(consumer), &body));
   EXPECT_TRUE(body.empty());
+}
+
+// Tests `URLResponseHead::request_include_credentials` on HTTP cache hits when
+// `kSplitCacheByIncludeCredentials` is disabled (crbug.com/40186884).
+class CachedCredentialsURLLoaderTest : public URLLoaderTest {
+ public:
+  void SetUp() override {
+    URLLoaderTest::SetUp();
+    net::URLRequestContextBuilder context_builder;
+    context_builder.set_proxy_resolution_service(
+        net::ConfiguredProxyResolutionService::CreateDirect());
+    context_builder.EnableHttpCache(
+        net::URLRequestContextBuilder::HttpCacheParams());
+    context().set_url_request_context(nullptr);
+    unowned_test_network_delegate_ = nullptr;
+    url_request_context_ = context_builder.Build();
+    context().set_url_request_context(url_request_context_.get());
+  }
+
+ private:
+  base::test::ScopedFeatureList features_{
+      {},
+      {net::features::kSplitCacheByIncludeCredentials},
+  };
+};
+
+// Verifies anonymous cache hits are marked credentialed iff the cached entry
+// was fetched with credentials.
+TEST_F(CachedCredentialsURLLoaderTest,
+       CachedResponseRequestIncludeCredentials) {
+  context().mutable_factory_params().process_id =
+      OriginatingProcessId::browser();
+  context().mutable_factory_params().is_orb_enabled = false;
+  context().mutable_factory_params().isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(test_server()->GetOrigin());
+
+  auto run_request = [&](const GURL& url,
+                         mojom::CredentialsMode credentials_mode) {
+    ResourceRequest request = CreateResourceRequest("GET", url);
+    request.mode = mojom::RequestMode::kNoCors;
+    request.credentials_mode = credentials_mode;
+
+    base::RunLoop delete_run_loop;
+    mojo::Remote<mojom::URLLoader> loader;
+    TestURLLoaderClient test_client;
+    std::unique_ptr<URLLoader> url_loader = URLLoaderOptions().MakeURLLoader(
+        context(), DeleteLoaderCallback(&delete_run_loop, &url_loader),
+        loader.BindNewPipeAndPassReceiver(), request,
+        test_client.CreateRemote());
+
+    test_client.RunUntilResponseBodyArrived();
+    // Drain the body so the HTTP cache entry is finalized and committed.
+    ReadBody(test_client.response_body());
+    test_client.RunUntilComplete();
+    delete_run_loop.Run();
+    EXPECT_EQ(net::OK, test_client.completion_status().error_code);
+    return test_client.response_head().Clone();
+  };
+
+  // Case 1: Credentialed fetch populates the HTTP cache; a subsequent
+  // credentials-omitted cache hit must still report
+  // `request_include_credentials == true`.
+  const GURL credentialed_url = test_server()->GetURL("/cachetime");
+  mojom::URLResponseHeadPtr first =
+      run_request(credentialed_url, mojom::CredentialsMode::kInclude);
+  ASSERT_TRUE(first);
+  EXPECT_FALSE(first->was_fetched_via_cache);
+  EXPECT_TRUE(first->request_include_credentials);
+
+  mojom::URLResponseHeadPtr second =
+      run_request(credentialed_url, mojom::CredentialsMode::kOmit);
+  ASSERT_TRUE(second);
+  EXPECT_TRUE(second->was_fetched_via_cache);
+  EXPECT_TRUE(second->request_include_credentials);
+
+  // Case 2: Anonymous fetch populates the HTTP cache; a subsequent
+  // credentials-omitted cache hit keeps `request_include_credentials == false`.
+  const GURL anonymous_url = test_server()->GetURL("/echoheadercache?X-Test");
+  mojom::URLResponseHeadPtr third =
+      run_request(anonymous_url, mojom::CredentialsMode::kOmit);
+  ASSERT_TRUE(third);
+  EXPECT_FALSE(third->was_fetched_via_cache);
+  EXPECT_FALSE(third->request_include_credentials);
+
+  mojom::URLResponseHeadPtr fourth =
+      run_request(anonymous_url, mojom::CredentialsMode::kOmit);
+  ASSERT_TRUE(fourth);
+  EXPECT_TRUE(fourth->was_fetched_via_cache);
+  EXPECT_FALSE(fourth->request_include_credentials);
 }
 
 }  // namespace network

@@ -461,6 +461,7 @@ void URLRequestHttpJob::Start() {
       request_->isolation_info().IsMainFrameRequest();
   request_info_.initiator = request_->initiator();
   request_info_.load_flags = request_->load_flags();
+  request_info_.may_include_credentials = request_->allow_credentials();
   request_info_.priority_incremental = request_->priority_incremental();
   request_info_.secure_dns_policy = request_->secure_dns_policy();
   request_info_.traffic_annotation =

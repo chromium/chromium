@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
 #include <memory>
 #include <set>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -18,6 +20,7 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/shell/browser/shell.h"
+#include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -265,6 +268,183 @@ IN_PROC_BROWSER_TEST_F(CrossOriginEmbedderPolicyReportingBrowserTest,
              ".getElementById('nested').contentDocument.location = "
              "'about:blank';");
   ExpectCoepReports(middle_rfh, {"navigation"}, "enforce", "about:blank");
+}
+
+// Regression test suite for crbug.com/585971929 while
+// `kSplitCacheByIncludeCredentials` is disabled (crbug.com/40186884).
+class CoepCredentiallessCacheBrowserTest : public ContentBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.RegisterRequestHandler(
+        base::BindRepeating(&CoepCredentiallessCacheBrowserTest::HandleRequest,
+                            base::Unretained(this)));
+    ASSERT_TRUE(https_server_.Start());
+  }
+
+ protected:
+  net::EmbeddedTestServer& https_server() { return https_server_; }
+  int launder_hits() const { return launder_hits_.load(); }
+  int anonymous_hits() const { return anonymous_hits_.load(); }
+  int redirect_hits() const { return redirect_hits_.load(); }
+
+ private:
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    const GURL url = request.GetURL();
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    if (url.path() == "/credentialless-page") {
+      response->set_content_type("text/html");
+      response->AddCustomHeader("Cross-Origin-Opener-Policy", "same-origin");
+      response->AddCustomHeader("Cross-Origin-Embedder-Policy",
+                                "credentialless");
+      response->set_content("<!doctype html>");
+      return response;
+    }
+    if (url.path() == "/sw.js") {
+      // Served without COEP so the service worker itself is not credentialless.
+      // `cache.put()` drains the opaque response body (which JS cannot read
+      // directly) to EOF so the HTTP cache entry is committed before the second
+      // `fetch()` runs.
+      response->set_content_type("application/javascript");
+      response->set_content(R"(
+        self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+        self.addEventListener('fetch', e => {
+          const p = new URL(e.request.url).searchParams;
+          const target = p.get('target');
+          if (!target) return;
+          e.respondWith((async () => {
+            const first = await fetch(
+                target, {mode: 'no-cors', credentials: p.get('creds')});
+            const cache = await caches.open('drain');
+            await cache.put(target, first);
+            return fetch(target, {mode: 'no-cors', credentials: 'omit'});
+          })());
+        });
+      )");
+      return response;
+    }
+    if (url.path() == "/launder.js") {
+      ++launder_hits_;
+      response->set_content_type("application/javascript");
+      response->AddCustomHeader("Cache-Control", "max-age=600");
+      response->set_content("/* ok */");
+      return response;
+    }
+    if (url.path() == "/anonymous.js") {
+      ++anonymous_hits_;
+      response->set_content_type("application/javascript");
+      response->AddCustomHeader("Cache-Control", "max-age=600");
+      response->set_content("/* ok */");
+      return response;
+    }
+    if (url.path() == "/redirect-launder") {
+      ++redirect_hits_;
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Cache-Control", "max-age=600");
+      response->AddCustomHeader(
+          "Location",
+          https_server_.GetURL("b.test", "/redirect-target.js").spec());
+      return response;
+    }
+    if (url.path() == "/redirect-target.js") {
+      response->set_content_type("application/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      response->set_content("/* secret */");
+      return response;
+    }
+    return nullptr;
+  }
+
+  base::test::ScopedFeatureList features_{
+      {},
+      {net::features::kSplitCacheByIncludeCredentials},
+  };
+  std::atomic<int> launder_hits_{0};
+  std::atomic<int> anonymous_hits_{0};
+  std::atomic<int> redirect_hits_{0};
+  // Declared last so its IO thread stops before destroying the counters above.
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+// A COEP:unsafe-none service worker must not be able to launder a credentialed
+// HTTP-cache entry (direct or via a cached redirect) into a COEP:credentialless
+// page via a subsequent credentials: 'omit' fetch, while legitimately anonymous
+// cached responses still succeed.
+IN_PROC_BROWSER_TEST_F(CoepCredentiallessCacheBrowserTest,
+                       ServiceWorkerCannotLaunderCredentialedHttpCacheEntry) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server().GetURL("a.test", "/credentialless-page")));
+  RenderFrameHost* rfh = shell()->web_contents()->GetPrimaryMainFrame();
+  EXPECT_EQ(true, EvalJs(rfh, "crossOriginIsolated"));
+
+  ASSERT_EQ("controlled", EvalJs(rfh, R"(
+    (async () => {
+      const ready = new Promise(resolve => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          resolve('controlled');
+        }, {once: true});
+      });
+      await navigator.serviceWorker.register('/sw.js');
+      return ready;
+    })()
+  )"));
+
+  auto fetch_via_sw = [&](std::string_view path, std::string_view creds) {
+    const GURL target = https_server().GetURL("b.test", path);
+    return EvalJs(rfh, JsReplace(R"javascript(
+      fetch('/sw-fetch?target=' + encodeURIComponent($1) + '&creds=' + $2,
+            {mode: 'no-cors'})
+          .then(() => 'allowed', () => 'blocked')
+    )javascript",
+                                 target.spec(), creds));
+  };
+
+  // Credentialed fetch -> anonymous cache hit must be blocked by CORP.
+  EXPECT_EQ("blocked", fetch_via_sw("/launder.js", "include"));
+  EXPECT_EQ(1, launder_hits());
+  EXPECT_EQ(0, redirect_hits());
+  EXPECT_EQ(0, anonymous_hits());
+
+  // Credentialed cached 302 redirect -> anonymous redirect follow must also be
+  // blocked by CORP even when the redirect target is uncached.
+  EXPECT_EQ("blocked", fetch_via_sw("/redirect-launder", "include"));
+  EXPECT_EQ(1, launder_hits());
+  EXPECT_EQ(1, redirect_hits());
+  EXPECT_EQ(0, anonymous_hits());
+
+  // Anonymous fetch -> anonymous cache hit must still be allowed.
+  EXPECT_EQ("allowed", fetch_via_sw("/anonymous.js", "omit"));
+  EXPECT_EQ(1, launder_hits());
+  EXPECT_EQ(1, redirect_hits());
+  EXPECT_EQ(1, anonymous_hits());
+}
+
+// A cached same-origin 302 redirect (fetched with credentials) that points to
+// an anonymous cross-origin target must still be allowed on a COEP:
+// credentialless page.
+IN_PROC_BROWSER_TEST_F(CoepCredentiallessCacheBrowserTest,
+                       CachedSameOriginToCrossOriginRedirectAllowed) {
+  ASSERT_TRUE(NavigateToURL(
+      shell(), https_server().GetURL("a.test", "/credentialless-page")));
+  RenderFrameHost* rfh = shell()->web_contents()->GetPrimaryMainFrame();
+  EXPECT_EQ(true, EvalJs(rfh, "crossOriginIsolated"));
+
+  auto fetch_redirect = [&]() {
+    return EvalJs(rfh, R"javascript(
+      fetch('/redirect-launder', {mode: 'no-cors'})
+          .then(() => 'allowed', () => 'blocked')
+    )javascript");
+  };
+
+  EXPECT_EQ("allowed", fetch_redirect());
+  EXPECT_EQ(1, redirect_hits());
+
+  // Second load hits the cached same-origin 302 and follows it anonymously.
+  EXPECT_EQ("allowed", fetch_redirect());
+  EXPECT_EQ(1, redirect_hits());
 }
 
 }  // namespace content

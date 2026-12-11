@@ -739,6 +739,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
   // because cookies were included.
   bool pvt_token_removed_due_to_cookies_ = false;
 
+  // True if an earlier redirect hop hit a cached credentialed response while
+  // credentials were disallowed, so subsequent hops and the final response stay
+  // marked credentialed.
+  //
+  // TODO(crbug.com/40186884): Remove once `kSplitCacheByIncludeCredentials`
+  // ships.
+  bool has_credentialed_cached_redirect_ = false;
+
   base::WeakPtrFactory<URLLoader> weak_ptr_factory_{this};
 };
 

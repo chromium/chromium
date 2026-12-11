@@ -18724,4 +18724,180 @@ TEST_F(HttpCacheTest, ReadReleasesBufferOnSyncCompletion) {
   EXPECT_EQ(1, cache.network_layer()->transaction_count());
 }
 
+// Tests `HttpResponseInfo::was_fetched_with_credentials` tracking when
+// credentialed and anonymous requests share HTTP cache entries (i.e. while
+// `kSplitCacheByIncludeCredentials` is disabled, crbug.com/40186884).
+class HttpCacheCredentialsTest : public HttpCacheTest {
+ protected:
+  HttpResponseInfo Run(const MockTransaction& trans,
+                       bool may_include_credentials,
+                       int extra_load_flags = 0) {
+    MockHttpRequest request(trans);
+    request.may_include_credentials = may_include_credentials;
+    request.load_flags |= extra_load_flags;
+    if (!may_include_credentials) {
+      request.load_flags |= LOAD_DO_NOT_SAVE_COOKIES;
+    }
+    HttpResponseInfo response_info;
+    RunTransactionTestWithRequest(cache_.http_cache(), trans, request,
+                                  &response_info);
+    return response_info;
+  }
+
+  base::test::ScopedFeatureList features_{
+      {},
+      {features::kSplitCacheByIncludeCredentials},
+  };
+  MockHttpCache cache_;
+};
+
+// An anonymous cache hit on a credentialed entry must still report
+// `was_fetched_with_credentials == true`.
+TEST_F(HttpCacheCredentialsTest, PreservedAcrossCacheHit) {
+  HttpResponseInfo response =
+      Run(kSimpleGET_Transaction, /*may_include_credentials=*/true);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+
+  response = Run(kSimpleGET_Transaction, /*may_include_credentials=*/false);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+}
+
+// An anonymous cache hit on an anonymous entry must keep
+// `was_fetched_with_credentials == false` so legitimate anonymous loads work.
+TEST_F(HttpCacheCredentialsTest, AnonymousPreservedAcrossCacheHit) {
+  HttpResponseInfo response =
+      Run(kSimpleGET_Transaction, /*may_include_credentials=*/false);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+
+  response = Run(kSimpleGET_Transaction, /*may_include_credentials=*/false);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+}
+
+// An anonymous 304 revalidation must not clear `was_fetched_with_credentials`,
+// because the cached response body still came from the credentialed fetch.
+TEST_F(HttpCacheCredentialsTest, PreservedOnAnonymousRevalidation) {
+  ScopedMockTransaction trans(kETagGET_Transaction);
+  HttpResponseInfo response = Run(trans, /*may_include_credentials=*/true);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+
+  trans.status = "HTTP/1.1 304 Not Modified";
+  trans.response_headers = "Etag: \"foopy\"\nCache-Control: max-age=3600\n";
+  response = Run(trans, /*may_include_credentials=*/false, LOAD_VALIDATE_CACHE);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_EQ(HttpResponseInfo::ENTRY_VALIDATED, response.cache_entry_status);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+}
+
+// A credentialed 304 revalidation must taint an anonymous entry since it can
+// update cached headers and freshness.
+TEST_F(HttpCacheCredentialsTest, SetOnCredentialedRevalidation) {
+  ScopedMockTransaction trans(kETagGET_Transaction);
+  HttpResponseInfo response = Run(trans, /*may_include_credentials=*/false);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+
+  trans.status = "HTTP/1.1 304 Not Modified";
+  trans.response_headers = "Etag: \"foopy\"\nCache-Control: max-age=3600\n";
+  response = Run(trans, /*may_include_credentials=*/true, LOAD_VALIDATE_CACHE);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_EQ(HttpResponseInfo::ENTRY_VALIDATED, response.cache_entry_status);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+
+  response = Run(trans, /*may_include_credentials=*/false);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+}
+
+// Replacing a credentialed entry with a fresh anonymous 200 OK must reset
+// `was_fetched_with_credentials` to false.
+TEST_F(HttpCacheCredentialsTest, ClearedOnAnonymousOverwrite) {
+  ScopedMockTransaction trans(kETagGET_Transaction);
+  HttpResponseInfo response = Run(trans, /*may_include_credentials=*/true);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+
+  trans.response_headers = "Etag: \"foopy2\"\nCache-Control: max-age=3600\n";
+  response = Run(trans, /*may_include_credentials=*/false, LOAD_VALIDATE_CACHE);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+
+  response = Run(trans, /*may_include_credentials=*/false);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+}
+
+// Extending an anonymous sparse entry with a credentialed range request must
+// persist `was_fetched_with_credentials = true` for later anonymous range hits.
+TEST_F(HttpCacheCredentialsTest, SparseExtensionTaintsEntry) {
+  auto run_range = [&](const char* headers, const char* data,
+                       bool may_include_credentials) {
+    ScopedMockTransaction trans(kRangeGET_TransactionOK);
+    trans.request_headers = headers;
+    trans.data = data;
+    return Run(trans, may_include_credentials);
+  };
+
+  HttpResponseInfo response =
+      run_range("Range: bytes = 0-9\r\n" EXTRA_HEADER, "rg: 00-09 ",
+                /*may_include_credentials=*/false);
+  EXPECT_FALSE(response.was_cached);
+  EXPECT_FALSE(response.was_fetched_with_credentials);
+
+  response =
+      run_range("Range: bytes = 0-19\r\n" EXTRA_HEADER, "rg: 00-09 rg: 10-19 ",
+                /*may_include_credentials=*/true);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+  EXPECT_EQ(3, cache_.network_layer()->transaction_count());
+
+  response = run_range("Range: bytes = 10-19\r\n" EXTRA_HEADER, "rg: 10-19 ",
+                       /*may_include_credentials=*/false);
+  EXPECT_TRUE(response.was_cached);
+  EXPECT_TRUE(response.was_fetched_with_credentials);
+}
+
+// An anonymous request joining an in-flight credentialed request for the same
+// cache entry must observe `was_fetched_with_credentials == true`.
+TEST_F(HttpCacheCredentialsTest, ConcurrentCredentialedThenAnonymous) {
+  MockHttpRequest credentialed_request(kSimpleGET_Transaction);
+  credentialed_request.may_include_credentials = true;
+  TestCompletionCallback callback1;
+
+  MockHttpRequest anonymous_request(kSimpleGET_Transaction);
+  anonymous_request.may_include_credentials = false;
+  anonymous_request.load_flags |= LOAD_DO_NOT_SAVE_COOKIES;
+  TestCompletionCallback callback2;
+
+  auto transact1 = cache_.http_cache()->CreateTransaction(DEFAULT_PRIORITY);
+  ASSERT_TRUE(transact1);
+  ASSERT_EQ(ERR_IO_PENDING,
+            transact1->Start(&credentialed_request, callback1.callback(),
+                             NetLogWithSource()));
+
+  auto transact2 = cache_.http_cache()->CreateTransaction(DEFAULT_PRIORITY);
+  ASSERT_TRUE(transact2);
+  ASSERT_EQ(ERR_IO_PENDING,
+            transact2->Start(&anonymous_request, callback2.callback(),
+                             NetLogWithSource()));
+
+  EXPECT_EQ(OK, callback1.WaitForResult());
+  EXPECT_EQ(OK, callback2.WaitForResult());
+
+  ReadAndVerifyTransaction(transact1.get(), kSimpleGET_Transaction);
+  ReadAndVerifyTransaction(transact2.get(), kSimpleGET_Transaction);
+
+  EXPECT_EQ(1, cache_.network_layer()->transaction_count());
+  ASSERT_TRUE(transact1->GetResponseInfo());
+  EXPECT_FALSE(transact1->GetResponseInfo()->was_cached);
+  EXPECT_TRUE(transact1->GetResponseInfo()->was_fetched_with_credentials);
+
+  ASSERT_TRUE(transact2->GetResponseInfo());
+  EXPECT_TRUE(transact2->GetResponseInfo()->was_cached);
+  EXPECT_TRUE(transact2->GetResponseInfo()->was_fetched_with_credentials);
+}
+
 }  // namespace net

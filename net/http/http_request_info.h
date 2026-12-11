@@ -81,6 +81,16 @@ struct NET_EXPORT HttpRequestInfo {
   // tracked by the server (e.g. without channel id).
   PrivacyMode privacy_mode = PRIVACY_MODE_DISABLED;
 
+  // Informational hint recording whether the caller permitted credentials
+  // (cookies, HTTP auth, client certs) on this request. Does not control
+  // whether credentials are sent; only used by HttpCache to tag
+  // HttpResponseInfo::was_fetched_with_credentials (distinct from
+  // LOAD_DO_NOT_SAVE_COOKIES, which only blocks storing cookies).
+  //
+  // TODO(crbug.com/40186884): Remove once `kSplitCacheByIncludeCredentials`
+  // ships.
+  bool may_include_credentials = true;
+
   // Secure DNS Tag for the request.
   SecureDnsPolicy secure_dns_policy = SecureDnsPolicy::kAllow;
 

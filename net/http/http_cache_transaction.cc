@@ -2231,6 +2231,9 @@ int HttpCache::Transaction::DoUpdateCachedResponse() {
   response_.network_accessed = new_response_->network_accessed;
   response_.unused_since_prefetch = new_response_->unused_since_prefetch;
   response_.restricted_prefetch = new_response_->restricted_prefetch;
+  const bool became_credentialed = !response_.was_fetched_with_credentials &&
+                                   request_->may_include_credentials;
+  response_.was_fetched_with_credentials |= request_->may_include_credentials;
   response_.ssl_info = new_response_->ssl_info;
   response_.dns_aliases = new_response_->dns_aliases;
 
@@ -2239,7 +2242,12 @@ int HttpCache::Transaction::DoUpdateCachedResponse() {
   // Update the data with the new/updated request headers.
   response_.vary_data.Init(request_->extra_headers, *response_.headers);
 
-  if (UpdateAndReportCacheability(*response_.headers)) {
+  // Once reading has started, response metadata cannot be rewritten to disk
+  // (see below). A false->true flip only happens for a credentialed request
+  // (which is already allowed to see the data), so doom the entry to stop
+  // future anonymous requests from reading it while disk metadata says false.
+  if (UpdateAndReportCacheability(*response_.headers) ||
+      (reading_ && became_credentialed)) {
     if (!entry_->IsDoomed()) {
       int ret = cache_->DoomEntry(cache_key_, nullptr);
       DCHECK_EQ(OK, ret);
@@ -4085,6 +4093,7 @@ void HttpCache::Transaction::SetResponse(const HttpResponseInfo& response) {
   if (response_.headers) {
     DCHECK(request_);
     response_.vary_data.Init(request_->extra_headers, *response_.headers);
+    response_.was_fetched_with_credentials = request_->may_include_credentials;
   }
 
   // Clear zstd decompression state unconditionally. This covers:

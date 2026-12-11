@@ -980,6 +980,7 @@ mojom::URLResponseHeadPtr URLLoader::BuildResponseHead() const {
       devtools_request_id().value_or(""));
   response->pvt_token_removed_due_to_cookies =
       pvt_token_removed_due_to_cookies_;
+  response->request_include_credentials |= has_credentialed_cached_redirect_;
   if (response->load_timing_internal_info) {
     response->load_timing_internal_info->accept_ch_frame_received =
         accept_ch_frame_received_;
@@ -1004,6 +1005,10 @@ void URLLoader::OnReceivedRedirect(net::URLRequest* url_request,
   *defer_redirect = true;
 
   mojom::URLResponseHeadPtr response = BuildResponseHead();
+  const net::HttpResponseInfo& response_info = url_request_->response_info();
+  has_credentialed_cached_redirect_ |=
+      !url_request_->allow_credentials() && response_info.was_cached &&
+      response_info.was_fetched_with_credentials;
   DispatchOnRawResponse();
   ReportFlaggedResponseCookies(false);
 

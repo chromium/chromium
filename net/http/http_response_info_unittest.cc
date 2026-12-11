@@ -344,6 +344,51 @@ TEST_F(HttpResponseInfoTest, ZstdUncompressedBodySizeDefault) {
   EXPECT_FALSE(restored_response_info.zstd_uncompressed_body_size.has_value());
 }
 
+TEST_F(HttpResponseInfoTest, WasFetchedWithCredentials) {
+  EXPECT_TRUE(response_info_.was_fetched_with_credentials);
+
+  for (bool was_fetched_with_credentials : {false, true}) {
+    SCOPED_TRACE(was_fetched_with_credentials);
+    response_info_.was_fetched_with_credentials = was_fetched_with_credentials;
+    EXPECT_EQ(was_fetched_with_credentials,
+              HttpResponseInfo(response_info_).was_fetched_with_credentials);
+
+    HttpResponseInfo restored;
+    PickleAndRestore(response_info_, &restored);
+    EXPECT_EQ(was_fetched_with_credentials,
+              restored.was_fetched_with_credentials);
+  }
+}
+
+// Cache entries serialized without the anonymous-credentials flag must
+// deserialize fail-closed as credentialed.
+TEST_F(HttpResponseInfoTest, WasFetchedWithCredentialsLegacyEntryDefaultsTrue) {
+  for (bool has_extra_flags : {false, true}) {
+    SCOPED_TRACE(has_extra_flags);
+    base::Pickle pickle;
+    int flags = 3;  // RESPONSE_INFO_VERSION
+    if (has_extra_flags) {
+      flags |= (1 << 31);  // RESPONSE_INFO_HAS_EXTRA_FLAGS
+    }
+    pickle.WriteInt(flags);
+    if (has_extra_flags) {
+      pickle.WriteInt(0);  // extra_flags with no bits set
+    }
+    pickle.WriteInt64(0);
+    pickle.WriteInt64(0);
+    response_info_.headers->Persist(&pickle, HttpResponseHeaders::PERSIST_RAW);
+    pickle.WriteString("127.0.0.1");
+    pickle.WriteUInt16(80);
+
+    HttpResponseInfo restored_response_info;
+    bool truncated = true;
+    ASSERT_TRUE(restored_response_info.InitFromPickle(
+        base::PickleIterator(pickle), &truncated));
+    EXPECT_FALSE(truncated);
+    EXPECT_TRUE(restored_response_info.was_fetched_with_credentials);
+  }
+}
+
 }  // namespace
 
 }  // namespace net
