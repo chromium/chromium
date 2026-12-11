@@ -119,7 +119,10 @@ source_set("promo") {
   ]
   public_deps = [ "//ios/chrome/browser/promos_manager/coordinator:promos" ]
   deps = [
+    "//base",
     "//components/feature_engagement/public",
+    "//ios/chrome/browser/promos_manager/model",
+    "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:types",
     "//ios/chrome/browser/safari_data_import/public",
     "//ios/chrome/browser/shared/public/commands",
@@ -133,10 +136,12 @@ source_set("unit_tests") {
     "safari_data_import_import_coordinator_unittest.mm",
     "safari_data_import_import_mediator_unittest.mm",
     "safari_data_import_main_coordinator_unittest.mm",
+    "safari_data_import_reminder_promo_display_handler_unittest.mm",
   ]
   deps = [
     ":coordinator",
     ":import_coordinator",
+    ":promo",
     "//base",
     "//base/test:test_support",
     "//components/affiliations/core/browser:test_support",
@@ -157,6 +162,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/history/model",
     "//ios/chrome/browser/passwords/model:store_factory",
     "//ios/chrome/browser/promos_manager/model",
+    "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:test_support",
     "//ios/chrome/browser/reading_list/model",
     "//ios/chrome/browser/safari_data_import/public",
@@ -164,12 +170,14 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/webdata_services/model",
     "//ios/chrome/common/ui/confirmation_alert",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/app:test_support",
     "//ios/testing:block_swizzler",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
   ]

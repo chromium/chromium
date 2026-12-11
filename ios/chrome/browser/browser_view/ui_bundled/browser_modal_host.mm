@@ -95,6 +95,9 @@
 #import "ios/chrome/browser/price_notifications/ui_bundled/price_notifications_view_coordinator.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_coordinator.h"
 #import "ios/chrome/browser/promos_manager/model/app_store_review_swift.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_coordinator.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_web_state_utils.h"
 #import "ios/chrome/browser/reminder_notifications/coordinator/reminder_notifications_coordinator.h"
@@ -706,6 +709,19 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                          browser:_browser];
   _whatsNewCoordinator.displayedAsPromo = displayedAsPromo;
   [_whatsNewCoordinator start];
+}
+
+// Reports to the Promos Manager that `promo` was dismissed, if it is still the
+// promo currently displayed.
+- (void)reportPromoDismissed:(promos_manager::Promo)promo {
+  if (!_browser) {
+    return;
+  }
+  PromosManager* promosManager =
+      PromosManagerFactory::GetForProfile(_browser->GetProfile());
+  if (promosManager->CurrentPromo() == promo) {
+    promosManager->PromoWasDismissed();
+  }
 }
 
 // Handles cleanup and metric logging when the Contextual Panel Entrypoint IPH
@@ -2321,9 +2337,9 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
         requestReviewInScene:_browser->GetSceneState().scene];
 
     // Apple doesn't tell whether the app store review window will show or
-    // provide a callback for when it is dismissed, so alert the coordinator
-    // here so it can do any necessary cleanup.
-    [_promosManagerCoordinator promoWasDismissed];
+    // provide a callback for when it is dismissed, so report the dismissal
+    // here so the Promos Manager can do any necessary cleanup.
+    [self reportPromoDismissed:promos_manager::Promo::AppStoreRating];
   }
 }
 
@@ -2344,8 +2360,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       [[DefaultBrowserGenericPromoCoordinator alloc]
           initWithBaseViewController:_baseViewController
                              browser:_browser];
-  _defaultBrowserGenericPromoCoordinator.promosUIHandler =
-      _promosManagerCoordinator;
   // TODO(crbug.com/557067296): Do not pass self as handler here.
   _defaultBrowserGenericPromoCoordinator.handler = self;
 
@@ -2368,8 +2382,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       [[DefaultBrowserGenericPromoCoordinator alloc]
           initWithBaseViewController:_baseViewController
                              browser:_browser];
-  _defaultBrowserGenericPromoCoordinator.promosUIHandler =
-      _promosManagerCoordinator;
   // TODO(crbug.com/557067296): Do not pass self as handler here.
   _defaultBrowserGenericPromoCoordinator.handler = self;
   _defaultBrowserGenericPromoCoordinator.promoWasFromRemindMeLater = YES;
@@ -2377,13 +2389,12 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showFullscreenSigninPromo {
-  __weak __typeof(_promosManagerCoordinator) weakPromosManagerCoordinator =
-      _promosManagerCoordinator;
+  __weak __typeof(self) weakSelf = self;
   [HandlerForProtocol(self.dispatcher, SceneSignInCommands)
       showFullscreenSigninPromoWithCompletion:^(
           SigninCoordinator* coordinator,
           SigninCoordinatorResultOrIdentity result) {
-        [weakPromosManagerCoordinator promoWasDismissed];
+        [weakSelf reportPromoDismissed:promos_manager::Promo::FullscreenSignin];
       }];
 }
 
@@ -2393,19 +2404,19 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
           agentFromProfile:_browser->GetSceneState().profileState]
           .targetIdentity;
   if (!targetIdentity) {
-    [_promosManagerCoordinator promoWasDismissed];
+    [self reportPromoDismissed:promos_manager::Promo::AccountSwitching];
     return;
   }
 
-  __weak __typeof(_promosManagerCoordinator) weakPromosManagerCoordinator =
-      _promosManagerCoordinator;
+  __weak __typeof(self) weakSelf = self;
   [HandlerForProtocol(self.dispatcher, SceneSignInCommands)
       showAccountSwitchingPromoWithIdentity:targetIdentity
                                  completion:^(
                                      SigninCoordinator* coordinator,
                                      SigninCoordinatorResultOrIdentity result) {
-                                   [weakPromosManagerCoordinator
-                                       promoWasDismissed];
+                                   [weakSelf reportPromoDismissed:
+                                                 promos_manager::Promo::
+                                                     AccountSwitching];
                                  }];
 }
 
@@ -2417,7 +2428,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
   _deferredFirstRunCoordinator = [[DeferredFirstRunCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser];
-  _deferredFirstRunCoordinator.promosUIHandler = _promosManagerCoordinator;
   [_deferredFirstRunCoordinator start];
 }
 

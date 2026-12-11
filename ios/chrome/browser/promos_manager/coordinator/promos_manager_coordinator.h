@@ -5,13 +5,12 @@
 #ifndef IOS_CHROME_BROWSER_PROMOS_MANAGER_COORDINATOR_PROMOS_MANAGER_COORDINATOR_H_
 #define IOS_CHROME_BROWSER_PROMOS_MANAGER_COORDINATOR_PROMOS_MANAGER_COORDINATOR_H_
 
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 @protocol SceneCommands;
 
 // Coordinator for displaying app-wide promos.
-@interface PromosManagerCoordinator : ChromeCoordinator <PromosManagerUIHandler>
+@interface PromosManagerCoordinator : ChromeCoordinator
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
@@ -24,11 +23,6 @@
 // Displays a promo if one is currently available based on impression history
 // and any other restrictions.
 - (void)displayPromoIfAvailable;
-
-// Alerts the coordinator that the current promo was dismissed. Should be used
-// when the presentation infrastructure can't listen for the dismissal itself.
-// App store rating is one example.
-- (void)promoWasDismissed;
 
 @end
 

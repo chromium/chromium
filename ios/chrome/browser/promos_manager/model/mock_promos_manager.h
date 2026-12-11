@@ -12,6 +12,7 @@
 #import <set>
 
 #import "base/containers/small_map.h"
+#import "base/memory/weak_ptr.h"
 #import "base/time/time.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
@@ -61,6 +62,10 @@ class MockPromosManager : public PromosManager {
               (),
               (const, override));
   MOCK_METHOD(void, PromoWasDismissed, (), (override));
+  base::WeakPtr<PromosManager> AsWeakPtr() override;
+
+ private:
+  base::WeakPtrFactory<MockPromosManager> weak_ptr_factory_{this};
 };
 
 #endif  // IOS_CHROME_BROWSER_PROMOS_MANAGER_MODEL_MOCK_PROMOS_MANAGER_H_

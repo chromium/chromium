@@ -12,6 +12,7 @@
 
 #import "base/containers/flat_set.h"
 #import "base/containers/small_map.h"
+#import "base/memory/weak_ptr.h"
 #import "base/time/time.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
@@ -48,6 +49,7 @@ using PromoConfigsSet = base::flat_set<PromoConfig, PromoConfigComparator>;
 // 3. DeregisterPromo
 // 4. CurrentPromo
 // 5. PromoWasDismissed
+// 6. AsWeakPtr
 class PromosManager : public KeyedService {
  public:
   PromosManager();
@@ -85,6 +87,9 @@ class PromosManager : public KeyedService {
   // forced. Must be called by the features that handle the display of their
   // promo themselves, once the promo is dismissed.
   virtual void PromoWasDismissed() = 0;
+
+  // Returns a weak pointer to this Promos Manager.
+  virtual base::WeakPtr<PromosManager> AsWeakPtr() = 0;
 
 #pragma mark - Internal APIs
 

@@ -8,3 +8,7 @@
 
 MockPromosManager::MockPromosManager() {}
 MockPromosManager::~MockPromosManager() {}
+
+base::WeakPtr<PromosManager> MockPromosManager::AsWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
+}

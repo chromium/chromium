@@ -79,6 +79,9 @@ class PromosManagerImpl : public PromosManager {
   // The internal implementation that performs the actual deregistration logic.
   void DeregisterPromoInternal(promos_manager::Promo promo);
 
+  // KeyedService implementation.
+  void Shutdown() override;
+
   // PromosManager implementation.
   void Init() override;
   void InitializePromoConfigs(PromoConfigsSet promo_configs) override;
@@ -94,6 +97,7 @@ class PromosManagerImpl : public PromosManager {
   void DeregisterPromo(promos_manager::Promo promo) override;
   std::optional<promos_manager::Promo> CurrentPromo() const override;
   void PromoWasDismissed() override;
+  base::WeakPtr<PromosManager> AsWeakPtr() override;
 
   // Weak pointer to the profile prefs store.
   const raw_ptr<PrefService> pref_service_;

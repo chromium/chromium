@@ -30,7 +30,10 @@
 #import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/features.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -82,14 +85,22 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
         base::BindOnce(
             &std::make_unique<
                 testing::NiceMock<feature_engagement::test::MockTracker>>));
+    builder.AddTestingFactory(
+        PromosManagerFactory::GetInstance(),
+        base::BindOnce(
+            &std::make_unique<testing::StrictMock<MockPromosManager>>));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
     mock_tracker_ = static_cast<feature_engagement::test::MockTracker*>(
         feature_engagement::TrackerFactory::GetForProfile(profile_));
+    mock_promos_manager_ = static_cast<MockPromosManager*>(
+        PromosManagerFactory::GetForProfile(profile_));
+    EXPECT_CALL(*mock_promos_manager_, CurrentPromo())
+        .Times(testing::AnyNumber())
+        .WillRepeatedly(
+            testing::Return(promos_manager::Promo::DeferredFirstRun));
     browser_ = std::make_unique<TestBrowser>(profile_);
     base_view_controller_ = [[UIViewController alloc] init];
     [scoped_key_window_.Get() setRootViewController:base_view_controller_];
-    mock_promos_ui_handler_ =
-        OCMStrictProtocolMock(@protocol(PromosManagerUIHandler));
     mock_promos_manager_handler_ =
         OCMStrictProtocolMock(@protocol(PromosManagerCommands));
     [browser_->GetCommandDispatcher()
@@ -104,9 +115,9 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
         [&] { return base_view_controller_.presentedViewController == nil; }));
     [scoped_key_window_.Get() setRootViewController:nil];
     base_view_controller_ = nil;
-    mock_promos_ui_handler_ = nil;
     mock_promos_manager_handler_ = nil;
     browser_.reset();
+    mock_promos_manager_ = nullptr;
     mock_tracker_ = nullptr;
     profile_ = nullptr;
     ClearDefaultBrowserPromoData();
@@ -136,12 +147,11 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
     return screens;
   }
 
-  // Instantiates `coordinator_` wired to `mock_promos_ui_handler_`.
+  // Instantiates `coordinator_`.
   void CreateCoordinator() {
     coordinator_ = [[DeferredFirstRunCoordinator alloc]
         initWithBaseViewController:base_view_controller_
                            browser:browser_.get()];
-    coordinator_.promosUIHandler = mock_promos_ui_handler_;
   }
 
   // Starts `coordinator_` with an eligible deferred `kHistorySync` screen,
@@ -177,9 +187,9 @@ class DeferredFirstRunCoordinatorTest : public PlatformTest {
   TestProfileManagerIOS profile_manager_;
   raw_ptr<TestProfileIOS> profile_ = nullptr;
   raw_ptr<feature_engagement::test::MockTracker> mock_tracker_ = nullptr;
+  raw_ptr<MockPromosManager> mock_promos_manager_ = nullptr;
   std::unique_ptr<TestBrowser> browser_;
   UIViewController* base_view_controller_;
-  id mock_promos_ui_handler_;
   id mock_promos_manager_handler_;
   DeferredFirstRunCoordinator* coordinator_;
 };
@@ -241,13 +251,13 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_FALSE(second_screen_vc.modalInPresentation);
   histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
 
-  // Completing the final screen notifies `promosUIHandler` and sends
+  // Completing the final screen notifies `PromosManager` and sends
   // `-hideDeferredFirstRunPromo` without notifying the FET event again.
   EXPECT_CALL(
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(0);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -255,7 +265,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       });
 
   [second_screen_vc.delegate didTapPrimaryActionButton];
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
   histogram_tester_.ExpectBucketCount(
@@ -295,7 +305,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kLensAnimatedPromo));
 
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -308,7 +318,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       presentationControllerDidDismiss:presented_nav_controller
                                            .presentationController];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   EXPECT_THAT(GetDeferredScreens(),
               ::testing::ElementsAre(ScreenType::kLensAnimatedPromo));
@@ -346,7 +356,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(0);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -359,7 +369,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       presentationControllerDidDismiss:presented_nav_controller
                                            .presentationController];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }
 
@@ -374,7 +384,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(0);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -384,7 +394,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   [coordinator_ start];
 
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
                                      0);
@@ -405,7 +415,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(1);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -416,7 +426,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }
 
@@ -438,7 +448,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(1);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -449,17 +459,16 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
   EXPECT_EQ(base_view_controller_.presentedViewController, nil);
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
                                      0);
 }
 
 // Tests that stopping `DeferredFirstRunCoordinator` externally while a screen
-// is active still notifies `promosUIHandler` once and records
+// is active still notifies `PromosManager` once and records
 // `kFirstRunInterrupted`.
-TEST_F(DeferredFirstRunCoordinatorTest,
-       ExternalStopNotifiesPromosUIHandlerOnce) {
+TEST_F(DeferredFirstRunCoordinatorTest, ExternalStopNotifiesPromosManagerOnce) {
   SetDeferredScreens({ScreenType::kBestFeatures});
   CreateCoordinator();
 
@@ -470,10 +479,10 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   [coordinator_ start];
   EXPECT_NE(base_view_controller_.presentedViewController, nil);
 
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   [coordinator_ stop];
   coordinator_ = nil;
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   histogram_tester_.ExpectBucketCount(
       first_run::kDeferredFirstRunStageHistogram,
       first_run::kFirstRunInterrupted, 1);
@@ -523,7 +532,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       *mock_tracker_,
       NotifyEvent(feature_engagement::events::kIOSDeferredFirstRunComplete))
       .Times(0);
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -532,7 +541,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   [first_screen_vc.delegate didTapPrimaryActionButton];
   EXPECT_THAT(GetDeferredScreens(), ::testing::IsEmpty());
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
 }
 
@@ -569,7 +578,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
           presented_nav_controller.topViewController);
   ASSERT_NE(first_screen_vc, nil);
 
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -577,7 +586,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       });
 
   [first_screen_vc.delegate didTapPrimaryActionButton];
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectBucketCount(
       first_run::kDeferredFirstRunScreenRemovedHistogram,
@@ -607,7 +616,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
   PromoStyleViewController* history_sync_vc = StartWithHistorySyncScreen();
   ASSERT_NE(history_sync_vc, nil);
 
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -616,7 +625,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   [history_sync_vc.delegate didTapPrimaryActionButton];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectTotalCount(first_run::kFirstRunStageHistogram, 0);
   histogram_tester_.ExpectBucketCount(
@@ -641,7 +650,7 @@ TEST_F(DeferredFirstRunCoordinatorTest, RecordsHistorySyncDeclinedStage) {
   PromoStyleViewController* history_sync_vc = StartWithHistorySyncScreen();
   ASSERT_NE(history_sync_vc, nil);
 
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -650,7 +659,7 @@ TEST_F(DeferredFirstRunCoordinatorTest, RecordsHistorySyncDeclinedStage) {
 
   [history_sync_vc.delegate didTapSecondaryActionButton];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectBucketCount(
       first_run::kDeferredFirstRunStageHistogram,
@@ -690,7 +699,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   sync_service->GetUserSettings()->SetSelectedTypes(/*sync_everything=*/true,
                                                     {});
-  OCMExpect([mock_promos_ui_handler_ promoWasDismissed]);
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   OCMExpect([mock_promos_manager_handler_ hideDeferredFirstRunPromo])
       .andDo(^(NSInvocation* invocation) {
         [coordinator_ stop];
@@ -699,7 +708,7 @@ TEST_F(DeferredFirstRunCoordinatorTest,
 
   [first_screen_vc.delegate didTapPrimaryActionButton];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler_);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_OCMOCK_VERIFY(mock_promos_manager_handler_);
   histogram_tester_.ExpectBucketCount(
       first_run::kDeferredFirstRunStageHistogram, first_run::kStart, 1);
@@ -710,6 +719,23 @@ TEST_F(DeferredFirstRunCoordinatorTest,
       first_run::kDeferredFirstRunStageHistogram, first_run::kComplete, 1);
   histogram_tester_.ExpectTotalCount(first_run::kDeferredFirstRunStageHistogram,
                                      3);
+}
+
+// Tests that stopping the coordinator does not report a dismissal when another
+// promo is currently displayed.
+TEST_F(DeferredFirstRunCoordinatorTest, StopDoesNotDismissAnotherCurrentPromo) {
+  SetDeferredScreens({ScreenType::kBestFeatures});
+  CreateCoordinator();
+  [coordinator_ start];
+
+  EXPECT_CALL(*mock_promos_manager_, CurrentPromo())
+      .WillOnce(testing::Return(promos_manager::Promo::WhatsNew));
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed()).Times(0);
+
+  [coordinator_ stop];
+  coordinator_ = nil;
+
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
 }
 
 }  // namespace

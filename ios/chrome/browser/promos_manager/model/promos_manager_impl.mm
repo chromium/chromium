@@ -79,6 +79,12 @@ PromosManagerImpl::PromosManagerImpl(PrefService* pref_service,
 
 PromosManagerImpl::~PromosManagerImpl() = default;
 
+#pragma mark - KeyedService
+
+void PromosManagerImpl::Shutdown() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+}
+
 #pragma mark - Public
 
 void PromosManagerImpl::Init() {
@@ -330,6 +336,10 @@ void PromosManagerImpl::PromoWasDismissed() {
 
   current_promo_ = std::nullopt;
   current_promo_feature_ = nullptr;
+}
+
+base::WeakPtr<PromosManager> PromosManagerImpl::AsWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 std::set<promos_manager::Promo> PromosManagerImpl::ActivePromos(

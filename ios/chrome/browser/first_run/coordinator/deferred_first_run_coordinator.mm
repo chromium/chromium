@@ -27,7 +27,9 @@
 #import "ios/chrome/browser/first_run/model/first_run.h"
 #import "ios/chrome/browser/first_run/model/first_run_metrics.h"
 #import "ios/chrome/browser/first_run/public/first_run_screen_delegate.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/screen/ui_bundled/screen_type.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -54,8 +56,10 @@
   BOOL _started;
   // `YES` while a presented deferred flow has not yet completed or aborted.
   BOOL _flowPresented;
-  // `YES` once the flow has notified `promosUIHandler` and requested dismissal.
+  // `YES` once the flow has requested dismissal.
   BOOL _finished;
+  // `YES` once promo dismissal has been reported to the Promos Manager.
+  BOOL _dismissalReported;
 }
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
@@ -111,8 +115,7 @@
   [self stopChildCoordinator];
   if (_started) {
     _started = NO;
-    [self.promosUIHandler promoWasDismissed];
-    self.promosUIHandler = nil;
+    [self reportPromoDismissed];
   }
   _navigationController.presentationController.delegate = nil;
   [_navigationController.presentingViewController
@@ -323,19 +326,34 @@
   _childCoordinator = nil;
 }
 
-// Notifies `promosUIHandler`, then sends `-hideDeferredFirstRunPromo` so that
-// the `PromosManagerCommands` handler stops and releases `self`.
+// Reports promo dismissal to the Promos Manager, then sends
+// `-hideDeferredFirstRunPromo` so that the `PromosManagerCommands` handler
+// stops and releases `self`.
 - (void)finishDeferredFirstRun {
   if (_finished) {
     return;
   }
   _finished = YES;
-  id<PromosManagerUIHandler> promosUIHandler = self.promosUIHandler;
-  self.promosUIHandler = nil;
   id<PromosManagerCommands> promosManagerHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PromosManagerCommands);
-  [promosUIHandler promoWasDismissed];
+  [self reportPromoDismissed];
   [promosManagerHandler hideDeferredFirstRunPromo];
+}
+
+// Reports the dismissal of the deferred First Run promo to the Promos Manager,
+// ensuring it is reported at most once and only if DeferredFirstRun is still
+// the currently displayed promo.
+- (void)reportPromoDismissed {
+  if (_dismissalReported) {
+    return;
+  }
+  _dismissalReported = YES;
+  PromosManager* promosManager =
+      PromosManagerFactory::GetForProfile(self.profile);
+  if (promosManager->CurrentPromo() ==
+      promos_manager::Promo::DeferredFirstRun) {
+    promosManager->PromoWasDismissed();
+  }
 }
 
 @end

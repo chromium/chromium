@@ -7,8 +7,22 @@
 
 #import <UIKit/UIKit.h>
 
+class PromosManager;
+
 // The mediator for the generic default browser promo.
 @interface DefaultBrowserGenericPromoMediator : NSObject
+
+// Designated initializer. `fromRemindMeLater` indicates whether the promo was
+// triggered as a Remind Me Later follow-up.
+- (instancetype)initWithPromosManager:(PromosManager*)promosManager
+                    fromRemindMeLater:(BOOL)fromRemindMeLater
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
+
+// Disconnects the mediator and reports the dismissal of the promo to the
+// Promos Manager.
+- (void)disconnect;
 
 // Handles user tap on primary action. Sends the user to the iOS settings. If
 // `useDefaultAppsDestination` is set to YES, and the current device supports

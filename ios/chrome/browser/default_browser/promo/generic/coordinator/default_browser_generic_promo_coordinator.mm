@@ -12,10 +12,10 @@
 #import "components/feature_engagement/public/tracker.h"
 #import "ios/chrome/browser/default_browser/model/features.h"
 #import "ios/chrome/browser/default_browser/model/utils.h"
+#import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_mediator.h"
 #import "ios/chrome/browser/default_browser/promo/generic/public/default_browser_generic_promo_commands.h"
 #import "ios/chrome/browser/default_browser/promo/ui/default_browser_instructions_view_controller.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -48,19 +48,21 @@ using base::UserMetricsAction;
   [super start];
   [self recordVideoDefaultBrowserPromoShown];
 
-  _tracker = feature_engagement::TrackerFactory::GetForProfile(self.profile);
-  _mediator = [[DefaultBrowserGenericPromoMediator alloc] init];
+  ProfileIOS* profile = self.profile;
+  _tracker = feature_engagement::TrackerFactory::GetForProfile(profile);
+  self.mediator = [[DefaultBrowserGenericPromoMediator alloc]
+      initWithPromosManager:PromosManagerFactory::GetForProfile(profile)
+          fromRemindMeLater:self.promoWasFromRemindMeLater];
 
   [self showPromo];
 }
 
 - (void)stop {
-  [self.promosUIHandler promoWasDismissed];
-  self.promosUIHandler = nil;
+  [self.mediator disconnect];
 
   [self.baseViewController dismissViewControllerAnimated:YES completion:nil];
   _viewController = nil;
-  _mediator = nil;
+  self.mediator = nil;
   _tracker = nullptr;
 
   [super stop];

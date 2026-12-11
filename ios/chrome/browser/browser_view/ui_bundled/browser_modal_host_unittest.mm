@@ -62,6 +62,9 @@
 #import "ios/chrome/browser/picture_in_picture/coordinator/picture_in_picture_coordinator.h"
 #import "ios/chrome/browser/picture_in_picture/public/picture_in_picture_configuration.h"
 #import "ios/chrome/browser/promos_manager/coordinator/promos_manager_coordinator.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/push_notification/coordinator/notifications_opt_in_coordinator.h"
 #import "ios/chrome/browser/push_notification/model/constants.h"
 #import "ios/chrome/browser/save_to_photos/ui_bundled/save_to_photos_coordinator.h"
@@ -99,6 +102,7 @@
 #import "ios/chrome/browser/shared/public/commands/save_image_to_photos_command.h"
 #import "ios/chrome/browser/shared/public/commands/save_to_photos_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
+#import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/send_tab_to_self_commands.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_command.h"
 #import "ios/chrome/browser/shared/public/commands/shared_tab_group_last_tab_closed_alert_commands.h"
@@ -282,6 +286,36 @@ class BrowserModalHostTest : public PlatformTest {
     [handler dismissWhatsNew];
     EXPECT_OCMOCK_VERIFY(class_mock);
     [class_mock stopMocking];
+  }
+
+  // Triggers `-showFullscreenSigninPromo` while `current_promo` is displayed
+  // and returns the captured `SceneSignInCommands` completion callback.
+  SigninCoordinatorCompletionCallback
+  TriggerFullscreenSigninPromoWithCurrentPromo(
+      promos_manager::Promo current_promo) {
+    CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+    id mock_scene_sign_in_handler =
+        OCMStrictProtocolMock(@protocol(SceneSignInCommands));
+    [dispatcher startDispatchingToTarget:mock_scene_sign_in_handler
+                             forProtocol:@protocol(SceneSignInCommands)];
+
+    __block SigninCoordinatorCompletionCallback completion_block = nil;
+    OCMExpect([mock_scene_sign_in_handler
+        showFullscreenSigninPromoWithCompletion:
+            [OCMArg checkWithBlock:^BOOL(
+                        SigninCoordinatorCompletionCallback callback) {
+              completion_block = callback;
+              return callback != nil;
+            }]]);
+
+    PromosManagerFactory::GetForProfile(profile_.get())
+        ->ForcedPromoWillBeDisplayed(current_promo);
+
+    id<PromosManagerCommands> promos_handler =
+        HandlerForProtocol(dispatcher, PromosManagerCommands);
+    [promos_handler showFullscreenSigninPromo];
+    EXPECT_OCMOCK_VERIFY(mock_scene_sign_in_handler);
+    return completion_block;
   }
 
   web::WebTaskEnvironment task_environment_;
@@ -1507,7 +1541,6 @@ TEST_F(BrowserModalHostTest, HidesDefaultBrowserPromo) {
                 initWithBaseViewController:base_view_controller_
                                    browser:browser_.get()])
       .andReturn(mockCoordinator);
-  OCMExpect([mockCoordinator setPromosUIHandler:[OCMArg any]]);
   OCMExpect([mockCoordinator
       setHandler:static_cast<id<DefaultBrowserGenericPromoCommands>>(
                      modal_host_)]);
@@ -1519,6 +1552,7 @@ TEST_F(BrowserModalHostTest, HidesDefaultBrowserPromo) {
   OCMExpect([mockCoordinator stop]);
   [defaultBrowserHandler hidePromo];
   EXPECT_OCMOCK_VERIFY(classMock);
+  [classMock stopMocking];
 }
 
 // Tests that `ActorOverlayCommands` starts `ActorOverlayCoordinator` with the
@@ -1566,7 +1600,6 @@ TEST_F(BrowserModalHostTest, StartsAndDismissesDeferredFirstRunCoordinator) {
                 initWithBaseViewController:base_view_controller_
                                    browser:browser_.get()])
       .andReturn(mock_coordinator);
-  OCMExpect([mock_coordinator setPromosUIHandler:[OCMArg any]]);
   OCMExpect([mock_coordinator start]);
 
   [promos_handler showDeferredFirstRunPromo];
@@ -1582,6 +1615,95 @@ TEST_F(BrowserModalHostTest, StartsAndDismissesDeferredFirstRunCoordinator) {
   [promos_handler hideDeferredFirstRunPromo];
   EXPECT_OCMOCK_VERIFY(class_mock);
   [class_mock stopMocking];
+}
+
+// Tests that the completion block of `-showFullscreenSigninPromo` reports the
+// dismissal to the Promos Manager when `FullscreenSignin` is the current promo.
+TEST_F(BrowserModalHostTest,
+       FullscreenSigninPromoCompletionReportsDismissalToPromosManager) {
+  SigninCoordinatorCompletionCallback completion_block =
+      TriggerFullscreenSigninPromoWithCurrentPromo(
+          promos_manager::Promo::FullscreenSignin);
+  ASSERT_TRUE(completion_block);
+
+  completion_block(nil,
+                   base::unexpected(SigninCoordinatorResultCanceledByUser));
+
+  EXPECT_FALSE(PromosManagerFactory::GetForProfile(profile_.get())
+                   ->CurrentPromo()
+                   .has_value());
+}
+
+// Tests that the completion block of `-showFullscreenSigninPromo` leaves
+// another active promo intact if `FullscreenSignin` was already replaced.
+TEST_F(BrowserModalHostTest,
+       FullscreenSigninPromoCompletionKeepsAnotherCurrentPromo) {
+  SigninCoordinatorCompletionCallback completion_block =
+      TriggerFullscreenSigninPromoWithCurrentPromo(
+          promos_manager::Promo::WhatsNew);
+  ASSERT_TRUE(completion_block);
+
+  completion_block(nil,
+                   base::unexpected(SigninCoordinatorResultCanceledByUser));
+
+  EXPECT_EQ(
+      promos_manager::Promo::WhatsNew,
+      PromosManagerFactory::GetForProfile(profile_.get())->CurrentPromo());
+}
+
+// Tests that the completion block of `-showFullscreenSigninPromo` safely does
+// nothing if it runs after the modal host has stopped hosting commands.
+TEST_F(BrowserModalHostTest,
+       FullscreenSigninPromoCompletionDoesNothingAfterHostStops) {
+  SigninCoordinatorCompletionCallback completion_block =
+      TriggerFullscreenSigninPromoWithCurrentPromo(
+          promos_manager::Promo::FullscreenSignin);
+  ASSERT_TRUE(completion_block);
+
+  // Keep the host alive while stopping it so the completion block exercises
+  // the null `_browser` guard rather than messaging a nil `weakSelf`.
+  __attribute__((objc_precise_lifetime)) BrowserModalHost* stopped_host =
+      modal_host_;
+  [stopped_host stopHostingCommandProtocols];
+  modal_host_ = nil;
+
+  completion_block(nil,
+                   base::unexpected(SigninCoordinatorResultCanceledByUser));
+
+  EXPECT_EQ(
+      promos_manager::Promo::FullscreenSignin,
+      PromosManagerFactory::GetForProfile(profile_.get())->CurrentPromo());
+}
+
+// Tests that `-showAccountSwitchingPromo` reports dismissal immediately when no
+// target identity is available and `AccountSwitching` is the current promo.
+TEST_F(BrowserModalHostTest,
+       AccountSwitchingPromoWithoutTargetIdentityReportsDismissal) {
+  PromosManager* promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::AccountSwitching);
+
+  id<PromosManagerCommands> promos_handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PromosManagerCommands);
+  [promos_handler showAccountSwitchingPromo];
+
+  EXPECT_FALSE(promos_manager->CurrentPromo().has_value());
+}
+
+// Tests that `-showAccountSwitchingPromo` without a target identity leaves
+// another active promo intact.
+TEST_F(BrowserModalHostTest,
+       AccountSwitchingPromoWithoutTargetIdentityKeepsAnotherCurrentPromo) {
+  PromosManager* promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  promos_manager->ForcedPromoWillBeDisplayed(promos_manager::Promo::WhatsNew);
+
+  id<PromosManagerCommands> promos_handler = HandlerForProtocol(
+      browser_->GetCommandDispatcher(), PromosManagerCommands);
+  [promos_handler showAccountSwitchingPromo];
+
+  EXPECT_EQ(promos_manager::Promo::WhatsNew, promos_manager->CurrentPromo());
 }
 
 // Tests that `-showWhatsNewPromo` starts `WhatsNewCoordinator` displayed as a

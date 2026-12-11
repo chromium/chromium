@@ -21,7 +21,6 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/picture_in_picture/public/picture_in_picture_configuration.h"
 #import "ios/chrome/browser/picture_in_picture/public/picture_in_picture_constants.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
@@ -302,9 +301,6 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestShownFromRemindMeLater) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
       {feature_engagement::kIPHiOSPromoDefaultBrowserReminderFeature}, {});
-  id promos_ui_handler =
-      OCMStrictProtocolMock(@protocol(PromosManagerUIHandler));
-  coordinator_.promosUIHandler = promos_ui_handler;
   coordinator_.promoWasFromRemindMeLater = YES;
 
   DefaultBrowserInstructionsViewController* promo = StartAndGetPromo();
@@ -313,10 +309,13 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestShownFromRemindMeLater) {
       promo, kButtonStackTertiaryActionAccessibilityIdentifier));
 
   EXPECT_CALL(*mock_tracker_, Dismissed(testing::_)).Times(0);
-  OCMExpect([promos_ui_handler promoWasDismissed]);
+  ON_CALL(*mock_promos_manager_, CurrentPromo())
+      .WillByDefault(
+          testing::Return(promos_manager::Promo::DefaultBrowserRemindMeLater));
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   [coordinator_ stop];
   coordinator_ = nil;
-  EXPECT_OCMOCK_VERIFY(promos_ui_handler);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   testing::Mock::VerifyAndClearExpectations(mock_tracker_);
 }
 
@@ -325,9 +324,6 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestShownFromRemindMeLater) {
 // directly dismissing the FET feature (which the Promos Manager handles).
 TEST_F(DefaultBrowserGenericPromoCoordinatorTest,
        TestShownFromOffCycleTrigger) {
-  id promos_ui_handler =
-      OCMStrictProtocolMock(@protocol(PromosManagerUIHandler));
-  coordinator_.promosUIHandler = promos_ui_handler;
   coordinator_.promoWasFromOffCycleTrigger = YES;
 
   DefaultBrowserInstructionsViewController* promo = StartAndGetPromo();
@@ -340,26 +336,28 @@ TEST_F(DefaultBrowserGenericPromoCoordinatorTest,
               IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_DEFAULT_APPS_SUBTITLE_TEXT)));
 
   EXPECT_CALL(*mock_tracker_, Dismissed(testing::_)).Times(0);
-  OCMExpect([promos_ui_handler promoWasDismissed]);
+  ON_CALL(*mock_promos_manager_, CurrentPromo())
+      .WillByDefault(
+          testing::Return(promos_manager::Promo::DefaultBrowserOffCycle));
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
   [coordinator_ stop];
   coordinator_ = nil;
-  EXPECT_OCMOCK_VERIFY(promos_ui_handler);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   testing::Mock::VerifyAndClearExpectations(mock_tracker_);
 }
 
 // Tests that stopping the coordinator dismisses the promo and notifies the
 // Promos Manager.
 TEST_F(DefaultBrowserGenericPromoCoordinatorTest, TestStop) {
-  id promos_ui_handler =
-      OCMStrictProtocolMock(@protocol(PromosManagerUIHandler));
-  coordinator_.promosUIHandler = promos_ui_handler;
   ASSERT_NSNE(nil, StartAndGetPromo());
-  OCMExpect([promos_ui_handler promoWasDismissed]);
+  ON_CALL(*mock_promos_manager_, CurrentPromo())
+      .WillByDefault(testing::Return(promos_manager::Promo::DefaultBrowser));
+  EXPECT_CALL(*mock_promos_manager_, PromoWasDismissed());
 
   [coordinator_ stop];
   coordinator_ = nil;
 
-  EXPECT_OCMOCK_VERIFY(promos_ui_handler);
+  testing::Mock::VerifyAndClearExpectations(mock_promos_manager_);
   EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
       base::test::ios::kWaitForUIElementTimeout, ^{
         return view_controller_.presentedViewController == nil;

@@ -7,20 +7,19 @@
 
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
 
-@protocol PromosManagerUIHandler;
+class PromosManager;
 @protocol SceneCommands;
 
-/// Handler for displaying the reminder to import data from Safari.
-///
-/// This handler is called by the Promos Manager and presents the Safarai Import
-/// entry point to eligible users.
+// Handler for displaying the reminder to import data from Safari.
+//
+// This handler is called by the Promos Manager and presents the Safari Import
+// entry point to eligible users.
 @interface SafariDataImportReminderPromoDisplayHandler
     : NSObject <StandardPromoDisplayHandler>
 
-/// Initializer.
-- (instancetype)initWithSceneCommandsHandler:(id<SceneCommands>)sceneHandler
-                      promosManagerUIHandler:
-                          (id<PromosManagerUIHandler>)promosManagerUIHandler
+// Initializes the handler with `sceneHandler` and `promosManager`.
+- (instancetype)initWithSceneHandler:(id<SceneCommands>)sceneHandler
+                       promosManager:(PromosManager*)promosManager
     NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 

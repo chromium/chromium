@@ -239,11 +239,6 @@
   }
 }
 
-- (void)promoWasDismissed {
-  _ownsDisplayedPromo = NO;
-  [self.mediator promoWasDismissed];
-}
-
 - (void)displayPromo:(PromoDisplayData)promoData {
   if (tests_hook::DisablePromoManagerDisplayingPromo()) {
     return;
@@ -395,7 +390,7 @@
     [self.mediator deregisterPromo:promo];
 
     // The promo is not displayed after all.
-    [self promoWasDismissed];
+    [self.mediator promoWasDismissed];
   }
 }
 
@@ -552,7 +547,8 @@
   }
 
   if (_ownsDisplayedPromo) {
-    [self promoWasDismissed];
+    _ownsDisplayedPromo = NO;
+    [self.mediator promoWasDismissed];
   }
 }
 
@@ -582,6 +578,7 @@
 
 // LINT.IfChange(PromosManagerRegisteredPromos)
 - (void)registerStandardPromoDisplayHandlerPromos {
+  ProfileIOS* profile = self.profile;
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
 
   // App Store rating promo handler.
@@ -627,11 +624,11 @@
   }
 
   // Safari Import remind me later handler.
-  if (ShouldShowSafariDataImportEntryPoint(self.profile->GetPrefs())) {
+  if (ShouldShowSafariDataImportEntryPoint(profile->GetPrefs())) {
     _displayHandlerPromos[promos_manager::Promo::SafariImportRemindMeLater] =
         [[SafariDataImportReminderPromoDisplayHandler alloc]
-            initWithSceneCommandsHandler:_sceneHandler
-                  promosManagerUIHandler:self];
+            initWithSceneHandler:_sceneHandler
+                   promosManager:PromosManagerFactory::GetForProfile(profile)];
   }
 
   // Home background customization promo handler.
@@ -663,7 +660,7 @@
 
   // Ephemeral theme promo handler.
   HomeBackgroundCustomizationService* backgroundCustomizationService =
-      HomeBackgroundCustomizationServiceFactory::GetForProfile(self.profile);
+      HomeBackgroundCustomizationServiceFactory::GetForProfile(profile);
   if (!backgroundCustomizationService
            ->IsCustomizationDisabledOrColorManagedByPolicy() &&
       IsNTPEphemeralThemeEnabled()) {

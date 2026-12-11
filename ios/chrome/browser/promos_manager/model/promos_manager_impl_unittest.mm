@@ -1370,3 +1370,16 @@ TEST_F(PromosManagerImplTest, PromoWasDismissedDoesNothingWithoutCurrentPromo) {
 
   EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
 }
+
+// Tests that `AsWeakPtr()` returns a valid pointer that is invalidated when
+// `Shutdown()` runs.
+TEST_F(PromosManagerImplTest, ShutdownInvalidatesWeakPtr) {
+  CreatePromosManager();
+
+  base::WeakPtr<PromosManager> weak_promos_manager =
+      promos_manager_->AsWeakPtr();
+  EXPECT_TRUE(weak_promos_manager);
+
+  promos_manager_->Shutdown();
+  EXPECT_FALSE(weak_promos_manager);
+}

@@ -7,16 +7,11 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
-@protocol PromosManagerUIHandler;
-
 // Coordinator that sequentially presents First Run screens that were deferred
 // during First Run via `prefs::kFirstRunDeferredScreens`. Sends
 // `-hideDeferredFirstRunPromo` to the `PromosManagerCommands` handler when the
 // flow finishes or is dismissed and the coordinator wants to be stopped.
 @interface DeferredFirstRunCoordinator : ChromeCoordinator
-
-// Promos Manager UI handler notified when the deferred flow is dismissed.
-@property(nonatomic, weak) id<PromosManagerUIHandler> promosUIHandler;
 
 @end
 

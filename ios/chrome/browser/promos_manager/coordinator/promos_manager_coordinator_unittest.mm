@@ -8,6 +8,8 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/feature_list.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/field_trial.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -586,9 +588,9 @@ TEST_F(PromosManagerCoordinatorTest, PromoDismissedDuringDisplayIsNotCurrent) {
   // Mirrors `-[BrowserModalHost showAppStoreReviewPrompt]`, which reports the
   // dismissal of its promo as soon as it is requested.
   OCMStub([mock_promos_manager_handler_ showDefaultBrowserPromo])
-      .andDo(^(NSInvocation* invocation) {
-        [coordinator_ promoWasDismissed];
-      });
+      .andDo(base::CallbackToBlock(base::IgnoreArgs<NSInvocation*>(
+          base::BindRepeating(&PromosManager::PromoWasDismissed,
+                              GetPromosManager()->AsWeakPtr()))));
 
   DisplayDefaultBrowserPromo();
 
