@@ -102,4 +102,38 @@ public class ProfileDataUtilsUnitTest {
                 ProfileDataUtils.getPreferredOrFirstIfFulfilledAndNotEmpty(
                         promise, TestAccounts.ACCOUNT2.getGaiaId()));
     }
+
+    @Test
+    public void testFindProfileDataByEmail_sameEmail() {
+        assertEquals(
+                PROFILE_DATA2,
+                ProfileDataUtils.findProfileDataByEmail(
+                        PROFILE_DATA_LIST, TestAccounts.ACCOUNT2.getEmail()));
+    }
+
+    @Test
+    public void testFindProfileDataByEmail_differentCase() {
+        assertEquals(
+                PROFILE_DATA2,
+                ProfileDataUtils.findProfileDataByEmail(PROFILE_DATA_LIST, "TEST2@GMAIL.COM"));
+    }
+
+    @Test
+    public void testFindProfileDataByEmail_gmailDots() {
+        assertEquals(
+                PROFILE_DATA2,
+                ProfileDataUtils.findProfileDataByEmail(PROFILE_DATA_LIST, "te.st2@gmail.com"));
+    }
+
+    @Test
+    public void testFindProfileDataByEmail_noMatch() {
+        assertNull(ProfileDataUtils.findProfileDataByEmail(PROFILE_DATA_LIST, "unknown@gmail.com"));
+    }
+
+    @Test
+    public void testFindProfileDataByEmail_emptyList() {
+        assertNull(
+                ProfileDataUtils.findProfileDataByEmail(
+                        Collections.emptyList(), TestAccounts.ACCOUNT2.getEmail()));
+    }
 }

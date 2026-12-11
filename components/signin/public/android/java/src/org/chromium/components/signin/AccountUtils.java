@@ -145,7 +145,7 @@ public class AccountUtils {
     }
 
     /** Canonicalizes the account email. */
-    static String canonicalizeEmail(String email) {
+    public static String canonicalizeEmail(String email) {
         String[] parts = AT_SYMBOL.split(email);
         if (parts.length != 2) return email;
 

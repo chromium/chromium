@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.signin.services;
 import org.chromium.base.Promise;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.components.signin.AccountUtils;
 import org.chromium.google_apis.gaia.GaiaId;
 
 import java.util.Collections;
@@ -62,5 +63,21 @@ public class ProfileDataUtils {
     public static @Nullable DisplayableProfileData getFirstIfFulfilledAndNotEmpty(
             Promise<List<DisplayableProfileData>> promise) {
         return getPreferredOrFirstIfFulfilledAndNotEmpty(promise, /* preferredGaiaId= */ null);
+    }
+
+    /**
+     * Finds the first {@link DisplayableProfileData} among `profileDataList` whose canonical email
+     * is equal to the canonical form of `accountEmail`; `null` if there is no match.
+     */
+    public static @Nullable DisplayableProfileData findProfileDataByEmail(
+            List<DisplayableProfileData> profileDataList, String accountEmail) {
+        final String canonicalEmail = AccountUtils.canonicalizeEmail(accountEmail);
+        for (DisplayableProfileData profileData : profileDataList) {
+            if (AccountUtils.canonicalizeEmail(profileData.getAccountEmail())
+                    .equals(canonicalEmail)) {
+                return profileData;
+            }
+        }
+        return null;
     }
 }

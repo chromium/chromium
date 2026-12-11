@@ -106,6 +106,7 @@ import org.chromium.ui.widget.ToastManager;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Unit tests for {@link FullscreenSigninMediator} and {@link FullscreenSigninMediatorLegacy}.
@@ -738,6 +739,23 @@ public class FullscreenSigninMediatorTest {
         verify(mDelegateMock, never()).abortFlow();
         verify(mDelegateMock, never()).addAccount(any());
         assertFalse(wasCantAddAccountToastShown());
+    }
+
+    @Test
+    public void testSelectedAccountOnDeviceWithDifferentCase_doesNotStartAddingAccount() {
+        assumeFalse(mIsStateMachineEnabled);
+        setUpSigninSupported(true);
+        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
+        // The email differs from the account's only in case, which doesn't make it another
+        // account.
+        mSelectedAccountEmail = TestAccounts.ACCOUNT1.getEmail().toUpperCase(Locale.US);
+
+        createMediator();
+        initializeNative();
+
+        assertSelectedAccountIsDisplayed(TestAccounts.ACCOUNT1);
+        verify(mDelegateMock, never()).addAccount(any());
+        verify(mDelegateMock, never()).abortFlow();
     }
 
     @Test

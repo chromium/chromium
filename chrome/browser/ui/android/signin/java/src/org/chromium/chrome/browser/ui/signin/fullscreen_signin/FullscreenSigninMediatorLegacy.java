@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.signin.services.BadgeConfig;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
+import org.chromium.chrome.browser.signin.services.ProfileDataUtils;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.Event;
 import org.chromium.chrome.browser.signin.services.SigninFlowTimestampsLogger.FlowVariant;
@@ -556,13 +557,10 @@ class FullscreenSigninMediatorLegacy
         List<DisplayableProfileData> accounts =
                 mContinueButtonProfileDataCache.getAccounts().getResult();
 
-        for (DisplayableProfileData account : accounts) {
-            if (TextUtils.equals(account.getAccountEmail(), mConfig.selectedAccountEmail)) {
-                return false;
-            }
-        }
+        final DisplayableProfileData selectedProfileData =
+                ProfileDataUtils.findProfileDataByEmail(accounts, mConfig.selectedAccountEmail);
         // An account that is on the device but hidden from the account list isn't missing.
-        return getPreselectedAccountEmail() != null;
+        return selectedProfileData == null && getPreselectedAccountEmail() != null;
     }
 
     @Override
