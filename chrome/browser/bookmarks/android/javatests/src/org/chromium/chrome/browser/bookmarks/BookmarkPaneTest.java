@@ -50,7 +50,7 @@ import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.test.util.DeviceRestriction;
 
-/** Public transit tests for the Hub's history pane. */
+/** Public transit tests for the Hub's bookmarks pane. */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(Batch.PER_CLASS)
 @EnableFeatures(ChromeFeatureList.BOOKMARK_PANE_ANDROID)
@@ -80,18 +80,7 @@ public class BookmarkPaneTest {
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE)
     public void testBookmarkIsDisplayed() {
-        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
-        String urlOne =
-                mCtaTestRule.getTestServer().getURL("/chrome/test/data/android/navigate/one.html");
-        mStartingPage.loadWebPageProgrammatically(urlOne);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mCtaTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
-
-        enterTabSwitcher(cta);
-        enterBookmarkPane();
+        bookmarkPageOneAndEnterPane();
 
         waitForView(withText("Mobile bookmarks")).click();
         waitForView(withText("One"));
@@ -101,18 +90,7 @@ public class BookmarkPaneTest {
     @MediumTest
     @Restriction({DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
     public void testBookmarkSearchMatch() {
-        ChromeTabbedActivity cta = mCtaTestRule.getActivity();
-        String urlOne =
-                mCtaTestRule.getTestServer().getURL("/chrome/test/data/android/navigate/one.html");
-        mStartingPage.loadWebPageProgrammatically(urlOne);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mCtaTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
-
-        enterTabSwitcher(cta);
-        enterBookmarkPane();
+        bookmarkPageOneAndEnterPane();
 
         // Search for "One" in the bookmark search box.
         waitForView(searchBoxMatcher()).click();
@@ -129,12 +107,7 @@ public class BookmarkPaneTest {
         ChromeTabbedActivity cta = mCtaTestRule.getActivity();
         String urlOne =
                 mCtaTestRule.getTestServer().getURL("/chrome/test/data/android/navigate/one.html");
-        WebPageStation pageOne = mStartingPage.loadWebPageProgrammatically(urlOne);
-        BookmarkTestUtil.waitForBookmarkModelLoaded();
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mCtaTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
+        WebPageStation pageOne = bookmarkPage(urlOne);
 
         String urlTwo =
                 mCtaTestRule.getTestServer().getURL("/chrome/test/data/android/navigate/two.html");
@@ -148,6 +121,23 @@ public class BookmarkPaneTest {
 
         CriteriaHelper.pollUiThread(
                 () -> urlOne.equals(cta.getTabModelSelector().getCurrentTab().getUrl().getSpec()));
+    }
+
+    private WebPageStation bookmarkPage(String url) {
+        WebPageStation page = mStartingPage.loadWebPageProgrammatically(url);
+        BookmarkTestUtil.waitForBookmarkModelLoaded();
+        MenuUtils.invokeCustomMenuActionSync(
+                InstrumentationRegistry.getInstrumentation(),
+                mCtaTestRule.getActivity(),
+                R.id.bookmark_this_page_id);
+        return page;
+    }
+
+    private void bookmarkPageOneAndEnterPane() {
+        bookmarkPage(
+                mCtaTestRule.getTestServer().getURL("/chrome/test/data/android/navigate/one.html"));
+        enterTabSwitcher(mCtaTestRule.getActivity());
+        enterBookmarkPane();
     }
 
     private void enterBookmarkPane() {

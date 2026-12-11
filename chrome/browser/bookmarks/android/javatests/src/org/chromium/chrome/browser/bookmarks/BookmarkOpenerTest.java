@@ -148,7 +148,6 @@ public class BookmarkOpenerTest {
     void openMobileBookmarks() {
         openRootFolder();
 
-        // Mobile bookmarks is merged into all bookmarks when improved bookmark is enabled.
         onView(
                         allOf(
                                 withText(startsWith("Mobile bookmarks")),
