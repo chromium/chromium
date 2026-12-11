@@ -614,23 +614,23 @@ public class StatusMediator
                 clickListener = hasIconOverride ? null : mOnStatusIconNavigateBackButtonPress;
             }
             case StatusIconType.PREVIEW_GLOBE -> {
-                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ false);
+                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ true);
                 statusIcon =
                         new StatusIconResource(R.drawable.ic_globe_24dp, mNavigationIconTintRes);
             }
             case StatusIconType.PREVIEW_FAVICON -> {
-                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ false);
+                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ true);
                 statusIcon = new StatusIconResource(assumeNonNull(mPreviewMatchFavicon));
             }
             case StatusIconType.AIM_SPARK -> {
-                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ false);
+                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ true);
                 statusIcon =
                         new StatusIconResource(
                                 R.drawable.search_spark_black_24dp, mNavigationIconTintRes);
                 doubleTapDescriptionRes = Resources.ID_NULL;
             }
             case StatusIconType.FUSEBOX_PLUS_BUTTON -> {
-                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ false);
+                mPermissionStatusHandler.reset(/* shouldDismissNativePrompt= */ true);
                 statusIcon =
                         new StatusIconResource(
                                 R.drawable.ic_add_round_20dp_with_inset, mNavigationIconTintRes);

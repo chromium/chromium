@@ -16,6 +16,7 @@ import static org.mockito.Mockito.atMostOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
@@ -86,6 +87,8 @@ import org.chromium.components.omnibox.AutocompleteRequestType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.permissions.PermissionDialogController;
+import org.chromium.components.permissions.PermissionUtil;
+import org.chromium.components.permissions.PermissionUtilJni;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -115,6 +118,7 @@ public final class StatusMediatorUnitTest {
     @Mock private Profile mProfile;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private PermissionDialogController mPermissionDialogController;
+    @Mock private PermissionUtil.Natives mPermissionUtilJni;
     @Mock private PageInfoIphController mPageInfoIphController;
     @Mock private Tab mTab;
     @Mock private WebContents mWebContents;
@@ -221,6 +225,31 @@ public final class StatusMediatorUnitTest {
         return mModel.get(StatusProperties.STATUS_ICON_RESOURCE).getIconRes();
     }
 
+    private void showClapperQuietIcon() {
+        verify(mPermissionDialogController).addObserver(mPermissionObserverCaptor.capture());
+        mPermissionObserverCaptor.getValue().showPermissionClapperQuietIcon(mWindowAndroid);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(mMediator.getPermissionStatusHandlerForTesting().isClapperQuietIconShowing());
+    }
+
+    private void showFuseboxPlusButtonIcon() {
+        mFuseboxLayoutModeSupplier.set(FuseboxLayoutMode.TOOLBAR);
+        mFuseboxStateSupplier.set(FuseboxState.COMPACT);
+        assertEquals(
+                StatusIconType.FUSEBOX_PLUS_BUTTON,
+                mMediator.getStatusIconTypeSupplier().get().intValue());
+    }
+
+    private void showHubSearchIcon() {
+        doReturn(PageClassification.ANDROID_HUB)
+                .when(mLocationBarDataProvider)
+                .getPageClassification(/* prefetch= */ false);
+        mMediator.updateLocationBarIcon(IconTransitionType.CROSSFADE);
+        assertEquals(
+                StatusIconType.HUB_OR_TAB_SEARCH,
+                mMediator.getStatusIconTypeSupplier().get().intValue());
+    }
+
     @Test
     public void testPermissionIconShown() {
         verify(mPermissionDialogController).addObserver(mPermissionObserverCaptor.capture());
@@ -240,6 +269,30 @@ public final class StatusMediatorUnitTest {
                 .onPermissionDialogShown(
                         any(),
                         eq(mMediator.getPermissionStatusHandlerForTesting().getIphTimeoutMs()));
+    }
+
+    @Test
+    public void testClapperQuietIcon_dismissesNativePromptOnFuseboxPlusButton() {
+        // Focusing the omnibox does not hide WebContents, so native must be notified to ignore the
+        // quiet prompt rather than leaving Java and native out of sync.
+        PermissionUtilJni.setInstanceForTesting(mPermissionUtilJni);
+        showClapperQuietIcon();
+
+        showFuseboxPlusButtonIcon();
+
+        verify(mPermissionUtilJni).notifyQuietIconDismissed(mWebContents);
+    }
+
+    @Test
+    public void testClapperQuietIcon_doesNotDismissNativePromptOnHubSearch() {
+        // Entering hub/tab search hides WebContents; native PermissionRequestManager keeps the
+        // request pending and re-shows the quiet icon when returning to the tab.
+        PermissionUtilJni.setInstanceForTesting(mPermissionUtilJni);
+        showClapperQuietIcon();
+
+        showHubSearchIcon();
+
+        verify(mPermissionUtilJni, never()).notifyQuietIconDismissed(any());
     }
 
     @Test
