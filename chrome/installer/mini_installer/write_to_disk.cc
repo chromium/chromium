@@ -44,6 +44,11 @@ bool WriteToDisk(const MemoryRange& data, const wchar_t* full_path) {
     }
     total_written += write_amount;
   }
+
+  // Flush the file before closing it to work around a Windows kernel caching
+  // issue where newly written executables can be mapped with zeroed or stale
+  // pages (see https://crbug.com/40911092).
+  ::FlushFileBuffers(file.GetHandleUnsafe());
   return true;
 }
 
