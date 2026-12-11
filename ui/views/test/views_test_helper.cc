@@ -9,18 +9,7 @@
 
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
-#include "ui/views/buildflags.h"
 #include "ui/views/test/test_views_delegate.h"
-
-#if defined(USE_AURA)
-#include "ui/aura/window.h"
-#include "ui/views/widget/widget.h"
-#endif
-
-#if BUILDFLAG(ENABLE_DESKTOP_AURA)
-#include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
-#include "ui/views/widget/desktop_aura/desktop_window_tree_host.h"
-#endif
 
 namespace views {
 
@@ -41,21 +30,5 @@ ViewsTestHelper::~ViewsTestHelper() {
 gfx::NativeWindow ViewsTestHelper::GetContext() {
   return gfx::NativeWindow();
 }
-
-#if defined(USE_AURA)
-// static
-void ViewsTestHelper::SimulateNativeDestroy(Widget* widget) {
-  delete widget->GetNativeView();
-}
-
-#if BUILDFLAG(ENABLE_DESKTOP_AURA)
-// static
-void ViewsTestHelper::SimulateDesktopNativeDestroy(Widget* widget) {
-  static_cast<DesktopNativeWidgetAura*>(widget->native_widget())
-      ->desktop_window_tree_host_for_testing()
-      ->Close();
-}
-#endif  // BUILDFLAG(ENABLE_DESKTOP_AURA)
-#endif  // defined(USE_AURA)
 
 }  // namespace views

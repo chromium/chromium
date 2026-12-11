@@ -6,7 +6,16 @@
 #include <utility>
 
 #include "ui/aura/test/aura_test_helper.h"
+#include "ui/aura/window.h"
+#include "ui/views/buildflags.h"
+#include "ui/views/test/test_views_delegate.h"
 #include "ui/views/test/views_test_helper.h"
+#include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+#include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host.h"
+#endif
 
 namespace views {
 
@@ -39,5 +48,19 @@ std::unique_ptr<ViewsTestHelper> ViewsTestHelper::Create(
     std::unique_ptr<TestViewsDelegate> views_delegate) {
   return std::make_unique<ViewsTestHelperAura>(std::move(views_delegate));
 }
+
+// static
+void ViewsTestHelper::SimulateNativeDestroy(Widget* widget) {
+  delete widget->GetNativeView();
+}
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+// static
+void ViewsTestHelper::SimulateDesktopNativeDestroy(Widget* widget) {
+  static_cast<DesktopNativeWidgetAura*>(widget->native_widget())
+      ->desktop_window_tree_host_for_testing()
+      ->Close();
+}
+#endif  // BUILDFLAG(ENABLE_DESKTOP_AURA)
 
 }  // namespace views
