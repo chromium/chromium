@@ -119,7 +119,10 @@ AwSafeBrowsingBlockingPage* AwSafeBrowsingBlockingPage::CreateBlockingPage(
           false,  // always_show_back_to_safety
           false,  // is_enhanced_protection_message_enabled
           safe_browsing::IsSafeBrowsingPolicyManaged(*pref_service),
-          "cpn_safe_browsing_wv");  // help_center_article_link
+          "cpn_safe_browsing_wv",  // help_center_article_link
+          // WebView is embedded in other Android apps, so show "Android"
+          // instead of "Chrome" in loud interstitials.
+          true);  // use_webview_strings
 
   ErrorUiType errorType =
       static_cast<ErrorUiType>(ui_manager->GetErrorUiType(web_contents));

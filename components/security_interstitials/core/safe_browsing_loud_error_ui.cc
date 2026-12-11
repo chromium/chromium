@@ -10,6 +10,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "components/google/core/common/google_util.h"
 #include "components/grit/components_resources.h"
@@ -255,11 +256,17 @@ void SafeBrowsingLoudErrorUI::PopulateMalwareLoadTimeData(
   load_time_data.Set("phishing", false);
   load_time_data.Set("heading",
                      l10n_util::GetStringUTF16(IDS_SAFEBROWSING_HEADING));
-  load_time_data.Set("primaryParagraph", l10n_util::GetStringUTF16(
-                                             IDS_MALWARE_V3_PRIMARY_PARAGRAPH));
-  load_time_data.Set(
-      "explanationParagraph",
-      l10n_util::GetStringUTF16(IDS_MALWARE_V3_EXPLANATION_PARAGRAPH));
+  int primary_id = IDS_MALWARE_V3_PRIMARY_PARAGRAPH;
+  int explanation_id = IDS_MALWARE_V3_EXPLANATION_PARAGRAPH;
+#if BUILDFLAG(IS_ANDROID)
+  if (use_webview_strings()) {
+    primary_id = IDS_MALWARE_V3_PRIMARY_PARAGRAPH_WEBVIEW;
+    explanation_id = IDS_MALWARE_V3_EXPLANATION_PARAGRAPH_WEBVIEW;
+  }
+#endif
+  load_time_data.Set("primaryParagraph", l10n_util::GetStringUTF16(primary_id));
+  load_time_data.Set("explanationParagraph",
+                     l10n_util::GetStringUTF16(explanation_id));
   load_time_data.Set("finalParagraph", l10n_util::GetStringUTF16(
                                            IDS_MALWARE_V3_PROCEED_PARAGRAPH));
 }
@@ -269,11 +276,17 @@ void SafeBrowsingLoudErrorUI::PopulateHarmfulLoadTimeData(
   load_time_data.Set("phishing", false);
   load_time_data.Set("heading",
                      l10n_util::GetStringUTF16(IDS_SAFEBROWSING_HEADING));
-  load_time_data.Set("primaryParagraph", l10n_util::GetStringUTF16(
-                                             IDS_HARMFUL_V3_PRIMARY_PARAGRAPH));
-  load_time_data.Set(
-      "explanationParagraph",
-      l10n_util::GetStringUTF16(IDS_HARMFUL_V3_EXPLANATION_PARAGRAPH));
+  int primary_id = IDS_HARMFUL_V3_PRIMARY_PARAGRAPH;
+  int explanation_id = IDS_HARMFUL_V3_EXPLANATION_PARAGRAPH;
+#if BUILDFLAG(IS_ANDROID)
+  if (use_webview_strings()) {
+    primary_id = IDS_HARMFUL_V3_PRIMARY_PARAGRAPH_WEBVIEW;
+    explanation_id = IDS_HARMFUL_V3_EXPLANATION_PARAGRAPH_WEBVIEW;
+  }
+#endif
+  load_time_data.Set("primaryParagraph", l10n_util::GetStringUTF16(primary_id));
+  load_time_data.Set("explanationParagraph",
+                     l10n_util::GetStringUTF16(explanation_id));
   load_time_data.Set("finalParagraph", l10n_util::GetStringUTF16(
                                            IDS_HARMFUL_V3_PROCEED_PARAGRAPH));
 }
@@ -283,12 +296,17 @@ void SafeBrowsingLoudErrorUI::PopulatePhishingLoadTimeData(
   load_time_data.Set("phishing", true);
   load_time_data.Set("heading",
                      l10n_util::GetStringUTF16(IDS_SAFEBROWSING_HEADING));
-  load_time_data.Set(
-      "primaryParagraph",
-      l10n_util::GetStringUTF16(IDS_PHISHING_V4_PRIMARY_PARAGRAPH));
-  load_time_data.Set(
-      "explanationParagraph",
-      l10n_util::GetStringUTF16(IDS_PHISHING_V4_EXPLANATION_PARAGRAPH));
+  int primary_id = IDS_PHISHING_V4_PRIMARY_PARAGRAPH;
+  int explanation_id = IDS_PHISHING_V4_EXPLANATION_PARAGRAPH;
+#if BUILDFLAG(IS_ANDROID)
+  if (use_webview_strings()) {
+    primary_id = IDS_PHISHING_V4_PRIMARY_PARAGRAPH_WEBVIEW;
+    explanation_id = IDS_PHISHING_V4_EXPLANATION_PARAGRAPH_WEBVIEW;
+  }
+#endif
+  load_time_data.Set("primaryParagraph", l10n_util::GetStringUTF16(primary_id));
+  load_time_data.Set("explanationParagraph",
+                     l10n_util::GetStringUTF16(explanation_id));
   load_time_data.Set("finalParagraph", l10n_util::GetStringUTF16(
                                            IDS_PHISHING_V4_PROCEED_PARAGRAPH));
 }

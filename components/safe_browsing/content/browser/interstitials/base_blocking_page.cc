@@ -78,17 +78,18 @@ BaseBlockingPage::CreateDefaultDisplayOptions(
     const UnsafeResourceList& unsafe_resources) {
   return BaseSafeBrowsingErrorUI::SBErrorDisplayOptions(
       IsMainPageResourceLoadPending(unsafe_resources),
-      false,                 // kSafeBrowsingExtendedReportingOptInAllowed
-      false,                 // is_off_the_record
-      false,                 // is_extended_reporting
-      false,                 // is_sber_policy_managed
-      false,                 // is_enhanced_protection_enabled
-      false,                 // kSafeBrowsingProceedAnywayDisabled
-      false,                 // should_open_links_in_new_tab
-      true,                  // always_show_back_to_safety
-      false,                 // is_enhanced_protection_message_enabled
-      false,                 // is_safe_browsing_managed
-      "cpn_safe_browsing");  // help_center_article_link
+      false,                // kSafeBrowsingExtendedReportingOptInAllowed
+      false,                // is_off_the_record
+      false,                // is_extended_reporting
+      false,                // is_sber_policy_managed
+      false,                // is_enhanced_protection_enabled
+      false,                // kSafeBrowsingProceedAnywayDisabled
+      false,                // should_open_links_in_new_tab
+      true,                 // always_show_back_to_safety
+      false,                // is_enhanced_protection_message_enabled
+      false,                // is_safe_browsing_managed
+      "cpn_safe_browsing",  // help_center_article_link
+      false);               // use_webview_strings
 }
 
 // static

@@ -42,7 +42,8 @@ BaseSafeBrowsingErrorUI::SBErrorDisplayOptions::SBErrorDisplayOptions(
     bool always_show_back_to_safety,
     bool is_enhanced_protection_message_enabled,
     bool is_safe_browsing_managed,
-    const std::string& help_center_article_link)
+    const std::string& help_center_article_link,
+    bool use_webview_strings)
     : is_main_frame_load_pending(is_main_frame_load_pending),
       is_extended_reporting_opt_in_allowed(
           is_extended_reporting_opt_in_allowed),
@@ -57,24 +58,10 @@ BaseSafeBrowsingErrorUI::SBErrorDisplayOptions::SBErrorDisplayOptions(
       is_enhanced_protection_message_enabled(
           is_enhanced_protection_message_enabled),
       is_safe_browsing_managed(is_safe_browsing_managed),
-      help_center_article_link(help_center_article_link) {}
+      help_center_article_link(help_center_article_link),
+      use_webview_strings(use_webview_strings) {}
 
 BaseSafeBrowsingErrorUI::SBErrorDisplayOptions::SBErrorDisplayOptions(
-    const BaseSafeBrowsingErrorUI::SBErrorDisplayOptions& other)
-    : is_main_frame_load_pending(other.is_main_frame_load_pending),
-      is_extended_reporting_opt_in_allowed(
-          other.is_extended_reporting_opt_in_allowed),
-      is_off_the_record(other.is_off_the_record),
-      is_extended_reporting_enabled(other.is_extended_reporting_enabled),
-      is_extended_reporting_policy_managed(
-          other.is_extended_reporting_policy_managed),
-      is_enhanced_protection_enabled(other.is_enhanced_protection_enabled),
-      is_proceed_anyway_disabled(other.is_proceed_anyway_disabled),
-      should_open_links_in_new_tab(other.should_open_links_in_new_tab),
-      always_show_back_to_safety(other.always_show_back_to_safety),
-      is_enhanced_protection_message_enabled(
-          other.is_enhanced_protection_message_enabled),
-      is_safe_browsing_managed(other.is_safe_browsing_managed),
-      help_center_article_link(other.help_center_article_link) {}
+    const BaseSafeBrowsingErrorUI::SBErrorDisplayOptions& other) = default;
 
 }  // security_interstitials

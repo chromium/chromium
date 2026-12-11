@@ -100,6 +100,7 @@ source_set("unit_tests") {
   sources = [
     "insecure_form_util_unittest.cc",
     "metrics_helper_unittest.cc",
+    "safe_browsing_loud_error_ui_unittest.cc",
     "ssl_error_options_mask_unittest.cc",
   ]
 
@@ -108,8 +109,11 @@ source_set("unit_tests") {
     ":insecure_form_util",
     "//base",
     "//base/test:test_support",
+    "//components/strings",
     "//net",
     "//testing/gtest",
+    "//ui/base",
+    "//url",
   ]
 }
 

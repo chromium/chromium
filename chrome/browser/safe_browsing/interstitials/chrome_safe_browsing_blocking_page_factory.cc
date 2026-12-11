@@ -83,7 +83,8 @@ ChromeSafeBrowsingBlockingPageFactory::CreateSafeBrowsingPage(
           false,  // should_open_links_in_new_tab
           true,   // always_show_back_to_safety
           true,   // is_enhanced_protection_message_enabled
-          IsSafeBrowsingPolicyManaged(*prefs), kHelpCenterLink);
+          IsSafeBrowsingPolicyManaged(*prefs), kHelpCenterLink,
+          false);  // use_webview_strings
 
   auto* trigger_manager =
       g_browser_process->safe_browsing_service()

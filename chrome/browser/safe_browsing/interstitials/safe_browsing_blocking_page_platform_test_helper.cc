@@ -172,7 +172,8 @@ TestSafeBrowsingBlockingPageFactory::CreateSafeBrowsingPage(
       always_show_back_to_safety_,
       /*is_enhanced_protection_message_enabled=*/true,
       IsSafeBrowsingPolicyManaged(*prefs),
-      "cpn_safe_browsing" /* help_center_article_link */);
+      "cpn_safe_browsing" /* help_center_article_link */,
+      /*use_webview_strings=*/false);
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
   mock_sentiment_service_ = static_cast<MockTrustSafetySentimentService*>(

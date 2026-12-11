@@ -52,7 +52,8 @@ class BaseSafeBrowsingErrorUI {
                           bool always_show_back_to_safety,
                           bool is_enhanced_protection_message_enabled,
                           bool is_safe_browsing_managed,
-                          const std::string& help_center_article_link);
+                          const std::string& help_center_article_link,
+                          bool use_webview_strings);
 
     SBErrorDisplayOptions(const SBErrorDisplayOptions& other);
 
@@ -98,6 +99,10 @@ class BaseSafeBrowsingErrorUI {
     // The p= query parameter used when visiting the Help Center. If this is
     // nullptr, then a default value will be used for the SafeBrowsing article.
     std::string help_center_article_link;
+
+    // Whether to show the Android WebView variants of strings that would
+    // otherwise name Chrome. Only Android WebView sets this.
+    bool use_webview_strings;
   };
 
   BaseSafeBrowsingErrorUI(
@@ -161,6 +166,10 @@ class BaseSafeBrowsingErrorUI {
 
   bool is_safe_browsing_managed() const {
     return display_options_.is_safe_browsing_managed;
+  }
+
+  bool use_webview_strings() const {
+    return display_options_.use_webview_strings;
   }
 
   const SBErrorDisplayOptions& get_error_display_options() const {

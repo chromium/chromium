@@ -4,6 +4,8 @@
 
 package org.chromium.android_webview.test;
 
+import static com.google.common.truth.Truth.assertThat;
+
 import static org.junit.Assert.assertNotEquals;
 
 import android.content.Context;
@@ -514,8 +516,9 @@ public class SafeBrowsingTest extends AwParameterizedTest {
         loadPathAndWaitForInterstitial(UNWANTED_SOFTWARE_HTML_PATH);
         assertGreenPageNotShowing();
         assertTargetPageNotShowing(UNWANTED_SOFTWARE_PAGE_BACKGROUND_COLOR);
-        // Assume that we are rendering the interstitial, since we see neither the previous page nor
-        // the target page
+        waitForInterstitialDomToLoad();
+        assertWebViewInterstitialStrings("main-message");
+        assertWebViewInterstitialStrings("details");
     }
 
     @Test
@@ -558,8 +561,9 @@ public class SafeBrowsingTest extends AwParameterizedTest {
         loadPathAndWaitForInterstitial(PHISHING_HTML_PATH);
         assertGreenPageNotShowing();
         assertTargetPageNotShowing(PHISHING_PAGE_BACKGROUND_COLOR);
-        // Assume that we are rendering the interstitial, since we see neither the previous page nor
-        // the target page
+        waitForInterstitialDomToLoad();
+        assertWebViewInterstitialStrings("main-message");
+        assertWebViewInterstitialStrings("details");
     }
 
     @Test
@@ -659,8 +663,9 @@ public class SafeBrowsingTest extends AwParameterizedTest {
         loadPathAndWaitForInterstitial(MALWARE_HTML_PATH);
         assertGreenPageNotShowing();
         assertTargetPageNotShowing(MALWARE_PAGE_BACKGROUND_COLOR);
-        // Assume that we are rendering the interstitial, since we see neither the previous page
-        // nor the target page
+        waitForInterstitialDomToLoad();
+        assertWebViewInterstitialStrings("main-message");
+        assertWebViewInterstitialStrings("details");
     }
 
     @Test
@@ -963,6 +968,35 @@ public class SafeBrowsingTest extends AwParameterizedTest {
         } else {
             throw new Exception("Node not found");
         }
+    }
+
+    /**
+     * @return the rendered text of {@code domNodeId} on the interstitial page.
+     * @throws Exception if the node cannot be found in the interstitial DOM or unable to evaluate
+     *     JS.
+     */
+    private String getInnerTextByIdOnInterstitial(String domNodeId) throws Exception {
+        final String script =
+                "(function getNodeText(node) {"
+                        + "  if (!node) return null;"
+                        + "  return node.innerText || node.textContent;"
+                        + "})(document.getElementById('"
+                        + domNodeId
+                        + "'))";
+
+        String value =
+                mActivityTestRule.executeJavaScriptAndWaitForResult(
+                        mAwContents, mContentsClient, script);
+        if ("null".equals(value)) {
+            throw new Exception("Node not found: " + domNodeId);
+        }
+        return mActivityTestRule.maybeStripDoubleQuotes(value);
+    }
+
+    private void assertWebViewInterstitialStrings(String domNodeId) throws Exception {
+        String text = getInnerTextByIdOnInterstitial(domNodeId);
+        assertThat(text).contains("Android");
+        assertThat(text).doesNotContain("Chrome");
     }
 
     @Test
