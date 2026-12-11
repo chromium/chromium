@@ -5702,6 +5702,21 @@
             ]
         }
     ],
+    "CleanupCorruptedAccountProfileMappings": [
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "CleanupCorruptedAccountProfileMappings"
+                    ]
+                }
+            ]
+        }
+    ],
     "ClearBrokenAlternativeServicesOnDefaultNetworkChange": [
         {
             "platforms": [
