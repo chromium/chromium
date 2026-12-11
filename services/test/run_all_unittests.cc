@@ -70,14 +70,6 @@ class ServiceTestSuite : public base::TestSuite {
 
     perfetto::internal::TrackRegistry::InitializeInstance();
   }
-
-  void Shutdown() override {
-#if !BUILDFLAG(IS_IOS)
-    ui::ResourceBundle::CleanupSharedInstance();
-#endif
-
-    base::TestSuite::Shutdown();
-  }
 };
 
 }  // namespace
