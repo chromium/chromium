@@ -43,7 +43,6 @@ enum class IOSSafetyCheckHiddenReason {
 
 #pragma mark - Histograms
 
-extern const char kTrendingQueriesHistogram[];
 extern const char kMagicStackModuleEngagementHistogram[];
 extern const char kMagicStackModuleEngagementMostVisitedIndexHistogram[];
 extern const char kMagicStackModuleEngagementShortcutsIndexHistogram[];

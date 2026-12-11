@@ -42,7 +42,6 @@ const char kContentNotificationSnackbarAction[] =
 
 #pragma mark - Histograms
 
-const char kTrendingQueriesHistogram[] = "IOS.TrendingQueries";
 const char kMagicStackModuleEngagementHistogram[] =
     "IOS.MagicStack.Module.Click";
 const char kMagicStackModuleEngagementMostVisitedIndexHistogram[] =

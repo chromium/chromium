@@ -3460,18 +3460,6 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Measurement"/>
 </enum>
 
-<enum name="TrendingQueryIndex">
-  <summary>
-    Index of a trending query view on the new tab page. This is only an enum so
-    that the dashboard won't produce misleading statistics like averages.
-  </summary>
-  <int value="0" label="0"/>
-  <int value="1" label="1"/>
-  <int value="2" label="2"/>
-  <int value="3" label="3"/>
-  <int value="4" label="kMaxValue"/>
-</enum>
-
 <enum name="UnitChangeTypes">
   <int value="0" label="Unchanged"/>
   <int value="1" label="Imperial Area"/>
