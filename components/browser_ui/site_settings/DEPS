@@ -1,5 +1,6 @@
 include_rules = [
   "-content/public/android",
+  # keep-sorted start
   "+components/browsing_data/content",
   "+components/cdm/browser",
   "+components/content_settings/android",
@@ -18,12 +19,13 @@ include_rules = [
   "+content/public/browser",
   "+content/public/test",
   "+net/cookies",
-  "+net/shared_dictionary/shared_dictionary_isolation_key.h",
   "+net/extras/shared_dictionary",
+  "+net/shared_dictionary/shared_dictionary_isolation_key.h",
   "+services/device/public",
   "+services/network/public",
   "+storage/browser",
   "+third_party/blink/public/common",
   "+third_party/blink/public/mojom",
   "+ui/android",
+  # keep-sorted end
 ]
