@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
@@ -210,15 +211,23 @@ SessionStoreImpl::DBStatus InitializeOnDbSequence(
 
     // Control the schema version with a feature param so that the database can
     // be wiped between Origin Trials and going into the final release.
-    table_manager->InitializeOnDbSequence(
+    const bool tables_loaded = table_manager->InitializeOnDbSequence(
         db, std::vector<std::string>{kSessionTableName},
         features::kDeviceBoundSessionsSchemaVersion.Get());
-    session_data->InitializeOnDBSequence();
-
-    if (db->is_open()) {
+    const bool sessions_loaded = session_data->InitializeOnDBSequence();
+    if (tables_loaded && sessions_loaded && db->is_open()) {
       return SessionStoreImpl::DBStatus::kSuccess;
     }
+
+    const bool was_poisoned = !db->is_open();
     db->Close();
+    if (!was_poisoned) {
+      // The load failed without poisoning `db`, e.g. on a read error. Nothing
+      // changed on disk, so an immediate retry is unlikely to help. Fail the
+      // load so that the partial cache is not mistaken for the stored
+      // sessions; they load again at the next start.
+      break;
+    }
   }
 
   return SessionStoreImpl::DBStatus::kFailure;

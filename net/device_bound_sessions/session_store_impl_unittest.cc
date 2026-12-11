@@ -51,6 +51,7 @@
 #include "sql/sqlite_result_code_values.h"
 #include "sql/test/scoped_error_expecter.h"
 #include "sql/test/test_helpers.h"
+#include "sql/test/test_vfs.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -443,6 +444,87 @@ TEST_F(SessionStoreImplCorruptionTest, RazesUnrecoverableDatabase) {
   SaveSession("https://new.test", "new");
   MimicRestart();
   EXPECT_THAT(LoadSessionIds(), ElementsAre("new"));
+}
+
+// Fails the first `error_count` reads of the page that holds the session table.
+class SessionTableReadErrorVfs : public sql::test::TestVfs {
+ public:
+  explicit SessionTableReadErrorVfs(int error_count)
+      : errors_left_(error_count) {}
+
+  int Read(sqlite3_file* file,
+           void* buffer,
+           int size,
+           sqlite3_int64 offset) override {
+    if (offset == kSessionTableOffset && errors_left_ > 0) {
+      errors_left_--;
+      return static_cast<int>(sql::SqliteResultCode::kIoRead);
+    }
+    return TestVfs::Read(file, buffer, size, offset);
+  }
+
+  // Declines memory-mapped access so that pages go through `Read()`.
+  int Fetch(sqlite3_file* file,
+            sqlite3_int64 offset,
+            int size,
+            void** result) override {
+    *result = nullptr;
+    return static_cast<int>(sql::SqliteResultCode::kOk);
+  }
+
+  int errors_left() const { return errors_left_; }
+
+ private:
+  // With the default 4096-byte pages, page 1 holds the schema, pages 2 and 3
+  // the meta table and its index, and page 4 the session table. Page N starts
+  // at offset (N - 1) * 4096.
+  static constexpr int64_t kSessionTableOffset = 3 * 4096;
+  int errors_left_;
+};
+
+// A read error during the load is not corruption, so nothing is recovered.
+// The load fails instead of reporting a partial cache, and the stored
+// sessions load at the next start.
+TEST_F(SessionStoreImplCorruptionTest, ReadErrorFailsLoad) {
+  CreateDatabaseWithOldSession();
+
+  SessionTableReadErrorVfs vfs(/*error_count=*/1);
+  CreateStore(GetDBPath());
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kIoRead);
+    EXPECT_THAT(LoadSessionIds(), IsEmpty());
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_EQ(store().db_status(), SessionStoreImpl::DBStatus::kFailure);
+  EXPECT_EQ(vfs.errors_left(), 0);
+
+  MimicRestart();
+  EXPECT_THAT(LoadSessionIds(), ElementsAre("old"));
+  // Close the database before `vfs` goes away.
+  DeleteStore();
+}
+
+// A failed load must not schedule key garbage collection, which would delete
+// the keys of the sessions that were not read.
+TEST_F(SessionStoreImplCorruptionTest, ReadErrorKeepsKeys) {
+  AddScopedFeatureList().InitAndEnableFeature(
+      unexportable_keys::kUnexportableKeyDeletion);
+  CreateDatabaseWithOldSession();
+
+  SessionTableReadErrorVfs vfs(/*error_count=*/1);
+  EXPECT_CALL(SwitchToMockKeyProvider().mock(), GetAllKeysSlowly).Times(0);
+  CreateStore(GetDBPath());
+  {
+    sql::test::ScopedErrorExpecter expecter;
+    expecter.ExpectError(sql::SqliteResultCode::kIoRead);
+    EXPECT_THAT(LoadSessionIds(), IsEmpty());
+    EXPECT_TRUE(expecter.SawExpectedErrors());
+  }
+  EXPECT_EQ(vfs.errors_left(), 0);
+  FastForwardBy(kGarbageCollectionDelay);
+  // Close the database before `vfs` goes away.
+  DeleteStore();
 }
 
 TEST_F(SessionStoreImplTest, InitializeStore) {
