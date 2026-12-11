@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_future.h"
@@ -598,12 +599,15 @@ IN_PROC_BROWSER_TEST_F(WebInstallNotSupportedDialogBrowserTest,
   views::Widget* widget = widget_waiter.WaitIfNeededAndGet();
   ASSERT_NE(widget, nullptr);
 
-  // Change focus to a new tab.
+  // Change focus to a new tab and wait for the deferred dialog closure.
+  views::test::WidgetDestroyedWaiter destroyed_waiter(widget);
   chrome::NewTab(incognito_browser);
+  destroyed_waiter.Wait();
 
-  // Validate JS results.
+  // Validate JS results once the WebInstallService Mojo reply arrives.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return ErrorExists(incognito_web_contents); }));
   EXPECT_FALSE(ResultExists(incognito_web_contents));
-  EXPECT_TRUE(ErrorExists(incognito_web_contents));
   EXPECT_EQ(GetErrorName(incognito_web_contents), kAbortError);
 
   histograms.ExpectBucketCount(

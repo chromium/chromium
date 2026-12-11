@@ -161,11 +161,17 @@ void ShowSimpleInstallDialogForWebApps(
   views::Widget* simple_dialog_widget =
       constrained_window::ShowWebModalDialogViews(dialog.release(),
                                                   web_contents);
+  if (!delegate_weak_ptr) {
+    return;
+  }
   if (IsWidgetCurrentSizeSmallerThanPreferredSize(simple_dialog_widget)) {
     delegate_weak_ptr->CloseDialogAsIgnored();
     return;
   }
   delegate_weak_ptr->OnWidgetShownStartTracking(simple_dialog_widget);
+  if (!delegate_weak_ptr) {
+    return;
+  }
 
   base::RecordAction(base::UserMetricsAction("WebAppInstallShown"));
   if (test::g_auto_accept_all_install_dialogs_for_testing) {

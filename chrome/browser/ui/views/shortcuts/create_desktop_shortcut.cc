@@ -128,8 +128,10 @@ void ShowCreateDesktopShortcutDialog(
   views::Widget* create_shortcuts_dialog_widget =
       constrained_window::ShowWebModalDialogViews(dialog.release(),
                                                   web_contents);
-  delegate_weak_ptr->StartObservingForPictureInPictureOcclusion(
-      create_shortcuts_dialog_widget);
+  if (delegate_weak_ptr) {
+    delegate_weak_ptr->StartObservingForPictureInPictureOcclusion(
+        create_shortcuts_dialog_widget);
+  }
 }
 
 }  // namespace
