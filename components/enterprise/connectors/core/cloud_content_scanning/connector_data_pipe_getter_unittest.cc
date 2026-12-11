@@ -5,9 +5,12 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/connector_data_pipe_getter.h"
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/byte_size.h"
 #include "base/containers/span.h"
+#include "base/files/file.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/rand_util.h"
@@ -154,6 +157,21 @@ TEST_F(ConnectorDataPipeGetterTest, InternalMemoryMappedFileDestructor) {
 
   // Destroying mm_file should post a task to the ThreadPool.
   mm_file.reset();
+}
+
+TEST_F(ConnectorDataPipeGetterTest, InternalMemoryMappedFileCloseHandles) {
+  std::optional<base::File> file = CreateFile("test content");
+  ASSERT_TRUE(file);
+
+  auto mapped_file =
+      std::make_unique<ConnectorDataPipeGetter::InternalMemoryMappedFile>();
+  ASSERT_TRUE(mapped_file->Initialize(std::move(*file)));
+  ASSERT_TRUE(mapped_file->IsValid());
+
+  mapped_file->CloseHandles();
+  EXPECT_FALSE(mapped_file->IsValid());
+  EXPECT_EQ(mapped_file->data(), nullptr);
+  EXPECT_EQ(mapped_file->length(), 0u);
 }
 #endif
 

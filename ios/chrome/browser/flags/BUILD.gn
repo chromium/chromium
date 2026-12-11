@@ -148,6 +148,7 @@ source_set("client_side") {
   ]
   deps = [
     "//base",
+    "//components/enterprise/connectors/core",
     "//components/metrics",
     "//components/variations",
     "//ios/chrome/app:tests_hook",

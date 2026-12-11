@@ -22,6 +22,7 @@
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/binary_upload_request.h"
 #include "components/enterprise/connectors/core/features.h"
+#include "components/enterprise/connectors/core/uploader_test_utils.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -95,10 +96,12 @@ ContentAnalysisResponse GetDlpResponse() {
 }  // namespace
 
 class CloudBinaryUploadServiceBaseTest : public testing::Test {
- protected:
-  base::test::TaskEnvironment task_environment_{
-      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+ public:
+  CloudBinaryUploadServiceBaseTest() {
+    InitUploaderFeatureList(scoped_feature_list_);
+  }
 
+ protected:
   auto& GetActiveRequest(CloudBinaryUploadServiceBase& service,
                          BinaryUploadRequest::Id id) {
     return service.active_requests_[id];
@@ -121,6 +124,10 @@ class CloudBinaryUploadServiceBaseTest : public testing::Test {
     return service.ShouldTerminateRequestEarly(request, get_data_result,
                                                data_size);
   }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 };
 
 // Tests that GetUploadUrl returns the correct URL for enterprise and consumer

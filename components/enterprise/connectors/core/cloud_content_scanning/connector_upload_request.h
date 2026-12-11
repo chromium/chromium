@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_CONNECTOR_UPLOAD_REQUEST_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_CONNECTOR_UPLOAD_REQUEST_H_
 
+#include <memory>
+
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/read_only_shared_memory_region.h"
@@ -126,6 +128,16 @@ class ConnectorUploadRequest {
 
  protected:
   void AssertCalledOnUIThread();
+
+  // When `kUnmapUploadFileBeforeCompletionCallback` is enabled and
+  // `data_pipe_getter_` owns a memory-mapped file, resets `data_pipe_getter_`
+  // and posts a blocking task to unmap and close that file. On Windows, waits
+  // for the blocking task to complete before running `on_released` on the UI
+  // sequence because active `MapViewOfFile` sections cause `DeleteFileW` /
+  // `ReplaceFile` to fail with `ERROR_ACCESS_DENIED`. On other platforms, and
+  // when no memory-mapped file needs to be released, runs `on_released`
+  // immediately.
+  void ReleaseDataPipeFile(base::OnceClosure on_released);
 
   static ConnectorUploadRequestFactory* factory_;
 

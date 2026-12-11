@@ -245,13 +245,13 @@ source_set("test_support") {
   ]
 
   public_deps = [
+    "//base/test:test_support",
     "//components/enterprise/common/proto:upload_request_response",
     "//components/policy/test_support",
   ]
 
   deps = [
     ":core",
-    "//base/test:test_support",
     "//components/enterprise",
     "//components/enterprise/buildflags",
     "//components/enterprise/common/proto:browser_events_proto",

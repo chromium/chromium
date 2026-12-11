@@ -75,9 +75,12 @@ class ConnectorDataPipeGetter : public network::mojom::DataPipeGetter {
       return UNSAFE_BUFFERS(base::span(data_, length_));
     }
 
+    // Synchronously unmaps `data_` and closes `file_`. Must be called on a
+    // sequence that allows blocking.
+    void CloseHandles();
+
    private:
     bool DoInitialize();
-    void CloseHandles();
     void CloseHandlesAsync();
 
     base::File file_;

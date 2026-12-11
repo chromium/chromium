@@ -4,6 +4,7 @@
 
 #include "components/enterprise/connectors/core/features.h"
 
+#include "base/feature.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 
@@ -108,5 +109,8 @@ BASE_FEATURE(kEnterpriseCustomMessageImprovements,
 
 BASE_FEATURE(kEnterpriseActiveAccountMetaTag,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_RUNTIME_MUTABLE_FEATURE(kUnmapUploadFileBeforeCompletionCallback,
+                             base::FEATURE_DISABLED_BY_DEFAULT);
 
 }  // namespace enterprise_connectors

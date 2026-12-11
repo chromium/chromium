@@ -6,11 +6,14 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/files/file_path.h"
 #include "base/files/memory_mapped_file.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -253,12 +256,14 @@ void MultipartUploadRequest::RetryOrFinish(
     std::optional<std::string> response_body) {
   std::string response = response_body.value_or("");
   if (net_error == net::OK && response_code == net::HTTP_OK) {
-    std::move(callback_).Run(/*success=*/true, response_code,
-                             std::move(response));
+    ReleaseDataPipeFile(base::BindOnce(
+        &MultipartUploadRequest::RunCallback, weak_factory_.GetWeakPtr(),
+        /*success=*/true, response_code, std::move(response)));
   } else {
     if (response_code < 500 || retry_count_ >= kMaxRetryAttempts) {
-      std::move(callback_).Run(/*success=*/false, response_code,
-                               std::move(response));
+      ReleaseDataPipeFile(base::BindOnce(
+          &MultipartUploadRequest::RunCallback, weak_factory_.GetWeakPtr(),
+          /*success=*/false, response_code, std::move(response)));
     } else {
       CHECK(ui_task_runner_);
       ui_task_runner_->PostDelayedTask(
@@ -270,6 +275,12 @@ void MultipartUploadRequest::RetryOrFinish(
       retry_count_++;
     }
   }
+}
+
+void MultipartUploadRequest::RunCallback(bool success,
+                                         int response_code,
+                                         std::string response) {
+  std::move(callback_).Run(success, response_code, std::move(response));
 }
 
 void MultipartUploadRequest::MarkScanAsCompleteForTesting() {

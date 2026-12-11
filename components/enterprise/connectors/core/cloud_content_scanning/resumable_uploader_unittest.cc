@@ -5,38 +5,52 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "base/base64.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/no_destructor.h"
 #include "base/run_loop.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/connector_upload_request.h"
+#include "components/enterprise/connectors/core/common.h"
 #include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/uploader_test_utils.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/resource_request_body.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_data_pipe_getter.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace enterprise_connectors {
 
@@ -130,7 +144,9 @@ class MockResumableUploadRequest : public ResumableUploadRequest {
 
 class ResumableUploadRequestTest : public testing::Test {
  public:
-  ResumableUploadRequestTest() = default;
+  ResumableUploadRequestTest() {
+    InitUploaderFeatureList(scoped_feature_list_);
+  }
 
   base::FilePath CreateFile(const std::string& file_name,
                             const std::string& content) {
@@ -242,11 +258,175 @@ class ResumableUploadRequestTest : public testing::Test {
         testing::Optional(std::string("Bearer ") + expected_access_token));
   }
 
+  void VerifyFileMappingBeforeVerdictCallback(net::HttpStatusCode status,
+                                              bool expected_success,
+                                              bool unmap_before_callback) {
+    scoped_feature_list_.MutateRuntimeMutableFeature(
+        kUnmapUploadFileBeforeCompletionCallback, unmap_before_callback);
+
+    static constexpr char kContent[] = "file content";
+    const base::FilePath file_path = CreateFile("blocked.crdownload", kContent);
+    base::RunLoop run_loop;
+    bool verdict_called = false;
+    bool content_uploaded_called = false;
+
+    std::unique_ptr<MockResumableUploadRequest> request;
+    auto verdict_callback = base::BindLambdaForTesting(
+        [&](bool success, int http_status, const std::string& response_data) {
+          EXPECT_EQ(expected_success, success);
+          EXPECT_EQ(status, http_status);
+          EXPECT_EQ("final_response", response_data);
+          EXPECT_FALSE(content_uploaded_called);
+          if (unmap_before_callback) {
+            EXPECT_FALSE(request->data_pipe_getter_for_testing());
+            // On Windows, `base::DeleteFile` fails with `ERROR_ACCESS_DENIED`
+            // if `base::MemoryMappedFile` still holds an active view/section.
+            EXPECT_TRUE(base::DeleteFile(file_path));
+            EXPECT_FALSE(base::PathExists(file_path));
+          } else {
+            EXPECT_TRUE(request->data_pipe_getter_for_testing());
+          }
+          verdict_called = true;
+        });
+    auto content_uploaded_callback = base::BindLambdaForTesting([&]() {
+      EXPECT_TRUE(verdict_called);
+      content_uploaded_called = true;
+      run_loop.Quit();
+    });
+
+    request = std::make_unique<MockResumableUploadRequest>(
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_),
+        file_path, ScanRequestUploadResult::kSuccess,
+        std::move(verdict_callback), std::move(content_uploaded_callback),
+        /*force_sync_upload=*/false,
+        /*register_on_got_hash_callback=*/base::NullCallback());
+
+    test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+        [&](const network::ResourceRequest& resource_request) {
+          if (resource_request.url == GURL("https://google.com")) {
+            network::mojom::URLResponseHeadPtr metadata_response_head =
+                network::CreateURLResponseHead(net::HTTP_OK);
+            metadata_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                                       "active");
+            metadata_response_head->headers->AddHeader("X-Goog-Upload-URL",
+                                                       kUploadUrl);
+            test_url_loader_factory_.AddResponse(
+                GURL("https://google.com"), std::move(metadata_response_head),
+                "metadata_response",
+                network::URLLoaderCompletionStatus(net::OK));
+          } else if (resource_request.url == GURL(kUploadUrl)) {
+            network::mojom::URLResponseHeadPtr content_response_head =
+                network::CreateURLResponseHead(status);
+            content_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                                      "final");
+            test_url_loader_factory_.AddResponse(
+                GURL(kUploadUrl), std::move(content_response_head),
+                "final_response", network::URLLoaderCompletionStatus(net::OK));
+          } else {
+            FAIL() << "Unexpected request URL: " << resource_request.url;
+          }
+        }));
+
+    request->Start();
+    run_loop.Run();
+
+    EXPECT_TRUE(verdict_called);
+    EXPECT_TRUE(content_uploaded_called);
+    request.reset();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
+  void VerifyMidFlightFeatureMutation(bool initial_enabled,
+                                      bool mutated_enabled) {
+    scoped_feature_list_.MutateRuntimeMutableFeature(
+        kUnmapUploadFileBeforeCompletionCallback, initial_enabled);
+
+    static constexpr char kContent[] = "file content";
+    const base::FilePath file_path =
+        CreateFile("mid_flight_mutation.crdownload", kContent);
+    base::RunLoop content_upload_loop;
+    base::RunLoop run_loop;
+    bool verdict_called = false;
+    bool content_uploaded_called = false;
+
+    std::unique_ptr<MockResumableUploadRequest> request;
+    auto verdict_callback = base::BindLambdaForTesting(
+        [&](bool success, int http_status, const std::string& response_data) {
+          EXPECT_TRUE(success);
+          EXPECT_EQ(net::HTTP_OK, http_status);
+          EXPECT_EQ("final_response", response_data);
+          EXPECT_FALSE(content_uploaded_called);
+          if (mutated_enabled) {
+            EXPECT_FALSE(request->data_pipe_getter_for_testing());
+            EXPECT_TRUE(base::DeleteFile(file_path));
+            EXPECT_FALSE(base::PathExists(file_path));
+          } else {
+            EXPECT_TRUE(request->data_pipe_getter_for_testing());
+          }
+          verdict_called = true;
+        });
+    auto content_uploaded_callback = base::BindLambdaForTesting([&]() {
+      EXPECT_TRUE(verdict_called);
+      content_uploaded_called = true;
+      run_loop.Quit();
+    });
+
+    request = std::make_unique<MockResumableUploadRequest>(
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_),
+        file_path, ScanRequestUploadResult::kSuccess,
+        std::move(verdict_callback), std::move(content_uploaded_callback),
+        /*force_sync_upload=*/false,
+        /*register_on_got_hash_callback=*/base::NullCallback());
+
+    test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+        [&](const network::ResourceRequest& resource_request) {
+          if (resource_request.url == GURL("https://google.com")) {
+            network::mojom::URLResponseHeadPtr metadata_response_head =
+                network::CreateURLResponseHead(net::HTTP_OK);
+            metadata_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                                       "active");
+            metadata_response_head->headers->AddHeader("X-Goog-Upload-URL",
+                                                       kUploadUrl);
+            test_url_loader_factory_.AddResponse(
+                GURL("https://google.com"), std::move(metadata_response_head),
+                "metadata_response",
+                network::URLLoaderCompletionStatus(net::OK));
+          } else if (resource_request.url == GURL(kUploadUrl)) {
+            content_upload_loop.Quit();
+          } else {
+            FAIL() << "Unexpected request URL: " << resource_request.url;
+          }
+        }));
+
+    request->Start();
+    content_upload_loop.Run();
+    ASSERT_TRUE(request->data_pipe_getter_for_testing());
+
+    // Flip the runtime-mutable feature while the content upload is in flight.
+    scoped_feature_list_.MutateRuntimeMutableFeature(
+        kUnmapUploadFileBeforeCompletionCallback, mutated_enabled);
+
+    network::mojom::URLResponseHeadPtr content_response_head =
+        network::CreateURLResponseHead(net::HTTP_OK);
+    content_response_head->headers->AddHeader("X-Goog-Upload-Status", "final");
+    test_url_loader_factory_.AddResponse(
+        GURL(kUploadUrl), std::move(content_response_head), "final_response",
+        network::URLLoaderCompletionStatus(net::OK));
+    run_loop.Run();
+
+    EXPECT_TRUE(verdict_called);
+    EXPECT_TRUE(content_uploaded_called);
+    request.reset();
+  }
+
  protected:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::ScopedTempDir temp_dir_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
-  base::ScopedTempDir temp_dir_;
 };
 
 TEST_F(ResumableUploadRequestTest,
@@ -829,6 +1009,252 @@ TEST_F(ResumableUploadRequestTest, FileOpenFailure) {
   EXPECT_FALSE(request->data_pipe_getter_for_testing());
 }
 
+TEST_F(ResumableUploadRequestTest, FileUnmappedBeforeVerdictCallback) {
+  VerifyFileMappingBeforeVerdictCallback(net::HTTP_OK,
+                                         /*expected_success=*/true,
+                                         /*unmap_before_callback=*/true);
+}
+
+TEST_F(ResumableUploadRequestTest, FileUnmappedBeforeFailureVerdictCallback) {
+  VerifyFileMappingBeforeVerdictCallback(net::HTTP_UNAUTHORIZED,
+                                         /*expected_success=*/false,
+                                         /*unmap_before_callback=*/true);
+}
+
+TEST_F(ResumableUploadRequestTest,
+       FileNotUnmappedBeforeVerdictCallbackWhenFeatureDisabled) {
+  VerifyFileMappingBeforeVerdictCallback(net::HTTP_OK,
+                                         /*expected_success=*/true,
+                                         /*unmap_before_callback=*/false);
+}
+
+TEST_F(ResumableUploadRequestTest,
+       MidFlightEnableUnmapsFileBeforeVerdictCallback) {
+  VerifyMidFlightFeatureMutation(/*initial_enabled=*/false,
+                                 /*mutated_enabled=*/true);
+}
+
+TEST_F(ResumableUploadRequestTest,
+       MidFlightDisableSkipsUnmapBeforeVerdictCallback) {
+  VerifyMidFlightFeatureMutation(/*initial_enabled=*/true,
+                                 /*mutated_enabled=*/false);
+}
+
+class ResumableUploadRequestQueuedThreadPoolTest : public testing::Test {
+ protected:
+  void StartContentUploadAndRespond(
+      ResumableUploadRequest::VerdictReceivedCallback verdict_callback,
+      ResumableUploadRequest::ContentUploadedCallback
+          content_uploaded_callback) {
+    InitUploaderFeatureList(scoped_feature_list_);
+    scoped_feature_list_.MutateRuntimeMutableFeature(
+        kUnmapUploadFileBeforeCompletionCallback, /*enabled=*/true);
+    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+    file_path_ =
+        temp_dir_.GetPath().AppendASCII("queued_thread_pool.crdownload");
+    ASSERT_TRUE(base::WriteFile(file_path_, "file content"));
+
+    request_ = std::make_unique<MockResumableUploadRequest>(
+        base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+            &test_url_loader_factory_),
+        file_path_, ScanRequestUploadResult::kSuccess,
+        std::move(verdict_callback), std::move(content_uploaded_callback),
+        /*force_sync_upload=*/false,
+        /*register_on_got_hash_callback=*/base::NullCallback());
+
+    network::mojom::URLResponseHeadPtr metadata_response_head =
+        network::CreateURLResponseHead(net::HTTP_OK);
+    metadata_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                               "active");
+    metadata_response_head->headers->AddHeader("X-Goog-Upload-URL", kUploadUrl);
+    test_url_loader_factory_.AddResponse(
+        GURL("https://google.com"), std::move(metadata_response_head),
+        "metadata_response", network::URLLoaderCompletionStatus(net::OK));
+
+    request_->Start();
+    // Drain metadata response and ThreadPool data-pipe creation until the
+    // content upload request is pending on `kUploadUrl`.
+    task_environment_.FastForwardUntilNoTasksRemain();
+    ASSERT_TRUE(request_->data_pipe_getter_for_testing());
+    ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+
+    network::mojom::URLResponseHeadPtr content_response_head =
+        network::CreateURLResponseHead(net::HTTP_OK);
+    content_response_head->headers->AddHeader("X-Goog-Upload-Status", "final");
+    test_url_loader_factory_.AddResponse(
+        GURL(kUploadUrl), std::move(content_response_head), "final_response",
+        network::URLLoaderCompletionStatus(net::OK));
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::ScopedTempDir temp_dir_;
+  base::test::TaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+      base::test::TaskEnvironment::ThreadPoolExecutionMode::QUEUED};
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  base::FilePath file_path_;
+  std::unique_ptr<MockResumableUploadRequest> request_;
+};
+
+#if BUILDFLAG(IS_WIN)
+// Only Windows waits for the ThreadPool unmap reply before invoking verdict and
+// completion callbacks.
+TEST_F(ResumableUploadRequestQueuedThreadPoolTest,
+       DestroyedWhileUnmappingFile) {
+  bool verdict_called = false;
+  bool content_uploaded_called = false;
+  ASSERT_NO_FATAL_FAILURE(StartContentUploadAndRespond(
+      base::BindLambdaForTesting(
+          [&verdict_called](bool /*success*/, int /*http_status*/,
+                            const std::string& /*response_data*/) {
+            verdict_called = true;
+          }),
+      base::BindLambdaForTesting(
+          [&content_uploaded_called]() { content_uploaded_called = true; })));
+
+  // Run only main-thread tasks so `OnSendContentCompleted()` triggers
+  // `ReleaseDataPipeFile()`, while `CloseMemoryMappedFileBlocking()` stays
+  // queued on the ThreadPool.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !request_->data_pipe_getter_for_testing(); }));
+  ASSERT_FALSE(verdict_called);
+  ASSERT_FALSE(content_uploaded_called);
+
+  // Destroy the request before the ThreadPool unmap task and reply run.
+  request_.reset();
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  EXPECT_FALSE(verdict_called);
+  EXPECT_FALSE(content_uploaded_called);
+  EXPECT_TRUE(base::DeleteFile(file_path_));
+  EXPECT_FALSE(base::PathExists(file_path_));
+}
+#else
+TEST_F(ResumableUploadRequestQueuedThreadPoolTest,
+       VerdictCallbackDoesNotWaitForThreadPoolUnmap) {
+  bool verdict_called = false;
+  bool content_uploaded_called = false;
+  ASSERT_NO_FATAL_FAILURE(StartContentUploadAndRespond(
+      base::BindLambdaForTesting(
+          [&verdict_called](bool /*success*/, int /*http_status*/,
+                            const std::string& /*response_data*/) {
+            verdict_called = true;
+          }),
+      base::BindLambdaForTesting(
+          [&content_uploaded_called]() { content_uploaded_called = true; })));
+
+  // Run only main-thread tasks; on non-Windows platforms, callbacks run
+  // immediately without waiting for `CloseMemoryMappedFileBlocking()` on the
+  // ThreadPool.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return content_uploaded_called; }));
+  EXPECT_TRUE(verdict_called);
+  EXPECT_FALSE(request_->data_pipe_getter_for_testing());
+
+  request_.reset();
+  task_environment_.FastForwardUntilNoTasksRemain();
+  EXPECT_TRUE(base::DeleteFile(file_path_));
+  EXPECT_FALSE(base::PathExists(file_path_));
+}
+#endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(ResumableUploadRequestTest,
+       FileUnmappedBeforeVerdictCallbackWithAsyncHash) {
+  scoped_feature_list_.MutateRuntimeMutableFeature(
+      kUnmapUploadFileBeforeCompletionCallback, /*enabled=*/true);
+  static constexpr char kHashValue[] = "123456";
+  const base::FilePath file_path =
+      CreateFile("async_hash.crdownload", "file content");
+
+  base::RunLoop run_loop;
+  bool verdict_called = false;
+  bool hash_callback_called = false;
+  bool finalize_request_sent = false;
+  bool content_uploaded_called = false;
+
+  std::unique_ptr<MockResumableUploadRequest> request;
+  auto verdict_callback = base::BindLambdaForTesting(
+      [&](bool success, int http_status, const std::string& response_data) {
+        EXPECT_TRUE(success);
+        EXPECT_EQ(net::HTTP_OK, http_status);
+        EXPECT_EQ("upload_response", response_data);
+        EXPECT_FALSE(finalize_request_sent);
+        EXPECT_FALSE(content_uploaded_called);
+        EXPECT_FALSE(request->data_pipe_getter_for_testing());
+        EXPECT_TRUE(base::DeleteFile(file_path));
+        EXPECT_FALSE(base::PathExists(file_path));
+        verdict_called = true;
+      });
+  auto content_uploaded_callback = base::BindLambdaForTesting([&]() {
+    EXPECT_TRUE(verdict_called);
+    EXPECT_TRUE(hash_callback_called);
+    EXPECT_TRUE(finalize_request_sent);
+    content_uploaded_called = true;
+    run_loop.Quit();
+  });
+  auto register_on_got_hash_callback =
+      base::BindLambdaForTesting([&](OnGotHashCallback got_hash_callback) {
+        EXPECT_TRUE(verdict_called);
+        EXPECT_FALSE(request->data_pipe_getter_for_testing());
+        hash_callback_called = true;
+        std::move(got_hash_callback).Run(kHashValue);
+      });
+
+  request = std::make_unique<MockResumableUploadRequest>(
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory_),
+      file_path, ScanRequestUploadResult::kSuccess, std::move(verdict_callback),
+      std::move(content_uploaded_callback), /*force_sync_upload=*/false,
+      std::move(register_on_got_hash_callback));
+
+  test_url_loader_factory_.SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest& resource_request) {
+        if (resource_request.url == GURL("https://google.com")) {
+          network::mojom::URLResponseHeadPtr metadata_response_head =
+              network::CreateURLResponseHead(net::HTTP_OK);
+          metadata_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                                     "active");
+          metadata_response_head->headers->AddHeader("X-Goog-Upload-URL",
+                                                     kUploadUrl);
+          test_url_loader_factory_.AddResponse(
+              GURL("https://google.com"), std::move(metadata_response_head),
+              "metadata_response", network::URLLoaderCompletionStatus(net::OK));
+        } else if (resource_request.url == GURL(kUploadUrl)) {
+          if (resource_request.headers.GetHeader("X-Goog-Upload-Command") ==
+              "upload") {
+            test_url_loader_factory_.AddResponse(
+                GURL(kUploadUrl), network::CreateURLResponseHead(net::HTTP_OK),
+                "upload_response", network::URLLoaderCompletionStatus(net::OK));
+          } else if (resource_request.headers.GetHeader(
+                         "X-Goog-Upload-Command") == "upload, finalize") {
+            EXPECT_EQ(resource_request.headers.GetHeader(
+                          "X-Goog-Upload-Header-File-Hash"),
+                      kHashValue);
+            finalize_request_sent = true;
+            network::mojom::URLResponseHeadPtr final_response_head =
+                network::CreateURLResponseHead(net::HTTP_OK);
+            final_response_head->headers->AddHeader("X-Goog-Upload-Status",
+                                                    "final");
+            test_url_loader_factory_.AddResponse(
+                GURL(kUploadUrl), std::move(final_response_head),
+                "final_response", network::URLLoaderCompletionStatus(net::OK));
+          } else {
+            FAIL() << "Unexpected upload command header";
+          }
+        } else {
+          FAIL() << "Unexpected request URL: " << resource_request.url;
+        }
+      }));
+
+  request->Start();
+  run_loop.Run();
+
+  EXPECT_TRUE(verdict_called);
+  EXPECT_TRUE(hash_callback_called);
+  EXPECT_TRUE(finalize_request_sent);
+  EXPECT_TRUE(content_uploaded_called);
+  request.reset();
+}
+
 class ResumableUploadSendMetadataRequestTest
     : public ResumableUploadRequestTest,
       public testing::WithParamInterface<bool> {
@@ -1036,6 +1462,7 @@ INSTANTIATE_TEST_SUITE_P(,
 
 TEST_P(ResumableUploadSendContentRequestTest, HandlesSuccessfulContentScan) {
   base::HistogramTester histogram_tester;
+  base::RunLoop content_upload_run_loop;
   base::RunLoop run_loop;
   std::string content_upload_body;
   std::string content_upload_method;
@@ -1073,7 +1500,7 @@ TEST_P(ResumableUploadSendContentRequestTest, HandlesSuccessfulContentScan) {
         } else if (request.url == GURL(kUploadUrl)) {
           if (GetRequestType() == UploadRequestType::kString) {
             content_upload_body = network::GetUploadData(request);
-          } else if (GetRequestType() == UploadRequestType::kNetworkRequest) {
+          } else {
             content_upload_request_body = request.request_body;
           }
           content_upload_method = request.method;
@@ -1083,35 +1510,29 @@ TEST_P(ResumableUploadSendContentRequestTest, HandlesSuccessfulContentScan) {
           content_upload_offset =
               request.headers.GetHeader("X-Goog-Upload-Offset")
                   .value_or(std::string());
-          auto content_response_head =
-              network::CreateURLResponseHead(net::HTTP_OK);
-          content_response_head->headers->AddHeader("X-Goog-Upload-Status",
-                                                    "final");
-          test_url_loader_factory_.AddResponse(
-              GURL(kUploadUrl), std::move(content_response_head),
-              "final_response", network::URLLoaderCompletionStatus(net::OK));
+          content_upload_run_loop.Quit();
         } else {
           NOTREACHED();
         }
       }));
   request->Start();
+  content_upload_run_loop.Run();
+
+  if (GetRequestType() != UploadRequestType::kString) {
+    ASSERT_TRUE(content_upload_request_body);
+    content_upload_body =
+        GetBodyFromResourceRequestBody(*content_upload_request_body);
+  }
+
+  network::mojom::URLResponseHeadPtr content_response_head =
+      network::CreateURLResponseHead(net::HTTP_OK);
+  content_response_head->headers->AddHeader("X-Goog-Upload-Status", "final");
+  test_url_loader_factory_.AddResponse(
+      GURL(kUploadUrl), std::move(content_response_head), "final_response",
+      network::URLLoaderCompletionStatus(net::OK));
   run_loop.Run();
 
-  switch (GetRequestType()) {
-    case UploadRequestType::kString:
-      EXPECT_EQ(GetContent(), content_upload_body);
-      break;
-    case UploadRequestType::kFile:
-    case UploadRequestType::kPage:
-      EXPECT_EQ(GetContent(), GetBodyFromFileOrPageRequest(
-                                  request->data_pipe_getter_for_testing()));
-      break;
-    case UploadRequestType::kNetworkRequest:
-      ASSERT_TRUE(content_upload_request_body);
-      EXPECT_EQ(GetContent(),
-                GetBodyFromResourceRequestBody(*content_upload_request_body));
-      break;
-  }
+  EXPECT_EQ(GetContent(), content_upload_body);
 
   EXPECT_EQ(content_upload_method, "POST");
   EXPECT_EQ(content_upload_command, "upload, finalize");
@@ -1176,7 +1597,9 @@ TEST_P(ResumableUploadSendContentRequestTest,
     GTEST_SKIP();
   }
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kEnableEncryptedFileUpload);
+  InitUploaderFeatureList(scoped_feature_list,
+                          /*enabled_features=*/{},
+                          /*disabled_features=*/{kEnableEncryptedFileUpload});
   base::HistogramTester histogram_tester;
   base::RunLoop run_loop;
 
@@ -1271,6 +1694,7 @@ TEST_P(ResumableUploadSendContentRequestTest, FileTooLargeStillSendsHash) {
 
 TEST_P(ResumableUploadSendContentRequestTest, HandlesFailedContentScan) {
   base::HistogramTester histogram_tester;
+  base::RunLoop content_upload_run_loop;
   base::RunLoop run_loop;
   std::string content_upload_body;
   std::string content_upload_method;
@@ -1307,7 +1731,7 @@ TEST_P(ResumableUploadSendContentRequestTest, HandlesFailedContentScan) {
         } else if (request.url == GURL(kUploadUrl)) {
           if (GetRequestType() == UploadRequestType::kString) {
             content_upload_body = network::GetUploadData(request);
-          } else if (GetRequestType() == UploadRequestType::kNetworkRequest) {
+          } else {
             content_upload_request_body = request.request_body;
           }
           content_upload_method = request.method;
@@ -1317,33 +1741,27 @@ TEST_P(ResumableUploadSendContentRequestTest, HandlesFailedContentScan) {
           content_upload_offset =
               request.headers.GetHeader("X-Goog-Upload-Offset")
                   .value_or(std::string());
-          test_url_loader_factory_.AddResponse(
-              GURL(kUploadUrl),
-              network::CreateURLResponseHead(net::HTTP_UNAUTHORIZED),
-              "final_response", network::URLLoaderCompletionStatus(net::OK));
+          content_upload_run_loop.Quit();
         } else {
           NOTREACHED();
         }
       }));
 
   request->Start();
+  content_upload_run_loop.Run();
+
+  if (GetRequestType() != UploadRequestType::kString) {
+    ASSERT_TRUE(content_upload_request_body);
+    content_upload_body =
+        GetBodyFromResourceRequestBody(*content_upload_request_body);
+  }
+
+  test_url_loader_factory_.AddResponse(
+      GURL(kUploadUrl), network::CreateURLResponseHead(net::HTTP_UNAUTHORIZED),
+      "final_response", network::URLLoaderCompletionStatus(net::OK));
   run_loop.Run();
 
-  switch (GetRequestType()) {
-    case UploadRequestType::kString:
-      EXPECT_EQ(GetContent(), content_upload_body);
-      break;
-    case UploadRequestType::kFile:
-    case UploadRequestType::kPage:
-      EXPECT_EQ(GetContent(), GetBodyFromFileOrPageRequest(
-                                  request->data_pipe_getter_for_testing()));
-      break;
-    case UploadRequestType::kNetworkRequest:
-      ASSERT_TRUE(content_upload_request_body);
-      EXPECT_EQ(GetContent(),
-                GetBodyFromResourceRequestBody(*content_upload_request_body));
-      break;
-  }
+  EXPECT_EQ(GetContent(), content_upload_body);
 
   EXPECT_EQ(content_upload_method, "POST");
   EXPECT_EQ(content_upload_command, "upload, finalize");
@@ -1367,7 +1785,8 @@ TEST_P(ResumableUploadSendContentRequestTest,
   base::RunLoop async_content_upload_run_loop;
 
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kEnableEncryptedFileUpload);
+  InitUploaderFeatureList(scoped_feature_list,
+                          /*enabled_features=*/{kEnableEncryptedFileUpload});
 
   // The verdict comes from the content upload, not the metadata request.
   auto verdict_callback = base::BindLambdaForTesting(

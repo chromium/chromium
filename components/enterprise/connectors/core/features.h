@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_ENTERPRISE_CONNECTORS_CORE_FEATURES_H_
 #define COMPONENTS_ENTERPRISE_CONNECTORS_CORE_FEATURES_H_
 
+#include "base/feature.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
@@ -108,6 +109,12 @@ BASE_DECLARE_FEATURE(kEnterpriseCustomMessageImprovements);
 // from the tab URL and the Gaia cookie jar. When disabled, or when the meta tag
 // is missing or invalid, the URL-based heuristic is used.
 BASE_DECLARE_FEATURE(kEnterpriseActiveAccountMetaTag);
+
+// Controls whether cloud content scanning uploaders release memory-mapped
+// upload files on a blocking worker before invoking completion and verdict
+// callbacks. On Windows, callbacks wait for the blocking unmap to finish; on
+// other platforms, unmapping runs asynchronously without delaying callbacks.
+BASE_DECLARE_FEATURE(kUnmapUploadFileBeforeCompletionCallback);
 
 }  // namespace enterprise_connectors
 

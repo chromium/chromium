@@ -1331,6 +1331,7 @@ source_set("core") {
     "//components/embedder_support:user_agent",
     "//components/enterprise",
     "//components/enterprise/connectors:mojom",
+    "//components/enterprise/connectors/core",
     "//components/enterprise/data_controls/content/browser",
     "//components/enterprise/data_controls/core/browser:features",
     "//components/enterprise/net",

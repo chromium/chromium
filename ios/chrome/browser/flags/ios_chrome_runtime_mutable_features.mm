@@ -9,6 +9,8 @@
 // //components/variations/RUNTIME_MUTABLE_FEATURES_OWNERS.
 
 #import "base/feature_list.h"
+#import "base/functional/callback_helpers.h"
+#import "components/enterprise/connectors/core/features.h"
 #import "components/variations/platform_field_trials.h"
 #import "ios/chrome/browser/flags/ios_chrome_field_trials.h"
 
@@ -17,4 +19,7 @@ void IOSChromeFieldTrials::EnableRuntimeMutableFeatures(
   variations::PlatformFieldTrials::EnableRuntimeMutableFeatures(feature_list);
 
   // Add calls to enable runtime-mutable features here.
+  feature_list->EnableRuntimeMutability(
+      enterprise_connectors::kUnmapUploadFileBeforeCompletionCallback,
+      base::DoNothing());
 }

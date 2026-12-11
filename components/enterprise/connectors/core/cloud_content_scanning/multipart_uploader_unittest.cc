@@ -5,27 +5,45 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/multipart_uploader.h"
 
 #include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
+#include "components/enterprise/connectors/core/cloud_content_scanning/connector_upload_request.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/connectors/core/uploader_test_utils.h"
 #include "components/file_access/test/mock_scoped_file_access_delegate.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "base/location.h"
+#endif
 
 namespace enterprise_connectors {
 
@@ -89,7 +107,9 @@ class MockMultipartUploadDataPipeRequest : public MultipartUploadRequest {
 
 class MultipartUploadRequestTest : public testing::Test {
  public:
-  MultipartUploadRequestTest() = default;
+  MultipartUploadRequestTest() {
+    InitUploaderFeatureList(scoped_feature_list_);
+  }
 
   void SetUp() override {
     testing::Test::SetUp();
@@ -120,12 +140,63 @@ class MultipartUploadRequestTest : public testing::Test {
     return std::move(region.region);
   }
 
+  void VerifyFileMappingBeforeCallback(net::HttpStatusCode status,
+                                       bool expected_success,
+                                       bool unmap_before_callback) {
+    scoped_feature_list_.MutateRuntimeMutableFeature(
+        kUnmapUploadFileBeforeCompletionCallback, unmap_before_callback);
+
+    static constexpr std::string_view kContent = "file content";
+    const base::FilePath file_path =
+        CreateFile("blocked.crdownload", std::string(kContent));
+    const GURL upload_url("https://google.com");
+
+    base::RunLoop run_loop;
+    bool callback_called = false;
+    std::unique_ptr<ConnectorUploadRequest> connector_request;
+    auto callback = base::BindLambdaForTesting(
+        [&](bool success, int http_status, const std::string& response_data) {
+          EXPECT_EQ(expected_success, success);
+          EXPECT_EQ(status, http_status);
+          EXPECT_EQ("response", response_data);
+          if (unmap_before_callback) {
+            EXPECT_FALSE(connector_request->data_pipe_getter_for_testing());
+            // On Windows, `base::DeleteFile` fails with `ERROR_ACCESS_DENIED`
+            // if `base::MemoryMappedFile` still holds an active view/section.
+            EXPECT_TRUE(base::DeleteFile(file_path));
+            EXPECT_FALSE(base::PathExists(file_path));
+          } else {
+            EXPECT_TRUE(connector_request->data_pipe_getter_for_testing());
+          }
+          callback_called = true;
+          run_loop.Quit();
+        });
+
+    test_url_loader_factory_.AddResponse(
+        upload_url, network::CreateURLResponseHead(status), "response",
+        network::URLLoaderCompletionStatus(net::OK));
+
+    connector_request = MultipartUploadRequest::CreateFileRequest(
+        test_shared_loader_factory_, upload_url, "metadata", file_path,
+        kContent.size(), /*is_obfuscated=*/false, "DummySuffix",
+        TRAFFIC_ANNOTATION_FOR_TESTS, std::move(callback),
+        base::SingleThreadTaskRunner::GetCurrentDefault());
+
+    connector_request->Start();
+    run_loop.Run();
+
+    EXPECT_TRUE(callback_called);
+    connector_request.reset();
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+  }
+
  protected:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::ScopedTempDir temp_dir_;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   network::TestURLLoaderFactory test_url_loader_factory_;
   scoped_refptr<network::SharedURLLoaderFactory> test_shared_loader_factory_;
-  base::ScopedTempDir temp_dir_;
 };
 
 TEST_F(MultipartUploadRequestTest, RetriesCorrectly) {
@@ -536,6 +607,172 @@ TEST_F(MultipartUploadRequestTest, FileOpenFailure) {
   EXPECT_TRUE(upload_failed);
   EXPECT_FALSE(request_sent);
   EXPECT_FALSE(request.data_pipe_getter_for_testing());
+}
+
+TEST_F(MultipartUploadRequestTest, FileUnmappedBeforeCompletionCallback) {
+  VerifyFileMappingBeforeCallback(net::HTTP_OK, /*expected_success=*/true,
+                                  /*unmap_before_callback=*/true);
+}
+
+TEST_F(MultipartUploadRequestTest, FileUnmappedBeforeFailureCallback) {
+  VerifyFileMappingBeforeCallback(net::HTTP_UNAUTHORIZED,
+                                  /*expected_success=*/false,
+                                  /*unmap_before_callback=*/true);
+}
+
+TEST_F(MultipartUploadRequestTest,
+       FileNotUnmappedBeforeCompletionCallbackWhenFeatureDisabled) {
+  VerifyFileMappingBeforeCallback(net::HTTP_OK, /*expected_success=*/true,
+                                  /*unmap_before_callback=*/false);
+}
+
+#if BUILDFLAG(IS_WIN)
+// Only Windows waits for the ThreadPool unmap reply before invoking the
+// completion callback.
+TEST_F(MultipartUploadRequestTest, DestroyedWhileUnmappingFile) {
+  scoped_feature_list_.MutateRuntimeMutableFeature(
+      kUnmapUploadFileBeforeCompletionCallback, /*enabled=*/true);
+  const base::FilePath file_path =
+      CreateFile("destroyed_mid_unmap.crdownload", "file content");
+
+  base::RunLoop complete_send_loop;
+  bool callback_called = false;
+  auto mock_request = std::make_unique<MockMultipartUploadDataPipeRequest>(
+      file_path, base::BindLambdaForTesting(
+                     [&callback_called](bool /*success*/, int /*http_status*/,
+                                        const std::string& /*response_data*/) {
+                       callback_called = true;
+                     }));
+
+  EXPECT_CALL(*mock_request, CompleteSendRequest(_))
+      .WillOnce([&mock_request, &complete_send_loop](
+                    std::unique_ptr<network::ResourceRequest>) {
+        base::ScopedClosureRunner quit_loop(complete_send_loop.QuitClosure());
+        ASSERT_TRUE(mock_request->data_pipe_getter_for_testing());
+        mock_request->RetryOrFinish(net::OK, net::HTTP_OK, "response");
+        EXPECT_FALSE(mock_request->data_pipe_getter_for_testing());
+        // Destroy the request synchronously before the ThreadPool reply can run
+        // on this sequence.
+        mock_request.reset();
+      });
+
+  mock_request->Start();
+  complete_send_loop.Run();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  base::RunLoop flush_ui_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flush_ui_loop.QuitClosure());
+  flush_ui_loop.Run();
+
+  EXPECT_FALSE(callback_called);
+  EXPECT_TRUE(base::DeleteFile(file_path));
+  EXPECT_FALSE(base::PathExists(file_path));
+}
+#endif  // BUILDFLAG(IS_WIN)
+
+TEST_F(MultipartUploadRequestTest,
+       FileKeptAcrossRetriesAndUnmappedBeforeCallback) {
+  scoped_feature_list_.MutateRuntimeMutableFeature(
+      kUnmapUploadFileBeforeCompletionCallback, /*enabled=*/true);
+  const base::FilePath file_path =
+      CreateFile("retry_success.crdownload", "file content");
+
+  int attempt = 0;
+  bool callback_called = false;
+  base::RunLoop first_attempt_loop;
+  base::RunLoop callback_loop;
+  std::unique_ptr<MockMultipartUploadDataPipeRequest> mock_request;
+  mock_request = std::make_unique<MockMultipartUploadDataPipeRequest>(
+      file_path,
+      base::BindLambdaForTesting(
+          [&](bool success, int http_status, const std::string& response_data) {
+            EXPECT_TRUE(success);
+            EXPECT_EQ(net::HTTP_OK, http_status);
+            EXPECT_EQ("response", response_data);
+            EXPECT_FALSE(mock_request->data_pipe_getter_for_testing());
+            EXPECT_TRUE(base::DeleteFile(file_path));
+            EXPECT_FALSE(base::PathExists(file_path));
+            callback_called = true;
+            callback_loop.Quit();
+          }));
+
+  EXPECT_CALL(*mock_request, CompleteSendRequest(_))
+      .Times(2)
+      .WillRepeatedly([&](std::unique_ptr<network::ResourceRequest>) {
+        ++attempt;
+        EXPECT_TRUE(mock_request->data_pipe_getter_for_testing());
+        if (attempt == 1) {
+          mock_request->RetryOrFinish(net::OK, net::HTTP_SERVICE_UNAVAILABLE,
+                                      "retry");
+          EXPECT_TRUE(mock_request->data_pipe_getter_for_testing());
+          first_attempt_loop.Quit();
+        } else {
+          mock_request->RetryOrFinish(net::OK, net::HTTP_OK, "response");
+        }
+      });
+
+  mock_request->Start();
+  first_attempt_loop.Run();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  callback_loop.Run();
+
+  EXPECT_EQ(attempt, 2);
+  EXPECT_TRUE(callback_called);
+  mock_request.reset();
+}
+
+TEST_F(MultipartUploadRequestTest, FileUnmappedAfterRetryExhaustion) {
+  scoped_feature_list_.MutateRuntimeMutableFeature(
+      kUnmapUploadFileBeforeCompletionCallback, /*enabled=*/true);
+  const base::FilePath file_path =
+      CreateFile("retry_exhausted.crdownload", "file content");
+
+  int attempt = 0;
+  bool callback_called = false;
+  base::RunLoop first_attempt_loop;
+  base::RunLoop second_attempt_loop;
+  base::RunLoop callback_loop;
+  std::unique_ptr<MockMultipartUploadDataPipeRequest> mock_request;
+  mock_request = std::make_unique<MockMultipartUploadDataPipeRequest>(
+      file_path,
+      base::BindLambdaForTesting(
+          [&](bool success, int http_status, const std::string& response_data) {
+            EXPECT_FALSE(success);
+            EXPECT_EQ(net::HTTP_SERVICE_UNAVAILABLE, http_status);
+            EXPECT_EQ("unavailable", response_data);
+            EXPECT_FALSE(mock_request->data_pipe_getter_for_testing());
+            EXPECT_TRUE(base::DeleteFile(file_path));
+            EXPECT_FALSE(base::PathExists(file_path));
+            callback_called = true;
+            callback_loop.Quit();
+          }));
+
+  EXPECT_CALL(*mock_request, CompleteSendRequest(_))
+      .Times(3)
+      .WillRepeatedly([&](std::unique_ptr<network::ResourceRequest>) {
+        ++attempt;
+        EXPECT_TRUE(mock_request->data_pipe_getter_for_testing());
+        mock_request->RetryOrFinish(net::OK, net::HTTP_SERVICE_UNAVAILABLE,
+                                    "unavailable");
+        if (attempt == 1) {
+          EXPECT_TRUE(mock_request->data_pipe_getter_for_testing());
+          first_attempt_loop.Quit();
+        } else if (attempt == 2) {
+          EXPECT_TRUE(mock_request->data_pipe_getter_for_testing());
+          second_attempt_loop.Quit();
+        }
+      });
+
+  mock_request->Start();
+  first_attempt_loop.Run();
+  task_environment_.FastForwardBy(base::Seconds(1));
+  second_attempt_loop.Run();
+  task_environment_.FastForwardBy(base::Seconds(2));
+  callback_loop.Run();
+
+  EXPECT_EQ(attempt, 3);
+  EXPECT_TRUE(callback_called);
+  mock_request.reset();
 }
 
 }  // namespace enterprise_connectors

@@ -5,12 +5,14 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/resumable_uploader.h"
 
 #include <memory>
+#include <utility>
 
 #include "base/base64.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -333,12 +335,15 @@ void ResumableUploadRequest::OnSendContentCompleted(
       base::TimeTicks::Now() - start_time, base::Milliseconds(1),
       base::Minutes(6), 50);
 
+  int net_error = url_loader_->NetError();
   int response_code = 0;
   if (url_loader_->ResponseInfo() && url_loader_->ResponseInfo()->headers) {
     response_code = url_loader_->ResponseInfo()->headers->response_code();
   }
-  MaybeSendHashAndFinish(data_size_, url_loader_->NetError(), response_code,
-                         std::move(response_body));
+  ReleaseDataPipeFile(
+      base::BindOnce(&ResumableUploadRequest::MaybeSendHashAndFinish,
+                     weak_factory_.GetWeakPtr(), data_size_, net_error,
+                     response_code, std::move(response_body)));
 }
 
 void ResumableUploadRequest::SetMetadataRequestHeaders(

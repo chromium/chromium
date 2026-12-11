@@ -4,15 +4,23 @@
 
 #include "components/enterprise/connectors/core/uploader_test_utils.h"
 
+#include <memory>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
+#include "base/feature_list.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/connector_data_pipe_getter.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
 #include "net/base/net_errors.h"
@@ -115,6 +123,30 @@ std::string GetBodyFromResourceRequestBody(
     }
   }
   return body;
+}
+
+void InitUploaderFeatureList(
+    base::test::ScopedFeatureList& scoped_feature_list,
+    base::span<const base::test::FeatureRef> enabled_features,
+    base::span<const base::test::FeatureRef> disabled_features) {
+  scoped_feature_list.Reset();
+  std::vector<std::string_view> enable_names;
+  enable_names.reserve(enabled_features.size());
+  for (const base::test::FeatureRef& feature : enabled_features) {
+    enable_names.push_back(feature->name);
+  }
+  std::vector<std::string_view> disable_names;
+  disable_names.reserve(disabled_features.size());
+  for (const base::test::FeatureRef& feature : disabled_features) {
+    disable_names.push_back(feature->name);
+  }
+
+  auto feature_list = std::make_unique<base::FeatureList>();
+  feature_list->InitFromCommandLine(base::JoinString(enable_names, ","),
+                                    base::JoinString(disable_names, ","));
+  feature_list->EnableRuntimeMutability(
+      kUnmapUploadFileBeforeCompletionCallback, base::DoNothing());
+  scoped_feature_list.InitWithFeatureList(std::move(feature_list));
 }
 
 }  // namespace enterprise_connectors

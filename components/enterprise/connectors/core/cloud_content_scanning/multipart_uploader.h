@@ -126,6 +126,12 @@ class MultipartUploadRequest : public ConnectorUploadRequest {
  private:
   FRIEND_TEST_ALL_PREFIXES(MultipartUploadRequestTest, GeneratesCorrectBody);
   FRIEND_TEST_ALL_PREFIXES(MultipartUploadRequestTest, RetriesCorrectly);
+  FRIEND_TEST_ALL_PREFIXES(MultipartUploadRequestTest,
+                           DestroyedWhileUnmappingFile);
+  FRIEND_TEST_ALL_PREFIXES(MultipartUploadRequestTest,
+                           FileKeptAcrossRetriesAndUnmappedBeforeCallback);
+  FRIEND_TEST_ALL_PREFIXES(MultipartUploadRequestTest,
+                           FileUnmappedAfterRetryExhaustion);
   FRIEND_TEST_ALL_PREFIXES(MultipartUploadDataPipeRequestTest, Retries);
   FRIEND_TEST_ALL_PREFIXES(MultipartUploadDataPipeRequestTest, MAYBE_Retries);
   FRIEND_TEST_ALL_PREFIXES(MultipartUploadDataPipeRequestTest, DataControls);
@@ -151,6 +157,9 @@ class MultipartUploadRequest : public ConnectorUploadRequest {
   void RetryOrFinish(int net_error,
                      int response_code,
                      std::optional<std::string> response_body);
+
+  // Runs `callback_` with the upload result.
+  void RunCallback(bool success, int response_code, std::string response);
 
   // Set the boundary between parts.
   void set_boundary(const std::string& boundary) { boundary_ = boundary; }
@@ -178,6 +187,5 @@ class MultipartUploadRequest : public ConnectorUploadRequest {
 };
 
 }  // namespace enterprise_connectors
-
 
 #endif  // COMPONENTS_ENTERPRISE_CONNECTORS_CORE_CLOUD_CONTENT_SCANNING_MULTIPART_UPLOADER_H_

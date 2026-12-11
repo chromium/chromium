@@ -7,6 +7,9 @@
 
 #include <string>
 
+#include "base/containers/span.h"
+#include "base/test/scoped_feature_list.h"
+
 namespace network {
 class ResourceRequestBody;
 }  // namespace network
@@ -20,6 +23,14 @@ std::string GetBodyFromFileOrPageRequest(
 
 std::string GetBodyFromResourceRequestBody(
     const network::ResourceRequestBody& request_body);
+
+// Initializes `scoped_feature_list` with a `base::FeatureList` that registers
+// `kUnmapUploadFileBeforeCompletionCallback` for runtime mutability, optionally
+// applying `enabled_features` / `disabled_features` overrides.
+void InitUploaderFeatureList(
+    base::test::ScopedFeatureList& scoped_feature_list,
+    base::span<const base::test::FeatureRef> enabled_features = {},
+    base::span<const base::test::FeatureRef> disabled_features = {});
 
 }  // namespace enterprise_connectors
 
