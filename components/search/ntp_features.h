@@ -348,10 +348,6 @@ extern const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam;
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam;
 
-// Parameter determining how far back closed tabs and windows are shown
-// in the Recently Closed widget.
-extern const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam;
-
 // Returns the timeout after which the load of a module should be aborted.
 base::TimeDelta GetModulesLoadTimeout();
 

@@ -41,7 +41,6 @@ source_set("new_tab_page") {
     "//chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/v2/tab_groups:mojo_bindings",
     "//chrome/browser/new_tab_page/modules/widget_platform:mojo_bindings",
-    "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
     "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/webui/ntp_microsoft_auth:untrusted",
@@ -50,7 +49,6 @@ source_set("new_tab_page") {
     "//components/prefs",
     "//components/search",
     "//components/segmentation_platform/public",
-    "//components/sessions",
     "//components/visited_url_ranking/public",
     "//content/public/browser",
     "//google_apis/calendar",
@@ -108,7 +106,6 @@ source_set("impl") {
   deps = [
     "//base",
     "//base/i18n:language_tag",
-    "//chrome/app:generated_resources",
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",
     "//chrome/browser/content_settings:content_settings_factory",

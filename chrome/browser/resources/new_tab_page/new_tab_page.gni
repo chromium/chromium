@@ -12,40 +12,40 @@ import("./ntp_promo/ntp_promo.gni")
 import("./preset_chip/preset_chip.gni")
 
 # List of files that don't need to be passed to html_to_wrapper().
-all_ts_files =
-    [
-      "background_manager.ts",
-      "customize_dialog_types.ts",
-      "doodle_icons.html.ts",
-      "i18n_setup.ts",
-      "image_processor.ts",
-      "lazy_load.ts",
-      "left_hand_side.html.ts",
-      "left_hand_side.ts",
-      "lens_upload_dialog_icons.html.ts",
-      "lhs_brandmark.html.ts",
-      "lhs_brandmark.ts",
-      "lhs_error_view.html.ts",
-      "lhs_error_view.ts",
-      "lhs_expanded_header.html.ts",
-      "lhs_expanded_header.ts",
-      "lhs_ghost_loader.html.ts",
-      "lhs_ghost_loader.ts",
-      "lhs_google_wordmark.html.ts",
-      "metrics_utils.ts",
-      "new_tab_page_eager.ts",
-      "new_tab_page.ts",
-      "ntp_composebox.html.ts",
-      "ntp_composebox_context_menu.html.ts",
-      "ntp_composebox.ts",
-      "ntp_searchbox.html.ts",
-      "ntp_searchbox.ts",
-      "ntp_searchbox_contextual_entrypoint.html.ts",
-      "transparency.ts",
-      "utils.ts",
-      "window_proxy.ts",
-    ] + modules_ts_files + ntp_promo_ts_files + action_chips_ts_files +
-    preset_chip_ts_files + focus_mode_toggle_ts_files
+all_ts_files = [
+                 "background_manager.ts",
+                 "customize_dialog_types.ts",
+                 "doodle_icons.html.ts",
+                 "i18n_setup.ts",
+                 "image_processor.ts",
+                 "lazy_load.ts",
+                 "left_hand_side.html.ts",
+                 "left_hand_side.ts",
+                 "lens_upload_dialog_icons.html.ts",
+                 "lhs_brandmark.html.ts",
+                 "lhs_brandmark.ts",
+                 "lhs_error_view.html.ts",
+                 "lhs_error_view.ts",
+                 "lhs_expanded_header.html.ts",
+                 "lhs_expanded_header.ts",
+                 "lhs_ghost_loader.html.ts",
+                 "lhs_ghost_loader.ts",
+                 "lhs_google_wordmark.html.ts",
+                 "metrics_utils.ts",
+                 "new_tab_page_eager.ts",
+                 "new_tab_page.ts",
+                 "ntp_composebox.html.ts",
+                 "ntp_composebox_context_menu.html.ts",
+                 "ntp_composebox.ts",
+                 "ntp_searchbox.html.ts",
+                 "ntp_searchbox.ts",
+                 "ntp_searchbox_contextual_entrypoint.html.ts",
+                 "transparency.ts",
+                 "utils.ts",
+                 "window_proxy.ts",
+               ] + modules_ts_files + ntp_promo_ts_files +
+               action_chips_ts_files + preset_chip_ts_files +
+               focus_mode_toggle_ts_files
 
 # Files holding a Lit element definition and have an equivalent .html file.
 all_web_component_files = [
@@ -58,24 +58,24 @@ all_web_component_files = [
                             "voice_search_overlay.ts",
                           ] + modules_web_component_files
 
-all_css_files =
-    [
-      "app.css",
-      "doodle_share_dialog.css",
-      "iframe.css",
-      "left_hand_side.css",
-      "lens_form.css",
-      "lens_upload_dialog.css",
-      "lhs_brandmark.css",
-      "lhs_error_view.css",
-      "lhs_expanded_header.css",
-      "lhs_ghost_loader.css",
-      "logo.css",
-      "ntp_composebox.css",
-      "ntp_searchbox.css",
-      "voice_search_overlay.css",
-    ] + modules_css_files + ntp_promo_css_files + action_chips_css_files +
-    preset_chip_css_files + focus_mode_toggle_css_files
+all_css_files = [
+                  "app.css",
+                  "doodle_share_dialog.css",
+                  "iframe.css",
+                  "left_hand_side.css",
+                  "lens_form.css",
+                  "lens_upload_dialog.css",
+                  "lhs_brandmark.css",
+                  "lhs_error_view.css",
+                  "lhs_expanded_header.css",
+                  "lhs_ghost_loader.css",
+                  "logo.css",
+                  "ntp_composebox.css",
+                  "ntp_searchbox.css",
+                  "voice_search_overlay.css",
+                ] + modules_css_files + ntp_promo_css_files +
+                action_chips_css_files + preset_chip_css_files +
+                focus_mode_toggle_css_files
 
 # The lists below are shared with
 # //chrome/browser/resources/new_tab_page_extension, which compiles these
@@ -95,7 +95,6 @@ ntp_mojo_files_deps = [
   "//chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption:mojo_bindings_ts__generator",
   "//chrome/browser/new_tab_page/modules/v2/tab_groups:mojo_bindings_ts__generator",
   "//chrome/browser/new_tab_page/modules/widget_platform:mojo_bindings_ts__generator",
-  "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/customize_buttons:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/new_tab_page:mojo_bindings_ts__generator",
   "//chrome/browser/ui/webui/new_tab_page/action_chips:mojo_bindings_ts__generator",
@@ -121,7 +120,6 @@ ntp_mojo_files = [
   "$root_gen_dir/chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/url_visit_types.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom-webui.ts",
-  "$root_gen_dir/chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom-webui.ts",
   "$root_gen_dir/chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom-webui.ts",
