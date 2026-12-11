@@ -102,8 +102,11 @@
 
 #include <wrl/client.h>
 
+#include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_shortcut_win.h"
+#include "chrome/common/chrome_icon_resources_win.h"
+#include "content/public/browser/browser_thread.h"
 #include "ui/gfx/win/hwnd_util.h"
 #include "ui/views/win/hwnd_util.h"
 #endif
@@ -345,7 +348,7 @@ OmniboxEverywhereUIManager::OmniboxEverywhereUIManager(
       ,
       shortcut_helper_(base::ThreadPool::CreateCOMSTATaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN})),
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN})),
       is_on_current_virtual_desktop_(
           base::BindRepeating(&IsOnCurrentVirtualDesktop))
 #endif
@@ -382,12 +385,57 @@ bool OmniboxEverywhereUIManager::IsPointInDraggableRegion(
          draggable_region_->contains(point.x(), point.y());
 }
 
+void OmniboxEverywhereUIManager::OnDefaultSearchEngineChanged(
+    const TemplateURLService* template_url_service) {
+  const SearchEngineIcon icon = GetSearchEngineIcon(template_url_service);
+  const bool icon_changed =
+      icon != SearchEngineIcon::kUnknown && search_engine_icon_ != icon;
+  if (icon_changed) {
+    search_engine_icon_ = icon;
+  }
+
+  if (widget_ && profile_) {
+    widget_delegate_->UpdateWindowIconForSearchEngine(
+        TemplateURLServiceFactory::GetForProfile(profile_));
+  }
+
+#if BUILDFLAG(IS_WIN)
+  if (!icon_changed) {
+    return;
+  }
+  if constexpr (icon_resources::kOmniboxEverywhereIndex !=
+                icon_resources::kOmniboxEverywhereSearchLoupeIndex) {
+    // BEST_EFFORT tasks do not run until browser startup completes.
+    content::GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
+        ->PostTask(
+            FROM_HERE,
+            base::BindOnce(&OmniboxEverywhereUIManager::UpdateShortcutIcons,
+                           weak_factory_.GetWeakPtr()));
+  }
+  // Ephemeral widgets have no taskbar button.
+  if (widget_ && !prefs::IsEphemeralModelEnabled()) {
+    SetWindowRelaunchIcon(views::HWNDForWidget(widget_.get()),
+                          search_engine_icon_);
+  }
+#endif  // BUILDFLAG(IS_WIN)
+}
+
 #if BUILDFLAG(IS_WIN)
 void OmniboxEverywhereUIManager::CreateStartMenuShortcut(
     base::OnceCallback<void(bool)> callback) {
   shortcut_helper_
       .AsyncCall(&OmniboxEverywhereShortcutHelperWin::CreateStartMenuShortcut)
+      .WithArgs(search_engine_icon_)
       .Then(std::move(callback));
+}
+
+void OmniboxEverywhereUIManager::UpdateShortcutIcons() {
+  if (search_engine_icon_ == SearchEngineIcon::kUnknown) {
+    return;
+  }
+  shortcut_helper_
+      .AsyncCall(&OmniboxEverywhereShortcutHelperWin::UpdateShortcutIcons)
+      .WithArgs(search_engine_icon_);
 }
 
 void OmniboxEverywhereUIManager::DisableTaskbarPinning() {
@@ -692,7 +740,8 @@ void OmniboxEverywhereUIManager::CreateAndInitWidget(
 #if BUILDFLAG(IS_WIN)
   const HWND hwnd = views::HWNDForWidget(widget_.get());
   SetWindowProperties(hwnd, is_ephemeral,
-                      /*allow_pinning=*/!taskbar_pinning_disabled_);
+                      /*allow_pinning=*/!taskbar_pinning_disabled_,
+                      search_engine_icon_);
   // Ephemeral widgets are never pinnable, so they do not need the Start Menu
   // shortcut that the Shell requires for pinning.
   if (!is_ephemeral && !std::exchange(start_menu_shortcut_requested_, true)) {

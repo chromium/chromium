@@ -21,7 +21,9 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/path_service.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -30,6 +32,7 @@
 #include "base/threading/sequence_bound.h"
 #include "base/win/scoped_propvariant.h"
 #include "base/win/shortcut.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_icon_resources_win.h"
 #include "chrome/common/chrome_paths.h"
@@ -57,7 +60,7 @@ base::SequenceBound<OmniboxEverywhereShortcutHelperWin> MakeBoundHelper() {
   return base::SequenceBound<OmniboxEverywhereShortcutHelperWin>(
       base::ThreadPool::CreateCOMSTATaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-           base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN}));
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}));
 }
 
 }  // namespace
@@ -66,6 +69,32 @@ class OmniboxEverywhereShortcutWinTest : public ChromeViewsTestBase {
  public:
   OmniboxEverywhereShortcutWinTest() = default;
   ~OmniboxEverywhereShortcutWinTest() override = default;
+
+ protected:
+  base::FilePath GetStartMenuDir() const {
+    return base::PathService::CheckedGet(base::DIR_START_MENU);
+  }
+
+  base::FilePath GetTaskbarPinsDir() const {
+    return base::PathService::CheckedGet(base::DIR_TASKBAR_PINS);
+  }
+
+  base::FilePath GetImplicitAppShortcutsDir() const {
+    return base::PathService::CheckedGet(base::DIR_IMPLICIT_APP_SHORTCUTS);
+  }
+
+  int ReadIconIndex(const base::FilePath& shortcut_path) const {
+    base::win::ShortcutProperties props;
+    EXPECT_TRUE(base::win::ResolveShortcutProperties(
+        shortcut_path, base::win::ShortcutProperties::PROPERTIES_ICON, &props));
+    return props.icon_index;
+  }
+
+ private:
+  base::ScopedPathOverride start_menu_override_{base::DIR_START_MENU};
+  base::ScopedPathOverride taskbar_pins_override_{base::DIR_TASKBAR_PINS};
+  base::ScopedPathOverride implicit_app_shortcuts_override_{
+      base::DIR_IMPLICIT_APP_SHORTCUTS};
 };
 
 TEST_F(OmniboxEverywhereShortcutWinTest, GetAppUserModelId) {
@@ -108,7 +137,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, CreateStartMenuShortcutPerChannel) {
     install_static::ScopedInstallDetails install_details(
         /*system_level=*/false, index);
     OmniboxEverywhereShortcutHelperWin helper;
-    EXPECT_TRUE(helper.CreateStartMenuShortcut());
+    EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
     EXPECT_TRUE(base::PathExists(ShortcutPathIn(start_menu_dir.GetPath())));
   }
 
@@ -132,7 +161,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, CreateStartMenuShortcut) {
                                                start_menu_dir.GetPath());
 
   OmniboxEverywhereShortcutHelperWin helper;
-  EXPECT_TRUE(helper.CreateStartMenuShortcut());
+  EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 
   base::FilePath shortcut_path = ShortcutPathIn(start_menu_dir.GetPath());
   EXPECT_TRUE(base::PathExists(shortcut_path));
@@ -174,6 +203,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, SequenceBoundHelper) {
 
   base::test::TestFuture<bool> future;
   helper.AsyncCall(&OmniboxEverywhereShortcutHelperWin::CreateStartMenuShortcut)
+      .WithArgs(SearchEngineIcon::kGoogle)
       .Then(future.GetCallback());
   EXPECT_TRUE(future.Get());
 
@@ -184,9 +214,12 @@ TEST_F(OmniboxEverywhereShortcutWinTest, SequenceBoundHelper) {
 TEST_F(OmniboxEverywhereShortcutWinTest, SetWindowPropertiesNullHwndSafe) {
   // Verifies that calling SetWindowProperties with a null HWND
   // does not crash in either ephemeral or persistent mode.
-  SetWindowProperties(nullptr, /*is_ephemeral=*/true, /*allow_pinning=*/true);
-  SetWindowProperties(nullptr, /*is_ephemeral=*/false, /*allow_pinning=*/true);
-  SetWindowProperties(nullptr, /*is_ephemeral=*/false, /*allow_pinning=*/false);
+  SetWindowProperties(nullptr, /*is_ephemeral=*/true, /*allow_pinning=*/true,
+                      SearchEngineIcon::kGoogle);
+  SetWindowProperties(nullptr, /*is_ephemeral=*/false, /*allow_pinning=*/true,
+                      SearchEngineIcon::kGoogle);
+  SetWindowProperties(nullptr, /*is_ephemeral=*/false, /*allow_pinning=*/false,
+                      SearchEngineIcon::kGoogle);
 }
 
 TEST_F(OmniboxEverywhereShortcutWinTest, SetWindowPropertiesEphemeralMode) {
@@ -198,7 +231,8 @@ TEST_F(OmniboxEverywhereShortcutWinTest, SetWindowPropertiesEphemeralMode) {
 
   // Ephemeral windows are hidden from the taskbar, so pinning is suppressed
   // regardless of whether a Start Menu shortcut is available.
-  SetWindowProperties(hwnd, /*is_ephemeral=*/true, /*allow_pinning=*/true);
+  SetWindowProperties(hwnd, /*is_ephemeral=*/true, /*allow_pinning=*/true,
+                      SearchEngineIcon::kGoogle);
 
   Microsoft::WRL::ComPtr<IPropertyStore> pps;
   ASSERT_HRESULT_SUCCEEDED(
@@ -227,6 +261,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest,
       MakeBoundHelper();
   base::test::TestFuture<bool> future;
   helper.AsyncCall(&OmniboxEverywhereShortcutHelperWin::CreateStartMenuShortcut)
+      .WithArgs(SearchEngineIcon::kGoogle)
       .Then(future.GetCallback());
   EXPECT_TRUE(future.Get());
   EXPECT_TRUE(base::PathExists(shortcut_path));
@@ -239,7 +274,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, CreateStartMenuShortcutKeepsExisting) {
                                                start_menu_dir.GetPath());
 
   OmniboxEverywhereShortcutHelperWin helper;
-  ASSERT_TRUE(helper.CreateStartMenuShortcut());
+  ASSERT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 
   // Tags the up-to-date shortcut so that an unwanted rewrite is detectable;
   // the description is not one of the properties compared against.
@@ -249,7 +284,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, CreateStartMenuShortcutKeepsExisting) {
   ASSERT_TRUE(base::win::CreateOrUpdateShortcutLink(
       shortcut_path, tag, base::win::ShortcutOperation::kUpdateExisting));
 
-  EXPECT_TRUE(helper.CreateStartMenuShortcut());
+  EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 
   base::win::ShortcutProperties properties;
   ASSERT_TRUE(base::win::ResolveShortcutProperties(
@@ -275,7 +310,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest, CreateStartMenuShortcutUpdatesStale) {
       shortcut_path, stale, base::win::ShortcutOperation::kCreateAlways));
 
   OmniboxEverywhereShortcutHelperWin helper;
-  EXPECT_TRUE(helper.CreateStartMenuShortcut());
+  EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 
   base::win::ShortcutProperties properties;
   ASSERT_TRUE(base::win::ResolveShortcutProperties(
@@ -304,7 +339,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest,
   ASSERT_TRUE(base::WriteFile(shortcut_path, "not a shortcut"));
 
   OmniboxEverywhereShortcutHelperWin helper;
-  EXPECT_TRUE(helper.CreateStartMenuShortcut());
+  EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 
   base::win::ShortcutProperties properties;
   ASSERT_TRUE(base::win::ResolveShortcutProperties(
@@ -327,7 +362,7 @@ TEST_F(OmniboxEverywhereShortcutWinTest,
                                                /*create=*/false);
 
   OmniboxEverywhereShortcutHelperWin helper;
-  EXPECT_FALSE(helper.CreateStartMenuShortcut());
+  EXPECT_FALSE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
 }
 
 TEST_F(OmniboxEverywhereShortcutWinTest, SetWindowPropertiesPersistentMode) {
@@ -337,7 +372,8 @@ TEST_F(OmniboxEverywhereShortcutWinTest, SetWindowPropertiesPersistentMode) {
   HWND hwnd = views::HWNDForWidget(widget.get());
   ASSERT_NE(hwnd, nullptr);
 
-  SetWindowProperties(hwnd, /*is_ephemeral=*/false, /*allow_pinning=*/true);
+  SetWindowProperties(hwnd, /*is_ephemeral=*/false, /*allow_pinning=*/true,
+                      SearchEngineIcon::kGoogle);
 
   Microsoft::WRL::ComPtr<IPropertyStore> pps;
   ASSERT_HRESULT_SUCCEEDED(
@@ -385,7 +421,8 @@ TEST_F(OmniboxEverywhereShortcutWinTest,
   HWND hwnd = views::HWNDForWidget(widget.get());
   ASSERT_NE(hwnd, nullptr);
 
-  SetWindowProperties(hwnd, /*is_ephemeral=*/false, /*allow_pinning=*/false);
+  SetWindowProperties(hwnd, /*is_ephemeral=*/false, /*allow_pinning=*/false,
+                      SearchEngineIcon::kGoogle);
 
   Microsoft::WRL::ComPtr<IPropertyStore> pps;
   ASSERT_HRESULT_SUCCEEDED(
@@ -406,6 +443,123 @@ TEST_F(OmniboxEverywhereShortcutWinTest,
   EXPECT_NE(
       std::wstring(pv_appid.get().pwszVal).find(L"app_search_with_chrome"),
       std::wstring::npos);
+
+  widget->CloseNow();
+}
+
+TEST_F(OmniboxEverywhereShortcutWinTest,
+       CreateStartMenuShortcutForGenericSearchEngine) {
+  OmniboxEverywhereShortcutHelperWin helper;
+  EXPECT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGeneric));
+
+  EXPECT_EQ(
+      ReadIconIndex(ShortcutPathIn(GetStartMenuDir())),
+      static_cast<int>(icon_resources::kOmniboxEverywhereSearchLoupeIndex));
+}
+
+TEST_F(OmniboxEverywhereShortcutWinTest,
+       CreateStartMenuShortcutUnknownPreservesExistingIcon) {
+  OmniboxEverywhereShortcutHelperWin helper;
+  ASSERT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
+  ASSERT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kUnknown));
+
+  EXPECT_EQ(ReadIconIndex(ShortcutPathIn(GetStartMenuDir())),
+            static_cast<int>(icon_resources::kOmniboxEverywhereIndex));
+}
+
+TEST_F(OmniboxEverywhereShortcutWinTest,
+       UpdateShortcutIconsRewritesStartMenuAndPinnedCopies) {
+  OmniboxEverywhereShortcutHelperWin helper;
+  ASSERT_TRUE(helper.CreateStartMenuShortcut(SearchEngineIcon::kGoogle));
+  const base::FilePath start_menu_shortcut = ShortcutPathIn(GetStartMenuDir());
+
+  const base::FilePath pinned_copy = GetTaskbarPinsDir().Append(L"Pinned.lnk");
+  ASSERT_TRUE(base::CopyFile(start_menu_shortcut, pinned_copy));
+
+  const base::FilePath implicit_subdir =
+      GetImplicitAppShortcutsDir().AppendASCII("a");
+  ASSERT_TRUE(base::CreateDirectory(implicit_subdir));
+  const base::FilePath implicit_copy = implicit_subdir.Append(L"Implicit.lnk");
+  ASSERT_TRUE(base::CopyFile(start_menu_shortcut, implicit_copy));
+
+  helper.UpdateShortcutIcons(SearchEngineIcon::kGeneric);
+  EXPECT_EQ(
+      ReadIconIndex(start_menu_shortcut),
+      static_cast<int>(icon_resources::kOmniboxEverywhereSearchLoupeIndex));
+  EXPECT_EQ(
+      ReadIconIndex(pinned_copy),
+      static_cast<int>(icon_resources::kOmniboxEverywhereSearchLoupeIndex));
+  EXPECT_EQ(
+      ReadIconIndex(implicit_copy),
+      static_cast<int>(icon_resources::kOmniboxEverywhereSearchLoupeIndex));
+
+  helper.UpdateShortcutIcons(SearchEngineIcon::kGoogle);
+  EXPECT_EQ(ReadIconIndex(start_menu_shortcut),
+            static_cast<int>(icon_resources::kOmniboxEverywhereIndex));
+  EXPECT_EQ(ReadIconIndex(pinned_copy),
+            static_cast<int>(icon_resources::kOmniboxEverywhereIndex));
+  EXPECT_EQ(ReadIconIndex(implicit_copy),
+            static_cast<int>(icon_resources::kOmniboxEverywhereIndex));
+}
+
+TEST_F(OmniboxEverywhereShortcutWinTest,
+       UpdateShortcutIconsSkipsUnrelatedShortcuts) {
+  const base::FilePath other_app_shortcut =
+      GetTaskbarPinsDir().Append(L"OtherApp.lnk");
+  base::win::ShortcutProperties other_app_props;
+  other_app_props.set_target(base::FilePath(L"C:\\Windows\\notepad.exe"));
+  other_app_props.set_app_id(L"SomeOtherAppId");
+  other_app_props.set_icon(base::FilePath(L"C:\\Windows\\notepad.exe"), 0);
+  ASSERT_TRUE(base::win::CreateOrUpdateShortcutLink(
+      other_app_shortcut, other_app_props,
+      base::win::ShortcutOperation::kCreateAlways));
+
+  // Matching AUMID, but pointing to a different installation's executable.
+  const base::FilePath other_install_shortcut =
+      GetTaskbarPinsDir().Append(L"OtherInstall.lnk");
+  base::win::ShortcutProperties other_install_props;
+  other_install_props.set_target(base::FilePath(L"C:\\Windows\\notepad.exe"));
+  other_install_props.set_app_id(GetAppUserModelId());
+  other_install_props.set_icon(base::FilePath(L"C:\\Windows\\notepad.exe"), 0);
+  ASSERT_TRUE(base::win::CreateOrUpdateShortcutLink(
+      other_install_shortcut, other_install_props,
+      base::win::ShortcutOperation::kCreateAlways));
+
+  OmniboxEverywhereShortcutHelperWin helper;
+  helper.UpdateShortcutIcons(SearchEngineIcon::kGeneric);
+  EXPECT_EQ(ReadIconIndex(other_app_shortcut), 0);
+  EXPECT_EQ(ReadIconIndex(other_install_shortcut), 0);
+}
+
+TEST_F(OmniboxEverywhereShortcutWinTest,
+       SetWindowRelaunchIconUpdatesPropertyStore) {
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+                       views::Widget::InitParams::TYPE_WINDOW);
+  HWND hwnd = views::HWNDForWidget(widget.get());
+  ASSERT_NE(hwnd, nullptr);
+
+  SetWindowProperties(hwnd, /*is_ephemeral=*/false, /*allow_pinning=*/true,
+                      SearchEngineIcon::kGoogle);
+
+  auto read_relaunch_icon = [hwnd]() {
+    Microsoft::WRL::ComPtr<IPropertyStore> pps;
+    EXPECT_HRESULT_SUCCEEDED(
+        SHGetPropertyStoreForWindow(hwnd, IID_PPV_ARGS(&pps)));
+    base::win::ScopedPropVariant pv;
+    EXPECT_HRESULT_SUCCEEDED(
+        pps->GetValue(PKEY_AppUserModel_RelaunchIconResource, pv.Receive()));
+    EXPECT_EQ(pv.get().vt, VT_LPWSTR);
+    return std::wstring(pv.get().pwszVal);
+  };
+
+  EXPECT_TRUE(read_relaunch_icon().ends_with(base::StrCat(
+      {L",", base::NumberToWString(icon_resources::kOmniboxEverywhereIndex)})));
+
+  SetWindowRelaunchIcon(hwnd, SearchEngineIcon::kGeneric);
+  EXPECT_TRUE(read_relaunch_icon().ends_with(base::StrCat(
+      {L",", base::NumberToWString(
+                 icon_resources::kOmniboxEverywhereSearchLoupeIndex)})));
 
   widget->CloseNow();
 }

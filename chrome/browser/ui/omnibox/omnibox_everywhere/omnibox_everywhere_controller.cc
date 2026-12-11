@@ -168,6 +168,7 @@ void OmniboxEverywhereController::SetTargetProfile(Profile* profile) {
     }
   }
   background_mode_manager_->SetProfile(target_profile_);
+  NotifyUIManagerDefaultSearchEngineChanged();
 
   if (target_profile_) {
     PersistTargetProfilePath(target_profile_->GetPath());
@@ -194,6 +195,15 @@ void OmniboxEverywhereController::OnProfileManagerDestroying() {
 
 void OmniboxEverywhereController::OnTemplateURLServiceChanged() {
   background_mode_manager_->OnDefaultSearchEngineChanged();
+  NotifyUIManagerDefaultSearchEngineChanged();
+}
+
+void OmniboxEverywhereController::NotifyUIManagerDefaultSearchEngineChanged() {
+  if (!IsEnabled()) {
+    return;
+  }
+  ui_manager_->OnDefaultSearchEngineChanged(
+      template_url_service_observation_.GetSource());
 }
 
 void OmniboxEverywhereController::OnTemplateURLServiceShuttingDown() {
@@ -385,6 +395,8 @@ void OmniboxEverywhereController::OnEnabledPrefChanged() {
     // re-enabling creates a new widget.
     Close();
     ui_manager_->Shutdown();
+  } else {
+    NotifyUIManagerDefaultSearchEngineChanged();
   }
   ClearUserDisabledBackgroundPrefsIfEnforced();
 }

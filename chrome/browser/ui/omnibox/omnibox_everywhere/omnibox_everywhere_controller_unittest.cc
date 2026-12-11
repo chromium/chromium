@@ -16,6 +16,7 @@
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/background/omnibox_everywhere/omnibox_everywhere_background_mode_manager.h"
 #include "chrome/browser/global_features.h"
@@ -29,6 +30,7 @@
 #include "chrome/browser/status_icons/status_icon.h"
 #include "chrome/browser/status_icons/status_tray.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
@@ -150,6 +152,8 @@ class OmniboxEverywhereControllerTest : public ChromeViewsTestBase {
     ASSERT_TRUE(temp_start_menu_dir_.CreateUniqueTempDir());
     start_menu_override_.emplace(base::DIR_START_MENU,
                                  temp_start_menu_dir_.GetPath());
+    taskbar_pins_override_.emplace(base::DIR_TASKBAR_PINS);
+    implicit_app_shortcuts_override_.emplace(base::DIR_IMPLICIT_APP_SHORTCUTS);
 #endif
     ChromeViewsTestBase::SetUp();
     profile_ = std::make_unique<TestingProfile>();
@@ -198,6 +202,8 @@ class OmniboxEverywhereControllerTest : public ChromeViewsTestBase {
 #if BUILDFLAG(IS_WIN)
   base::ScopedTempDir temp_start_menu_dir_;
   std::optional<base::ScopedPathOverride> start_menu_override_;
+  std::optional<base::ScopedPathOverride> taskbar_pins_override_;
+  std::optional<base::ScopedPathOverride> implicit_app_shortcuts_override_;
 #endif
 };
 
@@ -1739,6 +1745,9 @@ TEST_F(OmniboxEverywhereGlobalFeaturesTest,
   ASSERT_TRUE(temp_start_menu_dir.CreateUniqueTempDir());
   base::ScopedPathOverride start_menu_override(base::DIR_START_MENU,
                                                temp_start_menu_dir.GetPath());
+  base::ScopedPathOverride taskbar_pins_override(base::DIR_TASKBAR_PINS);
+  base::ScopedPathOverride implicit_app_shortcuts_override(
+      base::DIR_IMPLICIT_APP_SHORTCUTS);
 #endif
   base::test::ScopedFeatureList feature_list{omnibox::kOmniboxEverywhere};
   TestingProfileManager* profile_manager =
@@ -1847,3 +1856,32 @@ TEST_F(OmniboxEverywhereGlobalFeaturesTest,
   TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
 }
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+
+TEST_F(OmniboxEverywhereControllerTest, SearchEngineIconFollowsTargetProfile) {
+  TestingPrefServiceSimple* local_state =
+      TestingBrowserProcess::GetGlobal()->GetTestingLocalState();
+  local_state->SetBoolean(omnibox_everywhere::prefs::kOmniboxEverywhereEnabled,
+                          false);
+
+  omnibox_everywhere::OmniboxEverywhereController controller;
+  controller.SetTargetProfile(profile_.get());
+  EXPECT_EQ(controller.ui_manager()->search_engine_icon_for_testing(),
+            omnibox_everywhere::SearchEngineIcon::kUnknown);
+
+  local_state->SetBoolean(omnibox_everywhere::prefs::kOmniboxEverywhereEnabled,
+                          true);
+  EXPECT_EQ(controller.ui_manager()->search_engine_icon_for_testing(),
+            BUILDFLAG(GOOGLE_CHROME_BRANDING)
+                ? omnibox_everywhere::SearchEngineIcon::kGoogle
+                : omnibox_everywhere::SearchEngineIcon::kGeneric);
+
+  SetDefaultSearchProvider(false);
+  EXPECT_EQ(controller.ui_manager()->search_engine_icon_for_testing(),
+            omnibox_everywhere::SearchEngineIcon::kGeneric);
+
+  SetDefaultSearchProvider(true);
+  EXPECT_EQ(controller.ui_manager()->search_engine_icon_for_testing(),
+            BUILDFLAG(GOOGLE_CHROME_BRANDING)
+                ? omnibox_everywhere::SearchEngineIcon::kGoogle
+                : omnibox_everywhere::SearchEngineIcon::kGeneric);
+}

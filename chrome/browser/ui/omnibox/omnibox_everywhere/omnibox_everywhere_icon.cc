@@ -19,6 +19,16 @@
 
 namespace omnibox_everywhere {
 
+SearchEngineIcon GetSearchEngineIcon(
+    const TemplateURLService* template_url_service) {
+  if (!template_url_service) {
+    return SearchEngineIcon::kUnknown;
+  }
+  return IsOmniboxEverywhereIconMonochrome(template_url_service)
+             ? SearchEngineIcon::kGeneric
+             : SearchEngineIcon::kGoogle;
+}
+
 gfx::ImageSkia GetOmniboxEverywhereIcon(
     const TemplateURLService* template_url_service,
     bool for_dark_background) {

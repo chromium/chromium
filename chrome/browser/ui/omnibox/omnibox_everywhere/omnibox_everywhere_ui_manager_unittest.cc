@@ -220,6 +220,8 @@ class OmniboxEverywhereUIManagerTest : public ChromeViewsTestBase {
     ASSERT_TRUE(temp_start_menu_dir_.CreateUniqueTempDir());
     start_menu_override_.emplace(base::DIR_START_MENU,
                                  temp_start_menu_dir_.GetPath());
+    taskbar_pins_override_.emplace(base::DIR_TASKBAR_PINS);
+    implicit_app_shortcuts_override_.emplace(base::DIR_IMPLICIT_APP_SHORTCUTS);
 #endif
     ChromeViewsTestBase::SetUp();
   }
@@ -256,6 +258,8 @@ class OmniboxEverywhereUIManagerTest : public ChromeViewsTestBase {
 #if BUILDFLAG(IS_WIN)
   base::ScopedTempDir temp_start_menu_dir_;
   std::optional<base::ScopedPathOverride> start_menu_override_;
+  std::optional<base::ScopedPathOverride> taskbar_pins_override_;
+  std::optional<base::ScopedPathOverride> implicit_app_shortcuts_override_;
 #endif
 };
 

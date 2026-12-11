@@ -11,6 +11,8 @@
 
 namespace omnibox_everywhere {
 
+enum class SearchEngineIcon;
+
 // Returns the channel-suffixed name shown for Omnibox Everywhere (e.g.
 // "Search with Chrome Canary"), used for the Start Menu shortcut and taskbar.
 std::wstring GetDisplayName();
@@ -22,7 +24,13 @@ std::wstring GetAppUserModelId();
 // properties for an Omnibox Everywhere widget window based on whether
 // ephemeral mode is active. Pass `allow_pinning` false when no Start Menu
 // shortcut is available; it must be decided here, before the AUMID is set.
-void SetWindowProperties(HWND hwnd, bool is_ephemeral, bool allow_pinning);
+void SetWindowProperties(HWND hwnd,
+                         bool is_ephemeral,
+                         bool allow_pinning,
+                         SearchEngineIcon icon);
+
+// Points the relaunch icon of an Omnibox Everywhere widget window at `icon`.
+void SetWindowRelaunchIcon(HWND hwnd, SearchEngineIcon icon);
 
 // Helper class for Windows shortcut operations that execute
 // synchronously on a background COM STA thread, managed via
@@ -38,8 +46,14 @@ class OmniboxEverywhereShortcutHelperWin {
       const OmniboxEverywhereShortcutHelperWin&) = delete;
 
   // Creates the Start Menu shortcut if absent or stale, and returns whether a
-  // usable one exists. Must run on a COM STA thread supporting blocking I/O.
-  bool CreateStartMenuShortcut();
+  // usable one exists. An existing shortcut keeps its icon while `icon` is
+  // unknown. Must run on a COM STA thread supporting blocking I/O.
+  bool CreateStartMenuShortcut(SearchEngineIcon icon);
+
+  // Applies `icon` to the existing Start Menu shortcut and to the copies the
+  // Shell made when the user pinned it. Does nothing while `icon` is unknown.
+  // Must run on a COM STA thread supporting blocking I/O.
+  void UpdateShortcutIcons(SearchEngineIcon icon);
 };
 
 }  // namespace omnibox_everywhere

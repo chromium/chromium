@@ -51,6 +51,9 @@ enum {
   // The Omnibox Everywhere icon.
   kOmniboxEverywhereIndex = 13,
 
+  // The Omnibox Everywhere icon for a non-Google default search engine.
+  kOmniboxEverywhereSearchLoupeIndex = 14,
+
 #else   // BUILDFLAG(GOOGLE_CHROME_BRANDING)
   // The Chromium App Launcher icon.
   kAppLauncherIndex = 1,
@@ -69,6 +72,9 @@ enum {
 
   // The Chromium Omnibox Everywhere icon.
   kOmniboxEverywhereIndex = 6,
+
+  // Chromium shows the same icon for every default search engine.
+  kOmniboxEverywhereSearchLoupeIndex = kOmniboxEverywhereIndex,
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 };
 

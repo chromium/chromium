@@ -215,6 +215,10 @@ class OmniboxEverywhereController
   // and no target profile is currently loaded.
   void MaybeLoadPersistedTargetProfile();
 
+  // Notifies `ui_manager_` of the target profile's default search engine when
+  // the feature is enabled.
+  void NotifyUIManagerDefaultSearchEngineChanged();
+
   BooleanPrefMember enabled_pref_member_;
   BooleanPrefMember hotkey_pref_member_;
   StringPrefMember hotkey_string_pref_member_;

@@ -11,6 +11,19 @@ class TemplateURLService;
 
 namespace omnibox_everywhere {
 
+// The search engine icon variant shown for Omnibox Everywhere.
+enum class SearchEngineIcon {
+  // The default search engine is not known yet.
+  kUnknown,
+  kGoogle,
+  kGeneric,
+};
+
+// Returns the `SearchEngineIcon` variant for `template_url_service`, or
+// `kUnknown` if `template_url_service` is null.
+SearchEngineIcon GetSearchEngineIcon(
+    const TemplateURLService* template_url_service);
+
 // Returns the `ImageSkia` icon for Omnibox Everywhere based on branding
 // buildflags. On branded builds, the Google "G" is returned when
 // `template_url_service` indicates that Google is the default search engine,
