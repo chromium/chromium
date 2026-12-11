@@ -429,3 +429,27 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_ThreadsRailRequiresLhsRailConfig) {
       load_time_data_ineligible.FindBool("enableThreadsRail").value_or(true));
   EXPECT_EQ(load_time_data_ineligible.FindDict("lhsRailConfig"), nullptr);
 }
+
+TEST_F(NewTabPageUITest, GetLoadTimeData_ThreadsRailLoadTimeoutMs) {
+  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      &profile(),
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list{
+        ntp_features::kNtpThreadsRail};
+    base::DictValue load_time_data = ntp::BuildLoadTimeData(
+        &profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(load_time_data.FindInt("threadsRailLoadTimeoutMs"), 0);
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeatureWithParameters(
+        ntp_features::kNtpThreadsRail,
+        {{"NtpThreadsRailLoadTimeoutMs", "15000"}});
+    base::DictValue load_time_data = ntp::BuildLoadTimeData(
+        &profile(), /*session_allows_drag_and_drop=*/false);
+    EXPECT_EQ(load_time_data.FindInt("threadsRailLoadTimeoutMs"), 15000);
+  }
+}

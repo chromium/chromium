@@ -9,7 +9,7 @@ import 'chrome://new-tab-page/lazy_load.js';
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {Doodle, LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
-import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, EXPANDED_LHS_LOAD_TIMEOUT_MS, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -20,6 +20,7 @@ import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.
 
 import {installMock, keydown, LAYOUT_TOLERANCE_PX} from './test_support.js';
 
+const EXPANDED_LHS_LOAD_TIMEOUT_MS = 30000;
 const EXPANDED_LHS_ORIGIN = 'https://www.google.com';
 const EXPANDED_LHS_URL = `${EXPANDED_LHS_ORIGIN}/search?nem=341`;
 const EXPAND_RAIL_CONFIG = {
@@ -135,6 +136,7 @@ suite('NewTabPageLeftHandSideTest', () => {
       enableThreadsRailBrandmarkOverlay: false,
       expandedLhsUrl: EXPANDED_LHS_URL,
       lhsRailConfig: {items: []},
+      threadsRailLoadTimeoutMs: 0,
       threadsRailPreloadDebounceMs: 0,
     });
     metrics = fakeMetricsPrivate();
@@ -960,6 +962,9 @@ suite('NewTabPageLeftHandSideTest', () => {
       });
 
   test('shows error view immediately when offline on expand', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('onLine', false);
     await createLeftHandSide();
 
@@ -984,6 +989,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   });
 
   test('shows error view after load timeout', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('setTimeout', 7);
     windowProxy.setResultFor('now', 100);
     await createLeftHandSide();
@@ -1012,7 +1020,51 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
   });
 
+  test(
+      'does not start load timeout when threadsRailLoadTimeoutMs is 0',
+      async () => {
+        windowProxy.setResultFor('setTimeout', 7);
+        windowProxy.setResultFor('now', 100);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+        assertTrue(isGhostLoaderVisible());
+        assertFalse(!!getErrorView());
+
+        windowProxy.setResultFor('now', 500);
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY});
+        await microtasksFinished();
+
+        assertFalse(isGhostLoaderVisible());
+        const expanded = getExpandedIframe();
+        assertTrue(!!expanded);
+        assertFalse(expanded.hidden);
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.GhostLoaderShownDuration', 400));
+      });
+
+  test(
+      'does not start load timeout when threadsRailLoadTimeoutMs is negative',
+      async () => {
+        loadTimeData.overrideValues({
+          threadsRailLoadTimeoutMs: -1,
+        });
+        windowProxy.setResultFor('setTimeout', 7);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+        assertTrue(isGhostLoaderVisible());
+        assertFalse(!!getErrorView());
+      });
+
   test('cancels load timeout when iframe is ready', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('setTimeout', 7);
     await createLeftHandSide();
     await expandLeftHandSide();
@@ -1030,6 +1082,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   });
 
   test('cancels load timeout when collapsed from ghost loader', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('setTimeout', 7);
     await createLeftHandSide();
     await expandLeftHandSide();
@@ -1044,6 +1099,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   });
 
   test('cancels load timeout when disconnected', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('setTimeout', 7);
     await createLeftHandSide();
     await expandLeftHandSide();
@@ -1057,6 +1115,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   test(
       'ignores stale NTP_LHS_READY from discarded iframe after retry',
       async () => {
+        loadTimeData.overrideValues({
+          threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+        });
         windowProxy.setResultFor('setTimeout', 7);
         await createLeftHandSide();
         await expandLeftHandSide();
@@ -1092,6 +1153,9 @@ suite('NewTabPageLeftHandSideTest', () => {
       });
 
   test('reloads expanded iframe on retry when back online', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('onLine', false);
     await createLeftHandSide();
     await expandLeftHandSide();
@@ -1130,6 +1194,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   });
 
   test('replaces failed iframe on retry after load timeout', async () => {
+    loadTimeData.overrideValues({
+      threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+    });
     windowProxy.setResultFor('setTimeout', 7);
     await createLeftHandSide();
     await expandLeftHandSide();
@@ -1218,6 +1285,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   test(
       'clears error state and failed iframe when error view closes',
       async () => {
+        loadTimeData.overrideValues({
+          threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+        });
         windowProxy.setResultFor('setTimeout', 7);
         await createLeftHandSide();
         await expandLeftHandSide();
@@ -1290,6 +1360,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   test(
       'keeps loading after timeout and shows ready iframe on retry',
       async () => {
+        loadTimeData.overrideValues({
+          threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+        });
         windowProxy.setResultFor('setTimeout', 7);
         await createLeftHandSide();
         await expandLeftHandSide();
@@ -1341,6 +1414,9 @@ suite('NewTabPageLeftHandSideTest', () => {
   test(
       'preserves background-loaded iframe when closing error view',
       async () => {
+        loadTimeData.overrideValues({
+          threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+        });
         windowProxy.setResultFor('setTimeout', 7);
         await createLeftHandSide();
         await expandLeftHandSide();
@@ -2401,7 +2477,10 @@ suite('NewTabPageLeftHandSideTest', () => {
   test(
       'focuses error view on offline load and restores focus on close',
       async () => {
-        loadTimeData.overrideValues({lhsRailConfig: EXPAND_RAIL_CONFIG});
+        loadTimeData.overrideValues({
+          lhsRailConfig: EXPAND_RAIL_CONFIG,
+          threadsRailLoadTimeoutMs: EXPANDED_LHS_LOAD_TIMEOUT_MS,
+        });
         windowProxy.setResultFor('onLine', false);
         await createLeftHandSide();
 

@@ -310,6 +310,11 @@ extern const base::FeatureParam<int> kBookmarkBarCountThreshold;
 extern const base::FeatureParam<base::TimeDelta>
     kBookmarkBarMinStalenessTimeInterval;
 
+// Parameter determining the timeout after which the expanded Threads Rail
+// ghost loader shows an error view if the iframe has not become ready, in
+// milliseconds. A value <= 0 disables the timeout.
+extern const base::FeatureParam<int> kNtpThreadsRailLoadTimeoutMsParam;
+
 // Parameter determining the debounce duration before preloading the expanded
 // Threads Rail iframe on hover or focus, in milliseconds.
 extern const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam;

@@ -590,6 +590,8 @@ const base::FeatureParam<base::TimeDelta> kBookmarkBarMinStalenessTimeInterval(
     "BookmarkBarMinStalenessTimeInterval",
     base::Days(1));
 
+const base::FeatureParam<int> kNtpThreadsRailLoadTimeoutMsParam{
+    &ntp_features::kNtpThreadsRail, "NtpThreadsRailLoadTimeoutMs", 0};
 const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam{
     &ntp_features::kNtpThreadsRail, "NtpThreadsRailPreloadDebounceMs", 100};
 

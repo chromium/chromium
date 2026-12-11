@@ -25,9 +25,6 @@ import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
 
-// Expanding while already offline shows the error view immediately instead.
-export const EXPANDED_LHS_LOAD_TIMEOUT_MS = 30000;
-
 type NtpLhsThemeKey = keyof NtpLhsThemePalette;
 
 interface NtpLhsSetThemeMessage {
@@ -218,12 +215,19 @@ export class LeftHandSideElement extends CrLitElement {
   // iframe.
   protected readonly lhsLabel_: string =
       loadTimeData.getString('aimThreadsHistoryLabel');
+  // Timeout in milliseconds after which the ghost loader shows an error view if
+  // the expanded iframe has not posted NTP_LHS_READY. Disabled when <= 0; tuned
+  // via NewTabPage.ThreadsRail.GhostLoaderShownDuration.
+  private readonly threadsRailLoadTimeoutMs_: number =
+      loadTimeData.valueExists('threadsRailLoadTimeoutMs') ?
+      loadTimeData.getInteger('threadsRailLoadTimeoutMs') :
+      0;
   private eventTracker_: EventTracker = new EventTracker();
   // Width of the folded rail, measured once it has rendered.
   private collapsedWidth_: number = 0;
   private preloadTimerId_: number|null = null;
-  // Times out the ghost loader, see EXPANDED_LHS_LOAD_TIMEOUT_MS. Running
-  // only while the ghost loader is the primary view.
+  // Times out the ghost loader after threadsRailLoadTimeoutMs_ when > 0.
+  // Running only while the ghost loader is the primary view.
   private loadTimeoutId_: number|null = null;
   private isFoldedHovered_: boolean = false;
   private isFoldedFocused_: boolean = false;
@@ -309,7 +313,9 @@ export class LeftHandSideElement extends CrLitElement {
       }
       if (this.view_ === LhsView.GHOST_LOADER) {
         this.ghostLoaderShownTime_ = WindowProxy.getInstance().now();
-        this.startLoadTimeout_();
+        if (this.threadsRailLoadTimeoutMs_ > 0) {
+          this.startLoadTimeout_();
+        }
         this.preloadExpanded_();
       } else {
         this.cancelLoadTimeout_();
@@ -517,7 +523,7 @@ export class LeftHandSideElement extends CrLitElement {
       // Any in-flight iframe stays mounted so it can finish loading in the
       // background and appear immediately when the user retries.
       this.loadError_ = true;
-    }, EXPANDED_LHS_LOAD_TIMEOUT_MS);
+    }, this.threadsRailLoadTimeoutMs_);
   }
 
   private cancelLoadTimeout_() {

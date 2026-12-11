@@ -759,6 +759,8 @@ base::DictValue BuildLoadTimeData(Profile* profile,
            enable_threads_rail &&
                base::FeatureList::IsEnabled(
                    ntp_features::kNtpThreadsRailBrandmarkOverlay));
+  dict.Set("threadsRailLoadTimeoutMs",
+           ntp_features::kNtpThreadsRailLoadTimeoutMsParam.Get());
   dict.Set("threadsRailPreloadDebounceMs",
            ntp_features::kNtpThreadsRailPreloadDebounceMsParam.Get());
   if (enable_threads_rail && lhs_rail_config) {
