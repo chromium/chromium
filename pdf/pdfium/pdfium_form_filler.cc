@@ -20,6 +20,7 @@
 #include "pdf/pdfium/pdfium_engine.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/pdfium/public/fpdf_annot.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/gfx/geometry/rect.h"
 #include "v8/include/v8-isolate.h"
@@ -348,7 +349,7 @@ void PDFiumFormFiller::Form_DoURIAction(FPDF_FORMFILLINFO* param,
   }
 
   engine->client_->NavigateTo(std::string(uri),
-                              WindowOpenDisposition::kCurrentTab);
+                              ui::mojom::WindowOpenDisposition::kCurrentTab);
 }
 
 // static
@@ -384,7 +385,7 @@ void PDFiumFormFiller::Form_DoURIActionWithKeyboardModifier(
   bool meta_key = !!(modifiers & blink::WebInputEvent::Modifiers::kMetaKey);
   bool shift_key = !!(modifiers & blink::WebInputEvent::Modifiers::kShiftKey);
 
-  WindowOpenDisposition disposition = ui::DispositionFromClick(
+  ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromClick(
       middle_button, alt_key, ctrl_key, meta_key, shift_key);
 
   engine->client_->NavigateTo(std::string(uri), disposition);

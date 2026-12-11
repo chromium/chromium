@@ -73,6 +73,7 @@
 #include "third_party/skia/include/core/SkRefCnt.h"
 #include "third_party/skia/include/core/SkTypeface.h"
 #include "third_party/skia/include/core/SkTypes.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -184,7 +185,7 @@ class MockTestClient : public TestClient {
   MOCK_METHOD(void, ScrollToPage, (int), (override));
   MOCK_METHOD(void,
               NavigateTo,
-              (const std::string&, WindowOpenDisposition),
+              (const std::string&, ui::mojom::WindowOpenDisposition),
               (override));
   MOCK_METHOD(void,
               FormFieldFocusChange,
@@ -1118,7 +1119,8 @@ TEST_P(PDFiumEngineTest, LinkNavigates) {
   // Plugin size chosen so all pages of the document are visible.
   engine->PluginSizeUpdated({1024, 4096});
 
-  EXPECT_CALL(client, NavigateTo("", WindowOpenDisposition::kCurrentTab));
+  EXPECT_CALL(client,
+              NavigateTo("", ui::mojom::WindowOpenDisposition::kCurrentTab));
   constexpr gfx::PointF kMiddlePosition(100, 230);
   EXPECT_TRUE(engine->HandleInputEvent(
       CreateLeftClickWebMouseEventAtPosition(kMiddlePosition)));

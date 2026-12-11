@@ -17,6 +17,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/pdfium/public/fpdf_annot.h"
 #include "third_party/pdfium/public/fpdf_formfill.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/size.h"
 #include "v8/include/v8-isolate.h"
@@ -44,7 +45,7 @@ class FormFillerTestClient : public TestClient {
   MOCK_METHOD(void, ScrollToY, (int, bool), (override));
   MOCK_METHOD(void,
               NavigateTo,
-              (const std::string&, WindowOpenDisposition),
+              (const std::string&, ui::mojom::WindowOpenDisposition),
               (override));
 };
 
@@ -96,17 +97,26 @@ TEST_P(FormFillerTest, DoURIActionWithKeyboardModifier) {
   const char kUri[] = "https://www.google.com/";
   {
     InSequence sequence;
-    EXPECT_CALL(client, NavigateTo(kUri, WindowOpenDisposition::kCurrentTab));
-    EXPECT_CALL(client, NavigateTo(kUri, WindowOpenDisposition::kSaveToDisk));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kCurrentTab));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kSaveToDisk));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kNewBackgroundTab));
     EXPECT_CALL(client,
-                NavigateTo(kUri, WindowOpenDisposition::kNewBackgroundTab));
-    EXPECT_CALL(client, NavigateTo(kUri, WindowOpenDisposition::kNewWindow));
-    EXPECT_CALL(client,
-                NavigateTo(kUri, WindowOpenDisposition::kNewForegroundTab));
-    EXPECT_CALL(client,
-                NavigateTo(kUri, WindowOpenDisposition::kNewBackgroundTab));
-    EXPECT_CALL(client,
-                NavigateTo(kUri, WindowOpenDisposition::kNewForegroundTab));
+                NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kNewWindow));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kNewForegroundTab));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kNewBackgroundTab));
+    EXPECT_CALL(
+        client,
+        NavigateTo(kUri, ui::mojom::WindowOpenDisposition::kNewForegroundTab));
   }
 
   constexpr blink::WebInputEvent::Modifiers kModifierKey =

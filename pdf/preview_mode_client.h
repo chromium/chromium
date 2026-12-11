@@ -16,6 +16,7 @@
 #include "pdf/buildflags.h"
 #include "pdf/pdfium/pdfium_engine_client.h"
 #include "services/screen_ai/buildflags/buildflags.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 
 namespace chrome_pdf {
 
@@ -41,7 +42,7 @@ class PreviewModeClient : public PDFiumEngineClient {
   void ScrollBy(const gfx::Vector2d& scroll_delta) override;
   void ScrollToPage(int page) override;
   void NavigateTo(const std::string& url,
-                  WindowOpenDisposition disposition) override;
+                  ui::mojom::WindowOpenDisposition disposition) override;
   void UpdateCursor(ui::mojom::CursorType cursor_type) override;
   void UpdateTickMarks(const std::vector<gfx::Rect>& tickmarks) override;
   void NotifyNumberOfFindResultsChanged(int total, bool final_result) override;

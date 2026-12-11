@@ -19,6 +19,7 @@
 #include "pdf/loader/url_loader.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 namespace chrome_pdf {
 
@@ -61,8 +62,9 @@ void PreviewModeClient::ScrollToPage(int page) {
   NOTREACHED();
 }
 
-void PreviewModeClient::NavigateTo(const std::string& url,
-                                   WindowOpenDisposition disposition) {
+void PreviewModeClient::NavigateTo(
+    const std::string& url,
+    ui::mojom::WindowOpenDisposition disposition) {
   NOTREACHED();
 }
 

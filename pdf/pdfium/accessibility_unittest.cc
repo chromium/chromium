@@ -24,6 +24,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/pdfium/public/fpdf_edit.h"
 #include "ui/accessibility/accessibility_features.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -748,7 +749,7 @@ class NavigationEnabledTestClient : public TestClient {
   ~NavigationEnabledTestClient() override = default;
 
   void NavigateTo(const std::string& url,
-                  WindowOpenDisposition disposition) override {
+                  ui::mojom::WindowOpenDisposition disposition) override {
     url_ = url;
     disposition_ = disposition;
   }
@@ -767,7 +768,7 @@ class NavigationEnabledTestClient : public TestClient {
   }
 
   const std::string& url() const { return url_; }
-  WindowOpenDisposition disposition() const { return disposition_; }
+  ui::mojom::WindowOpenDisposition disposition() const { return disposition_; }
   int page() const { return page_; }
   int x_in_pixels() const { return x_in_pixels_; }
   int y_in_pixels() const { return y_in_pixels_; }
@@ -775,7 +776,8 @@ class NavigationEnabledTestClient : public TestClient {
 
  private:
   std::string url_;
-  WindowOpenDisposition disposition_ = WindowOpenDisposition::kUnknown;
+  ui::mojom::WindowOpenDisposition disposition_ =
+      ui::mojom::WindowOpenDisposition::kUnknown;
   int page_ = -1;
   float x_in_pixels_ = 0;
   float y_in_pixels_ = 0;
@@ -795,7 +797,8 @@ TEST_P(AccessibilityTest, WebLinkClickActionHandling) {
   action_data.annotation_index = 0;
   engine->HandleAccessibilityAction(action_data);
   EXPECT_EQ("http://yahoo.com", client.url());
-  EXPECT_EQ(WindowOpenDisposition::kCurrentTab, client.disposition());
+  EXPECT_EQ(ui::mojom::WindowOpenDisposition::kCurrentTab,
+            client.disposition());
 }
 
 TEST_P(AccessibilityTest, InternalLinkClickActionHandling) {

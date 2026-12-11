@@ -113,6 +113,7 @@
 #include "third_party/skia/include/core/SkSize.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/text/bytes_formatting.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/blink/blink_event_util.h"
@@ -1275,8 +1276,9 @@ void PdfViewWebPlugin::ScrollToPage(int page) {
       base::DictValue().Set("type", "goToPage").Set("page", page));
 }
 
-void PdfViewWebPlugin::NavigateTo(const std::string& url,
-                                  WindowOpenDisposition disposition) {
+void PdfViewWebPlugin::NavigateTo(
+    const std::string& url,
+    ui::mojom::WindowOpenDisposition disposition) {
   client_->PostMessage(base::DictValue()
                            .Set("type", "navigate")
                            .Set("url", url)

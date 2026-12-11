@@ -98,6 +98,7 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/insets.h"
@@ -2345,7 +2346,7 @@ bool PDFiumEngine::OnRightMouseDown(const blink::WebMouseEvent& event) {
 bool PDFiumEngine::NavigateToLinkDestination(
     PDFiumPage::Area area,
     const PDFiumPage::LinkTarget& target,
-    WindowOpenDisposition disposition) {
+    ui::mojom::WindowOpenDisposition disposition) {
   if (area == PDFiumPage::WEBLINK_AREA) {
     client_->NavigateTo(target.url, disposition);
     SetFieldFocus(FocusFieldType::kNoFocus);
@@ -2356,7 +2357,7 @@ bool PDFiumEngine::NavigateToLinkDestination(
       return true;
     }
 
-    if (disposition == WindowOpenDisposition::kCurrentTab) {
+    if (disposition == ui::mojom::WindowOpenDisposition::kCurrentTab) {
       client_->NavigateToDestination(target.page,
                                      base::OptionalToPtr(target.x_in_pixels),
                                      base::OptionalToPtr(target.y_in_pixels),
@@ -2402,7 +2403,7 @@ bool PDFiumEngine::OnMouseUp(const blink::WebMouseEvent& event) {
     bool meta_key = !!(modifiers & blink::WebInputEvent::Modifiers::kMetaKey);
     bool shift_key = !!(modifiers & blink::WebInputEvent::Modifiers::kShiftKey);
 
-    WindowOpenDisposition disposition = ui::DispositionFromClick(
+    ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromClick(
         middle_button, alt_key, ctrl_key, meta_key, shift_key);
 
     if (NavigateToLinkDestination(point_data.area, point_data.target,
@@ -3205,8 +3206,8 @@ void PDFiumEngine::HandleAccessibilityAction(
           PDFiumPage::Area area =
               pages_[action_data.page_index]->GetLinkTargetAtIndex(
                   action_data.annotation_index, &target);
-          NavigateToLinkDestination(area, target,
-                                    WindowOpenDisposition::kCurrentTab);
+          NavigateToLinkDestination(
+              area, target, ui::mojom::WindowOpenDisposition::kCurrentTab);
         }
       }
       return;

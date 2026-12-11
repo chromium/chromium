@@ -52,6 +52,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/vector2d_f.h"
@@ -373,7 +374,7 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
   void ScrollBy(const gfx::Vector2d& delta) override;
   void ScrollToPage(int page) override;
   void NavigateTo(const std::string& url,
-                  WindowOpenDisposition disposition) override;
+                  ui::mojom::WindowOpenDisposition disposition) override;
   void NavigateToDestination(int page,
                              const float* x,
                              const float* y,

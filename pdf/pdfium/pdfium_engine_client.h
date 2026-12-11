@@ -18,7 +18,7 @@
 #include "services/screen_ai/buildflags/buildflags.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-forward.h"
-#include "ui/base/window_open_disposition.h"
+#include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/gfx/geometry/rect.h"
 #include "v8/include/v8-forward.h"
 
@@ -79,7 +79,7 @@ class PDFiumEngineClient {
 
   // Navigate to the given url.
   virtual void NavigateTo(const std::string& url,
-                          WindowOpenDisposition disposition) {}
+                          ui::mojom::WindowOpenDisposition disposition) {}
 
   // Navigate to the given destination. Zero-based `page` index. `x`, `y` and
   // `zoom` are optional and can be nullptr.
