@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/inspector/inspector_emulation_agent.h"
 
+#include <optional>
+
 #include "base/feature_list.h"
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
@@ -24,6 +26,7 @@
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/inspector/dev_tools_emulator.h"
+#include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
 #include "third_party/blink/renderer/core/inspector/locale_controller.h"
 #include "third_party/blink/renderer/core/inspector/protocol/dom.h"
 #include "third_party/blink/renderer/core/inspector/protocol/emulation.h"
@@ -338,6 +341,15 @@ protocol::Response InspectorEmulationAgent::setScriptExecutionDisabled(
   if (script_execution_disabled_.Get() == value)
     return response;
   script_execution_disabled_.Set(value);
+  std::optional<Page::ScopedDeferMediaQueryInvalidation> defer_scope;
+  if (InspectorTaskRunner::IsInterruptingOnCurrentThread()) {
+    // Defer `kMediaQuery` settings invalidation while executing inside a V8 API
+    // interrupt so `SetScriptEnabled()` updates `Settings::script_enabled_`
+    // synchronously (keeping subsequent script execution blocked immediately)
+    // without mutating `StyleEngine` or inspector state mid-recalc or during an
+    // active-stylesheet update.
+    defer_scope.emplace(*GetWebViewImpl()->GetPage());
+  }
   GetWebViewImpl()->GetDevToolsEmulator()->SetScriptExecutionDisabled(value);
   return response;
 }

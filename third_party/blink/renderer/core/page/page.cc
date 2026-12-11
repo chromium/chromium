@@ -1068,6 +1068,11 @@ void Page::SettingsChanged(ChangeType change_type) {
       UpdateAcceleratedCompositingSettings();
       break;
     case ChangeType::kMediaQuery:
+      if (defer_media_query_invalidation_count_ > 0) {
+        ScheduleDeferredMediaQuerySettingsChanged();
+        break;
+      }
+      has_pending_media_query_settings_changed_ = false;
       ForEachActiveDocument([](Document& document) {
         document.MediaQueryAffectingValueChanged(MediaValueChange::kOther);
         if (RuntimeEnabledFeatures::WebPreferencesEnabled()) {
@@ -1401,11 +1406,42 @@ void Page::WillBeDestroyed() {
   page_visibility_observer_set_.clear();
 
   page_scheduler_ = nullptr;
+  has_pending_media_query_settings_changed_ = false;
 
   if (close_task_handler_) {
     close_task_handler_->SetPage(nullptr);
     close_task_handler_ = nullptr;
   }
+}
+
+Page::ScopedDeferMediaQueryInvalidation::ScopedDeferMediaQueryInvalidation(
+    Page& page)
+    : page_(page) {
+  ++page_.defer_media_query_invalidation_count_;
+}
+
+Page::ScopedDeferMediaQueryInvalidation::~ScopedDeferMediaQueryInvalidation() {
+  CHECK_GT(page_.defer_media_query_invalidation_count_, 0);
+  --page_.defer_media_query_invalidation_count_;
+}
+
+void Page::ScheduleDeferredMediaQuerySettingsChanged() {
+  if (has_pending_media_query_settings_changed_ || !MainFrame() ||
+      !GetPageScheduler()) {
+    return;
+  }
+  has_pending_media_query_settings_changed_ = true;
+  GetPageScheduler()->GetAgentGroupScheduler().DefaultTaskRunner()->PostTask(
+      FROM_HERE, BindOnce(&Page::FlushDeferredMediaQuerySettingsChanged,
+                          WrapWeakPersistent(this)));
+}
+
+void Page::FlushDeferredMediaQuerySettingsChanged() {
+  if (!has_pending_media_query_settings_changed_ ||
+      defer_media_query_invalidation_count_ > 0) {
+    return;
+  }
+  SettingsChanged(ChangeType::kMediaQuery);
 }
 
 ScrollbarTheme& Page::GetScrollbarTheme() const {

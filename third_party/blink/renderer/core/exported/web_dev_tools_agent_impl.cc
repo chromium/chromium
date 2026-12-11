@@ -699,9 +699,12 @@ void WebDevToolsAgentImpl::DidProcessTask(
     const base::PendingTask& pending_task) {
   if (network_agents_.empty())
     return;
-  v8::Isolate* isolate =
-      inspected_frames_->Root()->GetPage()->GetAgentGroupScheduler().Isolate();
+  Page* page = inspected_frames_->Root()->GetPage();
+  v8::Isolate* isolate = page->GetAgentGroupScheduler().Isolate();
   ThreadDebugger::IdleStarted(isolate);
+  if (!agent_->IsInterruptingExecution()) {
+    page->FlushDeferredMediaQuerySettingsChanged();
+  }
   FlushProtocolNotifications();
 }
 

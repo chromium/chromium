@@ -1,0 +1,6 @@
+Crash regression and ordering test: Emulation.setScriptExecutionDisabled does not re-enter style recalc via ScriptRegexp::Match, and subsequent CSS queries observe the updated @media (scripting) state.
+evalResult: done
+mediaQueryResultChanged received
+colorWhenDisabled: rgb(0, 128, 0)
+colorWhenReenabled: rgb(0, 0, 0)
+

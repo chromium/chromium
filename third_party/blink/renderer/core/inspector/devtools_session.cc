@@ -26,6 +26,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
 #include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
 #include "third_party/blink/renderer/core/inspector/v8_inspector_string.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
@@ -350,6 +351,15 @@ void DevToolsSession::DispatchProtocolCommandImpl(
   // detach, so we have to check it here.
   if (IsDetached()) {
     return;
+  }
+  // Apply any media-query settings invalidation deferred during an earlier V8
+  // interrupt (e.g. `Emulation.setScriptExecutionDisabled`) before dispatching
+  // a normal protocol command so CSS queries observe up-to-date `@media`
+  // state regardless of task-queue scheduling.
+  if (!agent_->IsInterruptingExecution() && agent_->inspected_frames_) {
+    agent_->inspected_frames_->Root()
+        ->GetPage()
+        ->FlushDeferredMediaQuerySettingsChanged();
   }
   agent_->client_->DebuggerTaskStarted();
   if (v8_inspector::V8InspectorSession::canDispatchMethod(

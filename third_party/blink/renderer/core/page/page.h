@@ -565,6 +565,32 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
     return has_other_related_pages_during_commit_;
   }
 
+  // Defers `SettingsChanged(ChangeType::kMediaQuery)` invalidations while in
+  // scope, coalescing them into a single deferred main-thread task (or until
+  // `FlushDeferredMediaQuerySettingsChanged()` or a non-deferred
+  // `ChangeType::kMediaQuery` settings change runs).
+  //
+  // TODO(https://crbug.com/595887979): Temporary workaround; remove once
+  // `SettingsChanged(ChangeType::kMediaQuery)` is unconditionally asynchronous.
+  class CORE_EXPORT ScopedDeferMediaQueryInvalidation {
+    STACK_ALLOCATED();
+
+   public:
+    explicit ScopedDeferMediaQueryInvalidation(Page& page);
+    ~ScopedDeferMediaQueryInvalidation();
+    ScopedDeferMediaQueryInvalidation(
+        const ScopedDeferMediaQueryInvalidation&) = delete;
+    ScopedDeferMediaQueryInvalidation& operator=(
+        const ScopedDeferMediaQueryInvalidation&) = delete;
+
+   private:
+    Page& page_;
+  };
+
+  // Flushes any pending deferred `ChangeType::kMediaQuery` settings
+  // invalidation unless a `ScopedDeferMediaQueryInvalidation` is still active.
+  void FlushDeferredMediaQuerySettingsChanged();
+
  private:
   friend class TextFragmentAnchorTestBase;
   friend class TextFragmentAnchorTest;
@@ -577,6 +603,10 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
 
   // SettingsDelegate overrides.
   void SettingsChanged(SettingsDelegate::ChangeType) override;
+  // Schedules a coalesced main-thread task to flush a deferred
+  // `ChangeType::kMediaQuery` settings invalidation if one is not already
+  // pending.
+  void ScheduleDeferredMediaQuerySettingsChanged();
 
   void ForEachActiveDocument(base::FunctionRef<void(Document&)>) const;
 
@@ -772,6 +802,8 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   RendererPreferences renderer_preferences_;
 
   Member<CloseTaskHandler> close_task_handler_;
+  int defer_media_query_invalidation_count_ = 0;
+  bool has_pending_media_query_settings_changed_ = false;
 };
 
 extern template class CORE_EXTERN_TEMPLATE_EXPORT Supplement<Page>;
