@@ -43,4 +43,13 @@ std::optional<base::span<const uint8_t>> FindCompiledSignerKey(
   return it->second;
 }
 
+std::optional<base::span<const uint8_t>> FindCompiledMtcCaCert(
+    base::span<const uint8_t> ca_id) {
+  auto it = kMtcCaCerts.find(ca_id);
+  if (it == kMtcCaCerts.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
 }  // namespace net

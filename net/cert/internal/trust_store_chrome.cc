@@ -21,6 +21,7 @@
 #include "crypto/sha2.h"
 #include "net/base/features.h"
 #include "net/cert/chrome_root_store_mtc_ca_certificate.h"
+#include "net/cert/internal/chrome_root_store_data.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
 #include "net/cert/root_store_proto_lite/signer_set.pb.h"
 #include "net/cert/time_conversions.h"
@@ -36,26 +37,12 @@
 #include "third_party/boringssl/src/pki/input.h"
 #include "third_party/boringssl/src/pki/parsed_certificate.h"
 #include "third_party/boringssl/src/pki/path_builder.h"
+#include "third_party/boringssl/src/pki/signature_algorithm.h"
 #include "third_party/boringssl/src/pki/trust_store.h"
 
 namespace net {
 
 namespace {
-
-std::optional<bssl::SignatureAlgorithm>
-SignerSignatureAlgorithmToBsslSignatureAlgorithm(
-    chrome_root_store::SignatureAlgorithm signature_algorithm) {
-  switch (signature_algorithm) {
-    case chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA44:
-      return bssl::SignatureAlgorithm::kMldsa44;
-    case chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA65:
-      return bssl::SignatureAlgorithm::kMldsa65;
-    case chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA87:
-      return bssl::SignatureAlgorithm::kMldsa87;
-    default:
-      return std::nullopt;
-  }
-}
 
 // Returns an MTC CA certificate for `issuer`, or nullptr on error.
 std::shared_ptr<const bssl::ParsedCertificate> CreateMtcCaCertificate(
@@ -70,6 +57,49 @@ std::shared_ptr<const bssl::ParsedCertificate> CreateMtcCaCertificate(
   return bssl::ParsedCertificate::Create(
       std::move(der), x509_util::DefaultParseCertificateOptions(),
       /*errors=*/nullptr);
+}
+
+// Returns whether `cert` is an MTC CA certificate matching `issuer`'s CA ID, CA
+// cosigner signature algorithm, and CA cosigner key.
+bool IsMtcCaCertificateFor(const bssl::ParsedCertificate& cert,
+                           const Signer& issuer) {
+  if (!cert.mtc_ca_info() ||
+      cert.mtc_ca_info()->ca_id != bssl::der::Input(issuer.base_id)) {
+    return false;
+  }
+  if (auto cosign_sigalg = bssl::ParseSignatureAlgorithm(
+          cert.mtc_ca_info()->ca_cosign_algorithm_tlv);
+      !cosign_sigalg || *cosign_sigalg != issuer.signature_algorithm) {
+    return false;
+  }
+  return cert.tbs().spki_tlv ==
+         bssl::der::Input(x509_util::CryptoBufferAsSpan(issuer.key.get()));
+}
+
+// Returns the MTC CA certificate for `issuer`, or nullptr on error. If the
+// compiled-in MTC CA certificate for `issuer` matches, it is used without
+// copying. Otherwise, such as for an issuer from a component update that does
+// not match the compiled-in data, the certificate is built from its fields.
+//
+// Both are encoded by EncodeChromeRootStoreMtcCaCertificate(), which depends
+// only on the CA ID, signature algorithm, and key, so a matching compiled-in
+// certificate is byte-for-byte identical to the one that would be built. This
+// keeps the memory savings independent of component-updated serial number
+// restrictions, which are never encoded in the certificate.
+std::shared_ptr<const bssl::ParsedCertificate> GetMtcCaCertificate(
+    const Signer& issuer) {
+  if (std::optional<base::span<const uint8_t>> compiled_cert =
+          FindCompiledMtcCaCert(issuer.base_id)) {
+    // This is safe since the certificate is compiled in and static.
+    std::shared_ptr<const bssl::ParsedCertificate> cert =
+        bssl::ParsedCertificate::Create(
+            x509_util::CreateCryptoBufferFromStaticDataUnsafe(*compiled_cert),
+            x509_util::DefaultParseCertificateOptions(), /*errors=*/nullptr);
+    if (cert && IsMtcCaCertificateFor(*cert, issuer)) {
+      return cert;
+    }
+  }
+  return CreateMtcCaCertificate(issuer);
 }
 
 }  // namespace
@@ -455,7 +485,7 @@ TrustStoreChrome::TrustStoreChrome(
       // ParseAndFilterSigner, so we don't need to cleanly handle them here.
       CHECK_EQ(issuer.spec_version, chrome_root_store::SPEC_VERSION_DRAFT07);
       std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
-          CreateMtcCaCertificate(issuer);
+          GetMtcCaCertificate(issuer);
       bssl::CertificateTrust mtc_ca_trust =
           bssl::CertificateTrust::ForTrustAnchor();
       mtc_ca_trust.trusted_subtrees =

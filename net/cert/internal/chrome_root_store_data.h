@@ -12,6 +12,7 @@
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
+#include "net/base/net_export.h"
 
 namespace net {
 
@@ -81,6 +82,11 @@ std::optional<base::span<const uint8_t>> FindCompiledSignerKey(
 
 // Returns the compiled-in EV Root CA metadata.
 base::span<const EVMetadata> GetEvRootCaMetadata();
+
+// Returns the compiled-in MTC CA certificate for the issuer with CA ID `ca_id`
+// (the DER encoding of the relative OID), if any.
+NET_EXPORT_PRIVATE std::optional<base::span<const uint8_t>>
+FindCompiledMtcCaCert(base::span<const uint8_t> ca_id);
 
 }  // namespace net
 

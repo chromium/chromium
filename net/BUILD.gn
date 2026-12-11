@@ -170,7 +170,10 @@ source_set("chrome_root_store_types") {
       "http/transport_security_state_pins_source.h",
     ]
   }
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//net/base:net_export_header",
+  ]
 }
 
 # Encapsulates the generated chrome-root-store-inc.cc, signer-set-inc.cc, and

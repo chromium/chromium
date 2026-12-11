@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "crypto/crypto_export.h"
 #include "third_party/boringssl/src/include/openssl/bytestring.h"
+#include "third_party/boringssl/src/include/openssl/pool.h"
 
 namespace crypto {
 
@@ -93,6 +94,15 @@ inline base::span<const uint8_t> CbbAsSpan(const CBB* cbb) {
   // SAFETY: BoringSSL ensures that CBBs always have CBB_len() bytes available
   // at their CBB_data() pointer.
   return UNSAFE_BUFFERS(base::span<const uint8_t>(CBB_data(cbb), CBB_len(cbb)));
+}
+
+// Returns a span over the data in `buffer`.
+inline base::span<const uint8_t> CryptoBufferAsSpan(
+    const CRYPTO_BUFFER* buffer) {
+  // SAFETY: BoringSSL ensures that CRYPTO_BUFFERs always have
+  // CRYPTO_BUFFER_len() bytes available at their CRYPTO_BUFFER_data() pointer.
+  return UNSAFE_BUFFERS(base::span<const uint8_t>(CRYPTO_BUFFER_data(buffer),
+                                                  CRYPTO_BUFFER_len(buffer)));
 }
 
 }  // namespace crypto

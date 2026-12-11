@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <limits>
+#include <optional>
 
 #include "third_party/boringssl/src/include/openssl/pool.h"
 #include "third_party/boringssl/src/include/openssl/span.h"
@@ -35,6 +36,27 @@ namespace net {
 inline constexpr uint64_t kChromeRootStoreMtcCaMinSerial = uint64_t{1} << 48;
 inline constexpr uint64_t kChromeRootStoreMtcCaMaxSerial =
     std::numeric_limits<uint64_t>::max();
+
+// Converts a `chrome_root_store::SignatureAlgorithm` proto enum value to a
+// `bssl::SignatureAlgorithm`, or `std::nullopt` if unsupported. Templated so
+// that it can be shared between `root_store_proto_lite` (used by `//net`) and
+// `root_store_proto_full` (used by `//net/tools/signer_set_tool`) without
+// depending on either protobuf runtime.
+template <typename ProtoSignatureAlgorithm>
+inline std::optional<bssl::SignatureAlgorithm>
+SignerSignatureAlgorithmToBsslSignatureAlgorithm(
+    ProtoSignatureAlgorithm signature_algorithm) {
+  switch (signature_algorithm) {
+    case ProtoSignatureAlgorithm::SIGNATURE_ALGORITHM_ML_DSA44:
+      return bssl::SignatureAlgorithm::kMldsa44;
+    case ProtoSignatureAlgorithm::SIGNATURE_ALGORITHM_ML_DSA65:
+      return bssl::SignatureAlgorithm::kMldsa65;
+    case ProtoSignatureAlgorithm::SIGNATURE_ALGORITHM_ML_DSA87:
+      return bssl::SignatureAlgorithm::kMldsa87;
+    default:
+      return std::nullopt;
+  }
+}
 
 // Returns the Chrome Root Store MTC CA certificate for the MTC CA with ID
 // `ca_id` (the DER encoding of a RELATIVE-OID), cosigner signature algorithm

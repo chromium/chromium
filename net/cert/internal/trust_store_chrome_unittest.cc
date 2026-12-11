@@ -15,9 +15,11 @@
 #include "base/strings/string_view_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
+#include "crypto/hash.h"
 #include "crypto/keypair.h"
 #include "crypto/sha2.h"
 #include "net/base/features.h"
+#include "net/cert/internal/chrome_root_store_data.h"
 #include "net/cert/internal/test_helpers.h"
 #include "net/cert/root_store_proto_lite/root_store.pb.h"
 #include "net/cert/root_store_proto_lite/signer_set.pb.h"
@@ -1504,6 +1506,204 @@ TEST(TrustStoreChromeTestNoFixture,
     EXPECT_FALSE(constraint1.min_version.has_value());
     EXPECT_FALSE(constraint1.max_version_exclusive.has_value());
     EXPECT_THAT(constraint1.permitted_dns_names, testing::IsEmpty());
+  }
+}
+
+// Tests that each compiled-in signer key in `kSignerKeys` hashes to its map
+// key.
+TEST(TrustStoreChromeTestNoFixture, CompiledInSignerKeys) {
+  EXPECT_FALSE(kSignerKeys.empty());
+  for (const auto& [expected_hash, key_bytes] : kSignerKeys) {
+    EXPECT_EQ(base::ToVector(crypto::hash::Sha256(key_bytes)),
+              base::ToVector(expected_hash));
+  }
+}
+
+// Tests that the compiled-in MTC CA certificates, which signer_set_tool builds,
+// are identical to the ones TrustStoreChrome would build at runtime.
+TEST(TrustStoreChromeTestNoFixture, CompiledInMtcCaCertificates) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kVerifyMTCs, features::kTestRootStore}, {});
+
+  ChromeRootStoreSignerSet compiled_set =
+      ChromeRootStoreSignerSet::CreateFromCompiled();
+  ASSERT_FALSE(compiled_set.trusted_issuers().empty());
+  size_t checked_count = 0;
+  for (const Signer& issuer : compiled_set.trusted_issuers()) {
+    SCOPED_TRACE(issuer.friendly_name);
+    if (issuer.spec_version != chrome_root_store::SPEC_VERSION_DRAFT07) {
+      continue;
+    }
+    std::optional<base::span<const uint8_t>> compiled_cert =
+        FindCompiledMtcCaCert(issuer.base_id);
+    ASSERT_TRUE(compiled_cert.has_value());
+    std::shared_ptr<const bssl::ParsedCertificate> expected =
+        CreateMtcCaCertificateForTesting(
+            issuer.base_id, issuer.signature_algorithm,
+            x509_util::CryptoBufferAsSpan(issuer.key.get()));
+    ASSERT_TRUE(expected);
+    EXPECT_EQ(base::ToVector(*compiled_cert),
+              base::ToVector(expected->der_cert()));
+    ++checked_count;
+  }
+  EXPECT_GT(checked_count, 0u);
+}
+
+// Tests that TrustStoreChrome reuses the compiled-in MTC CA certificate bytes
+// without copying when an issuer matches the compiled-in CA ID, signature
+// algorithm, and key, and builds a new certificate when the key or signature
+// algorithm differs.
+TEST(TrustStoreChromeTestNoFixture, CompiledInMtcCaCertificateReuse) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kVerifyMTCs, features::kTestRootStore}, {});
+
+  ChromeRootStoreSignerSet compiled_set =
+      ChromeRootStoreSignerSet::CreateFromCompiled();
+  const Signer* compiled_issuer = nullptr;
+  for (const Signer& issuer : compiled_set.trusted_issuers()) {
+    if (issuer.spec_version == chrome_root_store::SPEC_VERSION_DRAFT07) {
+      compiled_issuer = &issuer;
+      break;
+    }
+  }
+  ASSERT_NE(compiled_issuer, nullptr);
+
+  std::optional<base::span<const uint8_t>> compiled_cert =
+      FindCompiledMtcCaCert(compiled_issuer->base_id);
+  ASSERT_TRUE(compiled_cert.has_value());
+  base::span<const uint8_t> compiled_key =
+      x509_util::CryptoBufferAsSpan(compiled_issuer->key.get());
+
+  chrome_root_store::SignatureAlgorithm compiled_proto_sigalg =
+      chrome_root_store::SIGNATURE_ALGORITHM_UNSET;
+  chrome_root_store::SignatureAlgorithm other_proto_sigalg =
+      chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA44;
+  bssl::SignatureAlgorithm other_bssl_sigalg =
+      bssl::SignatureAlgorithm::kMldsa44;
+  switch (compiled_issuer->signature_algorithm) {
+    case bssl::SignatureAlgorithm::kMldsa44:
+      compiled_proto_sigalg = chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA44;
+      other_proto_sigalg = chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA65;
+      other_bssl_sigalg = bssl::SignatureAlgorithm::kMldsa65;
+      break;
+    case bssl::SignatureAlgorithm::kMldsa65:
+      compiled_proto_sigalg = chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA65;
+      break;
+    case bssl::SignatureAlgorithm::kMldsa87:
+      compiled_proto_sigalg = chrome_root_store::SIGNATURE_ALGORITHM_ML_DSA87;
+      break;
+    default:
+      FAIL() << "Unexpected compiled issuer signature algorithm";
+  }
+
+  // Create a dummy leaf issued by `compiled_issuer->base_id` so
+  // GetTrustedMtcIssuer() can retrieve the MTC CA certificate from each
+  // TrustStoreChrome.
+  net::MtcLogBuilder mtc_log(compiled_issuer->base_id, /*log_number=*/1);
+  MtcLogBuilder::Cosigner cosigner{
+      compiled_issuer->base_id, crypto::keypair::PrivateKey::GenerateMldsa44(),
+      bssl::SignatureAlgorithm::kMldsa44};
+  std::unique_ptr<CertBuilder> leaf_builder =
+      std::move(CertBuilder::CreateSimpleChain(1u)[0]);
+  uint64_t leaf_index = mtc_log.AddEntry(*leaf_builder);
+  std::optional<std::vector<uint8_t>> leaf_der =
+      mtc_log.CreateStandaloneCertificate(leaf_index, {&cosigner});
+  ASSERT_TRUE(leaf_der);
+  std::shared_ptr<const bssl::ParsedCertificate> leaf =
+      ToParsedCertificate(x509_util::CreateCryptoBuffer(*leaf_der));
+  ASSERT_TRUE(leaf);
+
+  auto make_trust_store = [&](const chrome_root_store::SignerSet& proto) {
+    std::optional<ChromeRootStoreSignerSet> parsed_set =
+        ChromeRootStoreSignerSet::CreateFromProto(proto);
+    EXPECT_TRUE(parsed_set.has_value());
+    ChromeRootStoreData root_store_data =
+        ChromeRootStoreData::CreateForTesting({}, {}, /*version=*/1);
+    if (parsed_set) {
+      root_store_data.SetSignerSet(std::move(*parsed_set));
+    }
+    return std::make_unique<TrustStoreChrome>(&root_store_data,
+                                              /*mtc_metadata=*/nullptr);
+  };
+
+  // An update whose issuer matches the compiled-in CA ID, signature algorithm,
+  // and key should reuse the compiled-in certificate bytes without copying,
+  // even when other metadata fields differ.
+  {
+    chrome_root_store::SignerSet proto;
+    proto.mutable_timestamp()->set_seconds(123456);
+    auto* issuer = test::AddSignerSetIssuer(proto, compiled_issuer->base_id,
+                                            "updated_op", /*crs_root_id=*/99);
+    issuer->set_friendly_name("updated_friendly_name");
+    issuer->set_min_log_number(42);
+    issuer->set_signature_algorithm(compiled_proto_sigalg);
+    issuer->set_key(base::as_string_view(compiled_key));
+
+    std::unique_ptr<TrustStoreChrome> trust_store = make_trust_store(proto);
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        GetTrustedMtcIssuer(*trust_store, *leaf);
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_EQ(mtc_ca_cert->der_cert().data(), compiled_cert->data());
+    EXPECT_EQ(base::ToVector(mtc_ca_cert->der_cert()),
+              base::ToVector(*compiled_cert));
+  }
+
+  // Same CA ID and signature algorithm, but a different key: must build a new
+  // certificate with the updated key rather than using the compiled-in one.
+  {
+    std::vector<uint8_t> other_key = test::MakeTestMtcCaKey();
+    ASSERT_NE(other_key, base::ToVector(compiled_key));
+
+    chrome_root_store::SignerSet proto;
+    proto.mutable_timestamp()->set_seconds(123456);
+    auto* issuer = test::AddSignerSetIssuer(proto, compiled_issuer->base_id,
+                                            "op", /*crs_root_id=*/1);
+    issuer->set_signature_algorithm(compiled_proto_sigalg);
+    issuer->set_key(base::as_string_view(other_key));
+
+    std::unique_ptr<TrustStoreChrome> trust_store = make_trust_store(proto);
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        GetTrustedMtcIssuer(*trust_store, *leaf);
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_NE(mtc_ca_cert->der_cert().data(), compiled_cert->data());
+    EXPECT_EQ(base::ToVector(mtc_ca_cert->tbs().spki_tlv), other_key);
+    std::shared_ptr<const bssl::ParsedCertificate> expected =
+        CreateMtcCaCertificateForTesting(compiled_issuer->base_id,
+                                         compiled_issuer->signature_algorithm,
+                                         other_key);
+    ASSERT_TRUE(expected);
+    EXPECT_EQ(base::ToVector(mtc_ca_cert->der_cert()),
+              base::ToVector(expected->der_cert()));
+  }
+
+  // Same CA ID and key, but a different signature algorithm: must build a new
+  // certificate with the updated signature algorithm rather than using the
+  // compiled-in one.
+  {
+    chrome_root_store::SignerSet proto;
+    proto.mutable_timestamp()->set_seconds(123456);
+    auto* issuer = test::AddSignerSetIssuer(proto, compiled_issuer->base_id,
+                                            "op", /*crs_root_id=*/1);
+    issuer->set_signature_algorithm(other_proto_sigalg);
+    issuer->set_key(base::as_string_view(compiled_key));
+
+    std::unique_ptr<TrustStoreChrome> trust_store = make_trust_store(proto);
+    std::shared_ptr<const bssl::ParsedCertificate> mtc_ca_cert =
+        GetTrustedMtcIssuer(*trust_store, *leaf);
+    ASSERT_TRUE(mtc_ca_cert);
+    EXPECT_NE(mtc_ca_cert->der_cert().data(), compiled_cert->data());
+    ASSERT_TRUE(mtc_ca_cert->mtc_ca_info());
+    EXPECT_EQ(bssl::ParseSignatureAlgorithm(
+                  mtc_ca_cert->mtc_ca_info()->ca_cosign_algorithm_tlv),
+              other_bssl_sigalg);
+    std::shared_ptr<const bssl::ParsedCertificate> expected =
+        CreateMtcCaCertificateForTesting(compiled_issuer->base_id,
+                                         other_bssl_sigalg, compiled_key);
+    ASSERT_TRUE(expected);
+    EXPECT_EQ(base::ToVector(mtc_ca_cert->der_cert()),
+              base::ToVector(expected->der_cert()));
   }
 }
 
