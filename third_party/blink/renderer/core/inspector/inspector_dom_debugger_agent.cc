@@ -231,8 +231,10 @@ protocol::Response InspectorDOMDebuggerAgent::disable() {
 }
 
 void InspectorDOMDebuggerAgent::Restore() {
-  if (enabled_.Get())
+  if (enabled_.Get()) {
     instrumenting_agents_->AddInspectorDOMDebuggerAgent(this);
+    dom_agent_->AddDOMListener(this);
+  }
 }
 
 protocol::Response InspectorDOMDebuggerAgent::setEventListenerBreakpoint(

@@ -4,4 +4,10 @@ Reloaded while paused
 Evaluation result: 42
 Paused on new page: false
 Paused after disabling skip: true
+Paused before reload at: testFunction (skip-pauses-until-reload.js:4)
+Paused during reload with breakpoints: false
+Result while skipping breakpoints: 3
+Paused while skipping breakpoints: false
+Result after disabling skip: 3
+Pauses after disabling skip: other:4, other:5, other:6, assert:7, other:9, DOM:attribute-modified, DOM:subtree-modified, DOM:node-removed, EventListener:listener:click, exception:26
 
