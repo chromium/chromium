@@ -641,3 +641,6 @@ crbug.com/587893044 [ Simulator ] ContextMenuTestCase/testSaveInvalidImageShowsE
 # Gardening suppression 2026-12-02
 crbug.com/592652013 PageInfoSecurityTestCase/testSecurity [ Pass Failure ]
 crbug.com/592650421 PasswordManagerDetailsTestCase/testTappingInfoButtonForHiddenPasskey [ Pass Failure ]
+
+# Gardening suppression 2026-12-09
+crbug.com/589720907 [ iOS27 Simulator ] PasswordManagerDetailsTestCase/testTappingEmptyNoteInPasswordDetailsWhenNotEditing [ Pass Failure ]
