@@ -469,6 +469,8 @@ crbug.com/413078308 conformance/uniforms/uniform-values-per-program.html [ Skip 
 crbug.com/413078308 deqp/data/gles2/shaders/functions.html [ Skip ]
 crbug.com/413078308 deqp/data/gles2/shaders/linkage.html [ Skip ]
 
+crbug.com/595561283 [ linux ] conformance/rendering/preservedrawingbuffer-leak.html [ RetryOnFailure ]
+
 #######################################################################
 # Automated Entries After This Point - Do Not Manually Add Below Here #
 #######################################################################

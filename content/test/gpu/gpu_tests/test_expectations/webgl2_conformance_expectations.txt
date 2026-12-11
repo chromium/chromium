@@ -723,10 +723,6 @@ crbug.com/444250724 [ intel-0x3e9b renderer-graphite-dawn-metal sequoia ] confor
 # Linux failures   #
 ####################
 
-## Linux WebGLOnWebGPU ##
-
-crbug.com/595561283 [ linux ] conformance/rendering/preservedrawingbuffer-leak.html [ RetryOnFailure ]
-
 ## Linux AMD RX 5500 XT ##
 
 crbug.com/445727124 [ amd-0x7340 angle-opengl display-server-x linux ] deqp/functional/gles3/shaderoperator/unary_operator_00.html [ Failure ]
