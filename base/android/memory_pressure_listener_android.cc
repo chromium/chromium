@@ -21,12 +21,14 @@ static void JNI_MemoryPressureListener_OnMemoryPressure(
     int32_t memory_pressure_level) {
   // Sometimes, early in the process's lifetime, the main thread task runner is
   // not set yet.
-  if (!base::SingleThreadTaskRunner::HasMainThreadDefault()) {
+  auto main_thread_task_runner =
+      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+  if (!main_thread_task_runner) {
     return;
   }
 
   // Forward the notification to the MemoryPressureSource.
-  base::SingleThreadTaskRunner::GetMainThreadDefault()->PostTask(
+  main_thread_task_runner->PostTask(
       FROM_HERE, base::BindOnce(&base::SetMemoryPressureLevel,
                                 static_cast<base::MemoryPressureLevel>(
                                     memory_pressure_level)));

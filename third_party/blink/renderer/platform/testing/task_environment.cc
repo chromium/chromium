@@ -73,7 +73,7 @@ TaskEnvironment::TaskEnvironment(
           GetNetworkStateNotifier());
   scheduler_ =
       std::make_unique<scheduler::MainThreadSchedulerImpl>(sequence_manager());
-  DeferredInitFromSubclass(scheduler_->DefaultTaskQueue()->GetTaskQueue());
+  DeferredInitFromSubclass();
 
   main_thread_isolate_.emplace();
 

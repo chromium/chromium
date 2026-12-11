@@ -153,14 +153,16 @@ class NGShapeCache : public GarbageCollected<NGShapeCache>,
   explicit NGShapeCache(const SimpleFontData* primary_font)
       : primary_font_(primary_font) {
     if (RuntimeEnabledFeatures::MemoryConsumerForNGShapeCacheEnabled() &&
-        base::MemoryConsumerRegistry::Exists() &&
-        (!base::SingleThreadTaskRunner::HasMainThreadDefault() ||
-         base::SingleThreadTaskRunner::GetMainThreadDefault()
-             ->RunsTasksInCurrentSequence())) {
-      memory_consumer_registration_ =
-          std::make_unique<MemoryConsumerRegistration>(
-              kConsumerId, kNGShapeCacheTraits, this,
-              MemoryConsumerRegistration::CheckUnregister::kDisabled);
+        base::MemoryConsumerRegistry::Exists()) {
+      auto main_thread_task_runner =
+          base::SingleThreadTaskRunner::TryGetMainThreadDefault();
+      if (!main_thread_task_runner ||
+          main_thread_task_runner->RunsTasksInCurrentSequence()) {
+        memory_consumer_registration_ =
+            std::make_unique<MemoryConsumerRegistration>(
+                kConsumerId, kNGShapeCacheTraits, this,
+                MemoryConsumerRegistration::CheckUnregister::kDisabled);
+      }
     }
   }
   NGShapeCache(const NGShapeCache&) = delete;

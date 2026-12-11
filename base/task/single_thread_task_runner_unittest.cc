@@ -301,20 +301,21 @@ TEST(SingleThreadTaskRunnerCurrentDefaultHandleTest,
 }
 
 TEST(SingleThreadTaskRunnerMainThreadDefaultHandleTest, Basic) {
-  EXPECT_CHECK_DEATH(std::ignore =
-                         SingleThreadTaskRunner::GetMainThreadDefault());
+  EXPECT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
 
+  scoped_refptr<SingleThreadTaskRunner> task_runner(
+      MakeRefCounted<TestSimpleTaskRunner>());
   {
-    scoped_refptr<SingleThreadTaskRunner> task_runner(
-        MakeRefCounted<TestSimpleTaskRunner>());
     SingleThreadTaskRunner::MainThreadDefaultHandle main_thread_default_handle(
         task_runner);
 
-    EXPECT_TRUE(SingleThreadTaskRunner::GetMainThreadDefault());
+    EXPECT_EQ(task_runner, SingleThreadTaskRunner::TryGetMainThreadDefault());
   }
 
-  EXPECT_CHECK_DEATH(std::ignore =
-                         SingleThreadTaskRunner::GetMainThreadDefault());
+  EXPECT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
+  EXPECT_FALSE(task_runner->HasOneRef());
+  SingleThreadTaskRunner::MainThreadDefaultHandle::ReleaseLeakedForTesting();
+  EXPECT_TRUE(task_runner->HasOneRef());
 }
 
 // Verify that running a `RunLoop` is supported in the scope of a
@@ -322,15 +323,35 @@ TEST(SingleThreadTaskRunnerMainThreadDefaultHandleTest, Basic) {
 TEST(SingleThreadTaskRunnerMainThreadDefaultHandleTest,
      NestedRunLoopAllowedUnderHandleOverride) {
   test::SingleThreadTaskEnvironment task_environment;
-  EXPECT_TRUE(SingleThreadTaskRunner::HasMainThreadDefault());
-  scoped_refptr<SingleThreadTaskRunner> task_runner(
-      MakeRefCounted<TestSimpleTaskRunner>());
-  SingleThreadTaskRunner::MainThreadDefaultHandle sttrcd_override(
-      task_runner,
-      SingleThreadTaskRunner::MainThreadDefaultHandle::MayAlreadyExist{});
-  EXPECT_TRUE(SingleThreadTaskRunner::HasMainThreadDefault());
-  EXPECT_EQ(task_runner, SingleThreadTaskRunner::GetMainThreadDefault());
-  RunLoop().RunUntilIdle();
+  scoped_refptr<SingleThreadTaskRunner> original_task_runner =
+      SingleThreadTaskRunner::TryGetMainThreadDefault();
+  EXPECT_TRUE(original_task_runner);
+  {
+    scoped_refptr<SingleThreadTaskRunner> task_runner(
+        MakeRefCounted<TestSimpleTaskRunner>());
+    SingleThreadTaskRunner::MainThreadDefaultHandle sttrcd_override(
+        task_runner,
+        SingleThreadTaskRunner::MainThreadDefaultHandle::MayAlreadyExist{});
+    EXPECT_EQ(task_runner, SingleThreadTaskRunner::TryGetMainThreadDefault());
+    RunLoop().RunUntilIdle();
+  }
+  SingleThreadTaskRunner::MainThreadDefaultHandle::ReleaseLeakedForTesting();
+  EXPECT_EQ(original_task_runner,
+            SingleThreadTaskRunner::TryGetMainThreadDefault());
+}
+
+TEST(SingleThreadTaskRunnerMainThreadDefaultHandleTest, DoubleLeakCheck) {
+  {
+    SingleThreadTaskRunner::MainThreadDefaultHandle handle(
+        MakeRefCounted<TestSimpleTaskRunner>());
+  }
+
+  EXPECT_CHECK_DEATH({
+    SingleThreadTaskRunner::MainThreadDefaultHandle handle(
+        MakeRefCounted<TestSimpleTaskRunner>());
+  });
+
+  SingleThreadTaskRunner::MainThreadDefaultHandle::ReleaseLeakedForTesting();
 }
 
 }  // namespace base

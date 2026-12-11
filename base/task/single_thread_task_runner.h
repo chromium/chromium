@@ -70,15 +70,13 @@ class BASE_EXPORT SingleThreadTaskRunner : public SequencedTaskRunner {
   // the current thread.
   [[nodiscard]] static bool HasCurrentDefault();
 
-  // Returns the default SingleThreadTaskRunner for the main thread.
+  // Returns the default SingleThreadTaskRunner for the main thread, or nullptr
+  // if it hasn't been initialized yet or has already been shut down.
   //
-  // CHECKs if the main thread task runner hasn't yet been initialized.
-  [[nodiscard]] static const scoped_refptr<SingleThreadTaskRunner>&
-  GetMainThreadDefault();
-
-  // Returns true if the SingleThreadTaskRunner is already created for
-  // the main thread.
-  [[nodiscard]] static bool HasMainThreadDefault();
+  // Thread-safe and lock-free. Safe to call from any thread at any point in the
+  // process's lifetime.
+  [[nodiscard]] static scoped_refptr<SingleThreadTaskRunner>
+  TryGetMainThreadDefault();
 
   class CurrentHandleOverrideForTesting;
 
@@ -155,6 +153,13 @@ class BASE_EXPORT SingleThreadTaskRunner : public SequencedTaskRunner {
     std::unique_ptr<ScopedDisallowRunningRunLoop> no_running_during_override_;
   };
 
+  // Scoped handle that sets the value returned by
+  // `SingleThreadTaskRunner::TryGetMainThreadDefault()` to `task_runner` within
+  // its scope and restores the previous value on destruction.
+  //
+  // On destruction, intentionally leaks a reference to `task_runner` so that
+  // concurrent lock-free readers on other threads cannot UAF between loading
+  // the pointer and calling AddRef().
   class BASE_EXPORT MainThreadDefaultHandle {
     struct MayAlreadyExist {};
 
@@ -162,28 +167,33 @@ class BASE_EXPORT SingleThreadTaskRunner : public SequencedTaskRunner {
     ~MainThreadDefaultHandle();
 
     // Sets the value returned by
-    // `SingleThreadTaskRunner::GetMainThreadDefault()` to `task_runner` within
-    // its scope. `task_runner` must belong to the current thread. There must
-    // not already be a current default `SingleThreadTaskRunner` on this thread.
-    // For tests where this is necessary, it's possible to use
-    // ScopedCanOverrideMainThreadDefaultHandle.
+    // `SingleThreadTaskRunner::TryGetMainThreadDefault()` to `task_runner`
+    // within its scope. There must not already be a main thread default
+    // `SingleThreadTaskRunner`.
     explicit MainThreadDefaultHandle(
         scoped_refptr<SingleThreadTaskRunner> task_runner);
     explicit MainThreadDefaultHandle(
         scoped_refptr<SingleThreadTaskRunner> task_runner,
         MayAlreadyExist);
 
+    MainThreadDefaultHandle(const MainThreadDefaultHandle&) = delete;
+    MainThreadDefaultHandle& operator=(const MainThreadDefaultHandle&) = delete;
+
+    // Releases and clears the reference intentionally leaked by
+    // `~MainThreadDefaultHandle()`. Callers must ensure no other thread is
+    // concurrently calling `TryGetMainThreadDefault()`.
+    static void ReleaseLeakedForTesting();
+
    private:
-    friend class SingleThreadTaskRunner;
     friend class ScopedMockTimeMessageLoopTaskRunner;
     FRIEND_TEST_ALL_PREFIXES(SingleThreadTaskRunnerMainThreadDefaultHandleTest,
                              NestedRunLoopAllowedUnderHandleOverride);
 
     scoped_refptr<SingleThreadTaskRunner> task_runner_;
 
-    // Some tests requires the ability to override the `previous_handle_`.
+    // Some tests require the ability to override the previous task runner.
     // TODO(pmonette): Remove this when this is no longer the case.
-    raw_ptr<MainThreadDefaultHandle> previous_handle_ = nullptr;
+    raw_ptr<SingleThreadTaskRunner> previous_task_runner_ = nullptr;
   };
 
  protected:

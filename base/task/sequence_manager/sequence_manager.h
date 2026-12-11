@@ -148,7 +148,7 @@ class BASE_EXPORT SequenceManager {
 
     // Whether this sequence manager represents the main thread of the process.
     // This is only used to set
-    // base::SingleThreadTaskRunner::GetMainThreadDefault().
+    // base::SingleThreadTaskRunner::TryGetMainThreadDefault().
     bool is_main_thread = false;
 
     // If true, tasks posted to this sequence manager should be delayed when a

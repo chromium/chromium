@@ -34,6 +34,11 @@ ScopedMockTimeMessageLoopTaskRunner::~ScopedMockTimeMessageLoopTaskRunner() {
         pending_task.location, std::move(pending_task.task),
         pending_task.GetTimeToRun() - task_runner_->NowTicks());
   }
+  // Release the leaked ref so `task_runner_` is destroyed cleanly and the
+  // outer handle can still leak on shutdown. Callers must ensure no other
+  // thread is calling `TryGetMainThreadDefault()` during destruction.
+  main_thread_default_task_runner_handle_.reset();
+  SingleThreadTaskRunner::MainThreadDefaultHandle::ReleaseLeakedForTesting();
 }
 
 }  // namespace base

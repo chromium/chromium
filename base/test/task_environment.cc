@@ -610,6 +610,9 @@ void TaskEnvironment::DestroyTaskEnvironment() {
   // PooledTaskRunnerDelegates. These are owned by the thread pool, so destroy
   // `sequence_manager` before the thread pool itself.
   sequence_manager_.reset();
+  // Safe now that `ShutdownAndJoinThreadPool()` has joined all worker threads
+  // and `sequence_manager_.reset()` has destroyed the MainThreadDefaultHandle.
+  SingleThreadTaskRunner::MainThreadDefaultHandle::ReleaseLeakedForTesting();
   DestroyThreadPool();
 }
 
@@ -666,14 +669,23 @@ sequence_manager::SequenceManager* TaskEnvironment::sequence_manager() const {
   return sequence_manager_.get();
 }
 
+void TaskEnvironment::DeferredInitFromSubclass() {
+  DCHECK_CALLED_ON_VALID_THREAD(main_thread_checker_);
+
+  if (SingleThreadTaskRunner::HasCurrentDefault()) {
+    task_runner_ = SingleThreadTaskRunner::GetCurrentDefault();
+  }
+  CompleteInitialization();
+}
+
 void TaskEnvironment::DeferredInitFromSubclass(
     sequence_manager::TaskQueue* task_queue) {
   DCHECK_CALLED_ON_VALID_THREAD(main_thread_checker_);
+  CHECK(task_queue);
+  CHECK(!SingleThreadTaskRunner::HasCurrentDefault());
 
-  if (task_queue) {
-    task_runner_ = task_queue->task_runner();
-    sequence_manager_->SetDefaultTaskQueue(task_queue);
-  }
+  task_runner_ = task_queue->task_runner();
+  sequence_manager_->SetDefaultTaskQueue(task_queue);
   CompleteInitialization();
 }
 
