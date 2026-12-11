@@ -32,6 +32,7 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/supervised_user/core/common/features.h"
 #include "components/universal_optout/features.h"
@@ -463,7 +464,9 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
     "ExtensionInstallEventRouter",
 #endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "ChromeEnterpriseRealTimeUrlLookupService",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #if BUILDFLAG(IS_CHROMEOS)
     "ComponentExtensionContentSettingsAllowlist",
 #endif
@@ -513,7 +516,9 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "ResumableTCPSocketManager",
     "ResumableUDPSocketManager",
     "RulesRegistryService",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "SafeBrowsingPrivateEventRouter",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 #if BUILDFLAG(IS_CHROMEOS)
     "SerialConnectionManager",
@@ -539,12 +544,18 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "UserEducationService",
     "WaapUIMetricsService",
 #endif  // !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "sct_reporting::Factory",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
     "BtmBrowserSigninDetector",
     "ClientHints",
     "ConnectorsService",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+    // Guest-profile navigation creates this service through
+    // DataProtectionNavigationObserver only when Safe Browsing is available.
     "DataControlsRulesService",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "DevToolsNavigationGatingService",
 #if !BUILDFLAG(IS_CHROMEOS)
     // TODO(crbug.com/374351946): This is most likely unnesssary on CrOS because
@@ -566,13 +577,17 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
 #endif
     "OmniboxInputWatcher",
     "PermissionManagerFactory",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "SafeBrowsingNavigationObserverManager",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "StatefulSSLHostStateDelegate",
     "StorageAccessAPIService",
     "SubresourceFilterProfileContext",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "V5GetHashProtocolManager",
     "V5SearchHashesCache",
     "VerdictCacheManager",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "WebRequestProxyingURLLoaderFactory",
     "captive_portal::CaptivePortalService",
 
@@ -932,9 +947,11 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "RulesMonitorService",
     "RulesRegistryService",
     "RuntimeAPI",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "SafeBrowsingMetricsCollector",
     "SafeBrowsingPrivateEventRouter",
     "SafeBrowsingTailoredSecurityService",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "SearchEngineChoiceServiceFactory",
 #if BUILDFLAG(IS_CHROMEOS)
     "SerialConnectionManager",
@@ -1007,7 +1024,9 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "WebRtcEventLogManagerKeyedService",
     "WriteQuotaChecker",
     "feedback::FeedbackUploaderChrome",
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
     "sct_reporting::Factory",
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #if !BUILDFLAG(IS_CHROMEOS)
     // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
     "ZeroSuggestCacheServiceFactory",

@@ -1348,6 +1348,7 @@ if (!is_android) {
       "//components/commerce/core:feature_list",
       "//components/enterprise/isolated_mode:test_support",
       "//components/policy/core/common:test_support",
+      "//components/safe_browsing:buildflags",
       "//components/universal_optout:features",
       "//components/user_manager",
       "//content/test:test_support",
