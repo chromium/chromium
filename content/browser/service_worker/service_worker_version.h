@@ -1170,6 +1170,8 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // The timeout timer periodically calls OnTimeoutTimer, which stops the worker
   // if it is excessively idle or unresponsive to ping.
   void StartTimeoutTimer();
+  // Must not be called while `in_dtor_` is true, because this method may
+  // invoke ScheduleUpdate() when `stale_time_` is set.
   void StopTimeoutTimer();
   void OnTimeoutTimer();
   void SetTimeoutTimerInterval(base::TimeDelta interval);
@@ -1199,9 +1201,13 @@ class CONTENT_EXPORT ServiceWorkerVersion
       blink::ServiceWorkerStatusCode status,
       scoped_refptr<ServiceWorkerRegistration> registration);
 
+  // Handles worker stop or detach cleanup. Must not be called while `in_dtor_`
+  // is true, because this method retains a strong reference to `this`.
   void OnStoppedInternal(blink::EmbeddedWorkerStatus old_status);
 
-  // Fires and clears all start callbacks.
+  // Invokes and clears all start and warm-up callbacks. Must not be called
+  // while `in_dtor_` is true, because this method retains a strong reference
+  // to `this` across callback invocations.
   void FinishStartWorker(blink::ServiceWorkerStatusCode status);
 
   // Removes any pending external request that has Uuid of |request_uuid|.

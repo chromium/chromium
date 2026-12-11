@@ -3103,10 +3103,11 @@ void ServiceWorkerVersion::StartTimeoutTimer() {
 }
 
 void ServiceWorkerVersion::StopTimeoutTimer() {
+  CHECK(!in_dtor_);
   timeout_timer_.Stop();
 
   // Trigger update if worker is stale.
-  if (!in_dtor_ && !stale_time_.is_null()) {
+  if (!stale_time_.is_null()) {
     ClearTick(&stale_time_);
     if (!update_timer_.IsRunning()) {
       ScheduleUpdate();
@@ -3484,17 +3485,15 @@ void ServiceWorkerVersion::OnStoppedInternal(
     blink::EmbeddedWorkerStatus old_status) {
   TRACE_EVENT0("ServiceWorker", "ServiceWorkerVersion::OnStoppedInternal");
   DCHECK_EQ(blink::EmbeddedWorkerStatus::kStopped, running_status());
-  scoped_refptr<ServiceWorkerVersion> protect;
-  if (!in_dtor_) {
-    protect = this;
-  }
+  CHECK(!in_dtor_);
+  scoped_refptr<ServiceWorkerVersion> protect(this);
 
   // |start_callbacks_| can be non-empty if the worker was stopped while
   // starting, or if a start worker request arrived while the worker was
   // stopping. The worker must be restarted to fulfill the request.
   bool should_restart = !start_callbacks_.empty();
   bool is_restart_disallowed = false;
-  if (is_redundant() || in_dtor_) {
+  if (is_redundant()) {
     // This worker will be destroyed soon.
     should_restart = false;
   } else if (ping_controller_.IsTimedOut()) {
