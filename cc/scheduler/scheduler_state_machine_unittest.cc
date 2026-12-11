@@ -2496,6 +2496,25 @@ TEST(SchedulerStateMachineTest,
   state.DidReceiveCompositorFrameAck();
 }
 
+TEST(SchedulerStateMachineTest, UnpausingBeginFrameSourcePreservesNeedsRedraw) {
+  SchedulerSettings default_scheduler_settings;
+  StateMachine state(default_scheduler_settings);
+  SET_UP_STATE(state);
+  state.SetNeedsBeginMainFrame(false);
+  state.SetNeedsRedraw(false);
+
+  state.SetBeginFrameSourcePaused(true);
+  state.SetNeedsRedraw(true);
+  EXPECT_TRUE(state.needs_redraw());
+
+  // Unpausing must preserve a redraw requested while paused, even when no draw
+  // was aborted during the pause.
+  state.SetBeginFrameSourcePaused(false);
+  EXPECT_TRUE(state.needs_redraw());
+  state.OnBeginImplFrameDeadline();
+  EXPECT_ACTION_UPDATE_STATE(SchedulerStateMachine::Action::DRAW_IF_POSSIBLE);
+}
+
 TEST(SchedulerStateMachineTest, TestInitialActionsWhenContextLost) {
   SchedulerSettings default_scheduler_settings;
   StateMachine state(default_scheduler_settings);

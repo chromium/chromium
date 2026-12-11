@@ -5039,6 +5039,52 @@ TEST_P(SchedulerTest,
   scheduler_->SetRequestHighFramerate(false);
 }
 
+// When `StartOrStopBeginFrames()` subscribes to a BeginFrameSource that
+// unpaused while the scheduler was unsubscribed, `AddObserver()` synchronously
+// invokes `OnBeginFrameSourcePausedChanged(false)`. Unpausing must preserve
+// `needs_redraw_` so the scheduler stays subscribed and draws on the next
+// BeginFrame instead of clobbering `needs_redraw_` and immediately
+// unsubscribing.
+TEST_P(SchedulerTest, AddObserverToUnpausedBeginFrameSourcePreservesRedraw) {
+  SetUpScheduler(EXTERNAL_BFS);
+
+  // Subscribe, pause the BeginFrameSource, and unsubscribe while paused so
+  // `state_machine_.begin_frame_source_paused()` remains true.
+  scheduler_->SetVideoNeedsBeginFrames(true);
+  EXPECT_ACTIONS("AddObserver(this)");
+  fake_external_begin_frame_source_->SetPaused(true);
+  ASSERT_TRUE(scheduler_->state_machine().begin_frame_source_paused());
+  client_->Reset();
+
+  scheduler_->SetVideoNeedsBeginFrames(false);
+  EXPECT_ACTIONS("RemoveObserver(this)");
+  ASSERT_FALSE(scheduler_->begin_frames_expected());
+  ASSERT_TRUE(scheduler_->state_machine().begin_frame_source_paused());
+  client_->Reset();
+
+  // Unpause the BeginFrameSource while the scheduler is not observing it.
+  fake_external_begin_frame_source_->SetPaused(false);
+  ASSERT_TRUE(scheduler_->state_machine().begin_frame_source_paused());
+  client_->Reset();
+
+  // Requesting a redraw calls `AddObserver(this)`, which synchronously invokes
+  // `OnBeginFrameSourcePausedChanged(false)`. The pending redraw must be
+  // preserved and drawn on the next BeginFrame.
+  scheduler_->SetNeedsRedraw();
+  EXPECT_ACTIONS("AddObserver(this)");
+  EXPECT_TRUE(scheduler_->begin_frames_expected());
+  EXPECT_FALSE(scheduler_->state_machine().begin_frame_source_paused());
+  EXPECT_TRUE(scheduler_->state_machine().needs_redraw());
+  client_->Reset();
+
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  client_->Reset();
+
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
+}
+
 INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);
 
 }  // namespace

@@ -1534,7 +1534,7 @@ void SchedulerStateMachine::SetShouldWarmUp() {
 void SchedulerStateMachine::SetBeginFrameSourcePaused(bool paused) {
   begin_frame_source_paused_ = paused;
   if (!paused) {
-    needs_redraw_ = draw_aborted_for_paused_begin_frame_;
+    needs_redraw_ |= draw_aborted_for_paused_begin_frame_;
     draw_aborted_for_paused_begin_frame_ = false;
   }
 }
