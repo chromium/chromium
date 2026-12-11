@@ -66,15 +66,16 @@ TEST_F(PlainTextPainterTest, ComputeSubInlineSizeMultipleItems) {
       MakeGarbageCollected<PlainTextPainter>(PlainTextPainter::kCanvas);
   Font* font = test::CreateAhemFont(kFontSize);
   const TextRun run("AB CD EF");
-  ASSERT_GT(painter->SegmentAndShape(run, *font).ItemList().size(), 1u);
+  const PlainTextNode& node = painter->SegmentAndShape(run, *font);
+  ASSERT_GT(node.ItemList().size(), 1u);
 
   // All Ahem glyphs advance by kFontSize.
   EXPECT_FLOAT_EQ(4 * kFontSize,
-                  painter->ComputeSubInlineSize(run, 1, 5, *font));
+                  painter->ComputeSubInlineSize(node, 1, 5, *font));
   EXPECT_FLOAT_EQ(6 * kFontSize,
-                  painter->ComputeSubInlineSize(run, 1, 7, *font));
+                  painter->ComputeSubInlineSize(node, 1, 7, *font));
   EXPECT_FLOAT_EQ(7 * kFontSize,
-                  painter->ComputeSubInlineSize(run, 0, 7, *font));
+                  painter->ComputeSubInlineSize(node, 0, 7, *font));
 }
 
 TEST_F(PlainTextPainterTest, DrawWithBidiReorderSubRunMultipleItems) {
@@ -86,7 +87,8 @@ TEST_F(PlainTextPainterTest, DrawWithBidiReorderSubRunMultipleItems) {
       MakeGarbageCollected<PlainTextPainter>(PlainTextPainter::kCanvas);
   Font* font = test::CreateAhemFont(kFontSize);
   const TextRun run("AB CD EF");
-  ASSERT_GT(painter->SegmentAndShape(run, *font).ItemList().size(), 1u);
+  const PlainTextNode& node = painter->SegmentAndShape(run, *font);
+  ASSERT_GT(node.ItemList().size(), 1u);
 
   // Contiguous same-direction items overlapping [kFrom, kTo) are coalesced
   // into a single text blob starting at location
@@ -110,13 +112,14 @@ TEST_F(PlainTextPainterTest, DrawWithBidiReorderSubRunMultipleItems) {
   ASSERT_EQ(1u, actual_lefts.size());
   EXPECT_NEAR(location.x(), actual_lefts[0], 0.01f);
   const float expected_width =
-      painter->ComputeSubInlineSize(run, kFrom, kTo, *font);
+      painter->ComputeSubInlineSize(node, kFrom, kTo, *font);
   EXPECT_NEAR(expected_width, actual_widths[0], 0.01f);
 
   // Mixed-BiDi text splits only at direction boundaries, coalescing multi-word
   // runs within each direction
   const String bidi_text(u"AB \u05D0\u05D1 \u05D2\u05D3 EF");
   const TextRun bidi_run(bidi_text, TextDirection::kLtr);
+  const PlainTextNode& bidi_node = painter->SegmentAndShape(bidi_run, *font);
   cc::PaintRecorder bidi_recorder;
   EXPECT_TRUE(painter->DrawWithBidiReorder(
       bidi_run, 1, 10, *font, Font::kUseFallbackIfFontNotReady,
@@ -133,9 +136,9 @@ TEST_F(PlainTextPainterTest, DrawWithBidiReorderSubRunMultipleItems) {
   }
 
   const float ltr_prefix_width =
-      painter->ComputeSubInlineSize(bidi_run, 1, 3, *font);
+      painter->ComputeSubInlineSize(bidi_node, 1, 3, *font);
   const float rtl_run_width =
-      painter->ComputeSubInlineSize(bidi_run, 3, 8, *font);
+      painter->ComputeSubInlineSize(bidi_node, 3, 8, *font);
   ASSERT_EQ(3u, bidi_xs.size());
   EXPECT_NEAR(location.x(), bidi_xs[0], 0.01f);
   EXPECT_NEAR(location.x() + ltr_prefix_width, bidi_xs[1], 0.01f);
@@ -185,7 +188,7 @@ TEST_F(PlainTextPainterTest, DrawNodeSubRangesMatchFullDrawPixels) {
       painter->DrawNode(node, range.from, range.to, *font, sub_canvas, curr,
                         flags, draw_type);
       curr.Offset(
-          painter->ComputeSubInlineSize(run, range.from, range.to, *font), 0);
+          painter->ComputeSubInlineSize(node, range.from, range.to, *font), 0);
     }
 
     // Report only the first differing pixel instead of one failure per pixel
@@ -214,6 +217,33 @@ TEST_F(PlainTextPainterTest, DrawNodeSubRangesMatchFullDrawPixels) {
   check_sub_ranges("BiDi glyphs and clusters",
                    TextRun(bidi_text, TextDirection::kLtr), kBidiVisualRanges,
                    Font::DrawType::kGlyphsAndClusters);
+}
+
+TEST_F(PlainTextPainterTest, SegmentAndShapeDirectionalOverride) {
+  auto* painter =
+      MakeGarbageCollected<PlainTextPainter>(PlainTextPainter::kCanvas);
+  Font* font = test::CreateAhemFont(10);
+
+  const TextRun rtl_override("ABC", TextDirection::kRtl,
+                             /*directional_override=*/true);
+  const PlainTextNode& rtl_node = painter->SegmentAndShape(rtl_override, *font);
+  EXPECT_EQ(rtl_node.TextContent(), "ABC");
+  EXPECT_TRUE(rtl_node.ContainsRtlItems());
+  ASSERT_FALSE(rtl_node.ItemList().empty());
+  for (const PlainTextItem& item : rtl_node.ItemList()) {
+    EXPECT_EQ(item.Direction(), TextDirection::kRtl);
+  }
+
+  const String hebrew(u"\u05D0\u05D1\u05D2");
+  const TextRun ltr_override(hebrew, TextDirection::kLtr,
+                             /*directional_override=*/true);
+  const PlainTextNode& ltr_node = painter->SegmentAndShape(ltr_override, *font);
+  EXPECT_EQ(ltr_node.TextContent(), hebrew);
+  EXPECT_FALSE(ltr_node.ContainsRtlItems());
+  ASSERT_FALSE(ltr_node.ItemList().empty());
+  for (const PlainTextItem& item : ltr_node.ItemList()) {
+    EXPECT_EQ(item.Direction(), TextDirection::kLtr);
+  }
 }
 
 }  // namespace blink

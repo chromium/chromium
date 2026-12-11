@@ -84,7 +84,8 @@ class PLATFORM_EXPORT PlainTextPainter
                            Font::DrawType = Font::DrawType::kGlyphsOnly);
 
   // Draws the logical range [from_index, to_index) of an already-shaped node
-  // at location, coalescing contiguous same-direction items
+  // at location, coalescing contiguous same-direction items. Must not shape or
+  // trigger font loads.
   void DrawNode(const PlainTextNode& node,
                 wtf_size_t from_index,
                 wtf_size_t to_index,
@@ -101,7 +102,8 @@ class PLATFORM_EXPORT PlainTextPainter
   float ComputeInlineSize(const TextRun& run,
                           const Font& font,
                           gfx::RectF* glyph_bounds = nullptr);
-  float ComputeSubInlineSize(const TextRun&,
+  // `font` must be the same `Font` that was used to shape `node`.
+  float ComputeSubInlineSize(const PlainTextNode& node,
                              wtf_size_t from_index,
                              wtf_size_t to_index,
                              const Font& font,

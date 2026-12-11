@@ -106,6 +106,7 @@
 #include "third_party/blink/renderer/platform/fonts/font.h"
 #include "third_party/blink/renderer/platform/fonts/font_selection_types.h"
 #include "third_party/blink/renderer/platform/fonts/font_selector.h"
+#include "third_party/blink/renderer/platform/fonts/plain_text_node.h"
 #include "third_party/blink/renderer/platform/fonts/plain_text_painter.h"
 #include "third_party/blink/renderer/platform/fonts/simple_font_data.h"
 #include "third_party/blink/renderer/platform/geometry/path.h"
@@ -2341,10 +2342,11 @@ void BaseRenderingContext2D::DrawTextInternal(
     bounds.Offset(-run_visual_left, 0.0f);
   } else {
     TextRun text_run(text, direction, bidi_override);
+    shaped_node = &text_painter.SegmentAndShape(text_run, *font);
     if (run_start == 0 && run_end == text.length()) [[likely]] {
-      font_width = text_painter.ComputeInlineSize(text_run, *font, &bounds);
+      font_width = shaped_node->AccumulateInlineSize(&bounds);
     } else {
-      font_width = text_painter.ComputeSubInlineSize(text_run, run_start,
+      font_width = text_painter.ComputeSubInlineSize(*shaped_node, run_start,
                                                      run_end, *font, &bounds);
     }
   }
@@ -2425,8 +2427,7 @@ void BaseRenderingContext2D::DrawTextInternal(
 
   Draw<OverdrawOp::kNone>(
       /*draw_func=*/
-      [font, shaped_node, text = std::move(text), direction, bidi_override,
-       location, run_start, run_end, canvas, &text_painter](
+      [font, shaped_node, location, run_start, run_end, canvas, &text_painter](
           MemoryManagedPaintCanvas* c, const cc::PaintFlags* flags) {
         // Font::DrawType::kGlyphsAndClusters is required for printing to PDF,
         // otherwise the character to glyph mapping will not be reversible,
@@ -2440,15 +2441,8 @@ void BaseRenderingContext2D::DrawTextInternal(
         Font::DrawType draw_type = (canvas && canvas->IsPrinting())
                                        ? Font::DrawType::kGlyphsAndClusters
                                        : Font::DrawType::kGlyphsOnly;
-        if (shaped_node) {
-          text_painter.DrawNode(*shaped_node, run_start, run_end, *font, *c,
-                                location, *flags, draw_type);
-          return;
-        }
-        TextRun text_run(text, direction, bidi_override);
-        text_painter.DrawWithBidiReorder(text_run, run_start, run_end, *font,
-                                         Font::kUseFallbackIfFontNotReady, *c,
-                                         location, *flags, draw_type);
+        text_painter.DrawNode(*shaped_node, run_start, run_end, *font, *c,
+                              location, *flags, draw_type);
       },
       NoOverdraw, bounds, paint_type, CanvasRenderingContext2DState::kNoImage,
       CanvasPerformanceMonitor::DrawType::kText, /*resolve_filter=*/false);

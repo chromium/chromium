@@ -70,9 +70,6 @@ PlainTextPainter& PlainTextPainter::Shared() {
 
 const PlainTextNode& PlainTextPainter::SegmentAndShape(const TextRun& run,
                                                        const Font& font) {
-  // This function doesn't support DirectionOverride because there are no such
-  // callers.
-  DCHECK(!run.DirectionalOverride());
   return CreateNode(run, font);
 }
 
@@ -198,16 +195,15 @@ float PlainTextPainter::ComputeInlineSize(const TextRun& run,
   return CreateNode(run, font).AccumulateInlineSize(glyph_bounds);
 }
 
-float PlainTextPainter::ComputeSubInlineSize(const TextRun& run,
+float PlainTextPainter::ComputeSubInlineSize(const PlainTextNode& node,
                                              wtf_size_t from_index,
                                              wtf_size_t to_index,
                                              const Font& font,
                                              gfx::RectF* glyph_bounds) {
-  if (run.length() == 0) {
+  if (node.TextContent().empty()) {
     return 0;
   }
 
-  const PlainTextNode& node = CreateNode(run, font);
   float x_pos = 0;
   for (const auto& item : node.ItemList()) {
     wtf_size_t start_offset = item.StartOffset();

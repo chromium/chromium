@@ -5135,7 +5135,7 @@ class CanvasRenderingContext2DFontReentrancyTest
     CanvasRenderingContext2DTest::SetUp();
     CreateContext();
     // Register a remote 'TestFont' face that only loads when shaping 'a'.
-    AddRemoteFontFace();
+    AddRemoteFontFace("url('https://example.test/font1.woff2')");
     Context2D()->setFont("10px TestFont, sans-serif");
     UpdateAllLifecyclePhasesForTest();
   }
@@ -5147,12 +5147,12 @@ class CanvasRenderingContext2DFontReentrancyTest
 
   // Adds a remote 'TestFont' face restricted to 'a' (U+0061) so `PrimaryFont()`
   // resolves to the fallback font and loading starts during text shaping.
-  void AddRemoteFontFace() {
+  void AddRemoteFontFace(const String& source_css) {
     ScriptState* script_state = GetScriptState();
     ScriptState::Scope scope(script_state);
     auto* source =
         MakeGarbageCollected<V8UnionArrayBufferOrArrayBufferViewOrString>(
-            String("url('https://example.test/font1.woff2')"));
+            source_css);
     auto* descriptors = FontFaceDescriptors::Create();
     descriptors->setUnicodeRange("U+0061");
     FontFace* face = FontFace::Create(
@@ -5247,6 +5247,39 @@ TEST_P(CanvasRenderingContext2DFontReentrancyTest,
   Context2D()->clearRect(0, 0, 100, 50);
   manager->UpdateAnnotation();
   EXPECT_TRUE(manager->CanvasAnnotation().empty());
+}
+
+TEST_P(CanvasRenderingContext2DFontReentrancyTest,
+       SecondFontFaceAddedDuringMeasurementDoesNotTriggerSecondLoad) {
+  // Add a second face mid-shaping to verify `DrawTextInternal()` shapes only
+  // once and does not shape again inside `Draw()`.
+  SetOnFontLoad(base::BindLambdaForTesting([this] {
+    if (FontLoadCount() == 1u) {
+      AddRemoteFontFace("url('https://example.test/font2.woff2')");
+    }
+  }));
+
+  Context2D()->fillText("aaaa", 0, 20, /*max_width=*/4);
+
+  EXPECT_EQ(FontLoadCount(), 1u);
+
+  // Verify the second face is live and loads on a subsequent `fillText()`.
+  Context2D()->fillText("aaaa", 0, 20, /*max_width=*/4);
+  EXPECT_EQ(FontLoadCount(), 2u);
+}
+
+TEST_P(CanvasRenderingContext2DTest, FillTextWithBidiOverride) {
+  CreateContext();
+  CanvasElement().setAttribute(
+      html_names::kStyleAttr,
+      AtomicString("unicode-bidi: bidi-override; direction: rtl"));
+  UpdateAllLifecyclePhasesForTest();
+
+  // Use x = 100 so RTL right-aligned text stays inside the canvas clip bounds.
+  Context2D()->fillText("abc", 100, 20);
+
+  EXPECT_THAT(Context2D()->FlushCanvas(FlushReason::kOther),
+              Optional(RecordedOpsAre(PaintOpIs<DrawTextBlobOp>())));
 }
 
 }  // namespace
