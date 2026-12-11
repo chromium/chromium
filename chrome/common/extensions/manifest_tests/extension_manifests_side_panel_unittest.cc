@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -77,9 +78,29 @@ class SidePanelExtensionsTest : public testing::Test {
                              Extension::NO_FLAGS, "", error);
   }
 
- private:
   base::ScopedTempDir temp_dir_;
 };
+
+// Succeed when the file exists, including a query and fragment in the path.
+TEST_F(SidePanelExtensionsTest, ValidateSuccess) {
+  ASSERT_TRUE(base::WriteFile(
+      temp_dir_.GetPath().AppendASCII("default_path.html"), ""));
+
+  base::DictValue side_panel;
+  side_panel.Set("default_path", "default_path.html?a=b#c");
+  base::DictValue manifest;
+  manifest.Set("side_panel", base::Value(std::move(side_panel)));
+
+  std::u16string error;
+  auto extension = CreateExtension(manifest, &error);
+  ASSERT_TRUE(extension);
+
+  std::vector<InstallWarning> warnings;
+  std::string utf8_error;
+  EXPECT_TRUE(ManifestHandler::ValidateExtension(extension.get(), &utf8_error,
+                                                 &warnings))
+      << utf8_error;
+}
 
 // Error loading extension when filepath is invalid.
 TEST_F(SidePanelExtensionsTest, ValidateFileInvalid) {

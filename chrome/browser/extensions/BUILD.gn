@@ -3102,7 +3102,6 @@ source_set("browser_tests") {
       "scoped_test_mv2_enabler_browsertest.cc",
       "script_injection_tracker_browsertest.cc",
       "shared_worker_apitest.cc",
-      "side_panel_manifest_browsertest.cc",
       "subscribe_page_action_browsertest.cc",
       "user_script_listener_browsertest.cc",
       "user_script_world_browsertest.cc",
