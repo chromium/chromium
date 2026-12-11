@@ -22,6 +22,7 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/pass_key.h"
+#include "mojo/public/cpp/bindings/connection_group.h"
 #include "mojo/public/cpp/bindings/connection_group_ref.h"
 #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
 #include "mojo/public/cpp/bindings/interface_endpoint_controller.h"
@@ -486,6 +487,11 @@ void MultiplexRouter::SetIncomingMessageFilter(
 
 void MultiplexRouter::SetConnectionGroup(ConnectionGroupRef ref) {
   connector_.SetConnectionGroup(std::move(ref));
+}
+
+void MultiplexRouter::SetWeakConnectionGroup(
+    scoped_refptr<ConnectionGroup> group) {
+  connector_.SetWeakConnectionGroup(std::move(group));
 }
 
 InterfaceId MultiplexRouter::AssociateInterface(

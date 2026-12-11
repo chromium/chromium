@@ -37,6 +37,7 @@ class SequencedTaskRunner;
 namespace mojo {
 
 class AsyncFlusher;
+class ConnectionGroup;
 class ConnectionGroupRef;
 class PendingFlush;
 
@@ -132,6 +133,7 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) MultiplexRouter
   // pipe endpoints decoded from inbound messages on this MultiplexRouter will
   // be added to the same group.
   void SetConnectionGroup(ConnectionGroupRef ref);
+  void SetWeakConnectionGroup(scoped_refptr<ConnectionGroup> group);
 
   // ---------------------------------------------------------------------------
   // The following public methods are safe to call from any sequence.

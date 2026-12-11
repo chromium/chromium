@@ -7,16 +7,6 @@
 namespace mojo {
 namespace internal {
 
-PendingRemoteState::PendingRemoteState() = default;
-
-PendingRemoteState::PendingRemoteState(ScopedMessagePipeHandle pipe,
-                                       uint32_t version)
-    : pipe(std::move(pipe)), version(version) {}
-
-PendingRemoteState::PendingRemoteState(PendingRemoteState&&) noexcept = default;
-
-PendingRemoteState::~PendingRemoteState() = default;
-
 PendingRemoteState& PendingRemoteState::operator=(
     PendingRemoteState&& other) noexcept {
   reset();

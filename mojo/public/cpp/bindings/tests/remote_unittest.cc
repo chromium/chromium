@@ -295,9 +295,6 @@ TEST_F(RemoteTest, Resettable) {
 
   MessagePipe pipe;
 
-  // Save this so we can test it later.
-  Handle handle = pipe.handle0.get();
-
   a.Bind(PendingRemote<math::Calculator>(std::move(pipe.handle0), 0u));
 
   EXPECT_TRUE(a);

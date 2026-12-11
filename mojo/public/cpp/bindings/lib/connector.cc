@@ -24,6 +24,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/typed_macros.h"
 #include "mojo/public/c/system/quota.h"
+#include "mojo/public/cpp/bindings/connection_group.h"
 #include "mojo/public/cpp/bindings/lib/may_auto_lock.h"
 #include "mojo/public/cpp/bindings/message_header_validator.h"
 #include "mojo/public/cpp/bindings/sync_handle_watcher.h"
@@ -205,10 +206,19 @@ void Connector::RaiseError() {
 void Connector::SetConnectionGroup(ConnectionGroupRef ref) {
   // If this Connector already belonged to a group, parent the new group to that
   // one so that the reference is not lost.
-  if (connection_group_) {
-    ref.SetParentGroup(std::move(connection_group_));
+  if (connection_group_ && ref) {
+    ref.get()->SetParentGroup(std::move(connection_group_));
   }
   connection_group_ = std::move(ref);
+  weak_connection_group_.reset();
+}
+
+void Connector::SetWeakConnectionGroup(scoped_refptr<ConnectionGroup> group) {
+  if (connection_group_ && group) {
+    group->SetParentGroup(std::move(connection_group_));
+  }
+  connection_group_.reset();
+  weak_connection_group_ = std::move(group);
 }
 
 bool Connector::WaitForIncomingMessage() {
@@ -481,8 +491,10 @@ bool Connector::DispatchMessage(ScopedMessageHandle handle) {
         perfetto::Flow::Global(message.GetTraceId())(ctx);
       });
 
-  if (connection_group_) {
-    message.set_receiver_connection_group(&connection_group_);
+  if (ConnectionGroup* group = weak_connection_group_
+                                   ? weak_connection_group_.get()
+                                   : connection_group_.get()) {
+    message.set_receiver_connection_group(group);
   }
   bool receiver_result =
       incoming_receiver_ && incoming_receiver_->Accept(&message);

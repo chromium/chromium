@@ -46,7 +46,7 @@ struct PendingRemoteConverter;
 // freely convert between a PendingRemote and a 2-tuple of
 // [raw message pipe handle, expected interface version number].
 template <typename Interface>
-class PendingRemote {
+class MOJO_MOVE_ONLY_TRIVIAL_ABI PendingRemote {
  public:
   // Constructs an invalid PendingRemote. This object is not entangled with any
   // receiver and cannot be used to bind a Remote.

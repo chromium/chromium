@@ -47,7 +47,7 @@ struct PendingReceiverConverter;
 // on the other end of a pipe) may freely convert between a PendingReceiver and
 // a raw message pipe handle.
 template <typename Interface>
-class PendingReceiver {
+class MOJO_MOVE_ONLY_TRIVIAL_ABI PendingReceiver {
  public:
   // Constructs an invalid PendingReceiver. This object is not entangled with
   // any Remote and cannot be used to bind a Receiver.

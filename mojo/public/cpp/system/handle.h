@@ -10,9 +10,20 @@
 #include <limits>
 
 #include "base/check_op.h"
+#include "base/compiler_specific.h"
+#include "build/build_config.h"
 #include "mojo/public/c/system/functions.h"
 #include "mojo/public/c/system/types.h"
 #include "mojo/public/cpp/system/handle_signals_state.h"
+
+// Under the Microsoft C++ ABI, move-only types with non-trivial destructors
+// cannot pass in registers, so clang-cl rejects [[clang::trivial_abi]]
+// (-Wignored-attributes) on them.
+#if !BUILDFLAG(IS_WIN)
+#define MOJO_MOVE_ONLY_TRIVIAL_ABI TRIVIAL_ABI
+#else
+#define MOJO_MOVE_ONLY_TRIVIAL_ABI
+#endif
 
 namespace mojo {
 
@@ -70,7 +81,7 @@ namespace mojo {
 // Scoper for the actual handle types defined further below. It's move-only,
 // like the C++11 |unique_ptr|.
 template <class HandleType>
-class ScopedHandleBase {
+class MOJO_MOVE_ONLY_TRIVIAL_ABI ScopedHandleBase {
  public:
   using RawHandleType = HandleType;
 
@@ -158,7 +169,7 @@ class Handle {
  public:
   Handle() : value_(kInvalidHandleValue) {}
   explicit Handle(MojoHandle value) : value_(value) {}
-  ~Handle() {}
+  ~Handle() = default;
 
   void swap(Handle& other) {
     MojoHandle temp = value_;

@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 
 #include "base/base_paths.h"
@@ -849,7 +850,8 @@ network::mojom::NetworkService* GetNetworkService() {
       // service.
       auto receiver =
           g_observed_network_service->remote().BindNewPipeAndPassReceiver();
-      auto leaked_pipe = receiver.PassPipe().release();
+      // Intentionally leak the pipe handle so the remote stays connected.
+      std::ignore = receiver.PassPipe().release();
     } else {
       if (!g_force_create_network_service_directly) {
         mojo::PendingReceiver<network::mojom::NetworkService> receiver =

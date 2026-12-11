@@ -10,6 +10,7 @@
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
+#include "mojo/public/cpp/bindings/connection_group.h"
 #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
 #include "mojo/public/cpp/bindings/lib/pending_remote_state.h"
 #include "mojo/public/cpp/bindings/lib/task_runner_helper.h"
@@ -167,7 +168,7 @@ NOINLINE void BindingStateBase::Bind(
       interface_version, interface_name, method_info_callback,
       method_name_callback);
   endpoint_client_->SetIdleTrackingEnabledCallback(
-      base::BindOnce(&MultiplexRouter::SetConnectionGroup, router_));
+      base::BindOnce(&MultiplexRouter::SetWeakConnectionGroup, router_));
 
 #if BUILDFLAG(MOJO_RANDOM_DELAYS_ENABLED)
   MakeBindingRandomlyPaused(base::SequencedTaskRunner::GetCurrentDefault(),

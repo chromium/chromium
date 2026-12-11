@@ -13,11 +13,27 @@
 namespace mojo {
 
 // static
-ConnectionGroupRef ConnectionGroup::Create(
+scoped_refptr<ConnectionGroup> ConnectionGroup::Create(
     base::RepeatingClosure callback,
     scoped_refptr<base::SequencedTaskRunner> task_runner) {
-  return ConnectionGroupRef(base::WrapRefCounted(
-      new ConnectionGroup(std::move(callback), std::move(task_runner))));
+  return base::WrapRefCounted(
+      new ConnectionGroup(std::move(callback), std::move(task_runner)));
+}
+
+ConnectionGroupRef ConnectionGroup::MakeRef() {
+  return ConnectionGroupRef(this);
+}
+
+bool ConnectionGroup::HasZeroRefs() const {
+  DCHECK(notification_task_runner_->RunsTasksInCurrentSequence());
+  return num_refs_ == 0;
+}
+
+void ConnectionGroup::SetParentGroup(ConnectionGroupRef parent_group) {
+  notification_task_runner_->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ConnectionGroup::SetParentGroupOnSequence,
+                     base::WrapRefCounted(this), std::move(parent_group)));
 }
 
 ConnectionGroup::ConnectionGroup(
@@ -46,7 +62,8 @@ void ConnectionGroup::ReleaseGroupRef() {
   }
 }
 
-void ConnectionGroup::SetParentGroup(ConnectionGroupRef parent_group) {
+void ConnectionGroup::SetParentGroupOnSequence(
+    ConnectionGroupRef parent_group) {
   DCHECK(notification_task_runner_->RunsTasksInCurrentSequence());
   DCHECK(!parent_group_);
   parent_group_ = std::move(parent_group);

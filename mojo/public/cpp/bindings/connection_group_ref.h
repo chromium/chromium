@@ -5,63 +5,64 @@
 #ifndef MOJO_PUBLIC_CPP_BINDINGS_CONNECTION_GROUP_REF_H_
 #define MOJO_PUBLIC_CPP_BINDINGS_CONNECTION_GROUP_REF_H_
 
+#include <utility>
+
+#include "base/compiler_specific.h"
 #include "base/component_export.h"
-#include "base/memory/scoped_refptr.h"
+#include "base/memory/raw_ptr_exclusion.h"
 
 namespace mojo {
 
 class ConnectionGroup;
 
-// A single opaque reference to a ConnectionGroup. May be freely moved and
-// copied.
-class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) ConnectionGroupRef {
+// A single strong reference to a ConnectionGroup. May be freely moved and
+// copied. Keeping this class pointer-sized (8 bytes on 64-bit) allows
+// PendingReceiverState to fit in 16 bytes (two CPU registers).
+class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) TRIVIAL_ABI ConnectionGroupRef {
  public:
-  ConnectionGroupRef();
+  constexpr ConnectionGroupRef() = default;
   ConnectionGroupRef(const ConnectionGroupRef&);
-  ConnectionGroupRef(ConnectionGroupRef&&) noexcept;
-  ~ConnectionGroupRef();
+  ConnectionGroupRef(ConnectionGroupRef&& other) noexcept
+      : group_(std::exchange(other.group_, nullptr)) {}
+  ~ConnectionGroupRef() { reset(); }
 
   ConnectionGroupRef& operator=(const ConnectionGroupRef&);
-  ConnectionGroupRef& operator=(ConnectionGroupRef&&) noexcept;
+  ConnectionGroupRef& operator=(ConnectionGroupRef&& other) noexcept {
+    if (this != &other) {
+      if (ConnectionGroup* old_group = std::exchange(
+              group_, std::exchange(other.group_, nullptr))) [[unlikely]] {
+        Release(old_group);
+      }
+    }
+    return *this;
+  }
 
   explicit operator bool() const { return group_ != nullptr; }
-  void reset();
+  ConnectionGroup* get() const { return group_; }
 
-  // Returns a real reference to the underlying ConnectionGroup. Should only
-  // be used in testing.
-  scoped_refptr<ConnectionGroup>& GetGroupForTesting() { return group_; }
-
-  // Returns a weak copy of this ConnectionGroupRef. Does not increase
-  // ref-count.
-  ConnectionGroupRef WeakCopy() const;
-
-  // Indicates whether the underlying ConnectionGroup has zero strong
-  // references. Must ONLY be called from the sequence which owns the
-  // primordial weak Ref, since that sequence may increase the ref count at
-  // any time and otherwise this accessor would be unreliable.
-  bool HasZeroRefs() const;
-
-  // Attaches this group to another group, causing the former to retain a
-  // reference to the latter throughout its lifetime.
-  void SetParentGroup(ConnectionGroupRef parent_group);
+  void reset() {
+    if (group_) [[unlikely]] {
+      Release(std::exchange(group_, nullptr));
+    }
+  }
 
  private:
   friend class ConnectionGroup;
 
-  enum class Type {
-    // A weak Ref does not influence the ref-count of its referenced group.
-    // Weak references always produce strong references when copied.
-    kWeak,
+  explicit ConnectionGroupRef(ConnectionGroup* group);
 
-    // A strong Ref influences the ref-count of its reference group.
-    kStrong,
-  };
+  static void Release(ConnectionGroup* group);
 
-  explicit ConnectionGroupRef(scoped_refptr<ConnectionGroup> group);
-
-  Type type_ = Type::kWeak;
-  scoped_refptr<ConnectionGroup> group_;
+  // RAW_PTR_EXCLUSION: Owning ref-counted pointer (equivalent to
+  // scoped_refptr); avoids BackupRefPtr overhead and preserves TRIVIAL_ABI
+  // across PendingReceiver call sites.
+  RAW_PTR_EXCLUSION ConnectionGroup* group_ = nullptr;
 };
+
+// Keep ConnectionGroupRef pointer-sized so PendingReceiverState fits in two
+// registers and PendingReceiver<T> can be passed in registers rather than on
+// the stack, reducing binary size.
+static_assert(sizeof(ConnectionGroupRef) == sizeof(void*));
 
 }  // namespace mojo
 

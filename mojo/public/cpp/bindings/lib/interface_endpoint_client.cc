@@ -743,7 +743,7 @@ bool InterfaceEndpointClient::AcceptEnableIdleTracking(
                             weak_ptr_factory_.GetWeakPtr()),
         task_runner_);
     std::move(idle_tracking_enabled_callback_)
-        .Run(state.idle_tracking_connection_group.WeakCopy());
+        .Run(state.idle_tracking_connection_group);
   }
   if (idle_state_) {
     idle_state_->idle_timeout = timeout;
@@ -785,7 +785,7 @@ void InterfaceEndpointClient::MaybeStartIdleTimer() {
     return;
   }
   if (idle_state_->idle_tracking_connection_group &&
-      idle_state_->idle_tracking_connection_group.HasZeroRefs()) {
+      idle_state_->idle_tracking_connection_group->HasZeroRefs()) {
     DCHECK(idle_state_->idle_timeout);
     idle_state_->notify_idle_timer.emplace();
     idle_state_->notify_idle_timer->Start(
@@ -799,7 +799,7 @@ void InterfaceEndpointClient::MaybeStartIdleTimer() {
 
 void InterfaceEndpointClient::MaybeSendNotifyIdle() {
   if (idle_state_ && idle_state_->idle_tracking_connection_group &&
-      idle_state_->idle_tracking_connection_group.HasZeroRefs()) {
+      idle_state_->idle_tracking_connection_group->HasZeroRefs()) {
     control_message_proxy_.NotifyIdle();
   }
 }
@@ -966,7 +966,7 @@ bool InterfaceEndpointClient::HandleValidatedMessage(Message* message) {
     } else {
       if (idle_state_ && idle_state_->idle_tracking_connection_group) {
         responder->set_connection_group(
-            idle_state_->idle_tracking_connection_group);
+            idle_state_->idle_tracking_connection_group->MakeRef());
       }
       accepted_interface_message = incoming_receiver_->AcceptWithResponder(
           message, std::move(responder));

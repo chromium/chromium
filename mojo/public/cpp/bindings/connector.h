@@ -31,6 +31,7 @@ class Lock;
 
 namespace mojo {
 
+class ConnectionGroup;
 class SyncHandleWatcher;
 
 namespace test {
@@ -156,9 +157,10 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) Connector : public MessageReceiver {
   }
 
   // Adds this object to a ConnectionGroup identified by |ref|. All receiving
-  // pipe endpoints decoded from inbound messages on this MultiplexRouter will
-  // be added to the same group.
+  // pipe endpoints decoded from inbound messages on this Connector will be
+  // added to the same group.
   void SetConnectionGroup(ConnectionGroupRef ref);
+  void SetWeakConnectionGroup(scoped_refptr<ConnectionGroup> group);
 
   // Waits for the next message on the pipe, blocking until one arrives or an
   // error happens. Returns |true| if a message has been delivered, |false|
@@ -337,7 +339,11 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS) Connector : public MessageReceiver {
 #endif
 
   // A reference to the ConnectionGroup to which this Connector belongs, if any.
+  // `connection_group_` holds a strong ref inherited from a PendingReceiver;
+  // `weak_connection_group_` holds the weak ref when idle tracking is enabled
+  // on this endpoint.
   ConnectionGroupRef connection_group_;
+  scoped_refptr<ConnectionGroup> weak_connection_group_;
 
   // Create a single weak ptr and use it everywhere, to avoid the malloc/free
   // cost of creating a new weak ptr whenever it is needed.

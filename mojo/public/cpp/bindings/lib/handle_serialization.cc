@@ -5,6 +5,7 @@
 #include "mojo/public/cpp/bindings/lib/handle_serialization.h"
 
 #include "base/numerics/safe_conversions.h"
+#include "mojo/public/cpp/bindings/connection_group.h"
 #include "mojo/public/cpp/bindings/lib/bindings_internal.h"
 #include "mojo/public/cpp/bindings/lib/pending_receiver_state.h"
 #include "mojo/public/cpp/bindings/lib/pending_remote_state.h"
@@ -86,7 +87,8 @@ NOINLINE void DeserializeHandleAsReceiver(
   receiver_state.pipe.reset(
       MessagePipeHandle(DeserializeRawHandle(data, message).value()));
   if (message.receiver_connection_group()) {
-    receiver_state.connection_group = *message.receiver_connection_group();
+    receiver_state.connection_group =
+        message.receiver_connection_group()->MakeRef();
   }
 }
 

@@ -20,29 +20,44 @@ class SequencedTaskRunner;
 namespace mojo {
 
 // A ConnectionGroup is used to loosely track groups of related interface
-// receivers. Any Receiver or PendingReceiver can reference a single
-// ConnectionGroup by holding onto a corresponding ConnectionGroupRef.
+// receivers. Holding a `scoped_refptr<ConnectionGroup>` is a weak reference
+// that keeps the object alive without incrementing its logical ref-count; any
+// `ConnectionGroupRef` created via `MakeRef()` (or copied from one) is a strong
+// reference that increments the logical ref-count.
 //
 // Belonging to a connection group is a viral property: if a Receiver belongs to
 // a connection group, any PendingReceivers arriving in inbound messages
-// automatically inherit a ConnectionGroupRef to the same group. Likewise if a
-// PendingReceiver belongs to a group, any Receiver which consumes and binds
-// that PendingReceiver inherits its group membership.
+// automatically inherit a strong ConnectionGroupRef to the same group. Likewise
+// if a PendingReceiver belongs to a group, any Receiver which consumes and
+// binds that PendingReceiver inherits its group membership.
 class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) ConnectionGroup
     : public base::RefCountedThreadSafe<ConnectionGroup> {
  public:
-  // Constructs a new ConnectionGroup and returns an initial ConnectionGroupRef
-  // to it. This initial reference does *not* increase the group's ref-count.
-  // All other copies of ConnectionGroupRef increase the ref-count. Any time the
-  // ref-count is decremented to zero, |callback| is invoked on |task_runner|.
-  // If |task_runner| is null (useless except perhaps in tests), |callback| is
+  // Constructs a new ConnectionGroup and returns a weak reference to it (does
+  // *not* increase the logical ref-count). Any time the logical ref-count is
+  // decremented to zero, |callback| is invoked on |task_runner|. If
+  // |task_runner| is null (useless except perhaps in tests), |callback| is
   // ignored.
-  static ConnectionGroupRef Create(
+  static scoped_refptr<ConnectionGroup> Create(
       base::RepeatingClosure callback,
       scoped_refptr<base::SequencedTaskRunner> task_runner);
 
   ConnectionGroup(const ConnectionGroup&) = delete;
   ConnectionGroup& operator=(const ConnectionGroup&) = delete;
+
+  // Returns a strong reference to this ConnectionGroup, incrementing its
+  // logical ref-count.
+  ConnectionGroupRef MakeRef();
+
+  // Indicates whether this ConnectionGroup has zero strong references. Must
+  // ONLY be called from `notification_task_runner_`, since that sequence may
+  // increase the ref count at any time and otherwise this accessor would be
+  // unreliable.
+  bool HasZeroRefs() const;
+
+  // Attaches this group to another group, causing the former to retain a strong
+  // reference to the latter throughout its lifetime.
+  void SetParentGroup(ConnectionGroupRef parent_group);
 
   unsigned int GetNumRefsForTesting() const { return num_refs_; }
 
@@ -57,12 +72,12 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) ConnectionGroup
 
   void AddGroupRef();
   void ReleaseGroupRef();
-  void SetParentGroup(ConnectionGroupRef parent_group);
+  void SetParentGroupOnSequence(ConnectionGroupRef parent_group);
 
   const base::RepeatingClosure notification_callback_;
   const scoped_refptr<base::SequencedTaskRunner> notification_task_runner_;
 
-  // A reference to this group's parent group, if any.
+  // A strong reference to this group's parent group, if any.
   ConnectionGroupRef parent_group_;
 
   // We maintain our own ref count because we need to trigger behavior on

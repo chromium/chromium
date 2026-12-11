@@ -29,7 +29,7 @@
 namespace mojo {
 
 class AssociatedGroupController;
-class ConnectionGroupRef;
+class ConnectionGroup;
 
 namespace internal {
 class ResponderThunk;
@@ -268,12 +268,12 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) Message {
 
   // Sets the ConnectionGroup to which this Message's local receiver belongs, if
   // any. This is called immediately after a Message is read from a message pipe
-  // but before it's deserialized. If non-null, |ref| must point to a Ref that
-  // outlives this Message object.
-  void set_receiver_connection_group(const ConnectionGroupRef* ref) {
-    receiver_connection_group_ = ref;
+  // but before it's deserialized. If non-null, |group| must outlive this
+  // Message object.
+  void set_receiver_connection_group(ConnectionGroup* group) {
+    receiver_connection_group_ = group;
   }
-  const ConnectionGroupRef* receiver_connection_group() const {
+  ConnectionGroup* receiver_connection_group() {
     return receiver_connection_group_;
   }
 
@@ -385,8 +385,8 @@ class COMPONENT_EXPORT(MOJO_CPP_BINDINGS_BASE) Message {
 
   std::vector<ScopedHandle> handles_;
   std::vector<ScopedInterfaceEndpointHandle> associated_endpoint_handles_;
-  raw_ptr<const ConnectionGroupRef, DanglingUntriaged>
-      receiver_connection_group_ = nullptr;
+  raw_ptr<ConnectionGroup, DanglingUntriaged> receiver_connection_group_ =
+      nullptr;
 
   // Indicates whether this Message object is transferable, i.e. can be sent
   // elsewhere. In general this is true unless |handle_| is invalid or
