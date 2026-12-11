@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/strings/string_util.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
@@ -54,10 +55,8 @@ bool DomCodeToUsLayoutDomKey(DomCode dom_code,
     if (it.dom_code == dom_code) {
       int state = ((flags & EF_SHIFT_DOWN) == EF_SHIFT_DOWN);
       char16_t ch = it.character[state];
-      if ((flags & EF_CAPS_LOCK_ON) == EF_CAPS_LOCK_ON) {
-        ch |= 0x20;
-        if ((ch >= 'a') && (ch <= 'z'))
-          ch = it.character[state ^ 1];
+      if ((flags & EF_CAPS_LOCK_ON) && base::IsAsciiAlpha(ch)) {
+        ch = it.character[state ^ 1];
       }
       *out_dom_key = DomKey::FromCharacter(ch);
       *out_key_code = DomCodeToUsLayoutNonLocatedKeyboardCode(dom_code);

@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/event_constants.h"
@@ -514,10 +515,17 @@ TEST(KeyboardCodeConversion, UsLayout) {
   };
 
   for (const auto& it : kPrintableUsLayout) {
+    const bool is_alpha = it.normal.dom_key.IsCharacter() &&
+                          base::IsAsciiAlpha(it.normal.dom_key.ToCharacter());
     CheckDomCodeToMeaning("p_us_n", ui::DomCodeToUsLayoutDomKey, it.dom_code,
                           ui::EF_NONE, it.normal);
     CheckDomCodeToMeaning("p_us_s", ui::DomCodeToUsLayoutDomKey, it.dom_code,
                           ui::EF_SHIFT_DOWN, it.shift);
+    CheckDomCodeToMeaning("p_us_c", ui::DomCodeToUsLayoutDomKey, it.dom_code,
+                          ui::EF_CAPS_LOCK_ON, is_alpha ? it.shift : it.normal);
+    CheckDomCodeToMeaning("p_us_cs", ui::DomCodeToUsLayoutDomKey, it.dom_code,
+                          ui::EF_CAPS_LOCK_ON | ui::EF_SHIFT_DOWN,
+                          is_alpha ? it.normal : it.shift);
     CheckDomCodeToMeaning("p_us_a", ui::DomCodeToUsLayoutDomKey, it.dom_code,
                           ui::EF_ALTGR_DOWN, it.normal);
     CheckDomCodeToMeaning("p_us_a", ui::DomCodeToUsLayoutDomKey, it.dom_code,
