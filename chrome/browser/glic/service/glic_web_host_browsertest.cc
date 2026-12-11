@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
@@ -916,6 +917,36 @@ IN_PROC_BROWSER_TEST_F(
   GlicWebDocumentSession::DeleteForCurrentDocument(
       web_tab->GetContents()->GetPrimaryMainFrame());
   EXPECT_TRUE(saw_detached_on_delete);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicWebHostBrowserTest,
+    AddPinCandidatesChangedCallback_NotifiesWhenAttachedAndEmptyWhenDetached) {
+  tabs::TabInterface* web_tab = GetTabListInterface()->GetActiveTab();
+  NavigateTab(*web_tab, GetUrl("a.com", "/title1.html"));
+
+  GlicWebDocumentSession* session =
+      GlicWebDocumentSession::EnsureForCurrentDocument(
+          web_tab->GetContents()->GetPrimaryMainFrame(),
+          "conv-pin-candidate-cb");
+  ASSERT_TRUE(session);
+  ASSERT_TRUE(session->IsAttached());
+
+  int callback_count = 0;
+  base::CallbackListSubscription sub = session->AddPinCandidatesChangedCallback(
+      base::BindLambdaForTesting([&]() { ++callback_count; }));
+  EXPECT_TRUE(sub);
+
+  CreateBackgroundTab(GetUrl("b.com", "/title2.html"));
+  ASSERT_OK(RunUntilEqual<bool>([&]() { return callback_count >= 1; }, true));
+
+  sub = {};
+  session->Detach();
+  ASSERT_FALSE(session->IsAttached());
+
+  base::CallbackListSubscription detached_sub =
+      session->AddPinCandidatesChangedCallback(base::DoNothing());
+  EXPECT_FALSE(detached_sub);
 }
 
 #if !BUILDFLAG(IS_ANDROID)

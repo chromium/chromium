@@ -5,12 +5,16 @@
 #include "chrome/browser/glic/host/context/glic_pin_candidate_provider_impl.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -106,6 +110,9 @@ class FakePinCandidatesObserver : public mojom::PinCandidatesObserver {
   // mojom::PinCandidatesObserver:
   void OnPinCandidatesChanged(
       std::vector<mojom::PinCandidatePtr> candidates) override {
+    // Coalesce superseded snapshots if multiple throttled updates arrive while
+    // a navigation helper (e.g. `CreateAndActivateTab()`) is still running.
+    future_.Clear();
     future_.SetValue(std::move(candidates));
   }
 
@@ -398,6 +405,187 @@ IN_PROC_BROWSER_TEST_P(GlicPinCandidateProviderImplBrowserTest,
   ASSERT_TRUE(pinned_tab_manager_->UnpinTabs({pinned_tab->GetHandle()},
                                              GlicUnpinTrigger::kUnknown));
   EXPECT_THAT(provider_->GetPinCandidates(options), Contains(pinned_tab));
+}
+
+IN_PROC_BROWSER_TEST_P(
+    GlicPinCandidateProviderImplBrowserTest,
+    AddPinCandidatesChangedCallbackNotifiesAndTearsDownObserver) {
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+
+  // Callback-only subscriptions avoid building `mojom::PinCandidatePtr`
+  // snapshots (no `IsValidForSharing()` work).
+  EXPECT_CALL(*provider_, IsValidForSharing(_)).Times(0);
+
+  int callback_count = 0;
+  base::CallbackListSubscription sub =
+      provider_->AddPinCandidatesChangedCallback(
+          base::BindLambdaForTesting([&]() { ++callback_count; }));
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/why-cats-are-liquid"));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return callback_count >= 1; }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !provider_->IsUpdateTimerRunningForTesting(); }));
+  testing::Mock::VerifyAndClearExpectations(provider_.get());
+  ON_CALL(*provider_, IsValidForSharing(_)).WillByDefault(Return(true));
+
+  // Coexistence: `SubscribeToPinCandidates()` does not mark a pending tab
+  // event for callbacks, and a subsequent real tab event notifies both the
+  // Mojo observer and the callback.
+  auto options = mojom::GetPinCandidatesOptions::New();
+  options->max_candidates = 10;
+  std::optional<FakePinCandidatesObserver> mojo_observer;
+  mojo_observer.emplace();
+  provider_->SubscribeToPinCandidates(std::move(options),
+                                      mojo_observer->Bind());
+  EXPECT_FALSE(provider_->has_pending_tab_event_for_testing());
+  ExpectThatEventually(
+      *mojo_observer,
+      Contains(HasTitle("The Physics of Feline Fluid Dynamics")));
+
+  const int count_before_coexist_tab = callback_count;
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/zombie-squirrels"));
+  ExpectThatEventually(
+      *mojo_observer,
+      Contains(HasTitle("The Looming Threat of the Undead Rodent")));
+
+  // Disconnecting the Mojo observer keeps `tab_observer_` alive while the
+  // callback subscription remains, and resumes skipping snapshot work.
+  mojo_observer.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !provider_->has_pin_candidates_observer_for_testing(); }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return callback_count > count_before_coexist_tab; }));
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !provider_->IsUpdateTimerRunningForTesting(); }));
+  EXPECT_CALL(*provider_, IsValidForSharing(_)).Times(0);
+  const int count_before_tab = callback_count;
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/sentient-toaster-manual"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return callback_count > count_before_tab; }));
+  testing::Mock::VerifyAndClearExpectations(provider_.get());
+  ON_CALL(*provider_, IsValidForSharing(_)).WillByDefault(Return(true));
+
+  // Reverse teardown order: dropping the callback while a Mojo observer is
+  // bound clears any pending callback tab event, keeps `tab_observer_` alive,
+  // does not mark new pending callback tab events while no callbacks remain,
+  // and continues delivering Mojo updates until the Mojo observer disconnects.
+  auto options2 = mojom::GetPinCandidatesOptions::New();
+  options2->max_candidates = 10;
+  mojo_observer.emplace();
+  provider_->SubscribeToPinCandidates(std::move(options2),
+                                      mojo_observer->Bind());
+  ExpectThatEventually(
+      *mojo_observer, Contains(HasTitle("My Toaster Is Evil: A User's Guide")));
+
+  tabs::TabInterface* first_tab = GetTabListInterface()->GetTab(0);
+  ASSERT_TRUE(first_tab);
+  GetTabListInterface()->ActivateTab(first_tab->GetHandle());
+  EXPECT_TRUE(provider_->has_pending_tab_event_for_testing());
+  sub = {};
+  EXPECT_FALSE(provider_->has_pending_tab_event_for_testing());
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+  // A tab event arriving while only the Mojo observer is bound must not set
+  // `has_pending_tab_event_` for future callback subscribers.
+  tabs::TabInterface* second_tab = GetTabListInterface()->GetTab(1);
+  ASSERT_TRUE(second_tab);
+  GetTabListInterface()->ActivateTab(second_tab->GetHandle());
+  EXPECT_FALSE(provider_->has_pending_tab_event_for_testing());
+
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/the-art-of-the-nap"));
+  ExpectThatEventually(
+      *mojo_observer,
+      Contains(HasTitle("Competitive Napping: A Professional's Guide")));
+
+  mojo_observer.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !provider_->has_pin_candidates_observer_for_testing(); }));
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_P(
+    GlicPinCandidateProviderImplBrowserTest,
+    AddPinCandidatesChangedCallbackMultipleReentrantAndTimerCancel) {
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+
+  // Multiple subscriptions + re-entrant self-removal during notification.
+  int sub1_count = 0;
+  int sub2_count = 0;
+  base::CallbackListSubscription sub1;
+  base::CallbackListSubscription sub2;
+  sub1 = provider_->AddPinCandidatesChangedCallback(
+      base::BindLambdaForTesting([&]() {
+        ++sub1_count;
+        sub1 = {};
+      }));
+  sub2 = provider_->AddPinCandidatesChangedCallback(
+      base::BindLambdaForTesting([&]() { ++sub2_count; }));
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/why-cats-are-liquid"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return sub1_count == 1 && sub2_count >= 1; }));
+  // `sub1` removed itself, but `sub2` keeps `tab_observer_` alive.
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !provider_->IsUpdateTimerRunningForTesting(); }));
+  const int sub2_before = sub2_count;
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/sentient-toaster-manual"));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return sub2_count > sub2_before; }));
+  EXPECT_EQ(sub1_count, 1);
+
+  // Re-entrant self-removal of the final callback tears down `tab_observer_`.
+  sub2 = {};
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+
+  bool self_removed_ran = false;
+  base::CallbackListSubscription self_removing_sub;
+  self_removing_sub = provider_->AddPinCandidatesChangedCallback(
+      base::BindLambdaForTesting([&]() {
+        self_removed_ran = true;
+        self_removing_sub = {};
+      }));
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/zombie-squirrels"));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return self_removed_ran; }));
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+  EXPECT_FALSE(provider_->IsUpdateTimerRunningForTesting());
+
+  // Dropping the final subscription while a throttled update is pending
+  // cancels the timer cleanly, and a subsequent subscription still works.
+  // Trigger a synchronous tab activation so the 50ms throttle timer cannot
+  // fire during a nested navigation RunLoop before `cancel_sub` is reset.
+  int after_resub_count = 0;
+  base::CallbackListSubscription cancel_sub =
+      provider_->AddPinCandidatesChangedCallback(
+          base::BindLambdaForTesting([&]() { ++after_resub_count; }));
+  tabs::TabInterface* first_tab = GetTabListInterface()->GetTab(0);
+  ASSERT_TRUE(first_tab);
+  GetTabListInterface()->ActivateTab(first_tab->GetHandle());
+  EXPECT_TRUE(provider_->IsUpdateTimerRunningForTesting());
+  cancel_sub = {};
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
+  EXPECT_FALSE(provider_->IsUpdateTimerRunningForTesting());
+  EXPECT_EQ(after_resub_count, 0);
+
+  base::CallbackListSubscription resub =
+      provider_->AddPinCandidatesChangedCallback(
+          base::BindLambdaForTesting([&]() { ++after_resub_count; }));
+  EXPECT_TRUE(provider_->has_tab_observer_for_testing());
+  CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/why-cats-are-liquid"));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return after_resub_count >= 1; }));
+  resub = {};
+  EXPECT_FALSE(provider_->has_tab_observer_for_testing());
 }
 
 }  // namespace glic

@@ -67,6 +67,13 @@ class GlicWebDocumentSession
       GlicSharingManagerInternal::PinnedTabsChangedCallback callback);
   base::CallbackListSubscription AddPinnedTabDataChangedCallback(
       GlicSharingManagerInternal::PinnedTabDataChangedCallback callback);
+  // Subscribes to throttled pin-candidate change notifications on the
+  // currently attached instance. Returns an empty subscription when detached,
+  // does not fire an initial notification, and does not survive instance
+  // rebinding (`SwitchConversation()` / `RegisterConversation()`) — callers
+  // must drop and re-register on `AddInstanceChangedCallback()`.
+  base::CallbackListSubscription AddPinCandidatesChangedCallback(
+      base::RepeatingClosure callback);
   void SubscribeToTabFavicon(
       tabs::TabHandle tab_handle,
       mojo::PendingRemote<mojom::TabFaviconHandler> remote);

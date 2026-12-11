@@ -7,6 +7,8 @@
 
 #include <vector>
 
+#include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -31,6 +33,15 @@ class GlicPinCandidateProvider {
   virtual void SubscribeToPinCandidates(
       mojom::GetPinCandidatesOptionsPtr options,
       mojo::PendingRemote<mojom::PinCandidatesObserver> observer) = 0;
+
+  // Registers `callback` to be notified (throttled) whenever browser tabs
+  // change in a way that may affect pin candidates. Unlike
+  // `SubscribeToPinCandidates()`, no initial notification is sent upon
+  // registration, and pin/unpin mutations are not observed directly.
+  // Callbacks must not synchronously destroy the provider or its owning
+  // instance.
+  virtual base::CallbackListSubscription AddPinCandidatesChangedCallback(
+      base::RepeatingClosure callback) = 0;
 };
 
 }  // namespace glic

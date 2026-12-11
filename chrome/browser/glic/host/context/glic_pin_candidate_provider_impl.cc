@@ -8,6 +8,7 @@
 #include <functional>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -49,14 +50,20 @@ class GlicPinCandidateProviderImpl::UpdateThrottler {
                  &UpdateThrottler::OnTimerFired);
   }
 
+  void Stop() {
+    timer_.Stop();
+    pending_update_ = false;
+    current_delay_ = kInitialDelay;
+  }
+
+  bool IsRunning() const { return timer_.IsRunning(); }
+
  private:
   static constexpr base::TimeDelta kInitialDelay = base::Milliseconds(50);
   static constexpr base::TimeDelta kMaxDelay = base::Milliseconds(250);
   static constexpr double kMultiplier = 2.0;
 
   void OnTimerFired() {
-    callback_.Run();
-
     if (pending_update_) {
       pending_update_ = false;
       current_delay_ = std::min(current_delay_ * kMultiplier, kMaxDelay);
@@ -65,6 +72,10 @@ class GlicPinCandidateProviderImpl::UpdateThrottler {
     } else {
       current_delay_ = kInitialDelay;
     }
+
+    // Run the callback last so re-entrant `RequestUpdate()`, `Stop()`, or
+    // destruction of `this` cannot corrupt timer state or touch freed memory.
+    callback_.Run();
   }
 
   base::RepeatingClosure callback_;
@@ -85,6 +96,9 @@ GlicPinCandidateProviderImpl::GlicPinCandidateProviderImpl(
       std::make_unique<UpdateThrottler>(base::BindRepeating(
           &GlicPinCandidateProviderImpl::SendPinCandidatesUpdate,
           weak_ptr_factory_.GetWeakPtr()));
+  pin_candidates_changed_callbacks_.set_removal_callback(
+      base::BindRepeating(&GlicPinCandidateProviderImpl::MaybeStopObserving,
+                          base::Unretained(this)));
 }
 
 GlicPinCandidateProviderImpl::~GlicPinCandidateProviderImpl() = default;
@@ -121,25 +135,38 @@ void GlicPinCandidateProviderImpl::SubscribeToPinCandidates(
       base::Unretained(this)));
   pin_candidates_options_ = std::move(options);
   pin_candidate_updater_->RequestUpdate();
-  tab_observer_ = GlicTabObserver::Create(
-      profile_, base::BindRepeating(&GlicPinCandidateProviderImpl::OnTabEvent,
-                                    weak_ptr_factory_.GetWeakPtr()));
+  EnsureObserving();
+}
+
+base::CallbackListSubscription
+GlicPinCandidateProviderImpl::AddPinCandidatesChangedCallback(
+    base::RepeatingClosure callback) {
+  base::CallbackListSubscription subscription =
+      pin_candidates_changed_callbacks_.Add(std::move(callback));
+  EnsureObserving();
+  return subscription;
 }
 
 bool GlicPinCandidateProviderImpl::IsValidForSharing(tabs::TabInterface* tab) {
   return glic::IsTabValidForSharing(tab);
 }
 
-void GlicPinCandidateProviderImpl::SendPinCandidatesUpdate() {
-  if (!pin_candidates_observer_) {
-    return;
-  }
+bool GlicPinCandidateProviderImpl::IsUpdateTimerRunningForTesting() const {
+  return pin_candidate_updater_->IsRunning();
+}
 
-  std::vector<mojom::PinCandidatePtr> results;
-  for (tabs::TabInterface* tab : GetPinCandidates(*pin_candidates_options_)) {
-    results.push_back(mojom::PinCandidate::New(CreateTabData(tab)));
+void GlicPinCandidateProviderImpl::SendPinCandidatesUpdate() {
+  const bool notify_callbacks = std::exchange(has_pending_tab_event_, false);
+  if (pin_candidates_observer_.is_bound()) {
+    std::vector<mojom::PinCandidatePtr> results;
+    for (tabs::TabInterface* tab : GetPinCandidates(*pin_candidates_options_)) {
+      results.push_back(mojom::PinCandidate::New(CreateTabData(tab)));
+    }
+    pin_candidates_observer_->OnPinCandidatesChanged(std::move(results));
   }
-  pin_candidates_observer_->OnPinCandidatesChanged(std::move(results));
+  if (notify_callbacks) {
+    pin_candidates_changed_callbacks_.Notify();
+  }
 }
 
 std::vector<raw_ptr<tabs::TabInterface>>
@@ -180,17 +207,44 @@ GlicPinCandidateProviderImpl::GetUnsortedPinCandidates() {
   return candidates;
 }
 
+bool GlicPinCandidateProviderImpl::HasActiveObservers() const {
+  return pin_candidates_observer_.is_bound() ||
+         !pin_candidates_changed_callbacks_.empty();
+}
+
+void GlicPinCandidateProviderImpl::EnsureObserving() {
+  if (!tab_observer_) {
+    tab_observer_ = GlicTabObserver::Create(
+        profile_, base::BindRepeating(&GlicPinCandidateProviderImpl::OnTabEvent,
+                                      weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void GlicPinCandidateProviderImpl::MaybeStopObserving() {
+  if (pin_candidates_changed_callbacks_.empty()) {
+    has_pending_tab_event_ = false;
+  }
+  if (!HasActiveObservers()) {
+    tab_observer_.reset();
+    pin_candidate_updater_->Stop();
+  }
+}
+
 void GlicPinCandidateProviderImpl::OnTabEvent(const GlicTabEvent& event) {
-  if (!pin_candidates_observer_) {
+  if (!HasActiveObservers()) {
     return;
   }
   // All events signal a need to update candidates.
+  if (!pin_candidates_changed_callbacks_.empty()) {
+    has_pending_tab_event_ = true;
+  }
   pin_candidate_updater_->RequestUpdate();
 }
 
 void GlicPinCandidateProviderImpl::OnPinCandidatesObserverDisconnected() {
   pin_candidates_observer_.reset();
-  tab_observer_.reset();
+  pin_candidates_options_.reset();
+  MaybeStopObserving();
 }
 
 }  // namespace glic

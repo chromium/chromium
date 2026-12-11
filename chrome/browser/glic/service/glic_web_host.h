@@ -30,6 +30,7 @@ class WebContents;
 
 namespace glic {
 
+class GlicPinCandidateProvider;
 class GlicSharingManagerInternal;
 
 using WebHostId = base::IdTypeU64<class WebHostTag>;
@@ -55,6 +56,7 @@ class GlicWebHost {
     virtual base::CallbackListSubscription RegisterInstanceWillBeDestroyed(
         base::OnceClosure callback) = 0;
     virtual GlicSharingManagerInternal& GetSharingManagerInternal() = 0;
+    virtual GlicPinCandidateProvider& pin_candidate_provider() = 0;
 
     // Attaches, detaches, and updates foreground activation state for a Gemini
     // Web tab bound to this instance without awakening `Host`.

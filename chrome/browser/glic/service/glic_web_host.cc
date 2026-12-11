@@ -11,6 +11,7 @@
 #include "base/functional/bind.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "chrome/browser/glic/common/future_browser_features.h"
+#include "chrome/browser/glic/host/context/glic_pin_candidate_provider.h"
 #include "chrome/browser/glic/host/context/glic_tab_favicon_observer.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -734,6 +735,18 @@ GlicWebDocumentSession::AddPinnedTabDataChangedCallback(
     return {};
   }
   return delegate->GetSharingManagerInternal().AddPinnedTabDataChangedCallback(
+      std::move(callback));
+}
+
+base::CallbackListSubscription
+GlicWebDocumentSession::AddPinCandidatesChangedCallback(
+    base::RepeatingClosure callback) {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (!delegate) {
+    return {};
+  }
+  return delegate->pin_candidate_provider().AddPinCandidatesChangedCallback(
       std::move(callback));
 }
 
