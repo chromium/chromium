@@ -152,5 +152,7 @@ MTPDeviceAsyncDelegate* MTPDeviceMapService::GetMTPDeviceAsyncDelegate(
 MTPDeviceMapService::MTPDeviceMapService() = default;
 
 MTPDeviceMapService::~MTPDeviceMapService() {
-  CHECK(mtp_device_usage_map_.empty(), base::NotFatalUntil::M161);
+  // TODO(crbug.com/595794875): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(mtp_device_usage_map_.empty());
 }
