@@ -410,8 +410,11 @@ TabDragController::~TabDragController() {
   if (event_source_ == ui::mojom::DragEventSource::kTouch) {
     TabDragContext* capture_context =
         attached_context_ ? attached_context_.get() : source_context_.get();
-    capture_context->GetWidget()->ReleaseCapture();
+    if (capture_context) {
+      capture_context->GetWidget()->ReleaseCapture();
+    }
   }
+  SetAttachedContext(nullptr);
   CHECK(!IsInObserverList());
 
   CloseOrRestoreDeferredEmptyBrowsers(
@@ -967,6 +970,23 @@ void TabDragController::OnWidgetDestroyed(views::Widget* widget) {
   widget_observation_.Reset();
 }
 
+void TabDragController::OnViewIsDeleting(views::View* observed_view) {
+  if (observed_view == attached_context_) {
+    SetAttachedContext(nullptr);
+  }
+}
+
+void TabDragController::SetAttachedContext(TabDragContext* attached_context) {
+  if (attached_context_ == attached_context) {
+    return;
+  }
+  attached_context_observation_.Reset();
+  attached_context_ = attached_context;
+  if (attached_context_) {
+    attached_context_observation_.Observe(attached_context_);
+  }
+}
+
 void TabDragController::OnSourceTabStripEmpty() {
   // NULL out source_context_ so that we don't attempt to add back to it (in
   // the case of a revert).
@@ -1493,7 +1513,7 @@ void TabDragController::StartDrag() {
   // to hand off ownership.
   CHECK_EQ(source_context_->GetDragController(), this);
   CHECK(!current_drag_target_);
-  attached_context_ = source_context_;
+  SetAttachedContext(source_context_);
 
   AttachImpl();
 
@@ -1515,7 +1535,7 @@ void TabDragController::AttachToNewContext(
         owned_tabs_and_collections) {
   // We should already have detached by the time we get here.
   CHECK(!attached_context_);
-  attached_context_ = attached_context;
+  SetAttachedContext(attached_context);
 
   // `this` is owned by `controller`, and not by `attached_context`.
   CHECK_EQ(this, controller.get());
@@ -1807,7 +1827,7 @@ TabDragController::Detach(ReleaseCapture release_capture) {
   }
 
   OnContextDraggedTabsDetached();
-  attached_context_ = nullptr;
+  SetAttachedContext(nullptr);
 
   return std::make_tuple(std::move(me), std::move(owned_tabs_and_collections));
 }

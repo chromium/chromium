@@ -39,6 +39,7 @@
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/native_ui_types.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -88,6 +89,7 @@ class TabDragPointResolver {
 // and RunMoveLoop() is invoked on the Widget to drag the browser around. This
 // is the default on aura.
 class TabDragController : public views::WidgetObserver,
+                          public views::ViewObserver,
                           public TabDragTarget::DragController
 #if defined(USE_AURA)
     ,
@@ -323,6 +325,13 @@ class TabDragController : public views::WidgetObserver,
   void OnWidgetBoundsChanged(views::Widget* widget,
                              const gfx::Rect& new_bounds) override;
   void OnWidgetDestroyed(views::Widget* widget) override;
+
+  // Overridden from views::ViewObserver:
+  void OnViewIsDeleting(views::View* observed_view) override;
+
+  // Updates `attached_context_` and keeps `attached_context_observation_` in
+  // sync.
+  void SetAttachedContext(TabDragContext* attached_context);
 
   // Forget the source tabstrip. It doesn't exist any more, so it doesn't
   // make sense to insert dragged tabs back into it if the drag is reverted.
@@ -610,7 +619,9 @@ class TabDragController : public views::WidgetObserver,
 
   // The TabDragContext the dragged Tab is currently attached to, or
   // null if the dragged Tab is detached.
-  raw_ptr<TabDragContext, DanglingUntriaged> attached_context_;
+  raw_ptr<TabDragContext> attached_context_;
+  base::ScopedObservation<views::View, views::ViewObserver>
+      attached_context_observation_{this};
 
   // Whether capture can be released during the drag. When false, capture should
   // not be released when transferring capture between widgets and when starting
