@@ -6874,6 +6874,74 @@ public class StripLayoutHelperTest {
     }
 
     @Test
+    public void testOpenContextMenu_placeholderTab() {
+        mStripLayoutHelper = createStripLayoutHelper(/* rtl= */ false, /* incognito= */ false);
+        mStripLayoutHelper.setTabModelStartupInfo(5, 2, false);
+        mStripLayoutHelper.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+        StripLayoutTab placeholderTab = mStripLayoutHelper.getStripLayoutTabsForTesting()[0];
+        placeholderTab.setKeyboardFocused(true);
+
+        // Before TabModel is set (mModel == null).
+        assertFalse(
+                "Context menu should not open before tab model is set.",
+                mStripLayoutHelper.openKeyboardFocusedContextMenu());
+
+        // After TabModel is set, placeholder tab still has Tab.INVALID_TAB_ID.
+        MockTabModel tabModel = new MockTabModel(mProfile, null);
+        tabModel.addTab(/* id= */ 0);
+        tabModel.setIndex(0, TabSelectionType.FROM_NEW);
+        tabModel.setActive(true);
+        mStripLayoutHelper.setTabModel(tabModel, mTabCreator, false);
+        placeholderTab = mStripLayoutHelper.getStripLayoutTabsForTesting()[0];
+        assertTrue("Tab should be a placeholder.", placeholderTab.getIsPlaceholder());
+        placeholderTab.setKeyboardFocused(true);
+
+        assertFalse(
+                "Context menu should not open for a placeholder tab.",
+                mStripLayoutHelper.openKeyboardFocusedContextMenu());
+        verify(mTabContextMenuCoordinator, never()).showMenu(any(), any(), anyBoolean());
+    }
+
+    @Test
+    public void testOpenContextMenu_dyingOrClosingOrMissingTab() {
+        initializeTest(/* tabIndex= */ 0);
+        mStripLayoutHelper.setTabContextMenuCoordinatorForTesting(mTabContextMenuCoordinator);
+        StripLayoutTab[] stripTabs = mStripLayoutHelper.getStripLayoutTabsForTesting();
+
+        // Dying strip tab (via long-press and secondary click, since getVirtualViews skips dying
+        // tabs).
+        stripTabs[0].setIsDying(true);
+        mStripLayoutHelper.setTabAtPositionForTesting(stripTabs[0]);
+        mStripLayoutHelper.onLongPress(LONG_PRESS_X, LONG_PRESS_Y);
+        mStripLayoutHelper.click(
+                TIMESTAMP, LONG_PRESS_X, LONG_PRESS_Y, MotionEvent.BUTTON_SECONDARY, 0);
+        stripTabs[0].setIsDying(false);
+
+        // Closing model tab (via keyboard focus and long-press).
+        when(mModel.getTabAt(1).isClosing()).thenReturn(true);
+        stripTabs[1].setKeyboardFocused(true);
+        assertFalse(
+                "Context menu should not open for a closing tab.",
+                mStripLayoutHelper.openKeyboardFocusedContextMenu());
+        mStripLayoutHelper.setTabAtPositionForTesting(stripTabs[1]);
+        mStripLayoutHelper.onLongPress(LONG_PRESS_X, LONG_PRESS_Y);
+        stripTabs[1].setKeyboardFocused(false);
+
+        // Tab missing from TabModel (via keyboard focus and secondary click).
+        when(mModel.getTabById(stripTabs[2].getTabId())).thenReturn(null);
+        stripTabs[2].setKeyboardFocused(true);
+        assertFalse(
+                "Context menu should not open for a tab missing from the model.",
+                mStripLayoutHelper.openKeyboardFocusedContextMenu());
+        mStripLayoutHelper.setTabAtPositionForTesting(stripTabs[2]);
+        mStripLayoutHelper.click(
+                TIMESTAMP, LONG_PRESS_X, LONG_PRESS_Y, MotionEvent.BUTTON_SECONDARY, 0);
+
+        verify(mTabContextMenuCoordinator, never()).showMenu(any(), any(), anyBoolean());
+        verify(mModel, never()).clearMultiSelection(anyBoolean());
+    }
+
+    @Test
     public void testOpenContextMenu_tabGroup() {
         initializeTest(/* tabIndex= */ 0);
         groupTabs(0, 1, TAB_GROUP_ID_1);

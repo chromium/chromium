@@ -3700,17 +3700,19 @@ public class StripLayoutHelper
             } else {
                 clickedTab = (StripLayoutTab) clickedView;
             }
+            int tabId = clickedTab.getTabId();
+            if (mModel == null || clickedTab.isDying() || tabId == Tab.INVALID_TAB_ID) {
+                return false;
+            }
+            Tab tab = mModel.getTabById(tabId);
+            if (tab == null || tab.isClosing()) return false;
             // The current tab is always multi selected. So we need to check if there are more tabs
             // in multi-selection.
-            if (mModel != null
-                    && mModel.isTabMultiSelected(clickedTab.getTabId())
-                    && mModel.getMultiSelectedTabsCount() > 1) {
+            if (mModel.isTabMultiSelected(tabId) && mModel.getMultiSelectedTabsCount() > 1) {
                 showTabContextMenu(getMultiSelectedTabIds(), clickedTab);
             } else {
-                if (mModel != null) {
-                    mModel.clearMultiSelection(/* notifyObservers= */ true);
-                }
-                showTabContextMenu(Collections.singletonList(clickedTab.getTabId()), clickedTab);
+                mModel.clearMultiSelection(/* notifyObservers= */ true);
+                showTabContextMenu(Collections.singletonList(tabId), clickedTab);
             }
             return true;
         } else if (clickedView instanceof StripLayoutGroupTitle groupTitle) {
