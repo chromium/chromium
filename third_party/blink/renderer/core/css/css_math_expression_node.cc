@@ -4680,6 +4680,9 @@ class CSSMathExpressionNodeParser {
     if (RuntimeEnabledFeatures::CSSProgressNotationEnabled()) {
       if (CSSMathExpressionNode* progress =
               ParseProgressNotation(function_id, stream, state)) {
+        if (function_id == CSSValueID::kProgress) {
+          context_.Count(WebDXFeature::kProgressFunction);
+        }
         return progress;
       }
     }

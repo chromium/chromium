@@ -9485,6 +9485,7 @@ Called by update_use_counter_feature_enum.py.-->
   <int value="473" label="OverflowAnchor"/>
   <int value="474" label="SharedWorkers"/>
   <int value="475" label="WasmJspi"/>
+  <int value="476" label="ProgressFunction"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom:WebDXFeature) -->
