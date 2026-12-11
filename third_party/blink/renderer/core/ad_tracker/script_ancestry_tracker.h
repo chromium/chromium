@@ -144,17 +144,15 @@ class CORE_EXPORT ScriptAncestryTracker
   //    If the script at the top of the stack is an unmarked script and the API
   //    was invoked by a marked script, the stack is classified as marked.
   //
+  // Note: APIs in `ignore_monkey_patches` are only honored while execution is
+  // inside the corresponding native C++ API (tracked via
+  // `ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor`).
+  //
   // Note: This function is not idempotent when `ignore_monkey_patches` is
   // non-empty, as it tracks the first call to an API within a synchronous task.
   std::optional<V8ScriptId> GetMarkedScriptInStack(
       LazyStackTrace& stack_trace,
       MonkeyPatchableApiSet ignore_monkey_patches = {});
-
-  static constexpr MonkeyPatchableApiSet kDomInsertionApis = {
-      MonkeyPatchableApi::kNodeAppendChild,
-      MonkeyPatchableApi::kNodeInsertBefore,
-      MonkeyPatchableApi::kElementAppend,
-  };
 
   virtual void Shutdown();
   void Trace(Visitor*) const override;

@@ -60,6 +60,8 @@ void ScriptInitiationMonitor::Shutdown() {
     return;
   }
   local_root_->GetProbeSink()->RemoveScriptInitiationMonitor(this);
+  active_native_apis_.Clear();
+  saved_active_native_apis_.clear();
   local_root_ = nullptr;
 }
 
@@ -88,9 +90,18 @@ void ScriptInitiationMonitor::Will(const probe::ExecuteScript& probe) {
                                   stack_trace);
     }
   }
+  // Suspend any active native API scopes while the script body itself executes
+  // so that operations performed by a synchronously executing script (e.g.,
+  // setTimeout, fetch) are not treated as part of the outer native API call.
+  saved_active_native_apis_.push_back(active_native_apis_);
+  active_native_apis_.Clear();
 }
 
 void ScriptInitiationMonitor::Did(const probe::ExecuteScript& probe) {
+  if (!saved_active_native_apis_.empty()) {
+    active_native_apis_ = saved_active_native_apis_.back();
+    saved_active_native_apis_.pop_back();
+  }
   V8ScriptId script_id(probe.script_id);
   for (auto& observer : observers_) {
     if (observer) {
@@ -113,9 +124,16 @@ void ScriptInitiationMonitor::Will(const probe::CallFunction& probe) {
                                  stack_trace);
     }
   }
+  // Suspend any active native API scopes while the JS callback runs.
+  saved_active_native_apis_.push_back(active_native_apis_);
+  active_native_apis_.Clear();
 }
 
 void ScriptInitiationMonitor::Did(const probe::CallFunction& probe) {
+  if (!saved_active_native_apis_.empty()) {
+    active_native_apis_ = saved_active_native_apis_.back();
+    saved_active_native_apis_.pop_back();
+  }
   v8::Isolate* isolate = GetIsolate();
   V8ScriptId script_id;
   if (isolate && !probe.function.IsEmpty()) {

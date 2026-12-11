@@ -43,9 +43,8 @@ ScriptAncestryTracker::ScriptAncestryTracker(LocalFrame* local_root,
                                              ScriptInitiationMonitor* monitor)
     : local_root_(local_root), monitor_(monitor) {
   CHECK(local_root_);
-  if (monitor_) {
-    monitor_->AddObserver(this);
-  }
+  CHECK(monitor_);
+  monitor_->AddObserver(this);
 }
 
 ScriptAncestryTracker::~ScriptAncestryTracker() = default;
@@ -159,16 +158,15 @@ void ScriptAncestryTracker::DidCreateAsyncTask(
     return;
   }
 
-  if (!script_metadata_.empty()) {
+  if (MonkeyPatchableApiSet active_dom_insertion_apis =
+          base::Intersection(monitor_->ActiveNativeApis(), kDomInsertionApis);
+      !script_metadata_.empty() && !active_dom_insertion_apis.empty()) {
     v8::Isolate* isolate = GetIsolate();
     if (isolate && !isolate->GetCurrentContext().IsEmpty()) {
-      // TODO(jkarlin): Restrict the DOM insertion monkeypatch exception
-      // specifically to script element creation tasks (e.g., PendingScript) by
-      // passing the async task name/type to DidCreateAsyncTask.
       // Note: We do this check separately from GetMarkedScriptInStack because
       // we don't want to count it against the 1-call-per-sync-stack budget in
       // case downstream callers want to call GetMarkedScriptInStack.
-      if (WasApiCalledByNonAttributedScript(isolate, kDomInsertionApis,
+      if (WasApiCalledByNonAttributedScript(isolate, active_dom_insertion_apis,
                                             stack_trace)) {
         return;
       }
@@ -305,6 +303,12 @@ std::optional<V8ScriptId> ScriptAncestryTracker::GetMarkedScriptInStack(
   if (script_metadata_.empty()) {
     return std::nullopt;
   }
+
+  // Only honor monkey-patch heuristics for APIs whose native C++ implementation
+  // is currently active on the call stack, so a monkey-patched JS wrapper
+  // cannot exploit the exemption for unrelated operations (e.g., subresource
+  // requests or frame creation) performed outside the native API call.
+  ignore_monkey_patches.RetainAll(monitor_->ActiveNativeApis());
 
   v8::Isolate* isolate = GetIsolate();
 

@@ -150,4 +150,102 @@ TEST_F(ScriptInitiationMonitorSimTest, LocalRootScoping) {
             child_frame->GetScriptInitiationMonitor());
 }
 
+TEST(ScriptInitiationMonitorTest,
+     ScopedNativeApiExecutionMonitor_NestedAndSuspendedDuringScriptExecution) {
+  test::TaskEnvironment task_environment;
+  auto page_holder = std::make_unique<DummyPageHolder>();
+  LocalFrame& frame = page_holder->GetFrame();
+  ScriptInitiationMonitor* monitor = frame.GetScriptInitiationMonitor();
+  ASSERT_NE(monitor, nullptr);
+
+  class NativeApiCheckingObserver final
+      : public GarbageCollected<NativeApiCheckingObserver>,
+        public ScriptInitiationMonitor::Observer {
+   public:
+    explicit NativeApiCheckingObserver(ScriptInitiationMonitor* monitor)
+        : monitor_(monitor) {}
+    void WillExecuteScript(ExecutionContext&,
+                           V8ScriptId,
+                           const String&,
+                           LazyStackTrace&) override {
+      active_apis_during_will_execute_ = monitor_->ActiveNativeApis();
+    }
+    void DidExecuteScript(V8ScriptId) override {}
+    void DidRegisterDynamicScript(V8ScriptId, LazyStackTrace&) override {}
+    void WillCallFunction(ExecutionContext&,
+                          V8ScriptId,
+                          bool,
+                          LazyStackTrace&) override {}
+    void DidCallFunction(V8ScriptId, bool) override {}
+    void DidCreateAsyncTask(probe::AsyncTaskContext*,
+                            LazyStackTrace&) override {}
+    void DidStartAsyncTask(const ScriptAncestryData&) override {}
+    void DidFinishAsyncTask() override {}
+    void Trace(Visitor* visitor) const override {
+      ScriptInitiationMonitor::Observer::Trace(visitor);
+      visitor->Trace(monitor_);
+    }
+
+    Member<ScriptInitiationMonitor> monitor_;
+    MonkeyPatchableApiSet active_apis_during_will_execute_;
+  };
+
+  auto* observer = MakeGarbageCollected<NativeApiCheckingObserver>(monitor);
+  monitor->AddObserver(observer);
+
+  EXPECT_TRUE(monitor->ActiveNativeApis().empty());
+
+  {
+    ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor outer(
+        monitor, kDomInsertionApis);
+    EXPECT_EQ(monitor->ActiveNativeApis(), kDomInsertionApis);
+
+    {
+      ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor inner(
+          monitor, MonkeyPatchableApi::kHistoryPushState);
+      EXPECT_TRUE(monitor->ActiveNativeApis().HasAll(kDomInsertionApis));
+      EXPECT_TRUE(monitor->ActiveNativeApis().Has(
+          MonkeyPatchableApi::kHistoryPushState));
+    }
+    EXPECT_EQ(monitor->ActiveNativeApis(), kDomInsertionApis);
+
+    v8::HandleScope handle_scope(monitor->GetIsolate());
+    v8::Context::Scope context_scope(
+        ToScriptStateForMainWorld(&frame)->GetContext());
+
+    // Simulate synchronous inline <script> execution during a native API call.
+    // WillExecuteScript observers see the active APIs, then the scope is
+    // suspended while the script body runs, and restored on Did.
+    {
+      String script_url("https://example.com/a.js");
+      probe::ExecuteScript execute_probe(
+          frame.GetDocument()->GetExecutionContext(), script_url, 10);
+      EXPECT_EQ(observer->active_apis_during_will_execute_, kDomInsertionApis);
+      EXPECT_TRUE(monitor->ActiveNativeApis().empty());
+
+      // Nested native API call inside the inline script re-enables its scope.
+      {
+        ScriptInitiationMonitor::ScopedNativeApiExecutionMonitor
+            nested_in_script(monitor, MonkeyPatchableApi::kNodeAppendChild);
+        EXPECT_EQ(monitor->ActiveNativeApis(),
+                  MonkeyPatchableApiSet{MonkeyPatchableApi::kNodeAppendChild});
+      }
+      EXPECT_TRUE(monitor->ActiveNativeApis().empty());
+    }
+    EXPECT_EQ(monitor->ActiveNativeApis(), kDomInsertionApis);
+
+    // Simulate synchronous JS callback during a native API call.
+    {
+      probe::CallFunction call_probe(frame.GetDocument()->GetExecutionContext(),
+                                     v8::Local<v8::Context>(),
+                                     v8::Local<v8::Function>(), 0);
+      EXPECT_TRUE(monitor->ActiveNativeApis().empty());
+    }
+    EXPECT_EQ(monitor->ActiveNativeApis(), kDomInsertionApis);
+  }
+
+  EXPECT_TRUE(monitor->ActiveNativeApis().empty());
+  monitor->RemoveObserver(observer);
+}
+
 }  // namespace blink
