@@ -26,5 +26,12 @@ specific_include_rules = {
       "+content/public/test",
       "+net/base/net_errors.h",
       "+services/metrics/public/cpp/ukm_builders.h",
-   ]
+   ],
+   "security_checker_unittest.cc": [
+      "+content/public/test",
+      "+net/http/http_response_headers.h",
+      "+net/ssl/ssl_info.h",
+      "+net/test/cert_test_util.h",
+      "+net/test/test_data_directory.h",
+   ],
 }

@@ -22,6 +22,15 @@ SecurityChecker::~SecurityChecker() = default;
 
 bool SecurityChecker::IsSecureForPaymentLinkHandling(
     content::RenderFrameHost& rfh) {
+  // Reject opaque (e.g., sandboxed) and untrustworthy committed origins.
+  // `IsUrlPotentiallyTrustworthy(GetLastCommittedURL())` reconstructs an
+  // origin from the URL and misses sandboxed `https://` documents.
+  if (!network::IsOriginPotentiallyTrustworthy(rfh.GetLastCommittedOrigin()) ||
+      !network::IsOriginPotentiallyTrustworthy(
+          rfh.GetOutermostMainFrame()->GetLastCommittedOrigin())) {
+    return false;
+  }
+
   const GURL& last_committed_url = rfh.GetLastCommittedURL();
   if (!network::IsUrlPotentiallyTrustworthy(last_committed_url)) {
     return false;

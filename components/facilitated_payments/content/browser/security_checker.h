@@ -25,9 +25,10 @@ class SecurityChecker {
   virtual ~SecurityChecker();
 
   // Checks if the given RenderFrameHost is secure enough for payment link
-  // handling. This includes verifying if the URL is potentially trustworthy,
-  // uses HTTPS, has the payment Permissions Policy enabled, and has a valid SSL
-  // certificate.
+  // handling. This includes verifying that the committed origins of `rfh` and
+  // its outermost main frame are potentially trustworthy (and non-opaque), the
+  // URL is potentially trustworthy and uses HTTPS, the payment Permissions
+  // Policy is enabled, and the SSL certificate is valid.
   virtual bool IsSecureForPaymentLinkHandling(content::RenderFrameHost& rfh);
 
  private:
