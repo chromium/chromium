@@ -7733,6 +7733,11 @@
     "expiry_milestone": 166
   },
   {
+    "name": "omnibox-zero-suggest-prefetch-action-chips",
+    "owners": ["niharm@google.com", "chrome-desktop-search@google.com"],
+    "expiry_milestone": 170
+  },
+  {
     "name": "omnibox-zero-suggest-prefetch-debouncing",
     "owners": [ "khalidpeer@chromium.org", "mahmadi@chromium.org", "chrome-omnibox-team@google.com" ],
     "expiry_milestone": 160

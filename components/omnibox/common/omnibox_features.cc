@@ -101,6 +101,18 @@ BASE_FEATURE(kZeroSuggestPrefetchDebouncing, DISABLED);
 // Enables prefetching of the zero prefix suggestions for composebox contexts.
 BASE_FEATURE(kZeroSuggestPrefetchingForComposebox, DISABLED);
 
+// Enables fetching NTP action chips as part of the NTP zero-prefix suggest
+// prefetch response instead of sending a separate action chips request.
+BASE_FEATURE(kZeroSuggestPrefetchActionChips, DISABLED);
+
+// If true, allows the NTP action chips request to trigger the combined
+// zero-prefix suggest prefetch early when chips are requested before the page
+// finishes loading.
+BASE_FEATURE_PARAM(bool,
+                   kZeroSuggestPrefetchActionChipsEarlyPrefetch,
+                   &kZeroSuggestPrefetchActionChips,
+                   true);
+
 // Enables prefetching of the zero prefix suggestions for eligible users on SRP.
 BASE_FEATURE(kZeroSuggestPrefetchingOnSRP, enable_if(!IS_ANDROID));
 

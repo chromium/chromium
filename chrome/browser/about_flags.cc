@@ -1957,6 +1957,16 @@ const FeatureEntry::FeatureVariation
          nullptr},
 };
 
+constexpr FeatureEntry::FeatureParam
+    kZeroSuggestPrefetchActionChipsWithoutEarlyPrefetch[] = {
+        {"ZeroSuggestPrefetchActionChipsEarlyPrefetch", "false"},
+};
+constexpr FeatureEntry::FeatureVariation
+    kZeroSuggestPrefetchActionChipsVariations[] = {
+        {"without early prefetch",
+         kZeroSuggestPrefetchActionChipsWithoutEarlyPrefetch, nullptr},
+};
+
 #if BUILDFLAG(IS_ANDROID)
 
 constexpr FeatureEntry::FeatureParam kOmniboxDiagInputConnection[]{
@@ -6812,6 +6822,13 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kZeroSuggestPrefetchingForComposeboxName,
      flag_descriptions::kZeroSuggestPrefetchingForComposeboxDescription, kOsAll,
      FEATURE_VALUE_TYPE(omnibox::kZeroSuggestPrefetchingForComposebox)},
+
+    {"omnibox-zero-suggest-prefetch-action-chips",
+     flag_descriptions::kZeroSuggestPrefetchActionChipsName,
+     flag_descriptions::kZeroSuggestPrefetchActionChipsDescription, kOsAll,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kZeroSuggestPrefetchActionChips,
+                                    kZeroSuggestPrefetchActionChipsVariations,
+                                    "ZeroSuggestPrefetchActionChips")},
 
     {"aim-server-eligibility-include-client-locale",
      flag_descriptions::kAimServerEligibilityIncludeClientLocaleName,

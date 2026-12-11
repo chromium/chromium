@@ -94,6 +94,12 @@ inline constexpr char kZeroSuggestPrefetchingForComposeboxDescription[] =
     "Enables prefetching of the zero prefix suggestions for composebox "
     "contexts.";
 
+inline constexpr char kZeroSuggestPrefetchActionChipsName[] =
+    "Zero suggest prefetch action chips";
+inline constexpr char kZeroSuggestPrefetchActionChipsDescription[] =
+    "Fetches NTP action chips as part of the NTP zero-prefix suggest prefetch "
+    "response instead of sending a separate action chips request.";
+
 inline constexpr char kAimServerEligibilityIncludeClientLocaleName[] =
     "AIM Server Eligibility: Include Client Locale";
 inline constexpr char kAimServerEligibilityIncludeClientLocaleDescription[] =

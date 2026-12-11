@@ -7766,6 +7766,7 @@ from previous Chrome versions.
   <int value="-2130526300"
       label="BlinkSchedulerDiscreteInputMatchesResponsivenessMetrics:disabled"/>
   <int value="-2129940395" label="WebAssemblySimd:disabled"/>
+  <int value="-2129926236" label="ZeroSuggestPrefetchActionChips:enabled"/>
   <int value="-2129781123" label="RequestDesktopSiteZoom:enabled"/>
   <int value="-2129662187" label="CrosAppsBackgroundEventHandling:disabled"/>
   <int value="-2129531046" label="LacrosProfileBackwardMigration:enabled"/>
@@ -17289,6 +17290,7 @@ from previous Chrome versions.
   <int value="647724971" label="LauncherImageSearchIca:disabled"/>
   <int value="648101846" label="AiSettingsPageEnterpriseDisabledUi:disabled"/>
   <int value="648697679" label="VirtualKeyboardNewHeader:disabled"/>
+  <int value="648922103" label="ZeroSuggestPrefetchActionChips:disabled"/>
   <int value="649111851" label="MidiManagerCros:enabled"/>
   <int value="649384106" label="FailFastQuietChip:disabled"/>
   <int value="649508040" label="AutofillEnableCompanyName:enabled"/>

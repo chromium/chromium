@@ -45,6 +45,8 @@ BASE_DECLARE_FEATURE(kHideContextualGroupHeaders);
 BASE_DECLARE_FEATURE(kHideSuggestionGroupHeaders);
 BASE_DECLARE_FEATURE(kZeroSuggestPrefetchDebouncing);
 BASE_DECLARE_FEATURE(kZeroSuggestPrefetchingForComposebox);
+BASE_DECLARE_FEATURE(kZeroSuggestPrefetchActionChips);
+BASE_DECLARE_FEATURE_PARAM(bool, kZeroSuggestPrefetchActionChipsEarlyPrefetch);
 BASE_DECLARE_FEATURE(kZeroSuggestPrefetchingOnSRP);
 BASE_DECLARE_FEATURE(kZeroSuggestPrefetchingOnWeb);
 // Enables triggering zero-suggest prefetch when a page finishes loading on
