@@ -37,7 +37,6 @@ import org.chromium.components.omnibox.AutocompleteResult;
 import org.chromium.components.omnibox.GroupsProto.GroupConfig;
 import org.chromium.components.omnibox.GroupsProto.GroupConfig.RenderType;
 import org.chromium.components.omnibox.OmniboxCapabilities;
-import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.omnibox.ToolModeUtils;
 import org.chromium.components.omnibox.action.OmniboxActionDelegate;
 
@@ -360,9 +359,7 @@ class DropdownItemViewInfoListBuilder {
             // Inner loop to populate AutocompleteMatch objects belonging to this group.
             while (index < newMatchesCount) {
                 var match = newMatches.get(index);
-                if (isAimRequest
-                        && OmniboxFeatures.sAIMSuppressVerbatimMatch.isEnabled()
-                        && match.isWhatYouTyped()) {
+                if (isAimRequest && match.isWhatYouTyped()) {
                     index++;
                     continue;
                 }

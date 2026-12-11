@@ -6925,11 +6925,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxAimOpenInNewTabDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxAimOpenInNewTab)},
 
-    {"omnibox-aim-suppress-verbatim-match",
-     flag_descriptions::kAIMSuppressVerbatimMatchName,
-     flag_descriptions::kAIMSuppressVerbatimMatchDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kAIMSuppressVerbatimMatch)},
-
     {"omnibox-site-search", flag_descriptions::kOmniboxSiteSearchName,
      flag_descriptions::kOmniboxSiteSearchDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxSiteSearch)},

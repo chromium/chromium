@@ -3569,12 +3569,6 @@ inline constexpr char kOmitNativeFrameOnShadowlessMenusName[] =
 inline constexpr char kOmitNativeFrameOnShadowlessMenusDescription[] =
     "Omits the native shadow and window frame on shadowless unbounded menus.";
 
-inline constexpr char kAIMSuppressVerbatimMatchName[] =
-    "Omnibox AI Mode Suppress Verbatim Match";
-inline constexpr char kAIMSuppressVerbatimMatchDescription[] =
-    "When enabled, AI mode will remove verbatim suggestions from the "
-    "suggestions list.";
-
 inline constexpr char kOmniboxAllowAiModeMatchesName[] =
     "Omnibox Allow AI Mode Matches";
 inline constexpr char kOmniboxAllowAiModeMatchesDescription[] =

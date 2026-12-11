@@ -252,9 +252,6 @@ public class OmniboxFeatures {
     public static final BooleanCachedFeatureParam sFocusFuseboxFromNtpPlusButton =
             newBooleanParam(sOmniboxMultimodalInput, "focus_fusebox_from_ntp_plus_button", false);
 
-    public static final CachedFlag sAIMSuppressVerbatimMatch =
-            newFlag(OmniboxFeatureList.AIM_SUPPRESS_VERBATIM_MATCH, FeatureState.ENABLED_IN_PROD);
-
     /**
      * Gates the AI Mode entrypoint for third party search engines. Even when enabled, the
      * entrypoint is additionally gated per search engine on whether that engine declares an {@code

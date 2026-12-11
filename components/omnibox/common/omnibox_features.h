@@ -70,7 +70,6 @@ BASE_DECLARE_FEATURE(kDrivePickerV2Scope);
 BASE_DECLARE_FEATURE(kShowPopupOnMouseReleased);
 BASE_DECLARE_FEATURE(kMostVisitedTilesHorizontalRenderGroup);
 BASE_DECLARE_FEATURE(kRichAutocompletion);
-BASE_DECLARE_FEATURE(kAIMSuppressVerbatimMatch);
 BASE_DECLARE_FEATURE(kOmniboxAimDeferShowUntilVisualStateReady);
 inline constexpr base::FeatureParam<int>
     kOmniboxAimDeferShowUntilVisualStateReadyTimeoutMs{

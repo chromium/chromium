@@ -1081,7 +1081,6 @@ public class AutocompleteMediatorUnitTest {
 
     @Test
     @SuppressWarnings("DirectInvocationOnMock")
-    @EnableFeatures(OmniboxFeatureList.AIM_SUPPRESS_VERBATIM_MATCH)
     public void onSuggestionsReceived_sendsOnSuggestionsChanged() {
         FuseboxSessionState session = createEmptySession();
         mMediator.beginInput(session);
