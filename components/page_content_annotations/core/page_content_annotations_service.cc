@@ -286,6 +286,7 @@ void PageContentAnnotationsService::OnCategoriesClassified(
 
   for (const Category& category : categories) {
     int64_t score = base::ClampRound(category.score * 100);
+    int64_t noisy_score = GenerateRapporNoisedScore(category.score);
     if (optimization_guide_logger_ &&
         optimization_guide_logger_->ShouldEnableDebugLogs()) {
       OPTIMIZATION_GUIDE_LOGGER(
@@ -303,8 +304,7 @@ void PageContentAnnotationsService::OnCategoriesClassified(
             "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
             "EducationScore",
             score);
-        builder.SetCategoryClassifier_EducationScore(
-            GenerateRapporNoisedScore(category.score));
+        builder.SetCategoryClassifier_EducationScore(noisy_score);
         has_ukm = true;
         break;
       case CategoryType::kShopping:
@@ -312,8 +312,7 @@ void PageContentAnnotationsService::OnCategoriesClassified(
             "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
             "ShoppingScore",
             score);
-        builder.SetCategoryClassifier_ShoppingScore(
-            GenerateRapporNoisedScore(category.score));
+        builder.SetCategoryClassifier_ShoppingScore(noisy_score);
         has_ukm = true;
         break;
       case CategoryType::kTravel:
@@ -321,6 +320,8 @@ void PageContentAnnotationsService::OnCategoriesClassified(
             "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
             "TravelScore",
             score);
+        builder.SetCategoryClassifier_TravelScore(noisy_score);
+        has_ukm = true;
         break;
     }
   }

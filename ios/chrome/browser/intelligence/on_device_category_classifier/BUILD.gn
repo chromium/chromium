@@ -65,6 +65,7 @@ source_set("unit_tests") {
     "//components/page_content_annotations/core",
     "//components/passage_embeddings/core",
     "//components/ukm:test_support",
+    "//components/ukm/ios:ukm_url_recorder",
     "//ios/chrome/browser/intelligence/contextual_cueing:features",
     "//ios/chrome/browser/intelligence/features",
     "//ios/chrome/browser/optimization_guide/model",

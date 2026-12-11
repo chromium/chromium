@@ -16540,6 +16540,16 @@ be describing additional metrics about the same event.
       where the noise is randomly applied to each individual bit.
     </summary>
   </metric>
+  <metric name="CategoryClassifier.TravelScore">
+    <summary>
+      Records a low entropy representation of the travel category score from the
+      output of a page classifier model. The raw score is between 0 and 1, which
+      is scaled to between 0 and 100, then placed into one of 16 linearly spaced
+      buckets by dividing the score by the bucket size and taking the floor. The
+      resulting bucket value has noise added with a probability of .5 where the
+      noise is randomly applied to each individual bit.
+    </summary>
+  </metric>
   <metric name="VisibilityScore">
     <summary>
       Records a low entropy respresentation of the visibility score output by a

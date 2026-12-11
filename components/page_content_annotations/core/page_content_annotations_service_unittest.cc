@@ -31,6 +31,9 @@
 #include "components/page_content_annotations/core/test_page_content_annotator.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/ukm/test_ukm_recorder.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -517,6 +520,7 @@ TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierObserver) {
                                   base::Milliseconds(1));
 
   base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
   std::vector<Category> categories = {
       {CategoryType::kEducation, 0.5},
       {CategoryType::kShopping, 0.8},
@@ -538,7 +542,9 @@ TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierObserver) {
         EXPECT_EQ(results[2].score, 0.7f);
       });
 
-  bridge_ptr->Notify(url, /*source_id=*/0, categories);
+  const ukm::SourceId source_id = ukm::AssignNewSourceId();
+  bridge_ptr->Notify(url, source_id, categories);
+  service_->RemoveObserver(AnnotationType::kCategoryClassifier, &observer);
 
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
@@ -552,7 +558,46 @@ TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierObserver) {
       "OptimizationGuide.PageContentAnnotations.CategoryClassifier.TravelScore",
       70, 1);
 
-  service_->RemoveObserver(AnnotationType::kCategoryClassifier, &observer);
+  using UkmEntry = ukm::builders::PageContentAnnotations2;
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  const int64_t max_rappor_score =
+      (int64_t{1} << features::NumBitsForRAPPORMetrics()) - 1;
+  for (const char* metric_name : {
+           UkmEntry::kCategoryClassifier_EducationScoreName,
+           UkmEntry::kCategoryClassifier_ShoppingScoreName,
+           UkmEntry::kCategoryClassifier_TravelScoreName,
+       }) {
+    const int64_t* value =
+        ukm::TestUkmRecorder::GetEntryMetric(entries[0], metric_name);
+    ASSERT_NE(value, nullptr) << metric_name;
+    EXPECT_GE(*value, 0) << metric_name;
+    EXPECT_LE(*value, max_rappor_score) << metric_name;
+  }
+}
+
+TEST_F(PageContentAnnotationsServiceTest,
+       CategoryClassifierTravelOnlyRecordsUkm) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  const ukm::SourceId source_id = ukm::AssignNewSourceId();
+
+  service_->OnCategoriesClassified(GURL("https://example.com/"), source_id,
+                                   {{CategoryType::kTravel, 0.7f}});
+
+  using UkmEntry = ukm::builders::PageContentAnnotations2;
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, source_id);
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kCategoryClassifier_EducationScoreName));
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kCategoryClassifier_ShoppingScoreName));
+  const int64_t* travel_score = ukm::TestUkmRecorder::GetEntryMetric(
+      entries[0], UkmEntry::kCategoryClassifier_TravelScoreName);
+  ASSERT_NE(travel_score, nullptr);
+  EXPECT_GE(*travel_score, 0);
+  EXPECT_LT(*travel_score, int64_t{1} << features::NumBitsForRAPPORMetrics());
 }
 
 TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierBridgeDemand) {

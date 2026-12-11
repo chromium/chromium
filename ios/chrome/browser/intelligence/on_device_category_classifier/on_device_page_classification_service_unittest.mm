@@ -12,14 +12,19 @@
 #import "base/test/test_future.h"
 #import "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
 #import "components/page_content_annotations/core/page_content_annotations_common.h"
+#import "components/page_content_annotations/core/page_content_annotations_features.h"
 #import "components/passage_embeddings/core/passage_embeddings_types.h"
+#import "components/ukm/ios/ukm_url_recorder.h"
+#import "components/ukm/test_ukm_recorder.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/features.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/in_process_category_classification_service.h"
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/in_process_category_classification_service_factory.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "services/metrics/public/cpp/ukm_builders.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -173,6 +178,83 @@ TEST_F(OnDevicePageClassificationServiceTest,
   service_->ClassifyWebState(web_state.get(), future.GetCallback());
 
   EXPECT_TRUE(future.Get().has_value());
+}
+
+class FakeInProcessCategoryClassificationService
+    : public InProcessCategoryClassificationService {
+ public:
+  using InProcessCategoryClassificationService::
+      InProcessCategoryClassificationService;
+
+  void set_categories(
+      std::vector<page_content_annotations::Category> categories) {
+    categories_ = std::move(categories);
+  }
+
+  void ClassifyWithCachedEmbeddings(const GURL& url,
+                                    ukm::SourceId source_id,
+                                    ClassificationCallback callback) override {
+    std::move(callback).Run(categories_);
+  }
+
+ private:
+  std::vector<page_content_annotations::Category> categories_;
+};
+
+// Tests that ClassifyWebState records CategoryClassifier.TravelScore UKM.
+TEST_F(OnDevicePageClassificationServiceTest,
+       ClassifyWebStateRecordsTravelUkm) {
+  optimization_guide::TestOptimizationGuideModelProvider model_provider;
+  FakeInProcessCategoryClassificationService fake_in_process(&model_provider);
+  fake_in_process.set_categories(
+      {{page_content_annotations::CategoryType::kTravel, 0.7f}});
+
+  const GURL url("https://example.com/");
+  std::vector<float> title_vec(768, 0.0f);
+  title_vec[0] = 1.0f;
+  fake_in_process.SetCachedEmbeddingsForTesting(
+      url, {.title_url_embedding =
+                passage_embeddings::Embedding(std::move(title_vec))});
+
+  OnDevicePageClassificationService local_service(&fake_in_process);
+  web::FakeWebState web_state;
+  web_state.SetBrowserState(profile_.get());
+  web_state.SetCurrentURL(url);
+  ukm::InitializeSourceUrlRecorderForWebState(&web_state);
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetUrl(url);
+  navigation_context.SetHasCommitted(true);
+  web_state.OnNavigationStarted(&navigation_context);
+  web_state.OnNavigationFinished(&navigation_context);
+  const ukm::SourceId expected_source_id =
+      ukm::GetSourceIdForWebStateDocument(&web_state);
+
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  base::test::TestFuture<
+      const std::optional<std::vector<page_content_annotations::Category>>&>
+      future;
+  local_service.ClassifyWebState(&web_state, future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+
+  using UkmEntry = ukm::builders::PageContentAnnotations2;
+  auto entries = ukm_recorder.GetEntriesByName(UkmEntry::kEntryName);
+  ASSERT_EQ(entries.size(), 1u);
+  EXPECT_EQ(entries[0]->source_id, expected_source_id);
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kCategoryClassifier_EducationScoreName));
+  EXPECT_FALSE(ukm_recorder.EntryHasMetric(
+      entries[0], UkmEntry::kCategoryClassifier_ShoppingScoreName));
+  const int64_t* travel_score = ukm::TestUkmRecorder::GetEntryMetric(
+      entries[0], UkmEntry::kCategoryClassifier_TravelScoreName);
+  ASSERT_NE(travel_score, nullptr);
+  EXPECT_GE(*travel_score, 0);
+  EXPECT_LT(
+      *travel_score,
+      int64_t{1}
+          << page_content_annotations::features::NumBitsForRAPPORMetrics());
+
+  local_service.Shutdown();
+  fake_in_process.Shutdown();
 }
 
 }  // namespace

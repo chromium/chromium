@@ -321,7 +321,9 @@ void OnDevicePageClassificationService::OnCategoriesClassified(
         builder.SetCategoryClassifier_ShoppingScore(noisy_score);
         has_ukm = true;
         break;
-      default:
+      case page_content_annotations::CategoryType::kTravel:
+        builder.SetCategoryClassifier_TravelScore(noisy_score);
+        has_ukm = true;
         break;
     }
   }
