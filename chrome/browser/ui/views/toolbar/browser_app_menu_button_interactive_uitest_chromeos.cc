@@ -64,8 +64,7 @@ class BrowserAppMenuButtonVirtualKeyboardBrowserTest
         base::FilePath("chromeos/virtual_keyboard"),
         base::FilePath("form.html"));
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), test_url));
-    web_contents_ = browser()->GetTabStripModel()->GetActiveWebContents();
-    ASSERT_TRUE(web_contents_);
+    ASSERT_TRUE(GetActiveWebContents());
 
     // TODO(crbug.com/40233608): Make it work without needing a fake controller.
     GetWebContentInputMethod()->SetVirtualKeyboardControllerForTesting(
@@ -74,9 +73,15 @@ class BrowserAppMenuButtonVirtualKeyboardBrowserTest
     ASSERT_FALSE(IsVirtualKeyboardVisible());
   }
 
+  content::WebContents* GetActiveWebContents() {
+    return browser()->GetTabStripModel()->GetActiveWebContents();
+  }
+
   ui::InputMethod* GetWebContentInputMethod() {
     return views::Widget::GetTopLevelWidgetForNativeView(
-               web_contents_->GetRenderWidgetHostView()->GetNativeView())
+               GetActiveWebContents()
+                   ->GetRenderWidgetHostView()
+                   ->GetNativeView())
         ->GetInputMethod();
   }
 
@@ -87,9 +92,6 @@ class BrowserAppMenuButtonVirtualKeyboardBrowserTest
   bool IsVirtualKeyboardVisible() {
     return GetVKController()->IsKeyboardVisible();
   }
-
- protected:
-  raw_ptr<content::WebContents, DanglingUntriaged> web_contents_ = nullptr;
 };
 
 // Regression test for crbug.com/40846803.
@@ -98,7 +100,7 @@ IN_PROC_BROWSER_TEST_F(BrowserAppMenuButtonVirtualKeyboardBrowserTest,
   {
     base::RunLoop run_loop;
     VirtualKeyboardWaiter waiter(GetVKController(), run_loop.QuitClosure());
-    SimulateMouseClickOrTapElementWithId(web_contents_, "username");
+    SimulateMouseClickOrTapElementWithId(GetActiveWebContents(), "username");
     run_loop.Run();
     EXPECT_TRUE(IsVirtualKeyboardVisible());
   }

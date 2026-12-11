@@ -51,7 +51,7 @@ class TestChromeLocationBarModelDelegate
   }
 
  private:
-  const raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
+  const raw_ptr<BrowserWindowInterface> browser_;
   net::CertStatus cert_status_ = 0;
 };
 
@@ -74,6 +74,11 @@ class ChromeLocationBarModelDelegateTest : public InProcessBrowserTest {
     search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
 
     delegate_ = std::make_unique<TestChromeLocationBarModelDelegate>(browser());
+  }
+
+  void TearDownOnMainThread() override {
+    delegate_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
   }
 
   void SetSearchProvider(bool set_ntp_url) {
