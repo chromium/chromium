@@ -2193,21 +2193,25 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
   const tab_groups::TabGroupId group1 = model->AddToNewGroup({0, 1});
   const tab_groups::TabGroupId group2 = model->AddToNewGroup({2, 3});
   StopAnimating(tab_strip);
+  EnsureFocusToTabStrip(tab_strip);
 
   ASSERT_EQ(4, model->count());
   ASSERT_EQ(2u, group_model->GetTabGroup(group1)->ListTabs().length());
   ASSERT_EQ(2u, group_model->GetTabGroup(group2)->ListTabs().length());
 
   RunTestSequence(
-      // Drag group1 right, but not far enough to pass group2; it snaps back.
-      PressGroupHeader(tab_strip, group1), MoveToTab(tab_strip, 0),
+      // Drag group1 right onto the first tab of group2, not far enough to pass
+      // group2; it snaps back. Start the drag first so group1 collapses and
+      // group2 settles into its post-collapse bounds before targeting its tabs.
+      StartGroupHeaderDrag(tab_strip, group1), MoveToTab(tab_strip, 2),
       ReleaseMouse(ui_controls::LEFT), Do([&]() { StopAnimating(tab_strip); }),
       CheckTabOrder(browser(), "0 1 2 3"),
       CheckTabGroupRange(group_model, group1, gfx::Range(0, 2)),
       CheckTabGroupRange(group_model, group2, gfx::Range(2, 4)),
 
-      // Drag group1 right, far enough to pass group2; it snaps past group2.
-      PressGroupHeader(tab_strip, group1), MoveToTab(tab_strip, 1),
+      // Drag group1 right onto the second tab of group2, far enough to pass
+      // group2; it snaps past group2.
+      StartGroupHeaderDrag(tab_strip, group1), MoveToTab(tab_strip, 3),
       ReleaseMouse(ui_controls::LEFT), Do([&]() { StopAnimating(tab_strip); }),
       CheckTabOrder(browser(), "2 3 0 1"),
       CheckTabGroupRange(group_model, group1, gfx::Range(2, 4)),
@@ -2229,21 +2233,25 @@ IN_PROC_BROWSER_TEST_P(DetachToBrowserTabDragControllerInteractiveTest,
   const tab_groups::TabGroupId group1 = model->AddToNewGroup({0, 1});
   const tab_groups::TabGroupId group2 = model->AddToNewGroup({2, 3});
   StopAnimating(tab_strip);
+  EnsureFocusToTabStrip(tab_strip);
 
   ASSERT_EQ(4, model->count());
   ASSERT_EQ(2u, group_model->GetTabGroup(group1)->ListTabs().length());
   ASSERT_EQ(2u, group_model->GetTabGroup(group2)->ListTabs().length());
 
   RunTestSequence(
-      // Drag group2 left, but not far enough to pass group1; it snaps back.
-      PressGroupHeader(tab_strip, group2), MoveToTab(tab_strip, 1),
+      // Drag group2 left onto the second tab of group1, not far enough to pass
+      // group1; it snaps back. Start the drag first so group2 collapses and
+      // group1 settles into its post-collapse bounds before targeting its tabs.
+      StartGroupHeaderDrag(tab_strip, group2), MoveToTab(tab_strip, 1),
       ReleaseMouse(ui_controls::LEFT), Do([&]() { StopAnimating(tab_strip); }),
       CheckTabOrder(browser(), "0 1 2 3"),
       CheckTabGroupRange(group_model, group1, gfx::Range(0, 2)),
       CheckTabGroupRange(group_model, group2, gfx::Range(2, 4)),
 
-      // Drag group2 left, far enough to pass group1; it snaps past group1.
-      PressGroupHeader(tab_strip, group2), MoveToTab(tab_strip, 0),
+      // Drag group2 left onto the first tab of group1, far enough to pass
+      // group1; it snaps past group1.
+      StartGroupHeaderDrag(tab_strip, group2), MoveToTab(tab_strip, 0),
       ReleaseMouse(ui_controls::LEFT), Do([&]() { StopAnimating(tab_strip); }),
       CheckTabOrder(browser(), "2 3 0 1"),
       CheckTabGroupRange(group_model, group1, gfx::Range(2, 4)),

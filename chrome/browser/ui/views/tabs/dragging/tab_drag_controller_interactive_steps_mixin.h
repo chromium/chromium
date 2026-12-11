@@ -218,6 +218,31 @@ class TabDragControllerInteractiveStepsMixin : public T {
                  ClickMouse(ui_controls::LEFT, /*release=*/false));
   }
 
+  // Presses `tab_strip->group_header(group)` and nudges the pointer
+  // horizontally past the drag threshold so the drag starts and the group
+  // collapses. Use this before targeting another tab when the post-collapse
+  // layout differs from the pre-drag layout (for example, when remaining tabs
+  // expand after the dragged group collapses on narrower windows).
+  auto StartGroupHeaderDrag(TabStrip* tab_strip, tab_groups::TabGroupId group) {
+    // Must exceed both TabDragController's `kMinimumDragDistance` (10 DIP) and
+    // gesture touch slop (up to 15 DIP). Moving right stays within the group's
+    // own tabs (before collapse) and away from any group to the left.
+    constexpr int kStartDragOffsetX = 20;
+    static constexpr char kDraggedGroupHeader[] = "DraggedGroupHeader";
+    return Steps(
+        NameGroupHeader(kDraggedGroupHeader, tab_strip, group),
+        MoveMouseTo(kDraggedGroupHeader).SetMustRemainVisible(false),
+        ClickMouse(ui_controls::LEFT, /*release=*/false),
+        MoveMouseTo(kDraggedGroupHeader,
+                    CenterPointWithOffset(gfx::Vector2d(kStartDragOffsetX, 0)))
+            .SetMustRemainVisible(false),
+        CheckResult([]() { return TabDragController::IsActive(); }, true,
+                    "Group drag is active"),
+        CheckResult(
+            [tab_strip, group]() { return tab_strip->IsGroupCollapsed(group); },
+            true, "Dragged group is collapsed"));
+  }
+
   // Moves the pressed pointer straight down from
   // `tab_strip->group_header(group)` until the group detaches into a window
   // move loop.
