@@ -209,6 +209,9 @@ class AISummarizerAdMetricsBrowserTest
   }
 
   void SetUpOnMainThread() override {
+    if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
     embedded_test_server()->RegisterRequestHandler(
         base::BindRepeating(&HandleTestRequest));
     subresource_filter::SubresourceFilterBrowserTest::SetUpOnMainThread();

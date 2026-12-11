@@ -24,6 +24,7 @@
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/model_execution/test/fake_model_assets.h"
+#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/manifest.pb.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -73,7 +74,10 @@ DecisionModelSchemaCompiler::CompiledSchema MakeSchema() {
 
 class AILayaDecisionModelTest : public testing::Test {
  protected:
-  AILayaDecisionModelTest() {
+  void SetUp() override {
+    if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+      GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+    }
     optimization_guide::ScenarioBuilder(fake_broker_.component_state())
         .AddBaseModel(
             "laya_en_wint8",

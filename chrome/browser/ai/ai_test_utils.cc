@@ -22,6 +22,7 @@
 #include "components/prefs/pref_service.h"
 #include "content/public/test/navigation_simulator.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
+#include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/optimization_guide/core/model_execution/test/fake_android_manifest_asset.h"
@@ -200,8 +201,16 @@ void AITestUtils::AITestBase::SetSolutionConfig(
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+bool AITestUtils::AITestBase::RequiresOnDeviceExecution() const {
+  return true;
+}
+
 void AITestUtils::AITestBase::SetUp() {
   ChromeRenderViewHostTestHarness::SetUp();
+  if (RequiresOnDeviceExecution() &&
+      !optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
 
   SetupBroker();
   SetOnDeviceAiUserSetting(true);

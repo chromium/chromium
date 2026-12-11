@@ -224,6 +224,8 @@ class AIManagerTest : public AITestUtils::AITestBase {
   }
 
  protected:
+  bool RequiresOnDeviceExecution() const override { return false; }
+
   optimization_guide::ModelInfo GetTestEmbeddingsModelInfo(
       uint32_t input_window_size = 2048) const {
     optimization_guide::proto::PassageEmbeddingsModelMetadata metadata;
@@ -328,6 +330,9 @@ class AIManagerTest : public AITestUtils::AITestBase {
 };
 
 TEST_F(AIManagerTest, CanCreate) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   // Model is not downloaded until first session is created, so `CanCreate`
   // returns `kDownloadable`.
   // Android hasn't implement other APIs beside CanCreateSummarizer, so only
@@ -361,6 +366,9 @@ TEST_F(AIManagerTest, CanCreate) {
 }
 
 TEST_F(AIManagerTest, CanCreateSpeculativeDecodingSamplingOptions) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
       on_device_model::features::kOnDeviceModelSpeculativeDecoding);
@@ -756,6 +764,9 @@ void EnableDecisionModel(base::test::ScopedFeatureList& feature_list,
 }
 
 TEST_F(AIManagerTest, CanCreateDecisionModel) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   {
     base::test::ScopedFeatureList feature_list;
     feature_list.InitAndDisableFeature(blink::features::kAIDecisionModelAPI);
@@ -886,6 +897,9 @@ TEST_F(AIManagerTest, CanCreateDecisionModelWithEmbeddingGemmaV1Backend) {
 }
 
 TEST_F(AIManagerTest, CanCreateDecisionModelWithLayaBackend) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   for (const char* variant : {"laya_en_wint8", "laya_ml_wint8"}) {
     base::test::ScopedFeatureList variant_feature_list;
     variant_feature_list.InitAndEnableFeatureWithParameters(
@@ -921,6 +935,9 @@ TEST_F(AIManagerTest, CanCreateDecisionModelWithLayaBackend) {
 }
 
 TEST_F(AIManagerTest, CreateDecisionModelWithLayaBackend) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   for (AIManager::DecisionModelBackend backend :
        {AIManager::DecisionModelBackend::kLayaEnWint8,
         AIManager::DecisionModelBackend::kLayaMlWint8}) {
@@ -956,6 +973,9 @@ TEST_F(AIManagerTest, CreateDecisionModelWithLayaBackend) {
 }
 
 TEST_F(AIManagerTest, LayaBackendRejectsMoreThanMaxOptions) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::ScopedFeatureList feature_list;
   EnableDecisionModel(feature_list,
                       AIManager::DecisionModelBackend::kLayaEnWint8);
@@ -1033,6 +1053,9 @@ TEST_F(AIManagerTest, CanCreateDecisionModelWithLanguageModelBackend) {
 }
 
 TEST_F(AIManagerTest, CreateDecisionModelWithLanguageModelBackend) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::ScopedFeatureList feature_list;
   EnableDecisionModel(feature_list,
                       AIManager::DecisionModelBackend::kLanguageModel);
@@ -1063,6 +1086,9 @@ TEST_F(AIManagerTest, CreateDecisionModelWithLanguageModelBackend) {
 }
 
 TEST_F(AIManagerTest, CreateDecisionModelForwardsQuotaErrorInfo) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::ScopedFeatureList feature_list;
   EnableDecisionModel(feature_list,
                       AIManager::DecisionModelBackend::kLanguageModel);
@@ -1085,6 +1111,9 @@ TEST_F(AIManagerTest, CreateDecisionModelForwardsQuotaErrorInfo) {
 }
 
 TEST_F(AIManagerTest, CreateDecisionModelWithExplicitBackendOption) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   base::test::ScopedFeatureList feature_list;
   // Enable Decisions API and requirements for both backends.
   feature_list.InitWithFeaturesAndParameters(
@@ -1166,6 +1195,9 @@ TEST_F(AIManagerTest, CreateDecisionModelWithExplicitBackendOption) {
 }
 
 TEST_F(AIManagerTest, DecisionModelRejectsDisabledBackendOption) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   for (bool enable_embedding_gemma_v1 : {true, false}) {
     SCOPED_TRACE(enable_embedding_gemma_v1);
     base::test::ScopedFeatureList feature_list;
@@ -1289,6 +1321,9 @@ TEST_F(AIManagerTest, CanCreateLocalStateUserSettingsDisabled) {
 
 TEST_F(AIManagerTest,
        DoesNotLogSettingsDisabledWarningForOtherUnavailabilityReasons) {
+  if (!optimization_guide::features::IsOnDeviceExecutionEnabled()) {
+    GTEST_SKIP() << "On-device execution is not enabled on this platform.";
+  }
   auto* tester = content::RenderFrameHostTester::For(main_rfh());
   const size_t baseline_count = tester->GetConsoleMessages().size();
 

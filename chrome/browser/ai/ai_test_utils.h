@@ -108,6 +108,12 @@ class AITestUtils {
     void TearDown() override;
 
    protected:
+    // Returns whether the test fixture requires on-device model execution.
+    // Subclasses that also cover non-on-device features (such as
+    // SemanticEmbedder) can override this to return false and skip individual
+    // tests as needed.
+    virtual bool RequiresOnDeviceExecution() const;
+
     virtual void SetupBroker();
     virtual void SetupMockOptimizationGuideKeyedService();
     virtual void SetupNullOptimizationGuideKeyedService();
