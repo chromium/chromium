@@ -109,7 +109,7 @@ class BlobRegistryImplTest : public testing::Test {
       const std::string& contents) {
     auto builder = std::make_unique<BlobDataBuilder>(uuid);
     builder->set_content_type("text/plain");
-    builder->AppendData(contents);
+    builder->AppendDataForTesting(contents);
     return context_->AddFinishedBlob(std::move(builder));
   }
 
@@ -450,7 +450,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidBlobReferences) {
   ASSERT_EQ(BlobStatus::DONE, handle3->GetBlobStatus());
 
   BlobDataBuilder expected_blob_data(kId2);
-  expected_blob_data.AppendData("hello wo");
+  expected_blob_data.AppendDataForTesting("hello wo");
 
   EXPECT_EQ(expected_blob_data, *handle2->CreateSnapshot());
   EXPECT_EQ(expected_blob_data, *handle3->CreateSnapshot());
@@ -499,7 +499,7 @@ TEST_F(BlobRegistryImplTest, Register_BlobReferencingPendingBlob) {
   EXPECT_FALSE(handle2->IsBroken());
   ASSERT_EQ(BlobStatus::DONE, handle2->GetBlobStatus());
   BlobDataBuilder expected_blob_data(kId2);
-  expected_blob_data.AppendData(kBlob1Data);
+  expected_blob_data.AppendDataForTesting(kBlob1Data);
   EXPECT_EQ(expected_blob_data, *handle2->CreateSnapshot());
 
   // And make sure we're not leaking any under construction blobs.
@@ -742,7 +742,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidEmbeddedBytes) {
   ASSERT_EQ(BlobStatus::DONE, handle->GetBlobStatus());
 
   BlobDataBuilder expected_blob_data(id);
-  expected_blob_data.AppendData(kData);
+  expected_blob_data.AppendDataForTesting(kData);
 
   EXPECT_EQ(expected_blob_data, *handle->CreateSnapshot());
 
@@ -772,7 +772,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidBytesAsReply) {
   ASSERT_EQ(BlobStatus::DONE, handle->GetBlobStatus());
 
   BlobDataBuilder expected_blob_data(id);
-  expected_blob_data.AppendData(kData);
+  expected_blob_data.AppendDataForTesting(kData);
 
   EXPECT_EQ(expected_blob_data, *handle->CreateSnapshot());
 
@@ -835,7 +835,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidBytesAsStream) {
   size_t offset = 0;
   BlobDataBuilder expected_blob_data(id);
   while (offset < kData.size()) {
-    expected_blob_data.AppendData(
+    expected_blob_data.AppendDataForTesting(
         kData.substr(offset, kTestBlobStorageMaxBytesDataItemSize));
     offset += kTestBlobStorageMaxBytesDataItemSize;
   }
@@ -869,7 +869,7 @@ TEST_F(BlobRegistryImplTest, Register_ValidBytesAsFile) {
   ASSERT_EQ(BlobStatus::DONE, handle->GetBlobStatus());
 
   BlobDataBuilder expected_blob_data(id);
-  expected_blob_data.AppendData(kData);
+  expected_blob_data.AppendDataForTesting(kData);
 
   size_t expected_file_count =
       1 + kData.size() / kTestBlobStorageMaxFileSizeBytes;
@@ -989,7 +989,7 @@ TEST_F(BlobRegistryImplTest,
 
   // Now cause construction to complete, if it would still be going on.
   auto builder = std::make_unique<BlobDataBuilder>(kDepId);
-  builder->AppendData(kData);
+  builder->AppendDataForTesting(kData);
   context_->BuildPreregisteredBlob(
       std::move(builder), BlobStorageContext::TransportAllowedCallback());
   base::RunLoop().RunUntilIdle();

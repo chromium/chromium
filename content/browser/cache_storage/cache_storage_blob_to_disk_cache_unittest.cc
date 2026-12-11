@@ -114,7 +114,7 @@ class CacheStorageBlobToDiskCacheTest : public testing::Test {
   void InitBlob() {
     auto blob_data =
         std::make_unique<storage::BlobDataBuilder>("blob-id:myblob");
-    blob_data->AppendData(data_);
+    blob_data->AppendDataForTesting(data_);
     blob_handle_ = blob_storage_context_->AddFinishedBlob(std::move(blob_data));
   }
 

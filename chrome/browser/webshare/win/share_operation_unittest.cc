@@ -161,7 +161,7 @@ class ShareOperationUnitTest : public ChromeRenderViewHostTestHarness {
                                     &content_type, &contents]() {
           auto builder = std::make_unique<storage::BlobDataBuilder>(uuid);
           builder->set_content_type(content_type);
-          builder->AppendData(contents);
+          builder->AppendDataForTesting(contents);
           storage::BlobImpl::Create(
               blob_context_getter.Run()->AddFinishedBlob(std::move(builder)),
               blob->blob.InitWithNewPipeAndPassReceiver());
