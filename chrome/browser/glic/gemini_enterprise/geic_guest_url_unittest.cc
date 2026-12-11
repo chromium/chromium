@@ -294,6 +294,25 @@ TEST(GeicGuestUrlTest, GetGuestUrlKey) {
             "https://business.gemini.google/side-panel");
 }
 
+// `jsmode` only picks the web app's JS build, so changing it keeps the key.
+// Other params like `mods` are kept since they may pick the GE backend.
+TEST(GeicGuestUrlTest, GetGuestUrlKeyIgnoresJsMode) {
+  base::expected<GeicGuestUrl, GuestUrlError> guest_url =
+      GeicGuestUrl::FromFinch(
+          "https://ucs-widget-autopush.corp.google.com/side-panel?configId=abc&"
+          "location=global&mods=widget_staging_api_mod&jsmode=o");
+  ASSERT_TRUE(guest_url.has_value());
+  EXPECT_EQ(guest_url->GetGuestUrlKey(),
+            "https://ucs-widget-autopush.corp.google.com/side-panel?"
+            "configId=abc&location=global&mods=widget_staging_api_mod");
+
+  guest_url = GeicGuestUrl::FromPolicy(
+      "https://business.gemini.google/side-panel?jsmode=du");
+  ASSERT_TRUE(guest_url.has_value());
+  EXPECT_EQ(guest_url->GetGuestUrlKey(),
+            "https://business.gemini.google/side-panel");
+}
+
 TEST(GeicGuestUrlTest, CanonicalizesHomeCidAndDerivesSkillsUrl) {
   base::expected<GeicGuestUrl, GuestUrlError> url =
       GeicGuestUrl::FromPolicy("https://business.gemini.google/home/cid/123");

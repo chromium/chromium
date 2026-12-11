@@ -5,6 +5,7 @@
 #include "chrome/browser/glic/gemini_enterprise/geic_guest_url.h"
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -244,6 +245,26 @@ std::string GetGeicSkillsPath(const GURL& url,
   return base::StrCat({"/", base::JoinString(mount, "/")});
 }
 
+GURL RemoveIgnoredGuestUrlKeyQueryParams(GURL url) {
+  // Query params that don't identify the GE instance.
+  static constexpr auto kIgnoredQueryParams = std::to_array<std::string_view>({
+      "hl",                          // UI locale.
+      kWorkforceProviderQueryParam,  // BYOID provider.
+      "jsmode",                      // Web app JS build.
+  });
+  for (std::string_view param : kIgnoredQueryParams) {
+    url = net::AppendOrReplaceQueryParameter(url, param, std::nullopt);
+  }
+  if (url.query().empty()) {
+    // AppendOrReplaceQueryParameter() always sets a query, so drop the empty
+    // "?" it leaves when no other params remain.
+    GURL::Replacements replacements;
+    replacements.ClearQuery();
+    url = url.ReplaceComponents(replacements);
+  }
+  return url;
+}
+
 }  // namespace
 
 GURL CanonicalizeGuestUrl(const GURL& input_url) {
@@ -367,18 +388,7 @@ GeicGuestUrl& GeicGuestUrl::operator=(GeicGuestUrl&&) noexcept = default;
 GeicGuestUrl::~GeicGuestUrl() = default;
 
 std::string GeicGuestUrl::GetGuestUrlKey() const {
-  // `hl` is appended by `glic::GetLocalizedGuestURL()` from Chrome's UI locale.
-  GURL key = net::AppendOrReplaceQueryParameter(url_, "hl", std::nullopt);
-  key = net::AppendOrReplaceQueryParameter(key, kWorkforceProviderQueryParam,
-                                           std::nullopt);
-  if (key.query().empty()) {
-    // AppendOrReplaceQueryParameter() always sets a query, so drop the empty
-    // "?" it leaves when no other params remain.
-    GURL::Replacements replacements;
-    replacements.ClearQuery();
-    key = key.ReplaceComponents(replacements);
-  }
-  return key.spec();
+  return RemoveIgnoredGuestUrlKeyQueryParams(url_).spec();
 }
 
 GURL GeicGuestUrl::SkillsUrl() const {

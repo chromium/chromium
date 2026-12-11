@@ -85,10 +85,8 @@ class GeicGuestUrl {
   GURL SkillsUrl() const;
 
   // Returns the key of a Gemini Enterprise profile latched with this URL (see
-  // `glic::GlicProviderSpec::GetGuestUrlKey()`): `url()` without `hl` or `idp`,
-  // so the key survives UI language changes and migrating between direct and
-  // BYOID-wrapped URLs. Other params may identify the GE instance, so they are
-  // kept. Persisted; must not change.
+  // `glic::GlicProviderSpec::GetGuestUrlKey()`): `url()` without query params
+  // that don't identify the GE instance, e.g. `hl`. Persisted.
   std::string GetGuestUrlKey() const;
 
   // Classifies which GEiC web client `url()` represents from its path shape
