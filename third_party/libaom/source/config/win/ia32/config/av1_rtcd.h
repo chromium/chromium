@@ -27,6 +27,7 @@
 #include "aom_dsp/odintrin.h"
 #include "aom_dsp/txfm_common.h"
 #include "av1/common/av1_txfm.h"
+#include "av1/common/cdef_block.h"
 #include "av1/common/common.h"
 #include "av1/common/convolve.h"
 #include "av1/common/enums.h"
@@ -37,8 +38,10 @@
 struct macroblockd;
 
 /* Encoder forward decls */
+struct cfl_ctx;
 struct macroblock;
 struct txfm_param;
+struct OptimizeTxb2dParams;
 struct aom_variance_vtable;
 struct search_site_config;
 struct yv12_buffer_config;
@@ -154,6 +157,10 @@ void av1_calc_indices_dim2_sse2(const int16_t *data, const int16_t *centroids, u
 void av1_calc_indices_dim2_avx2(const int16_t *data, const int16_t *centroids, uint8_t *indices, int64_t *total_dist, int n, int k);
 RTCD_EXTERN void (*av1_calc_indices_dim2)(const int16_t *data, const int16_t *centroids, uint8_t *indices, int64_t *total_dist, int n, int k);
 
+void av1_cdef_mse_calc_block_lvl4_c(const uint16_t *in, const uint8_t *ref_buffer, int ref_stride, int row, int col, const cdef_list *dlist, int cdef_count, int dir[CDEF_NBLOCKS][CDEF_NBLOCKS], int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int damping, int pli, int xdec, uint64_t mse[4]);
+void av1_cdef_mse_calc_block_lvl4_avx2(const uint16_t *in, const uint8_t *ref_buffer, int ref_stride, int row, int col, const cdef_list *dlist, int cdef_count, int dir[CDEF_NBLOCKS][CDEF_NBLOCKS], int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int damping, int pli, int xdec, uint64_t mse[4]);
+RTCD_EXTERN void (*av1_cdef_mse_calc_block_lvl4)(const uint16_t *in, const uint8_t *ref_buffer, int ref_stride, int row, int col, const cdef_list *dlist, int cdef_count, int dir[CDEF_NBLOCKS][CDEF_NBLOCKS], int var[CDEF_NBLOCKS][CDEF_NBLOCKS], int damping, int pli, int xdec, uint64_t mse[4]);
+
 void av1_combine_block_hashes_c(void *crc_calculator, const uint32_t *top, const uint32_t *bottom, uint32_t *dst, int width, int sub_size);
 void av1_combine_block_hashes_sse4_2(void *crc_calculator, const uint32_t *top, const uint32_t *bottom, uint32_t *dst, int width, int sub_size);
 RTCD_EXTERN void (*av1_combine_block_hashes)(void *crc_calculator, const uint32_t *top, const uint32_t *bottom, uint32_t *dst, int width, int sub_size);
@@ -189,6 +196,10 @@ RTCD_EXTERN void (*av1_convolve_y_sr)(const uint8_t *src, int src_stride, uint8_
 
 void av1_convolve_y_sr_intrabc_c(const uint8_t *src, int src_stride, uint8_t *dst, int dst_stride, int w, int h, const InterpFilterParams *filter_params_y, const int subpel_y_qn);
 #define av1_convolve_y_sr_intrabc av1_convolve_y_sr_intrabc_c
+
+int av1_cost_coeffs_txb_2d_c(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
+int av1_cost_coeffs_txb_2d_avx2(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
+RTCD_EXTERN int (*av1_cost_coeffs_txb_2d)(const tran_low_t *const qcoeff, const int16_t *const scan, const int16_t *const iscan, const int eob, const TX_SIZE tx_size, const int dc_sign_ctx, const int base_cost[][8], const int base_eob_cost[][4], const int lps_cost[][16], const int dc_sign_cost[][2]);
 
 void av1_cost_tokens_from_cdf_2_batch_c(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
 void av1_cost_tokens_from_cdf_2_batch_avx2(int *costs, int costs_stride, const uint16_t *cdf, int cdf_stride, int n);
@@ -245,8 +256,11 @@ void av1_fdwt8x8_uint8_input_c(const uint8_t *input, tran_low_t *output, int str
 #define av1_fdwt8x8_uint8_input av1_fdwt8x8_uint8_input_c
 
 void av1_filter_intra_edge_c(uint8_t *p, int sz, int strength);
-void av1_filter_intra_edge_sse4_1(uint8_t *p, int sz, int strength);
-RTCD_EXTERN void (*av1_filter_intra_edge)(uint8_t *p, int sz, int strength);
+#define av1_filter_intra_edge av1_filter_intra_edge_c
+
+void av1_filter_intra_edge_from_c(uint8_t *dst, const uint8_t *src, uint8_t corner, int len, int strength);
+void av1_filter_intra_edge_from_sse2(uint8_t *dst, const uint8_t *src, uint8_t corner, int len, int strength);
+#define av1_filter_intra_edge_from av1_filter_intra_edge_from_sse2
 
 void av1_filter_intra_predictor_c(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
 void av1_filter_intra_predictor_sse4_1(uint8_t *dst, ptrdiff_t stride, TX_SIZE tx_size, const uint8_t *above, const uint8_t *left, int mode);
@@ -450,6 +464,10 @@ void av1_nn_predict_sse3(const float *input_nodes, const NN_CONFIG *const nn_con
 void av1_nn_predict_avx2(const float *input_nodes, const NN_CONFIG *const nn_config, int reduce_prec, float *const output);
 RTCD_EXTERN void (*av1_nn_predict)(const float *input_nodes, const NN_CONFIG *const nn_config, int reduce_prec, float *const output);
 
+int av1_optimize_txb_2d_c(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
+int av1_optimize_txb_2d_avx2(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
+RTCD_EXTERN int (*av1_optimize_txb_2d)(int eob, int64_t rdmult, tran_low_t *const qcoeff, tran_low_t *const dqcoeff, struct OptimizeTxb2dParams *const params, TX_SIZE tx_size);
+
 void av1_predict_dc_block_lbd_c(const uint8_t *ref, int ref_stride, uint8_t *dst, int dst_stride, TX_SIZE tx_size, int txwpx, int txhpx, int n_top_px, int n_left_px);
 void av1_predict_dc_block_lbd_sse2(const uint8_t *ref, int ref_stride, uint8_t *dst, int dst_stride, TX_SIZE tx_size, int txwpx, int txhpx, int n_top_px, int n_left_px);
 #define av1_predict_dc_block_lbd av1_predict_dc_block_lbd_sse2
@@ -512,8 +530,11 @@ void av1_txb_init_levels_avx2(const tran_low_t *const coeff, const int width, co
 RTCD_EXTERN void (*av1_txb_init_levels)(const tran_low_t *const coeff, const int width, const int height, uint8_t *const levels);
 
 void av1_upsample_intra_edge_c(uint8_t *p, int sz);
-void av1_upsample_intra_edge_sse4_1(uint8_t *p, int sz);
-RTCD_EXTERN void (*av1_upsample_intra_edge)(uint8_t *p, int sz);
+#define av1_upsample_intra_edge av1_upsample_intra_edge_c
+
+void av1_upsample_intra_edge_from_c(uint8_t *dst, const uint8_t *src, uint8_t corner, int sz);
+void av1_upsample_intra_edge_from_sse2(uint8_t *dst, const uint8_t *src, uint8_t corner, int sz);
+#define av1_upsample_intra_edge_from av1_upsample_intra_edge_from_sse2
 
 void av1_wedge_compute_delta_squares_c(int16_t *d, const int16_t *a, const int16_t *b, int N);
 void av1_wedge_compute_delta_squares_sse2(int16_t *d, const int16_t *a, const int16_t *b, int N);
@@ -624,6 +645,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_calc_indices_dim1 = av1_calc_indices_dim1_avx2;
     av1_calc_indices_dim2 = av1_calc_indices_dim2_sse2;
     if (flags & HAS_AVX2) av1_calc_indices_dim2 = av1_calc_indices_dim2_avx2;
+    av1_cdef_mse_calc_block_lvl4 = av1_cdef_mse_calc_block_lvl4_c;
+    if (flags & HAS_AVX2) av1_cdef_mse_calc_block_lvl4 = av1_cdef_mse_calc_block_lvl4_avx2;
     av1_combine_block_hashes = av1_combine_block_hashes_c;
     if (flags & HAS_SSE4_2) av1_combine_block_hashes = av1_combine_block_hashes_sse4_2;
     av1_convolve_2d_scale = av1_convolve_2d_scale_c;
@@ -636,6 +659,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_convolve_x_sr = av1_convolve_x_sr_avx2;
     av1_convolve_y_sr = av1_convolve_y_sr_sse2;
     if (flags & HAS_AVX2) av1_convolve_y_sr = av1_convolve_y_sr_avx2;
+    av1_cost_coeffs_txb_2d = av1_cost_coeffs_txb_2d_c;
+    if (flags & HAS_AVX2) av1_cost_coeffs_txb_2d = av1_cost_coeffs_txb_2d_avx2;
     av1_cost_tokens_from_cdf_2_batch = av1_cost_tokens_from_cdf_2_batch_c;
     if (flags & HAS_AVX2) av1_cost_tokens_from_cdf_2_batch = av1_cost_tokens_from_cdf_2_batch_avx2;
     av1_cost_tokens_from_cdf_4_batch = av1_cost_tokens_from_cdf_4_batch_c;
@@ -662,8 +687,6 @@ static void setup_rtcd_internal(void)
     av1_dr_prediction_z3 = av1_dr_prediction_z3_c;
     if (flags & HAS_SSE4_1) av1_dr_prediction_z3 = av1_dr_prediction_z3_sse4_1;
     if (flags & HAS_AVX2) av1_dr_prediction_z3 = av1_dr_prediction_z3_avx2;
-    av1_filter_intra_edge = av1_filter_intra_edge_c;
-    if (flags & HAS_SSE4_1) av1_filter_intra_edge = av1_filter_intra_edge_sse4_1;
     av1_filter_intra_predictor = av1_filter_intra_predictor_c;
     if (flags & HAS_SSE4_1) av1_filter_intra_predictor = av1_filter_intra_predictor_sse4_1;
     av1_fwd_txfm2d_16x16 = av1_fwd_txfm2d_16x16_c;
@@ -726,6 +749,8 @@ static void setup_rtcd_internal(void)
     if (flags & HAS_AVX2) av1_lowbd_fwd_txfm = av1_lowbd_fwd_txfm_avx2;
     av1_nn_predict = av1_nn_predict_sse3;
     if (flags & HAS_AVX2) av1_nn_predict = av1_nn_predict_avx2;
+    av1_optimize_txb_2d = av1_optimize_txb_2d_c;
+    if (flags & HAS_AVX2) av1_optimize_txb_2d = av1_optimize_txb_2d_avx2;
     av1_quantize_b_qm = av1_quantize_b_qm_c;
     if (flags & HAS_AVX2) av1_quantize_b_qm = av1_quantize_b_qm_avx2;
     av1_quantize_fp = av1_quantize_fp_sse2;
@@ -751,8 +776,6 @@ static void setup_rtcd_internal(void)
     av1_txb_init_levels = av1_txb_init_levels_c;
     if (flags & HAS_SSE4_1) av1_txb_init_levels = av1_txb_init_levels_sse4_1;
     if (flags & HAS_AVX2) av1_txb_init_levels = av1_txb_init_levels_avx2;
-    av1_upsample_intra_edge = av1_upsample_intra_edge_c;
-    if (flags & HAS_SSE4_1) av1_upsample_intra_edge = av1_upsample_intra_edge_sse4_1;
     av1_wedge_compute_delta_squares = av1_wedge_compute_delta_squares_sse2;
     if (flags & HAS_AVX2) av1_wedge_compute_delta_squares = av1_wedge_compute_delta_squares_avx2;
     av1_wedge_sign_from_residuals = av1_wedge_sign_from_residuals_sse2;

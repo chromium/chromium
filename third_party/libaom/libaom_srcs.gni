@@ -72,7 +72,6 @@ aom_av1_common_intrin_sse4_1 = [
   "//third_party/libaom/source/libaom/av1/common/x86/cdef_block_sse4.c",
   "//third_party/libaom/source/libaom/av1/common/x86/filterintra_sse4.c",
   "//third_party/libaom/source/libaom/av1/common/x86/highbd_inv_txfm_sse4.c",
-  "//third_party/libaom/source/libaom/av1/common/x86/intra_edge_sse4.c",
   "//third_party/libaom/source/libaom/av1/common/x86/reconinter_sse4.c",
 ]
 
@@ -189,6 +188,7 @@ aom_av1_encoder_intrin_avx2 = [
   "//third_party/libaom/source/libaom/av1/encoder/x86/encodetxb_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/rdopt_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/av1_k_means_avx2.c",
+  "//third_party/libaom/source/libaom/av1/encoder/x86/pickcdef_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/tx_search_avx2.c",
   "//third_party/libaom/source/libaom/av1/encoder/x86/ml_avx2.c",
 ]
