@@ -21,6 +21,7 @@ import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.Activity;
+import android.content.pm.ApplicationInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -29,9 +30,12 @@ import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
+import android.text.TextUtils.TruncateAt;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.View.MeasureSpec;
 import android.view.ViewGroup;
+import android.view.ViewGroup.MarginLayoutParams;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -53,6 +57,7 @@ import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -105,6 +110,9 @@ public class FuseboxViewBinderUnitTest {
         int COMPACT = 1;
     }
 
+    private static final String LONG_REQUEST_TYPE_LABEL =
+            "A very long localized AI Mode request type label ".repeat(5);
+
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
@@ -133,6 +141,8 @@ public class FuseboxViewBinderUnitTest {
         lenient().doReturn(mNativeIconBridge).when(mIconBridgeJni).init(any());
         mActivityController = Robolectric.buildActivity(TestActivity.class).setup();
         Activity activity = mActivityController.get();
+        // Views resolve LAYOUT_DIRECTION_RTL only when the application declares RTL support.
+        activity.getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
 
         // Initialize location bar layout.
         ConstraintLayout parent = new ConstraintLayout(activity);
@@ -182,6 +192,70 @@ public class FuseboxViewBinderUnitTest {
     @After
     public void tearDown() {
         mActivityController.close();
+    }
+
+    /**
+     * Shows the request-type chip with {@code requestTypeLabel}, configures bottom-row end button
+     * visibility, and measures and lays out {@code parent} at an exact {@code widthPx} and {@code
+     * AT_MOST} 400px height.
+     */
+    private static void layoutLocationBar(
+            ConstraintLayout parent,
+            int widthPx,
+            int layoutDirection,
+            String requestTypeLabel,
+            int micVisibility,
+            int lensVisibility,
+            int navigateVisibility) {
+        TextView requestType = parent.findViewById(R.id.fusebox_request_type);
+        requestType.setText(requestTypeLabel);
+        requestType.setVisibility(View.VISIBLE);
+        parent.findViewById(R.id.fusebox_plus_button).setVisibility(View.VISIBLE);
+        parent.findViewById(R.id.mic_button).setVisibility(micVisibility);
+        parent.findViewById(R.id.lens_camera_button).setVisibility(lensVisibility);
+        parent.findViewById(R.id.navigate_button).setVisibility(navigateVisibility);
+        parent.setLayoutDirection(layoutDirection);
+        int widthSpec = MeasureSpec.makeMeasureSpec(widthPx, MeasureSpec.EXACTLY);
+        int heightSpec = MeasureSpec.makeMeasureSpec(400, MeasureSpec.AT_MOST);
+        parent.measure(widthSpec, heightSpec);
+        parent.layout(0, 0, widthPx, parent.getMeasuredHeight());
+    }
+
+    private void layoutFusebox(
+            int widthPx,
+            int layoutDirection,
+            String requestTypeLabel,
+            int micVisibility,
+            int navigateVisibility) {
+        layoutLocationBar(
+                mViewHolder.parentView,
+                widthPx,
+                layoutDirection,
+                requestTypeLabel,
+                micVisibility,
+                View.GONE,
+                navigateVisibility);
+    }
+
+    private int getRequestTypeEndMargin() {
+        return ((MarginLayoutParams) mViewHolder.requestType.getLayoutParams()).getMarginEnd();
+    }
+
+    /** Inflates a desktop-density location bar and binds {@link AnchoringMode#POPOVER}. */
+    private ConstraintLayout createDesktopTabletPopoverLocationBar() {
+        Activity activity = mActivityController.get();
+        activity.getTheme()
+                .applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity, /* force= */ true);
+        activity.getTheme()
+                .applyStyle(
+                        R.style.ThemeOverlay_BrowserUI_DesktopDensity_TabStrip, /* force= */ true);
+        ConstraintLayout parent = new ConstraintLayout(activity);
+        parent.setId(R.id.location_bar);
+        LayoutInflater.from(activity).inflate(R.layout.location_bar, parent);
+        FuseboxViewHolder desktopHolder = new FuseboxViewHolder(parent, mPopup);
+        mModel.set(FuseboxProperties.ANCHORING_MODE, AnchoringMode.POPOVER);
+        mBinder.bind(mModel, desktopHolder, FuseboxProperties.ANCHORING_MODE);
+        return parent;
     }
 
     private View getDynamicButton(FuseboxPopup popup, int index) {
@@ -1737,5 +1811,188 @@ public class FuseboxViewBinderUnitTest {
     public void popupState_floatingPopup_doesNotHideKeyboard() {
         mModel.set(FuseboxProperties.POPUP_STATE, PopupState.FLOATING);
         verify(mKeyboardVisibilityDelegate, never()).hideKeyboard(any());
+    }
+
+    @Test
+    public void requestTypeLayout_narrowWidth_doesNotOverlapNavigateButton() {
+        layoutFusebox(
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.VISIBLE);
+
+        assertEquals(TruncateAt.END, mViewHolder.requestType.getEllipsize());
+        assertTrue(mViewHolder.requestType.getWidth() > 0);
+        assertEquals(mViewHolder.plusButton.getRight(), mViewHolder.requestType.getLeft());
+        assertEquals(
+                mViewHolder.navigateButton.getLeft(),
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin());
+    }
+
+    @Test
+    public void requestTypeLayout_narrowWidth_doesNotOverlapMicButtonWhenNavigateGone() {
+        layoutFusebox(
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.VISIBLE,
+                View.GONE);
+
+        View micButton = mViewHolder.parentView.findViewById(R.id.mic_button);
+        assertTrue(mViewHolder.requestType.getWidth() > 0);
+        assertEquals(
+                micButton.getLeft(),
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin());
+    }
+
+    @Test
+    public void requestTypeLayout_narrowWidth_doesNotOverlapLensButtonWhenMicGone() {
+        layoutLocationBar(
+                mViewHolder.parentView,
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.VISIBLE,
+                View.GONE);
+
+        View lensButton = mViewHolder.parentView.findViewById(R.id.lens_camera_button);
+        assertTrue(mViewHolder.requestType.getWidth() > 0);
+        assertEquals(
+                lensButton.getLeft(),
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin());
+    }
+
+    @Test
+    public void requestTypeLayout_narrowWidth_doesNotOverlapMicWhenBothMicAndNavigateVisible() {
+        layoutFusebox(
+                /* widthPx= */ 240,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.VISIBLE,
+                View.VISIBLE);
+
+        View micButton = mViewHolder.parentView.findViewById(R.id.mic_button);
+        assertTrue(mViewHolder.requestType.getWidth() > 0);
+        assertEquals(
+                micButton.getLeft(),
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin());
+        assertEquals(mViewHolder.navigateButton.getLeft(), micButton.getRight());
+    }
+
+    @Test
+    public void requestTypeLayout_allEndButtonsGone_expandsUpToParentEnd() {
+        layoutFusebox(
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.VISIBLE);
+        int widthWithNavigate = mViewHolder.requestType.getWidth();
+
+        layoutFusebox(
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.GONE);
+        assertTrue(mViewHolder.requestType.getWidth() > widthWithNavigate);
+        assertEquals(
+                mViewHolder.parentView.getWidth(),
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin());
+    }
+
+    @Test
+    public void requestTypeLayout_wideWidth_wrapsContentAlignedToPlusButton() {
+        layoutFusebox(
+                /* widthPx= */ 600, View.LAYOUT_DIRECTION_LTR, "AI Mode", View.GONE, View.VISIBLE);
+
+        assertEquals(mViewHolder.plusButton.getRight(), mViewHolder.requestType.getLeft());
+        assertTrue(
+                mViewHolder.requestType.getRight() + getRequestTypeEndMargin()
+                        < mViewHolder.navigateButton.getLeft());
+    }
+
+    @Test
+    public void requestTypeLayout_rtl_alignsToPlusButtonAndDoesNotOverlapNavigateButton() {
+        layoutFusebox(
+                /* widthPx= */ 600, View.LAYOUT_DIRECTION_RTL, "AI Mode", View.GONE, View.VISIBLE);
+        assertEquals(mViewHolder.plusButton.getLeft(), mViewHolder.requestType.getRight());
+
+        layoutFusebox(
+                /* widthPx= */ 200,
+                View.LAYOUT_DIRECTION_RTL,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.VISIBLE);
+        assertTrue(mViewHolder.requestType.getWidth() > 0);
+        assertEquals(mViewHolder.plusButton.getLeft(), mViewHolder.requestType.getRight());
+        assertEquals(
+                mViewHolder.navigateButton.getRight(),
+                mViewHolder.requestType.getLeft() - getRequestTypeEndMargin());
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void requestTypeLayout_tabletDesktopDensityPopover_collapsesGoneMargins() {
+        ConstraintLayout parent = createDesktopTabletPopoverLocationBar();
+        View micButton = parent.findViewById(R.id.mic_button);
+        View navigateButton = parent.findViewById(R.id.navigate_button);
+        View requestType = parent.findViewById(R.id.fusebox_request_type);
+        int endMargin = ((MarginLayoutParams) requestType.getLayoutParams()).getMarginEnd();
+        assertTrue(((MarginLayoutParams) micButton.getLayoutParams()).getMarginStart() > 0);
+
+        // Gone desktop mic/lens margins (6dp) must collapse to 0px against navigate_button.
+        layoutLocationBar(
+                parent,
+                /* widthPx= */ 240,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.GONE,
+                View.VISIBLE);
+        assertEquals(navigateButton.getLeft(), requestType.getRight() + endMargin);
+
+        // All end buttons gone: zero phantom margin leak from gone buttons.
+        layoutLocationBar(
+                parent,
+                /* widthPx= */ 240,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.GONE,
+                View.GONE,
+                View.GONE);
+        assertEquals(parent.getWidth(), requestType.getRight() + endMargin);
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void requestTypeLayout_tabletDesktopDensityPopover_respectsMicButton() {
+        ConstraintLayout parent = createDesktopTabletPopoverLocationBar();
+        View micButton = parent.findViewById(R.id.mic_button);
+        View requestType = parent.findViewById(R.id.fusebox_request_type);
+        int endMargin = ((MarginLayoutParams) requestType.getLayoutParams()).getMarginEnd();
+
+        // Popover AIM tool mode with mic visible (both with and without navigate_button).
+        layoutLocationBar(
+                parent,
+                /* widthPx= */ 240,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.VISIBLE,
+                View.GONE,
+                View.VISIBLE);
+        assertEquals(micButton.getLeft(), requestType.getRight() + endMargin);
+
+        layoutLocationBar(
+                parent,
+                /* widthPx= */ 240,
+                View.LAYOUT_DIRECTION_LTR,
+                LONG_REQUEST_TYPE_LABEL,
+                View.VISIBLE,
+                View.GONE,
+                View.GONE);
+        assertEquals(micButton.getLeft(), requestType.getRight() + endMargin);
     }
 }

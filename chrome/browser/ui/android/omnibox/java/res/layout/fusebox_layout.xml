@@ -46,20 +46,29 @@ found in the LICENSE file.
         app:layout_constraintTop_toBottomOf="@id/url_bar"
         app:tint="@color/default_icon_color_tint_list"/>
 
+    <!-- End-constrained to mic_button, the start of the bottom-row
+         mic -> lens -> navigate -> margin_spacer chain in
+         url_action_container.xml. -->
     <org.chromium.ui.widget.ButtonCompat
         style="@style/TextButton"
         android:id="@+id/fusebox_request_type"
         android:layout_width="wrap_content"
         android:layout_height="@dimen/min_touch_target_size"
+        android:minWidth="0dp"
+        android:layout_marginEnd="8dp"
         android:visibility="gone"
         android:contentDescription="@string/accessibility_omnibox_reset_mode"
         android:drawableStart="@drawable/search_spark_black_24dp"
         android:drawableEnd="@drawable/material_ic_close_24dp"
         android:drawablePadding="8dp"
+        android:ellipsize="end"
         android:singleLine="true"
         android:text="@string/ai_mode_entrypoint_label"
         android:textAlignment="viewStart"
+        app:layout_constrainedWidth="true"
+        app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toEndOf="@id/fusebox_plus_button"
+        app:layout_constraintEnd_toStartOf="@id/mic_button"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintTop_toBottomOf="@id/url_bar"
         app:buttonColor="@color/interactable_chip_bg_color"
