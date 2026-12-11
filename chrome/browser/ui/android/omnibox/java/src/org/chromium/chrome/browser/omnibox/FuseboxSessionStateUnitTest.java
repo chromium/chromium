@@ -9,9 +9,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -39,11 +41,18 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics.FocusResultedInNavigationTypes;
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridge;
+import org.chromium.chrome.browser.omnibox.fusebox.DriveAttachmentMetadata;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachment;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.FuseboxAttachmentButtonType;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.SetActiveModelSource;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.contextual_search.InputState;
 import org.chromium.components.contextual_search.InputStateBuilder;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
+import org.chromium.components.omnibox.AimModelsProtoIntDef.ModelMode;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
@@ -571,6 +580,200 @@ public class FuseboxSessionStateUnitTest {
 
         assertFalse(mInputStateSupplier.hasObservers());
         verify(mFulfillmentModeObserver, never()).onResult(anyInt());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicEnabled_clearsToolAndAttachmentsBeforeResettingModel() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.IMAGE_GENERATION);
+        mInputStateSupplier.set(
+                new InputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .withWillFulfillInAim(true)
+                        .build());
+        session.getAutocompleteInput().setModelMode(ModelMode.MODEL_MODE_GEMINI_PRO);
+        doReturn("tok1")
+                .when(mComposeboxQueryControllerBridge)
+                .addDriveFile(any(), any(), any(), any());
+        FuseboxAttachmentModelList attachments = session.getFuseboxAttachmentModelList();
+        assertNotNull(attachments);
+        assertTrue(attachments.add(createDriveAttachment()));
+        clearInvocations(mComposeboxQueryControllerBridge);
+        doAnswer(
+                        _ -> {
+                            assertTrue(attachments.isEmpty());
+                            verify(mComposeboxQueryControllerBridge)
+                                    .setActiveTool(ToolMode.TOOL_MODE_UNSPECIFIED);
+                            return null;
+                        })
+                .when(mComposeboxQueryControllerBridge)
+                .setActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
+                        SetActiveModelSource.RESET_FROM_ACTIVATE_SEARCH);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        assertEquals(
+                ModelMode.MODEL_MODE_UNSPECIFIED, session.getAutocompleteInput().getModelMode());
+        verify(mComposeboxQueryControllerBridge).setActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED);
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicEnabled_resetsWhenAimActiveWithUnspecifiedModel() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        mInputStateSupplier.set(
+                new InputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED)
+                        .withWillFulfillInAim(true)
+                        .build());
+        clearInvocations(mComposeboxQueryControllerBridge);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
+                        SetActiveModelSource.RESET_FROM_ACTIVATE_SEARCH);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        verify(mComposeboxQueryControllerBridge).setActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED);
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicEnabled_resetsWhenInputStateNull() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        clearInvocations(mComposeboxQueryControllerBridge);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
+                        SetActiveModelSource.RESET_FROM_ACTIVATE_SEARCH);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        verify(mComposeboxQueryControllerBridge).setActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED);
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicEnabled_skipsWhenAlreadySrpAndUnspecified() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        mInputStateSupplier.set(
+                new InputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_UNSPECIFIED)
+                        .withWillFulfillInAim(false)
+                        .build());
+        clearInvocations(mComposeboxQueryControllerBridge);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
+                        SetActiveModelSource.SKIPPED_FROM_ACTIVATE_SEARCH);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        verify(mComposeboxQueryControllerBridge, never()).setActiveModel(anyInt());
+        watcher.assertExpected();
+    }
+
+    @Test
+    @DisableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicDisabled_resetsNonDefaultModelToDefault() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        mInputStateSupplier.set(
+                new InputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO_AUTOROUTE)
+                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .build());
+        session.getAutocompleteInput().setModelMode(ModelMode.MODEL_MODE_GEMINI_PRO_AUTOROUTE);
+        clearInvocations(mComposeboxQueryControllerBridge);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        assertEquals(
+                ModelMode.MODEL_MODE_GEMINI_PRO, session.getAutocompleteInput().getModelMode());
+        verify(mComposeboxQueryControllerBridge).setActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO);
+    }
+
+    @Test
+    @DisableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testExitAiMode_dynamicDisabled_deduplicatesDefaultModelReset() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        mInputStateSupplier.set(
+                new InputStateBuilder()
+                        .withActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO)
+                        .build());
+        clearInvocations(mComposeboxQueryControllerBridge);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
+                        SetActiveModelSource.SKIPPED_FROM_ACTIVATE_SEARCH);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.SEARCH);
+
+        verify(mComposeboxQueryControllerBridge, never()).setActiveModel(anyInt());
+        watcher.assertExpected();
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    public void testDeactivate_fromAiMode_doesNotResetActiveModel() {
+        FuseboxSessionState session = activateAimSession(AutocompleteRequestType.AI_MODE);
+        mInputStateSupplier.set(new InputStateBuilder().withWillFulfillInAim(true).build());
+        clearInvocations(mComposeboxQueryControllerBridge);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM)
+                        .build();
+
+        session.deactivate();
+
+        verify(mComposeboxQueryControllerBridge, never()).setActiveModel(anyInt());
+        watcher.assertExpected();
+    }
+
+    private FuseboxSessionState activateAimSession(@AutocompleteRequestType int requestType) {
+        FuseboxSessionState session = FuseboxSessionState.from(mLocationBarDataProvider);
+        assertNotNull(session);
+        activate(session);
+        RobolectricUtil.runAllBackgroundAndUi();
+        session.getAutocompleteInput().setRequestType(requestType);
+        return session;
+    }
+
+    private static FuseboxAttachment createDriveAttachment() {
+        return FuseboxAttachment.forDrive(
+                ContextUtils.getApplicationContext(),
+                new DriveAttachmentMetadata(
+                        "id", /* resourceKey= */ null, "doc.pdf", "application/pdf"),
+                /* startTime= */ 0L,
+                FuseboxAttachmentButtonType.FILES);
     }
 
     private void activate(FuseboxSessionState session) {

@@ -3332,32 +3332,6 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
-    public void onAutocompleteRequestTypeChanged_resetsActiveModel() {
-        setInputState(
-                createDefaultInputStateBuilder()
-                        .withActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO)
-                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO)
-                        .withModelConfigs(PRO_MODEL_CONFIG, AUTO_MODEL_CONFIG));
-        mMediator.onPlusButtonClicked();
-
-        List<PopupButtonData> models = mModel.get(FuseboxProperties.POPUP_MODEL_BUTTON_DATA_LIST);
-        assertEquals(2, models.size());
-        assertEquals("Pro", models.get(0).text);
-        assertEquals("Auto", models.get(1).text);
-        models.get(1).onClicked.run();
-
-        verify(mComposeboxQueryControllerBridge)
-                .setActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO_AUTOROUTE);
-        assertEquals(AutocompleteRequestType.AI_MODE, mInput.getRequestType());
-        clearInvocations(mComposeboxQueryControllerBridge);
-
-        // The active model should be reset to the default (Pro).
-        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
-        verify(mComposeboxQueryControllerBridge).setActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO);
-        assertEquals(AutocompleteRequestType.SEARCH, mInput.getRequestType());
-    }
-
-    @Test
     public void testReconcileSuggestedTabs() {
         mMediator.beginInput(mSession);
 
@@ -3645,33 +3619,6 @@ public class FuseboxMediatorUnitTest {
         List<PopupButtonData> models = mModel.get(FuseboxProperties.POPUP_MODEL_BUTTON_DATA_LIST);
         assertEquals(unknownIconId, tools.get(1).iconId);
         assertEquals(unknownIconId, models.get(0).iconId);
-    }
-
-    @Test
-    public void testActivateSearchMode_deduplicatesSetActiveModel() {
-        setInputState(
-                createDefaultInputStateBuilder()
-                        .withActiveModel(ModelMode.MODEL_MODE_GEMINI_PRO)
-                        .withDefaultModel(ModelMode.MODEL_MODE_GEMINI_PRO)
-                        .withAllowedModels(ModelMode.MODEL_MODE_GEMINI_PRO)
-                        .withModelConfigs(PRO_MODEL_CONFIG));
-
-        // Switch to AI mode via request type button.
-        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
-        assertEquals(AutocompleteRequestType.AI_MODE, mModel.get(FuseboxProperties.REQUEST_TYPE));
-        clearInvocations(mComposeboxQueryControllerBridge);
-
-        HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        FuseboxMetrics.SET_ACTIVE_MODEL_SOURCE_HISTOGRAM,
-                        SetActiveModelSource.SKIPPED_FROM_ACTIVATE_SEARCH);
-
-        // Switch back to search mode. Since active model is already default, setActiveModel is
-        // skipped.
-        mModel.get(FuseboxProperties.REQUEST_TYPE_BUTTON_CLICKED).run();
-        assertEquals(AutocompleteRequestType.SEARCH, mModel.get(FuseboxProperties.REQUEST_TYPE));
-        verify(mComposeboxQueryControllerBridge, never()).setActiveModel(anyInt());
-        histogramWatcher.assertExpected();
     }
 
     @Test

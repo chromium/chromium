@@ -582,33 +582,7 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     /* package */ void activateSearchMode() {
-        if (trySetRequestType(AutocompleteRequestType.SEARCH)) {
-            assert mModelList != null;
-            if (mComposeboxQueryControllerBridge != null) {
-                InputState inputState =
-                        mComposeboxQueryControllerBridge.getInputStateSupplier().get();
-                if (inputState != null) {
-                    boolean inputHasNonDefaultModel =
-                            mInput != null
-                                    && mInput.getModelMode() != ModelMode.MODEL_MODE_UNSPECIFIED
-                                    && mInput.getModelMode() != inputState.defaultModel;
-                    boolean modelNeedsReset =
-                            inputState.activeModel != inputState.defaultModel
-                                    || inputHasNonDefaultModel;
-                    if (modelNeedsReset) {
-                        FuseboxMetrics.notifySetActiveModelSource(
-                                SetActiveModelSource.RESET_FROM_ACTIVATE_SEARCH);
-                        mComposeboxQueryControllerBridge.setActiveModel(inputState.defaultModel);
-                        if (mInput != null) {
-                            mInput.setModelMode(inputState.defaultModel);
-                        }
-                    } else {
-                        FuseboxMetrics.notifySetActiveModelSource(
-                                SetActiveModelSource.SKIPPED_FROM_ACTIVATE_SEARCH);
-                    }
-                }
-            }
-        }
+        trySetRequestType(AutocompleteRequestType.SEARCH);
     }
 
     private void maybeActivateAiMode(@AiModeActivationSource int activationReason) {

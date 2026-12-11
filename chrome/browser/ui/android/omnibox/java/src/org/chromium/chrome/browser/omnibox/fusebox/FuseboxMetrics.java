@@ -79,7 +79,7 @@ public class FuseboxMetrics {
             "Omnibox.MobileFusebox.AttachmentSizeLimitCheck";
 
     @VisibleForTesting
-    /* package */ static final String SET_ACTIVE_MODEL_SOURCE_HISTOGRAM =
+    public static final String SET_ACTIVE_MODEL_SOURCE_HISTOGRAM =
             "Android.Omnibox.MobileFusebox.SetActiveModelSource";
 
     @VisibleForTesting
@@ -465,7 +465,7 @@ public class FuseboxMetrics {
                 AiModeActivationSource.COUNT);
     }
 
-    static void notifySetActiveModelSource(@SetActiveModelSource int source) {
+    public static void notifySetActiveModelSource(@SetActiveModelSource int source) {
         RecordHistogram.recordEnumeratedHistogram(
                 SET_ACTIVE_MODEL_SOURCE_HISTOGRAM, source, SetActiveModelSource.COUNT);
     }

@@ -19,12 +19,14 @@ import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBrid
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxAttachmentModelList.FuseboxAttachmentChangeListener;
 import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics;
+import org.chromium.chrome.browser.omnibox.fusebox.FuseboxMetrics.SetActiveModelSource;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.contextual_search.InputState;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.metrics.OmniboxEventProtosIntDef.PageClassification;
+import org.chromium.components.omnibox.AimModelsProtoIntDef.ModelMode;
 import org.chromium.components.omnibox.AutocompleteInput;
 import org.chromium.components.omnibox.AutocompleteInput.AutocompleteState;
 import org.chromium.components.omnibox.AutocompleteRequestType;
@@ -95,6 +97,7 @@ public class FuseboxSessionState implements UserData {
     private @Nullable MonotonicObservableSupplier<Profile> mProfileSupplier;
     private @Nullable WebContents mWebContents;
     private boolean mIsActive;
+    private @AutocompleteRequestType int mLastRequestType = AutocompleteRequestType.SEARCH;
 
     /**
      * Retrieve the session state for the supplied Tab, or an ephemeral session state if no tab
@@ -242,6 +245,7 @@ public class FuseboxSessionState implements UserData {
      */
     public void deactivate() {
         if (!mIsActive) return;
+        mIsActive = false;
 
         mAutocompleteInput.reset();
         mAutocompleteInput.setAutocompleteState(AutocompleteState.DISABLED);
@@ -253,7 +257,6 @@ public class FuseboxSessionState implements UserData {
 
         tearDownSessionControllers();
         mWebContents = null;
-        mIsActive = false;
     }
 
     /**
@@ -385,6 +388,8 @@ public class FuseboxSessionState implements UserData {
     }
 
     private void onRequestTypeChanged(@AutocompleteRequestType int requestType) {
+        @AutocompleteRequestType int previousRequestType = mLastRequestType;
+        mLastRequestType = requestType;
         if (mComposeBoxQueryControllerBridge != null) {
             @ToolMode
             int toolMode =
@@ -392,7 +397,48 @@ public class FuseboxSessionState implements UserData {
                             requestType, /* hasAttachments= */ false);
             mComposeBoxQueryControllerBridge.setActiveTool(toolMode);
         }
+        if (mIsActive
+                && ToolModeUtils.isAimRequest(previousRequestType)
+                && !ToolModeUtils.isAimRequest(requestType)) {
+            // Clear attachments before resetting the active model so native dynamic routing does
+            // not re-latch AI Mode.
+            if (mFuseboxAttachmentModelList != null) {
+                mFuseboxAttachmentModelList.clear();
+            }
+            resetActiveModel();
+        }
         updateFulfillmentMode();
+    }
+
+    private void resetActiveModel() {
+        if (mComposeBoxQueryControllerBridge == null) return;
+        InputState inputState = mComposeBoxQueryControllerBridge.getInputStateSupplier().get();
+        @ModelMode int targetModel;
+        boolean needsReset;
+        if (OmniboxFeatures.isDynamicAimFulfillmentEnabled()) {
+            targetModel = ModelMode.MODEL_MODE_UNSPECIFIED;
+            needsReset =
+                    inputState == null
+                            || inputState.willFulfillInAim
+                            || inputState.activeModel != targetModel
+                            || mAutocompleteInput.getModelMode() != targetModel;
+        } else {
+            if (inputState == null) return;
+            targetModel = inputState.defaultModel;
+            @ModelMode int inputModel = mAutocompleteInput.getModelMode();
+            needsReset =
+                    inputState.activeModel != targetModel
+                            || (inputModel != ModelMode.MODEL_MODE_UNSPECIFIED
+                                    && inputModel != targetModel);
+        }
+        if (!needsReset) {
+            FuseboxMetrics.notifySetActiveModelSource(
+                    SetActiveModelSource.SKIPPED_FROM_ACTIVATE_SEARCH);
+            return;
+        }
+        FuseboxMetrics.notifySetActiveModelSource(SetActiveModelSource.RESET_FROM_ACTIVATE_SEARCH);
+        mAutocompleteInput.setModelMode(targetModel);
+        mComposeBoxQueryControllerBridge.setActiveModel(targetModel);
     }
 
     private void updateFulfillmentMode() {
