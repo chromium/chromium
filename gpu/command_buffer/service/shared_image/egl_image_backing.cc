@@ -31,8 +31,7 @@ namespace gpu {
 namespace {
 
 bool EnsureGLContextCurrent() {
-  gl::GLContext* current_context = gl::GLContext::GetCurrent();
-  if (current_context && current_context->IsCurrent(/*surface=*/nullptr)) {
+  if (gl::GLContext::GetCurrent()) {
     return true;
   }
   SharedContextState* shared_context_state =

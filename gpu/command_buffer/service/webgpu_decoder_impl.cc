@@ -1565,11 +1565,6 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
   // is secure).
   require_device_enabled_toggles.push_back("disallow_spirv");
 
-  // Keep Dawn's OpenGL/OpenGLES context current only during Dawn calls and
-  // restore the previous EGL context afterwards so Chrome's thread-local
-  // GLContext state stays in sync with the driver.
-  require_device_enabled_toggles.push_back("gl_make_current_during_use_only");
-
   // Enable timestamp quantization by default for privacy, unless
   // --enable-webgpu-developer-features is used.
   if (safety_level() == webgpu::SafetyLevel::kSafe) {
@@ -2003,11 +1998,6 @@ error::Error WebGPUDecoderImpl::HandleDawnCommands(
   TRACE_EVENT1(TRACE_DISABLED_BY_DEFAULT("gpu.dawn"),
                "WebGPUDecoderImpl::HandleDawnCommands", "bytes", size);
 
-  // TODO(crbug.com/592820844): Consider batching GL context switches across
-  // multiple Dawn commands using dawn::native::opengl::MakeGLCurrent() to
-  // reduce overhead from `gl_make_current_during_use_only`. Currently this is
-  // complicated because HandleDawnCommands() can run commands targeting
-  // multiple devices (including creating new devices or adapters).
   {
     const auto resetter = ScopedParentDecoder(this);
     if (!wire_server_->HandleCommands(*shm_commands)) {
