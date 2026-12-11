@@ -48,7 +48,6 @@ import androidx.test.espresso.action.GeneralSwipeAction;
 import androidx.test.espresso.action.Press;
 import androidx.test.espresso.action.Swipe;
 import androidx.test.espresso.contrib.RecyclerViewActions;
-import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.hamcrest.Matcher;
 
@@ -86,7 +85,6 @@ import org.chromium.chrome.test.transit.hub.TabThumbnailsLoadedCondition;
 import org.chromium.chrome.test.transit.ntp.IncognitoNewTabPageStation;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.LoadUrlParams;
@@ -134,10 +132,11 @@ public class TabUiTestHelper {
                         ? org.chromium.chrome.R.id.new_incognito_tab_menu_id
                         : org.chromium.chrome.R.id.new_tab_menu_id;
         TripBuilder openNewTab =
-                Triggers.runTo(
+                Triggers.runOnUiThreadTo(
                         () ->
-                                MenuUtils.invokeCustomMenuActionSync(
-                                        InstrumentationRegistry.getInstrumentation(), cta, menuId));
+                                assertTrue(
+                                        "Could not open a new tab from the menu handler.",
+                                        cta.onMenuOrKeyboardAction(menuId, /* fromMenu= */ true)));
         if (isIncognito) {
             return openNewTab.reach(
                     IncognitoNewTabPageStation.newBuilder().inNewTab().hoppingOnAt(cta));
