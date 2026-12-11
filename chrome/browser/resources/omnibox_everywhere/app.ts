@@ -399,11 +399,11 @@ export class OmniboxEverywhereAppElement extends
             onContextMenuClosed),
         omniboxEverywhereCallbackRouter.onOverflowMenuClosed.addListener(
             () => this.searchbox?.onOverflowMenuClosed()),
-        omniboxEverywhereCallbackRouter.onContextUploadCancelled
-            .addListener(onContextUploadCancelled),
+        omniboxEverywhereCallbackRouter.onContextUploadCancelled.addListener(
+            onContextUploadCancelled),
         omniboxEverywhereCallbackRouter.focusInput.addListener(() => {
-          // Expand even if the input can't take focus (e.g. under the FRE
-          // intro modal).
+          // Expand even if the input can't take focus (e.g. while a dialog or
+          // voice search overlay is open).
           this.isActive_ = true;
           this.isExpanded_ = true;
           this.focusActiveInput_();
@@ -730,8 +730,7 @@ export class OmniboxEverywhereAppElement extends
   }
 
   private shouldAutoFocusInput_(): boolean {
-    if ((this.freStage_ === FreStage.kIntroModal && !this.isComposeboxMode_) ||
-        this.showVoiceSearchOverlay_) {
+    if (this.showVoiceSearchOverlay_) {
       return false;
     }
     const openDialog = this.shadowRoot?.querySelector('dialog[open]');

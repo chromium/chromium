@@ -4813,7 +4813,8 @@ suite('OmniboxEverywhereAppTest', () => {
   });
 
   test(
-      'dynamicSizing hotkey expands even while the FRE intro modal shows',
+      'dynamicSizing hotkey expands and focuses input while the FRE intro ' +
+          'modal shows',
       async () => {
         document.body.innerHTML = window.trustedTypes!.emptyHTML;
         testProxy.handler.resetResolver('recordFreImpression');
@@ -4826,20 +4827,29 @@ suite('OmniboxEverywhereAppTest', () => {
         const dynamicApp = document.createElement('omnibox-everywhere-app');
         document.body.appendChild(dynamicApp);
         await microtasksFinished();
+        const searchbox =
+            dynamicApp.shadowRoot.querySelector('omnibox-everywhere-omnibox')!;
+        const inputElement = searchbox.$.input.inputElement;
+        assertEquals(inputElement, getDeepActiveElement());
+        assertFalse(searchbox.dropdownIsVisible);
+
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(document.body, getDeepActiveElement());
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
-        // The input can't take focus under the modal, but the hotkey still
-        // expands Loomnibox and shows the FRE modal.
+        // Hotkey invocation expands Loomnibox, shows the FRE modal, and
+        // focuses the searchbox input without opening suggestions over it.
         testEverywherePage.focusInput();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
         assertTrue(dynamicApp.hasAttribute('is-active'));
+        assertEquals(inputElement, getDeepActiveElement());
+        assertFalse(searchbox.dropdownIsVisible);
         assertFalse(
             dynamicApp.shadowRoot.querySelector('fre-modal')!.hasAttribute(
                 'small-loomnibox'));
@@ -4854,12 +4864,15 @@ suite('OmniboxEverywhereAppTest', () => {
         await microtasksFinished();
         assertTrue(dynamicApp.hasAttribute('small-loomnibox'));
         assertFalse(dynamicApp.hasAttribute('is-active'));
+        assertEquals(document.body, getDeepActiveElement());
         assertFalse(!!dynamicApp.shadowRoot.querySelector('fre-modal'));
 
         testEverywherePage.focusInput();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertFalse(dynamicApp.hasAttribute('small-loomnibox'));
+        assertEquals(inputElement, getDeepActiveElement());
+        assertFalse(searchbox.dropdownIsVisible);
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
       });
 
@@ -5053,7 +5066,7 @@ suite('OmniboxEverywhereAppTest', () => {
       });
 
   test(
-      'window focus event does not focus input when FRE intro modal is open',
+      'window focus event focuses input when FRE intro modal is open',
       async () => {
         testProxy.page.setFreState({
           stage: FreStage.kIntroModal,
@@ -5072,7 +5085,9 @@ suite('OmniboxEverywhereAppTest', () => {
         window.dispatchEvent(new Event('focus'));
         await microtasksFinished();
 
-        assertFalse(focusCalled);
+        assertTrue(focusCalled);
+        assertTrue(!!app.shadowRoot.querySelector('fre-modal'));
+        assertFalse(searchbox.dropdownIsVisible);
       });
 
   test(
@@ -5804,12 +5819,17 @@ suite('OmniboxEverywhereAppTest', () => {
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
         // Demoting also hides the intro modal immediately; focusInput restores
-        // it without counting another impression.
+        // it and focuses the searchbox input without counting another
+        // impression.
+        const persistentSearchbox = persistentApp.shadowRoot.querySelector(
+            'omnibox-everywhere-omnibox')!;
+        const persistentInputElement = persistentSearchbox.$.input.inputElement;
         testEverywherePage.onDemoted();
         await testEverywherePage.$.flushForTesting();
         await microtasksFinished();
         assertFalse(persistentApp.hasAttribute('is-active'));
         assertFalse(!!persistentApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(document.body, getDeepActiveElement());
         assertTrue(mvContainer.hidden);
 
         testEverywherePage.focusInput();
@@ -5817,6 +5837,7 @@ suite('OmniboxEverywhereAppTest', () => {
         await microtasksFinished();
         assertTrue(persistentApp.hasAttribute('is-active'));
         assertTrue(!!persistentApp.shadowRoot.querySelector('fre-modal'));
+        assertEquals(persistentInputElement, getDeepActiveElement());
         assertEquals(1, testProxy.handler.getCallCount('recordFreImpression'));
 
         // Stage 2: Shortcut setup chin hides on blur and restores on focus
