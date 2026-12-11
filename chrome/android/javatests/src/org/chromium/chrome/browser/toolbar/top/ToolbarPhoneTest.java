@@ -109,7 +109,6 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.IncognitoColors;
@@ -583,9 +582,7 @@ public class ToolbarPhoneTest {
     @MediumTest
     public void testSigninButton_DrawnWhenVisible() {
         // Inflate the real view using the real coordinator.
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mToolbar.getSigninButtonCoordinatorForTesting().updateButtonVisibility();
@@ -608,9 +605,7 @@ public class ToolbarPhoneTest {
     @MediumTest
     public void testSigninButton_NotDrawnWhenNotVisible() {
         // Inflate the real view using the real coordinator.
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     mToolbar.getSigninButtonCoordinatorForTesting().updateButtonVisibility();
@@ -631,9 +626,7 @@ public class ToolbarPhoneTest {
     @MediumTest
     @DisableFeatures(ChromeFeatureList.ANDROID_BOTTOM_BAR)
     public void testSigninButton_followsToolbarNtpState() {
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         CriteriaHelper.pollUiThread(() -> mToolbar.isLocationBarShownInNtp());
         CriteriaHelper.pollUiThread(
                 () -> mToolbar.getSigninButtonCoordinatorForTesting().isShown());
@@ -662,9 +655,7 @@ public class ToolbarPhoneTest {
         assertNotEquals(homeSurfaceToolbarBackgroundColor, toolbarBackgroundDrawable.getColor());
 
         // Load the new tab page.
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         assertEquals(true, mToolbar.isLocationBarShownInNtp());
         assertEquals(homeSurfaceToolbarBackgroundColor, toolbarBackgroundDrawable.getColor());
 
@@ -692,9 +683,7 @@ public class ToolbarPhoneTest {
                 locationBarCoordinator.getUrlActionContainerEndMarginForTesting());
 
         // Load the new tab page.
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         assertEquals(true, mToolbar.isLocationBarShownInNtp());
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -763,9 +752,7 @@ public class ToolbarPhoneTest {
                             mToolbar.getLocationBarOffsetForFocusAnimation(/* hasFocus= */ true));
                 });
 
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        Tab tab = mPage.loadNativeNtp().getTab();
         assertEquals(true, mToolbar.isLocationBarShownInNtp());
 
         // Test focus when should not show search engine logo.
@@ -810,9 +797,7 @@ public class ToolbarPhoneTest {
     @MediumTest
     @EnableFeatures(ChromeFeatureList.NTP_AURORA)
     public void testLocationBarNotShiftedAfterNtpUnfocus() {
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
+        mPage.loadNativeNtp();
         assertTrue(mToolbar.isLocationBarShownInNtp());
 
         float baselineTranslationX =
