@@ -1111,12 +1111,6 @@ bool IsAimCobrowseWebSelectionSearchEnabled() {
          base::FeatureList::IsEnabled(kAimCobrowseWebSelectionSearch);
 }
 
-BASE_FEATURE(kAppBarAssistantCustomization, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsAppBarAssistantCustomizationEnabled() {
-  return base::FeatureList::IsEnabled(kAppBarAssistantCustomization);
-}
-
 BASE_FEATURE(kGreyImageCIFilter, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsGreyImageCIFilterEnabled() {

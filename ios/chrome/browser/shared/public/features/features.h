@@ -897,13 +897,6 @@ BASE_DECLARE_FEATURE(kAimCobrowseWebSelectionSearch);
 // Returns true if the AimCobrowseWebSelectionSearch feature is enabled.
 bool IsAimCobrowseWebSelectionSearchEnabled();
 
-// Enables a long-press menu on the AppBar assistant button letting the user
-// choose which entry point the button shows.
-BASE_DECLARE_FEATURE(kAppBarAssistantCustomization);
-
-// Returns true if the AppBarAssistantCustomization feature is enabled.
-bool IsAppBarAssistantCustomizationEnabled();
-
 // Feature flag to enable using CIFilter for grayscale image rendering.
 BASE_DECLARE_FEATURE(kGreyImageCIFilter);
 

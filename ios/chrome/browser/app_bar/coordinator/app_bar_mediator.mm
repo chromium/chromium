@@ -1402,8 +1402,7 @@ inline LayoutStateAssistantPassKey PassKey() {
 - (AppBarAssistantButtonState)currentAssistantButtonState {
   std::optional<AppBarAssistantButtonState> chosenState =
       [self userChosenAssistantButtonState];
-  if (IsAppBarAssistantCustomizationEnabled() && chosenState &&
-      *chosenState != AppBarAssistantButtonState::kAsk &&
+  if (chosenState && *chosenState != AppBarAssistantButtonState::kAsk &&
       [self isAssistantButtonStateEligible:*chosenState]) {
     return *chosenState;
   }
@@ -1459,8 +1458,7 @@ inline LayoutStateAssistantPassKey PassKey() {
 // the assistant button, is checked, even if the user chose another one.
 - (UIMenu*)assistantButtonMenuForDisplayedState:
     (AppBarAssistantButtonState)displayedState {
-  if ([self isIncognitoActive] || !IsAppBarAssistantCustomizationEnabled() ||
-      IsAppBarDisableLongPressEnabled()) {
+  if ([self isIncognitoActive] || IsAppBarDisableLongPressEnabled()) {
     return nil;
   }
   // If Gemini is available, AI Mode is not shown in the menu. Otherwise, AI
@@ -1505,18 +1503,16 @@ inline LayoutStateAssistantPassKey PassKey() {
   _initialAssistantButtonStateRecorded = YES;
   UmaHistogramEnumeration(kAppBarAssistantButtonStateOnLoadHistogram, state);
 
-  if (IsAppBarAssistantCustomizationEnabled()) {
-    // Records the assistant button state chosen by the user and, if the user
-    // chose one, the state that the assistant button would show without this
-    // choice.
-    AppBarAssistantButtonPreferredState preferredState =
-        [self preferredAssistantButtonState];
-    UmaHistogramEnumeration(kAppBarAssistantButtonPreferredStateOnLoadHistogram,
-                            preferredState);
-    if (preferredState != AppBarAssistantButtonPreferredState::kDefault) {
-      UmaHistogramEnumeration(kAppBarAssistantButtonDefaultStateOnLoadHistogram,
-                              [self defaultAssistantButtonState]);
-    }
+  // Records the assistant button state chosen by the user and, if the user
+  // chose one, the state that the assistant button would show without this
+  // choice.
+  AppBarAssistantButtonPreferredState preferredState =
+      [self preferredAssistantButtonState];
+  UmaHistogramEnumeration(kAppBarAssistantButtonPreferredStateOnLoadHistogram,
+                          preferredState);
+  if (preferredState != AppBarAssistantButtonPreferredState::kDefault) {
+    UmaHistogramEnumeration(kAppBarAssistantButtonDefaultStateOnLoadHistogram,
+                            [self defaultAssistantButtonState]);
   }
 }
 

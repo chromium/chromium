@@ -2489,7 +2489,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStateOnLoadMetric_AIM) {
 // executes.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonStateOnLoadMetric_AIM_DeferredUntilCallback) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   // Disable Gemini via policy.
   regular_profile_->GetPrefs()->SetInteger(
       prefs::kGeminiEnabledByPolicy,
@@ -2777,7 +2776,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonStatePriority_LensOverAccount) {
 // Tests that the assistant button shows Lens when the user chose it, even if
 // Gemini is eligible.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_PreferredLens) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kLens);
@@ -2795,7 +2793,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_PreferredLens) {
 // assistant button shows it again once it becomes eligible.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_UnavailableChoiceIsKept) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kLens);
@@ -2824,7 +2821,6 @@ TEST_F(AppBarMediatorTest,
 // assistant button shows AI Mode when Gemini isn't eligible.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_PreferredAskShowsAimWhenNoGemini) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -2843,7 +2839,6 @@ TEST_F(AppBarMediatorTest,
 // button shows the same entry point as in regular mode, and that there is no
 // assistant button menu in incognito.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_Incognito) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   SetPreferredAssistantButtonState(
@@ -2864,7 +2859,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_Incognito) {
 // signed in, the account avatar is shown in regular mode and omitted in
 // incognito mode so the generic symbol is displayed.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_IncognitoSignedIn) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   SignInAndSetCapability(true);
   SetPreferredAssistantButtonState(
@@ -2894,7 +2888,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_IncognitoSignedIn) {
 // `incognitoContentVisible` becomes YES.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_OpenNewTabFromEmptyIncognitoGrid) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   SignInAndSetCapability(true);
   SetPreferredAssistantButtonState(
@@ -2935,7 +2928,6 @@ TEST_F(AppBarMediatorTest,
 // chose Lens and there is no tab, so that the entry point is the same in
 // regular and incognito mode.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_LensWithoutTab) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
   regular_profile_->GetPrefs()->SetInteger(
@@ -2967,7 +2959,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_LensWithoutTab) {
 // available and the user didn't choose any. When Gemini is available, AI Mode
 // is not present in the menu even if it is eligible.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_Menu) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -2985,7 +2976,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_Menu) {
 // Mode is available.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_MenuHidesUnavailableEntries) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(false);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -3001,7 +2991,6 @@ TEST_F(AppBarMediatorTest,
 // displays.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_MenuShowsAimWhenGeminiUnavailable) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -3022,7 +3011,6 @@ TEST_F(AppBarMediatorTest,
 // are available, so that the user can switch between them.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_MenuWithAimAndAccountOnly) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
@@ -3040,7 +3028,6 @@ TEST_F(AppBarMediatorTest,
 // isn't available.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_MenuChecksDisplayedEntry) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = NO;
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kLens);
@@ -3055,7 +3042,6 @@ TEST_F(AppBarMediatorTest,
 // Lens is available, as Account would be the only choice.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_NoMenuWhenOnlyAccountAvailable) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(false);
   mediator_.overrideLensAvailabilityForTesting = NO;
@@ -3069,7 +3055,6 @@ TEST_F(AppBarMediatorTest,
 // sign-in is disabled, so the button shows AI Mode.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_PreferredAccountSigninDisabled) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   SetAimEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
@@ -3095,7 +3080,6 @@ TEST_F(AppBarMediatorTest,
 TEST_F(
     AppBarMediatorTest,
     TestAssistantButtonCustomization_PreferredAccountSignedInSigninDisabled) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SignInAndSetCapability(true);
   SetLocationEligible(false);
   SetAimEligible(false);
@@ -3114,7 +3098,6 @@ TEST_F(
 // Tests that selecting an entry of the assistant button menu stores the user
 // choice and updates the assistant button.
 TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_SelectMenuEntry) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   UIMenu* menu = UpdateAssistantButtonAndGetMenu();
@@ -3139,7 +3122,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonCustomization_SelectMenuEntry) {
 // the user didn't choose any entry, to verify that it is recorded anyway.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonCustomization_SelectionRecordsUserActions) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   mediator_.overrideLensAvailabilityForTesting = YES;
   base::UserActionTester user_action_tester;
@@ -3169,7 +3151,6 @@ TEST_F(AppBarMediatorTest,
 // Tests that the preferred state on-load metric records "Default" when the user
 // didn't choose any state.
 TEST_F(AppBarMediatorTest, TestAssistantButtonPreferredStateOnLoadMetric) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   base::HistogramTester histogram_tester;
 
   RecreateMediator();
@@ -3181,7 +3162,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonPreferredStateOnLoadMetric) {
 // Tests that the preferred state on-load metric records "Ask Gemini" when the
 // user chose it, distinctly from the absence of choice.
 TEST_F(AppBarMediatorTest, TestAssistantButtonPreferredStateOnLoadMetric_Ask) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetPreferredAssistantButtonState(AppBarAssistantButtonPreferredState::kAsk);
   base::HistogramTester histogram_tester;
 
@@ -3195,7 +3175,6 @@ TEST_F(AppBarMediatorTest, TestAssistantButtonPreferredStateOnLoadMetric_Ask) {
 // stored state is outside of the enum range, as it is treated as no choice.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonPreferredStateOnLoadMetric_InvalidPreference) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   regular_profile_->GetPrefs()->SetInteger(
       prefs::kAppBarAssistantButtonPreferredState,
       kInvalidAssistantButtonState);
@@ -3211,7 +3190,6 @@ TEST_F(AppBarMediatorTest,
 // didn't choose any state.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonDefaultStateOnLoadMetric_NoChoice) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   base::HistogramTester histogram_tester;
 
   RecreateMediator();
@@ -3226,7 +3204,6 @@ TEST_F(AppBarMediatorTest,
 // assistant button shows Account.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonDefaultStateOnLoadMetric_ChosenAccount) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(true);
   SetPreferredAssistantButtonState(
       AppBarAssistantButtonPreferredState::kAccount);
@@ -3245,7 +3222,6 @@ TEST_F(AppBarMediatorTest,
 // records AI Mode when the user chose Account and Gemini isn't eligible.
 TEST_F(AppBarMediatorTest,
        TestAssistantButtonDefaultStateOnLoadMetric_PriorityOrder) {
-  base::test::ScopedFeatureList feature_list(kAppBarAssistantCustomization);
   SetLocationEligible(false);
   SetAimEligible(true);
   SetPreferredAssistantButtonState(
@@ -3367,9 +3343,7 @@ TEST_F(AppBarMediatorTest, TestConsumerUpdatesDeferredUntilSceneUIEnabled) {
 TEST_F(AppBarMediatorTest, TestDisableLongPress_FlagEnabled) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kAppBarDisableLongPress, kFiveButtonAppBarLayout,
-       kAppBarAssistantCustomization},
-      {});
+      {kAppBarDisableLongPress, kFiveButtonAppBarLayout}, {});
 
   OCMReject([consumer_ setMenu:[OCMArg any]
                  forButtonType:AppBarButtonTypeAssistant]);
