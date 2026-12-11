@@ -14986,6 +14986,25 @@
             ]
         }
     ],
+    "OmniboxContextualSuggestGlobalExpansion": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SendContextualUrlSuggestParam",
+                        "SendPageTitleSuggestParam"
+                    ]
+                }
+            ]
+        }
+    ],
     "OmniboxCrossDeviceTabZeroSuggest": [
         {
             "platforms": [
