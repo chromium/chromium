@@ -39,6 +39,23 @@ source_set("ui_bundled") {
   ]
 }
 
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "overscroll_actions_controller_unittest.mm" ]
+  deps = [
+    ":ui_bundled",
+    "//base",
+    "//base/test:test_support",
+    "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/test/fakes",
+    "//ios/web/common",
+    "//ios/web/public",
+    "//testing/gtest",
+    "//third_party/ocmock",
+  ]
+  frameworks = [ "UIKit.framework" ]
+}
+
 source_set("eg2_tests") {
   configs += [ "//build/config/ios:xctest_config" ]
   testonly = true

@@ -370,8 +370,6 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
     return;
   }
 
-  const UIEdgeInsets insets =
-      TopContentInset(self.scrollView, -[self scrollView].contentOffset.y);
   // Start pulling (on top).
   CGFloat contentOffsetFromTheTop = [self scrollView].contentOffset.y;
   if (!self.viewportAdjustsContentInset) {
@@ -390,14 +388,24 @@ UIEdgeInsets TopContentInset(UIScrollView* scrollView, CGFloat topInset) {
     // Record initial content offset and dispatch delegate on state change.
     self.overscrollState = OverscrollState::NO_PULL_STARTED;
   } else {
-    if (contentOffsetFromExpandedHeader < -kHeaderMaxExpansionThreshold) {
-      self.overscrollState = OverscrollState::ACTION_READY;
-    } else {
+    // Initialize the pull even if its first update exceeds the ready threshold.
+    if (self.overscrollState == OverscrollState::NO_PULL_STARTED ||
+        contentOffsetFromExpandedHeader >= -kHeaderMaxExpansionThreshold) {
+      UIEdgeInsets insets =
+          TopContentInset(self.scrollView, -[self scrollView].contentOffset.y);
+      if (contentOffsetFromExpandedHeader < -kHeaderMaxExpansionThreshold) {
+        // Preserve resistance by removing only the normalized overshoot.
+        insets.top -=
+            -contentOffsetFromExpandedHeader - kHeaderMaxExpansionThreshold;
+      }
       // Set the contentInset to remove the bounce that would fight with drag.
       [self setScrollViewContentInset:insets];
       _initialHeaderHeight =
           [[self delegate] headerHeightForOverscrollActionsController:self];
       self.overscrollState = OverscrollState::STARTED_PULLING;
+    }
+    if (contentOffsetFromExpandedHeader < -kHeaderMaxExpansionThreshold) {
+      self.overscrollState = OverscrollState::ACTION_READY;
     }
     [self updateWithVerticalOffset:-contentOffsetFromExpandedHeader
                          topMargin:topMargin];

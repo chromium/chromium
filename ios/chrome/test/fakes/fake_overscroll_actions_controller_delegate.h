@@ -23,6 +23,16 @@
 // The header view, acts as the superview for overscrollActionsView.
 @property(nonatomic, strong) UIView* headerView;
 
+// The header geometry returned to the controller. Both default to zero.
+@property(nonatomic, assign) CGFloat headerInset;
+@property(nonatomic, assign) CGFloat headerHeight;
+
+// The toolbar snapshot returned to the controller. Defaults to nil.
+@property(nonatomic, strong) UIView* toolbarSnapshotView;
+
+// Number of toolbar snapshot requests made by the controller.
+@property(nonatomic, readonly) NSUInteger toolbarSnapshotRequestCount;
+
 @end
 
 #endif  // IOS_CHROME_TEST_FAKES_FAKE_OVERSCROLL_ACTIONS_CONTROLLER_DELEGATE_H_
