@@ -216,7 +216,9 @@ void EnrollmentLauncherImpl::Setup(
 }
 
 void EnrollmentLauncherImpl::EnrollUsingAuthCode(const std::string& auth_code) {
-  CHECK(oauth_status_ == OAUTH_NOT_STARTED, base::NotFatalUntil::M161);
+  // TODO(crbug.com/590706069): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(oauth_status_ == OAUTH_NOT_STARTED);
   oauth_status_ = OAUTH_STARTED_WITH_AUTH_CODE;
   oauth_fetcher_ =
       policy::PolicyOAuth2TokenFetcher::CreateInstance(kOAuthConsumerName);
