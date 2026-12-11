@@ -25,17 +25,10 @@
 #include "base/time/time.h"
 #include "chrome/browser/ash/base/locale_util.h"
 #include "chrome/browser/ash/child_accounts/child_policy_observer.h"
-#include "chrome/browser/ash/hats/hats_notification_controller.h"
 #include "chrome/browser/ash/login/signin/oauth2_login_manager.h"
-#include "chrome/browser/ash/login/signin/token_handle_store.h"
-#include "chrome/browser/ash/net/xdr_manager.h"
-#include "chrome/browser/ash/system_web_apps/apps/help_app/help_app_notification_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chromeos/ash/components/dbus/session_manager/session_manager_client.h"
-#include "chromeos/ash/components/login/auth/authenticator.h"
 #include "chromeos/ash/components/login/auth/public/user_context.h"
-#include "chromeos/ash/experiences/arc/net/always_on_vpn_manager.h"
-#include "chromeos/dbus/tpm_manager/tpm_manager.pb.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 #include "services/network/public/cpp/network_connection_tracker.h"
@@ -47,6 +40,10 @@ class GURL;
 class PrefRegistrySimple;
 class PrefService;
 class Profile;
+
+namespace arc {
+class AlwaysOnVpnManager;
+}  // namespace arc
 
 namespace component_updater {
 class ComponentManagerAsh;
@@ -68,11 +65,16 @@ class KnownUser;
 namespace ash {
 
 class AuthStatusConsumer;
+class Authenticator;
 class AuthenticatorBuilder;
 class EolNotification;
 class FrozenUpdateNotification;
+class HatsNotificationController;
+class HelpAppNotificationController;
 class InputEventsBlocker;
 class TokenHandleService;
+class TokenHandleStore;
+class XdrManager;
 
 namespace test {
 class UserSessionManagerTestApi;
