@@ -20,8 +20,10 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Process;
+import android.util.Pair;
 import android.view.View;
 
+import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.trusted.LaunchHandlerClientMode;
 import androidx.browser.trusted.sharing.ShareData;
 import androidx.browser.trusted.sharing.ShareTarget;
@@ -47,17 +49,24 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.CriteriaNotSatisfiedException;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.ImportantFormFactors;
+import org.chromium.base.test.util.Restriction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.browserservices.ui.controller.CurrentPageVerifier.VerificationStatus;
+import org.chromium.chrome.browser.browserservices.verification.ChromeOriginVerifier;
 import org.chromium.chrome.browser.customtabs.CustomTabActivity;
 import org.chromium.chrome.browser.customtabs.TranslucentCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandler;
+import org.chromium.chrome.browser.customtabs.content.WebAppLaunchHandlerHistogram;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.test.MockCertVerifierRuleAndroid;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.components.embedder_support.util.Origin;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
@@ -76,10 +85,11 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Cross-UID security integration tests for Trusted Web Activities covering unexported
- * CustomTabActivity launches, spoofed verified-data tokens, internal FileProvider and {@code
- * file://} URI rejection, unverified origins, and opaque {@code data:} navigations across three
- * distinct Android apps/UIDs:
+ * Cross-UID security and sandbox boundary integration tests for Trusted Web Activities covering
+ * unexported CustomTabActivity launches, spoofed verified-data tokens, internal FileProvider and
+ * {@code file://} URI rejection, unverified origins, opaque {@code data:} navigations, CSP {@code
+ * sandbox} opaque origins, out-of-scope HTTP redirects, and out-of-scope {@code target="_blank"}
+ * navigations across three distinct Android apps/UIDs:
  *
  * <ul>
  *   <li>Chrome ({@code org.chromium.chrome.tests}, instrumentation target under test)
@@ -723,6 +733,388 @@ public class TwaCujSecurityIntegrationTest {
         }
     }
 
+    @Test
+    @LargeTest
+    public void testCspSandboxBlocksLaunchQueueColdAndWarm() throws Exception {
+        ConcurrentHttpsTestServer webServer = mTwaRule.requireWebServer();
+        String launchQueueProbeHtml =
+                "<!doctype html><html><body><script>"
+                        + "window.__files = [];"
+                        + "window.__consumerCalls = 0;"
+                        + "window.__consumerInstalled = false;"
+                        + "window.launchQueue.setConsumer((params) => {"
+                        + "  window.__consumerCalls++;"
+                        + "  window.__files = params.files || [];"
+                        + "});"
+                        + "window.__consumerInstalled = true;"
+                        + "</script>launch-queue-probe</body></html>";
+        List<Pair<String, String>> sandboxHeaders = new ArrayList<>();
+        sandboxHeaders.add(Pair.create("Content-Type", "text/html"));
+        sandboxHeaders.add(Pair.create("Content-Security-Policy", "sandbox allow-scripts"));
+
+        String sandboxUrl =
+                webServer.setResponse("/sandboxed.html", launchQueueProbeHtml, sandboxHeaders);
+        String unsandboxedUrl =
+                webServer.setHtmlResponse("/unsandboxed.html", launchQueueProbeHtml);
+
+        Uri sharedUri = TwaCujTestRule.buildThirdPartyUri("sandbox_check.txt");
+        ArrayList<Uri> uriList = new ArrayList<>(Collections.singletonList(sharedUri));
+
+        // Arbitrary unique per-test IDs mapped by TwaSessionClient to CustomTabsSession tokens.
+        // The warm leg reuses sandboxSessionId so FOCUS_EXISTING targets the same Custom Tab (and
+        // controlSessionId does the same for the unsandboxed control).
+        final int sandboxSessionId = 51;
+        final int controlSessionId = 54;
+
+        // Cold launch of a verified-origin URL carrying CSP "sandbox allow-scripts" results in an
+        // opaque origin, which must NOT receive FileSystemFileHandle entries via
+        // window.launchQueue.
+        Bundle sandboxForwardExtras = new Bundle();
+        sandboxForwardExtras.putString(TwaTestContracts.EXTRA_LAUNCH_URL, sandboxUrl);
+        sandboxForwardExtras.putInt(TwaTestContracts.EXTRA_SESSION_ID, sandboxSessionId);
+        sandboxForwardExtras.putParcelableArrayList(TwaTestContracts.EXTRA_FILE_URIS, uriList);
+        sandboxForwardExtras.putInt(
+                TwaTestContracts.EXTRA_CLIP_DATA_GRANT_FLAGS,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        Intent sandboxIntent =
+                TwaCujTestRule.createThirdPartyForwardIntent(
+                        Intent.ACTION_VIEW,
+                        Collections.singletonList("sandbox_check.txt"),
+                        Collections.singletonList("sandbox-guard-secret"),
+                        uriList,
+                        sandboxForwardExtras,
+                        /* resetFiles= */ true,
+                        /* omitGrant= */ false,
+                        /* grantWrite= */ false);
+        CustomTabActivity sandboxActivity =
+                TwaCujTestRule.launchIntentAndWaitForActivity(
+                        sandboxIntent, Collections.emptySet(), "/sandboxed.html");
+        try {
+            TwaCujTestRule.waitForVerifiedTwa(sandboxActivity);
+            WebContents sandboxWc = TwaCujTestRule.requireWebContents(sandboxActivity);
+            // The cold check is best-effort: WebAppLaunchHandler.handleInitialIntent() verifies the
+            // target URL asynchronously with no test flush barrier. The warm check below, on the
+            // same document, is the real check.
+            assertEquals(
+                    "true",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            sandboxWc, "window.__consumerInstalled"));
+            assertEquals(
+                    "\"null\"",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(sandboxWc, "window.origin"));
+            assertEquals(
+                    "0",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            sandboxWc, "window.__consumerCalls"));
+            assertEquals(
+                    "0",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            sandboxWc, "window.__files.length"));
+
+            // Warm FOCUS_EXISTING launch targeting the sandboxed session must also suppress
+            // window.launchQueue delivery.
+            Bundle sandboxStateBefore = TwaCujTestRule.getTwaControlState();
+            int sandboxLaunchCountBefore =
+                    sandboxStateBefore.getInt(TwaTestContracts.KEY_LAUNCH_COUNT);
+
+            Bundle warmSandboxExtras = new Bundle();
+            warmSandboxExtras.putString(TwaTestContracts.EXTRA_LAUNCH_URL, sandboxUrl + "?warm=1");
+            warmSandboxExtras.putInt(TwaTestContracts.EXTRA_SESSION_ID, sandboxSessionId);
+            warmSandboxExtras.putInt(
+                    TwaTestContracts.EXTRA_CLIENT_MODE, LaunchHandlerClientMode.FOCUS_EXISTING);
+            warmSandboxExtras.putParcelableArrayList(TwaTestContracts.EXTRA_FILE_URIS, uriList);
+            warmSandboxExtras.putInt(
+                    TwaTestContracts.EXTRA_CLIP_DATA_GRANT_FLAGS,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent warmSandboxIntent =
+                    TwaCujTestRule.createThirdPartyForwardIntent(
+                            Intent.ACTION_VIEW,
+                            Collections.emptyList(),
+                            Collections.emptyList(),
+                            uriList,
+                            warmSandboxExtras,
+                            /* resetFiles= */ false,
+                            /* omitGrant= */ false,
+                            /* grantWrite= */ false);
+            try (HistogramWatcher focusWatcher =
+                    HistogramWatcher.newSingleRecordWatcher(
+                            "TrustedWebActivity.LaunchHandler.ClientMode",
+                            WebAppLaunchHandlerHistogram.ClientModeAction.MODE_FOCUS_EXISTING)) {
+                TwaCujTestRule.launchCrossUidIntent(warmSandboxIntent);
+                waitForTwaControlLaunchCountAtLeast(sandboxLaunchCountBefore + 1);
+                // Use TIMEOUT_MS instead of focusWatcher.pollInstrumentationThreadUntilSatisfied(),
+                // which hardcodes 3 s.
+                CriteriaHelper.pollInstrumentationThread(
+                        () -> {
+                            try {
+                                focusWatcher.assertExpected();
+                            } catch (AssertionError e) {
+                                throw new CriteriaNotSatisfiedException(e);
+                            }
+                        },
+                        TwaCujTestRule.TIMEOUT_MS,
+                        CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+                CriteriaHelper.pollUiThread(
+                        () ->
+                                Criteria.checkThat(
+                                        ApplicationStatus.getStateForActivity(sandboxActivity),
+                                        Matchers.is(ActivityState.RESUMED)),
+                        TwaCujTestRule.TIMEOUT_MS,
+                        CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+                // recordClientMode(), enqueueNonNavigating(), and SendLaunchParams() run in one
+                // UI-thread task; pollUiThread() waits for that task. On the renderer,
+                // WebLaunchService runs on TaskType::kMiscPlatformAPI (separate from test JS eval),
+                // so ordering is best-effort.
+                assertEquals(
+                        sandboxUrl,
+                        ThreadUtils.runOnUiThreadBlocking(
+                                () -> sandboxWc.getLastCommittedUrl().getSpec()));
+                // CurrentPageVerifier checks only the URL and ignores opaque origins; this asserts
+                // current behavior rather than a desired security invariant (opaque-origin
+                // rejection is tracked separately).
+                assertEquals(
+                        Integer.valueOf(VerificationStatus.SUCCESS),
+                        TwaCujTestRule.getVerificationStatus(sandboxActivity));
+                assertEquals(
+                        sandboxLaunchCountBefore + 1,
+                        TwaCujTestRule.getTwaControlState()
+                                .getInt(TwaTestContracts.KEY_LAUNCH_COUNT));
+                assertEquals(
+                        "true",
+                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                sandboxWc, "window.__consumerInstalled"));
+                assertEquals(
+                        "\"null\"",
+                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                sandboxWc, "window.origin"));
+                assertEquals(
+                        "0",
+                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                sandboxWc, "window.__consumerCalls"));
+                assertEquals(
+                        "0",
+                        JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                                sandboxWc, "window.__files.length"));
+            }
+        } finally {
+            ApplicationTestUtils.finishActivity(sandboxActivity);
+        }
+
+        // Non-sandboxed same-origin positive control serving the identical HTML without CSP
+        // sandbox must receive the granted file handle via window.launchQueue.
+        Bundle controlForwardExtras = new Bundle();
+        controlForwardExtras.putString(TwaTestContracts.EXTRA_LAUNCH_URL, unsandboxedUrl);
+        controlForwardExtras.putInt(TwaTestContracts.EXTRA_SESSION_ID, controlSessionId);
+        controlForwardExtras.putParcelableArrayList(TwaTestContracts.EXTRA_FILE_URIS, uriList);
+        controlForwardExtras.putInt(
+                TwaTestContracts.EXTRA_CLIP_DATA_GRANT_FLAGS,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent controlIntent =
+                TwaCujTestRule.createThirdPartyForwardIntent(
+                        Intent.ACTION_VIEW,
+                        Collections.emptyList(),
+                        Collections.emptyList(),
+                        uriList,
+                        controlForwardExtras,
+                        /* resetFiles= */ false,
+                        /* omitGrant= */ false,
+                        /* grantWrite= */ false);
+        CustomTabActivity controlActivity =
+                TwaCujTestRule.launchIntentAndWaitForActivity(
+                        controlIntent, Collections.emptySet(), "/unsandboxed.html");
+        try {
+            TwaCujTestRule.waitForVerifiedTwa(controlActivity);
+            WebContents controlWc = TwaCujTestRule.requireWebContents(controlActivity);
+            assertEquals(
+                    "true",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            controlWc, "window.__consumerInstalled"));
+            assertNotEquals(
+                    "\"null\"",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(controlWc, "window.origin"));
+            TwaCujTestRule.waitForJsResult(controlWc, "window.__consumerCalls", "1");
+            assertEquals(
+                    "1",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            controlWc, "window.__files.length"));
+
+            // Warm FOCUS_EXISTING positive control must also deliver launchQueue on
+            // /unsandboxed.html.
+            Bundle controlWarmExtras = new Bundle();
+            controlWarmExtras.putString(
+                    TwaTestContracts.EXTRA_LAUNCH_URL, unsandboxedUrl + "?warm=1");
+            controlWarmExtras.putInt(TwaTestContracts.EXTRA_SESSION_ID, controlSessionId);
+            controlWarmExtras.putInt(
+                    TwaTestContracts.EXTRA_CLIENT_MODE, LaunchHandlerClientMode.FOCUS_EXISTING);
+            controlWarmExtras.putParcelableArrayList(TwaTestContracts.EXTRA_FILE_URIS, uriList);
+            controlWarmExtras.putInt(
+                    TwaTestContracts.EXTRA_CLIP_DATA_GRANT_FLAGS,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent controlWarmIntent =
+                    TwaCujTestRule.createThirdPartyForwardIntent(
+                            Intent.ACTION_VIEW,
+                            Collections.emptyList(),
+                            Collections.emptyList(),
+                            uriList,
+                            controlWarmExtras,
+                            /* resetFiles= */ false,
+                            /* omitGrant= */ false,
+                            /* grantWrite= */ false);
+            TwaCujTestRule.launchCrossUidIntent(controlWarmIntent);
+            TwaCujTestRule.waitForJsResult(controlWc, "window.__consumerCalls", "2");
+            assertEquals(
+                    "1",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            controlWc, "window.__files.length"));
+        } finally {
+            ApplicationTestUtils.finishActivity(controlActivity);
+        }
+    }
+
+    @Test
+    @LargeTest
+    public void testOutOfScopeRedirectBlocksLaunchQueue() throws Exception {
+        ConcurrentHttpsTestServer webServer = mTwaRule.requireWebServer();
+        String redirectLandingHtml = TwaCujTestRule.buildLaunchQueueHtml("redirect-landing", "");
+        String redirectLandingBaseUrl =
+                webServer.setHtmlResponse("/redirect-landing.html", redirectLandingHtml);
+        String outOfScopeRedirectUrl =
+                TwaCujTestRule.urlWithHost(
+                        redirectLandingBaseUrl, TwaCujTestRule.HOST_OUT_OF_SCOPE);
+        String redirectOutUrl = webServer.setRedirect("/redirect-out", outOfScopeRedirectUrl);
+
+        Uri sharedUri = TwaCujTestRule.buildThirdPartyUri("redirect_check.txt");
+        ArrayList<Uri> uriList = new ArrayList<>(Collections.singletonList(sharedUri));
+        final int redirectSessionId = 53;
+
+        // /redirect-out passes launch origin verification, and TwaLaunchQueueTabHelper's scope
+        // check drops launchQueue delivery while navigating to the out-of-scope URL exits TWA
+        // mode.
+        Bundle redirectForwardExtras = new Bundle();
+        redirectForwardExtras.putString(TwaTestContracts.EXTRA_LAUNCH_URL, redirectOutUrl);
+        redirectForwardExtras.putInt(TwaTestContracts.EXTRA_SESSION_ID, redirectSessionId);
+        redirectForwardExtras.putParcelableArrayList(TwaTestContracts.EXTRA_FILE_URIS, uriList);
+        redirectForwardExtras.putInt(
+                TwaTestContracts.EXTRA_CLIP_DATA_GRANT_FLAGS,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent redirectIntent =
+                TwaCujTestRule.createThirdPartyForwardIntent(
+                        Intent.ACTION_VIEW,
+                        Collections.singletonList("redirect_check.txt"),
+                        Collections.singletonList("redirect-guard-secret"),
+                        uriList,
+                        redirectForwardExtras,
+                        /* resetFiles= */ true,
+                        /* omitGrant= */ false,
+                        /* grantWrite= */ false);
+        CustomTabActivity redirectActivity =
+                TwaCujTestRule.launchIntentAndWaitForActivity(
+                        redirectIntent, Collections.emptySet(), "/redirect-landing.html");
+        try {
+            TwaCujTestRule.assertExitedTwaMode(redirectActivity);
+            Origin redirectOrigin = Origin.createOrThrow(redirectOutUrl);
+            CriteriaHelper.pollUiThread(
+                    () ->
+                            Criteria.checkThat(
+                                    ChromeOriginVerifier.wasPreviouslyVerified(
+                                            TwaTestContracts.TWA_PACKAGE,
+                                            redirectOrigin,
+                                            CustomTabsService.RELATION_HANDLE_ALL_URLS),
+                                    Matchers.is(true)),
+                    TwaCujTestRule.TIMEOUT_MS,
+                    CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+            // Drain the UI thread so the verification Promise callback (onLaunchVerified(true))
+            // finishes before asserting window.__consumerCalls == 0.
+            ThreadUtils.runOnUiThreadBlocking(() -> {});
+            WebContents redirectWc = TwaCujTestRule.requireWebContents(redirectActivity);
+            assertEquals(
+                    "true",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            redirectWc, "Boolean(window.launchQueue)"));
+            assertEquals(
+                    "0",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            redirectWc, "window.__consumerCalls"));
+            assertEquals(
+                    "0",
+                    JavaScriptUtils.executeJavaScriptAndWaitForResult(
+                            redirectWc, "window.__files.length"));
+        } finally {
+            ApplicationTestUtils.finishActivity(redirectActivity);
+        }
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.DESKTOP)
+    public void testOutOfScopeTargetBlankOpensInBrowserOnDesktop() throws Exception {
+        runOutOfScopeTargetBlankTest(
+                normalActivity -> {
+                    CriteriaHelper.pollUiThread(
+                            () -> {
+                                boolean found = false;
+                                for (Activity running : ApplicationStatus.getRunningActivities()) {
+                                    if (!(running instanceof ChromeTabbedActivity cta)) {
+                                        continue;
+                                    }
+                                    if (ApplicationStatus.getStateForActivity(cta)
+                                                    == ActivityState.DESTROYED
+                                            || cta.isFinishing()
+                                            || !cta.areTabModelsInitialized()) {
+                                        continue;
+                                    }
+                                    for (TabModel model : cta.getTabModelSelector().getModels()) {
+                                        for (int i = 0; i < model.getCount(); i++) {
+                                            Tab tab = model.getTabAt(i);
+                                            if (tab != null && !tab.isLoading()) {
+                                                String spec = tab.getUrl().getSpec();
+                                                if (spec.contains(TwaCujTestRule.HOST_OUT_OF_SCOPE)
+                                                        && spec.contains("/external-blank.html")) {
+                                                    found = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        if (found) break;
+                                    }
+                                    if (found) break;
+                                }
+                                Criteria.checkThat(
+                                        "Expected "
+                                                + TwaCujTestRule.HOST_OUT_OF_SCOPE
+                                                + "/external-blank.html in a ChromeTabbedActivity"
+                                                + " tab",
+                                        found,
+                                        Matchers.is(true));
+                            },
+                            TwaCujTestRule.TIMEOUT_MS,
+                            CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+                    assertTrue(TrustedWebActivityTestUtil.isTrustedWebActivity(normalActivity));
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> {
+                                Tab normalTab = normalActivity.getActivityTab();
+                                assertNotNull(normalTab);
+                                assertTrue(
+                                        "Expected normalActivity to stay on /normal.html, got "
+                                                + normalTab.getUrl().getSpec(),
+                                        normalTab.getUrl().getSpec().contains("/normal.html"));
+                                assertTrue(normalActivity.isInTwaMode());
+                            });
+                });
+    }
+
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
+    public void testOutOfScopeTargetBlankExitsTwaOnPhoneOrTablet() throws Exception {
+        runOutOfScopeTargetBlankTest(
+                normalActivity -> {
+                    TwaCujTestRule.waitForUrlContains(normalActivity, "/external-blank.html");
+                    TwaCujTestRule.assertExitedTwaMode(normalActivity);
+                });
+    }
+
     private Uri stageThirdPartyFileForChromeOnly(Context context, String fileName, String content) {
         Uri uri = TwaCujTestRule.buildThirdPartyUri(fileName);
         Intent stageIntent =
@@ -855,5 +1247,51 @@ public class TwaCujSecurityIntegrationTest {
                 postBody.contains(forbiddenContent));
         assertFalse(
                 "Unauthorized filename leaked:\n" + postBody, postBody.contains(forbiddenFilename));
+    }
+
+    private void runOutOfScopeTargetBlankTest(Consumer<CustomTabActivity> verifier)
+            throws Exception {
+        ConcurrentHttpsTestServer webServer = mTwaRule.requireWebServer();
+        String outOfScopePathUrl =
+                webServer.setHtmlResponse(
+                        "/external-blank.html",
+                        "<!doctype html><html><body>external-blank</body></html>");
+        String outOfScopeBlankUrl =
+                TwaCujTestRule.urlWithHost(outOfScopePathUrl, TwaCujTestRule.HOST_OUT_OF_SCOPE);
+        // Use rel='opener' so Desktop exercises shouldReparentTab()'s aux-context path; default
+        // noopener behavior is deferred to a follow-up.
+        String normalPageWithLinksHtml =
+                "<!doctype html><html><body><a id='out-link' href='"
+                        + outOfScopeBlankUrl
+                        + "' target='_blank' rel='opener'>open</a></body></html>";
+        String normalUrl = webServer.setHtmlResponse("/normal.html", normalPageWithLinksHtml);
+
+        final int normalSessionId = 52;
+        CustomTabActivity normalActivity =
+                TwaCujTestRule.launchVerifiedTwa(normalUrl, normalSessionId);
+        try {
+            WebContents normalWc = TwaCujTestRule.requireWebContents(normalActivity);
+            JavaScriptUtils.executeJavaScriptWithUserGestureAndWaitForResult(
+                    normalWc, "document.getElementById('out-link').click();");
+            verifier.accept(normalActivity);
+        } finally {
+            ApplicationTestUtils.finishActivity(normalActivity);
+        }
+    }
+
+    private static void waitForTwaControlLaunchCountAtLeast(int expectedMinCount) {
+        CriteriaHelper.pollInstrumentationThread(
+                () -> {
+                    Bundle state =
+                            TwaCujTestRule.callTwaControl(TwaTestContracts.METHOD_GET_STATE, null);
+                    Criteria.checkThat(state, Matchers.notNullValue());
+                    if (state != null) {
+                        Criteria.checkThat(
+                                state.getInt(TwaTestContracts.KEY_LAUNCH_COUNT),
+                                Matchers.greaterThanOrEqualTo(expectedMinCount));
+                    }
+                },
+                TwaCujTestRule.TIMEOUT_MS,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 }
