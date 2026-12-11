@@ -49,6 +49,7 @@
 #include "ui/base/window_open_disposition_utils.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/web_applications/preinstalled_web_app_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #endif
@@ -361,12 +362,19 @@ void MostVisitedHandler::OnMostVisitedTileNavigation(
       navigation_handle_callback =
           page_load_metrics::NavigationInitiatorHolder::AttacherCallback(
               chrome_navigation_initiator::kNewTabPage);
-  web_contents_->OpenURL(
-      content::OpenURLParams::CreateBrowserInitiated(
-          tile->url, disposition,
-          tile->is_query_tile ? ui::PAGE_TRANSITION_LINK
-                              : ui::PAGE_TRANSITION_AUTO_BOOKMARK),
-      std::move(navigation_handle_callback));
+  [[maybe_unused]] content::WebContents* const navigated_contents =
+      web_contents_->OpenURL(
+          content::OpenURLParams::CreateBrowserInitiated(
+              tile->url, disposition,
+              tile->is_query_tile ? ui::PAGE_TRANSITION_LINK
+                                  : ui::PAGE_TRANSITION_AUTO_BOOKMARK),
+          std::move(navigation_handle_callback));
+#if !BUILDFLAG(IS_ANDROID)
+  if (!tile->is_query_tile && tile->url.is_valid()) {
+    PickUpCujController::NotifyRevisit(
+        PickUpCujController::EntryPoint::kNtpShortcut, navigated_contents);
+  }
+#endif
 }
 
 void MostVisitedHandler::GetMostVisitedExpandedState(

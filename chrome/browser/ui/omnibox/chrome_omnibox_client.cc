@@ -74,6 +74,7 @@
 #include "chrome/browser/ui/omnibox/chrome_omnibox_navigation_observer.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/search_engines/dse_reset_dialog.h"
@@ -156,6 +157,20 @@ LensSearchController* GetLensSearchController(
     content::WebContents* web_contents) {
   return web_contents ? LensSearchController::FromTabWebContents(web_contents)
                       : nullptr;
+}
+
+bool IsHistoryOrBookmarkMatchType(omnibox::AutocompleteMatchType type) {
+  switch (type) {
+    case omnibox::AutocompleteMatchType::kHistoryUrl:
+    case omnibox::AutocompleteMatchType::kHistoryTitle:
+    case omnibox::AutocompleteMatchType::kHistoryBody:
+    case omnibox::AutocompleteMatchType::kHistoryKeyword:
+    case omnibox::AutocompleteMatchType::kBookmarkTitle:
+    case omnibox::AutocompleteMatchType::kHistoryEmbeddings:
+      return true;
+    default:
+      return false;
+  }
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
@@ -987,6 +1002,11 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
         page_load_metrics::NavigationInitiatorHolder::CreateForNavigationHandle(
             *navigation,
             chrome_navigation_initiator::kOmniboxDefaultSearchEngine);
+      }
+      if (IsHistoryOrBookmarkMatchType(match_type)) {
+        PickUpCujController::NotifyRevisit(
+            PickUpCujController::EntryPoint::kOmniboxHistory,
+            navigation->GetWebContents());
       }
     }
     ChromeOmniboxNavigationObserver::Create(

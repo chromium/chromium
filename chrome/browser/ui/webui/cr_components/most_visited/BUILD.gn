@@ -46,7 +46,10 @@ source_set("most_visited") {
     "//url",
   ]
   if (!is_android) {
-    deps += [ "//chrome/browser/web_applications" ]
+    deps += [
+      "//chrome/browser/ui/tabs:pick_up_cuj_controller",
+      "//chrome/browser/web_applications",
+    ]
   }
 }
 

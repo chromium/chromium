@@ -105,6 +105,10 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   void NavigateToUrl(const GURL& url,
                      bool open_in_new_tab,
                      ui::mojom::ClickModifiersPtr modifiers) override;
+#if !BUILDFLAG(IS_ANDROID)
+  void OpenHistoryEntry(const GURL& url,
+                        ui::mojom::ClickModifiersPtr modifiers) override;
+#endif
   void OpenCriticalActionConversation(
       const std::string& critical_action_id,
       history::mojom::OpenConversationSource source,

@@ -13,9 +13,11 @@
 #include "chrome/browser/history_clusters/history_clusters_metrics_logger.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/webui/history/browsing_history_handler.h"
 #include "chrome/browser/ui/webui/history/history_ui.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -27,6 +29,8 @@
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/webui/resources/cr_components/history_clusters/history_clusters.mojom.h"
@@ -406,6 +410,87 @@ IN_PROC_BROWSER_TEST_F(HistoryClustersHandlerBrowserTest,
   ASSERT_EQ(2, tab_strip_model->count());
   EXPECT_EQ(GURL("https://valid.com"),
             tab_strip_model->GetWebContentsAt(1)->GetVisibleURL());
+}
+
+IN_PROC_BROWSER_TEST_F(HistoryClustersHandlerBrowserTest, PickUpCujEvents) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+
+  int enter_count = 0;
+  auto enter_sub = ui::ElementTracker::GetElementTracker()
+                       ->AddCustomEventInAnyContextCallback(
+                           kPickUpEnteredViaHistoryEventId,
+                           base::BindLambdaForTesting(
+                               [&](ui::TrackedElement*) { ++enter_count; }));
+
+  // Journeys: related-search chips are excluded; real visits emit kHistory.
+  handler_->OpenHistoryUrl(GURL("https://www.google.com/search?q=example"),
+                           ui::mojom::ClickModifiers::New());
+  EXPECT_EQ(enter_count, 0);
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  handler_->OpenHistoryUrl(url, ui::mojom::ClickModifiers::New());
+  EXPECT_EQ(enter_count, 1);
+
+  // chrome://history "By date": NavigateToUrl (footer/settings) and auxclick
+  // are excluded; plain left-click on a rendered entry emits kHistory.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  browser()->GetProfile()->GetPrefs()->SetInteger(
+      history_clusters::prefs::kLastSelectedTab,
+      history_clusters::prefs::TabbedPage::DATE);
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://history/")));
+  content::WebContents* contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  auto* history_handler = contents->GetWebUI()
+                              ->GetController()
+                              ->template GetAs<HistoryUI>()
+                              ->GetBrowsingHistoryHandlerForTesting();
+  ASSERT_NE(history_handler, nullptr);
+  history_handler->NavigateToUrl(embedded_test_server()->GetURL("/title2.html"),
+                                 /*open_in_new_tab=*/true,
+                                 ui::mojom::ClickModifiers::New());
+  EXPECT_EQ(enter_count, 1);
+  browser()->GetTabStripModel()->ActivateTabAt(
+      browser()->GetTabStripModel()->GetIndexOfWebContents(contents));
+
+  ASSERT_EQ(url.spec(), content::EvalJs(contents, content::JsReplace(
+                                                      R"((async () => {
+    for (let i = 0; i < 300; ++i) {
+      for (const item of document.querySelector('history-app')?.shadowRoot
+          ?.querySelector('#history')?.shadowRoot
+          ?.querySelectorAll('history-item') ?? []) {
+        const link = item.shadowRoot?.querySelector('#link');
+        if (link?.href === $1) { window.testLink = link; return link.href; }
+      }
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return '';
+  })())",
+                                                      url.spec())));
+
+  // Middle-click opens a background tab (no entry); Shift+click opens a new
+  // foreground window and plain left-click navigates current tab (both emit).
+  ui_test_utils::TabAddedWaiter bg_tab_added(browser());
+  ASSERT_TRUE(content::ExecJs(
+      contents,
+      "window.testLink.dispatchEvent(new MouseEvent('auxclick', "
+      "{button: 1, bubbles: true, composed: true, cancelable: true}));"));
+  bg_tab_added.Wait();
+  EXPECT_EQ(enter_count, 1);
+
+  ui_test_utils::BrowserCreatedObserver shift_browser_created;
+  ASSERT_TRUE(content::ExecJs(
+      contents,
+      "window.testLink.dispatchEvent(new MouseEvent('click', "
+      "{button: 0, shiftKey: true, bubbles: true, composed: true, "
+      "cancelable: true}));"));
+  ASSERT_NE(shift_browser_created.Wait(), nullptr);
+  EXPECT_EQ(enter_count, 2);
+
+  content::TestNavigationObserver nav_observer(contents);
+  content::ExecuteScriptAsync(contents, "window.testLink.click();");
+  nav_observer.Wait();
+  EXPECT_EQ(enter_count, 3);
 }
 
 }  // namespace history_clusters

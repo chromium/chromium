@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/bookmarks/bookmark_utils_desktop.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <numeric>
@@ -11,10 +12,10 @@
 #include <utility>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
@@ -36,6 +37,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/simple_message_box.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_menu_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -109,22 +111,22 @@ void BookmarkNavigationWrapper::SetInstanceForTesting(
 }
 
 namespace {
-// Represents a reference set of web contents opened by OpenAllHelper() so that
-// the actual web contents and what browsers they are located in can be
-// determined (if necessary).
-using OpenedWebContentsSet = base::flat_set<const content::WebContents*>;
+// Represents weak references to the web contents opened by OpenAllHelper() so
+// that surviving web contents and the browsers they are located in can be
+// determined safely even if re-entrant operations close a tab.
+using OpenedWebContentsList = std::vector<base::WeakPtr<content::WebContents>>;
 
 // Opens all of the URLs in `bookmark_urls` using `navigator` and
-// `initial_disposition` as a starting point. Returns a reference set of the
-// WebContents created; see OpenedWebContentsSet.
-OpenedWebContentsSet OpenAllHelper(
+// `initial_disposition` as a starting point. Returns weak pointers to the
+// WebContents created; see OpenedWebContentsList.
+OpenedWebContentsList OpenAllHelper(
     BrowserWindowInterface* browser,
     std::vector<UrlAndId> bookmark_urls,
     ui::mojom::WindowOpenDisposition initial_disposition,
     std::optional<page_load_metrics::NavigationInitiator> navigation_initiator,
     std::optional<BookmarkLaunchAction> launch_action,
     base::OnceClosure on_bookmarks_opened) {
-  OpenedWebContentsSet::container_type opened_tabs;
+  OpenedWebContentsList opened_tabs;
   ui::mojom::WindowOpenDisposition disposition = initial_disposition;
   // We keep track of (potentially) two browsers in addition to the original
   // browser. This allows us to open the URLs in the correct
@@ -241,11 +243,10 @@ OpenedWebContentsSet OpenAllHelper(
       }
     }
 
-    opened_tabs.push_back(opened_tab);
+    opened_tabs.push_back(opened_tab->GetWeakPtr());
   }
 
-  // Constructing the return value in this way is significantly more efficient.
-  return OpenedWebContentsSet(std::move(opened_tabs));
+  return opened_tabs;
 }
 
 // Returns a vector of all URLs in |nodes| and their immediate children.  Only
@@ -334,17 +335,18 @@ void DoOpen(
                     std::move(launch_action), std::move(on_bookmarks_opened));
   if (add_to_split && opened_web_contents.size() == 1) {
     TabStripModel* model = browser->tab_strip_model();
-    auto* const single_web_contents = *(opened_web_contents.begin());
+    content::WebContents* const single_web_contents =
+        opened_web_contents.front().get();
     const int opened_web_contents_index =
-        model->GetIndexOfWebContents(single_web_contents);
+        single_web_contents ? model->GetIndexOfWebContents(single_web_contents)
+                            : TabStripModel::kNoTab;
     // Handle the situation where the bookmark is opened in a different window
     // (happens when opening certain internal pages in incognito mode).
-    if (opened_web_contents_index == TabStripModel::kNoTab) {
-      return;
+    if (opened_web_contents_index != TabStripModel::kNoTab) {
+      model->AddToNewSplit(
+          {opened_web_contents_index}, split_tabs::SplitTabVisualData(),
+          split_tabs::SplitTabCreatedSource::kBookmarkContextMenu);
     }
-    model->AddToNewSplit(
-        {opened_web_contents_index}, split_tabs::SplitTabVisualData(),
-        split_tabs::SplitTabCreatedSource::kBookmarkContextMenu);
   } else if (folder_title.has_value()) {
     TabStripModel* model = browser->tab_strip_model();
 
@@ -352,35 +354,45 @@ void DoOpen(
     // aren't already in groups.
     std::vector<int> tab_indices;
     for (int i = 0; i < model->count(); ++i) {
-      if (opened_web_contents.contains(model->GetWebContentsAt(i)) &&
-          !model->GetTabGroupForTab(i).has_value()) {
+      content::WebContents* const contents = model->GetWebContentsAt(i);
+      const bool was_opened = std::ranges::any_of(
+          opened_web_contents,
+          [contents](const base::WeakPtr<content::WebContents>& opened) {
+            return opened.get() == contents;
+          });
+      if (was_opened && !model->GetTabGroupForTab(i).has_value()) {
         tab_indices.push_back(i);
       }
     }
 
-    if (tab_indices.empty()) {
-      return;
+    if (!tab_indices.empty()) {
+      tab_groups::TabGroupSyncService* tab_group_sync_service =
+          tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+              browser->GetProfile());
+
+      // Create a new group and add the tabs.
+      tab_groups::TabGroupId new_group_id = model->AddToNewGroup(tab_indices);
+
+      // Use the bookmark folder's title as the group's title.
+      // TODO(http://crbug.com/436846784): Suggest a new name for the new tab
+      // group if there is already a tab group with the same name.
+      TabGroup* group = model->group_model()->GetTabGroup(new_group_id);
+      const tab_groups::TabGroupVisualData* current_visual_data =
+          group->visual_data();
+      tab_groups::TabGroupVisualData new_visual_data(
+          SuggestUniqueTabGroupName(folder_title.value(),
+                                    tab_group_sync_service),
+          current_visual_data->color(), current_visual_data->is_collapsed());
+      model->ChangeTabGroupVisuals(group->id(), new_visual_data);
+
+      model->OpenTabGroupEditor(new_group_id);
     }
+  }
 
-    tab_groups::TabGroupSyncService* tab_group_sync_service =
-        tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-            browser->GetProfile());
-
-    // Create a new group and add the tabs.
-    tab_groups::TabGroupId new_group_id = model->AddToNewGroup(tab_indices);
-
-    // Use the bookmark folder's title as the group's title.
-    // TODO(http://crbug.com/436846784): Suggest a new name for the new tab
-    // group if there is already a tab group with the same name.
-    TabGroup* group = model->group_model()->GetTabGroup(new_group_id);
-    const tab_groups::TabGroupVisualData* current_visual_data =
-        group->visual_data();
-    tab_groups::TabGroupVisualData new_visual_data(
-        SuggestUniqueTabGroupName(folder_title.value(), tab_group_sync_service),
-        current_visual_data->color(), current_visual_data->is_collapsed());
-    model->ChangeTabGroupVisuals(group->id(), new_visual_data);
-
-    model->OpenTabGroupEditor(new_group_id);
+  for (const base::WeakPtr<content::WebContents>& contents :
+       opened_web_contents) {
+    PickUpCujController::NotifyRevisit(
+        PickUpCujController::EntryPoint::kBookmark, contents.get());
   }
 }
 

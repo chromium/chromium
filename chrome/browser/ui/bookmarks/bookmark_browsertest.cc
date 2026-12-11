@@ -6,6 +6,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -1179,6 +1180,54 @@ IN_PROC_BROWSER_TEST_F(BookmarkPrerenderBrowsertest,
   prerender_test_helper().NavigatePrimaryPage(bookmark_url);
   EXPECT_TRUE(host_observer.was_activated());
   EXPECT_TRUE(bookmark_observer.is_starred());
+}
+
+IN_PROC_BROWSER_TEST_F(BookmarkBrowsertest, PickUpCujEvents) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  BookmarkModel* bookmark_model = WaitForBookmarkModel(browser()->GetProfile());
+  const BookmarkNode* bbar = bookmark_model->bookmark_bar_node();
+  const BookmarkNode* node1 = bookmark_model->AddURL(
+      bbar, 0, u"One", embedded_test_server()->GetURL("/title1.html"));
+  const BookmarkNode* node2 = bookmark_model->AddURL(
+      bbar, 1, u"Two", embedded_test_server()->GetURL("/title2.html"));
+
+  int enter_count = 0;
+  auto enter_sub = ui::ElementTracker::GetElementTracker()
+                       ->AddCustomEventInAnyContextCallback(
+                           kPickUpEnteredViaBookmarkEventId,
+                           base::BindLambdaForTesting(
+                               [&](ui::TrackedElement*) { ++enter_count; }));
+
+  // Bookmark bar / menu / side panel (DoOpen): foreground new tab & current
+  // tab.
+  bookmarks::OpenAllIfAllowed(
+      browser(), {node1}, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  bookmarks::OpenAllIfAllowed(browser(), {node1},
+                              ui::mojom::WindowOpenDisposition::kCurrentTab);
+  EXPECT_EQ(enter_count, 2);
+
+  // chrome://bookmarks manager (bookmarkManagerPrivate): new tab & new window.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://bookmarks/")));
+  content::WebContents* manager =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ui_test_utils::TabAddedWaiter tab_added(browser());
+  content::ExecuteScriptAsync(
+      manager,
+      content::JsReplace("chrome.bookmarkManagerPrivate.openInNewTab($1, "
+                         "{active: true, split: false});",
+                         base::NumberToString(node1->id())));
+  tab_added.Wait();
+  EXPECT_EQ(enter_count, 3);
+
+  ui_test_utils::BrowserCreatedObserver browser_created;
+  content::ExecuteScriptAsync(
+      manager,
+      content::JsReplace(
+          "chrome.bookmarkManagerPrivate.openInNewWindow([$1], false);",
+          base::NumberToString(node2->id())));
+  ASSERT_NE(browser_created.Wait(), nullptr);
+  EXPECT_EQ(enter_count, 4);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

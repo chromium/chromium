@@ -105,6 +105,7 @@
 #include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/survey_config.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #endif
 
@@ -768,6 +769,27 @@ void BrowsingHistoryHandler::NavigateToUrl(
                              url, disposition, ui::PAGE_TRANSITION_LINK),
                          /*navigation_handle_callback=*/{});
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void BrowsingHistoryHandler::OpenHistoryEntry(
+    const GURL& url,
+    ui::mojom::ClickModifiersPtr modifiers) {
+  if (!url.is_valid() || url.SchemeIs(url::kJavaScriptScheme)) {
+    mojo::ReportBadMessage("Invalid URL for OpenHistoryEntry.");
+    return;
+  }
+  ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromClick(
+      modifiers->middle_button, modifiers->alt_key, modifiers->ctrl_key,
+      modifiers->meta_key, modifiers->shift_key,
+      ui::mojom::WindowOpenDisposition::kCurrentTab);
+  content::WebContents* const navigated_contents =
+      web_contents_->OpenURL(content::OpenURLParams::CreateBrowserInitiated(
+                                 url, disposition, ui::PAGE_TRANSITION_LINK),
+                             /*navigation_handle_callback=*/{});
+  PickUpCujController::NotifyRevisit(PickUpCujController::EntryPoint::kHistory,
+                                     navigated_contents);
+}
+#endif
 
 history::mojom::HistoryIdentityStatePtr
 BrowsingHistoryHandler::GetHistoryIdentityStateMojo() const {

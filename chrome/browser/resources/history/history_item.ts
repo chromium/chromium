@@ -31,6 +31,9 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {BrowserProxyImpl} from './browser_proxy.js';
 import {getCss} from './history_item.css.js';
 import {getHtml} from './history_item.html.js';
+// <if expr="not is_android">
+import {eventToClickModifiers} from './mouse_event_util.js';
+// </if>
 
 export interface HistoryItemElement {
   $: {
@@ -414,7 +417,7 @@ export class HistoryItemElement extends HistoryItemElementBase {
   /**
    * Record metrics when a result is clicked.
    */
-  protected onLinkClick_() {
+  protected onLinkClick_(_e: MouseEvent) {
     const browserProxy = BrowserProxyImpl.getInstance();
     browserProxy.recordAction('EntryLinkClick');
 
@@ -422,14 +425,31 @@ export class HistoryItemElement extends HistoryItemElementBase {
       browserProxy.recordAction('SearchResultClick');
     }
 
+    // <if expr="not is_android">
+    // Route non-privileged desktop entry clicks through the browser so Pick Up
+    // revisit tracking starts synchronously with navigation (supporting
+    // foreground modifiers like Shift+Click without racing WebUI teardown).
+    // Privileged file:/about: links continue to be handled by app.ts's
+    // document listener.
+    if (!_e.defaultPrevented && (_e.button === 0 || _e.button === 1) &&
+        this.item?.url) {
+      const anchor = _e.currentTarget as HTMLAnchorElement;
+      if (anchor.protocol !== 'file:' && anchor.protocol !== 'about:') {
+        _e.preventDefault();
+        browserProxy.handler.openHistoryEntry(
+            this.item.url, eventToClickModifiers(_e));
+      }
+    }
+    // </if>
+
     this.fire('record-history-link-click', {
       resultType: HistoryResultType.TRADITIONAL,
       index: this.index,
     });
   }
 
-  protected onLinkAuxclick_() {
-    this.onLinkClick_();
+  protected onLinkAuxclick_(e: MouseEvent) {
+    this.onLinkClick_(e);
   }
 
   protected onLinkContextmenu_() {

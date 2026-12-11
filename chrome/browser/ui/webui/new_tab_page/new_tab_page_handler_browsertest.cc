@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/metrics/statistics_recorder.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
@@ -17,7 +18,9 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/customize_chrome/side_panel_controller.h"
+#include "chrome/browser/ui/search/ntp_user_data_logger.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/webui/cr_components/most_visited/most_visited_handler.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons_handler.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -34,7 +37,9 @@
 #include "content/public/test/browser_test_utils.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "ui/webui/resources/cr_components/most_visited/most_visited.mojom.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -191,6 +196,45 @@ IN_PROC_BROWSER_TEST_F(NewTabPageHandlerCustomizeChromeAutoOpenBrowserTest,
           kCustomizeChromeClosedExplicitlyByUser,
       1);
   histogram_tester_.ExpectTotalCount("SidePanel.OpenTrigger", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(NewTabPageHandlerBaseBrowserTest,
+                       MostVisitedTileNavigationPickUpCujEvents) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  class StubMostVisitedPage : public most_visited::mojom::MostVisitedPage {
+   public:
+    mojo::Receiver<most_visited::mojom::MostVisitedPage> receiver_{this};
+    void SetMostVisitedInfo(most_visited::mojom::MostVisitedInfoPtr) override {}
+    void OnMostVisitedTilesAutoRemoval() override {}
+  } stub_page;
+  MostVisitedHandler mv_handler(
+      mojo::PendingReceiver<most_visited::mojom::MostVisitedPageHandler>(),
+      stub_page.receiver_.BindNewPipeAndPassRemote(), profile(), web_contents(),
+      std::make_unique<NTPUserDataLogger>(
+          profile(), chrome::ChromeUINewTabPageURLAsGURL()));
+
+  int enter_count = 0;
+  auto enter_sub = ui::ElementTracker::GetElementTracker()
+                       ->AddCustomEventInAnyContextCallback(
+                           kPickUpEnteredViaNtpShortcutEventId,
+                           base::BindLambdaForTesting(
+                               [&](ui::TrackedElement*) { ++enter_count; }));
+
+  auto click = [&](bool is_query_tile, bool alt_key) {
+    auto tile = most_visited::mojom::MostVisitedTile::New();
+    tile->url = url;
+    tile->is_query_tile = is_query_tile;
+    mv_handler.OnMostVisitedTileNavigation(
+        std::move(tile), /*index=*/0, /*mouse_button=*/0, alt_key,
+        /*ctrl_key=*/false, /*meta_key=*/false, /*shift_key=*/false);
+  };
+  click(/*is_query_tile=*/true, /*alt_key=*/false);
+  click(/*is_query_tile=*/false, /*alt_key=*/true);
+  EXPECT_EQ(enter_count, 0);
+
+  click(/*is_query_tile=*/false, /*alt_key=*/false);
+  EXPECT_EQ(enter_count, 1);
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

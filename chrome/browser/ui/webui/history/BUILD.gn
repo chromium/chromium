@@ -103,6 +103,7 @@ source_set("history") {
       "//chrome/browser/ui/hats",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/signin",
+      "//chrome/browser/ui/tabs:pick_up_cuj_controller",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/views/side_panel",
       "//chrome/browser/ui/webui:managed_ui_handler",

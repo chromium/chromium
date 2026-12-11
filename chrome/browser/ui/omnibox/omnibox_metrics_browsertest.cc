@@ -4,10 +4,12 @@
 
 #include <string>
 
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
@@ -29,6 +31,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
 using metrics::OmniboxEventProto;
@@ -135,4 +138,50 @@ IN_PROC_BROWSER_TEST_F(OmniboxMetricsTest, LogSearchEngineUsed_PostNavigation) {
                                       SEARCH_ENGINE_OTHER, 1);
   histogram_tester.ExpectUniqueSample("Omnibox.SearchEngineType.PostNavigation",
                                       SEARCH_ENGINE_GOOGLE, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(OmniboxMetricsTest,
+                       PickUpCujEventsForHistoryAndBookmarkMatches) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL url = embedded_test_server()->GetURL("/title1.html");
+  OmniboxClient* client = BrowserWindow::FromBrowser(browser())
+                              ->GetLocationBar()
+                              ->GetOmniboxController()
+                              ->client();
+  ASSERT_NE(client, nullptr);
+
+  int enter_count = 0;
+  auto enter_sub = ui::ElementTracker::GetElementTracker()
+                       ->AddCustomEventInAnyContextCallback(
+                           kPickUpEnteredViaOmniboxHistoryEventId,
+                           base::BindLambdaForTesting(
+                               [&](ui::TrackedElement*) { ++enter_count; }));
+
+  auto accept = [&](omnibox::AutocompleteMatchType type,
+                    ui::mojom::WindowOpenDisposition disposition) {
+    AutocompleteMatch match;
+    match.type = type;
+    match.destination_url = url;
+    client->OnAutocompleteAccept(
+        url, nullptr, disposition,
+        ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
+                                  ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+        type, base::TimeTicks::Now(), false, false, u"example", match,
+        AutocompleteMatch());
+  };
+
+  for (auto excluded : {omnibox::AutocompleteMatchType::kSearchWhatYouTyped,
+                        omnibox::AutocompleteMatchType::kSearchHistory,
+                        omnibox::AutocompleteMatchType::kSearchSuggest,
+                        omnibox::AutocompleteMatchType::kUrlWhatYouTyped,
+                        omnibox::AutocompleteMatchType::kHistoryCluster}) {
+    accept(excluded, ui::mojom::WindowOpenDisposition::kCurrentTab);
+  }
+  EXPECT_EQ(enter_count, 0);
+
+  accept(omnibox::AutocompleteMatchType::kBookmarkTitle,
+         ui::mojom::WindowOpenDisposition::kNewForegroundTab);
+  accept(omnibox::AutocompleteMatchType::kHistoryUrl,
+         ui::mojom::WindowOpenDisposition::kCurrentTab);
+  EXPECT_EQ(enter_count, 2);
 }

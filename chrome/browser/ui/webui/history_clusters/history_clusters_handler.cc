@@ -31,6 +31,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
@@ -318,9 +319,22 @@ void HistoryClustersHandler::OpenHistoryUrl(
   content::OpenURLParams params =
       content::OpenURLParams::CreateBrowserInitiated(
           url, open_location, ui::PAGE_TRANSITION_AUTO_BOOKMARK);
-  GetBrowserWindowInterface(interface_)
-      ->OpenURL(params,
-                /*navigation_handle_callback=*/{});
+  // Exclude default-search-engine URLs (including related-search chips) so
+  // Journeys search actions are not reported as page revisits. Compute before
+  // OpenURL(), which can synchronously destroy this handler.
+  const TemplateURLService* const template_url_service =
+      TemplateURLServiceFactory::GetForProfile(profile_);
+  const bool should_notify_revisit =
+      !template_url_service ||
+      !template_url_service->IsSearchResultsPageFromDefaultSearchProvider(url);
+  content::WebContents* const navigated_contents =
+      GetBrowserWindowInterface(interface_)
+          ->OpenURL(params,
+                    /*navigation_handle_callback=*/{});
+  if (should_notify_revisit) {
+    PickUpCujController::NotifyRevisit(
+        PickUpCujController::EntryPoint::kHistory, navigated_contents);
+  }
 }
 
 void HistoryClustersHandler::ShowSidePanelUI() {

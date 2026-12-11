@@ -752,6 +752,20 @@ TEST_F(BrowsingHistoryHandlerTest,
             "Invalid URL for NavigateToUrl.");
 }
 
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(BrowsingHistoryHandlerTest,
+       OpenHistoryEntryInvalidUrlReportsBadMessage) {
+  ScopedMockWebContentsDelegate mock_delegate(web_contents());
+  EXPECT_CALL(mock_delegate, OpenURLFromTab(_, _, _)).Times(0);
+
+  mojo::test::BadMessageObserver bad_message_observer;
+  handler_remote()->OpenHistoryEntry(GURL("javascript:alert(1)"),
+                                     ui::mojom::ClickModifiers::New());
+  EXPECT_EQ(bad_message_observer.WaitForBadMessage(),
+            "Invalid URL for OpenHistoryEntry.");
+}
+#endif
+
 // TODO(crbug.com/584210521): Remove once kBrowsingHistoryFilterByDomain is
 // launched and legacy "host:" prefix parsing is removed.
 class BrowsingHistoryHandlerDomainFilterDisabledTest
