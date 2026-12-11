@@ -7,11 +7,13 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
@@ -668,6 +670,8 @@ VirtualCtap2Device::VirtualCtap2Device(scoped_refptr<State> state,
     options.make_cred_uv_not_required = true;
     options_updated = true;
   }
+
+  CHECK_GE(config.maximum_credential_count_per_rp_and_user, 1u);
 
   if (options_updated) {
     device_info_->options = std::move(options);
@@ -1446,15 +1450,22 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
   RegistrationData registration(std::move(private_key), rp_id_hash,
                                 /*counter=*/1);
   if (request.resident_key_required) {
-    // If there's already a registration for this RP and user ID, delete it.
+    // Evict the oldest credential(s) for this (RP ID, user ID) if the maximum
+    // credential count has been reached.
     auto it = mutable_state()->resident_registrations.find(
         {rp_id_hash, request.user.id});
     if (it != mutable_state()->resident_registrations.end()) {
-      std::vector<State::ResidentCredentialEntry> evicted =
-          std::move(it->second);
-      mutable_state()->resident_registrations.erase(it);
-      for (const auto& entry : evicted) {
-        mutable_state()->NotifyCredentialDeleted(entry.first);
+      std::vector<std::vector<uint8_t>> evicted_ids;
+      while (it->second.size() >=
+             config_.maximum_credential_count_per_rp_and_user) {
+        evicted_ids.push_back(std::move(it->second.front().first));
+        it->second.erase(it->second.begin());
+      }
+      if (it->second.empty()) {
+        mutable_state()->resident_registrations.erase(it);
+      }
+      for (const auto& cred_id : evicted_ids) {
+        mutable_state()->NotifyCredentialDeleted(cred_id);
       }
     }
 
@@ -1558,8 +1569,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
 
   const auto rp_id_hash = crypto::hash::Sha256(request.rp_id);
 
-  std::vector<std::pair<base::span<const uint8_t>, RegistrationData*>>
-      found_registrations;
+  std::vector<State::CredentialId> found_credential_ids;
 
   if (!request.user_presence_required &&
       config_.reject_silent_authentication_requests) {
@@ -1585,9 +1595,9 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
     RegistrationData* registration =
         FindRegistrationData(allowed_credential.id, rp_id_hash);
     if (registration &&
-        !(registration->is_u2f && config_.ignore_u2f_credentials)) {
-      found_registrations.emplace_back(allowed_credential.id, registration);
-      break;
+        !(registration->is_u2f && config_.ignore_u2f_credentials) &&
+        !std::ranges::contains(found_credential_ids, allowed_credential.id)) {
+      found_credential_ids.push_back(allowed_credential.id);
     }
   }
 
@@ -1599,35 +1609,61 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
     DCHECK(config_.resident_key_support);
     for (auto& [key, entries] : mutable_state()->resident_registrations) {
       if (key.first == rp_id_hash) {
-        for (auto& entry : entries) {
-          CHECK(entry.second.is_resident);
-          CHECK(!entry.second.is_u2f);
-          found_registrations.emplace_back(entry.first, &entry.second);
+        CHECK(!entries.empty());
+        const auto& entry = entries.back();
+        CHECK(entry.second.is_resident);
+        CHECK(!entry.second.is_u2f);
+        found_credential_ids.push_back(entry.first);
+      }
+    }
+  }
+
+  // Enforce credProtect semantics before deduplicating allow-list matches so
+  // that an ineligible UV-required credential cannot hide an eligible older
+  // credential (and leak its own existence).
+  std::erase_if(found_credential_ids, [this, user_verified, &request](
+                                          const State::CredentialId& cred_id) {
+    const RegistrationData* candidate =
+        mutable_state()->FindRegistration(cred_id);
+    switch (candidate->protection) {
+      case CredProtect::kUVOptional:
+        return false;
+      case CredProtect::kUVOrCredIDRequired:
+        return request.allow_list.empty() && !user_verified;
+      case CredProtect::kUVRequired:
+        return !user_verified;
+    }
+  });
+
+  // If multiple resident credentials for the same (RP ID, user handle) matched
+  // the allow list, keep only the most recent one per user handle in
+  // `found_credential_ids`.
+  if (!request.allow_list.empty() && !found_credential_ids.empty()) {
+    for (auto& [key, entries] : mutable_state()->resident_registrations) {
+      if (key.first != rp_id_hash) {
+        continue;
+      }
+      bool found_newest_match = false;
+      for (const auto& entry : std::views::reverse(entries)) {
+        const auto match_it =
+            std::ranges::find(found_credential_ids, entry.first);
+        if (match_it != found_credential_ids.end()) {
+          if (!found_newest_match) {
+            found_newest_match = true;
+          } else {
+            found_credential_ids.erase(match_it);
+          }
         }
       }
     }
   }
 
-  // Enforce credProtect semantics.
-  found_registrations.erase(
-      std::remove_if(
-          found_registrations.begin(), found_registrations.end(),
-          [user_verified, &request](
-              const std::pair<base::span<const uint8_t>, RegistrationData*>&
-                  candidate) -> bool {
-            switch (candidate.second->protection) {
-              case CredProtect::kUVOptional:
-                return false;
-              case CredProtect::kUVOrCredIDRequired:
-                return request.allow_list.empty() && !user_verified;
-              case CredProtect::kUVRequired:
-                return !user_verified;
-            }
-          }),
-      found_registrations.end());
+  if (!request.allow_list.empty() && found_credential_ids.size() > 1) {
+    found_credential_ids.resize(1);
+  }
 
   if (config_.return_immediate_invalid_credential_error &&
-      found_registrations.empty()) {
+      found_credential_ids.empty()) {
     return CtapDeviceResponseCode::kCtap2ErrInvalidCredential;
   }
 
@@ -1646,7 +1682,7 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
   }
 
   // Step 8.
-  if (found_registrations.empty()) {
+  if (found_credential_ids.empty()) {
     return CtapDeviceResponseCode::kCtap2ErrNoCredentials;
   }
 
@@ -1663,17 +1699,19 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
     std::tie(hmac_shared_key, hmac_salt1, hmac_salt2) = *decrypted_secret;
   }
 
-  if (request.allow_list.empty() && found_registrations.size() > 1 &&
+  if (request.allow_list.empty() && found_credential_ids.size() > 1 &&
       config_.internal_account_chooser) {
     // Simulate a local account chooser by erasing all but the first result.
-    found_registrations.erase(found_registrations.begin() + 1,
-                              found_registrations.end());
+    found_credential_ids.erase(found_credential_ids.begin() + 1,
+                               found_credential_ids.end());
   }
 
   // This implementation does not sort credentials by creation time as the spec
   // requires.
   bool done_first = false;
-  for (const auto& registration : found_registrations) {
+  for (const State::CredentialId& cred_id : found_credential_ids) {
+    Credential registration(cred_id,
+                            mutable_state()->FindRegistration(cred_id));
     if (registration.second->counter.has_value()) {
       (*registration.second->counter)++;
     }
@@ -1855,9 +1893,9 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
     }
 
     if (!done_first) {
-      if (found_registrations.size() > 1) {
-        DCHECK_LT(found_registrations.size(), 256u);
-        assertion.num_credentials = found_registrations.size();
+      if (found_credential_ids.size() > 1) {
+        DCHECK_LT(found_credential_ids.size(), 256u);
+        assertion.num_credentials = found_credential_ids.size();
       }
       *response = EncodeGetAssertionResponse(
           assertion, config_.allow_invalid_utf8_in_credential_entities);

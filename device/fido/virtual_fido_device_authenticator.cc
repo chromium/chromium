@@ -5,8 +5,10 @@
 #include "device/fido/virtual_fido_device_authenticator.h"
 
 #include <algorithm>
+#include <ranges>
 
-#include "base/containers/to_vector.h"
+#include "base/check.h"
+#include "base/containers/span.h"
 #include "crypto/hash.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/fido_device_authenticator.h"
@@ -35,30 +37,51 @@ void VirtualFidoDeviceAuthenticator::GetPlatformCredentialInfoForRequest(
       crypto::hash::Sha256(request.rp_id);
   if (request.allow_list.empty()) {
     // Discoverable credentials are found if the allow-list is empty.
+    // Only return the most recently created credential per (RP ID, user ID).
     for (const auto& [key, entries] :
          virtual_device->mutable_state()->resident_registrations) {
       if (rp_id_hash == key.first) {
-        for (const auto& entry : entries) {
-          credentials.emplace_back(
-              AuthenticatorType::kOther, request.rp_id, entry.first,
-              entry.second.user.value_or(PublicKeyCredentialUserEntity()),
-              std::nullopt);
-        }
+        CHECK(!entries.empty());
+        const auto& entry = entries.back();
+        credentials.emplace_back(
+            AuthenticatorType::kOther, request.rp_id, entry.first,
+            entry.second.user.value_or(PublicKeyCredentialUserEntity()),
+            std::nullopt);
       }
     }
   } else {
     // Otherwise any credentials are found if enumerated in the allowlist.
+    const auto in_allow_list = [&request](base::span<const uint8_t> cred_id) {
+      return std::ranges::any_of(
+          request.allow_list, [&cred_id](const auto& cred_descriptor) {
+            return std::ranges::equal(cred_descriptor.id, cred_id);
+          });
+    };
     for (const auto& [cred_id, registration] :
-         virtual_device->mutable_state()->GetAllRegistrations()) {
-      if (rp_id_hash == registration->application_parameter &&
-          std::ranges::any_of(
-              request.allow_list, [&cred_id](const auto& cred_descriptor) {
-                return std::ranges::equal(cred_descriptor.id, cred_id);
-              })) {
+         virtual_device->mutable_state()->non_resident_registrations) {
+      if (rp_id_hash == registration.application_parameter &&
+          in_allow_list(cred_id)) {
         credentials.emplace_back(
-            AuthenticatorType::kOther, request.rp_id, base::ToVector(cred_id),
-            registration->user.value_or(PublicKeyCredentialUserEntity()),
+            AuthenticatorType::kOther, request.rp_id, cred_id,
+            registration.user.value_or(PublicKeyCredentialUserEntity()),
             std::nullopt);
+      }
+    }
+    // For resident credentials sharing an (RP ID, user ID), only return the
+    // most recently created matching credential.
+    for (const auto& [key, entries] :
+         virtual_device->mutable_state()->resident_registrations) {
+      if (rp_id_hash != key.first) {
+        continue;
+      }
+      for (const auto& entry : std::views::reverse(entries)) {
+        if (in_allow_list(entry.first)) {
+          credentials.emplace_back(
+              AuthenticatorType::kOther, request.rp_id, entry.first,
+              entry.second.user.value_or(PublicKeyCredentialUserEntity()),
+              std::nullopt);
+          break;
+        }
       }
     }
   }

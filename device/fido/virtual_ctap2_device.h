@@ -142,6 +142,11 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualCtap2Device
     // the device will store before returning KEY_STORE_FULL.
     size_t resident_credential_storage = 3;
 
+    // maximum_credential_count_per_rp_and_user is the maximum number of
+    // resident credentials stored per (RP ID, user handle) tuple. When
+    // exceeded, the oldest credential is evicted. Must be at least 1.
+    size_t maximum_credential_count_per_rp_and_user = 1;
+
     // return_immediate_invalid_credential_error causes an INVALID_CREDENTIAL
     // error to be returned from GetAssertion, before getting a touch, when no
     // credentials are recognised. This behaviour is exhibited by some CTAP2

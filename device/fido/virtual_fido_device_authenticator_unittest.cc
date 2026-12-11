@@ -13,11 +13,14 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "crypto/hash.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/discoverable_credential_metadata.h"
 #include "device/fido/fido_request_handler_base.h"
+#include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
+#include "device/fido/public/public_key_credential_descriptor.h"
 #include "device/fido/public/public_key_credential_rp_entity.h"
 #include "device/fido/public/public_key_credential_user_entity.h"
 #include "device/fido/virtual_ctap2_device.h"
@@ -159,6 +162,73 @@ TEST_F(VirtualFidoDeviceAuthenticatorTest,
         std::get<1>(future.Get()),
         FidoRequestHandlerBase::RecognizedCredential::kHasRecognizedCredential);
     authenticator_state_->ClearRegistrations();
+  }
+}
+
+TEST_F(VirtualFidoDeviceAuthenticatorTest,
+       GetPlatformCredentialInfoForRequestBackedUpCredentials) {
+  constexpr char kRpId[] = "forgerfamily.com";
+  authenticator_state_->transport = FidoTransportProtocol::kInternal;
+
+  PublicKeyCredentialRpEntity rp(kRpId);
+  PublicKeyCredentialUserEntity user(std::vector<uint8_t>{1, 2, 3, 4});
+  std::vector<uint8_t> id1 = {1, 2, 3, 4};
+  std::vector<uint8_t> id2 = {5, 6, 7, 8};
+
+  // Populate two ordered resident credentials (id1 oldest, id2 newest) for the
+  // same (RP ID, user ID).
+  auto rp_id_hash = crypto::hash::Sha256(kRpId);
+  auto& entries =
+      authenticator_state_->resident_registrations[{rp_id_hash, user.id}];
+  for (const auto& id : {id1, id2}) {
+    VirtualFidoDevice::RegistrationData reg(
+        std::make_unique<VirtualFidoDevice::PrivateKey>(
+            CoseAlgorithmIdentifier::kEs256),
+        rp_id_hash, /*counter=*/0);
+    reg.is_resident = true;
+    reg.rp = rp;
+    reg.user = user;
+    entries.emplace_back(id, std::move(reg));
+  }
+
+  DiscoverableCredentialMetadata expected1(AuthenticatorType::kOther, kRpId,
+                                           id1, user, std::nullopt);
+  DiscoverableCredentialMetadata expected2(AuthenticatorType::kOther, kRpId,
+                                           id2, user, std::nullopt);
+
+  {
+    // Empty allow-list returns only the most recent credential (id2).
+    CtapGetAssertionRequest request(kRpId, /*client_data_json=*/"");
+    CredentialInfoFuture future;
+    authenticator_->GetPlatformCredentialInfoForRequest(
+        request, CtapGetAssertionOptions(), future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_THAT(std::get<0>(future.Get()), testing::ElementsAre(expected2));
+  }
+  {
+    // Non-empty allow-list containing both [id1, id2] returns only id2.
+    CtapGetAssertionRequest request(kRpId, /*client_data_json=*/"");
+    request.allow_list = {
+        PublicKeyCredentialDescriptor(CredentialType::kPublicKey, id1),
+        PublicKeyCredentialDescriptor(CredentialType::kPublicKey, id2),
+    };
+    CredentialInfoFuture future;
+    authenticator_->GetPlatformCredentialInfoForRequest(
+        request, CtapGetAssertionOptions(), future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_THAT(std::get<0>(future.Get()), testing::ElementsAre(expected2));
+  }
+  {
+    // Non-empty allow-list containing only [id1] returns id1.
+    CtapGetAssertionRequest request(kRpId, /*client_data_json=*/"");
+    request.allow_list = {
+        PublicKeyCredentialDescriptor(CredentialType::kPublicKey, id1),
+    };
+    CredentialInfoFuture future;
+    authenticator_->GetPlatformCredentialInfoForRequest(
+        request, CtapGetAssertionOptions(), future.GetCallback());
+    EXPECT_TRUE(future.Wait());
+    EXPECT_THAT(std::get<0>(future.Get()), testing::ElementsAre(expected1));
   }
 }
 
