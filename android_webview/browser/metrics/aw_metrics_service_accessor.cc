@@ -4,15 +4,14 @@
 
 #include "android_webview/browser/metrics/aw_metrics_service_accessor.h"
 
-#include <algorithm>
-#include <map>
-#include <vector>
+#include <optional>
 
 #include "android_webview/browser/metrics/aw_metrics_service_client.h"
-#include "base/containers/flat_set.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/pass_key.h"
 #include "components/variations/synthetic_trial_registry.h"
 #include "components/variations/synthetic_trials.h"
 #include "content/public/browser/browser_thread.h"
@@ -21,8 +20,9 @@ namespace android_webview {
 namespace {
 
 struct ExperimentState {
+  // Synchronizes access with ClearAllExternalExperimentsForTesting().
   base::Lock lock;
-  base::flat_set<int> experiments GUARDED_BY(lock);
+  std::optional<int> prefetch_experiment GUARDED_BY(lock);
 };
 
 ExperimentState& GetExperimentState() {
@@ -33,35 +33,39 @@ ExperimentState& GetExperimentState() {
 }  // namespace
 
 // static
-void AwMetricsServiceAccessor::RegisterExternalExperiment(
-    const std::vector<int>& experiment_ids) {
+void AwMetricsServiceAccessor::RegisterPrefetchExternalExperiment(
+    std::optional<int> experiment_id) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   TRACE_EVENT0("android_webview",
-               "AwMetricsServiceAccessor::RegisterExternalExperiment");
+               "AwMetricsServiceAccessor::RegisterPrefetchExternalExperiment");
 
-  base::flat_set<int> incoming_ids(experiment_ids);
-
-  ExperimentState& state = GetExperimentState();
-  std::vector<int> final_ids;
-  {
-    base::AutoLock lock(state.lock);
-    // Check if the experiment IDs have actually changed to avoid redundant
-    // calls.
-    if (state.experiments == incoming_ids) {
-      return;
-    }
-
-    state.experiments = std::move(incoming_ids);
-    final_ids.assign(state.experiments.begin(), state.experiments.end());
+  metrics::MetricsService* service =
+      AwMetricsServiceClient::GetInstance()->GetMetricsService();
+  if (!service) {
+    return;
   }
 
-  // We always use kOverrideExistingIds to ensure the latest set of active
-  // experiments is reflected in the registry.
-  AwMetricsServiceClient* client = AwMetricsServiceClient::GetInstance();
-  if (metrics::MetricsService* service = client->GetMetricsService()) {
-    service->GetSyntheticTrialRegistry()->RegisterExternalExperiments(
-        base::PassKey<AwMetricsServiceAccessor>(), final_ids,
-        variations::SyntheticTrialRegistry::kOverrideExistingIds,
+  std::optional<int> previous_id;
+  ExperimentState& state = GetExperimentState();
+  {
+    base::AutoLock lock(state.lock);
+    if (state.prefetch_experiment == experiment_id) {
+      return;
+    }
+    previous_id = state.prefetch_experiment;
+    state.prefetch_experiment = experiment_id;
+  }
+
+  base::PassKey<AwMetricsServiceAccessor> pass_key;
+  variations::SyntheticTrialRegistry* registry =
+      service->GetSyntheticTrialRegistry();
+  if (previous_id.has_value()) {
+    registry->UnregisterExternalExperiments(pass_key, {*previous_id});
+  }
+  if (experiment_id.has_value()) {
+    registry->RegisterExternalExperiments(
+        pass_key, {*experiment_id},
+        variations::SyntheticTrialRegistry::kDoNotOverrideExistingIds,
         variations::SyntheticTrialAnnotationMode::kNextLog);
   }
 }
@@ -70,7 +74,7 @@ void AwMetricsServiceAccessor::RegisterExternalExperiment(
 void AwMetricsServiceAccessor::ClearAllExternalExperimentsForTesting() {
   ExperimentState& state = GetExperimentState();
   base::AutoLock lock(state.lock);
-  state.experiments.clear();
+  state.prefetch_experiment.reset();
 }
 
 }  // namespace android_webview

@@ -238,16 +238,10 @@ void AwPrefetchManager::SetOrClearExternalPrefetchExperiment(
     std::optional<int> variations_id) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  std::vector<int> experiment_ids;
-  if (variations_id.has_value()) {
-    experiment_ids.push_back(variations_id.value());
-  }
-
   // Always invoke registration to ensure the metrics state is synchronized
-  // with the current request. Providing an empty ID list is necessary to
-  // clear state from previous requests if the current one lacks a
-  // Variations ID.
-  AwMetricsServiceAccessor::RegisterExternalExperiment(experiment_ids);
+  // with the current request. Passing std::nullopt clears state from previous
+  // requests if the current one lacks a Variations ID.
+  AwMetricsServiceAccessor::RegisterPrefetchExternalExperiment(variations_id);
 }
 
 // static

@@ -4,9 +4,12 @@
 
 #include "android_webview/browser/metrics/aw_metrics_service_accessor.h"
 
+#include <memory>
+#include <optional>
 #include <vector>
 
 #include "android_webview/browser/metrics/aw_metrics_test_utils.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/variations/active_field_trials.h"
 #include "components/variations/synthetic_trial_registry.h"
@@ -38,54 +41,45 @@ class AwMetricsServiceAccessorTest : public AwMetricsTestBase {
         ->GetMetricsService()
         ->GetSyntheticTrialRegistry();
   }
+
+  void RegisterPrefetchExternalExperiment(std::optional<int> experiment_id) {
+    AwMetricsServiceAccessor::RegisterPrefetchExternalExperiment(experiment_id);
+  }
 };
 
 TEST_F(AwMetricsServiceAccessorTest,
-       RegisterExternalExperimentUpdatesCorrectly) {
-  // Setup allowlist:
-  // 100 -> StudyA,Group1
-  // 101 -> StudyA,Group2
-  // 200 -> StudyB,Group1
+       RegisterPrefetchExternalExperimentUpdatesCorrectly) {
+  constexpr int kStudyAGroup1Id = 100;
+  constexpr int kStudyAGroup2Id = 101;
+  constexpr int kStudyBGroup1Id = 200;
+
   base::test::ScopedFeatureList feature_list;
   base::FieldTrialParams params;
-  params["100"] = "StudyA,Group1";
-  params["101"] = "StudyA,Group2";
-  params["200"] = "StudyB,Group1";
+  params[base::NumberToString(kStudyAGroup1Id)] = "StudyA,Group1";
+  params[base::NumberToString(kStudyAGroup2Id)] = "StudyA,Group2";
+  params[base::NumberToString(kStudyBGroup1Id)] = "StudyB,Group1";
   feature_list.InitAndEnableFeatureWithParameters(
       variations::internal::kExternalExperimentAllowlist, params);
 
-  // 1. Register ID 100
-  AwMetricsServiceAccessor::RegisterExternalExperiment({100});
+  RegisterPrefetchExternalExperiment(kStudyAGroup1Id);
 
-  std::vector<variations::ActiveGroupId> trials;
-  trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  std::vector<variations::ActiveGroupId> trials =
+      GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
   EXPECT_TRUE(HasTrial(trials, "StudyA", "Group1"));
 
-  // 2. Register ID 200 (Replaces StudyA if it were the same study, but here it
-  // adds StudyB) Note: Since we use kOverrideExistingIds in the accessor, this
-  // replaces the whole set.
-  AwMetricsServiceAccessor::RegisterExternalExperiment({200});
+  RegisterPrefetchExternalExperiment(kStudyBGroup1Id);
 
   trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
   EXPECT_FALSE(HasTrial(trials, "StudyA", "Group1"));
   EXPECT_TRUE(HasTrial(trials, "StudyB", "Group1"));
 
-  // 3. Register multiple IDs
-  AwMetricsServiceAccessor::RegisterExternalExperiment({100, 200});
-  trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
-  EXPECT_TRUE(HasTrial(trials, "StudyA", "Group1"));
-  EXPECT_TRUE(HasTrial(trials, "StudyB", "Group1"));
-
-  // 4. Update StudyA to Group2
-  AwMetricsServiceAccessor::RegisterExternalExperiment({101, 200});
+  RegisterPrefetchExternalExperiment(kStudyAGroup2Id);
 
   trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
-  EXPECT_FALSE(HasTrial(trials, "StudyA", "Group1"));
+  EXPECT_FALSE(HasTrial(trials, "StudyB", "Group1"));
   EXPECT_TRUE(HasTrial(trials, "StudyA", "Group2"));
-  EXPECT_TRUE(HasTrial(trials, "StudyB", "Group1"));
 
-  // 5. Unregister all (empty list)
-  AwMetricsServiceAccessor::RegisterExternalExperiment({});
+  RegisterPrefetchExternalExperiment(std::nullopt);
 
   trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
   EXPECT_FALSE(HasTrial(trials, "StudyA", "Group2"));
@@ -93,34 +87,102 @@ TEST_F(AwMetricsServiceAccessorTest,
 }
 
 TEST_F(AwMetricsServiceAccessorTest,
-       RegisterExternalExperimentOrderingAgnostic) {
-  // Setup allowlist:
-  // 100 -> StudyA,Group1
-  // 101 -> StudyA,Group2
+       RegisterPrefetchExternalExperimentRepeatIsNoOp) {
+  constexpr int kStudyAGroup1Id = 100;
+  constexpr int kStudyBGroup1Id = 200;
+
   base::test::ScopedFeatureList feature_list;
   base::FieldTrialParams params;
-  params["100"] = "StudyA,Group1";
-  params["101"] = "StudyA,Group2";
+  params[base::NumberToString(kStudyAGroup1Id)] = "StudyA,Group1";
+  params[base::NumberToString(kStudyBGroup1Id)] = "StudyB,Group1";
   feature_list.InitAndEnableFeatureWithParameters(
       variations::internal::kExternalExperimentAllowlist, params);
 
-  // 1. Register {100, 101}
-  AwMetricsServiceAccessor::RegisterExternalExperiment({100, 101});
+  RegisterPrefetchExternalExperiment(kStudyAGroup1Id);
+  std::vector<variations::ActiveGroupId> trials =
+      GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  EXPECT_TRUE(HasTrial(trials, "StudyA", "Group1"));
 
-  std::vector<variations::ActiveGroupId> trials;
+  // Repeating the same ID is a no-op and preserves the trial.
+  RegisterPrefetchExternalExperiment(kStudyAGroup1Id);
   trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
   EXPECT_TRUE(HasTrial(trials, "StudyA", "Group1"));
-  EXPECT_TRUE(HasTrial(trials, "StudyA", "Group2"));
 
-  // 2. Register {101, 100} (Different order)
-  // This should be a no-op and NOT crash or change anything.
-  // We can't easily verify "no-op" without a mock, but we verify it doesn't
-  // remove the trials.
-  AwMetricsServiceAccessor::RegisterExternalExperiment({101, 100});
-
+  // Replacing with a different ID swaps cleanly.
+  RegisterPrefetchExternalExperiment(kStudyBGroup1Id);
   trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
-  EXPECT_TRUE(HasTrial(trials, "StudyA", "Group1"));
-  EXPECT_TRUE(HasTrial(trials, "StudyA", "Group2"));
+  EXPECT_FALSE(HasTrial(trials, "StudyA", "Group1"));
+  EXPECT_TRUE(HasTrial(trials, "StudyB", "Group1"));
+}
+
+TEST_F(AwMetricsServiceAccessorTest,
+       RegisterPrefetchExternalExperimentPreservesOtherExternalTrials) {
+  constexpr int kOtherTrialId = 100;
+  constexpr int kPrefetch1Id = 200;
+  constexpr int kPrefetch2Id = 300;
+
+  base::test::ScopedFeatureList feature_list;
+  base::FieldTrialParams params;
+  params[base::NumberToString(kOtherTrialId)] = "StudyOther,Group1";
+  params[base::NumberToString(kPrefetch1Id)] = "StudyPrefetch1,Group1";
+  params[base::NumberToString(kPrefetch2Id)] = "StudyPrefetch2,Group1";
+  feature_list.InitAndEnableFeatureWithParameters(
+      variations::internal::kExternalExperimentAllowlist, params);
+
+  // Register an independent external trial outside Prefetch.
+  GetRegistry()->RegisterExternalExperimentsForTesting(
+      {kOtherTrialId},
+      variations::SyntheticTrialRegistry::kDoNotOverrideExistingIds);
+
+  // Setting, updating, and clearing Prefetch must preserve the other trial.
+  RegisterPrefetchExternalExperiment(kPrefetch1Id);
+  std::vector<variations::ActiveGroupId> trials =
+      GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  EXPECT_TRUE(HasTrial(trials, "StudyOther", "Group1"));
+  EXPECT_TRUE(HasTrial(trials, "StudyPrefetch1", "Group1"));
+
+  RegisterPrefetchExternalExperiment(kPrefetch2Id);
+  trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  EXPECT_TRUE(HasTrial(trials, "StudyOther", "Group1"));
+  EXPECT_FALSE(HasTrial(trials, "StudyPrefetch1", "Group1"));
+  EXPECT_TRUE(HasTrial(trials, "StudyPrefetch2", "Group1"));
+
+  RegisterPrefetchExternalExperiment(std::nullopt);
+  trials = GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  EXPECT_TRUE(HasTrial(trials, "StudyOther", "Group1"));
+  EXPECT_FALSE(HasTrial(trials, "StudyPrefetch2", "Group1"));
+}
+
+TEST_F(AwMetricsServiceAccessorTest,
+       RegisterPrefetchExternalExperimentNoOpsBeforeMetricsServiceInit) {
+  constexpr int kPrefetchId = 200;
+
+  base::test::ScopedFeatureList feature_list;
+  base::FieldTrialParams params;
+  params[base::NumberToString(kPrefetchId)] = "StudyPrefetch,Group1";
+  feature_list.InitAndEnableFeatureWithParameters(
+      variations::internal::kExternalExperimentAllowlist, params);
+
+  // Reset singleton so MetricsService is initially null.
+  AwMetricsServiceClient::ClearInstanceForTesting();
+  auto uninitialized_client = std::make_unique<TestMetricsServiceClient>();
+  AwMetricsServiceClient* raw_client = uninitialized_client.get();
+  uninitialized_client->Initialize(prefs_.get());
+  AwMetricsServiceClient::SetInstance(std::move(uninitialized_client));
+
+  ASSERT_EQ(raw_client->GetMetricsService(), nullptr);
+  // Calls before MetricsService initialization are safe no-ops and do not
+  // pollute cached state.
+  RegisterPrefetchExternalExperiment(kPrefetchId);
+
+  // Once MetricsService initializes, registering the same ID still succeeds.
+  raw_client->PostFeatureListSetup();
+  ASSERT_NE(raw_client->GetMetricsService(), nullptr);
+  RegisterPrefetchExternalExperiment(kPrefetchId);
+
+  std::vector<variations::ActiveGroupId> trials =
+      GetRegistry()->GetCurrentSyntheticFieldTrialsForTest();
+  EXPECT_TRUE(HasTrial(trials, "StudyPrefetch", "Group1"));
 }
 
 }  // namespace android_webview

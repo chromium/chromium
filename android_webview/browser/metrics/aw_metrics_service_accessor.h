@@ -5,9 +5,8 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_METRICS_AW_METRICS_SERVICE_ACCESSOR_H_
 #define ANDROID_WEBVIEW_BROWSER_METRICS_AW_METRICS_SERVICE_ACCESSOR_H_
 
-#include <vector>
+#include <optional>
 
-#include "base/gtest_prod_util.h"
 #include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_service_accessor.h"
 #include "components/variations/synthetic_trial_registry.h"
@@ -25,15 +24,15 @@ class AwMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class AwPrefetchManager;
   friend class AwMetricsTestBase;
   friend class AwMetricsServiceAccessorTest;
-  FRIEND_TEST_ALL_PREFIXES(AwMetricsServiceAccessorTest,
-                           RegisterExternalExperimentUpdatesCorrectly);
-  FRIEND_TEST_ALL_PREFIXES(AwMetricsServiceAccessorTest,
-                           RegisterExternalExperimentOrderingAgnostic);
 
-  // Must be called from the UI thread because
-  // `AwMetricsServiceClient::GetInstance()` is bound to the UI thread.
-  static void RegisterExternalExperiment(
-      const std::vector<int>& experiment_ids);
+  // Registers or clears the Prefetch-controlled external experiment ID using
+  // `kNextLog` annotation mode. Preserves externally managed trials registered
+  // by other callers via `kDoNotOverrideExistingIds`, unregistering only the
+  // previously active Prefetch ID when replaced or cleared. Must be called from
+  // the UI thread because `AwMetricsServiceClient::GetInstance()` is bound to
+  // the UI thread.
+  static void RegisterPrefetchExternalExperiment(
+      std::optional<int> experiment_id);
 
   static void ClearAllExternalExperimentsForTesting();
 };
