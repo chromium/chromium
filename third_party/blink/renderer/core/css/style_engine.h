@@ -299,6 +299,7 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
     return active_tree_scopes_;
   }
 
+  bool InActiveStyleUpdate() const { return in_active_style_update_; }
   bool NeedsActiveStyleUpdate() const;
   void SetNeedsActiveStyleUpdate(TreeScope&);
   void AddStyleSheetCandidateNode(Node&);
@@ -1172,8 +1173,10 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   bool in_apply_animated_style_{false};
   bool in_apply_animation_update_{false};
   bool in_ensure_computed_style_{false};
+  bool in_active_style_update_{false};
   bool viewport_style_dirty_{false};
   bool fonts_need_update_{false};
+  bool needs_font_face_invalidation_{false};
   bool counter_styles_need_update_{false};
   bool position_try_styles_dirty_{false};
   bool needs_style_update_on_navigation_{false};

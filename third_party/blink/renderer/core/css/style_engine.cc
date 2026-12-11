@@ -688,9 +688,14 @@ void StyleEngine::UpdateActiveStyleSheets() {
   }
 
   DCHECK(!GetDocument().InStyleRecalc());
+  // TODO(crbug.com/581395122): Promote to CHECK once non-reentrancy hardening
+  // lands in the follow-up CL.
+  DCHECK(!in_active_style_update_);
   DCHECK(GetDocument().IsActive());
 
   TRACE_EVENT0("blink,blink_style", "StyleEngine::updateActiveStyleSheets");
+
+  base::AutoReset<bool> updating_active_style(&in_active_style_update_, true);
 
   if (user_style_dirty_) {
     UpdateActiveUserStyleSheets();
@@ -797,12 +802,24 @@ void StyleEngine::UpdateActiveStyleSheets() {
     }
   }
 
-  probe::ActiveStyleSheetsUpdated(document_);
-
   dirty_tree_scopes_.clear();
   document_scope_dirty_ = false;
   tree_scopes_removed_ = false;
   user_style_dirty_ = false;
+
+  // TODO(crbug.com/595920169): Remove needs_font_face_invalidation_ and invoke
+  // FontFaceInvalidated() directly once DevTools defers protocol flushes across
+  // Blink lifecycle updates.
+  // Notify font-face invalidation once active stylesheet collections and dirty
+  // flags are updated, while in_active_style_update_ is still true so
+  // InspectorCSSAgent defers any flush for this document.
+  if (needs_font_face_invalidation_) {
+    needs_font_face_invalidation_ = false;
+    GetFontSelector()->FontFaceInvalidated(
+        FontInvalidationReason::kGeneralInvalidation);
+  }
+
+  probe::ActiveStyleSheetsUpdated(document_);
 }
 
 MixinMap StyleEngine::EffectiveMixinsForTreeScope(TreeScope& tree_scope) {
@@ -1146,6 +1163,7 @@ void StyleEngine::DidDetach() {
     font_selector_->GetFontFaceCache()->ClearAll();
   }
   font_selector_ = nullptr;
+  needs_font_face_invalidation_ = false;
   if (environment_variables_) {
     environment_variables_->DetachFromParent();
   }
@@ -3075,7 +3093,6 @@ void StyleEngine::ApplyUserRuleSetChanges(
   DCHECK(global_rule_set_);
   HeapHashSet<Member<RuleSet>> changed_rule_sets;
 
-  bool invalidated_fonts = false;
   ScopedStyleResolver* font_rebuild_resolver = nullptr;
 
   ActiveSheetsChange change = CompareActiveStyleSheets(
@@ -3121,8 +3138,10 @@ void StyleEngine::ApplyUserRuleSetChanges(
     } else {
       const ActiveStyleSheetVector& author_sheets =
           document_style_sheet_collection_->ActiveStyleSheets();
-      invalidated_fonts = RebuildCSSConnectedFontFaces(
-          old_style_sheets, new_style_sheets, author_sheets, author_sheets);
+      if (RebuildCSSConnectedFontFaces(old_style_sheets, new_style_sheets,
+                                       author_sheets, author_sheets)) {
+        needs_font_face_invalidation_ = true;
+      }
     }
   }
 
@@ -3211,13 +3230,6 @@ void StyleEngine::ApplyUserRuleSetChanges(
   if (font_rebuild_resolver) {
     font_rebuild_resolver->SetPendingOldUserStyleSheets(old_style_sheets);
   }
-
-  // We're deferring the font face invalidation because when it reaches the
-  // inspector, it may cause another style update which re-enters this method.
-  if (invalidated_fonts) {
-    GetFontSelector()->FontFaceInvalidated(
-        FontInvalidationReason::kGeneralInvalidation);
-  }
 }
 
 void StyleEngine::ApplyRuleSetChanges(
@@ -3246,7 +3258,6 @@ void StyleEngine::ApplyRuleSetChanges(
     changed_rule_flags = kRuleSetFlagsAll;
   }
 
-  bool invalidated_fonts = false;
   bool rebuild_font_face_cache =
       change == kActiveSheetsChanged &&
       changed_rule_flags.Has(RuleSetFlag::kFontFaceRules) &&
@@ -3356,11 +3367,12 @@ void StyleEngine::ApplyRuleSetChanges(
           author_sheets_changed ? old_style_sheets : new_style_sheets,
           new_style_sheets);
     }
-    invalidated_fonts =
-        changed_rule_flags.HasAny({RuleSetFlag::kFontFaceRules,
+    if (changed_rule_flags.HasAny({RuleSetFlag::kFontFaceRules,
                                    RuleSetFlag::kFontPaletteValuesRules,
                                    RuleSetFlag::kFontFeatureValuesRules}) ||
-        has_rebuilt_font_face_cache;
+        has_rebuilt_font_face_cache) {
+      needs_font_face_invalidation_ = true;
+    }
   }
 
   if (changed_rule_flags.Has(RuleSetFlag::kPositionTryRules)) {
@@ -3393,11 +3405,6 @@ void StyleEngine::ApplyRuleSetChanges(
       // them.
       resolver.AddImplicitScopeTriggers(0, new_style_sheets);
     }
-  }
-
-  if (invalidated_fonts) {
-    GetFontSelector()->FontFaceInvalidated(
-        FontInvalidationReason::kGeneralInvalidation);
   }
 }
 

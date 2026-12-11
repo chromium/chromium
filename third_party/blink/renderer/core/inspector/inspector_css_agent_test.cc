@@ -12,6 +12,7 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
@@ -19,6 +20,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
+#include "third_party/blink/public/web/web_css_origin.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_font_face_descriptors.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybuffer_arraybufferview_string.h"
 #include "third_party/blink/renderer/core/core_probe_sink.h"
@@ -32,9 +34,12 @@
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
 #include "third_party/blink/renderer/core/css/font_face.h"
 #include "third_party/blink/renderer/core/css/font_face_cache.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
 #include "third_party/blink/renderer/core/css/properties/css_property.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
+#include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
@@ -42,6 +47,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/devtools_agent.h"
 #include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
@@ -425,6 +431,58 @@ class InspectorCSSAgentTest : public PageTestBase {
   }
 
   FlushingFrontendChannel& Channel() { return channel_; }
+
+  // Sets up a CSP `font-src 'none'` document with an initial shadow stylesheet
+  // and verifies that a synchronous `Audits.issueAdded` ->
+  // `GetFrontend()->flush()` triggered by `mutate_font_sheets` during
+  // `UpdateActiveStyle()` does not re-enter `UpdateActiveStyleSheets()` and
+  // defers `CSS.styleSheetAdded`.
+  void VerifyDeferredFlushDuringActiveStyleUpdate(
+      const char* html,
+      base::FunctionRef<void()> mutate_font_sheets) {
+    InspectorCSSAgent* agent = CreateAttachedInspectorCSSAgent();
+    SetHtmlInnerHTML(html);
+    ShadowRoot& shadow = GetElementById("host")->AttachShadowRootForTesting(
+        ShadowRootMode::kOpen);
+    shadow.SetInnerHTMLWithoutTrustedTypes(
+        "<style>.s1 { color: green; }</style>");
+    UpdateAllLifecyclePhasesForTest();
+    agent->FlushPendingProtocolNotifications();
+    Channel().ClearNotifications();
+
+    // Queue `GetDocument()` in `invalidated_documents_` as if an earlier
+    // active-stylesheet update in the same turn has not flushed yet.
+    agent->ActiveStyleSheetsUpdated(&GetDocument());
+
+    ASSERT_NO_FATAL_FAILURE(mutate_font_sheets());
+    Element* shadow_style =
+        GetDocument().CreateRawElement(html_names::kStyleTag);
+    shadow_style->setTextContent(".s2 { color: blue; }");
+    shadow.AppendChild(shadow_style);
+
+    GetStyleEngine().UpdateActiveStyle();
+
+    EXPECT_EQ(1, Channel().FlushCount());
+    EXPECT_TRUE(HasInvalidatedDocument(agent, &GetDocument()));
+    const Vector<String>& notifications = Channel().Notifications();
+    EXPECT_FALSE(
+        std::ranges::any_of(notifications, [](const String& notification) {
+          return notification.contains("CSS.styleSheetAdded");
+        }));
+
+    agent->FlushPendingProtocolNotifications();
+    auto audits_it =
+        std::ranges::find_if(notifications, [](const String& notification) {
+          return notification.contains("Audits.issueAdded");
+        });
+    auto added_it =
+        std::ranges::find_if(notifications, [](const String& notification) {
+          return notification.contains("CSS.styleSheetAdded");
+        });
+    ASSERT_NE(audits_it, notifications.end());
+    ASSERT_NE(added_it, notifications.end());
+    EXPECT_LT(audits_it, added_it);
+  }
 
   // Sets up an attached agent with a 9-document map (4 invalidated) and a
   // `"Reentrant"` font that calls FontsUpdated() during EnsureComputedStyle().
@@ -2359,6 +2417,98 @@ TEST_F(InspectorCSSAgentTest,
   EXPECT_TRUE(session_host.Notifications()[0].contains("CSS.styleSheetAdded"));
   EXPECT_TRUE(
       session_host.Notifications()[1].contains("CSS.mediaQueryResultChanged"));
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsDefersDuringActiveStyleUpdate) {
+  // `ApplyRuleSetChanges()` -> `FontFace::Create()` ->
+  // `CSSFontFaceSrcValue::Fetch()` synchronously emits `Audits.issueAdded` ->
+  // `GetFrontend()->flush()` while shadow-tree `pending_active_style_sheets_`
+  // is still populated.
+  VerifyDeferredFlushDuringActiveStyleUpdate(
+      R"HTML(
+        <head>
+          <meta http-equiv="Content-Security-Policy" content="font-src 'none'">
+        </head>
+        <body>
+          <style>.a { color: red; }</style>
+          <div id="host"></div>
+        </body>
+      )HTML",
+      [&]() {
+        Element* font_style =
+            GetDocument().CreateRawElement(html_names::kStyleTag);
+        font_style->setTextContent(
+            "@font-face { font-family: blocked; "
+            "src: url('https://example.invalid/blocked.woff2'); }");
+        GetDocument().body()->AppendChild(font_style);
+      });
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsDefersDuringUserActiveStyleUpdate) {
+  // `UpdateActiveUserStyleSheets()` -> `ApplyUserRuleSetChanges()` ->
+  // `RebuildCSSConnectedFontFaces()` -> `FontFace::Create()` triggers
+  // `Audits.issueAdded` -> `GetFrontend()->flush()` while `user_style_dirty_`
+  // is still set and `active_user_style_sheets_` has not yet been swapped.
+  VerifyDeferredFlushDuringActiveStyleUpdate(
+      R"HTML(
+        <head>
+          <meta http-equiv="Content-Security-Policy" content="font-src 'none'">
+        </head>
+        <body>
+          <div id="host"></div>
+        </body>
+      )HTML",
+      [&]() {
+        ASSERT_FALSE(GetDocument().GetScopedStyleResolver());
+        auto* context = MakeGarbageCollected<CSSParserContext>(GetDocument());
+        auto* user_sheet = MakeGarbageCollected<StyleSheetContents>(context);
+        user_sheet->ParseString(
+            "@font-face { font-family: blocked_user; "
+            "src: url('https://example.invalid/blocked-user.woff2'); }");
+        GetStyleEngine().InjectSheet(StyleSheetKey("blocked_user_font"),
+                                     user_sheet, WebCssOrigin::kUser);
+      });
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsDefersDuringLifecycleUpdate) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  UpdateAllLifecyclePhasesForTest();
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".b { color: blue; }");
+  GetDocument().body()->AppendChild(extra_style);
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+
+  DocumentLifecycle& lifecycle = GetDocument().Lifecycle();
+  lifecycle.EnsureStateAtMost(DocumentLifecycle::kStyleClean);
+  lifecycle.AdvanceTo(DocumentLifecycle::kInPerformLayout);
+  ASSERT_FALSE(lifecycle.StateAllowsTreeMutations());
+  ASSERT_FALSE(GetDocument().InStyleRecalc());
+  ASSERT_FALSE(GetStyleEngine().InActiveStyleUpdate());
+
+  const Vector<String>& notifications = Channel().Notifications();
+  agent->MediaQueryResultChanged();
+  EXPECT_TRUE(notifications.empty());
+  EXPECT_TRUE(HasInvalidatedDocument(agent, &GetDocument()));
+
+  lifecycle.AdvanceTo(DocumentLifecycle::kAfterPerformLayout);
+  lifecycle.AdvanceTo(DocumentLifecycle::kLayoutClean);
+
+  agent->FlushPendingProtocolNotifications();
+  ASSERT_EQ(2u, notifications.size());
+  EXPECT_TRUE(notifications[0].contains("CSS.styleSheetAdded"));
+  EXPECT_TRUE(notifications[1].contains("CSS.mediaQueryResultChanged"));
 }
 
 }  // namespace blink

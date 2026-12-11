@@ -113,6 +113,7 @@
 #include "third_party/blink/renderer/core/css/zoom_adjusted_pixel_value.h"
 #include "third_party/blink/renderer/core/display_lock/display_lock_utilities.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -884,32 +885,36 @@ void InspectorCSSAgent::FlushPendingProtocolNotifications() {
   }
   base::AutoReset<bool> flushing_scope(
       &is_flushing_pending_protocol_notifications_, true);
-  // Track recalc deferrals separately rather than checking
+  // Track deferrals separately rather than checking
   // `invalidated_documents_.empty()` below: `UpdateActiveStyleSheets()` calls
   // `StyleEngine::ActiveStyleSheetsForInspector()`, whose
   // `probe::ActiveStyleSheetsUpdated()` synchronously re-inserts `document`
   // into `invalidated_documents_` even after `SetActiveStyleSheets()` has
   // already emitted its `styleSheetAdded` events.
-  bool any_deferred_for_recalc = false;
+  bool any_deferred = false;
   if (!invalidated_documents_.empty()) {
     HeapHashSet<Member<Document>> invalidated_documents;
     invalidated_documents_.swap(invalidated_documents);
     for (Document* document : invalidated_documents) {
-      // Defer documents currently in style recalc so we do not re-enter
+      // Defer documents in a lifecycle phase that forbids tree mutations (such
+      // as style recalc, layout, pre-paint, or paint) or currently updating
+      // active stylesheets so we do not re-enter
       // `StyleEngine::UpdateActiveStyle()`; they remain queued for a later
       // `DevToolsSession::FlushProtocolNotifications()`.
-      if (document->InStyleRecalc()) {
+      if (!document->Lifecycle().StateAllowsTreeMutations() ||
+          document->InStyleRecalc() ||
+          document->GetStyleEngine().InActiveStyleUpdate()) {
         invalidated_documents_.insert(document);
-        any_deferred_for_recalc = true;
+        any_deferred = true;
         continue;
       }
       UpdateActiveStyleSheets(document);
     }
   }
   // Only emit `mediaQueryResultChanged` once no invalidated documents are
-  // deferred for recalc so it is never delivered ahead of deferred
-  // `styleSheetAdded` notifications.
-  if (has_pending_media_query_result_changed_ && !any_deferred_for_recalc) {
+  // deferred so it is never delivered ahead of deferred `styleSheetAdded`
+  // notifications.
+  if (has_pending_media_query_result_changed_ && !any_deferred) {
     has_pending_media_query_result_changed_ = false;
     if (auto* frontend = GetFrontend()) {
       frontend->mediaQueryResultChanged();
