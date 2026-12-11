@@ -27,6 +27,7 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/observer_list.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -35,6 +36,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
@@ -48,6 +50,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/bookmarks/bookmark_parent_folder.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -227,10 +230,12 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/button/menu_button.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_separator.h"
+#include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_test_api.h"
 #include "ui/views/controls/webview/webview.h"
@@ -1519,6 +1524,23 @@ class FullWebUIOmniboxInteractiveTestBase
     return Steps(WaitForBrowserActive(), InstrumentTab(tab_id, 0),
                  WaitForWebContentsReady(tab_id),
                  FocusOmniboxAndWaitForPopupReady());
+  }
+
+  // Always shows the bookmarks bar, without slide animations, and returns the
+  // loaded bookmark model. The animation state is process-wide, so tests that
+  // call this must call `BookmarkBarView::DisableAnimationsForTesting(false)`
+  // before they return.
+  bookmarks::BookmarkModel* ShowBookmarksBar() {
+    BookmarkBarView::DisableAnimationsForTesting(true);
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        bookmarks::prefs::kShowBookmarkBar, true);
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        bookmarks::prefs::kBookmarkBarVisibilityState,
+        static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysShow));
+    auto* const model =
+        BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+    bookmarks::test::WaitForBookmarkModelToLoad(model);
+    return model;
   }
 
   // Waits until `AutocompleteController::result()` is empty (e.g. after WebUI
@@ -4996,17 +5018,8 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, NewTabKeepsPopup) {
 // and focused dismisses the popup and navigates to the bookmarked URL.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ClickBookmarksBarWhenOmniboxFocused) {
-  // Disable slide animations and ensure the bookmarks bar is always visible.
-  BookmarkBarView::DisableAnimationsForTesting(true);
-  browser()->GetProfile()->GetPrefs()->SetBoolean(
-      bookmarks::prefs::kShowBookmarkBar, true);
-  browser()->GetProfile()->GetPrefs()->SetInteger(
-      bookmarks::prefs::kBookmarkBarVisibilityState,
-      static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysShow));
-  // Populate the bookmark model with a test URL.
-  auto* const model =
-      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
-  bookmarks::test::WaitForBookmarkModelToLoad(model);
+  // Populate the always-visible bookmarks bar with a test URL.
+  auto* const model = ShowBookmarksBar();
   const GURL bookmark_url("chrome://version/");
   const std::u16string bookmark_title = u"TestBookmark";
   model->AddNewURL(model->bookmark_bar_node(), 0, bookmark_title, bookmark_url);
@@ -5055,6 +5068,103 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
   // Reset the process-wide animation state for subsequent tests.
   BookmarkBarView::DisableAnimationsForTesting(false);
 }
+
+#if defined(USE_AURA)
+// Verifies that a bookmark in a bookmarks bar folder opens on the first click
+// with the omnibox focused. The folder button opens its menu when the mouse is
+// released, but the press already activated the browser window, which restored
+// focus to the location bar, which posted a focus request for the popup.
+// Activating the popup in between took activation from the browser window, and
+// on ChromeOS, the click on the menu item then reactivated the browser window,
+// which cancelled the menu (crbug.com/584759637). See `IsPointerDown()` in
+// omnibox_popup_full_presenter.cc for why other Aura platforms keep the menu
+// open. There, the test still checks that the popup isn't activated while the
+// mouse button is down.
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       ClickBookmarkInFolderWithFocusedOmniboxOpensBookmark) {
+  auto* const model = ShowBookmarksBar();
+  const GURL bookmark_url("chrome://version/");
+  const std::u16string bookmark_title = u"TestBookmark";
+  const bookmarks::BookmarkNode* folder =
+      model->AddFolder(model->bookmark_bar_node(), 0, u"TestFolder");
+  model->AddNewURL(folder, 0, bookmark_title, bookmark_url);
+  constexpr char kFolderButtonName[] = "FolderButton";
+  // Focusing the omnibox switches Kombucha's active context to the popup.
+  const ui::ElementContext browser_context =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetElementContext();
+
+  // Returns the bookmark's item in the open folder menu, if any.
+  auto find_menu_item = [bookmark_title]() -> views::MenuItemView* {
+    auto* const controller = views::MenuController::GetActiveInstance();
+    if (!controller || !controller->GetSelectedMenuItem()) {
+      return nullptr;
+    }
+    views::MenuItemView* const root =
+        controller->GetSelectedMenuItem()->GetRootMenuItem();
+    if (!root->HasSubmenu() || !root->GetSubmenu()->IsShowing()) {
+      return nullptr;
+    }
+    for (views::MenuItemView* item : root->GetSubmenu()->GetMenuItems()) {
+      if (item->title() == bookmark_title) {
+        return item;
+      }
+    }
+    return nullptr;
+  };
+
+  RunTestSequence(
+      FocusOmniboxOnInitialNtp(kTab1), WaitForPopupActive(),
+      InContext(browser_context, WaitForShow(kBookmarkBarElementId)),
+      InContext(browser_context,
+                NameViewRelative(
+                    kBookmarkBarElementId, kFolderButtonName,
+                    base::BindLambdaForTesting(
+                        [folder](views::View* view) -> views::View* {
+                          auto* const bookmark_bar =
+                              views::AsViewClass<BookmarkBarView>(view);
+                          if (!bookmark_bar) {
+                            return nullptr;
+                          }
+                          return bookmark_bar->GetMenuButtonForFolder(
+                              BookmarkParentFolder::FromFolderNode(folder));
+                        }))),
+      InContext(browser_context, MoveMouseTo(kFolderButtonName)),
+      InContext(browser_context,
+                ClickMouse(ui_controls::LEFT, /*release=*/false)),
+      Do([this]() {
+        // The press activated the browser window, which restored focus to the
+        // location bar, which posted a focus request for the popup. Make sure
+        // the request has run. It must not have activated the popup while the
+        // mouse button is down.
+        base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        run_loop.Run();
+        EXPECT_TRUE(BrowserView::GetBrowserViewForBrowser(browser())
+                        ->GetWidget()
+                        ->IsActive());
+        views::Widget* const popup_widget = GetPopupWidget(browser());
+        ASSERT_TRUE(popup_widget);
+        EXPECT_FALSE(popup_widget->IsActive());
+      }),
+      // Releasing the mouse button opens the folder menu.
+      InContext(browser_context, ReleaseMouse()),
+      PollUntil([find_menu_item]() { return !!find_menu_item(); },
+                "WaitForBookmarkFolderMenu"),
+      InContext(browser_context,
+                MoveMouseTo(AbsolutePositionCallback(
+                    base::BindLambdaForTesting([find_menu_item]() {
+                      views::MenuItemView* const item = find_menu_item();
+                      CHECK(item);
+                      return item->GetBoundsInScreen().CenterPoint();
+                    })))),
+      InContext(browser_context, ClickMouse()),
+      InContext(browser_context,
+                WaitForWebContentsNavigation(kTab1, bookmark_url)));
+  // Reset the process-wide animation state for subsequent tests.
+  BookmarkBarView::DisableAnimationsForTesting(false);
+}
+#endif  // defined(USE_AURA)
 
 // Verifies that pasting text into the full WebUI Omnibox records the
 // Omnibox.Paste metric and opens autocomplete suggestions.

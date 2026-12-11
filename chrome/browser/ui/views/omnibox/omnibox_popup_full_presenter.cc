@@ -70,14 +70,28 @@
 
 namespace {
 
-// Whether a touch is down. Aura activates a window when a touch on it begins,
-// but a button only acts once the touch is released (e.g. a menu button opens
-// its menu on the tap). Activating the popup in between takes activation from
-// the browser window the touch is on, and the tap is lost
-// (crbug.com/586343035).
-bool IsTouchDown() {
+// Whether a touch or a mouse button is currently down.
+//
+// On Aura, pressing on the browser window activates it right away, but some
+// buttons only act when the press is released: the app menu button opens its
+// menu when a tap ends, and a bookmarks bar folder opens its menu when the
+// mouse button is released. If the popup is activated between the press and
+// the release, the browser window loses activation, and the button's menu
+// either never opens or is closed by the next click
+// (crbug.com/586343035, crbug.com/584759637).
+//
+// The menu closing on the next click was only seen on ChromeOS. There, all
+// windows share Ash's `wm::FocusController`, which activates a window on every
+// mouse press. A click on a menu item activates the menu's transient parent,
+// the browser window, taking activation back from the popup, and
+// `MenuPreTargetHandlerAura` closes the menu on any activation change. On
+// desktop Linux, each top-level widget has its own `wm::FocusController`, and
+// `DesktopFocusRules` doesn't let a press on the menu activate the browser
+// window, so the menu stays open.
+bool IsPointerDown() {
 #if defined(USE_AURA)
-  return aura::Env::GetInstance()->is_touch_down();
+  const aura::Env* const env = aura::Env::GetInstance();
+  return env->is_touch_down() || env->IsMouseButtonDown();
 #else
   return false;
 #endif
@@ -172,8 +186,9 @@ void OmniboxPopupFullPresenter::Show() {
   if (browser_widget && !event_monitor_) {
     event_monitor_ = views::EventMonitor::CreateWindowMonitor(
         this, browser_widget->GetNativeWindow(),
-        {ui::EventType::kMousePressed, ui::EventType::kTouchPressed,
-         ui::EventType::kTouchReleased, ui::EventType::kTouchCancelled});
+        {ui::EventType::kMousePressed, ui::EventType::kMouseReleased,
+         ui::EventType::kTouchPressed, ui::EventType::kTouchReleased,
+         ui::EventType::kTouchCancelled});
   }
 
   if (browser_widget) {
@@ -328,12 +343,13 @@ void OmniboxPopupFullPresenter::RequestFocus() {
         if (views::MenuController::GetActiveInstance()) {
           return;
         }
-        // Don't take activation from the browser window while a touch on it
-        // is down, e.g. a tap on the app menu button that activated the
-        // window and restored focus to the location bar. The menu only opens
-        // on release, so the check above can't catch it. `OnEvent()` requests
-        // focus again once the touch is released.
-        if (!presenter->GetWidget()->IsActive() && IsTouchDown()) {
+        // Don't take activation from the browser window while a press on it
+        // is down, e.g. a tap on the app menu button or a click on a bookmarks
+        // bar folder that activated the window and restored focus to the
+        // location bar. The menu only opens on release, so the check above
+        // can't catch it. `OnEvent()` requests focus again once the press is
+        // released.
+        if (!presenter->GetWidget()->IsActive() && IsPointerDown()) {
           return;
         }
         // The browser window may have been deactivated while this task was
@@ -1260,14 +1276,16 @@ void OmniboxPopupFullPresenter::NotifyPopupHandlerReadyIfBound() {
 }
 
 void OmniboxPopupFullPresenter::OnEvent(const ui::Event& event) {
-  if (event.type() == ui::EventType::kTouchReleased ||
+  if (event.type() == ui::EventType::kMouseReleased ||
+      event.type() == ui::EventType::kTouchReleased ||
       event.type() == ui::EventType::kTouchCancelled) {
-    // `RequestFocus()` doesn't activate the popup while a touch on the browser
-    // window is down. Once the last touch is released, hand focus back to the
-    // popup if the omnibox is still focused. The request is deferred, so a tap
-    // that opens a menu (e.g. the app menu) is dispatched first, and the
-    // request then leaves the menu alone.
-    if (!IsTouchDown() && IsShown() && GetWidget() &&
+    // `RequestFocus()` doesn't activate the popup while a press on the browser
+    // window is down. Once the last touch or mouse button is released, hand
+    // focus back to the popup if the omnibox is still focused. The request is
+    // deferred, so a release that opens a menu (e.g. a tap on the app menu or
+    // a click on a bookmarks bar folder) is dispatched first, and the request
+    // then leaves the menu alone.
+    if (!IsPointerDown() && IsShown() && GetWidget() &&
         !GetWidget()->IsActive() &&
         controller()->popup_state_manager()->popup_state() ==
             OmniboxPopupState::kFull &&
