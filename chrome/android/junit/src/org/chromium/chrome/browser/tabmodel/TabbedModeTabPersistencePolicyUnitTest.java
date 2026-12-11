@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
@@ -58,7 +60,9 @@ public class TabbedModeTabPersistencePolicyUnitTest {
     private static final String ORPHAN_FILE_COUNT_HISTOGRAM =
             "Android.ThumbnailCache.Disk.OrphanFileCount";
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Rule public final TemporaryFolder mTempFolder = new TemporaryFolder();
 
     @Mock private Callback<TabPersistenceFileInfo> mTabDataToDelete;
@@ -205,8 +209,10 @@ public class TabbedModeTabPersistencePolicyUnitTest {
         createFile(mThumbnailDir, "1.jpeg");
 
         when(mTabContentManager.isDestroyed()).thenReturn(true);
-        when(mTabWindowManager.isCleanupReady()).thenReturn(true);
-        when(mTabWindowManager.canTabThumbnailBeDeleted(1)).thenReturn(true);
+        // Short-circuited by isDestroyed(); stubbed leniently so the test still catches a missing
+        // or reordered guard.
+        lenient().when(mTabWindowManager.isCleanupReady()).thenReturn(true);
+        lenient().when(mTabWindowManager.canTabThumbnailBeDeleted(1)).thenReturn(true);
 
         HistogramWatcher histograms =
                 HistogramWatcher.newBuilder()
