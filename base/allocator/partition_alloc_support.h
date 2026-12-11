@@ -159,6 +159,11 @@ class BASE_EXPORT PartitionAllocSupport {
   void ReconfigureAfterFeatureListInit(std::string_view process_type,
                                        FeatureListConfiguration config = {});
   void ReconfigureAfterTaskRunnerInit(std::string_view process_type);
+  // Re-applies the main thread's SchedulerLoopQuarantine branch and
+  // MiracleObject activation flags from the current FeatureList. Useful for
+  // browser tests whose ScopedFeatureList initializes after TestSuite's
+  // OnTestStart() already ran ReconfigureAfterFeatureListInit().
+  void ReconfigureMiracleObjectForTesting(std::string_view process_type);
 
   void OnForegrounded();
   void OnBackgrounded();
@@ -210,6 +215,14 @@ class BASE_EXPORT PartitionAllocSupport {
   PartitionAllocSupport();
 
   void ActivateMiracleObjectInternal();
+  // Configures the main thread's SchedulerLoopQuarantine branch and
+  // MiracleObject activation state, installing
+  // PartitionAllocWithAdvancedChecks immediately unless all enabled branches
+  // are lazy. `process_type` is the raw `--type` command-line switch value
+  // (empty for the browser process), while `process_type_identifier` is the
+  // normalized key used in the quarantine JSON config (e.g. "browser").
+  void ConfigureMiracleObject(std::string_view process_type,
+                              std::string_view process_type_identifier);
 
   base::Lock lock_;
   bool called_for_tests_ GUARDED_BY(lock_) = false;

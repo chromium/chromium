@@ -25,6 +25,7 @@
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 #include "base/allocator/partition_alloc_features.h"
+#include "base/allocator/partition_alloc_support.h"
 #include "partition_alloc/partition_alloc_public_constants.h"
 #include "partition_alloc/scheduler_loop_quarantine_support.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
@@ -33,13 +34,14 @@
 namespace content {
 namespace {
 // We currently only test the browser UI thread quarantine, to minimize the
-// impact if params get changed we only do the bar minimum config the test
+// impact if params get changed we only do the bare minimum config the test
 // needs.
 constexpr char kQuarantineConfigJson[] = R"(
   {
     "browser": {
       "main": {
         "enable-quarantine":true,
+        "activate-lazily":true,
         "branch-capacity-in-bytes":524288
       }
     }
@@ -47,7 +49,7 @@ constexpr char kQuarantineConfigJson[] = R"(
 // The finch jsons requires there be no spaces or new lines for some reason
 // (encoded or otherwise).
 std::string GetQuarantineConfigJson() {
-  std::string config_json = kQuarantineConfigJson;
+  std::string config_json;
   base::RemoveChars(kQuarantineConfigJson, " \n", &config_json);
   return base::EscapeQueryParamValue(config_json,
                                      /*use_plus=*/false);
@@ -90,6 +92,12 @@ class SchedulerLoopQuarantineWebContentsObserverBrowserTest
          { base::features::kPartitionAllocWithAdvancedChecks,
            {} }},
         {});
+    // `TestSuite`'s `FeatureListScopedToEachTest::OnTestStart()` calls
+    // `ReconfigureAfterFeatureListInit("")` before this fixture constructor
+    // overrides `feature_list_`. Re-apply `kQuarantineConfigJson` so the test
+    // exercises this config rather than compiled-in defaults or launcher flags.
+    base::allocator::PartitionAllocSupport::Get()
+        ->ReconfigureMiracleObjectForTesting("");
 #else
     feature_list_.InitWithFeatures(
         {},
@@ -117,6 +125,8 @@ class SchedulerLoopQuarantineWebContentsObserverBrowserTestDisabled
         // tests.
         {base::features::kPartitionAllocSchedulerLoopQuarantine,
          base::features::kPartitionAllocWithAdvancedChecks});
+    base::allocator::PartitionAllocSupport::Get()
+        ->ReconfigureMiracleObjectForTesting("");
 #else
     feature_list_.InitWithFeatures(
         {},
@@ -210,7 +220,7 @@ class TestQuarantineStateWebContentsObserver
     : public WebContentsObserver,
       public WebContentsUserData<TestQuarantineStateWebContentsObserver> {
  public:
-  bool saw_ready_to_commit() const { return saw_ready_to_commit_; }
+  int ready_to_commit_count() const { return ready_to_commit_count_; }
 
  private:
   TestQuarantineStateWebContentsObserver(WebContents* web_contents,
@@ -221,12 +231,12 @@ class TestQuarantineStateWebContentsObserver
         expect_active_(expect_active) {}
 
   void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
-    saw_ready_to_commit_ = true;
+    ++ready_to_commit_count_;
     EXPECT_EQ(expect_active_, IsQuarantineActive());
   }
 
   const bool expect_active_;
-  bool saw_ready_to_commit_ = false;
+  int ready_to_commit_count_ = 0;
   friend class WebContentsUserData<TestQuarantineStateWebContentsObserver>;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
@@ -243,6 +253,8 @@ class SchedulerLoopQuarantineWebContentsObserverBrowserTestNoExcludeNavigations
             GetQuarantineConfigJson()}}},
          {base::features::kPartitionAllocWithAdvancedChecks, {}}},
         {features::kExcludeNavigationsFromSchedulerLoopQuarantine});
+    base::allocator::PartitionAllocSupport::Get()
+        ->ReconfigureMiracleObjectForTesting("");
   }
 
  protected:
@@ -254,9 +266,20 @@ IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_FALSE(SchedulerLoopQuarantineWebContentsObserver::
                    AlreadyTriggeredReconfiguration());
+  // With `"activate-lazily": true`, the branch starts disabled before the first
+  // navigation. Attach `TestQuarantineStateWebContentsObserver` before the
+  // first navigation as well so we verify that `QuarantineExclusionHolder`
+  // created in `DidStartNavigation()` keeps quarantine paused even right after
+  // `ActivateMiracleObject()` runs in `ReadyToCommitNavigation()`.
+  EXPECT_FALSE(IsQuarantineActive());
+  TestQuarantineStateWebContentsObserver::CreateForWebContents(
+      web_contents(), /*expect_active=*/false);
 
   const GURL url1 = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url1));
+  EXPECT_EQ(
+      1, TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+             ->ready_to_commit_count());
 
   EXPECT_TRUE(SchedulerLoopQuarantineWebContentsObserver::
                   AlreadyTriggeredReconfiguration());
@@ -271,17 +294,15 @@ IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
             SchedulerLoopQuarantineWebContentsObserver::FromWebContents(
                 second_shell->web_contents()));
 
-  // Before the navigation starts the quarantine is still active.
+  // Before the second navigation starts the quarantine is active.
   EXPECT_TRUE(IsQuarantineActive());
   // With kExcludeNavigationsFromSchedulerLoopQuarantine enabled by default, the
-  // second navigation pauses the quarantine until it finishes.
-  TestQuarantineStateWebContentsObserver::CreateForWebContents(
-      web_contents(), /*expect_active=*/false);
+  // second navigation also pauses the quarantine until it finishes.
   const GURL url2 = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url2));
-  EXPECT_TRUE(
-      TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
-          ->saw_ready_to_commit());
+  EXPECT_EQ(
+      2, TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+             ->ready_to_commit_count());
   // After the navigation finishes it should be active again.
   EXPECT_TRUE(IsQuarantineActive());
 }
@@ -292,9 +313,20 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_FALSE(SchedulerLoopQuarantineWebContentsObserver::
                    AlreadyTriggeredReconfiguration());
+  // With `"activate-lazily": true`, the branch starts disabled before the first
+  // navigation. With `kExcludeNavigationsFromSchedulerLoopQuarantine` disabled,
+  // no exclusion is attached in `DidStartNavigation()`, so quarantine is
+  // immediately active once `ActivateMiracleObject()` runs in
+  // `ReadyToCommitNavigation()`.
+  EXPECT_FALSE(IsQuarantineActive());
+  TestQuarantineStateWebContentsObserver::CreateForWebContents(
+      web_contents(), /*expect_active=*/true);
 
   const GURL url1 = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url1));
+  EXPECT_EQ(
+      1, TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+             ->ready_to_commit_count());
 
   EXPECT_TRUE(SchedulerLoopQuarantineWebContentsObserver::
                   AlreadyTriggeredReconfiguration());
@@ -311,13 +343,11 @@ IN_PROC_BROWSER_TEST_F(
   // Before, during, and after the second navigation the quarantine stays active
   // when kExcludeNavigationsFromSchedulerLoopQuarantine is disabled.
   EXPECT_TRUE(IsQuarantineActive());
-  TestQuarantineStateWebContentsObserver::CreateForWebContents(
-      web_contents(), /*expect_active=*/true);
   const GURL url2 = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url2));
-  EXPECT_TRUE(
-      TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
-          ->saw_ready_to_commit());
+  EXPECT_EQ(
+      2, TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+             ->ready_to_commit_count());
   EXPECT_TRUE(IsQuarantineActive());
 }
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
@@ -334,6 +364,9 @@ IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
 
   EXPECT_FALSE(SchedulerLoopQuarantineWebContentsObserver::
                    AlreadyTriggeredReconfiguration());
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  EXPECT_FALSE(IsQuarantineActive());
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
   // Navigate the new tab with content.
   const GURL url = embedded_test_server()->GetURL("/empty.html");
@@ -343,5 +376,8 @@ IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
   EXPECT_EQ(use_partition_alloc_as_malloc_,
             SchedulerLoopQuarantineWebContentsObserver::
                 AlreadyTriggeredReconfiguration());
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  EXPECT_TRUE(IsQuarantineActive());
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 }
 }  // namespace content

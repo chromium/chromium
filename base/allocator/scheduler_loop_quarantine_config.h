@@ -40,7 +40,9 @@ enum class SchedulerLoopQuarantineBranchType {
 // (`"*"`, `"main"`, `"io"`, `"viz-compositor"`, `"compositor-gpu"`), which
 // start disabled until `ActivateMiracleObject()` is called on the owning
 // thread. It is silently ignored on non-thread-bound branches (`"global"`,
-// `"amsc"`).
+// `"amsc"`). When omitted from the JSON config, `"activate-lazily"` defaults to
+// `true` for `browser/main` (preserving historic deferred browser startup; pass
+// `"activate-lazily": false` to activate eagerly) and `false` elsewhere.
 struct MiracleObjectActivationConfig {
   // True if at least one non-AMSC branch has `enable-quarantine: true` and
   // `activate-lazily: false`.

@@ -82,10 +82,7 @@ void SchedulerLoopQuarantineWebContentsObserver::DidStartNavigation(
           features::kExcludeNavigationsFromSchedulerLoopQuarantine)) {
     return;
   }
-  // If the quarantine hasn't been configured yet, there is no need to disable
-  // the quarantine.
-  if (!g_reconfiguration_done ||
-      !IsEligibleForQuarantineExclusion(*navigation_handle)) {
+  if (!IsEligibleForQuarantineExclusion(*navigation_handle)) {
     return;
   }
   // `opt_out_scheduler_loop_quarantine_` is only available when
@@ -114,18 +111,16 @@ void SchedulerLoopQuarantineWebContentsObserver::ReadyToCommitNavigation(
     return;
   }
 
-  // We are only interested in the first navigation for reconfigure so we mark
-  // it as configured for other observers.
-  // ReconfigureSchedulerLoopQuarantineBranch() is only available when
-  // PartitionAlloc is built. Without PA the quarantine is a no-op.
+  // We are only interested in the first navigation to activate the lazy branch,
+  // so mark it as configured for other observers. ActivateMiracleObject() is
+  // only available when PartitionAlloc is built. Without PA the quarantine is a
+  // no-op.
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-  base::allocator::ReconfigureSchedulerLoopQuarantineBranch(
-      base::allocator::SchedulerLoopQuarantineBranchType::kMain);
-  if (exclude_navigations) {
-    // Opt navigation code out of the quarantine, which is normally done in
-    // DidStartNavigation, but because we hadn't configured yet we do it now.
-    QuarantineExclusionHolder::CreateForNavigationHandle(*navigation_handle);
-  }
+  // When `exclude_navigations` is true, `DidStartNavigation()` already attached
+  // a `QuarantineExclusionHolder` for this eligible navigation, and
+  // `Activate()` preserves its pause count so the remainder of the navigation
+  // stays excluded from quarantine.
+  base::allocator::ActivateMiracleObject();
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   g_reconfiguration_done = true;
   if (!exclude_navigations) {

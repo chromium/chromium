@@ -1493,41 +1493,14 @@ void PartitionAllocSupport::ReconfigureAfterFeatureListInit(
         features::kPartitionAllocMinProvisioningSizeInBytes.Get());
   }
 
-  // `ReconfigureAfterTaskRunnerInit()` is called on the Main thread, however
-  // if there is no concern about UaF during the browser process start up
-  // (because no web content is being loaded) it is safe to delay the feature to
-  // avoid impacting process start up metrics.
-  //
-  // See SchedulerLoopQuarantineWebContentsObserver for more details.
-  const bool is_browser = process_type.empty();
-  if (!is_browser) {
-    ReconfigureSchedulerLoopQuarantineBranch(
-        SchedulerLoopQuarantineBranchType::kMain);
-  }
-
-  // When all enabled MiracleObject branches (excluding `SANITIZED_OBJECT()` /
-  // "amsc", which bypasses the allocator shim) are configured with
-  // `"activate-lazily": true`, defer
-  // `InstallPartitionAllocWithAdvancedChecks()` as well until
-  // `ActivateMiracleObject()` is called.
-  const bool enable_pa_with_advanced_checks =
-      ShouldEnablePartitionAllocWithAdvancedChecks(process_type);
-  const MiracleObjectActivationConfig miracle_object_config =
-      GetMiracleObjectActivationConfig(process_type_identifier);
-  const bool has_lazy_miracle_object =
-      enable_pa_with_advanced_checks && miracle_object_config.has_lazy_branch;
-  const bool defer_advanced_checks =
-      has_lazy_miracle_object && !miracle_object_config.has_eager_branch;
-
-  if (has_lazy_miracle_object) {
-    deferred_advanced_checks_.store(defer_advanced_checks,
-                                    std::memory_order_release);
-    has_lazy_miracle_object_.store(true, std::memory_order_release);
-  }
-
-  if (enable_pa_with_advanced_checks && !defer_advanced_checks) {
-    allocator_shim::InstallPartitionAllocWithAdvancedChecks();
-  }
+  // Configure the main thread's SchedulerLoopQuarantine branch and
+  // MiracleObject activation state. If `kMain` has `"activate-lazily": true`
+  // (the default for `browser/main`), `Configure()` keeps the branch disabled
+  // on creation until `ActivateMiracleObject()` is called on the main thread,
+  // and `InstallPartitionAllocWithAdvancedChecks()` is also deferred when all
+  // enabled MiracleObject branches (excluding `SANITIZED_OBJECT()` / "amsc")
+  // are lazy.
+  ConfigureMiracleObject(process_type, process_type_identifier);
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 #if BUILDFLAG(IS_WIN)
@@ -1707,6 +1680,40 @@ void PartitionAllocSupport::OnBackgrounded() {
           ->AdjustSlotSpanRing(size,
                                kBackgroundMaxEmptySlotSpansDirtyBytesShift);
     }
+  }
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+}
+
+void PartitionAllocSupport::ReconfigureMiracleObjectForTesting(
+    std::string_view process_type) {
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  ConfigureMiracleObject(process_type, GetProcessTypeIdentifier());
+#endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+}
+
+void PartitionAllocSupport::ConfigureMiracleObject(
+    std::string_view process_type,
+    std::string_view process_type_identifier) {
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+  ReconfigureSchedulerLoopQuarantineBranch(
+      SchedulerLoopQuarantineBranchType::kMain);
+
+  const bool enable_pa_with_advanced_checks =
+      ShouldEnablePartitionAllocWithAdvancedChecks(process_type);
+  const MiracleObjectActivationConfig miracle_object_config =
+      GetMiracleObjectActivationConfig(process_type_identifier);
+  const bool has_lazy_miracle_object =
+      enable_pa_with_advanced_checks && miracle_object_config.has_lazy_branch;
+  const bool defer_advanced_checks =
+      has_lazy_miracle_object && !miracle_object_config.has_eager_branch;
+
+  deferred_advanced_checks_.store(defer_advanced_checks,
+                                  std::memory_order_release);
+  has_lazy_miracle_object_.store(has_lazy_miracle_object,
+                                 std::memory_order_release);
+
+  if (enable_pa_with_advanced_checks && !defer_advanced_checks) {
+    allocator_shim::InstallPartitionAllocWithAdvancedChecks();
   }
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 }

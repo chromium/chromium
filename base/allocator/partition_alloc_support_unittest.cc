@@ -716,6 +716,60 @@ void RunQuarantineChildTest(const char* child_main_name) {
 
 }  // namespace
 
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectBrowserMainThreadChild) {
+  // Omitting `activate-lazily` on `browser/main` defaults to true so existing
+  // Finch configs preserve deferred browser startup.
+  static constexpr char kConfigJson[] =
+      R"({"*":{"amsc":{"enable-quarantine":true,)"
+      R"("branch-capacity-in-bytes":524288}},"browser":{"main":{)"
+      R"("enable-quarantine":true}}})";
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-only", kConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("");
+  support->ReconfigureAfterFeatureListInit("");
+  support->ReconfigureAfterTaskRunnerInit("");
+
+  // Before activation: AdvancedChecks and `kMain` quarantine must remain
+  // disabled.
+  CHECK_EQ(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(!IsCurrentThreadShimQuarantineActive());
+
+  // Activating on the browser main thread synchronously installs AdvancedChecks
+  // and activates `kMain`.
+  ActivateMiracleObject();
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
+MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectEagerBrowserChild) {
+  static constexpr char kConfigJson[] =
+      R"({"*":{"amsc":{"enable-quarantine":true,)"
+      R"("branch-capacity-in-bytes":524288}},"browser":{"main":{)"
+      R"("enable-quarantine":true,"activate-lazily":false}}})";
+  test::ScopedFeatureList feature_list;
+  InitQuarantineTestFeatures(feature_list, "browser-only", kConfigJson);
+  test::TaskEnvironment task_environment;
+
+  const allocator_shim::AllocatorDispatch* initial_dispatch =
+      allocator_shim::GetCustomDispatchForTesting();
+  PartitionAllocSupport* support = PartitionAllocSupport::Get();
+  support->ReconfigureEarlyish("");
+  support->ReconfigureAfterFeatureListInit("");
+
+  // With `"activate-lazily": false`, both AdvancedChecks and `kMain` quarantine
+  // are active eagerly in the browser process right after
+  // `ReconfigureAfterFeatureListInit()`.
+  CHECK_NE(allocator_shim::GetCustomDispatchForTesting(), initial_dispatch);
+  CHECK(IsCurrentThreadShimQuarantineActive());
+  return 0;
+}
+
 MULTIPROCESS_TEST_MAIN(ActivateMiracleObjectMainThreadChild) {
   CommandLine::ForCurrentProcess()->AppendSwitchASCII("type", "renderer");
   test::ScopedFeatureList feature_list;
@@ -952,6 +1006,16 @@ TEST(PartitionAllocSupportTest,
       ::switches::kPartitionAllocSchedulerLoopQuarantine, "{}");
   EXPECT_TRUE(IsSchedulerLoopQuarantineEnabled(""));
   EXPECT_FALSE(IsSchedulerLoopQuarantineEnabled("renderer"));
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_BrowserMainThreadActivation) {
+  RunQuarantineChildTest("ActivateMiracleObjectBrowserMainThreadChild");
+}
+
+TEST(PartitionAllocSupportTest,
+     ActivateMiracleObject_BrowserWithActivateLazilyFalseActivatesEagerly) {
+  RunQuarantineChildTest("ActivateMiracleObjectEagerBrowserChild");
 }
 
 TEST(PartitionAllocSupportTest, ActivateMiracleObject_MainThreadActivation) {

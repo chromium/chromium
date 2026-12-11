@@ -152,6 +152,7 @@ constinit const FeatureParam<std::string>
           },
           "browser": {
             "main": {
+              "activate-lazily": true,
               "enable-quarantine": true,
               "enable-task-controlled-purge": true,
               "leak-on-destruction": false,

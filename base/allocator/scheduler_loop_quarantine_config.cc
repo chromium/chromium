@@ -56,6 +56,8 @@ constexpr std::string_view GetSchedulerLoopQuarantineBranchTypeStr(
 }
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+constexpr char kProcessTypeBrowserStr[] = "browser";
+
 // JSON parsing options.
 constexpr int kJSONParserOptions =
     JSONParserOptions::JSON_PARSE_CHROMIUM_EXTENSIONS |
@@ -162,6 +164,19 @@ const DictValue* FindBranchConfigEntry(
   }
   return nullptr;
 }
+
+// Browser's main thread historically deferred quarantine activation until the
+// first eligible navigation. Default `"activate-lazily"` to true for
+// `browser/main` so existing Finch configs preserve that behavior when the key
+// is omitted, while still honoring explicit `"activate-lazily": false` and
+// keeping other processes/branches eager by default.
+constexpr bool GetDefaultActivateLazily(
+    std::string_view process_type_identifier,
+    SchedulerLoopQuarantineBranchType branch_type) {
+  return process_type_identifier == kProcessTypeBrowserStr &&
+         branch_type == SchedulerLoopQuarantineBranchType::kMain;
+}
+
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 }  // namespace
 
@@ -224,7 +239,8 @@ GetSchedulerLoopQuarantineConfiguration(
   config.exclude_non_ipc_tasks = config_entry->FindBool(kKeyExcludeNonIpcTasks)
                                      .value_or(config.exclude_non_ipc_tasks);
   config.activate_lazily = config_entry->FindBool(kKeyActivateLazily)
-                               .value_or(config.activate_lazily);
+                               .value_or(GetDefaultActivateLazily(
+                                   process_type_identifier, branch_type));
   config.branch_capacity_in_bytes =
       static_cast<size_t>(config_entry->FindInt(kKeyBranchCapacityInBytes)
                               .value_or(config.branch_capacity_in_bytes));
@@ -285,7 +301,9 @@ MiracleObjectActivationConfig GetMiracleObjectActivationConfig(
     // Non-thread-bound branches (`kGlobal`) silently ignore `activate-lazily`.
     const bool activate_lazily =
         branch_type != SchedulerLoopQuarantineBranchType::kGlobal &&
-        config_entry->FindBool(kKeyActivateLazily).value_or(false);
+        config_entry->FindBool(kKeyActivateLazily)
+            .value_or(
+                GetDefaultActivateLazily(process_type_identifier, branch_type));
     if (activate_lazily) {
       result.has_lazy_branch = true;
     } else {
