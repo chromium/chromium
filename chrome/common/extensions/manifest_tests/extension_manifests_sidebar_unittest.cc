@@ -9,6 +9,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/strings/cstring_view.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/values_test_util.h"
@@ -165,9 +166,10 @@ TEST_F(SidebarManifestTest, SameOriginDefaultPathsResolveInsideExtension) {
 // Tests that a "sidebar.default_path" that is not a string loads with a warning
 // and no default URL.
 TEST_F(SidebarManifestTest, DefaultPathWrongTypeWarns) {
-  const std::string kWrongTypeValues[] = {"{}", "[]", "1", "true", "null"};
+  static constexpr base::cstring_view kWrongTypeValues[] = {"{}", "[]", "1",
+                                                            "true", "null"};
 
-  for (const std::string& value : kWrongTypeValues) {
+  for (base::cstring_view value : kWrongTypeValues) {
     SCOPED_TRACE(value);
     ExpectDefaultPathWarning(
         base::StringPrintf(R"({"default_path": %s})", value.c_str()));
