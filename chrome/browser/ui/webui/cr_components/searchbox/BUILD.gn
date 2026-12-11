@@ -24,6 +24,7 @@ source_set("searchbox") {
     "//components/contextual_search/footprints/public",
     "//components/lens",
     "//components/page_load_metrics/browser",
+    "//components/prefs",
     "//components/tabs:public",
     "//third_party/omnibox_proto",
   ]
@@ -183,6 +184,8 @@ source_set("unit_tests") {
     sources += [ "cached_screen_session_store_unittest.cc" ]
     deps += [
       "//chrome/browser/ui/omnibox",
+      "//components/contextual_search:prefs",
+      "//components/prefs",
       "//content/test:test_support",
     ]
   }

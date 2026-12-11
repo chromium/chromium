@@ -46,6 +46,9 @@
 #include "base/functional/callback.h"
 #include "base/mac/mac_util.h"
 #include "chrome/browser/ui/webui/cr_components/searchbox/cached_screen_session_store.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/contextual_search/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/display/display.h"
 #include "ui/display/display_list.h"
@@ -1793,5 +1796,66 @@ TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
   EXPECT_EQ(session_factory_.retain_calls().size(), 2u);
   EXPECT_THAT(session_factory_.released_session_ids(),
               testing::ElementsAre(kPickedSessionId));
+}
+
+TEST_F(ContextualSearchboxScreenshareControllerSessionCacheTest,
+       ContentSharingPolicyDisabledPreventsRetentionAndEvictsMidSession) {
+  auto set_content_sharing = [this](bool enabled) {
+    profile()->GetPrefs()->SetInteger(
+        contextual_search::kSearchContentSharingSettings,
+        static_cast<int>(
+            enabled
+                ? contextual_search::SearchContentSharingSettingsValue::kEnabled
+                : contextual_search::SearchContentSharingSettingsValue::
+                      kDisabled));
+  };
+
+  // With the policy disabled upfront, picking a screen does not retain a
+  // session and falls back to a one-shot capture.
+  set_content_sharing(false);
+  {
+    content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+        std::make_unique<FakeDesktopCapturer>(webrtc::DesktopSize(30, 20)));
+    EXPECT_TRUE(PickScreen(controller(), kPickedSessionId, kPickedDisplayId)
+                    .has_value());
+  }
+  EXPECT_TRUE(session_factory_.retain_calls().empty());
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+
+  // Re-enable the policy and cache a session on `kPickedDisplayId`.
+  set_content_sharing(true);
+  ASSERT_TRUE(
+      PickScreen(controller(), kPickedSessionId, kPickedDisplayId).has_value());
+  ASSERT_EQ(session_factory_.retain_calls().size(), 1u);
+  ASSERT_THAT(store()->GetCachedDisplayIds(),
+              testing::ElementsAre(kPickedDisplayId));
+
+  // Disabling the policy mid-session immediately releases the cached handle, so
+  // the next region capture opens the native picker instead of reusing the
+  // cache and does not retain the newly picked session either.
+  set_content_sharing(false);
+  EXPECT_THAT(session_factory_.released_session_ids(),
+              testing::ElementsAre(kPickedSessionId));
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
+
+  content::desktop_capture::ScopedDesktopCapturerForTesting scoped_capturer(
+      std::make_unique<FakeDesktopCapturer>(webrtc::DesktopSize(50, 40)));
+  ScopedNativePickerForTesting scoped_picker(
+      ScopedNativePickerForTesting::Action::kSelectSource,
+      kOtherPickedSessionId,
+      webrtc::DesktopCapturer::Source{kOtherPickedSessionId, "Mock Screen",
+                                      kPickedDisplayId});
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlayForDisplays).Times(0);
+  EXPECT_CALL(delegate(), ShowRegionSelectOverlay)
+      .WillOnce([](const SkBitmap& screenshot,
+                   const RegionCaptureSource& source,
+                   RegionSelectedCallback callback) {
+        EXPECT_EQ(source.display_id, kPickedDisplayId);
+        std::move(callback).Run(screenshot);
+      });
+
+  EXPECT_TRUE(CaptureRegion().has_value());
+  EXPECT_EQ(session_factory_.retain_calls().size(), 1u);
+  EXPECT_THAT(store()->GetCachedDisplayIds(), testing::IsEmpty());
 }
 #endif
