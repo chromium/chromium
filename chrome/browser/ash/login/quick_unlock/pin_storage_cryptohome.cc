@@ -343,7 +343,9 @@ void PinStorageCryptohome::TryAuthenticateWithAuthFactors(
     ephemeral = user_manager::UserManager::Get()->IsUserCryptohomeDataEphemeral(
         user_context->GetAccountId());
   }
-  CHECK(!ephemeral, base::NotFatalUntil::M161);
+  // TODO(crbug.com/590652013): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!ephemeral);
 
   auto on_start_auth_session =
       base::BindOnce(&PinStorageCryptohome::TryAuthenticateWithAuthSession,
