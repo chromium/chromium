@@ -620,14 +620,12 @@ void UnboundedSurfaceWindowMac::SetBounds(const gfx::Rect& bounds_in_screen) {
   }
 
   DisplayInfo display_info = GetDisplayInfo();
-  if (bounds_in_screen.size() == last_surface_size_ &&
-      display_info.scale_factor == last_scale_factor_) {
+  const bool scale_changed = display_info.scale_factor != last_scale_factor_;
+  if (bounds_in_screen.size() == last_surface_size_ && !scale_changed) {
     return;
   }
   last_surface_size_ = bounds_in_screen.size();
   last_scale_factor_ = display_info.scale_factor;
-
-  local_surface_id_allocator_.GenerateId();
 
   if (root_layer_) {
     root_layer_->SetBounds(gfx::Rect(bounds_in_screen.size()));
@@ -643,11 +641,16 @@ void UnboundedSurfaceWindowMac::SetBounds(const gfx::Rect& bounds_in_screen) {
         display_info.display_frequency);
   }
 
-  if (root_layer_) {
-    root_layer_->SetShowSurface(
-        viz::SurfaceId(frame_sink_id_, GetLocalSurfaceId()),
-        bounds_in_screen.size(), cc::DeadlinePolicy::UseDefaultDeadline(),
-        /*stretch_content_to_fill_bounds=*/false);
+  if (scale_changed) {
+    local_surface_id_allocator_.GenerateId();
+    if (root_layer_) {
+      root_layer_->SetShowSurface(
+          viz::SurfaceId(frame_sink_id_, GetLocalSurfaceId()),
+          bounds_in_screen.size(), cc::DeadlinePolicy::UseDefaultDeadline(),
+          /*stretch_content_to_fill_bounds=*/false);
+    }
+  } else if (root_layer_) {
+    root_layer_->SetSurfaceSize(bounds_in_screen.size());
   }
 }
 

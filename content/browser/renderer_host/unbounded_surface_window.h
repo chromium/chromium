@@ -111,6 +111,10 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // changed, so that the delegate can reposition the window.
   void NotifyTargetViewMoved();
 
+  // Moves/resizes the window. Allocates a new parent LocalSurfaceId only when
+  // the scale factor changed: the renderer allocates child LocalSurfaceIds for
+  // the sizes it draws, which are embedded in OnFirstSurfaceActivation(), and
+  // browser constraints only clip the surface.
   virtual void SetBounds(const gfx::Rect& bounds_in_screen) = 0;
   // Re-applies parent view content offsets (e.g. browser controls offsets on
   // Android) to the platform window's position without resizing the surface or

@@ -76,7 +76,7 @@ class CONTENT_EXPORT UnboundedSurfaceHostImpl
   gfx::Rect ConstrainBounds(const gfx::Rect& bounds_in_dips);
 
   // Moves/resizes `window_` to `bounds_in_screen`, notifying the renderer if a
-  // new LocalSurfaceId was allocated (e.g. on resize or DSF change).
+  // new LocalSurfaceId was allocated (e.g. on a DSF change).
   void ApplyWindowBounds(const gfx::Rect& bounds_in_screen);
 
   void NotifySurfaceAllocated();

@@ -119,32 +119,35 @@ void UnboundedSurfaceWindowAndroid::SetBounds(const gfx::Rect& bounds_in_dips) {
   if (!IsValid() || !parent_view_) {
     return;
   }
-  bool size_changed = bounds_in_dips_.size() != bounds_in_dips.size();
+  const bool size_changed = bounds_in_dips_.size() != bounds_in_dips.size();
   bounds_in_dips_ = bounds_in_dips;
 
   UpdatePosition();
 
-  float dsf = parent_view_->GetDeviceScaleFactor();
-  if (!size_changed && dsf == last_device_scale_factor_) {
-    return;
-  }
+  const float dsf = parent_view_->GetDeviceScaleFactor();
+  const bool scale_changed = dsf != last_device_scale_factor_;
   last_device_scale_factor_ = dsf;
-
   gfx::Size size_pixels = gfx::ScaleToRoundedSize(bounds_in_dips.size(), dsf);
 
-  root_local_surface_id_allocator_.GenerateId();
-  client_local_surface_id_allocator_.GenerateId();
-
-  if (compositor_) {
-    compositor_->Resize(
-        size_pixels, dsf,
-        root_local_surface_id_allocator_.GetCurrentLocalSurfaceId());
+  if (size_changed || scale_changed) {
+    root_local_surface_id_allocator_.GenerateId();
+    if (compositor_) {
+      compositor_->Resize(
+          size_pixels, dsf,
+          root_local_surface_id_allocator_.GetCurrentLocalSurfaceId());
+    }
+    if (surface_layer_) {
+      surface_layer_->SetBounds(size_pixels);
+    }
   }
-  if (surface_layer_) {
-    surface_layer_->SetBounds(size_pixels);
-    surface_layer_->SetSurfaceId(
-        viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
-        cc::DeadlinePolicy::UseDefaultDeadline());
+
+  if (scale_changed) {
+    client_local_surface_id_allocator_.GenerateId();
+    if (surface_layer_) {
+      surface_layer_->SetSurfaceId(
+          viz::SurfaceId(client_frame_sink_id_, GetLocalSurfaceId()),
+          cc::DeadlinePolicy::UseDefaultDeadline());
+    }
   }
 }
 

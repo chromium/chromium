@@ -16,6 +16,10 @@
 #include "components/input/features.h"
 #include "components/input/render_widget_host_input_event_router.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/viz/common/surfaces/surface_id.h"
+#include "components/viz/common/surfaces/surface_info.h"
+#include "components/viz/host/host_frame_sink_manager.h"
+#include "content/browser/compositor/surface_utils.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
@@ -43,6 +47,7 @@
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "services/viz/privileged/mojom/compositing/frame_sink_manager.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
@@ -65,6 +70,7 @@
 #include "ui/aura/window_tracker.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/compositor/layer.h"
 #include "ui/compositor/layer_type.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
@@ -1481,7 +1487,10 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   })) << "Expected "
       << expected_bounds.ToString() << ", got "
       << window->GetBounds().ToString();
-  EXPECT_NE(initial_surface_id, window->GetLocalSurfaceId());
+  // The resize is embedded from a child LocalSurfaceId once the renderer's
+  // resized surface activates, which can be after the window is resized.
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return window->GetLocalSurfaceId() != initial_surface_id; }));
 }
 
 // Verifies that when an unbounded element is positioned outside the subframe's
@@ -1961,6 +1970,195 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, DynamicBoundsSync) {
     EXPECT_EQ(200, bounds.height());
   }
 }
+
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       ResizeEmbedsChildLocalSurfaceId) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="child" style="width:100px; height:100px; position:absolute;
+           top:10px; left:10px; background:green;" unbounded></div>
+    `;
+    document.getElementById('child').showUnboundedElement();
+  )";
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), script));
+  WaitForFrameReady();
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  EXPECT_EQ(gfx::Size(100, 100), window->GetBounds().size());
+  const viz::LocalSurfaceId initial_id = window->GetLocalSurfaceId();
+  ASSERT_TRUE(initial_id.is_valid());
+
+  // Grow within viewport bounds so the browser does not constrain the size.
+  std::string resize_script = R"(
+    const div = document.getElementById('child');
+    div.style.width = '150px';
+    div.style.height = '200px';
+  )";
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), resize_script));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return window->GetBounds().size() == gfx::Size(150, 200) &&
+           window->GetLocalSurfaceId().child_sequence_number() >
+               initial_id.child_sequence_number();
+  }));
+
+  const viz::LocalSurfaceId resized_id = window->GetLocalSurfaceId();
+  EXPECT_EQ(initial_id.embed_token(), resized_id.embed_token());
+  EXPECT_EQ(initial_id.parent_sequence_number(),
+            resized_id.parent_sequence_number());
+
+  // Browser constraints only clip the surface, so they don't allocate a new
+  // LocalSurfaceId, even when they change the window size.
+  ASSERT_TRUE(GetActiveHost());
+  GetActiveHost()->UpdateBounds(gfx::Rect(-1000, -1000, 10000, 10000));
+  const gfx::Size constrained_size = window->GetBounds().size();
+  EXPECT_NE(gfx::Size(150, 200), constrained_size);
+  EXPECT_NE(gfx::Size(10000, 10000), constrained_size);
+  EXPECT_EQ(resized_id, window->GetLocalSurfaceId());
+
+  GetActiveHost()->UpdateBounds(gfx::Rect(20, 20, 10000, 10000));
+  EXPECT_NE(constrained_size, window->GetBounds().size());
+  EXPECT_EQ(resized_id, window->GetLocalSurfaceId());
+}
+
+// Under TreesInViz, the frame sink in Viz starts over from the last id that the
+// renderer was given when the renderer's LayerContext is re-created. That id
+// doesn't have the child ids that the window embedded since.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       StaleChildSurfaceStartsNewAllocationGroup) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="child" style="width:100px; height:100px; position:absolute;
+           top:10px; left:10px; background:green;" unbounded></div>
+    `;
+    document.getElementById('child').showUnboundedElement();
+  )";
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), script));
+  WaitForFrameReady();
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  const viz::LocalSurfaceId initial_id = window->GetLocalSurfaceId();
+
+  // Resize, so that the window embeds a child id.
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    document.getElementById('child').style.width = '150px';
+    document.getElementById('child').style.height = '200px';
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return window->GetBounds().size() == gfx::Size(150, 200) &&
+           window->GetLocalSurfaceId().child_sequence_number() >
+               initial_id.child_sequence_number();
+  })) << window->GetBounds().ToString()
+      << ", " << window->GetLocalSurfaceId();
+  const viz::LocalSurfaceId embedded_id = window->GetLocalSurfaceId();
+  ASSERT_EQ(initial_id.parent_sequence_number(),
+            embedded_id.parent_sequence_number());
+
+  // A surface activates under the id that the renderer was given.
+  static_cast<viz::mojom::FrameSinkManagerClient*>(GetHostFrameSinkManager())
+      ->OnFirstSurfaceActivation(
+          viz::SurfaceInfo(viz::SurfaceId(window->GetFrameSinkId(), initial_id),
+                           1.f, gfx::Size(150, 200)));
+  const viz::LocalSurfaceId new_id = window->GetLocalSurfaceId();
+  if (!GetParam()) {
+    // Without TreesInViz the renderer's ids don't go back, and surfaces that
+    // aren't newer are ignored.
+    EXPECT_EQ(embedded_id, new_id);
+    return;
+  }
+  EXPECT_NE(embedded_id.embed_token(), new_id.embed_token());
+  EXPECT_GT(new_id.parent_sequence_number(),
+            embedded_id.parent_sequence_number());
+  EXPECT_EQ(embedded_id.child_sequence_number(),
+            new_id.child_sequence_number());
+
+  // The renderer is told about the new id. Its first frame under that id may
+  // already have the next size, which doesn't take a child id, so resize
+  // twice: the second size needs a child id, and that is only embedded if it
+  // is in the new allocation group.
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    document.getElementById('child').style.width = '180px';
+    document.getElementById('child').style.height = '220px';
+  )"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return window->GetBounds().size() == gfx::Size(180, 220);
+  })) << window->GetBounds().ToString()
+      << ", " << window->GetLocalSurfaceId();
+  WaitForFrameReady();
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    document.getElementById('child').style.width = '200px';
+    document.getElementById('child').style.height = '240px';
+  )"));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    const viz::LocalSurfaceId id = window->GetLocalSurfaceId();
+    return window->GetBounds().size() == gfx::Size(200, 240) &&
+           id.embed_token() == new_id.embed_token() &&
+           id.child_sequence_number() > new_id.child_sequence_number();
+  })) << window->GetBounds().ToString()
+      << ", " << window->GetLocalSurfaceId() << ", expected a child id of "
+      << new_id;
+}
+
+#if defined(USE_AURA)
+// The renderer resends its bounds after a device scale factor change, and the
+// window allocates a new parent LocalSurfaceId when it gets them at a new scale
+// factor.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       DeviceScaleFactorChangeAllocatesParentLocalSurfaceId) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="child" style="width:100px; height:100px; position:absolute;
+           top:10px; left:10px; background:green;" unbounded></div>
+    `;
+    document.getElementById('child').showUnboundedElement();
+  )";
+  EXPECT_TRUE(ExecJs(primary_main_frame_host(), script));
+  WaitForFrameReady();
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(GetActiveHost());
+  aura::Window* native_window = window->GetNativeWindow();
+  ASSERT_TRUE(native_window);
+  const gfx::Rect bounds = window->GetBounds();
+  const viz::LocalSurfaceId initial_id = window->GetLocalSurfaceId();
+
+  // Unchanged bounds at the same scale factor keep the id.
+  GetActiveHost()->UpdateBounds(gfx::Rect(10, 10, 100, 100));
+  EXPECT_EQ(bounds, window->GetBounds());
+  EXPECT_EQ(initial_id, window->GetLocalSurfaceId());
+
+  // The window doesn't allocate an id on its own when the scale factor
+  // changes, only when it gets the bounds that the renderer resends.
+  native_window->layer()->OnDeviceScaleFactorChanged(
+      2 * native_window->layer()->device_scale_factor());
+  EXPECT_EQ(initial_id, window->GetLocalSurfaceId());
+  GetActiveHost()->UpdateBounds(gfx::Rect(10, 10, 100, 100));
+  EXPECT_EQ(bounds, window->GetBounds());
+  const viz::LocalSurfaceId new_id = window->GetLocalSurfaceId();
+  EXPECT_EQ(initial_id.embed_token(), new_id.embed_token());
+  EXPECT_GT(new_id.parent_sequence_number(),
+            initial_id.parent_sequence_number());
+
+  // Further bounds at that scale factor keep the new id.
+  GetActiveHost()->UpdateBounds(gfx::Rect(10, 10, 100, 100));
+  EXPECT_EQ(new_id, window->GetLocalSurfaceId());
+}
+#endif  // defined(USE_AURA)
 
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, NestedOutOfFlowBoundsSync) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
