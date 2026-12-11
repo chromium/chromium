@@ -1784,10 +1784,6 @@ int LastCommittedNavigationItemID(const web::WebState& web_state) {
   if (remoteTokenString) {
     // Register a placeholder for the frame content when the frame is on a
     // different origin from the parent frame.
-    //
-    // TODO(crbug.com/460823916): The grafter should re-attempt registering the
-    // placeholder upon registration completion via DeclareNewRemoteToken(). We
-    // could use extra barriers for that.
     std::optional<autofill::RemoteFrameToken> remote =
         DeserializeFrameIdAsRemoteFrameToken(*remoteTokenString);
     if (remote) {

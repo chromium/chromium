@@ -266,7 +266,6 @@ IOSPermissionSetting IOSPermissionSettingForPageActionMenuPermissionSetting(
 }
 
 - (PageActionMenuContentEntryPoint*)readerModeEntryPoint {
-  // TODO(crbug.com/447371545): Migrate Reader Mode to the feature type system.
   if (!_readerModeTabHelper) {
     return [[PageActionMenuContentEntryPoint alloc] initWithEnabled:NO];
   }
