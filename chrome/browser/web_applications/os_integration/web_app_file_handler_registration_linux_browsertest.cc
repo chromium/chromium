@@ -15,10 +15,12 @@
 #include "base/test/bind.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/test_future.h"
+#include "base/threading/thread_restrictions.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/web_applications/external_install_options.h"
+#include "chrome/browser/web_applications/test/fake_environment.h"
 #include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -28,6 +30,8 @@
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/test/browser_test.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
 
@@ -93,9 +97,14 @@ IN_PROC_BROWSER_TEST_F(
   expected_file_handlers.push_back(GetTestFileHandler(
       "https://site.api/open-bar", {{"application/bar", {".bar", ".baz"}}}));
 
-  std::string expected_file_contents =
-      shell_integration_linux::GetMimeTypesRegistrationFileContents(
-          expected_file_handlers);
+  std::string expected_file_contents;
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    expected_file_contents =
+        shell_integration_linux::GetMimeTypesRegistrationFileContents(
+            override_registration_.test_override().environment(),
+            expected_file_handlers);
+  }
 
   std::vector<LinuxFileRegistration> xdg_commands_called;
   base::RunLoop loop;
@@ -157,9 +166,14 @@ IN_PROC_BROWSER_TEST_F(WebAppFileHandlerRegistrationLinuxBrowserTest,
   expected_file_handlers.push_back(GetTestFileHandler(
       "https://site.api/open-foo", {{"application/foo", {".foo"}}}));
 
-  std::string expected_file_contents =
-      shell_integration_linux::GetMimeTypesRegistrationFileContents(
-          expected_file_handlers);
+  std::string expected_file_contents;
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    expected_file_contents =
+        shell_integration_linux::GetMimeTypesRegistrationFileContents(
+            override_registration_.test_override().environment(),
+            expected_file_handlers);
+  }
 
   std::vector<LinuxFileRegistration> xdg_commands_called;
   base::RunLoop loop;
@@ -204,6 +218,78 @@ IN_PROC_BROWSER_TEST_F(WebAppFileHandlerRegistrationLinuxBrowserTest,
       UpdateMimeInfoDatabaseOnLinuxCallback());
   EXPECT_EQ(webapps::InstallResultCode::kSuccessNewInstall,
             result_code_.value());
+}
+
+// Verify that when all declared file handlers use known MIME types or
+// extensions, `xdg-mime install` is skipped while `update-desktop-database`
+// still runs and installation succeeds.
+IN_PROC_BROWSER_TEST_F(WebAppFileHandlerRegistrationLinuxBrowserTest,
+                       AllKnownHandlersSkipXdgMimeInstall) {
+  constexpr char kManifestPath[] = "/banners/known_file_handlers_manifest.json";
+  constexpr char kManifestJson[] = R"({
+    "name": "Known File Handlers",
+    "icons": [
+      {
+        "src": "/banners/launcher-icon-4x.png",
+        "sizes": "192x192",
+        "type": "image/png"
+      }
+    ],
+    "start_url": "/banners/manifest_test_page.html",
+    "scope": "/banners/",
+    "display": "standalone",
+    "file_handlers": [
+      {
+        "action": "/banners/open",
+        "accept": {
+          "text/plain": [".txt"],
+          "image/png": [".png"]
+        }
+      }
+    ]
+  })";
+  embedded_test_server()->RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != kManifestPath) {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_content_type("application/manifest+json");
+        response->set_content(kManifestJson);
+        return response;
+      }));
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL url(embedded_test_server()->GetURL(
+      std::string("/banners/manifest_test_page.html?manifest=") +
+      kManifestPath));
+
+  std::vector<LinuxFileRegistration> xdg_commands_called;
+  SetUpdateMimeInfoDatabaseOnLinuxCallbackForTesting(base::BindLambdaForTesting(
+      [&](base::FilePath filename_in, std::string xdg_command_in,
+          std::string file_contents_in) {
+        LinuxFileRegistration file_registration;
+        file_registration.file_name = filename_in;
+        file_registration.xdg_command = xdg_command_in;
+        file_registration.file_contents = file_contents_in;
+        xdg_commands_called.push_back(file_registration);
+        return true;
+      }));
+
+  ExternalInstallOptions install_options = CreateInstallOptions(url);
+  install_options.install_source = ExternalInstallSource::kExternalPolicy;
+  InstallApp(install_options);
+
+  SetUpdateMimeInfoDatabaseOnLinuxCallbackForTesting(
+      UpdateMimeInfoDatabaseOnLinuxCallback());
+  EXPECT_EQ(webapps::InstallResultCode::kSuccessNewInstall,
+            result_code_.value());
+
+  ASSERT_EQ(xdg_commands_called.size(), 1u);
+  EXPECT_TRUE(base::StartsWith(xdg_commands_called[0].xdg_command,
+                               "update-desktop-database"));
+  EXPECT_TRUE(xdg_commands_called[0].xdg_command.contains(
+      GetUserApplicationsDir().value()));
 }
 
 }  // namespace web_app

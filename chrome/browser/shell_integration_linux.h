@@ -162,8 +162,16 @@ base::FilePath GetMimeTypesRegistrationFilename(
     const webapps::AppId& app_id);
 
 // Returns the contents of a .xml file as specified by |file_handlers|, which is
-// passed to `xdg-mime` to register one or more custom MIME types in Linux.
+// passed to `xdg-mime` to register custom MIME types in Linux. Entries use a
+// low glob weight so standard system and user MIME definitions take precedence.
+// Restricted browser MIME types, invalid or built-in `net` extensions,
+// extensions conflicting with system XDG MIME caches, and unknown extensions
+// under non-generic known MIME types are omitted; matching system
+// `(mime_type, extension)` pairs and generic MIME types omit `<comment>`.
+// Returns an empty string if no entries remain.
+// Blocking; must be called on a thread that allows blocking I/O.
 std::string GetMimeTypesRegistrationFileContents(
+    base::Environment* env,
     const apps::FileHandlers& file_handlers);
 
 // Returns the mime type handler for direct launch.

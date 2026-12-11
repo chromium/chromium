@@ -157,6 +157,38 @@ bool UpdateMimeInfoDatabase(bool install,
   return success;
 }
 
+bool InstallMimeInfoOnLinuxTask(base::FilePath filename,
+                                apps::FileHandlers file_handlers) {
+  scoped_refptr<OsIntegrationTestOverride> test_override =
+      OsIntegrationTestOverride::Get();
+  std::unique_ptr<base::Environment> env;
+  base::Environment* env_ptr = nullptr;
+  if (test_override) {
+    env_ptr = test_override->environment();
+  } else {
+    env = base::Environment::Create();
+    env_ptr = env.get();
+  }
+
+  std::string file_contents =
+      shell_integration_linux::GetMimeTypesRegistrationFileContents(
+          env_ptr, file_handlers);
+  if (file_contents.empty()) {
+    // All declared handlers use already-known or filtered MIME types or
+    // extensions, so no custom shared MIME-info XML needs to be installed.
+    // Still refresh the desktop database so .desktop MimeType entries take
+    // effect.
+    if (!GetUpdateMimeInfoDatabaseCallbackForTesting()) {
+      RecordRegistration(RegistrationResult::kSuccess, /*install=*/true);
+    }
+    RefreshMimeInfoCache();
+    return true;
+  }
+
+  return UpdateMimeInfoDatabase(/*install=*/true, std::move(filename),
+                                std::move(file_contents));
+}
+
 void UninstallMimeInfoOnLinux(const webapps::AppId& app_id,
                               const base::FilePath& profile_path,
                               ResultCallback on_done) {
@@ -207,14 +239,11 @@ void InstallMimeInfoOnLinux(const webapps::AppId& app_id,
   base::FilePath filename =
       shell_integration_linux::GetMimeTypesRegistrationFilename(profile_path,
                                                                 app_id);
-  std::string file_contents =
-      shell_integration_linux::GetMimeTypesRegistrationFileContents(
-          file_handlers);
 
   internals::GetShortcutIOTaskRunner()->PostTaskAndReplyWithResult(
       FROM_HERE,
-      base::BindOnce(base::BindOnce(&UpdateMimeInfoDatabase, /*install=*/true),
-                     std::move(filename), std::move(file_contents)),
+      base::BindOnce(&InstallMimeInfoOnLinuxTask, std::move(filename),
+                     file_handlers),
       base::BindOnce(&OnMimeInfoDatabaseUpdated, /*install=*/true,
                      std::move(done_callback)));
 }

@@ -356,6 +356,7 @@ class OsIntegrationTestOverrideImpl : public OsIntegrationTestOverride {
   base::ScopedTempDir desktop_;
   base::ScopedTempDir startup_;
   base::ScopedTempDir xdg_data_home_dir_;
+  base::ScopedTempDir xdg_data_dirs_dir_;
   base::ScopedTempDir xdg_config_home_dir_;
 
   // Path overrides.

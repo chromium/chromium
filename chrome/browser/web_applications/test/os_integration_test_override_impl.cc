@@ -899,6 +899,9 @@ OsIntegrationTestOverrideImpl::OsIntegrationTestOverrideImpl(
   success = xdg_data_home_dir_.CreateUniqueTempDirUnderPath(
       outer_temp_dir_.GetPath());
   CHECK(success);
+  success = xdg_data_dirs_dir_.CreateUniqueTempDirUnderPath(
+      outer_temp_dir_.GetPath());
+  CHECK(success);
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -926,6 +929,7 @@ OsIntegrationTestOverrideImpl::OsIntegrationTestOverrideImpl(
   CHECK(base::CreateDirectory(autostart_path))
       << "could not create applications directory.";
   environment_.Set("XDG_DATA_HOME", xdg_data_home_dir_.GetPath().value());
+  environment_.Set("XDG_DATA_DIRS", xdg_data_dirs_dir_.GetPath().value());
   environment_.Set(base::nix::kXdgConfigHomeEnvVar,
                    xdg_config_home_dir_.GetPath().value());
 #endif
@@ -980,6 +984,7 @@ OsIntegrationTestOverrideImpl::~OsIntegrationTestOverrideImpl() {
   EXPECT_TRUE(!desktop_.IsValid() || desktop_.Delete());
   EXPECT_TRUE(!startup_.IsValid() || startup_.Delete());
   EXPECT_TRUE(!xdg_data_home_dir_.IsValid() || xdg_data_home_dir_.Delete());
+  EXPECT_TRUE(!xdg_data_dirs_dir_.IsValid() || xdg_data_dirs_dir_.Delete());
   EXPECT_TRUE(!xdg_config_home_dir_.IsValid() || xdg_config_home_dir_.Delete());
   // Reset the file handling callback.
   SetUpdateMimeInfoDatabaseOnLinuxCallbackForTesting(base::NullCallback());

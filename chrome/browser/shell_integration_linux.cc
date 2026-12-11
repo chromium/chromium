@@ -5,6 +5,7 @@
 #include "chrome/browser/shell_integration_linux.h"
 
 #include <fcntl.h>
+#include <fnmatch.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -12,6 +13,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -31,7 +34,9 @@
 #include "base/files/file_util.h"
 #include "base/files/safe_base_name.h"
 #include "base/i18n/file_util_icu.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/logging.h"
+#include "base/nix/mime_util_xdg.h"
 #include "base/nix/xdg_util.h"
 #include "base/no_destructor.h"
 #include "base/notimplemented.h"
@@ -59,7 +64,9 @@
 #include "chrome/grit/branded_strings.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_thread.h"
+#include "net/base/mime_util.h"
 #include "third_party/blink/public/common/manifest/manifest_util.h"
+#include "third_party/blink/public/common/mime_util/mime_util.h"
 #include "third_party/libxml/chromium/xml_writer.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -1113,9 +1120,149 @@ base::FilePath GetMimeTypesRegistrationFilename(
   return base::FilePath(filename);
 }
 
+namespace {
+
+// Max file extension length matching base/nix/mime_util_xdg.cc.
+constexpr size_t kMaxMimeFileExtensionLength = 100;
+
+// Low glob weight emitted for web app custom MIME types so standard weight-50
+// system and user MIME definitions take precedence.
+constexpr char kWebAppGlobWeight[] = "1";
+
+bool IsValidFileExtensionForMimeRegistration(std::string_view file_extension) {
+  if (file_extension.size() < 2 ||
+      file_extension.size() > kMaxMimeFileExtensionLength ||
+      file_extension[0] != '.' || !base::IsStringUTF8(file_extension)) {
+    return false;
+  }
+
+  for (char c : file_extension.substr(1)) {
+    const unsigned char uc = static_cast<unsigned char>(c);
+    if (uc < 0x20 || uc == 0x7f || base::IsAsciiWhitespace(c)) {
+      return false;
+    }
+    // Disallow additional dots (avoiding compound-suffix overrides and empty
+    // segments), glob metacharacters, path separators, and the shared-mime-info
+    // globs2 field delimiter.
+    if (c == '.' || c == '*' || c == '?' || c == '[' || c == ']' || c == '/' ||
+        c == '\\' || c == ':') {
+      return false;
+    }
+  }
+
+  if (base::i18n::ContainsUnicodeControlOrFormat(
+          base::UTF8ToUTF16(file_extension))) {
+    return false;
+  }
+
+  return true;
+}
+
+bool IsSafeGenericMimeType(std::string_view mime_lower) {
+  return mime_lower == "application/octet-stream" ||
+         mime_lower == "application/json" || mime_lower == "text/plain" ||
+         mime_lower == "text/csv" || mime_lower == "text/markdown";
+}
+
+bool IsRestrictedBrowserMimeType(std::string_view mime_lower) {
+  if (IsSafeGenericMimeType(mime_lower)) {
+    return false;
+  }
+  // Exclude standard web, document, script, and browser-internal MIME types
+  // even when absent from the local XDG mime.cache or net's built-in table.
+  if (mime_lower == "text/html" || mime_lower == "text/xml" ||
+      mime_lower == "text/xsl" || mime_lower == "text/pdf" ||
+      mime_lower == "application/pdf" ||
+      mime_lower == "application/x-google-chrome-pdf" ||
+      mime_lower == "application/webbundle" ||
+      mime_lower == "application/signed-exchange" ||
+      mime_lower.ends_with("+xml")) {
+    return true;
+  }
+  if (blink::IsSupportedImageMimeType(mime_lower) ||
+      blink::IsSupportedJavascriptMimeType(mime_lower) ||
+      blink::IsWasmMIMEType(mime_lower) || blink::IsXMLMimeType(mime_lower) ||
+      blink::IsUnsupportedTextMimeType(mime_lower)) {
+    return true;
+  }
+  // Exclude remaining browser-handled non-image MIME types (e.g. MHTML and
+  // media types), while keeping custom plain-text (`text/*`) and custom
+  // `+json` (`application/*+json`) types that are not otherwise known.
+  if (blink::IsSupportedNonImageMimeType(mime_lower)) {
+    const bool is_custom_plain_text = mime_lower.starts_with("text/");
+    const bool is_custom_json = mime_lower.starts_with("application/") &&
+                                blink::IsJSONMimeType(mime_lower);
+    if (!is_custom_plain_text && !is_custom_json) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool MatchesExtensionGlob(std::string_view glob_pattern,
+                          std::string_view ext_lower) {
+  if (!glob_pattern.starts_with("*.")) {
+    return false;
+  }
+  std::string pattern_lower = base::ToLowerASCII(glob_pattern);
+  std::string candidate = base::StrCat({"x.", ext_lower});
+  return fnmatch(pattern_lower.c_str(), candidate.c_str(), 0) == 0;
+}
+
+base::FilePath CanonicalizePath(const base::FilePath& path) {
+  if (path.empty()) {
+    return path;
+  }
+  base::FilePath resolved = base::MakeAbsoluteFilePath(path);
+  return resolved.empty() ? path.StripTrailingSeparators() : resolved;
+}
+
+void LoadSystemXdgMimeCache(base::Environment* env,
+                            base::nix::MimeCacheInfo& system_cache) {
+  base::flat_set<base::FilePath> visited_dirs;
+  if (base::FilePath user_dir =
+          CanonicalizePath(base::nix::GetXDGDataWriteLocation(env));
+      !user_dir.empty()) {
+    visited_dirs.insert(std::move(user_dir));
+  }
+
+  for (const base::FilePath& dir : base::nix::GetXDGDataSearchLocations(env)) {
+    if (dir.empty()) {
+      continue;
+    }
+    const base::FilePath mime_cache = dir.Append("mime/mime.cache");
+    if (!base::PathExists(mime_cache)) {
+      continue;
+    }
+    if (!visited_dirs.insert(CanonicalizePath(dir)).second) {
+      continue;
+    }
+    std::optional<base::nix::MimeCacheInfo> info =
+        base::nix::ParseMimeCache(mime_cache);
+    if (!info) {
+      continue;
+    }
+    for (auto& [ext, mimes] : info->extension_mime_types) {
+      system_cache.extension_mime_types[ext].merge(mimes);
+    }
+    system_cache.known_mime_types.merge(info->known_mime_types);
+    std::ranges::move(info->globs, std::back_inserter(system_cache.globs));
+  }
+}
+
+}  // namespace
+
 std::string GetMimeTypesRegistrationFileContents(
+    base::Environment* env,
     const apps::FileHandlers& file_handlers) {
+  CHECK(env);
+
+  base::nix::MimeCacheInfo system_cache;
+  LoadSystemXdgMimeCache(env, system_cache);
+
+  std::map<std::string, std::string> emitted_extensions;
   XmlWriter writer;
+  bool has_entries = false;
 
   writer.StartWriting();
   writer.StartElement("mime-info");
@@ -1132,20 +1279,102 @@ std::string GetMimeTypesRegistrationFileContents(
       if (!blink::IsValidFileHandlerMimeType(accept_entry.mime_type)) {
         continue;
       }
+
+      const std::string mime_lower = base::ToLowerASCII(accept_entry.mime_type);
+      if (IsRestrictedBrowserMimeType(mime_lower)) {
+        continue;
+      }
+
+      const bool is_safe_generic = IsSafeGenericMimeType(mime_lower);
+      base::FilePath::StringType unused_ext;
+      const bool is_known_mime =
+          is_safe_generic ||
+          system_cache.known_mime_types.contains(mime_lower) ||
+          net::GetPreferredExtensionForMimeType(mime_lower, &unused_ext);
+
+      std::vector<std::string> valid_extensions;
+      for (const auto& file_extension : accept_entry.file_extensions) {
+        if (!IsValidFileExtensionForMimeRegistration(file_extension)) {
+          continue;
+        }
+        const std::string ext_lower =
+            base::ToLowerASCII(std::string_view(file_extension).substr(1));
+
+        // Skip extensions already defined in net's built-in mappings.
+        std::string unused_mime;
+        if (net::GetWellKnownMimeTypeFromExtension(ext_lower, &unused_mime)) {
+          continue;
+        }
+
+        // Check whether a system/XDG_DATA_DIRS cache already defines this
+        // extension via suffix tree or glob. Matching (mime_type, ext) pairs
+        // are re-emitted at low weight (without <comment>) so uninstalling an
+        // XDG_DATA_DIRS package (e.g., Flatpak/Snap) leaves the PWA's fallback
+        // definition intact, while conflicting MIME types are skipped.
+        bool system_knows_ext = false;
+        bool system_matches_mime = false;
+        if (auto it = system_cache.extension_mime_types.find(ext_lower);
+            it != system_cache.extension_mime_types.end()) {
+          system_knows_ext = true;
+          system_matches_mime = it->second.contains(mime_lower);
+        }
+        for (const base::nix::MimeGlob& glob : system_cache.globs) {
+          if (MatchesExtensionGlob(glob.pattern, ext_lower)) {
+            system_knows_ext = true;
+            if (glob.mime_type == mime_lower) {
+              system_matches_mime = true;
+            }
+          }
+        }
+
+        if (system_knows_ext) {
+          if (!system_matches_mime) {
+            continue;
+          }
+        } else if (is_known_mime && !is_safe_generic) {
+          // Do not bind brand-new extensions to known non-generic system or
+          // net MIME types (e.g., application/x-desktop,
+          // application/x-executable).
+          continue;
+        }
+
+        // Avoid emitting conflicting MIME types for the same extension within
+        // one XML registration file.
+        if (auto it = emitted_extensions.find(ext_lower);
+            it != emitted_extensions.end() && it->second != mime_lower) {
+          continue;
+        }
+
+        emitted_extensions.emplace(ext_lower, mime_lower);
+        valid_extensions.push_back(file_extension);
+      }
+
+      if (valid_extensions.empty()) {
+        continue;
+      }
+
+      has_entries = true;
       writer.StartElement("mime-type");
       writer.AddAttribute("type", accept_entry.mime_type);
 
-      if (!file_handler.display_name.empty()) {
+      // Omit <comment> for already-known and generic MIME types so web apps
+      // cannot overwrite existing OS descriptions.
+      if (!is_known_mime && !file_handler.display_name.empty()) {
         writer.WriteElement("comment",
                             base::UTF16ToUTF8(file_handler.display_name));
       }
-      for (const auto& file_extension : accept_entry.file_extensions) {
+      for (const auto& file_extension : valid_extensions) {
         writer.StartElement("glob");
         writer.AddAttribute("pattern", "*" + file_extension);
+        writer.AddAttribute("weight", kWebAppGlobWeight);
         writer.EndElement();  // "glob"
       }
       writer.EndElement();  // "mime-type"
     }
+  }
+
+  if (!has_entries) {
+    return std::string();
   }
 
   writer.EndElement();  // "mime-info"
