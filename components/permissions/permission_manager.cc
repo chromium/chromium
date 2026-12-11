@@ -624,10 +624,6 @@ void PermissionManager::OnPermissionStatusChangeSubscriptionAdded(
         subscription->embedding_origin,
         subscription->should_include_device_status);
   }
-  subscription->requesting_origin_delegation =
-      PermissionUtil::GetCanonicalOrigin(content_type,
-                                         subscription->requesting_origin,
-                                         subscription->embedding_origin);
 }
 
 void PermissionManager::UnsubscribeFromPermissionResultChange(
@@ -735,27 +731,25 @@ void PermissionManager::OnPermissionChanged(
       if (!subscription->permission_result) {
         continue;
       }
-      if (!content_type_set.Contains(
-              PermissionUtil::PermissionTypeToContentSettingsType(
-                  blink::PermissionDescriptorToPermissionType(
-                      subscription->permission_descriptor)))) {
+      const ContentSettingsType content_type =
+          PermissionUtil::PermissionTypeToContentSettingsType(
+              blink::PermissionDescriptorToPermissionType(
+                  subscription->permission_descriptor));
+      if (!content_type_set.Contains(content_type)) {
         continue;
       }
 
       // The RFH may be null if the request is for a worker.
       content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(
           subscription->render_process_id, subscription->render_frame_id);
-      GURL embedding_origin;
-      GURL requesting_origin_delegation =
-          subscription->requesting_origin_delegation;
-      if (rfh) {
-        embedding_origin =
-            GetEmbeddingOrigin(rfh, requesting_origin_delegation);
-      } else {
-        embedding_origin = requesting_origin_delegation;
-      }
+      GURL embedding_origin =
+          rfh ? GetEmbeddingOrigin(rfh, subscription->requesting_origin)
+              : subscription->embedding_origin;
+      const GURL canonical_requesting_origin =
+          PermissionUtil::GetCanonicalOrigin(
+              content_type, subscription->requesting_origin, embedding_origin);
 
-      if (!primary_pattern.Matches(requesting_origin_delegation) ||
+      if (!primary_pattern.Matches(canonical_requesting_origin) ||
           !secondary_pattern.Matches(embedding_origin)) {
         continue;
       }
@@ -765,9 +759,12 @@ void PermissionManager::OnPermissionChanged(
               : content::RenderProcessHost::FromID(
                     subscription->render_process_id);
 
+      // Re-evaluate with the original requesting origin so
+      // GetPermissionStatusInternal() applies canonical origin overrides
+      // consistently with initial subscription setup.
       content::PermissionResult new_result = GetPermissionStatusInternal(
           subscription->permission_descriptor, rph, rfh,
-          subscription->requesting_origin_delegation, embedding_origin,
+          subscription->requesting_origin, embedding_origin,
           subscription->should_include_device_status);
 
       if (subscription->permission_result &&
@@ -798,7 +795,10 @@ void PermissionManager::OnPermissionChanged(
       continue;
     }
 
-    if (!primary_pattern.Matches(subscription->requesting_origin) ||
+    const GURL canonical_requesting_origin = PermissionUtil::GetCanonicalOrigin(
+        subscription->content_settings_type, subscription->requesting_origin,
+        subscription->embedding_origin);
+    if (!primary_pattern.Matches(canonical_requesting_origin) ||
         !secondary_pattern.Matches(subscription->embedding_origin)) {
       continue;
     }

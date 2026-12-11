@@ -6,14 +6,22 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/content_settings/core/browser/host_content_settings_map.h"
+#include "components/content_settings/core/browser/permission_settings_registry.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
+#include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_request_manager.h"
@@ -29,13 +37,10 @@
 #include "base/files/file_path.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
-#include "base/test/run_until.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/permissions/chrome_permissions_client.h"
 #include "chrome/browser/plugins/plugin_utils.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_paths.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -77,6 +82,10 @@ class PermissionDelegationBrowserTest : public InProcessBrowserTest {
 
   permissions::MockPermissionPromptFactory* prompt_factory() {
     return mock_permission_prompt_factory_.get();
+  }
+
+  device::ScopedGeolocationOverrider* geolocation_overrider() {
+    return geolocation_overrider_.get();
   }
 
   content::WebContents* GetWebContents() {
@@ -224,48 +233,68 @@ class ContextualTasksPermissionDelegationBrowserTest
          contextual_tasks::kContextualTasksSidePanelRearchitecture});
   }
 
+ protected:
+  content::WebContents* NavigateToContextualTasksAndWaitForGuest(
+      GURL* out_default_ai_url) {
+    GURL default_ai_url =
+        contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+            browser()->GetProfile())
+            ->GetDefaultAiPageUrl();
+    if (out_default_ai_url) {
+      *out_default_ai_url = default_ai_url;
+    }
+    std::string expected_host(default_ai_url.host());
+
+    // Intercept the default AI page load to prevent ERR_CONNECTION_REFUSED and
+    // allow JavaScript to execute.
+    content::URLLoaderInterceptor interceptor(base::BindRepeating(
+        [](std::string expected_host,
+           content::URLLoaderInterceptor::RequestParams* params) {
+          if (params->url_request.url.host() == expected_host) {
+            content::URLLoaderInterceptor::WriteResponse(
+                "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+                "<html><body>Test Guest Page</body></html>",
+                params->client.get());
+            return true;
+          }
+          return false;
+        },
+        expected_host));
+
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), GURL(chrome::kChromeUIContextualTasksURL)));
+    content::WebContents* outer_web_contents = GetWebContents();
+
+    // Wait for the WebUI to initialize and spawn the inner <webview> guest
+    // WebContents.
+    if (!base::test::RunUntil([&] {
+          return !outer_web_contents->GetInnerWebContents().empty();
+        })) {
+      ADD_FAILURE()
+          << "Timed out waiting for Contextual Tasks inner WebContents";
+      return nullptr;
+    }
+
+    // The guest (inner) web contents should load a zero state page.
+    content::WebContents* inner_web_contents =
+        outer_web_contents->GetInnerWebContents()[0];
+    if (!inner_web_contents) {
+      return nullptr;
+    }
+    EXPECT_TRUE(content::WaitForLoadStop(inner_web_contents));
+    return inner_web_contents;
+  }
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
                        RequestPermissionInWebView) {
-  GURL default_ai_url =
-      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
-          browser()->GetProfile())
-          ->GetDefaultAiPageUrl();
-  std::string expected_host(default_ai_url.host());
-
-  // Intercept the default AI page load to prevent ERR_CONNECTION_REFUSED and
-  // allow JavaScript to execute.
-  content::URLLoaderInterceptor interceptor(base::BindRepeating(
-      [](std::string expected_host,
-         content::URLLoaderInterceptor::RequestParams* params) {
-        if (params->url_request.url.host() == expected_host) {
-          content::URLLoaderInterceptor::WriteResponse(
-              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
-              "<html><body>Test Guest Page</body></html>",
-              params->client.get());
-          return true;
-        }
-        return false;
-      },
-      expected_host));
-
-  GURL contextual_tasks_url(chrome::kChromeUIContextualTasksURL);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), contextual_tasks_url));
-  content::WebContents* outer_web_contents = GetWebContents();
-
-  // Wait for the WebUI to initialize and spawn the inner <webview> guest
-  // WebContents.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&] { return !outer_web_contents->GetInnerWebContents().empty(); }));
-
-  // The guest (inner) web contents should load a zero state page.
+  GURL default_ai_url;
   content::WebContents* inner_web_contents =
-      outer_web_contents->GetInnerWebContents()[0];
+      NavigateToContextualTasksAndWaitForGuest(&default_ai_url);
   ASSERT_TRUE(inner_web_contents);
-  EXPECT_TRUE(content::WaitForLoadStop(inner_web_contents));
 
   // Trigger a geolocation permission request from the guest WebContents.
   prompt_factory()->set_response_type(
@@ -283,6 +312,95 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
   EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
   EXPECT_TRUE(prompt_factory()->RequestOriginSeen(
       default_ai_url.DeprecatedGetOriginAsURL()));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
+                       WatchPositionRevocationFollowsDelegatedDseOrigin) {
+  GURL default_ai_url;
+  content::WebContents* inner_web_contents =
+      NavigateToContextualTasksAndWaitForGuest(&default_ai_url);
+  ASSERT_TRUE(inner_web_contents);
+  const GURL dse_origin = default_ai_url.DeprecatedGetOriginAsURL();
+  content::RenderFrameHost* guest_frame =
+      inner_web_contents->GetPrimaryMainFrame();
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  ASSERT_EQ("0,0", content::EvalJs(guest_frame, R"(
+    new Promise((resolve, reject) => {
+      window.positions = [];
+      window.positionResolvers = [];
+      window.watchErrorPromise = new Promise((resolveError) => {
+        window.resolveWatchError = resolveError;
+      });
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          const coord = `${pos.coords.latitude},${pos.coords.longitude}`;
+          window.positions.push(coord);
+          if (window.positions.length === 1) {
+            resolve(coord);
+          }
+          while (window.positionResolvers.length > 0) {
+            window.positionResolvers.shift()(coord);
+          }
+        },
+        (err) => {
+          window.resolveWatchError(err.code);
+          if (window.positions.length === 0) {
+            reject(`ERROR:${err.code}:${err.message}`);
+          }
+        });
+    });
+  )"));
+  EXPECT_EQ(1, prompt_factory()->TotalRequestCount());
+  EXPECT_TRUE(prompt_factory()->RequestOriginSeen(dse_origin));
+  EXPECT_EQ(1u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  HostContentSettingsMap* settings_map =
+      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile());
+  const ContentSettingsType geo_type =
+      content_settings::GeolocationContentSettingsType();
+  auto to_setting = [geo_type](ContentSetting setting) {
+    return content_settings::PermissionSettingsRegistry::GetInstance()
+        ->Get(geo_type)
+        ->delegate()
+        .ToPermissionSetting(setting);
+  };
+
+  // Blocking the default GEOLOCATION setting while the delegated DSE origin
+  // still has an explicit ALLOW grant must not falsely revoke the active watch.
+  settings_map->SetDefaultPermissionSetting(geo_type,
+                                            to_setting(CONTENT_SETTING_BLOCK));
+  ASSERT_TRUE(content::ExecJs(guest_frame, R"(
+    window.nextPosPromise = new Promise((resolve) => {
+      window.positionResolvers.push(resolve);
+    });
+    undefined;
+  )"));
+  geolocation_overrider()->UpdateLocation(/*latitude=*/3.0, /*longitude=*/4.0);
+  EXPECT_EQ("3,4", content::EvalJs(guest_frame, R"(
+    Promise.race([
+      window.nextPosPromise,
+      window.watchErrorPromise.then((code) => `ERROR:${code}`),
+    ])
+  )"));
+  EXPECT_EQ(1u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  // Conversely, when the default setting is ALLOW and the delegated DSE origin
+  // is explicitly set to BLOCK, the active watch must terminate immediately
+  // with PERMISSION_DENIED (1).
+  settings_map->SetDefaultPermissionSetting(geo_type,
+                                            to_setting(CONTENT_SETTING_ALLOW));
+  settings_map->SetPermissionSettingDefaultScope(
+      dse_origin, dse_origin, geo_type, to_setting(CONTENT_SETTING_BLOCK));
+  EXPECT_EQ(1, content::EvalJs(guest_frame, "window.watchErrorPromise"));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+
+  geolocation_overrider()->UpdateLocation(/*latitude=*/5.0, /*longitude=*/6.0);
+  EXPECT_EQ(2, content::EvalJs(guest_frame, "window.positions.length"));
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)

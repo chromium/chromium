@@ -4,6 +4,7 @@
 
 #include "base/test/bind.h"
 #include "base/test/with_feature_override.h"
+#include "chrome/browser/permissions/chrome_permissions_client.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/webui_url_constants.h"
@@ -23,6 +24,7 @@
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/permissions_test_utils.h"
@@ -97,6 +99,21 @@ class PermissionSubscriptionTest : public ChromeRenderViewHostTestHarness {
             permission);
     GetHostContentSettingsMap()->SetPermissionSettingDefaultScope(
         requesting_origin, embedding_origin, content_settings_type,
+        content_settings::PermissionSettingsRegistry::GetInstance()
+            ->Get(content_settings_type)
+            ->delegate()
+            .ToPermissionSetting(
+                permissions::PermissionUtil::PermissionStatusToContentSetting(
+                    status)));
+  }
+
+  void SetDefaultPermission(blink::PermissionType permission,
+                            PermissionStatus status) {
+    ContentSettingsType content_settings_type =
+        permissions::PermissionUtil::PermissionTypeToContentSettingsType(
+            permission);
+    GetHostContentSettingsMap()->SetDefaultPermissionSetting(
+        content_settings_type,
         content_settings::PermissionSettingsRegistry::GetInstance()
             ->Get(content_settings_type)
             ->delegate()
@@ -973,4 +990,152 @@ TEST_F(PermissionSubscriptionTest,
                               base::Unretained(this)));
 
   EXPECT_FALSE(callback_called());
+}
+
+// Regression test for crbug.com/593091213: OnPermissionChanged must re-evaluate
+// subscriptions using the original requesting origin so
+// GetCanonicalOriginOverride() applies consistently with subscription setup.
+TEST_P(PermissionSubscriptionGeolocationTest,
+       CanonicalOriginOverrideReevaluationForFrame) {
+  const GURL webui_url(chrome::kChromeUIContextualTasksURL);
+  std::optional<GURL> delegated_origin =
+      ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
+          webui_url, webui_url);
+  ASSERT_TRUE(delegated_origin.has_value());
+  ASSERT_NE(*delegated_origin, webui_url);
+
+  auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+      url(), web_contents());
+  navigation->SetPermissionsPolicyHeader(
+      {{PermissionsPolicyFeature::kGeolocation,
+        /*allowed_origins=*/{},
+        /*self_if_matches=*/std::nullopt,
+        /*matches_all_origins=*/true,
+        /*matches_opaque_src=*/false}});
+  navigation->Commit();
+  content::OverrideLastCommittedOrigin(main_rfh(),
+                                       url::Origin::Create(webui_url));
+  ASSERT_EQ(webui_url, main_rfh()->GetLastCommittedOrigin().GetURL());
+  SetPermission(*delegated_origin, PermissionType::GEOLOCATION,
+                PermissionStatus::GRANTED);
+  ASSERT_EQ(PermissionStatus::GRANTED,
+            GetPermissionStatusForCurrentDocument(PermissionType::GEOLOCATION,
+                                                  main_rfh()));
+
+  std::unique_ptr<content::PermissionController::PermissionSubscription>
+      subscription = content::SubscribeToPermissionResultChange(
+          GetPermissionController(),
+          content::PermissionDescriptorUtil::
+              CreatePermissionDescriptorForPermissionType(
+                  PermissionType::GEOLOCATION),
+          /*render_process_host=*/nullptr, main_rfh(), webui_url,
+          /*should_include_device_status=*/false,
+          base::BindRepeating(&PermissionSubscriptionTest::OnPermissionChange,
+                              base::Unretained(this)));
+  EXPECT_FALSE(callback_called());
+
+  // Changing the default setting to BLOCK while the delegated DSE origin still
+  // has an explicit ALLOW grant must not falsely revoke the subscription.
+  SetDefaultPermission(PermissionType::GEOLOCATION, PermissionStatus::DENIED);
+  EXPECT_FALSE(callback_called());
+
+  // Conversely, when the default setting is ALLOW and the delegated DSE origin
+  // is explicitly set to BLOCK, revocation must fire.
+  SetDefaultPermission(PermissionType::GEOLOCATION, PermissionStatus::GRANTED);
+  EXPECT_FALSE(callback_called());
+
+  SetPermission(*delegated_origin, PermissionType::GEOLOCATION,
+                PermissionStatus::DENIED);
+  EXPECT_TRUE(callback_called());
+  EXPECT_EQ(PermissionStatus::DENIED, callback_result());
+}
+
+// Guards the null-RFH fallback in OnPermissionChanged: when re-evaluating with
+// subscription->requesting_origin, the worker path must also preserve
+// subscription->embedding_origin so GetCanonicalOriginOverride() still matches
+// for undelegated permissions.
+TEST_F(PermissionSubscriptionTest,
+       CanonicalOriginOverrideReevaluationForWorker) {
+  const GURL webui_url(chrome::kChromeUIContextualTasksURL);
+  std::optional<GURL> delegated_origin =
+      ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
+          webui_url, webui_url);
+  ASSERT_TRUE(delegated_origin.has_value());
+  ASSERT_NE(*delegated_origin, webui_url);
+
+  SetPermission(*delegated_origin, PermissionType::NOTIFICATIONS,
+                PermissionStatus::GRANTED);
+
+  std::unique_ptr<content::PermissionController::PermissionSubscription>
+      subscription = content::SubscribeToPermissionResultChange(
+          GetPermissionController(),
+          content::PermissionDescriptorUtil::
+              CreatePermissionDescriptorForPermissionType(
+                  PermissionType::NOTIFICATIONS),
+          process(), /*render_frame_host=*/nullptr, webui_url,
+          /*should_include_device_status=*/false,
+          base::BindRepeating(&PermissionSubscriptionTest::OnPermissionChange,
+                              base::Unretained(this)));
+  EXPECT_FALSE(callback_called());
+
+  // Changing the default setting to BLOCK while the delegated DSE origin still
+  // has an explicit ALLOW grant must not falsely revoke the subscription.
+  SetDefaultPermission(PermissionType::NOTIFICATIONS, PermissionStatus::DENIED);
+  EXPECT_FALSE(callback_called());
+
+  // Conversely, when the default setting is ALLOW and the delegated DSE origin
+  // is explicitly set to BLOCK, revocation must fire.
+  SetDefaultPermission(PermissionType::NOTIFICATIONS,
+                       PermissionStatus::GRANTED);
+  EXPECT_FALSE(callback_called());
+
+  SetPermission(*delegated_origin, PermissionType::NOTIFICATIONS,
+                PermissionStatus::DENIED);
+  EXPECT_TRUE(callback_called());
+  EXPECT_EQ(PermissionStatus::DENIED, callback_result());
+}
+
+TEST_P(PermissionSubscriptionGeolocationTest,
+       ContentSettingsTypeSubscriptionCanonicalOriginOverride) {
+  const GURL webui_url(chrome::kChromeUIContextualTasksURL);
+  std::optional<GURL> delegated_origin =
+      ChromePermissionsClient::GetInstance()->GetCanonicalOriginOverride(
+          webui_url, webui_url);
+  ASSERT_TRUE(delegated_origin.has_value());
+  ASSERT_NE(*delegated_origin, webui_url);
+
+  SetPermission(*delegated_origin, PermissionType::GEOLOCATION,
+                PermissionStatus::GRANTED);
+
+  const ContentSettingsType geo_type =
+      content_settings::GeolocationContentSettingsType();
+  int setting_callback_count = 0;
+  std::optional<PermissionSetting> last_setting;
+  content::PermissionControllerDelegate* delegate =
+      profile()->GetPermissionControllerDelegate();
+  content::PermissionController::SubscriptionId subscription_id =
+      delegate->SubscribeToContentSettingsTypeChange(
+          geo_type, webui_url, webui_url,
+          base::BindLambdaForTesting([&](const PermissionSetting& setting) {
+            ++setting_callback_count;
+            last_setting = setting;
+          }));
+  ASSERT_TRUE(subscription_id);
+
+  SetDefaultPermission(PermissionType::GEOLOCATION, PermissionStatus::DENIED);
+  EXPECT_EQ(0, setting_callback_count);
+
+  SetDefaultPermission(PermissionType::GEOLOCATION, PermissionStatus::GRANTED);
+  EXPECT_EQ(0, setting_callback_count);
+
+  SetPermission(*delegated_origin, PermissionType::GEOLOCATION,
+                PermissionStatus::DENIED);
+  EXPECT_EQ(1, setting_callback_count);
+  EXPECT_EQ(content_settings::PermissionSettingsRegistry::GetInstance()
+                ->Get(geo_type)
+                ->delegate()
+                .ToPermissionSetting(CONTENT_SETTING_BLOCK),
+            last_setting);
+
+  delegate->UnsubscribeFromContentSettingsTypeChange(subscription_id);
 }

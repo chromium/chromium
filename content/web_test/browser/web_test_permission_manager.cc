@@ -114,13 +114,12 @@ bool WebTestPermissionManager::PermissionDescription::operator==(
 
   if (blink::PermissionDescriptorToPermissionType(permission_descriptor) ==
       blink::PermissionType::STORAGE_ACCESS_GRANT) {
-    return net::SchemefulSite::IsSameSite(
-               origin, other->requesting_origin_delegation) &&
+    return net::SchemefulSite::IsSameSite(origin, other->requesting_origin) &&
            net::SchemefulSite::IsSameSite(embedding_origin,
                                           other->embedding_origin);
   }
 
-  return origin == other->requesting_origin_delegation &&
+  return origin == other->requesting_origin &&
          embedding_origin == other->embedding_origin;
 }
 
@@ -321,7 +320,6 @@ void WebTestPermissionManager::OnPermissionStatusChangeSubscriptionAdded(
                                              subscription->render_frame_id)
                 ->GetMainFrame());
   }
-  subscription->requesting_origin_delegation = subscription->requesting_origin;
   // If permissions start relying on permission setting states (instead of
   // permission status only) for web tests, the permission setting will need to
   // be set in the permission result.

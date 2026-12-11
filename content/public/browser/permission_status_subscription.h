@@ -22,10 +22,6 @@ struct CONTENT_EXPORT PermissionResultSubscription {
 
   blink::mojom::PermissionDescriptorPtr permission_descriptor;
   GURL requesting_origin;
-  // According to a permission delegation policy, when a cross-origin iframe
-  // uses permissions, the requesting origin could be overridden by a
-  // PermissionControllerDelegate.
-  GURL requesting_origin_delegation;
   GURL embedding_origin;
   int render_frame_id = -1;
   int render_process_id = -1;
