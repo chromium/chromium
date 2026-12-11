@@ -141,20 +141,15 @@ void TtcSessionController::OnAudioEnergyUpdated(float energy) {
 
 void TtcSessionController::OnConversationError(ttc::ErrorCode error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (lifecycle_ == TTCSessionLifecycle::kFinished || fatal_error_reported_) {
+  if (lifecycle_ == TTCSessionLifecycle::kFinished || error_reported_) {
     return;
   }
   LogSessionError(error);
-  const bool is_fatal = ttc::IsFatal(error);
-  if (is_fatal) {
-    fatal_error_reported_ = true;
-  }
+  error_reported_ = true;
   for (TtcSessionControllerObserver& observer : observers_) {
     observer.OnSessionError(this, error);
   }
-  if (is_fatal) {
-    StopSessionAsync();
-  }
+  StopSessionAsync();
 }
 
 void TtcSessionController::OnToolCall(

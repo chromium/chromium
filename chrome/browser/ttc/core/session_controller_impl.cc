@@ -354,11 +354,8 @@ BrowserWindowInterface* SessionControllerImpl::GetBrowserWindowInterface() {
 }
 
 void SessionControllerImpl::OnError(ErrorCode error) {
-  const bool is_fatal = IsFatal(error);
-  GetJournal().Log("TtcError", actor::JournalDetailsBuilder()
-                                   .AddError(error)
-                                   .Add("fatal", is_fatal)
-                                   .Build());
+  GetJournal().Log("TtcError",
+                   actor::JournalDetailsBuilder().AddError(error).Build());
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
   if (debug_session_) {
     debug_session_->OnError(base::ToString(error));
@@ -373,9 +370,7 @@ void SessionControllerImpl::OnError(ErrorCode error) {
     observer.OnError(error);
   }
 
-  if (is_fatal) {
-    EndSessionAsync();
-  }
+  EndSessionAsync();
 }
 
 void SessionControllerImpl::OnModelTurnStarted() {

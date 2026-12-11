@@ -29,7 +29,7 @@ class TtcSessionControllerObserver : public base::CheckedObserver {
   virtual void OnUserAudioLevelUpdated(TtcSessionController* controller,
                                        float audio_level) {}
 
-  // Invoked when a fatal or non-fatal session error occurs.
+  // Invoked when a session error occurs.
   virtual void OnSessionError(TtcSessionController* controller,
                               ttc::ErrorCode error) {}
 };

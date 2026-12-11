@@ -291,7 +291,7 @@ TEST_F(HarnessPageHandlerTest, SessionEndedDuringTurnResolvesWithError) {
   turn_loop.Run();
 }
 
-TEST_F(HarnessPageHandlerTest, FatalErrorDuringTurnResolvesWithErrorCode) {
+TEST_F(HarnessPageHandlerTest, ErrorDuringTurnResolvesWithErrorCode) {
   base::RunLoop start_loop;
   handler_remote_->StartSession(base::BindLambdaForTesting([&](bool success) {
     EXPECT_TRUE(success);
@@ -314,7 +314,7 @@ TEST_F(HarnessPageHandlerTest, FatalErrorDuringTurnResolvesWithErrorCode) {
       }));
   handler_remote_.FlushForTesting();
 
-  // Trigger a fatal error on the SessionController while the turn is in flight.
+  // Trigger an error on the SessionController while the turn is in flight.
   service_->session_controller()->OnError(ErrorCode::kInternalBackendError);
   turn_loop.Run();
 }

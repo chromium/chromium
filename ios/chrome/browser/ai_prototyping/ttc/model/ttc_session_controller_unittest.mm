@@ -501,7 +501,7 @@ TEST_F(TtcSessionControllerTest, TestConversationEnergyForwardedToObserver) {
 }
 
 // Tests that conversation errors are forwarded to session observers, transition
-// the lifecycle to `kFinished` immediately when fatal, and stop the underlying
+// the lifecycle to `kFinished` immediately, and stop the underlying
 // conversation asynchronously so the delegate callback unwinds first.
 TEST_F(TtcSessionControllerTest, TestConversationErrorForwardedToObserver) {
   FakeTTCSessionAudioController* fake_audio =
@@ -525,7 +525,7 @@ TEST_F(TtcSessionControllerTest, TestConversationErrorForwardedToObserver) {
   EXPECT_TRUE(
       base::test::RunUntil([&]() { return fake_audio.didStopCapture; }));
 
-  // Subsequent fatal errors must be ignored once a fatal error is reported.
+  // Subsequent errors must be ignored once an error is reported.
   conversation_ptr->delegate()->OnConversationError(
       ttc::ErrorCode::kSessionExpired);
   EXPECT_EQ(observer.error_count(), 1);

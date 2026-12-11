@@ -226,7 +226,7 @@ TEST_F(TtcKeyedServiceUnitTest, EndSessionAsyncEndsSession) {
       [&]() { return service_->session_controller() == nullptr; }));
 }
 
-TEST_F(TtcKeyedServiceUnitTest, FatalErrorEndsSession) {
+TEST_F(TtcKeyedServiceUnitTest, ErrorEndsSession) {
   service_->StartSession();
   SessionController* controller = service_->session_controller();
   ASSERT_NE(controller, nullptr);

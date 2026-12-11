@@ -48,9 +48,6 @@ enum class ErrorCode {
   kPermissionDenied = 1008,
 };
 
-// Whether an error is fatal to the session. Fatal errors end the session.
-bool IsFatal(ErrorCode error);
-
 std::ostream& operator<<(std::ostream& os, ErrorCode error);
 
 }  // namespace ttc

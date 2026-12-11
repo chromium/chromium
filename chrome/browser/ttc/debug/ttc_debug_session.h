@@ -400,7 +400,7 @@ class TtcDebugSession final : public DebugSink {
   void OnServerFrame(const ServerFrame& frame) override;
   void OnRenderError() override;
 
-  // The session reported an error, fatal or not. `error` is the name of its
+  // The session reported an error. `error` is the name of its
   // ErrorCode, e.g. "SetupTimeout".
   void OnError(std::string_view error);
 

@@ -656,7 +656,7 @@ TEST_F(TtcSessionControllerImplTest, MicCanOnlyBeMutedOnceLive) {
 TEST_F(TtcSessionControllerImplTest, FinishedSessionIgnoresMicMute) {
   SessionControllerImpl controller(*service_);
 
-  // A fatal error ends the session.
+  // An error ends the session.
   controller.OnError(ErrorCode::kInternalBackendError);
   ASSERT_EQ(controller.GetSessionLifecycle(), SessionLifecycle::kFinished);
 
@@ -824,7 +824,7 @@ TEST_F(TtcSessionControllerImplTest, FinishedSessionStopsUpdatingTranscripts) {
   EXPECT_CALL(observer, OnTranscriptionsUpdated("Hello", ""));
   controller.OnInputTranscription("Hello");
 
-  // A fatal error ends the session.
+  // An error ends the session.
   controller.OnError(ErrorCode::kInternalBackendError);
   ASSERT_EQ(controller.GetSessionLifecycle(), SessionLifecycle::kFinished);
 
@@ -846,7 +846,7 @@ TEST_F(TtcSessionControllerImplTest, MicSignalsReachObserversUntilFinished) {
   controller.OnSystemMicMuteChanged(true, /*at_stream_start=*/false);
   testing::Mock::VerifyAndClearExpectations(&observer);
 
-  // A fatal error ends the session.
+  // An error ends the session.
   controller.OnError(ErrorCode::kInternalBackendError);
   ASSERT_EQ(controller.GetSessionLifecycle(), SessionLifecycle::kFinished);
 

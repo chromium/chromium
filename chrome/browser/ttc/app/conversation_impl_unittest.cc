@@ -124,9 +124,7 @@ class FakeSessionController : public SessionController {
   void OnError(ErrorCode error) override {
     last_error_ = error;
     ++error_count_;
-    if (IsFatal(error)) {
-      SetSessionLifecycle(SessionLifecycle::kFinished);
-    }
+    SetSessionLifecycle(SessionLifecycle::kFinished);
   }
   void EndSessionAsync() override {
     ++end_session_count_;

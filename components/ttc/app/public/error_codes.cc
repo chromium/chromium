@@ -42,24 +42,4 @@ std::ostream& operator<<(std::ostream& os, ErrorCode error) {
   NOTREACHED();
 }
 
-bool IsFatal(ErrorCode error) {
-  switch (error) {
-    case ErrorCode::kUnknown:
-    case ErrorCode::kRateLimited:
-    case ErrorCode::kSafetyBlocked:
-    case ErrorCode::kInternalBackendError:
-    case ErrorCode::kSessionExpired:
-    case ErrorCode::kOptimizationGuideUnavailable:
-    case ErrorCode::kExecutionSessionCreationFailed:
-    case ErrorCode::kAudioNoMicrophoneDetected:
-    case ErrorCode::kAudioMicrophoneInUse:
-    case ErrorCode::kAudioUnknownError:
-    case ErrorCode::kSetupTimeout:
-    case ErrorCode::kInactivityTimeout:
-    case ErrorCode::kPermissionDenied:
-      return true;
-  }
-  NOTREACHED();
-}
-
 }  // namespace ttc

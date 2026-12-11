@@ -190,8 +190,8 @@ class TtcSessionController : public TtcConversation::Delegate,
   // Last microphone mute state broadcast to `observers_` once `kLive`.
   bool notified_mic_muted_ = false;
 
-  // Whether a fatal error has already been reported during this session.
-  bool fatal_error_reported_ = false;
+  // Whether an error has already been reported during this session.
+  bool error_reported_ = false;
 
   // Notification token for `UIApplicationDidEnterBackgroundNotification`.
   id<NSObject> background_observer_ = nil;

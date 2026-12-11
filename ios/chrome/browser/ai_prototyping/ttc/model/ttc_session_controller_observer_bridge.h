@@ -31,7 +31,7 @@ class TtcSessionController;
 - (void)sessionController:(TtcSessionController*)controller
       didUpdateAudioLevel:(float)audioLevel;
 
-// Invoked when a fatal or non-fatal session error occurs.
+// Invoked when a session error occurs.
 - (void)sessionController:(TtcSessionController*)controller
          didFailWithError:(ttc::ErrorCode)error;
 
