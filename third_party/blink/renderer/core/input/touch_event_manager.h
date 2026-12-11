@@ -16,13 +16,15 @@
 #include "third_party/blink/renderer/core/input/event_handling_util.h"
 #include "third_party/blink/renderer/platform/graphics/touch_action.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
+#include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
-class LocalFrame;
 class Document;
+class Element;
+class LocalFrame;
 class Touch;
 
 // This class takes care of dispatching all touch events and
@@ -77,7 +79,10 @@ class CORE_EXPORT TouchEventManager final
   class TouchPointAttributes final
       : public GarbageCollected<TouchPointAttributes> {
    public:
-    void Trace(Visitor* visitor) const { visitor->Trace(target_); }
+    void Trace(Visitor* visitor) const {
+      visitor->Trace(target_);
+      visitor->Trace(shadow_hosts_);
+    }
 
     TouchPointAttributes() = default;
     explicit TouchPointAttributes(WebPointerEvent event)
@@ -91,8 +96,16 @@ class CORE_EXPORT TouchEventManager final
     // unless more new events arrives for this touch point.
     Vector<WebPointerEvent> coalesced_events_;
     Member<Node> target_;  // The target of each active touch point.
+    // Ancestor shadow hosts of |target_| at pointerdown time, ordered from
+    // innermost to outermost. Empty if |target_| did not start in a shadow
+    // tree. Used to ensure nodes removed from a shadow tree (and re-scoped to
+    // Document) are never exposed to outer tree scopes.
+    HeapVector<Member<Element>> shadow_hosts_;
     bool stale_;
   };
+
+  static void RecordShadowHosts(TouchPointAttributes*);
+  static Node* ResolveValidTarget(const TouchPointAttributes*);
 
   WebCoalescedInputEvent GenerateWebCoalescedInputEvent();
   Touch* CreateDomTouch(const TouchPointAttributes*, bool* known_target);
