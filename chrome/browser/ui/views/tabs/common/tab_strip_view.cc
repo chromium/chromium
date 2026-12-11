@@ -295,6 +295,13 @@ TabStripView::TabStripView(RootTabCollectionNode* collection_node)
     }
   }
 
+  callback_subscriptions_.emplace_back(
+      CHECK_DEREF(collection_node_->GetController())
+          .animation_coordinator()
+          .RegisterOnAnimationStateChangedCallback(
+              base::BindRepeating(&TabStripView::OnLayoutAnimationStateChanged,
+                                  base::Unretained(this))));
+
   SetNotifyEnterExitOnChild(true);
 }
 
@@ -374,6 +381,7 @@ void TabStripView::OnMouseExited(const ui::MouseEvent& event) {
 void TabStripView::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   if (previous_bounds.size() != size()) {
     collection_node_->GetController()->InvalidateHoverState();
+    HideHoverCard(HoverCardUpdateType::kAnimating);
   }
 }
 
@@ -1303,6 +1311,19 @@ void TabStripView::HideHoverCard(HoverCardUpdateType update_type) {
   if (TabHoverCardController* hover_card_controller =
           collection_node_->GetController()->GetHoverCardController()) {
     hover_card_controller->UpdateHoverCard(nullptr, update_type);
+  }
+}
+
+void TabStripView::OnLayoutAnimationStateChanged(bool is_animating) {
+  if (is_animating) {
+    if (TabHoverCardController* hover_card_controller =
+            collection_node_->GetController()->GetHoverCardController();
+        hover_card_controller && !layout_animation_hover_card_lock_) {
+      layout_animation_hover_card_lock_ =
+          hover_card_controller->GetHoverCardHideLock();
+    }
+  } else {
+    layout_animation_hover_card_lock_.reset();
   }
 }
 

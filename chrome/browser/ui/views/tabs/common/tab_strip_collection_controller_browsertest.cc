@@ -4,11 +4,13 @@
 
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 
+#include <memory>
 #include <numeric>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
@@ -341,6 +343,9 @@ class TabGroupHoverCardTest
   TabGroupHoverCardTest() {
     TabHoverCardController::set_disable_animations_for_testing(true);
   }
+  ~TabGroupHoverCardTest() override {
+    TabHoverCardController::set_disable_animations_for_testing(false);
+  }
 
   TabStripOrientation GetInitialOrientation() const override {
     return GetParam();
@@ -349,6 +354,13 @@ class TabGroupHoverCardTest
   bool is_horizontal() const {
     return orientation() == TabStripOrientation::kHorizontal;
   }
+
+ private:
+  // Disable layout animations so setup tab/group mutations settle synchronously
+  // instead of holding the layout-animation hover card hide lock.
+  std::unique_ptr<base::AutoReset<gfx::Animation::RichAnimationRenderMode>>
+      animation_mode_reset_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
 };
 
 IN_PROC_BROWSER_TEST_P(TabGroupHoverCardTest, TabGroupHeaderHoverCardUnnamed) {

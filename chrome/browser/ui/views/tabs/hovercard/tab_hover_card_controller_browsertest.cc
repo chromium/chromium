@@ -215,6 +215,32 @@ IN_PROC_BROWSER_TEST_F(TabHoverCardControllerTest, HoverCardLabel_DomainIsUrl) {
             primary_label->GetDirectionalityMode());
 }
 
+IN_PROC_BROWSER_TEST_F(TabHoverCardControllerTest,
+                       HideLockClearsPendingTargetAndRespectsNestedLocks) {
+  HoverCardAnchorTarget* const target_tab = GetHoverCardAnchorTargetAt(0);
+  ASSERT_NE(target_tab, nullptr);
+  controller()->UpdateHoverCard(target_tab, HoverCardUpdateType::kHover);
+  ASSERT_EQ(controller()->target_tab(), target_tab);
+  ASSERT_FALSE(controller()->IsHoverCardVisible());
+
+  auto lock_a = controller()->GetHoverCardHideLock();
+
+  EXPECT_EQ(controller()->target_tab(), nullptr);
+  EXPECT_FALSE(controller()->IsHoverCardVisible());
+
+  auto lock_b = controller()->GetHoverCardHideLock();
+  lock_a.reset();
+  controller()->UpdateHoverCard(target_tab, HoverCardUpdateType::kHover);
+
+  EXPECT_EQ(controller()->target_tab(), nullptr);
+  EXPECT_FALSE(controller()->IsHoverCardVisible());
+
+  lock_b.reset();
+  controller()->UpdateHoverCard(target_tab, HoverCardUpdateType::kHover);
+
+  EXPECT_EQ(controller()->target_tab(), target_tab);
+}
+
 class TabHoverCardPreviewsEnabledPrefTest : public TabHoverCardControllerTest {
  public:
   TabHoverCardPreviewsEnabledPrefTest() = default;

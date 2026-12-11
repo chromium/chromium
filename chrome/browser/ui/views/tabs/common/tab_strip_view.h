@@ -5,10 +5,13 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_STRIP_VIEW_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_STRIP_VIEW_H_
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/tabs/public/tab_collection.h"
@@ -19,7 +22,6 @@
 #include "ui/views/widget/widget_observer.h"
 
 class HorizontalTabStripOverflowIndicatorView;
-enum class HoverCardUpdateType;
 class PrefService;
 class RootTabCollectionNode;
 class TabCollectionNode;
@@ -202,6 +204,7 @@ class TabStripView final : public views::View,
   void ScheduleHoverStateRefreshAfterScroll();
   void RefreshHoverStateAfterScroll();
   void HideHoverCard(HoverCardUpdateType update_type);
+  void OnLayoutAnimationStateChanged(bool is_animating);
   void OnScrollButtonsVisibilityChanged();
   bool ShouldHideSeparators() const;
   void UpdateSeparatorVisibility();
@@ -249,6 +252,11 @@ class TabStripView final : public views::View,
   // or not.
   std::unique_ptr<tabs::UnpinnedTabScrollableStateRecorder>
       unpinned_tab_scrollable_state_recorder_;
+
+  // Declared before `callback_subscriptions_` so the animation state callback
+  // unsubscribes before releasing the hide lock during destruction.
+  std::unique_ptr<TabHoverCardController::ScopedHideHoverCardLock>
+      layout_animation_hover_card_lock_;
 
   base::CallbackListSubscription node_destroyed_subscription_;
   base::CallbackListSubscription

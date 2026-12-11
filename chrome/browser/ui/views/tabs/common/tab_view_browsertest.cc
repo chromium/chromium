@@ -756,6 +756,9 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
   base::ScopedClosureRunner reset_animations(base::BindOnce(
       &TabHoverCardController::set_disable_animations_for_testing, false));
   AppendSplitTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
   tabs::TabInterface* tab_1 = tab_strip_model()->GetTabAtIndex(1);
   tabs::TabInterface* tab_2 = tab_strip_model()->GetTabAtIndex(2);
   TabCollectionNode* split_tab_node =
@@ -794,6 +797,9 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
 IN_PROC_BROWSER_TEST_P(TabViewTest,
                        HoverCardControllerSetsCorrectAnchorTarget) {
   AppendSplitTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
   // Get the view for the non split tab, and both tabs in the split.
   // Tab at 0 is the ordinary non-split tab.
   tabs::TabInterface* tab_0 = tab_strip_model()->GetTabAtIndex(0);

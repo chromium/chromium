@@ -171,6 +171,7 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     animation_.Reset(1.0);
     starting_offset_ = 0.0;
     current_offset_ = 1.0;
+    NotifyAnimationStateChanged(false);
   }
 }
 
@@ -208,6 +209,10 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     animation_.Reset(0.0);
     animation_.SetSlideDuration(
         gfx::Animation::RichAnimationDuration(base::Milliseconds(200)));
+    // Notify before `Show()`: under reduced motion `Show()` ends synchronously
+    // and notifies `false`, so notifying after would leave
+    // `last_notified_animating_state_` stuck at `true`.
+    NotifyAnimationStateChanged(true);
     animation_.Show();
   } else {
     // We are still early in the animation. Simply update the starting offset
@@ -221,6 +226,8 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
       }
     }
     if (!animation_.is_animating()) {
+      // Notify before `Show()` for the same reduced-motion ordering reason.
+      NotifyAnimationStateChanged(true);
       animation_.Show();
     }
   }
@@ -238,6 +245,9 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::StopAnimation(
     current_offset_ = 1.0;
   }
   manager->OnAnimationEnded();
+  if (!HasAnimatingManagers()) {
+    NotifyAnimationStateChanged(false);
+  }
 }
 
 void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
@@ -291,6 +301,8 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     }
     manager->RemoveNonAnimatingPendingDeleteViews();
   }
+
+  NotifyAnimationStateChanged(false);
 }
 
 void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
@@ -341,6 +353,12 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
   }
 }
 
+base::CallbackListSubscription TabCollectionAnimatingLayoutManager::
+    AnimationCoordinator::RegisterOnAnimationStateChangedCallback(
+        AnimationStateChangedCallback callback) {
+  return on_animation_state_changed_callbacks_.Add(std::move(callback));
+}
+
 double
 TabCollectionAnimatingLayoutManager::AnimationCoordinator::GetCurrentProgress()
     const {
@@ -379,12 +397,24 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::AnimationEnded(
       manager->OnAnimationEnded();
     }
   }
+  if (!HasAnimatingManagers()) {
+    NotifyAnimationStateChanged(false);
+  }
 }
 
 bool TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     HasAnimatingManagers() const {
   return std::ranges::any_of(
       managers_, &TabCollectionAnimatingLayoutManager::is_animating);
+}
+
+void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
+    NotifyAnimationStateChanged(bool is_animating) {
+  if (last_notified_animating_state_ == is_animating) {
+    return;
+  }
+  last_notified_animating_state_ = is_animating;
+  on_animation_state_changed_callbacks_.Notify(is_animating);
 }
 
 TabCollectionAnimatingLayoutManager::TabCollectionAnimatingLayoutManager(

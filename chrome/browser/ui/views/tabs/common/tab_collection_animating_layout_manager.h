@@ -8,6 +8,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
@@ -65,6 +66,17 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
 
     bool fast_removal_enabled() const { return fast_removal_enabled_; }
 
+    using AnimationStateChangedCallback =
+        base::RepeatingCallback<void(bool is_animating)>;
+
+    // Registers a callback invoked with `is_animating` when the coordinator
+    // transitions between animating and idle states. `true` is dispatched
+    // immediately before `animation_.Show()` starts so reduced-motion
+    // transitions (which end synchronously inside `Show()`) emit `true` then
+    // `false` in order.
+    base::CallbackListSubscription RegisterOnAnimationStateChangedCallback(
+        AnimationStateChangedCallback callback);
+
     double current_offset() const { return current_offset_; }
     double starting_offset() const { return starting_offset_; }
     double GetCurrentProgress() const;
@@ -76,9 +88,15 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
 
    private:
     bool HasAnimatingManagers() const;
+    void NotifyAnimationStateChanged(bool is_animating);
 
     gfx::SlideAnimation animation_{this};
     std::vector<raw_ptr<TabCollectionAnimatingLayoutManager>> managers_;
+    base::RepeatingCallbackList<void(bool)>
+        on_animation_state_changed_callbacks_;
+    // Last animating state dispatched to callbacks, used to deduplicate
+    // mid-animation retargets.
+    bool last_notified_animating_state_ = false;
     // Where in the animation the last layout recalculation happened.
     double starting_offset_ = 0.0;
     // The current animation progress.

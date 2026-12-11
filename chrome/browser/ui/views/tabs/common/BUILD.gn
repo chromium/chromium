@@ -26,6 +26,8 @@ source_set("common") {
     "unpinned_tab_container_view.h",
   ]
 
+  public_deps = [ "//chrome/browser/ui/views/tabs/hovercard" ]
+
   deps = [
     "//base",
     "//chrome/browser/ui:layout_constants",

@@ -9,8 +9,10 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
+#include "base/test/bind.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -203,6 +205,12 @@ class TabCollectionAnimatingLayoutManagerTest
   }
   views::View* host_view() { return host_view_; }
   views::Widget* widget() { return widget_.get(); }
+
+  void SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode mode) {
+    render_mode_lock_.reset();
+    render_mode_lock_ = gfx::AnimationTestApi::SetRichAnimationRenderMode(mode);
+  }
 
   // Safely sets the layout manager and updates the raw_ptr. This prevents
   // dangling pointers during teardown if the layout manager is replaced
@@ -1391,6 +1399,196 @@ TEST_P(TabCollectionAnimatingLayoutManagerTest,
   EXPECT_EQ(nested_host->bounds(), nested_bounds_before);
   EXPECT_EQ(is_vertical ? child2->bounds().y() : child2->bounds().x(), 0);
   EXPECT_EQ(is_vertical ? child1->bounds().y() : child1->bounds().x(), 20);
+}
+
+TEST_P(
+    TabCollectionAnimatingLayoutManagerTest,
+    AnimationStateChangedCallbackNotifiesStartAndEndWithoutMidRetargetPulse) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+  widget()->LayoutRootViewIfNecessary();
+  std::vector<bool> states;
+  base::CallbackListSubscription subscription =
+      animation_coordinator().RegisterOnAnimationStateChangedCallback(
+          base::BindLambdaForTesting([&states](bool is_animating) {
+            states.push_back(is_animating);
+          }));
+
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_THAT(states, testing::ElementsAre(true));
+
+  // Retarget below `kResetAnimationThreshold` (0.8) while still early.
+  while (animation_coordinator().current_offset() == 0.0) {
+    task_environment()->FastForwardBy(base::Milliseconds(10));
+    widget()->LayoutRootViewIfNecessary();
+  }
+  ASSERT_LE(animation_coordinator().current_offset(), 0.8);
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_THAT(states, testing::ElementsAre(true));
+
+  // Retarget above `kResetAnimationThreshold` (0.8) so the coordinator resets
+  // and restarts the slide animation without emitting an idle pulse.
+  while (animation_coordinator().current_offset() <= 0.85) {
+    task_environment()->FastForwardBy(base::Milliseconds(10));
+    widget()->LayoutRootViewIfNecessary();
+  }
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_THAT(states, testing::ElementsAre(true));
+
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_THAT(states, testing::ElementsAre(true, false));
+
+  // Resizing along the cross-axis triggers `StopAnimation()`.
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(layout_manager()->is_animating());
+  widget()->SetBounds(gfx::Rect(0, 0, 150, 150));
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_THAT(states, testing::ElementsAre(true, false, true, false));
+}
+
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       AnimationStateChangedCallbackHandlesReducedMotionSynchronously) {
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+  widget()->LayoutRootViewIfNecessary();
+  std::vector<bool> states;
+  base::CallbackListSubscription subscription =
+      animation_coordinator().RegisterOnAnimationStateChangedCallback(
+          base::BindLambdaForTesting([&states](bool is_animating) {
+            states.push_back(is_animating);
+          }));
+
+  SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_FALSE(layout_manager()->is_animating());
+  EXPECT_THAT(states, testing::ElementsAre(true, false));
+}
+
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       AnimationStateStaysTrueUntilLastManagerStopsOrUnregisters) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+  widget()->LayoutRootViewIfNecessary();
+
+  testing::NiceMock<MockAnimatingLayoutManagerDelegate> extra_delegate;
+  auto extra_host = std::make_unique<views::View>();
+  auto* const extra_manager = extra_host->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()), extra_delegate,
+          *layout_manager_controller(), animation_coordinator(),
+          animation_axis()));
+  extra_host->SetBounds(0, 0, 100, 100);
+  views::test::RunScheduledLayout(extra_host.get());
+  task_environment()->FastForwardBy(base::Seconds(1));
+  views::test::RunScheduledLayout(extra_host.get());
+  ASSERT_FALSE(extra_manager->is_animating());
+
+  std::vector<bool> states;
+  base::CallbackListSubscription subscription =
+      animation_coordinator().RegisterOnAnimationStateChangedCallback(
+          base::BindLambdaForTesting([&states](bool is_animating) {
+            states.push_back(is_animating);
+          }));
+
+  // Unregistering a non-animating manager emits no notifications.
+  {
+    testing::NiceMock<MockAnimatingLayoutManagerDelegate> idle_delegate;
+    auto idle_host = std::make_unique<views::View>();
+    idle_host->SetLayoutManager(
+        std::make_unique<TabCollectionAnimatingLayoutManager>(
+            std::make_unique<TestLayoutManager>(animation_axis()),
+            idle_delegate, *layout_manager_controller(),
+            animation_coordinator(), animation_axis()));
+    idle_host->SetBounds(0, 0, 100, 100);
+    views::test::RunScheduledLayout(idle_host.get());
+    task_environment()->FastForwardBy(base::Seconds(1));
+    views::test::RunScheduledLayout(idle_host.get());
+    states.clear();
+  }
+  EXPECT_THAT(states, testing::IsEmpty());
+
+  // Animate both hosts; stopping `extra_host` via cross-axis resize must keep
+  // the coordinator active while `host_view()` still animates.
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  extra_host->AddChildView(std::make_unique<views::View>());
+  extra_host->InvalidateLayout();
+  views::test::RunScheduledLayout(extra_host.get());
+  ASSERT_TRUE(layout_manager()->is_animating());
+  ASSERT_TRUE(extra_manager->is_animating());
+  ASSERT_THAT(states, testing::ElementsAre(true));
+
+  extra_host->SetBounds(0, 0, 150, 150);
+  views::test::RunScheduledLayout(extra_host.get());
+  EXPECT_FALSE(extra_manager->is_animating());
+  EXPECT_TRUE(layout_manager()->is_animating());
+  EXPECT_THAT(states, testing::ElementsAre(true));
+
+  // Unregistering `extra_host` while `host_view()` still animates also keeps
+  // the coordinator active until `host_view()` finishes.
+  extra_host->AddChildView(std::make_unique<views::View>());
+  extra_host->InvalidateLayout();
+  views::test::RunScheduledLayout(extra_host.get());
+  ASSERT_TRUE(extra_manager->is_animating());
+  extra_host.reset();
+  EXPECT_THAT(states, testing::ElementsAre(true));
+
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  EXPECT_THAT(states, testing::ElementsAre(true, false));
+
+  // Unregistering the sole animating manager transitions back to idle.
+  auto sole_host = std::make_unique<views::View>();
+  sole_host->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()), extra_delegate,
+          *layout_manager_controller(), animation_coordinator(),
+          animation_axis()));
+  sole_host->SetBounds(0, 0, 100, 100);
+  views::test::RunScheduledLayout(sole_host.get());
+  task_environment()->FastForwardBy(base::Seconds(1));
+  views::test::RunScheduledLayout(sole_host.get());
+  states.clear();
+
+  sole_host->AddChildView(std::make_unique<views::View>());
+  sole_host->InvalidateLayout();
+  views::test::RunScheduledLayout(sole_host.get());
+  ASSERT_THAT(states, testing::ElementsAre(true));
+
+  sole_host.reset();
+  EXPECT_THAT(states, testing::ElementsAre(true, false));
+
+  // Starting fast removal mid-animation transitions back to idle so listeners
+  // release any animation-scoped locks if close-all is later canceled.
+  states.clear();
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_THAT(states, testing::ElementsAre(true));
+
+  animation_coordinator().BeginFastRemoval();
+  EXPECT_THAT(states, testing::ElementsAre(true, false));
+  animation_coordinator().EndFastRemoval();
 }
 
 INSTANTIATE_TEST_SUITE_P(

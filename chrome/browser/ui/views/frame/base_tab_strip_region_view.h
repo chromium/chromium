@@ -173,11 +173,13 @@ class BaseTabStripRegionView : public TabStripRegionView {
   raw_ptr<TabDragHandler> drag_handler_ = nullptr;
   std::unique_ptr<DropArrow> drop_arrow_;
 
-  std::unique_ptr<RootTabCollectionNode> root_node_;
-  std::unique_ptr<TabStripCollectionController> tab_strip_controller_;
-
+  // Must outlive `root_node_` (whose `TabStripView` holds hide locks and whose
+  // child views are anchor targets) and `tab_strip_controller_`.
   std::unique_ptr<TabHoverCardController> hover_card_controller_;
   std::unique_ptr<HoverTabSelector> hover_tab_selector_;
+
+  std::unique_ptr<RootTabCollectionNode> root_node_;
+  std::unique_ptr<TabStripCollectionController> tab_strip_controller_;
 
   std::optional<base::CallbackListSubscription> on_children_added_subscription_;
   std::optional<base::CallbackListSubscription>

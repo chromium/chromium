@@ -9,6 +9,7 @@
 
 #include "base/callback_list.h"
 #include "base/check_is_test.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -383,11 +384,11 @@ base::AutoReset<bool> TabHoverCardController::ScopedSuppressHoverCardShow() {
 
 void TabHoverCardController::OnLockCreated() {
   hide_hover_card_lock_count_++;
-  delayed_show_timer_.Stop();
-  HideHoverCard();
+  UpdateHoverCard(nullptr, HoverCardUpdateType::kAnimating);
 }
 
 void TabHoverCardController::OnLockDestroyed() {
+  CHECK_GT(hide_hover_card_lock_count_, 0);
   hide_hover_card_lock_count_--;
 }
 
