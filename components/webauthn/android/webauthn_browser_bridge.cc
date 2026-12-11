@@ -243,6 +243,18 @@ static bool JNI_WebauthnBrowserBridge_ShouldDisallowCredentialRequest(
   return client->ShouldDisallowCredentialRequest(render_frame_host);
 }
 
+static bool JNI_WebauthnBrowserBridge_IsPasswordFillingEnabled(
+    content::RenderFrameHost* render_frame_host) {
+  if (!render_frame_host) {
+    return false;
+  }
+  auto* client = WebAuthnClientAndroid::GetClient();
+  if (!client) {
+    return false;
+  }
+  return client->IsPasswordFillingEnabled(render_frame_host);
+}
+
 }  // namespace webauthn
 
 DEFINE_JNI(WebauthnBrowserBridge)

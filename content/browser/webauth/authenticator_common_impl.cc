@@ -1888,6 +1888,13 @@ void AuthenticatorCommonImpl::GetPasswordOnlyCredential(
     return;
   }
 
+  status = security_checker_->ValidateOrigin(caller_origin);
+  if (status != blink::mojom::AuthenticatorStatus::SUCCESS) {
+    req_state_->request_outcome = webauthn::GetAssertionOutcome::kSecurityError;
+    CompleteGetAssertionRequest(status);
+    return;
+  }
+
   if (base::FeatureList::IsEnabled(device::kWebAuthnActorCheck) &&
       GetContentClient()->browser()->ShouldDisallowCredentialRequest(
           WebContents::FromRenderFrameHost(GetRenderFrameHost()))) {

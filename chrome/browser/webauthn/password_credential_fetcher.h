@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/form_fetcher.h"
 #include "components/password_manager/core/browser/password_form.h"
 #include "content/public/browser/document_user_data.h"
@@ -22,7 +23,11 @@ class PasswordManagerClient;
 class PasswordString;
 }
 
-// Fetches password credentials for a given RenderFrameHost and URL.
+namespace url {
+class Origin;
+}
+
+// Fetches password credentials for a given RenderFrameHost and origin.
 class PasswordCredentialFetcher
     : public password_manager::FormFetcher::Consumer {
  public:
@@ -44,9 +49,11 @@ class PasswordCredentialFetcher
   PasswordCredentialFetcher& operator=(const PasswordCredentialFetcher&) =
       delete;
 
-  // Fetches passwords for the given `url`. Invokes `callback` upon completion.
+  // Fetches passwords for the given `origin`. Invokes `callback` upon
+  // completion. Returns empty credentials if `origin` is opaque or not
+  // potentially trustworthy, or if password filling is disabled for `origin`.
   // This may only be called once.
-  virtual void FetchPasswords(const GURL& url,
+  virtual void FetchPasswords(const url::Origin& origin,
                               PasswordCredentialsReceivedCallback callback);
 
   // Updates the `date_last_used` field of the password form matching `username`
@@ -66,7 +73,9 @@ class PasswordCredentialFetcher
   // FormFetcher::Consumer:
   void OnFetchCompleted() override;
 
-  void CreateFormFetcher(const GURL& url);
+  void OnEmptyFetchResult();
+  void CreateFormFetcher(const url::Origin& origin,
+                         password_manager::PasswordManagerClient* client);
   password_manager::PasswordManagerClient* GetPasswordManagerClient() const;
 
   raw_ptr<content::RenderFrameHost> rfh_;
@@ -78,6 +87,8 @@ class PasswordCredentialFetcher
 
   // Owned by the test fixture.
   static PasswordCredentialFetcher* instance_for_testing_;
+
+  base::WeakPtrFactory<PasswordCredentialFetcher> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_WEBAUTHN_PASSWORD_CREDENTIAL_FETCHER_H_

@@ -8,8 +8,13 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/types/optional_ref.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/password_manager/core/browser/fake_form_fetcher.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -20,6 +25,8 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using password_manager::PasswordForm;
 using password_manager::PasswordString;
@@ -57,6 +64,10 @@ PasswordForm CreateEmptyUsernamePasswordForm(std::u16string_view password) {
 class MockPasswordManagerClient
     : public password_manager::StubPasswordManagerClient {
  public:
+  MOCK_METHOD(bool,
+              IsFillingEnabled,
+              (const url::Origin& origin, base::optional_ref<const GURL> url),
+              (const, override));
   MOCK_METHOD(password_manager::PasswordStoreInterface*,
               GetProfilePasswordStore,
               (),
@@ -82,6 +93,7 @@ class PasswordCredentialFetcherTest : public ChromeRenderViewHostTestHarness {
     account_store_ = base::MakeRefCounted<
         NiceMock<password_manager::MockPasswordStoreInterface>>();
 
+    ON_CALL(*client_, IsFillingEnabled).WillByDefault(Return(true));
     ON_CALL(*client_, GetProfilePasswordStore)
         .WillByDefault(Return(profile_store_.get()));
     ON_CALL(*client_, GetAccountPasswordStore)
@@ -115,7 +127,7 @@ TEST_F(PasswordCredentialFetcherTest, NoPasswords) {
   form_fetcher_->SetBestMatches({});
 
   fetcher_->FetchPasswords(
-      GURL(kTestURL),
+      url::Origin::Create(GURL(kTestURL)),
       base::BindOnce([](std::vector<std::unique_ptr<PasswordForm>> passwords) {
         EXPECT_TRUE(passwords.empty());
       }));
@@ -126,7 +138,7 @@ TEST_F(PasswordCredentialFetcherTest, FetchPasswords) {
   form_fetcher_->SetBestMatches({CreatePasswordForm(u"user", u"password")});
 
   fetcher_->FetchPasswords(
-      GURL(kTestURL),
+      url::Origin::Create(GURL(kTestURL)),
       base::BindOnce([](std::vector<std::unique_ptr<PasswordForm>> passwords) {
         EXPECT_EQ(passwords.size(), 1u);
         EXPECT_EQ(passwords[0]->username_value, u"user");
@@ -139,7 +151,7 @@ TEST_F(PasswordCredentialFetcherTest, FilterFederated) {
       {CreateFederatedPasswordForm(u"user", u"password")});
 
   fetcher_->FetchPasswords(
-      GURL(kTestURL),
+      url::Origin::Create(GURL(kTestURL)),
       base::BindOnce([](std::vector<std::unique_ptr<PasswordForm>> passwords) {
         EXPECT_TRUE(passwords.empty());
       }));
@@ -150,11 +162,80 @@ TEST_F(PasswordCredentialFetcherTest, FilterEmptyUsername) {
   form_fetcher_->SetBestMatches({CreateEmptyUsernamePasswordForm(u"password")});
 
   fetcher_->FetchPasswords(
-      GURL(kTestURL),
+      url::Origin::Create(GURL(kTestURL)),
       base::BindOnce([](std::vector<std::unique_ptr<PasswordForm>> passwords) {
         EXPECT_TRUE(passwords.empty());
       }));
   form_fetcher_->NotifyFetchCompleted();
+}
+
+TEST_F(PasswordCredentialFetcherTest, OpaqueOriginReturnsEmpty) {
+  form_fetcher_->SetBestMatches({CreatePasswordForm(u"user", u"password")});
+  EXPECT_CALL(*client_, IsFillingEnabled).Times(0);
+
+  base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
+  fetcher_->FetchPasswords(url::Origin(), future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_TRUE(future.Take().empty());
+  EXPECT_EQ(form_fetcher_->GetState(),
+            password_manager::FormFetcher::State::NOT_WAITING);
+}
+
+TEST_F(PasswordCredentialFetcherTest, InsecureOriginReturnsEmpty) {
+  form_fetcher_->SetBestMatches({CreatePasswordForm(u"user", u"password")});
+  EXPECT_CALL(*client_, IsFillingEnabled).Times(0);
+
+  base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
+  fetcher_->FetchPasswords(url::Origin::Create(GURL("http://example.com")),
+                           future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_TRUE(future.Take().empty());
+  EXPECT_EQ(form_fetcher_->GetState(),
+            password_manager::FormFetcher::State::NOT_WAITING);
+}
+
+TEST_F(PasswordCredentialFetcherTest, FillingDisabledReturnsEmpty) {
+  form_fetcher_->SetBestMatches({CreatePasswordForm(u"user", u"password")});
+  const url::Origin origin = url::Origin::Create(GURL(kTestURL));
+  EXPECT_CALL(*client_, IsFillingEnabled(origin, _)).WillOnce(Return(false));
+
+  base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
+  fetcher_->FetchPasswords(origin, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_TRUE(future.Take().empty());
+  EXPECT_EQ(form_fetcher_->GetState(),
+            password_manager::FormFetcher::State::NOT_WAITING);
+}
+
+TEST_F(PasswordCredentialFetcherTest, NullClientReturnsEmpty) {
+  auto form_fetcher = std::make_unique<password_manager::FakeFormFetcher>();
+  auto* raw_form_fetcher = form_fetcher.get();
+  raw_form_fetcher->SetBestMatches({CreatePasswordForm(u"user", u"password")});
+  auto fetcher = PasswordCredentialFetcher::CreateForTesting(
+      web_contents()->GetPrimaryMainFrame(), std::move(form_fetcher),
+      /*client=*/nullptr);
+
+  base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
+  fetcher->FetchPasswords(url::Origin::Create(GURL(kTestURL)),
+                          future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  EXPECT_TRUE(future.Take().empty());
+  EXPECT_EQ(raw_form_fetcher->GetState(),
+            password_manager::FormFetcher::State::NOT_WAITING);
+}
+
+TEST_F(PasswordCredentialFetcherTest, DestroyCancelsEarlyReturn) {
+  base::test::TestFuture<PasswordCredentialFetcher::PasswordCredentials> future;
+  fetcher_->FetchPasswords(url::Origin(), future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  form_fetcher_ = nullptr;
+  fetcher_.reset();
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(future.IsReady());
 }
 
 TEST_F(PasswordCredentialFetcherTest, UpdateDateLastUsed) {

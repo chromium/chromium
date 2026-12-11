@@ -10,6 +10,9 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "components/password_manager/core/browser/form_fetcher_impl.h"
 #include "components/password_manager/core/browser/password_form_digest.h"
@@ -18,6 +21,8 @@
 #include "components/password_manager/core/browser/password_string.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/is_potentially_trustworthy.h"
+#include "url/origin.h"
 
 using content::RenderFrameHost;
 using content::WebContents;
@@ -26,8 +31,9 @@ using password_manager::PasswordFormDigest;
 
 namespace {
 
-PasswordFormDigest GetSynthesizedFormForUrl(GURL url) {
-  PasswordFormDigest digest{PasswordForm::Scheme::kHtml, std::string(), url};
+PasswordFormDigest GetSynthesizedFormForOrigin(const url::Origin& origin) {
+  PasswordFormDigest digest{PasswordForm::Scheme::kHtml, std::string(),
+                            origin.GetURL()};
   digest.signon_realm = digest.url.spec();
   return digest;
 }
@@ -56,12 +62,26 @@ PasswordCredentialFetcher::CreateForTesting(
 PasswordCredentialFetcher::~PasswordCredentialFetcher() = default;
 
 void PasswordCredentialFetcher::FetchPasswords(
-    const GURL& url,
+    const url::Origin& origin,
     PasswordCredentialsReceivedCallback callback) {
   CHECK(!callback_);
   callback_ = std::move(callback);
+  password_manager::PasswordManagerClient* client = GetPasswordManagerClient();
+  // Enforces Password Manager filling policy (opaque/untrustworthy origins,
+  // cert errors, unsafe content, blocklist, etc.) on Desktop and as
+  // defense-in-depth for Android's Touch-To-Fill path (Android CredMan-only
+  // requests do not use PasswordCredentialFetcher and are gated in
+  // Fido2CredentialRequest).
+  if (!net::IsOriginPotentiallyTrustworthy(origin) || !client ||
+      !client->IsFillingEnabled(origin)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&PasswordCredentialFetcher::OnEmptyFetchResult,
+                       weak_ptr_factory_.GetWeakPtr()));
+    return;
+  }
 
-  CreateFormFetcher(url);
+  CreateFormFetcher(origin, client);
   form_fetcher_->Fetch();
   form_fetcher_->AddConsumer(this);
 }
@@ -121,12 +141,19 @@ void PasswordCredentialFetcher::OnFetchCompleted() {
   std::move(callback_).Run(std::move(credentials));
 }
 
-void PasswordCredentialFetcher::CreateFormFetcher(const GURL& url) {
+void PasswordCredentialFetcher::OnEmptyFetchResult() {
+  CHECK(callback_);
+  std::move(callback_).Run({});
+}
+
+void PasswordCredentialFetcher::CreateFormFetcher(
+    const url::Origin& origin,
+    password_manager::PasswordManagerClient* client) {
   if (form_fetcher_) {
     return;
   }
   form_fetcher_ = std::make_unique<password_manager::FormFetcherImpl>(
-      GetSynthesizedFormForUrl(url), GetPasswordManagerClient(),
+      GetSynthesizedFormForOrigin(origin), client,
       /*should_migrate_http_passwords=*/false);
 }
 

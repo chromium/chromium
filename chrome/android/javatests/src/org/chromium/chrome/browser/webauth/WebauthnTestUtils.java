@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.os.ConditionVariable;
 import android.util.Pair;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
 
 import org.junit.Assert;
@@ -36,6 +37,8 @@ import org.chromium.mojo_base.mojom.String16;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
@@ -134,18 +137,28 @@ public class WebauthnTestUtils {
     }
 
     public static class MockBrowserBridge extends WebauthnBrowserBridge {
-        public enum CallbackInvocationType {
-            IMMEDIATE_PASSKEY,
-            IMMEDIATE_PASSWORD,
-            IMMEDIATE_HYBRID,
-            IMMEDIATE_REJECT_IMMEDIATE,
-            USER_DISMISSED_UI,
-            ERROR,
-            DELAYED
+        @IntDef({
+            CallbackInvocationType.IMMEDIATE_PASSKEY,
+            CallbackInvocationType.IMMEDIATE_PASSWORD,
+            CallbackInvocationType.IMMEDIATE_HYBRID,
+            CallbackInvocationType.IMMEDIATE_REJECT_IMMEDIATE,
+            CallbackInvocationType.USER_DISMISSED_UI,
+            CallbackInvocationType.ERROR,
+            CallbackInvocationType.DELAYED
+        })
+        @Retention(RetentionPolicy.SOURCE)
+        public @interface CallbackInvocationType {
+            int IMMEDIATE_PASSKEY = 0;
+            int IMMEDIATE_PASSWORD = 1;
+            int IMMEDIATE_HYBRID = 2;
+            int IMMEDIATE_REJECT_IMMEDIATE = 3;
+            int USER_DISMISSED_UI = 4;
+            int ERROR = 5;
+            int DELAYED = 6;
         }
 
         private List<WebauthnCredentialDetails> mExpectedCredentialList;
-        private CallbackInvocationType mInvokeCallbackImmediately =
+        private @CallbackInvocationType int mInvokeCallbackImmediately =
                 CallbackInvocationType.IMMEDIATE_PASSKEY;
         private Callback<SelectedCredential> mCredentialCallback;
         private Runnable mHybridCallback;
@@ -237,12 +250,17 @@ public class WebauthnTestUtils {
         @Override
         public void cleanupCredManRequest(RenderFrameHost frameHost) {}
 
+        @Override
+        public boolean isPasswordFillingEnabled(RenderFrameHost frameHost) {
+            return true;
+        }
+
         public void setExpectedCredentialDetailsList(
                 List<WebauthnCredentialDetails> credentialList) {
             mExpectedCredentialList = credentialList;
         }
 
-        public void setInvokeCallbackImmediately(CallbackInvocationType type) {
+        public void setInvokeCallbackImmediately(@CallbackInvocationType int type) {
             mInvokeCallbackImmediately = type;
         }
 
@@ -298,6 +316,11 @@ public class WebauthnTestUtils {
         @Override
         public RenderFrameHost getMainFrame() {
             return this;
+        }
+
+        @Override
+        public boolean isOutermostMainFrame() {
+            return true;
         }
 
         public void setLastCommittedUrl(GURL url) {

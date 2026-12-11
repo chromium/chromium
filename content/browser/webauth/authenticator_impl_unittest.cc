@@ -113,6 +113,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/http/http_response_headers.h"
 #include "services/data_decoder/gzipper.h"
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -1615,6 +1616,41 @@ TEST_F(AuthenticatorContentBrowserClientTest,
   ASSERT_TRUE(future.Get()->is_get_assertion_response());
   EXPECT_EQ(future.Get()->get_get_assertion_response()->status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
+}
+
+TEST_F(AuthenticatorContentBrowserClientTest,
+       GetPasswordOnlyCredentialOpaqueOriginRejected) {
+  auto simulator = NavigationSimulator::CreateBrowserInitiated(
+      GURL(kTestOrigin1), web_contents());
+  auto headers = net::HttpResponseHeaders::TryToCreate(
+      "HTTP/1.1 200 OK\r\n"
+      "Content-Security-Policy: sandbox allow-scripts\r\n\r\n");
+  ASSERT_TRUE(headers);
+  simulator->SetResponseHeaders(headers);
+  simulator->Commit();
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  ASSERT_EQ(main_rfh()->GetLastCommittedURL(), GURL(kTestOrigin1));
+
+  auto options = GetCredentialOptions::New();
+  options->mediation = blink::mojom::Mediation::IMMEDIATE;
+  options->password = true;
+  EXPECT_EQ(AuthenticatorGetCredential(std::move(options)).status,
+            AuthenticatorStatus::OPAQUE_DOMAIN);
+  VerifyGetAssertionOutcomeUkm(0, webauthn::GetAssertionOutcome::kSecurityError,
+                               webauthn::AuthenticationRequestMode::kImmediate);
+}
+
+TEST_F(AuthenticatorContentBrowserClientTest,
+       GetPasswordOnlyCredentialInsecureOriginRejected) {
+  NavigateAndCommit(GURL("http://example.com"));
+
+  auto options = GetCredentialOptions::New();
+  options->mediation = blink::mojom::Mediation::IMMEDIATE;
+  options->password = true;
+  EXPECT_EQ(AuthenticatorGetCredential(std::move(options)).status,
+            AuthenticatorStatus::INVALID_DOMAIN);
+  VerifyGetAssertionOutcomeUkm(0, webauthn::GetAssertionOutcome::kSecurityError,
+                               webauthn::AuthenticationRequestMode::kImmediate);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest, TestGetAssertionCancel) {

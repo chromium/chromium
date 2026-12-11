@@ -13,7 +13,7 @@ FakePasswordCredentialFetcher::FakePasswordCredentialFetcher(
 FakePasswordCredentialFetcher::~FakePasswordCredentialFetcher() = default;
 
 void FakePasswordCredentialFetcher::FetchPasswords(
-    const GURL& url,
+    const url::Origin& origin,
     PasswordCredentialsReceivedCallback callback) {
   fetch_passwords_called_ = true;
   callback_ = std::move(callback);

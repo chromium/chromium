@@ -821,7 +821,7 @@ void ChromeAuthenticatorRequestDelegate::MaybeStartPasswordFetch(
     }
     password_fetcher_ = PasswordCredentialFetcher::Create(GetRenderFrameHost());
     password_fetcher_->FetchPasswords(
-        origin.GetURL(),
+        origin,
         base::BindOnce(
             &ChromeAuthenticatorRequestDelegate::OnPasswordCredentialsReceived,
             AsWeakPtr()));

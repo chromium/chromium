@@ -43,6 +43,8 @@ class StubWebAuthnClientAndroid : public WebAuthnClientAndroid {
   void CleanupWebAuthnRequest(content::RenderFrameHost* frame_host) override;
   bool ShouldDisallowCredentialRequest(
       content::RenderFrameHost* render_frame_host) override;
+  bool IsPasswordFillingEnabled(
+      content::RenderFrameHost* render_frame_host) const override;
 };
 
 }  // namespace webauthn

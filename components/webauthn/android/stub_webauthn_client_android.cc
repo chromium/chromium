@@ -31,4 +31,9 @@ bool StubWebAuthnClientAndroid::ShouldDisallowCredentialRequest(
   return false;
 }
 
+bool StubWebAuthnClientAndroid::IsPasswordFillingEnabled(
+    content::RenderFrameHost* render_frame_host) const {
+  return false;
+}
+
 }  // namespace webauthn

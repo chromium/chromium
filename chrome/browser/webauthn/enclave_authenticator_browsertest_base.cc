@@ -173,6 +173,7 @@ void EnclaveAuthenticatorTestBase::SetUpCommandLine(
 }
 
 void EnclaveAuthenticatorTestBase::SetUp() {
+  https_server_.SetCertHostnames({"www.example.com", "accounts.google.com"});
   ASSERT_TRUE(https_server_.InitializeAndListen());
   EnclaveManagerFactory::SetUrlLoaderFactoryForTesting(
       url_loader_factory_.GetSafeWeakWrapper().get());

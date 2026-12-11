@@ -17,7 +17,7 @@ class FakePasswordCredentialFetcher : public PasswordCredentialFetcher {
   explicit FakePasswordCredentialFetcher(content::RenderFrameHost* rfh);
   ~FakePasswordCredentialFetcher() override;
 
-  void FetchPasswords(const GURL& url,
+  void FetchPasswords(const url::Origin& origin,
                       PasswordCredentialsReceivedCallback callback) override;
   bool fetch_passwords_called() const { return fetch_passwords_called_; }
 

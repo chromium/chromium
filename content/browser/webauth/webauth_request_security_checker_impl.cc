@@ -129,6 +129,13 @@ bool WebAuthRequestSecurityCheckerImpl::IsSameOriginWithAncestors(
 }
 
 blink::mojom::AuthenticatorStatus
+WebAuthRequestSecurityCheckerImpl::ValidateOrigin(
+    const url::Origin& caller_origin) {
+  return ToAuthenticatorStatus(
+      webauthn::OriginAllowedToMakeWebAuthnRequests(caller_origin));
+}
+
+blink::mojom::AuthenticatorStatus
 WebAuthRequestSecurityCheckerImpl::ValidateAncestorOrigins(
     const url::Origin& origin,
     RequestType type,
@@ -241,10 +248,10 @@ WebAuthRequestSecurityCheckerImpl::ValidateDomainAndRelyingPartyID(
   }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
-  webauthn::ValidationStatus domain_validation =
-      webauthn::OriginAllowedToMakeWebAuthnRequests(caller_origin);
-  if (domain_validation != webauthn::ValidationStatus::kSuccess) {
-    std::move(callback).Run(ToAuthenticatorStatus(domain_validation));
+  blink::mojom::AuthenticatorStatus domain_validation =
+      ValidateOrigin(caller_origin);
+  if (domain_validation != blink::mojom::AuthenticatorStatus::SUCCESS) {
+    std::move(callback).Run(domain_validation);
     return nullptr;
   }
 

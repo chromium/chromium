@@ -251,6 +251,11 @@ public class WebauthnBrowserBridge {
         return WebauthnBrowserBridgeJni.get().shouldDisallowCredentialRequest(frameHost);
     }
 
+    /** Returns true if password filling is enabled by the embedder for the given frame. */
+    public boolean isPasswordFillingEnabled(@Nullable RenderFrameHost frameHost) {
+        return WebauthnBrowserBridgeJni.get().isPasswordFillingEnabled(frameHost);
+    }
+
     @CalledByNative
     private static @JniType("std::string") @Nullable String getWebauthnCredentialDetailsUserName(
             WebauthnCredentialDetails cred) {
@@ -345,6 +350,9 @@ public class WebauthnBrowserBridge {
                 @JniType("content::RenderFrameHost*") @Nullable RenderFrameHost frameHost);
 
         boolean shouldDisallowCredentialRequest(
+                @JniType("content::RenderFrameHost*") @Nullable RenderFrameHost frameHost);
+
+        boolean isPasswordFillingEnabled(
                 @JniType("content::RenderFrameHost*") @Nullable RenderFrameHost frameHost);
     }
 }

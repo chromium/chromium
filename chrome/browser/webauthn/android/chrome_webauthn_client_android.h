@@ -35,6 +35,8 @@ class ChromeWebAuthnClientAndroid : public webauthn::WebAuthnClientAndroid {
   void CleanupWebAuthnRequest(content::RenderFrameHost* frame_host) override;
   bool ShouldDisallowCredentialRequest(
       content::RenderFrameHost* render_frame_host) override;
+  bool IsPasswordFillingEnabled(
+      content::RenderFrameHost* render_frame_host) const override;
 };
 
 #endif  // CHROME_BROWSER_WEBAUTHN_ANDROID_CHROME_WEBAUTHN_CLIENT_ANDROID_H_

@@ -64,6 +64,8 @@ class CONTENT_EXPORT WebAuthRequestSecurityCheckerImpl
       base::OnceCallback<void(blink::mojom::AuthenticatorStatus)> callback)
       override;
 
+  blink::mojom::AuthenticatorStatus ValidateOrigin(
+      const url::Origin& caller_origin);
   blink::mojom::AuthenticatorStatus ValidateAncestorOrigins(
       const url::Origin& origin,
       RequestType type,

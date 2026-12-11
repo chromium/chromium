@@ -83,6 +83,11 @@ class WebAuthnClientAndroid {
   virtual bool ShouldDisallowCredentialRequest(
       content::RenderFrameHost* render_frame_host) = 0;
 
+  // Returns true if password filling is enabled by the embedder for
+  // `render_frame_host`.
+  virtual bool IsPasswordFillingEnabled(
+      content::RenderFrameHost* render_frame_host) const = 0;
+
   // Called when a pendingGetCredential call is completed. The provided closure
   // can be used to trigger CredMan UI flows. Android U+ only.
   void OnCredManConditionalRequestPending(

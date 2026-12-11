@@ -79,8 +79,10 @@ import org.chromium.components.webauthn.Fido2CredentialRequest.Fido2ApiRequestTy
 import org.chromium.components.webauthn.cred_man.CredManHelper;
 import org.chromium.components.webauthn.cred_man.CredManSupportProvider;
 import org.chromium.components.webauthn.cred_man.ShadowCredentialManager;
+import org.chromium.content_public.browser.LifecycleState;
 import org.chromium.content_public.browser.RenderFrameHost;
 import org.chromium.content_public.browser.RenderFrameHost.WebAuthSecurityChecksResults;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.net.GURLUtils;
 import org.chromium.net.GURLUtilsJni;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -179,6 +181,9 @@ public class Fido2CredentialRequestRobolectricTest {
 
         Mockito.when(mFrameHost.getLastCommittedURL()).thenReturn(gurl);
         Mockito.when(mFrameHost.getLastCommittedOrigin()).thenReturn(mOrigin);
+        Mockito.when(mFrameHost.getLifecycleState()).thenReturn(LifecycleState.ACTIVE);
+        Mockito.when(mFrameHost.isOutermostMainFrame()).thenReturn(true);
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(any())).thenReturn(true);
         Mockito.doAnswer(
                         (invocation) -> {
                             Callback<WebAuthSecurityChecksResults> cb = invocation.getArgument(5);
@@ -1056,22 +1061,478 @@ public class Fido2CredentialRequestRobolectricTest {
         verify(mBarrierMock).onFido2ApiCancelled(eq(AuthenticatorStatus.NOT_ALLOWED_ERROR));
     }
 
-    @Test
-    public void testImmediateGetCredential_passwordOnly_subframe_fails() {
+    private static GetCredentialOptions createPasswordOnlyImmediateOptions() {
         GetCredentialOptions options = new GetCredentialOptions();
         options.publicKey = null;
         options.password = true;
         options.mediation = Mediation.IMMEDIATE;
+        return options;
+    }
+
+    private void stubGetAssertionSecurityChecks(@AuthenticatorStatus.EnumType int status) {
+        doAnswer(
+                        (invocation) -> {
+                            Callback<WebAuthSecurityChecksResults> cb = invocation.getArgument(5);
+                            cb.onResult(new WebAuthSecurityChecksResults(status, false));
+                            return null;
+                        })
+                .when(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(String.class),
+                        any(Origin.class),
+                        anyBoolean(),
+                        Mockito.nullable(Origin.class),
+                        Mockito.nullable(String.class),
+                        MockitoHelper.anyCallback());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_subframe_fails() {
+        GetCredentialOptions options = createPasswordOnlyImmediateOptions();
 
         RenderFrameHost subframe = Mockito.mock(RenderFrameHost.class);
         doReturn(subframe).when(mAuthenticationContextProviderMock).getRenderFrameHost();
         doReturn(mFrameHost).when(subframe).getMainFrame();
+        doReturn(false).when(subframe).isOutermostMainFrame();
 
         setUpGetCredentialCallback();
         mRequest.handleGetCredentialRequest(options, mOrigin, mOrigin, /* payment= */ null);
 
         assertThat(mCallback.getStatus())
                 .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(subframe, never())
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(), any(), anyBoolean(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_fencedFrame_fails() {
+        GetCredentialOptions options = createPasswordOnlyImmediateOptions();
+
+        // A fenced frame's main frame has getMainFrame() == itself, but isOutermostMainFrame()
+        // is false.
+        doReturn(mFrameHost).when(mFrameHost).getMainFrame();
+        doReturn(false).when(mFrameHost).isOutermostMainFrame();
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(options, mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(mFrameHost, never())
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(), any(), anyBoolean(), any(), any(), any());
+        verifyNoInteractions(mCredManHelperMock);
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_opaqueOrigin_touchToFill_fails() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.FALSE);
+        stubGetAssertionSecurityChecks(AuthenticatorStatus.OPAQUE_DOMAIN);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.OPAQUE_DOMAIN));
+        verifyNoInteractions(mCredManHelperMock);
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_certificateError_touchToFill_fails() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.FALSE);
+        stubGetAssertionSecurityChecks(AuthenticatorStatus.CERTIFICATE_ERROR);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.CERTIFICATE_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_certificateError_credMan_fails() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.TRUE);
+        stubGetAssertionSecurityChecks(AuthenticatorStatus.CERTIFICATE_ERROR);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.CERTIFICATE_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_certificateError_webView_fails() {
+        Mockito.when(mModeProviderMock.getWebauthnMode(any())).thenReturn(WebauthnMode.BROWSER);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode()).thenReturn(WebauthnMode.NONE);
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.TRUE);
+        stubGetAssertionSecurityChecks(AuthenticatorStatus.CERTIFICATE_ERROR);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.CERTIFICATE_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_fillingDisabled_touchToFill_fails() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.FALSE);
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(mFrameHost)).thenReturn(false);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_fillingDisabled_credMan_fails() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.TRUE);
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(mFrameHost)).thenReturn(false);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_touchToFill_callsBrowserBridge() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.FALSE);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        verify(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        eq(mOrigin.getHost()),
+                        eq(mOrigin),
+                        eq(false),
+                        eq(null),
+                        eq(null),
+                        MockitoHelper.anyCallback());
+        verify(mBrowserBridgeMock).isPasswordFillingEnabled(mFrameHost);
+        verify(mBrowserBridgeMock)
+                .onCredentialsDetailsListReceived(
+                        eq(mFrameHost),
+                        eq(Collections.emptyList()),
+                        eq(AssertionMediationType.IMMEDIATE_WITH_PASSWORDS),
+                        any(),
+                        eq(null),
+                        any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_credMan_callsCredManHelper() {
+        CredManSupportProvider.setupForTesting(
+                /* overrideAndroidVersion= */ Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+                /* overrideForcesGpm= */ TriState.TRUE);
+        GetCredentialOptions options = createPasswordOnlyImmediateOptions();
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(options, mOrigin, mOrigin, /* payment= */ null);
+
+        String originString = Fido2CredentialRequest.convertOriginToString(mOrigin);
+        verify(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        eq(mOrigin.getHost()),
+                        eq(mOrigin),
+                        eq(false),
+                        eq(null),
+                        eq(null),
+                        MockitoHelper.anyCallback());
+        verify(mBrowserBridgeMock).isPasswordFillingEnabled(mFrameHost);
+        verify(mCredManHelperMock)
+                .startGetRequest(eq(options), eq(originString), eq(null), eq(null), eq(false));
+    }
+
+    @Test
+    public void testImmediateGetCredential_passwordOnly_cancelledDuringSecurityChecks() {
+        AtomicReference<Callback<WebAuthSecurityChecksResults>> securityCheckCallback =
+                new AtomicReference<>();
+        doAnswer(
+                        (invocation) -> {
+                            securityCheckCallback.set(invocation.getArgument(5));
+                            return null;
+                        })
+                .when(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(String.class),
+                        any(Origin.class),
+                        anyBoolean(),
+                        Mockito.nullable(Origin.class),
+                        Mockito.nullable(String.class),
+                        MockitoHelper.anyCallback());
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+        mRequest.cancelGetAssertion();
+        securityCheckCallback
+                .get()
+                .onResult(new WebAuthSecurityChecksResults(AuthenticatorStatus.SUCCESS, false));
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.ABORT_ERROR));
+        verify(mCredManHelperMock, never())
+                .startGetRequest(any(), any(), any(), any(), anyBoolean());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_closedDuringSecurityChecks_ignored() {
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.TIRAMISU, TriState.FALSE);
+        AtomicReference<Callback<WebAuthSecurityChecksResults>> securityCheckCallback =
+                new AtomicReference<>();
+        doAnswer(
+                        (invocation) -> {
+                            securityCheckCallback.set(invocation.getArgument(5));
+                            return null;
+                        })
+                .when(mFrameHost)
+                .performGetAssertionWebAuthSecurityChecks(
+                        any(String.class),
+                        any(Origin.class),
+                        anyBoolean(),
+                        Mockito.nullable(Origin.class),
+                        Mockito.nullable(String.class),
+                        MockitoHelper.anyCallback());
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+        // Simulate AuthenticatorImpl.close() clearing the request callback before security checks
+        // complete.
+        doReturn(null).when(mAuthenticationContextProviderMock).getRequestCallback();
+        securityCheckCallback
+                .get()
+                .onResult(new WebAuthSecurityChecksResults(AuthenticatorStatus.SUCCESS, false));
+
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+        verify(mCredManHelperMock, never())
+                .startGetRequest(any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_originMismatch_rejected() {
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.TIRAMISU, TriState.FALSE);
+        Origin otherOrigin = Origin.create(new GURL("https://other.example.test:443/"));
+        Mockito.when(mFrameHost.getLastCommittedOrigin()).thenReturn(otherOrigin);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_incognitoTouchToFill_rejected() {
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.TIRAMISU, TriState.FALSE);
+        WebContents webContents = Mockito.mock(WebContents.class);
+        Mockito.when(webContents.isIncognito()).thenReturn(true);
+        doReturn(webContents).when(mAuthenticationContextProviderMock).getWebContents();
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_incognitoCredManOnly_rejected() {
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.TRUE);
+        WebContents webContents = Mockito.mock(WebContents.class);
+        Mockito.when(webContents.isIncognito()).thenReturn(true);
+        doReturn(webContents).when(mAuthenticationContextProviderMock).getWebContents();
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_withPassword_originMismatch_passwordDisabled() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ false);
+        mRequestOptions.mediation = Mediation.IMMEDIATE;
+        mRequestOptions.password = true;
+        Origin otherOrigin = Origin.create(new GURL("https://other.example.test:443/"));
+        Mockito.when(mFrameHost.getLastCommittedOrigin()).thenReturn(otherOrigin);
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.TRUE);
+
+        handleGetCredentialRequest();
+
+        ArgumentCaptor<GetCredentialOptions> optionsCaptor =
+                ArgumentCaptor.forClass(GetCredentialOptions.class);
+        verify(mCredManHelperMock)
+                .startPrefetchRequest(
+                        optionsCaptor.capture(), any(), any(), any(), any(), any(), anyBoolean());
+        assertThat(optionsCaptor.getValue().password).isFalse();
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_inactiveFrame_rejected() {
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.TIRAMISU, TriState.FALSE);
+        Mockito.when(mFrameHost.getLifecycleState())
+                .thenReturn(LifecycleState.IN_BACK_FORWARD_CACHE);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.NOT_ALLOWED_ERROR));
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mBrowserBridgeMock, never())
+                .onCredentialsDetailsListReceived(any(), any(), anyInt(), any(), any(), any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_chrome3pp_dispatchesToCredMan() {
+        Mockito.when(mModeProviderMock.getWebauthnMode(any()))
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode())
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        // Simulate ChromePasswordManagerClient being absent in 3P PWM mode.
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(any())).thenReturn(false);
+        CredManSupportProvider.setupForTesting(
+                Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.FALSE);
+        GetCredentialOptions options = createPasswordOnlyImmediateOptions();
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(options, mOrigin, mOrigin, /* payment= */ null);
+
+        String originString = Fido2CredentialRequest.convertOriginToString(mOrigin);
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verify(mCredManHelperMock)
+                .startGetRequest(eq(options), eq(originString), eq(null), eq(null), eq(false));
+    }
+
+    @Test
+    public void testGetAssertion_passwordOnlyImmediate_chrome3pp_certError_rejected() {
+        Mockito.when(mModeProviderMock.getWebauthnMode(any()))
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode())
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        CredManSupportProvider.setupForTesting(
+                Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.FALSE);
+        stubGetAssertionSecurityChecks(AuthenticatorStatus.CERTIFICATE_ERROR);
+
+        setUpGetCredentialCallback();
+        mRequest.handleGetCredentialRequest(
+                createPasswordOnlyImmediateOptions(), mOrigin, mOrigin, /* payment= */ null);
+
+        assertThat(mCallback.getStatus())
+                .isEqualTo(Integer.valueOf(AuthenticatorStatus.CERTIFICATE_ERROR));
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+        verifyNoInteractions(mCredManHelperMock);
+    }
+
+    @Test
+    public void testImmediateGetCredential_withPassword_chrome3pp_keepsPassword() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ false);
+        mRequestOptions.mediation = Mediation.IMMEDIATE;
+        mRequestOptions.password = true;
+        Mockito.when(mModeProviderMock.getWebauthnMode(any()))
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        Mockito.when(mModeProviderMock.getGlobalWebauthnMode())
+                .thenReturn(WebauthnMode.CHROME_3PP_ENABLED);
+        // Simulate ChromePasswordManagerClient being absent in 3P PWM mode.
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(any())).thenReturn(false);
+        CredManSupportProvider.setupForTesting(
+                Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.FALSE);
+
+        handleGetCredentialRequest();
+
+        ArgumentCaptor<GetCredentialOptions> optionsCaptor =
+                ArgumentCaptor.forClass(GetCredentialOptions.class);
+        verify(mCredManHelperMock)
+                .startPrefetchRequest(
+                        optionsCaptor.capture(), any(), any(), any(), any(), any(), anyBoolean());
+        assertThat(optionsCaptor.getValue().password).isTrue();
+        verify(mBrowserBridgeMock, never()).isPasswordFillingEnabled(any());
+    }
+
+    @Test
+    public void testImmediateGetCredential_withPassword_fillingDisabled_passwordDisabled() {
+        setGetCredentialRequestOptions(/* hasAllowList= */ false);
+        mRequestOptions.mediation = Mediation.IMMEDIATE;
+        mRequestOptions.password = true;
+        Mockito.when(mBrowserBridgeMock.isPasswordFillingEnabled(mFrameHost)).thenReturn(false);
+        CredManSupportProvider.setupForTesting(Build.VERSION_CODES.UPSIDE_DOWN_CAKE, TriState.TRUE);
+
+        handleGetCredentialRequest();
+
+        ArgumentCaptor<GetCredentialOptions> optionsCaptor =
+                ArgumentCaptor.forClass(GetCredentialOptions.class);
+        verify(mCredManHelperMock)
+                .startPrefetchRequest(
+                        optionsCaptor.capture(), any(), any(), any(), any(), any(), anyBoolean());
+        assertThat(optionsCaptor.getValue().password).isFalse();
     }
 
     @Test
