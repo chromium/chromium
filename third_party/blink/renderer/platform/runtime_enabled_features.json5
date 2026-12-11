@@ -2479,6 +2479,12 @@
       status: "experimental",
     },
     {
+      // Killswitch for deferring Document::CheckCompletedInternal() when script
+      // is forbidden or during style/layout. See https://crbug.com/591409498.
+      name: "DeferCheckCompletedWhenScriptForbidden",
+      status: "stable",
+    },
+    {
       name: "DeferLineBoxHitTestToBackground",
       status: "stable",
     },
