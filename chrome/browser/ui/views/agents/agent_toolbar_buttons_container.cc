@@ -32,6 +32,7 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
       views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
       GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin)));
   UpdateButtons();
+  SetVisible(!children().empty());
   agent_service_observation_.Observe(&agent_service);
 }
 
@@ -126,6 +127,7 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
   for (const Agent& agent : agents) {
     AddChildView(std::make_unique<AgentToolbarButton>(browser_, agent, *this));
   }
+  SetVisible(!agents.empty());
   UpdateActiveSidePanelButton();
   PreferredSizeChanged();
 }

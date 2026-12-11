@@ -29,6 +29,8 @@
 #include "extensions/common/extension_id.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/bubble/bubble_border.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -80,6 +82,10 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerBrowserTest, ShowAndClose) {
   EXPECT_EQ(kExtensionIdA, controller.extension_id());
   ASSERT_TRUE(WaitForVisible(controller));
   EXPECT_EQ(kExtensionIdA, GetLoadedExtensionId(controller));
+  views::BubbleDialogDelegate* bubble_delegate =
+      GetBubbleWidget(controller)->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(bubble_delegate);
+  EXPECT_EQ(views::BubbleBorder::TOP_RIGHT, bubble_delegate->arrow());
 
   controller.Close();
   EXPECT_FALSE(controller.IsShowing());

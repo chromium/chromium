@@ -771,7 +771,7 @@ class ToolbarViewAgentsTest : public InProcessBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
-                       ShowsAgentButtonsLeftOfLocationBar) {
+                       ShowsAgentButtonsRightOfLocationBar) {
   BrowserWindowInterface* browser = SetTwoAgents();
   ToolbarView* toolbar = GetToolbar(browser);
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser);
@@ -781,12 +781,20 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
   EXPECT_TRUE(container->GetVisible());
   EXPECT_FALSE(container->bounds().IsEmpty());
 
-  // The container is the toolbar child immediately before the location bar.
-  const std::optional<size_t> index = toolbar->GetIndexOf(container);
-  ASSERT_TRUE(index.has_value());
-  ASSERT_LT(*index + 1, toolbar->children().size());
-  EXPECT_EQ(toolbar->location_bar_view(), toolbar->children()[*index + 1]);
-  EXPECT_LE(container->bounds().right(), toolbar->location_bar_view()->x());
+  // The container sits to the right of the location bar (left of the Glic /
+  // profile slot).
+  const std::optional<size_t> location_index =
+      toolbar->GetIndexOf(toolbar->location_bar_view());
+  const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
+  ASSERT_TRUE(location_index.has_value());
+  ASSERT_TRUE(agent_index.has_value());
+  EXPECT_LT(*location_index, *agent_index);
+  EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
+  if (views::View* avatar = toolbar->avatar_toolbar_button()) {
+    const std::optional<size_t> avatar_index = toolbar->GetIndexOf(avatar);
+    ASSERT_TRUE(avatar_index.has_value());
+    EXPECT_LT(*agent_index, *avatar_index);
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, NoAgentButtonsInIncognito) {
@@ -875,6 +883,7 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest, OpenWindowPicksUpAgents) {
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
   ASSERT_TRUE(container);
   EXPECT_TRUE(container->children().empty());
+  EXPECT_FALSE(container->GetVisible());
 
   SetTwoAgents();
   EXPECT_EQ(2u, container->children().size());
@@ -1018,3 +1027,98 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsWebUILocationBarTest,
   EXPECT_TRUE(GetToolbar(browser())->location_bar_view());
   EXPECT_TRUE(GetAgentButtons(browser()));
 }
+
+class ToolbarViewAgentsGlicLocationTest
+    : public InProcessBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ToolbarViewAgentsGlicLocationTest() {
+    const char* location =
+        IsLeftOfProfile()
+            ? features::kGlicToolbarButtonLocationLeftOfProfileChip
+            : features::kGlicToolbarButtonLocationRightOfOmnibox;
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {features::kAgents, {}},
+        {features::kGlic, {}},
+        {features::kGlicHorizontalTabToolbarButton, {}},
+        {features::kGlicActorUi,
+         {{features::kGlicActorUiTaskIconName, "true"}}},
+        {features::kGlicToolbarButtonLocation,
+         {{features::kGlicToolbarButtonLocationParam.name, location}}},
+#if BUILDFLAG(IS_CHROMEOS)
+        {chromeos::features::kFeatureManagementGlic, {}},
+#endif
+    };
+    feature_list_.InitWithFeaturesAndParameters(
+        enabled_features,
+        {features::kGlicCountryFiltering, features::kGlicLocaleFiltering,
+         features::kWebUIGlicButton, features::kWebUIToolbar});
+  }
+
+  bool IsLeftOfProfile() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(ToolbarViewAgentsGlicLocationTest,
+                       ShowsAgentButtonsImmediatelyLeftOfGlicButton) {
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  agents::Agent b(kAgentIdB);
+  b.title = u"Agent B";
+  b.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a), std::move(b)});
+
+  ToolbarView* toolbar = GetToolbar(browser());
+  toolbar->SetGlicShowState(true);
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser()));
+
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  views::LabelButton* glic_button = toolbar->GetGlicButton();
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(glic_button);
+  ASSERT_TRUE(container->GetVisible());
+  ASSERT_TRUE(glic_button->GetVisible());
+
+  const std::optional<size_t> agent_index = toolbar->GetIndexOf(container);
+  const std::optional<size_t> glic_index = toolbar->GetIndexOf(glic_button);
+  ASSERT_TRUE(agent_index.has_value());
+  ASSERT_TRUE(glic_index.has_value());
+  EXPECT_LT(*agent_index, *glic_index);
+  EXPECT_LE(container->bounds().right(), glic_button->x());
+
+  // No other visible toolbar views sit between the agent container and the
+  // Glic button.
+  for (size_t i = *agent_index + 1; i < *glic_index; ++i) {
+    EXPECT_FALSE(toolbar->children()[i]->GetVisible());
+  }
+
+  if (!IsLeftOfProfile()) {
+    const std::optional<size_t> location_index =
+        toolbar->GetIndexOf(toolbar->location_bar_view());
+    ASSERT_TRUE(location_index.has_value());
+    EXPECT_EQ(*location_index + 1, *agent_index);
+    EXPECT_LE(toolbar->location_bar_view()->bounds().right(), container->x());
+  }
+
+  // Toggling the split Glic secondary button preserves the agent container's
+  // position immediately left of the Glic button.
+  toolbar->ShowGlicSecondaryButton();
+  toolbar->HideGlicSecondaryButton();
+  toolbar->FinalizeHideGlicSecondaryButton();
+  EXPECT_EQ(glic_button->parent(), toolbar);
+  const std::optional<size_t> restored_glic_index =
+      toolbar->GetIndexOf(glic_button);
+  ASSERT_TRUE(restored_glic_index.has_value());
+  EXPECT_LT(*toolbar->GetIndexOf(container), *restored_glic_index);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ToolbarViewAgentsGlicLocationTest,
+                         testing::Bool());

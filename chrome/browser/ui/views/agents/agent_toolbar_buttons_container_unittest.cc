@@ -118,6 +118,7 @@ TEST_F(AgentToolbarButtonsContainerTest, NoAgents) {
   service_->SetAgentsForTesting({});
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   EXPECT_TRUE(container->children().empty());
+  EXPECT_FALSE(container->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, SetsIcons) {
@@ -139,16 +140,19 @@ TEST_F(AgentToolbarButtonsContainerTest, SetsIcons) {
 TEST_F(AgentToolbarButtonsContainerTest, AddsAndRemovesButtonsWithAgents) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   ASSERT_EQ(2u, container->children().size());
+  EXPECT_TRUE(container->GetVisible());
 
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdB);
   agents.back().title = u"Agent B";
   service_->SetAgentsForTesting(std::move(agents));
   ASSERT_EQ(1u, container->children().size());
+  EXPECT_TRUE(container->GetVisible());
   EXPECT_EQ(kExtensionIdB, GetButton(container, 0)->extension_id());
 
   service_->SetAgentsForTesting({});
   EXPECT_TRUE(container->children().empty());
+  EXPECT_FALSE(container->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {

@@ -463,25 +463,27 @@ void ToolbarView::Init() {
         AddChildView(std::make_unique<SplitTabsToolbarButton>(browser_));
   }
 
-  // Agent entry points sit immediately left of the Views omnibox. The service
-  // is null for profiles that don't support agents.
-  // TODO(erikchen): Support the WebUI location bar.
-  if (location_bar_view) {
-    if (agents::AgentService* agent_service =
-            agents::AgentServiceFactory::GetForProfile(
-                browser_->GetProfile())) {
-      agent_buttons_container_ =
-          AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
-              browser_, *agent_service));
-    }
-  }
-
   if (location_bar_view) {
     location_bar_view_ = AddChildView(std::move(location_bar_view));
     location_bar_ = location_bar_view_;
   } else {
     location_bar_ = toolbar_webview_->GetLocationBar();
   }
+
+  auto maybe_add_agent_buttons = [&]() {
+    // Agent entry points sit immediately left of the Glic button. The service
+    // is null for profiles that don't support agents.
+    // TODO(erikchen): Support the WebUI location bar.
+    if (location_bar_view_) {
+      if (agents::AgentService* agent_service =
+              agents::AgentServiceFactory::GetForProfile(
+                  browser_->GetProfile())) {
+        agent_buttons_container_ =
+            AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
+                browser_, *agent_service));
+      }
+    }
+  };
 
   if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_ &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
@@ -495,6 +497,9 @@ void ToolbarView::Init() {
           features::GlicToolbarButtonLocation::kLeftOfProfileChip ||
       features::kGlicToolbarButtonLocationParam.Get() ==
           features::GlicToolbarButtonLocation::kLeftOfProfileChipWithBackground;
+  if (!is_glic_left_of_profile) {
+    maybe_add_agent_buttons();
+  }
   if (glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile()) &&
       !is_glic_left_of_profile) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {
@@ -589,6 +594,9 @@ void ToolbarView::Init() {
     }
   }
 
+  if (is_glic_left_of_profile) {
+    maybe_add_agent_buttons();
+  }
   if (is_glic_left_of_profile &&
       glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile())) {
     if (features::IsWebUIGlicButtonEnabled() && toolbar_webview_) {

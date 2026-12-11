@@ -85,7 +85,7 @@ void AgentFlyoutBubbleController::ShowImpl(
   }
   StopWatchingHover();
   showing_for_hover_ = for_hover;
-  bubble_manager_->ShowBubble(anchor, views::BubbleBorder::TOP_LEFT);
+  bubble_manager_->ShowBubble(anchor, views::BubbleBorder::TOP_RIGHT);
   if (!for_hover) {
     return;
   }
