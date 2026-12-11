@@ -8,7 +8,12 @@
 'link' and 'uninstall' manage local skill links under .agents/skills, which
 any agent that discovers that location can use. 'list', 'enable' and 'disable'
 are implemented with the Gemini CLI and require it to be installed.
+
+The DEPS hook runs 'link --core' with plain Python 3.9 or later. This command
+must use only the standard library.
 """
+
+from __future__ import annotations
 
 import argparse
 import copy
@@ -31,8 +36,6 @@ SKILL_DIRS = [
     _PROJECT_ROOT / 'internal' / 'agents' / 'skills',
     _PROJECT_ROOT / 'third_party' / 'depot_tools' / 'agents' / 'skills',
 ]
-sys.path.append(str(_PROJECT_ROOT))
-from agents.common import gemini_helpers  # noqa: E402
 
 
 @dataclass
@@ -49,6 +52,9 @@ class SkillInfo:
 
 @functools.cache
 def _get_gemini_cmd():
+    sys.path.append(str(_PROJECT_ROOT))
+    from agents.common import gemini_helpers
+
     return gemini_helpers.get_gemini_command(use_alias=True)
 
 
@@ -231,7 +237,7 @@ def list_skills() -> bool:
 
 def _handle_link(args: argparse.Namespace) -> bool:
     if args.core:
-        return _link_core_skills()
+        return _link_core_skills(best_effort=args.best_effort)
     return link_skills(args.names)
 
 
@@ -310,29 +316,36 @@ def _is_core_skill_source(path: Path, raw_path: str) -> bool:
     return True
 
 
-def _is_core_install_dir_local() -> bool:
+def _is_core_install_dir_local(error_level: int) -> bool:
     install_dir = _skill_install_dir()
     for directory in (install_dir.parent, install_dir):
         try:
             if directory.is_symlink() or directory.resolve() != directory:
-                logging.error(
-                    'Core skill install path must not redirect: %s', directory
+                logging.log(
+                    error_level,
+                    'Core skill install path must not redirect: %s',
+                    directory,
                 )
                 return False
             if directory.exists() and not directory.is_dir():
-                logging.error(
-                    'Core skill install path is not a directory: %s', directory
+                logging.log(
+                    error_level,
+                    'Core skill install path is not a directory: %s',
+                    directory,
                 )
                 return False
         except (OSError, RuntimeError) as error:
-            logging.error(
-                'Cannot inspect install path %s: %s', directory, error
+            logging.log(
+                error_level,
+                'Cannot inspect install path %s: %s',
+                directory,
+                error,
             )
             return False
     return True
 
 
-def _link_core_skills() -> bool:
+def _link_core_skills(*, best_effort: bool) -> bool:
     """Links the skill directories listed in the core manifest."""
     manifest_path = _PROJECT_ROOT / 'agents' / 'core_skills.json'
     try:
@@ -348,8 +361,9 @@ def _link_core_skills() -> bool:
     if not isinstance(entries, list):
         logging.error('Expected an entries list in %s', manifest_path)
         return False
-    if not _is_core_install_dir_local():
-        return False
+    install_error_level = logging.WARNING if best_effort else logging.ERROR
+    if not _is_core_install_dir_local(install_error_level):
+        return best_effort
 
     success = True
     paths_by_name: dict[str, list[tuple[str, Path]]] = {}
@@ -381,7 +395,12 @@ def _link_core_skills() -> bool:
         if not _is_core_skill_source(path, raw_path):
             success = False
             continue
-        _link_skill(path, warn_on_conflict=True)
+        try:
+            _link_skill(path, warn_on_conflict=True)
+        except OSError as error:
+            if not best_effort:
+                raise
+            logging.warning('Cannot link core skill "%s": %s', path.name, error)
     return success
 
 
@@ -523,6 +542,17 @@ def main() -> None:
     link_selection.add_argument(
         'names', nargs='*', default=[], help='Names of the skills'
     )
+    link_parser.add_argument(
+        '--quiet', action='store_true', help='Show only warnings and errors'
+    )
+    link_parser.add_argument(
+        '--best-effort',
+        action='store_true',
+        help=(
+            'Continue with a warning instead of failing on local install '
+            'errors (requires --core)'
+        ),
+    )
     link_parser.set_defaults(func=_handle_link)
 
     # Common parser for commands that always take skill names.
@@ -543,7 +573,13 @@ def main() -> None:
         parser.print_help()
         sys.exit(1)
 
-    logging.basicConfig(level=logging.INFO, format='%(message)s')
+    if args.command == 'link' and args.best_effort and not args.core:
+        link_parser.error('--best-effort requires --core')
+
+    log_level = (
+        logging.WARNING if getattr(args, 'quiet', False) else logging.INFO
+    )
+    logging.basicConfig(level=log_level, format='%(message)s')
 
     try:
         success = args.func(args)

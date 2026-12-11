@@ -8,8 +8,11 @@
 import argparse
 import io
 import json
+import logging
 import os
 import subprocess
+import sys
+import tempfile
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -17,6 +20,22 @@ from pathlib import Path
 from pyfakefs import fake_filesystem_unittest
 
 import setup
+
+
+class TestSkillsSetupCli(unittest.TestCase):
+    def test_link_help_ignores_unrelated_agents_package(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            package = Path(temp_dir) / 'agents'
+            package.mkdir()
+            (package / '__init__.py').touch()
+            result = subprocess.run(
+                [sys.executable, setup.__file__, 'link', '--help'],
+                env={**os.environ, 'PYTHONPATH': temp_dir},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class TestSkillsSetup(fake_filesystem_unittest.TestCase):
@@ -32,10 +51,12 @@ class TestSkillsSetup(fake_filesystem_unittest.TestCase):
         self.gemini_cmd = ['/path/to/gemini']
         self.skill_path = Path('agents/skills/test-skill')
 
-    def _run_failing_link_core(self, project_root: Path) -> str:
+    def _run_failing_link_core(self, project_root: Path, *flags: str) -> str:
         with (
             unittest.mock.patch('setup._PROJECT_ROOT', project_root),
-            unittest.mock.patch('sys.argv', ['setup.py', 'link', '--core']),
+            unittest.mock.patch(
+                'sys.argv', ['setup.py', 'link', '--core', *flags]
+            ),
             self.assertLogs(level='ERROR') as logs,
             self.assertRaises(SystemExit) as error,
         ):
@@ -421,12 +442,69 @@ class TestSkillsSetup(fake_filesystem_unittest.TestCase):
                 )
 
                 messages = self._run_failing_link_core(project_root)
-                self.assertIn(
-                    f'Core skill install path must not redirect: {install_path}',
-                    messages,
+                expected = (
+                    f'Core skill install path must not redirect: {install_path}'
                 )
+                self.assertIn(expected, messages)
+                with (
+                    unittest.mock.patch('setup._PROJECT_ROOT', project_root),
+                    unittest.mock.patch(
+                        'sys.argv',
+                        ['setup.py', 'link', '--core', '--best-effort'],
+                    ),
+                    self.assertLogs(level='WARNING') as logs,
+                ):
+                    setup.main()
+                self.assertEqual(logs.output, [f'WARNING:root:{expected}'])
                 self.assertEqual(install_path.readlink(), redirect_target)
                 self.assertFalse(any(redirect_target.iterdir()))
+
+    def test_link_core_best_effort_continues_after_permission_error(self):
+        project_root = Path('/root/src').absolute()
+        skills = ('agents/shared/skills/blocked', 'agents/shared/skills/other')
+        for skill in skills:
+            self.fs.create_file(project_root / skill / 'SKILL.md')
+        self.fs.create_file(
+            project_root / 'agents/core_skills.json',
+            contents=json.dumps({'entries': [{'path': p} for p in skills]}),
+        )
+        install_dir = project_root / '.agents/skills'
+        link_skill = setup._link_skill
+
+        def link_with_permission_error(path, *, warn_on_conflict):
+            if path.name == 'blocked':
+                raise PermissionError('symlink permission denied')
+            link_skill(path, warn_on_conflict=warn_on_conflict)
+
+        with unittest.mock.patch(
+            'setup._link_skill', side_effect=link_with_permission_error
+        ):
+            self.assertIn(
+                'symlink permission denied',
+                self._run_failing_link_core(project_root),
+            )
+            self.assertFalse((install_dir / 'other').exists())
+            with (
+                unittest.mock.patch('setup._PROJECT_ROOT', project_root),
+                unittest.mock.patch(
+                    'sys.argv',
+                    ['setup.py', 'link', '--core', '--best-effort'],
+                ),
+                self.assertLogs(level='WARNING') as logs,
+            ):
+                setup.main()
+
+        self.assertEqual(
+            logs.output,
+            [
+                'WARNING:root:Cannot link core skill "blocked": '
+                'symlink permission denied'
+            ],
+        )
+        self.assertFalse((install_dir / 'blocked').is_symlink())
+        self.assertEqual(
+            (install_dir / 'other').readlink(), project_root / skills[1]
+        )
 
     def test_link_core_reports_unreadable_or_malformed_manifest(self):
         for case, contents, expected in (
@@ -446,9 +524,13 @@ class TestSkillsSetup(fake_filesystem_unittest.TestCase):
                 self.assertIn(
                     expected, self._run_failing_link_core(project_root)
                 )
+                self.assertIn(
+                    expected,
+                    self._run_failing_link_core(project_root, '--best-effort'),
+                )
 
     def test_link_requires_one_selection_mode(self):
-        for args in ([], ['--core', 'skill1']):
+        for args in ([], ['--core', 'skill1'], ['--best-effort', 'skill1']):
             with self.subTest(args=args):
                 with (
                     unittest.mock.patch(
@@ -459,6 +541,39 @@ class TestSkillsSetup(fake_filesystem_unittest.TestCase):
                 ):
                     setup.main()
                 self.assertEqual(error.exception.code, 2)
+
+    def test_link_quiet_controls_progress_but_keeps_warnings(self):
+        project_root = Path('/root/src').absolute()
+        skill = 'agents/shared/skills/core-a'
+        self.fs.create_file(project_root / skill / 'SKILL.md')
+        self.fs.create_file(
+            project_root / 'agents/core_skills.json',
+            contents=json.dumps({'entries': [{'path': skill}]}),
+        )
+        self.fs.create_file(project_root / '.agents/skills/core-a')
+
+        root_logger = logging.getLogger()
+        self.addCleanup(root_logger.setLevel, root_logger.level)
+        for quiet in (False, True):
+            args = ['setup.py', 'link', '--core']
+            if quiet:
+                args.append('--quiet')
+            with (
+                self.subTest(quiet=quiet),
+                unittest.mock.patch.object(root_logger, 'handlers', []),
+                unittest.mock.patch('setup._PROJECT_ROOT', project_root),
+                unittest.mock.patch('sys.argv', args),
+                unittest.mock.patch(
+                    'sys.stderr', new_callable=io.StringIO
+                ) as stderr,
+            ):
+                setup.main()
+                output = stderr.getvalue()
+                self.assertIn(
+                    'Leaving existing skill entry "core-a" unchanged.', output
+                )
+                self.assertEqual('Linking skill: core-a' in output, not quiet)
+                self.assertEqual('Done' in output, not quiet)
 
     def test_handle_list(self):
         # Mock get_installed_skills and get_available_skills

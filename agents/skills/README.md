@@ -13,21 +13,34 @@ See https://agentskills.io/ for general information about the agent skills.
 ### Local agents that read `.agents/skills`
 
 Agents that discover skills in `.agents/skills`, such as Gemini CLI and GitHub
-Copilot, can use the setup script to link skills from the checkout. To link the
-core skills listed in [`agents/core_skills.json`](../core_skills.json), run this
-command from the root of the checkout:
+Copilot, can use the setup script to link skills from the checkout. The core
+skills are listed in [`agents/core_skills.json`](../core_skills.json).
+
+To link core skills automatically, add this entry to `custom_vars` for the `src`
+solution in `.gclient`:
+
+```python
+"sync_core_skills": True,
+```
+
+Run `gclient runhooks` or `gclient sync` with hooks enabled to add missing
+links.
+
+If a local path or permission prevents the hook from creating a link, the hook
+prints a warning and `gclient` continues. Manifest errors still stop `gclient`.
+Remove the setting to stop automatic linking without removing existing links.
+
+To link core skills manually, run this command from the root of the checkout:
 
 ```sh
 agents/skills/setup.py link --core
 ```
 
-Run the command again after updating your checkout to add any new core skills.
-The command does not overwrite existing entries or remove links. If an entry
-prevents the command from linking a core skill, it warns and leaves the entry
-unchanged. If manifest entries share a skill name, the command reports an error
-and skips that name. It does not install core skills through a redirected
-`.agents/skills` directory. To link or uninstall individual skills, use their
-names:
+If you are not opted in to the `.gclient` solution above, run the command again
+after updating your checkout to add new core skills.
+
+Neither method replaces or removes existing entries. To link or uninstall
+individual skills, use their names:
 
 ```sh
 agents/skills/setup.py link gerrit-cli histograms
@@ -60,6 +73,18 @@ Or to only add individual skills:
   "entries": [
     {"path": "agents/shared/skills/gerrit-cli"},
     {"path": "agents/skills/histograms"}
+  ]
+}
+```
+
+To add the core and Android skill collections without running the setup script,
+use `inherits`:
+
+```json
+{
+  "inherits": [
+    {"path": "agents/core_skills.json"},
+    {"path": "agents/projects/android/skills.json"}
   ]
 }
 ```

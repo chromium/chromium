@@ -76,6 +76,9 @@ vars = {
   #      "custom_vars": { "checkout_configuration": "small" },
   'checkout_configuration': 'default',
 
+  # Enable local core skill links with custom_vars. See //agents/skills/README.md.
+  'sync_core_skills': False,
+
   # By default, don't check out android. Will be overridden by gclient
   # variables.
   # TODO(crbug.com/875037): Remove this once the problem in gclient is fixed.
@@ -4940,6 +4943,15 @@ hooks = [
                '-a', 'src/chromeos/tast_control_additional_cq_tests.txt',
                '-m', 'src/build/cros_cache/chrome-sdk/misc/test_metadata.jsonpb',
                '-b', '{cros_boards}'],
+  },
+
+  {
+    # Run last in this file so a link error cannot skip its build hooks.
+    'name': 'link_core_skills',
+    'pattern': '.',
+    'action': ['python3', 'src/agents/skills/setup.py', 'link', '--core',
+               '--quiet', '--best-effort'],
+    'condition': 'sync_core_skills',
   },
 
 ]
