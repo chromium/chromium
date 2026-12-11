@@ -49,7 +49,6 @@ import org.chromium.chrome.browser.app.appmenu.AppMenuItemTheme;
 import org.chromium.chrome.browser.bookmarks.BookmarkImageFetcher;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.bookmarks.FakeBookmarkModel;
-import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarConstants;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.Pref;
@@ -65,7 +64,6 @@ import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -87,13 +85,7 @@ public class BookmarksItemBuilderUnitTest {
 
     @Mock private BookmarkImageFetcher mBookmarkImageFetcher;
 
-    @Mock
-    @SuppressWarnings("MockNotUsedInProduction")
-    private PrefService mPrefService;
-
-    @Mock
-    @SuppressWarnings("MockNotUsedInProduction")
-    private UserPrefs.Natives mUserPrefsNatives;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     private BookmarksItemBuilder mBookmarksItemBuilder;
 
@@ -121,8 +113,7 @@ public class BookmarksItemBuilderUnitTest {
         mBookmarkModel.addBookmark(folderId, 0, "Bookmark in folder 1", JUnitTestGURLs.URL_3);
         mBookmarkModel.addBookmark(folderId, 1, "Bookmark in folder 2", JUnitTestGURLs.SEARCH_URL);
 
-        UserPrefsJni.setInstanceForTesting(mUserPrefsNatives);
-        when(mUserPrefsNatives.get(mProfile)).thenReturn(mPrefService);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
 
         mBookmarksItemBuilder =
                 new BookmarksItemBuilder(
@@ -161,11 +152,11 @@ public class BookmarksItemBuilderUnitTest {
         DeviceInfo.setIsDesktopForTesting(true);
 
         // Bookmark bar is visible.
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, true);
         verifyToggleItemTitle(R.string.menu_hide_bookmarks_bar);
 
         // Bookmark bar is hidden.
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
         verifyToggleItemTitle(R.string.menu_show_bookmarks_bar);
     }
 
@@ -176,22 +167,12 @@ public class BookmarksItemBuilderUnitTest {
 
         DeviceInfo.setIsDesktopForTesting(false);
 
-        // Ensure no policy overrides.
-        when(mPrefService.isManagedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.hasRecommendation(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-
-        // Bookmark bar is visible (via SharedPreferences).
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, true)
-                .apply();
+        // Bookmark bar is visible (via the device pref).
+        mPrefService.setBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR, true);
         verifyToggleItemTitle(R.string.menu_hide_bookmarks_bar);
 
-        // Bookmark bar is hidden (via SharedPreferences).
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, false)
-                .apply();
+        // Bookmark bar is hidden (via the device pref).
+        mPrefService.setBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR, false);
         verifyToggleItemTitle(R.string.menu_show_bookmarks_bar);
     }
 

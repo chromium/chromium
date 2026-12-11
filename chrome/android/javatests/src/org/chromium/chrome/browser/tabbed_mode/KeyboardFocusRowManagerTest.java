@@ -620,7 +620,7 @@ public class KeyboardFocusRowManagerTest {
                                 profile, showBookmarksBar, /* fromKeyboardShortcut= */ false);
                     } else {
                         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                showBookmarksBar, /* fromKeyboardShortcut= */ false);
+                                profile, showBookmarksBar, /* fromKeyboardShortcut= */ false);
                     }
                 });
     }

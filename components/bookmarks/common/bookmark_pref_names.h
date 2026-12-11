@@ -48,6 +48,21 @@ inline constexpr char kBookmarkBarVisibilityState[] =
     "bookmark_bar.visibility_state";
 
 #if BUILDFLAG(IS_ANDROID)
+// Boolean indicating whether the user chose to show the bookmark bar on this
+// tablet. Unlike bookmarks::prefs::kShowBookmarkBar, it is not synced, and it
+// is only meaningful once the user has set it. Migrated from the Android
+// SharedPreferences key "Chrome.BookmarkBar.ShowBookmarkBar".
+inline constexpr char kBookmarkBarDeviceShowBookmarkBar[] =
+    "bookmark_bar.device_show_bookmark_bar";
+
+// Integer containing the bookmarks::BookmarkBarVisibilityState the user chose
+// for the bookmark bar on this tablet. Unlike
+// bookmarks::prefs::kBookmarkBarVisibilityState, it is not synced, and it is
+// only meaningful once the user has set it. Migrated from the Android
+// SharedPreferences key "Chrome.BookmarkBar.BookmarkBarVisibilityState".
+inline constexpr char kBookmarkBarDeviceVisibilityState[] =
+    "bookmark_bar.device_visibility_state";
+
 // String containing the serialized BookmarkId of the folder that new bookmarks
 // were last saved to. Empty if no folder has been used yet. Migrated from the
 // Android SharedPreferences key "enhanced_bookmark_last_used_parent_folder".

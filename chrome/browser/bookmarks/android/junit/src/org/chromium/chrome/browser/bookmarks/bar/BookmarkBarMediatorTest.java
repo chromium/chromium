@@ -44,12 +44,12 @@ import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -70,6 +70,7 @@ import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils.BookmarkBarCli
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.page_image_service.ImageServiceBridgeJni;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -143,7 +144,7 @@ public class BookmarkBarMediatorTest {
     @Mock private BookmarkBarPopupCoordinator mPopupCoordinator;
     @Mock private Tab mTab;
     @Mock private UserPrefsJni mUserPrefsJni;
-    @Mock private PrefService mPrefService;
+    @Spy private PrefService mPrefService = PrefService.createForTesting();
     @Mock private ImageServiceBridgeJni mImageServiceBridgeJni;
     @Mock private FaviconHelperJni mFaviconHelperJni;
     @Mock private ActivityWindowAndroid mWindowAndroid;
@@ -1418,16 +1419,11 @@ public class BookmarkBarMediatorTest {
     @Test
     @EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_CONTEXT_MENU)
     public void testContextMenu_ToggleBookmarksBar() {
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, true)
-                .apply();
+        mPrefService.setBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR, true);
 
         mMediator.toggleBookmarksBar();
 
-        assertFalse(
-                ContextUtils.getAppSharedPreferences()
-                        .getBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, true));
+        assertFalse(mPrefService.getBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR));
     }
 
     @Test

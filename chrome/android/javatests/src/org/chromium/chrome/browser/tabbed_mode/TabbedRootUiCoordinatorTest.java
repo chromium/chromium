@@ -46,7 +46,6 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
@@ -62,7 +61,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
-import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarConstants;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarSceneLayer;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarSceneLayerJni;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
@@ -180,11 +178,6 @@ public class TabbedRootUiCoordinatorTest {
     private static void registerBookmarkBarPrefsResetter() {
         ResettersForTesting.register(
                 () -> {
-                    ContextUtils.getAppSharedPreferences()
-                            .edit()
-                            .remove(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR)
-                            .remove(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE)
-                            .apply();
                     ThreadUtils.runOnUiThreadBlocking(
                             () -> {
                                 if (ProfileManager.isInitialized()) {
@@ -193,6 +186,10 @@ public class TabbedRootUiCoordinatorTest {
                                                     ProfileManager.getLastUsedRegularProfile());
                                     prefService.clearPref(Pref.SHOW_BOOKMARK_BAR);
                                     prefService.clearPref(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+                                    prefService.clearPref(
+                                            Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR);
+                                    prefService.clearPref(
+                                            Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE);
                                 }
                             });
                 });
@@ -229,7 +226,9 @@ public class TabbedRootUiCoordinatorTest {
 
                     // Enable the bookmark bar setting for the test.
                     BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                            true, /* fromKeyboardShortcut= */ false);
+                            activity.getProfileProviderSupplier().get().getOriginalProfile(),
+                            true,
+                            /* fromKeyboardShortcut= */ false);
                     testTopControlsHeightWithBookmarkBar(/* expectBookmarkBar= */ true);
                 });
     }
@@ -808,7 +807,7 @@ public class TabbedRootUiCoordinatorTest {
                                     profile, false, /* fromKeyboardShortcut= */ false);
                         } else {
                             BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                    false, /* fromKeyboardShortcut= */ false);
+                                    profile, false, /* fromKeyboardShortcut= */ false);
                         }
 
                         // Initial state: hidden and 0 actions recorded.
@@ -975,7 +974,7 @@ public class TabbedRootUiCoordinatorTest {
                                 profile, false, /* fromKeyboardShortcut= */ false);
                     } else {
                         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                false, /* fromKeyboardShortcut= */ false);
+                                profile, false, /* fromKeyboardShortcut= */ false);
                     }
 
                     // Initial state: hidden.

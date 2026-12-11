@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -28,6 +29,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.Mockito;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.stubbing.Answer;
@@ -50,7 +52,6 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.OverrideContextWrapperTestRule;
 import org.chromium.components.bookmarks.BookmarkBarVisibilityState;
-import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -72,8 +73,7 @@ public class BookmarkBarVisibilityProviderTest {
 
     @Mock private ActivityLifecycleDispatcher mActivityLifecycleDispatcher;
     @Mock private Configuration mConfig;
-    @Mock private PrefService mPrefService;
-    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
+    @Spy private PrefService mPrefService = PrefService.createForTesting();
     @Mock private Profile mProfile;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private BookmarkBarVisibilityObserver mObserver;
@@ -102,7 +102,6 @@ public class BookmarkBarVisibilityProviderTest {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         // Also used for the profiles that the profile change tests switch to.
         when(mUserPrefsJni.get(any())).thenReturn(mPrefService);
-        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
 
         // Set up natives.
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
@@ -259,29 +258,34 @@ public class BookmarkBarVisibilityProviderTest {
     public void testConstructAndDestroy_TriState() {
         // Case: Construct w/ feature disallowed and state ALWAYS_HIDE.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(false);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_HIDE)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature disallowed and state ALWAYS_SHOW.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature allowed and state ALWAYS_HIDE.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_HIDE)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature allowed and state ALWAYS_SHOW.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_SHOW);
 
         // Case: Construct w/ feature allowed and state ONLY_SHOW_ON_NTP.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        doReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
     }
 
@@ -290,8 +294,9 @@ public class BookmarkBarVisibilityProviderTest {
     public void testConfigurationChange_TriState() {
         // Set up.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         BookmarkBarVisibilityProvider provider = createProvider();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
@@ -319,14 +324,16 @@ public class BookmarkBarVisibilityProviderTest {
     public void testPrefChange_TriState_Desktop() {
         // Set up.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         BookmarkBarVisibilityProvider provider = createProvider();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
         // Case: Preference changed to ALWAYS_HIDE.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_HIDE)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         mSettingObserverCache.stream().forEach(PrefObserver::onPreferenceChange);
         verify(mObserver, times(1))
                 .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
@@ -334,8 +341,9 @@ public class BookmarkBarVisibilityProviderTest {
         clearInvocations(mObserver);
 
         // Case: Preference changed to ONLY_SHOW_ON_NTP.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        doReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         mSettingObserverCache.stream().forEach(PrefObserver::onPreferenceChange);
         verify(mObserver, times(1))
                 .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
@@ -343,8 +351,9 @@ public class BookmarkBarVisibilityProviderTest {
         clearInvocations(mObserver);
 
         // Case: Preference changed to ALWAYS_SHOW.
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         mSettingObserverCache.stream().forEach(PrefObserver::onPreferenceChange);
         verify(mObserver, times(1))
                 .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_SHOW);
@@ -365,26 +374,19 @@ public class BookmarkBarVisibilityProviderTest {
         BookmarkBarVisibilityProvider provider = createProvider();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
-        // Case: Tablet shared preference changed to ALWAYS_SHOW.
+        // Case: Tablet device pref changed to ALWAYS_SHOW.
         clearInvocations(mObserver);
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putInt(
-                        BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE,
-                        BookmarkBarVisibilityState.ALWAYS_SHOW)
-                .apply();
+        mPrefService.setInteger(
+                Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE, BookmarkBarVisibilityState.ALWAYS_SHOW);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         verify(mObserver, times(1))
                 .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_SHOW);
         clearInvocations(mObserver);
 
-        // Case: Tablet shared preference changed to ONLY_SHOW_ON_NTP.
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putInt(
-                        BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE,
-                        BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
-                .apply();
+        // Case: Tablet device pref changed to ONLY_SHOW_ON_NTP.
+        mPrefService.setInteger(
+                Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE,
+                BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         verify(mObserver, times(1))
                 .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
@@ -392,10 +394,7 @@ public class BookmarkBarVisibilityProviderTest {
 
         // Case: Legacy boolean pref change does NOT trigger observer when tri-state flag is
         // enabled.
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, true)
-                .apply();
+        mPrefService.setBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR, true);
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
 
@@ -408,8 +407,9 @@ public class BookmarkBarVisibilityProviderTest {
     public void testProfileChange_TriState() {
         // Set up.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         BookmarkBarVisibilityProvider provider = createProvider();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 
@@ -436,8 +436,9 @@ public class BookmarkBarVisibilityProviderTest {
     public void testXrSpaceModeChange_TriState() {
         // Set up.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
+        doReturn(BookmarkBarVisibilityState.ALWAYS_SHOW)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         BookmarkBarVisibilityProvider provider = createProvider();
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
 

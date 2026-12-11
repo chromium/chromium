@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.bookmarks.bar;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,12 +24,12 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -60,7 +62,7 @@ public class BookmarkBarUtilsTest {
 
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
-    @Mock private PrefService mPrefService;
+    @Spy private PrefService mPrefService = PrefService.createForTesting();
     @Mock private Profile mProfile;
     @Mock private Tab mTab;
     @Mock private UserPrefsJni mUserPrefsJni;
@@ -81,18 +83,23 @@ public class BookmarkBarUtilsTest {
         mOverrideContextRule.setIsDesktop(false);
     }
 
+    private void clearDevicePrefs() {
+        mPrefService.clearPref(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR);
+        mPrefService.clearPref(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE);
+    }
+
     private void setBooleanPref(
             boolean isManaged,
             boolean managedPolicyValue,
             boolean hasRecommendation,
             boolean isFollowing,
             boolean currentUserPref) {
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR))
-                .thenReturn(isManaged ? managedPolicyValue : currentUserPref);
-        when(mPrefService.isManagedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(isManaged);
-        when(mPrefService.hasRecommendation(Pref.SHOW_BOOKMARK_BAR)).thenReturn(hasRecommendation);
-        when(mPrefService.isFollowingRecommendation(Pref.SHOW_BOOKMARK_BAR))
-                .thenReturn(isFollowing);
+        doReturn(isManaged ? managedPolicyValue : currentUserPref)
+                .when(mPrefService)
+                .getBoolean(Pref.SHOW_BOOKMARK_BAR);
+        doReturn(isManaged).when(mPrefService).isManagedPreference(Pref.SHOW_BOOKMARK_BAR);
+        doReturn(hasRecommendation).when(mPrefService).hasRecommendation(Pref.SHOW_BOOKMARK_BAR);
+        doReturn(isFollowing).when(mPrefService).isFollowingRecommendation(Pref.SHOW_BOOKMARK_BAR);
     }
 
     private void setIntegerPref(
@@ -101,14 +108,18 @@ public class BookmarkBarUtilsTest {
             boolean hasRecommendation,
             boolean isFollowing,
             int currentUserPref) {
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(isManaged ? managedPolicyValue : currentUserPref);
-        when(mPrefService.isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(isManaged);
-        when(mPrefService.hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(hasRecommendation);
-        when(mPrefService.isFollowingRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(isFollowing);
+        doReturn(isManaged ? managedPolicyValue : currentUserPref)
+                .when(mPrefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        doReturn(isManaged)
+                .when(mPrefService)
+                .isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        doReturn(hasRecommendation)
+                .when(mPrefService)
+                .hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        doReturn(isFollowing)
+                .when(mPrefService)
+                .isFollowingRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
     }
 
     private void setUserPrefShowBookmarksBar(boolean show) {
@@ -229,7 +240,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testShowBookmarkBar_DevicePrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setUserPrefShowBookmarksBar(/* show= */ false);
         assertFalse(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
     }
@@ -237,9 +248,9 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testShowBookmarkBar_DevicePrefs_isEnabled_WithUserChoice() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+                mProfile, /* enabled= */ true, /* fromKeyboardShortcut= */ false);
         setUserPrefShowBookmarksBar(/* show= */ false);
 
         // UserPrefs fallback isn't used when device pref is set, so should be |true|.
@@ -249,7 +260,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testShowBookmarkBar_DevicePrefs_isEnabled_Policy_Mandatory() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setBooleanPref(
                 /* isManaged= */ true,
                 /* managedPolicyValue= */ true,
@@ -262,7 +273,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testShowBookmarkBar_DevicePrefs_isEnabled_Policy_Recommended() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setBooleanPref(
                 /* isManaged= */ false,
                 /* managedPolicyValue= */ false,
@@ -278,7 +289,7 @@ public class BookmarkBarUtilsTest {
     public void
             testShowBookmarkBar_DevicePrefs_isEnabled_Policy_Recommended_OverriddenByUserPrefs() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         // If a recommendation exists, but UserPref diverged, and device pref is absent, we deduce
         // original policy recommendation and follow that (NOT the set UserPref).
         setBooleanPref(
@@ -296,7 +307,7 @@ public class BookmarkBarUtilsTest {
     public void
             testShowBookmarkBar_DevicePrefs_isEnabled_Policy_Recommended_OverriddenByDevicePrefs() {
         mOverrideContextRule.setIsDesktop(false);
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(false, false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(mProfile, false, false);
         setBooleanPref(
                 /* isManaged= */ false,
                 /* managedPolicyValue= */ false,
@@ -391,7 +402,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Default() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setUserPrefState(BookmarkBarVisibilityState.ALWAYS_HIDE);
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
@@ -401,8 +412,9 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_isEnabled_WithUserChoice() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         setUserPrefState(BookmarkBarVisibilityState.ALWAYS_HIDE);
@@ -414,7 +426,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Policy_Mandatory() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setIntegerPref(
                 /* isManaged= */ true,
                 /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_SHOW,
@@ -429,7 +441,7 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Policy_Recommended() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         setIntegerPref(
                 /* isManaged= */ false,
                 /* managedPolicyValue= */ BookmarkBarVisibilityState.ALWAYS_HIDE,
@@ -445,7 +457,7 @@ public class BookmarkBarUtilsTest {
     public void
             testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Policy_Recommended_OverriddenByUserPrefs() {
         mOverrideContextRule.setIsDesktop(false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         // User overrides recommended policy to |ALWAYS_HIDE| in UserPrefs, but no device pref is
         // set, so we derive original policy recommendation and use that.
         setIntegerPref(
@@ -464,6 +476,7 @@ public class BookmarkBarUtilsTest {
             testBookmarkBarVisibilityState_DevicePrefs_isEnabled_Policy_Recommended_OverriddenByDevicePrefs() {
         mOverrideContextRule.setIsDesktop(false);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         setIntegerPref(
@@ -482,25 +495,25 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_MigratesLegacyEnabledToAlwaysShow() {
         mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+                mProfile, /* enabled= */ true, /* fromKeyboardShortcut= */ false);
 
-        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState());
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState(mProfile));
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
-        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar());
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(mProfile));
     }
 
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_MigratesLegacyDisabledToAlwaysHide() {
         mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                /* enabled= */ false, /* fromKeyboardShortcut= */ false);
+                mProfile, /* enabled= */ false, /* fromKeyboardShortcut= */ false);
 
-        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState());
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState(mProfile));
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
@@ -509,16 +522,36 @@ public class BookmarkBarUtilsTest {
     @Test
     public void testBookmarkBarVisibilityState_DevicePrefs_DoesNotOverwriteExistingV2Pref() {
         mOverrideContextRule.setIsDesktop(/* isDesktop= */ false);
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+                mProfile, /* enabled= */ true, /* fromKeyboardShortcut= */ false);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
 
         assertEquals(
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarUtils.getDevicePrefBookmarkBarVisibilityState(mProfile));
+    }
+
+    @Test
+    public void testDevicePrefs_notSharedBetweenProfiles() {
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(otherProfile);
+        when(mUserPrefsJni.get(otherProfile)).thenReturn(PrefService.createForTesting());
+
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                mProfile, true, /* fromKeyboardShortcut= */ false);
+        BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
+                BookmarkBarVisibilityState.ALWAYS_SHOW,
+                BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
+
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(mProfile));
+        assertTrue(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState(mProfile));
+        assertFalse(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(otherProfile));
+        assertFalse(BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState(otherProfile));
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -534,15 +567,14 @@ public class BookmarkBarUtilsTest {
                 "Should be false for null profile (v2).",
                 BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateManagedByPolicy(null));
 
-        when(mPrefService.isManagedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        doReturn(true).when(mPrefService).isManagedPreference(Pref.SHOW_BOOKMARK_BAR);
         assertTrue(BookmarkBarUtils.isUserPrefsShowBookmarkBarManagedByPolicy(mProfile));
-        when(mPrefService.isManagedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
+        doReturn(false).when(mPrefService).isManagedPreference(Pref.SHOW_BOOKMARK_BAR);
         assertFalse(BookmarkBarUtils.isUserPrefsShowBookmarkBarManagedByPolicy(mProfile));
 
-        when(mPrefService.isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE)).thenReturn(true);
+        doReturn(true).when(mPrefService).isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         assertTrue(BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateManagedByPolicy(mProfile));
-        when(mPrefService.isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(false);
+        doReturn(false).when(mPrefService).isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         assertFalse(
                 BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateManagedByPolicy(mProfile));
     }
@@ -556,14 +588,14 @@ public class BookmarkBarUtilsTest {
                 "Should be false for null profile (v2).",
                 BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateRecommended(null));
 
-        when(mPrefService.hasRecommendation(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        doReturn(true).when(mPrefService).hasRecommendation(Pref.SHOW_BOOKMARK_BAR);
         assertTrue(BookmarkBarUtils.isUserPrefsShowBookmarkBarRecommended(mProfile));
-        when(mPrefService.hasRecommendation(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
+        doReturn(false).when(mPrefService).hasRecommendation(Pref.SHOW_BOOKMARK_BAR);
         assertFalse(BookmarkBarUtils.isUserPrefsShowBookmarkBarRecommended(mProfile));
 
-        when(mPrefService.hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE)).thenReturn(true);
+        doReturn(true).when(mPrefService).hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         assertTrue(BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateRecommended(mProfile));
-        when(mPrefService.hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE)).thenReturn(false);
+        doReturn(false).when(mPrefService).hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
         assertFalse(BookmarkBarUtils.isUserPrefsBookmarkBarVisibilityStateRecommended(mProfile));
     }
 
@@ -640,7 +672,8 @@ public class BookmarkBarUtilsTest {
         assertFalse(BookmarkBarUtils.isBookmarkBarVisible(mActivity, mProfile, false));
 
         // Case: feature allowed explicit device pref
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(true, /* fromKeyboardShortcut= */ false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                mProfile, true, /* fromKeyboardShortcut= */ false);
         assertTrue(BookmarkBarUtils.isBookmarkBarVisible(mActivity, mProfile, false));
     }
 
@@ -649,7 +682,7 @@ public class BookmarkBarUtilsTest {
         mOverrideContextRule.setIsDesktop(false);
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                /* enabled= */ true, /* fromKeyboardShortcut= */ false);
+                mProfile, /* enabled= */ true, /* fromKeyboardShortcut= */ false);
 
         // Case: XR full space mode is enabled.
         assertFalse(
@@ -703,7 +736,8 @@ public class BookmarkBarUtilsTest {
                         .expectNoRecords(BookmarkBarUtils.TOGGLED_IN_SETTINGS)
                         .build();
 
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(true, /* fromKeyboardShortcut= */ true);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                mProfile, true, /* fromKeyboardShortcut= */ true);
 
         histogramWatcher.assertExpected();
         assertTrue(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
@@ -714,7 +748,8 @@ public class BookmarkBarUtilsTest {
                         .expectNoRecords(BookmarkBarUtils.TOGGLED_BY_KEYBOARD_SHORTCUT)
                         .build();
 
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(false, /* fromKeyboardShortcut= */ false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                mProfile, false, /* fromKeyboardShortcut= */ false);
 
         histogramWatcher2.assertExpected();
         assertFalse(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
@@ -758,7 +793,7 @@ public class BookmarkBarUtilsTest {
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
 
         // Case 1: explicit device pref enabled
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(true, false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(mProfile, true, false);
         var watcher1 =
                 newBuilder()
                         .expectBooleanRecordTimes(
@@ -771,7 +806,7 @@ public class BookmarkBarUtilsTest {
         watcher1.assertExpected();
 
         // Case 2: explicit device pref disabled
-        BookmarkBarUtils.setDevicePrefShowBookmarksBar(false, false);
+        BookmarkBarUtils.setDevicePrefShowBookmarksBar(mProfile, false, false);
         var watcher2 =
                 newBuilder()
                         .expectBooleanRecordTimes(
@@ -784,7 +819,7 @@ public class BookmarkBarUtilsTest {
         watcher2.assertExpected();
 
         // Case 3: default (no explicit user setting)
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         var watcher3 =
                 newBuilder()
                         .expectNoRecords(BookmarkBarUtils.BOOKMARK_BAR_SHOWN_ON_START_UP)
@@ -862,6 +897,7 @@ public class BookmarkBarUtilsTest {
         // Case: feature allowed explicit device pref
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         assertEquals(
@@ -961,6 +997,7 @@ public class BookmarkBarUtilsTest {
                         BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT,
                         BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarSettingChangeOrigin.KEYBOARD_SHORTCUT);
         watcher1.assertExpected();
@@ -974,6 +1011,7 @@ public class BookmarkBarUtilsTest {
                         BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS,
                         BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         watcher2.assertExpected();
@@ -987,6 +1025,7 @@ public class BookmarkBarUtilsTest {
                         BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU,
                         BookmarkBarVisibilityState.ALWAYS_HIDE);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarSettingChangeOrigin.BOOKMARK_BAR_CONTEXT_MENU);
         watcher3.assertExpected();
@@ -1000,7 +1039,9 @@ public class BookmarkBarUtilsTest {
                         BookmarkBarSettingChangeOrigin.APP_MENU,
                         BookmarkBarVisibilityState.ALWAYS_SHOW);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
-                BookmarkBarVisibilityState.ALWAYS_SHOW, BookmarkBarSettingChangeOrigin.APP_MENU);
+                mProfile,
+                BookmarkBarVisibilityState.ALWAYS_SHOW,
+                BookmarkBarSettingChangeOrigin.APP_MENU);
         watcher4.assertExpected();
         assertEquals(
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
@@ -1044,6 +1085,7 @@ public class BookmarkBarUtilsTest {
 
         // 1. ALWAYS_SHOW on tablet.
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
@@ -1052,6 +1094,7 @@ public class BookmarkBarUtilsTest {
 
         // 2. ALWAYS_HIDE on tablet.
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.NTP_URL);
@@ -1060,6 +1103,7 @@ public class BookmarkBarUtilsTest {
 
         // 3. ONLY_SHOW_ON_NTP on tablet.
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         assertFalse(
@@ -1132,6 +1176,7 @@ public class BookmarkBarUtilsTest {
         // setting is recorded directly.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(false);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_SHOW,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         var watcher1 =
@@ -1150,6 +1195,7 @@ public class BookmarkBarUtilsTest {
         // 2. Explicit ONLY_SHOW_ON_NTP
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         var watcher2 =
@@ -1167,6 +1213,7 @@ public class BookmarkBarUtilsTest {
 
         // 3. Explicit ALWAYS_HIDE
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
         var watcher3 =
@@ -1183,7 +1230,7 @@ public class BookmarkBarUtilsTest {
         watcher3.assertExpected();
 
         // 4. Default device state (no explicit setting)
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
+        clearDevicePrefs();
         var watcher4 =
                 newBuilder()
                         .expectNoRecords(BookmarkBarUtils.VISIBILITY_STATE_ON_START_UP)

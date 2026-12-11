@@ -1503,12 +1503,22 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                 mCallbackController.makeCancelable(this::initCollaborationDelegatesOnProfile));
 
         if (BookmarkBarUtils.isDeviceBookmarkBarCompatible(mActivity)) {
-            if (ChromeFeatureList.isEnabled(ChromeFeatureList.BOOKMARKS_BAR_NTP)) {
-                BookmarkBarUtils.recordStartUpMetricsForVisibilityState(mProfileSupplier.get());
-            } else {
-                BookmarkBarUtils.recordStartUpMetrics(
-                        mActivity, mProfileSupplier.get(), mXrSpaceModeObservableSupplier.get());
-            }
+            // The device prefs are per profile, so record once the profile is available.
+            new OneShotCallback<>(
+                    mProfileSupplier,
+                    mCallbackController.makeCancelable(
+                            profile -> {
+                                if (ChromeFeatureList.isEnabled(
+                                        ChromeFeatureList.BOOKMARKS_BAR_NTP)) {
+                                    BookmarkBarUtils.recordStartUpMetricsForVisibilityState(
+                                            profile);
+                                } else {
+                                    BookmarkBarUtils.recordStartUpMetrics(
+                                            mActivity,
+                                            profile,
+                                            mXrSpaceModeObservableSupplier.get());
+                                }
+                            }));
             mBookmarkBarVisibilityProvider =
                     new BookmarkBarVisibilityProvider(
                             mActivity,

@@ -236,7 +236,7 @@ public class BookmarkBarIphController extends BookmarkModelObserver
      * bar visible (either always or only on the NTP).
      *
      * <p>Bookmark bar visibility is controlled by four preferences across platforms/form factors
-     * (see {@link BookmarkBarUtils}, {@link BookmarkBarConstants}, {@code
+     * (see {@link BookmarkBarUtils}, {@code chrome/common/pref_names.h}, {@code
      * components/bookmarks/common/bookmark_pref_names.h}, and {@code
      * components/bookmarks/browser/bookmark_utils.cc}):
      *
@@ -258,15 +258,14 @@ public class BookmarkBarIphController extends BookmarkModelObserver
      *       default in {@code components/search/ntp_features.cc}), and on Desktop Android ({@code
      *       DeviceInfo.isDesktop() == true}) when {@link ChromeFeatureList#BOOKMARKS_BAR_NTP} is
      *       enabled. Not set on Android tablets/foldables or phones.
-     *   <li><b>{@link BookmarkBarConstants#BOOKMARK_BAR_SHOW_BOOKMARK_BAR}</b> (default {@code
-     *       false}) and <b>{@link
-     *       BookmarkBarConstants#BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE}</b> (default {@link
-     *       BookmarkBarVisibilityState#ALWAYS_HIDE}): <b>Local device-only prefs</b> in Android
-     *       {@code SharedPreferences} (<b>not synced</b>). Used only on Android tablets and
-     *       unfolded foldables ({@code DeviceInfo.isDesktop() == false}; phones do not support the
-     *       bookmark bar), selected when {@link ChromeFeatureList#BOOKMARKS_BAR_NTP} is disabled vs
-     *       enabled respectively. These local device prefs are checked in {@link
-     *       #passesPreChecks()}, not here.
+     *   <li><b>{@link Pref#BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR}</b> (default {@code false}) and
+     *       <b>{@link Pref#BOOKMARK_BAR_DEVICE_VISIBILITY_STATE}</b> (default {@link
+     *       BookmarkBarVisibilityState#ALWAYS_HIDE}): <b>Local device-only prefs</b> in the
+     *       original profile's prefs (<b>not synced</b>). Used only on Android tablets and unfolded
+     *       foldables ({@code DeviceInfo.isDesktop() == false}; phones do not support the bookmark
+     *       bar), selected when {@link ChromeFeatureList#BOOKMARKS_BAR_NTP} is disabled vs enabled
+     *       respectively. These local device prefs are checked in {@link #passesPreChecks()}, not
+     *       here.
      * </ul>
      *
      * <p><b>Why {@link ChromeFeatureList#BOOKMARKS_BAR_NTP} is not checked here:</b> {@code
@@ -466,7 +465,7 @@ public class BookmarkBarIphController extends BookmarkModelObserver
                     != BookmarkBarVisibilityState.ALWAYS_HIDE) {
                 return false;
             }
-            if (BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState()) {
+            if (BookmarkBarUtils.hasUserSetDevicePrefBookmarkBarVisibilityState(mProfile)) {
                 return false;
             }
         } else {
@@ -476,7 +475,7 @@ public class BookmarkBarIphController extends BookmarkModelObserver
                     mToolbarMenuButton.getContext(), mProfile, isXrFullSpaceMode)) {
                 return false;
             }
-            if (BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar()) {
+            if (BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(mProfile)) {
                 return false;
             }
         }

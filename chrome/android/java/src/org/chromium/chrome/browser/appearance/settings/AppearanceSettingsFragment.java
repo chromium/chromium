@@ -21,7 +21,6 @@ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarConstants;
 import org.chromium.chrome.browser.bookmarks.bar.BookmarkBarUtils;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -77,7 +76,6 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
 
     private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
     private @Nullable PrefObserver mPrefObserver;
-    private @Nullable OnSharedPreferenceChangeListener mDevicePrefsListener;
     private @Nullable OnSharedPreferenceChangeListener mAddressBarPreferenceListener;
     private @Nullable OnSharedPreferenceChangeListener mTabPositionListener;
 
@@ -104,17 +102,8 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
         super.onDestroy();
 
         if (mPrefChangeRegistrar != null) {
-            mPrefChangeRegistrar.removeObserver(
-                    shouldShowSubpage()
-                            ? Pref.BOOKMARK_BAR_VISIBILITY_STATE
-                            : Pref.SHOW_BOOKMARK_BAR);
             mPrefChangeRegistrar.destroy();
             mPrefChangeRegistrar = null;
-        }
-        if (mDevicePrefsListener != null) {
-            ContextUtils.getAppSharedPreferences()
-                    .unregisterOnSharedPreferenceChangeListener(mDevicePrefsListener);
-            mDevicePrefsListener = null;
         }
         if (mAddressBarPreferenceListener != null) {
             ContextUtils.getAppSharedPreferences()
@@ -184,21 +173,13 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
 
         if (shouldShowSubpage()) {
             removePreference(PREF_BOOKMARK_BAR_SWITCH);
-            if (mUseProfileUserPrefs) {
-                mPrefChangeRegistrar = PrefServiceUtil.createFor(getProfile());
-                mPrefObserver = this::updateBookmarkBarPref;
-                mPrefChangeRegistrar.addObserver(Pref.BOOKMARK_BAR_VISIBILITY_STATE, mPrefObserver);
-            } else {
-                mDevicePrefsListener =
-                        (sharedPreferences, key) -> {
-                            if (BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE
-                                    .equals(key)) {
-                                updateBookmarkBarPref();
-                            }
-                        };
-                ContextUtils.getAppSharedPreferences()
-                        .registerOnSharedPreferenceChangeListener(mDevicePrefsListener);
-            }
+            mPrefChangeRegistrar = PrefServiceUtil.createFor(getProfile());
+            mPrefObserver = this::updateBookmarkBarPref;
+            mPrefChangeRegistrar.addObserver(
+                    mUseProfileUserPrefs
+                            ? Pref.BOOKMARK_BAR_VISIBILITY_STATE
+                            : Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE,
+                    mPrefObserver);
             return;
         }
 
@@ -225,96 +206,53 @@ public class AppearanceSettingsFragment extends ChromeBaseSettingsFragment
                             return null;
                         }
 
-                        // On tablets, we use device-specific SharedPreferences. This requires
-                        // special treatment for enterprise policies; which are UserPrefs bound. If
-                        // a user has set a SharedPreference value, we must compare that value to
-                        // the UserPrefs policy's recommended value directly.
-                        if (BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar()) {
+                        // On tablets, we use non-syncing device prefs. This requires special
+                        // treatment for enterprise policies; which are bound to the synced prefs.
+                        // If a user has set a device pref value, we must compare that value to the
+                        // synced pref's recommended policy value directly.
+                        if (BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(getProfile())) {
                             return BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(
                                             getProfile())
                                     == BookmarkBarUtils.getUserPrefsShowBookmarkBarRecommendedValue(
                                             getProfile());
                         }
 
-                        // In the user has not set a SharedPreferences value (which is always the
-                        // case on Desktop), we can simply follow the standard UserPrefs flow.
+                        // If the user has not set a device pref value (which is always the case on
+                        // Desktop), we can simply follow the standard UserPrefs flow.
                         return BookmarkBarUtils.isUserPrefsShowBookmarkBarFollowingRecommendation(
                                 getProfile());
                     }
                 });
 
-        if (mUseProfileUserPrefs) {
-            initBookmarkBarPrefForUserPrefs();
-        } else {
-            initBookmarkBarPrefForDevicePreference();
-        }
-    }
-
-    private void initBookmarkBarPrefForUserPrefs() {
-        mPrefChangeRegistrar = PrefServiceUtil.createFor(getProfile());
+        // Observe the pref that this switch changes, since it can also be changed from another
+        // window.
         mPrefObserver =
                 () -> {
                     updateBookmarkBarPref();
-                    Preference bookmarkBarSwitch = findPreference(PREF_BOOKMARK_BAR_SWITCH);
-                    if (bookmarkBarSwitch != null) {
-                        // This is the trigger to showing/hiding the
-                        // "recommended" icon & text.
-                        // Flow: switch is toggled ->
-                        // OnPreferenceChangeListener fired ->
-                        // #setDevicePrefShowBookmarksBar ->
-                        // pref updated in pref service & shared pref ->
-                        // OnSharedPreferenceChangeListener fired ->
-                        // this #onPreferenceChange is called ->
-                        // ManagedPreferencesUtils#onBindViewPreference
-                        // -> methods in our setManagedPreferenceDelegate are called.
-                        bookmarkBarSwitch.setSummary(bookmarkBarSwitch.getSummary());
-                    }
+                    // Forces a redraw, so methods in our setManagedPreferenceDelegate are called.
+                    bookmarkBarSwitch.setSummary(bookmarkBarSwitch.getSummary());
                 };
-
-        // We register a pref change listener for a pref that would be changed on this page so that
-        // we can account for users changing the pref using a different window in desktop mode.
-        mPrefChangeRegistrar.addObserver(Pref.SHOW_BOOKMARK_BAR, mPrefObserver);
-        ((ChromeSwitchPreference) findPreference(PREF_BOOKMARK_BAR_SWITCH))
-                .setOnPreferenceChangeListener(
-                        (pref, newValue) -> {
-                            BookmarkBarUtils.setUserPrefsShowBookmarksBar(
-                                    getProfile(),
-                                    (boolean) newValue,
-                                    /* fromKeyboardShortcut= */ false);
-                            return true;
-                        });
-    }
-
-    @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")
-    private void initBookmarkBarPrefForDevicePreference() {
-        // Similar to UserPrefs above, we must have both an observer of changes to the device prefs,
-        // as well as the ability to set the device prefs via the toggle, since the value can be
-        // toggled by another window.
-        mDevicePrefsListener =
-                (sharedPreferences, key) -> {
-                    if (key != null
-                            && key.equals(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR)) {
-                        updateBookmarkBarPref();
-                        Preference bookmarkBarSwitch = findPreference(PREF_BOOKMARK_BAR_SWITCH);
-                        if (bookmarkBarSwitch != null) {
-                            // Forces a redraw, and methods in our setManagedPreferenceDelegate are
-                            // called.
-                            bookmarkBarSwitch.setSummary(bookmarkBarSwitch.getSummary());
-                        }
+        mPrefChangeRegistrar = PrefServiceUtil.createFor(getProfile());
+        mPrefChangeRegistrar.addObserver(
+                mUseProfileUserPrefs
+                        ? Pref.SHOW_BOOKMARK_BAR
+                        : Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR,
+                mPrefObserver);
+        bookmarkBarSwitch.setOnPreferenceChangeListener(
+                (pref, newValue) -> {
+                    if (mUseProfileUserPrefs) {
+                        BookmarkBarUtils.setUserPrefsShowBookmarksBar(
+                                getProfile(),
+                                (boolean) newValue,
+                                /* fromKeyboardShortcut= */ false);
+                    } else {
+                        BookmarkBarUtils.setDevicePrefShowBookmarksBar(
+                                getProfile(),
+                                (boolean) newValue,
+                                /* fromKeyboardShortcut= */ false);
                     }
-                };
-        ContextUtils.getAppSharedPreferences()
-                .registerOnSharedPreferenceChangeListener(mDevicePrefsListener);
-
-        // setOnPreferenceChangeListener is the listener for the preference widget itself. It fires
-        // immediately when the user taps the toggle.
-        ((ChromeSwitchPreference) findPreference(PREF_BOOKMARK_BAR_SWITCH))
-                .setOnPreferenceChangeListener(
-                        (pref, newValue) -> {
-                            BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                    (boolean) newValue, /* fromKeyboardShortcut= */ false);
-                            return true;
-                        });
+                    return true;
+                });
     }
 
     @SuppressWarnings("UseSharedPreferencesManagerFromChromeCheck")

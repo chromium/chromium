@@ -5,11 +5,9 @@
 package org.chromium.chrome.browser.bookmarks.bar;
 
 import android.app.Activity;
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.content.res.Configuration;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ObserverList;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -78,7 +76,6 @@ public class BookmarkBarVisibilityProvider {
     private final Callback<Boolean> mXrSpaceModeObserver = this::processXrSpaceModeChange;
 
     private @Nullable PrefChangeRegistrar mPrefChangeRegistrar;
-    private @Nullable OnSharedPreferenceChangeListener mDevicePrefsListener;
 
     /**
      * Constructor.
@@ -107,23 +104,6 @@ public class BookmarkBarVisibilityProvider {
         mProfileSupplier.addSyncObserverAndPostIfNonNull(mProfileSupplierObserver);
 
         mXrSpaceModeObservableSupplier.addSyncObserverAndPostIfNonNull(mXrSpaceModeObserver);
-
-        // On tablets we use local device prefs.
-        if (!DeviceInfo.isDesktop()) {
-            // Depending on feature flag we use one of two different device preferences.
-            String devicePrefKey =
-                    ChromeFeatureList.isEnabled(ChromeFeatureList.BOOKMARKS_BAR_NTP)
-                            ? BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE
-                            : BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR;
-            mDevicePrefsListener =
-                    (sharedPreferences, key) -> {
-                        if (key != null && key.equals(devicePrefKey)) {
-                            processPrefChange();
-                        }
-                    };
-            ContextUtils.getAppSharedPreferences()
-                    .registerOnSharedPreferenceChangeListener(mDevicePrefsListener);
-        }
     }
 
     /**
@@ -151,7 +131,6 @@ public class BookmarkBarVisibilityProvider {
         mProfileSupplier.removeObserver(mProfileSupplierObserver);
         mXrSpaceModeObservableSupplier.removeObserver(mXrSpaceModeObserver);
         destroyPrefChangeRegistrar();
-        destroySharedPrefListener();
         mObservers.clear();
     }
 
@@ -211,6 +190,16 @@ public class BookmarkBarVisibilityProvider {
         mPrefChangeRegistrar = PrefServiceUtil.createFor(profile);
         mPrefChangeRegistrar.addObserver(profilePrefKey, this::processPrefChange);
 
+        // On tablets we use local device prefs, which are stored in the original profile's prefs.
+        if (!DeviceInfo.isDesktop()) {
+            // Depending on feature flag we use one of two different device preferences.
+            String devicePrefKey =
+                    ChromeFeatureList.isEnabled(ChromeFeatureList.BOOKMARKS_BAR_NTP)
+                            ? Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE
+                            : Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR;
+            mPrefChangeRegistrar.addObserver(devicePrefKey, this::processPrefChange);
+        }
+
         // Profile changes can also result in visibility changes (e.g. different setting prefs).
         notifyVisibilityChange();
     }
@@ -222,23 +211,8 @@ public class BookmarkBarVisibilityProvider {
 
     private void destroyPrefChangeRegistrar() {
         if (mPrefChangeRegistrar != null) {
-            // Depending on feature flag we use one of two different UserPrefs.
-            String profilePrefKey =
-                    ChromeFeatureList.isEnabled(ChromeFeatureList.BOOKMARKS_BAR_NTP)
-                            ? Pref.BOOKMARK_BAR_VISIBILITY_STATE
-                            : Pref.SHOW_BOOKMARK_BAR;
-
-            mPrefChangeRegistrar.removeObserver(profilePrefKey);
             mPrefChangeRegistrar.destroy();
             mPrefChangeRegistrar = null;
-        }
-    }
-
-    private void destroySharedPrefListener() {
-        if (mDevicePrefsListener != null) {
-            ContextUtils.getAppSharedPreferences()
-                    .unregisterOnSharedPreferenceChangeListener(mDevicePrefsListener);
-            mDevicePrefsListener = null;
         }
     }
 

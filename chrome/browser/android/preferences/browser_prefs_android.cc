@@ -16,6 +16,7 @@
 #include "chrome/browser/notifications/notification_platform_bridge_android.h"
 #include "chrome/browser/readaloud/android/prefs.h"
 #include "chrome/browser/webauthn/android/cable_module_android.h"
+#include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
@@ -53,6 +54,13 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
 void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   NotificationPlatformBridgeAndroid::RegisterProfilePrefs(registry);
   // Keep sorted by pref name, so that CLs adding prefs rarely conflict.
+  // Device (tablet) bookmark bar prefs, deliberately not synced. Defaults match
+  // BookmarkBarUtils.java.
+  registry->RegisterBooleanPref(
+      bookmarks::prefs::kBookmarkBarDeviceShowBookmarkBar, false);
+  registry->RegisterIntegerPref(
+      bookmarks::prefs::kBookmarkBarDeviceVisibilityState,
+      static_cast<int>(bookmarks::BookmarkBarVisibilityState::kAlwaysHide));
   registry->RegisterStringPref(bookmarks::prefs::kBookmarksLastUsedParentFolder,
                                std::string());
   registry->RegisterStringPref(bookmarks::prefs::kBookmarksLastUsedUrl,
@@ -120,6 +128,16 @@ base::span<const MigratedPref> GetMigratedPrefs() {
   // conflict. Mark each entry with the date it was added, and remove it after
   // about a year.
   static constexpr MigratedPref kMigratedPrefs[] = {
+      // Added 12/2026. Also copy values equal to the default: an explicit
+      // choice of the default takes precedence over a recommended policy and
+      // stops the bookmark bar IPH, and readers use HasPrefPath() to detect it.
+      {"Chrome.BookmarkBar.BookmarkBarVisibilityState",
+       bookmarks::prefs::kBookmarkBarDeviceVisibilityState, kInt,
+       /*copy_default_value=*/true},
+      // Added 12/2026. Copies default values, see above.
+      {"Chrome.BookmarkBar.ShowBookmarkBar",
+       bookmarks::prefs::kBookmarkBarDeviceShowBookmarkBar, kBoolean,
+       /*copy_default_value=*/true},
       // Added 12/2026.
       {"Chrome.Bookmarks.BookmarkRowDisplay",
        bookmarks::prefs::kBookmarksRowDisplay, kInt},

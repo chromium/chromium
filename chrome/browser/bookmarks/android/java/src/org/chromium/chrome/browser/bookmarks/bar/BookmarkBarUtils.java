@@ -5,11 +5,9 @@
 package org.chromium.chrome.browser.bookmarks.bar;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
@@ -317,8 +315,7 @@ public class BookmarkBarUtils {
         }
 
         // On Desktop, we sync with the UserPrefs.
-        // On tablets we use the device preference logic (policy (pref service)  > local pref
-        // (shared pref)).
+        // On tablets we use the device preference logic (policy > non-syncing device pref).
         return shouldUseProfileUserPrefs()
                 ? isUserPrefsShowBookmarksBarEnabled(profile)
                 : isDevicePrefShowBookmarksBarEnabled(profile);
@@ -340,7 +337,7 @@ public class BookmarkBarUtils {
     }
 
     // [v2] (Tri-state) Using the Pref.BOOKMARK_BAR_VISIBILITY_STATE preference or
-    // BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE.
+    // Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE.
 
     /**
      * Returns the current visibility state of the Bookmark Bar. The feature is visible when it is
@@ -371,8 +368,7 @@ public class BookmarkBarUtils {
         }
 
         // On Desktop, we sync with the UserPrefs.
-        // On tablets we use the device preference logic (policy (pref service)  > local pref
-        // (shared pref)).
+        // On tablets we use the device preference logic (policy > non-syncing device pref).
         return shouldUseProfileUserPrefs()
                 ? getUserPrefsBookmarkBarVisibilityState(profile)
                 : getDevicePrefBookmarkBarVisibilityState(profile);
@@ -397,7 +393,7 @@ public class BookmarkBarUtils {
         if (shouldUseProfileUserPrefs()) {
             setUserPrefsBookmarkBarVisibilityState(profile, state, origin);
         } else {
-            setDevicePrefBookmarkBarVisibilityState(state, origin);
+            setDevicePrefBookmarkBarVisibilityState(profile, state, origin);
         }
     }
 
@@ -428,8 +424,7 @@ public class BookmarkBarUtils {
         }
 
         // On Desktop, we sync with the UserPrefs.
-        // On tablets we use the device preference logic (policy (pref service) > local pref
-        // (shared pref)).
+        // On tablets we use the device preference logic (policy > non-syncing device pref).
         @BookmarkBarVisibilityState
         int visibilityState =
                 shouldUseProfileUserPrefs()
@@ -684,19 +679,19 @@ public class BookmarkBarUtils {
     // Device preferences methods - used on tablets.
     // ---------------------------------------------------------------------------------------------
 
-    // [v1] (Boolean) Using BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR key.
+    // [v1] (Boolean) Using Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR key.
 
     /**
      * Returns whether or not the bookmark bar should be shown based on the local device
      * preferences, while respecting enterprise policies. This is only used on tablets, where
      * bookmarks bar does not sync with the user's Desktop preference, but is instead stored locally
-     * on device with the key: BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR.
+     * on device with the key: Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR.
      *
      * <p>This method establishes a priority for which value to return:
      *
      * <ol>
      *   <li>A mandatory enterprise policy.
-     *   <li>The user's explicit local choice from SharedPreferences.
+     *   <li>The user's explicit local choice from the device pref.
      *   <li>The recommended enterprise policy.
      *   <li>The system default (false, i.e. bookmark bar hidden).
      * </ol>
@@ -714,9 +709,8 @@ public class BookmarkBarUtils {
         }
 
         // 2. Local explicit override (takes precedence over recommendations and defaults).
-        if (hasUserSetDevicePrefShowBookmarksBar()) {
-            return ContextUtils.getAppSharedPreferences()
-                    .getBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, false);
+        if (profile != null && hasUserSetDevicePrefShowBookmarksBar(profile)) {
+            return getPrefService(profile).getBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR);
         }
 
         // 3. Recommended policy value (if it exists).
@@ -731,44 +725,40 @@ public class BookmarkBarUtils {
     /**
      * Set whether the bookmark bar should be shown at a device preferences level. This is only used
      * on tablets, where bookmarks bar does not sync with the user's Desktop preference, but is
-     * instead stored locally on the device with the key:
-     * BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR
+     * instead stored locally on the device with the key: Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR
      *
-     * <p>This writes the value locally to SharedPreferences to preserve the non-syncing behavior
-     * for tablets. Local overrides do not need to be propagated to the profile's PrefService.
+     * <p>This writes the value locally to a non-syncing profile pref to preserve the non-syncing
+     * behavior for tablets.
      *
+     * @param profile The profile for which the device preference should be set.
      * @param enabled The new device preference for enabling the bookmark bar.
      * @param fromKeyboardShortcut True if the change was triggered by a keyboard shortcut.
      */
     public static void setDevicePrefShowBookmarksBar(
-            boolean enabled, boolean fromKeyboardShortcut) {
+            Profile profile, boolean enabled, boolean fromKeyboardShortcut) {
         RecordHistogram.recordBooleanHistogram(
                 fromKeyboardShortcut ? TOGGLED_BY_KEYBOARD_SHORTCUT : TOGGLED_IN_SETTINGS, enabled);
 
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putBoolean(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, enabled)
-                .apply();
+        getPrefService(profile).setBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR, enabled);
     }
 
     /**
      * Returns true when the user has previously set the visibility of the bookmarks bar explicitly
      * at the device preference level. This is only used on tablets, where bookmarks bar does not
      * sync with the user's Desktop preference, but is instead stored locally on the device with the
-     * key: BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR.
+     * key: Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR.
      *
-     * @return Whether the user has set the BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR
-     *     device preference manually.
+     * @param profile The profile for which the device preference should be assessed.
+     * @return Whether the user has set the Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR device
+     *     preference manually.
      */
-    public static boolean hasUserSetDevicePrefShowBookmarksBar() {
-        return ContextUtils.getAppSharedPreferences()
-                .contains(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR);
+    public static boolean hasUserSetDevicePrefShowBookmarksBar(Profile profile) {
+        return getPrefService(profile).hasPrefPath(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR);
     }
 
     /**
-     * Toggles the value of the BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR device
-     * preference, this is stored locally and only used on tablets, correctly interacting with
-     * enterprise policies.
+     * Toggles the value of the Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR device preference, this
+     * is stored locally and only used on tablets, correctly interacting with enterprise policies.
      *
      * @param profile The profile for which policies should be assessed.
      * @param fromKeyboardShortcut True if the change was triggered by a keyboard shortcut.
@@ -776,22 +766,22 @@ public class BookmarkBarUtils {
     private static void toggleDevicePrefShowBookmarksBar(
             Profile profile, boolean fromKeyboardShortcut) {
         setDevicePrefShowBookmarksBar(
-                !isDevicePrefShowBookmarksBarEnabled(profile), fromKeyboardShortcut);
+                profile, !isDevicePrefShowBookmarksBarEnabled(profile), fromKeyboardShortcut);
     }
 
-    // [v2] (Tri-state) Using BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE key.
+    // [v2] (Tri-state) Using Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE key.
 
     /**
      * Returns the visibility state of the bookmark bar based on the local device preferences, while
      * respecting enterprise policies. This is only used on tablets, where bookmarks bar does not
      * sync with the user's Desktop preference, but is instead stored locally on device with the
-     * key: BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE.
+     * key: Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE.
      *
      * <p>This method establishes a priority for which value to return:
      *
      * <ol>
      *   <li>A mandatory enterprise policy.
-     *   <li>The user's explicit local choice from SharedPreferences.
+     *   <li>The user's explicit local choice from the device pref.
      *   <li>The recommended enterprise policy.
      *   <li>The system default (BookmarkBarVisibilityState.ALWAYS_HIDE).
      * </ol>
@@ -808,11 +798,8 @@ public class BookmarkBarUtils {
             return getUserPrefsBookmarkBarVisibilityState(profile);
         }
 
-        if (hasUserSetDevicePrefBookmarkBarVisibilityState()) {
-            return ContextUtils.getAppSharedPreferences()
-                    .getInt(
-                            BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE,
-                            BookmarkBarVisibilityState.ALWAYS_HIDE);
+        if (profile != null && hasUserSetDevicePrefBookmarkBarVisibilityState(profile)) {
+            return getPrefService(profile).getInteger(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE);
         }
 
         if (isUserPrefsBookmarkBarVisibilityStateRecommended(profile)) {
@@ -825,63 +812,55 @@ public class BookmarkBarUtils {
     /**
      * Set whether the bookmark bar should be shown at a device preferences level. This is only used
      * on tablets, where bookmarks bar does not sync with the user's Desktop preference, but is
-     * instead stored locally on the device with the key:
-     * BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE.
+     * instead stored locally on the device with the key: Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE.
      *
-     * <p>This writes the value locally to SharedPreferences to preserve the non-syncing behavior
-     * for tablets. Local overrides do not need to be propagated to the profile's PrefService.
+     * <p>This writes the value locally to a non-syncing profile pref to preserve the non-syncing
+     * behavior for tablets.
      *
+     * @param profile The profile for which the device preference should be set.
      * @param state The new device preference for the visibility state of the bookmark bar.
      * @param origin The origin from which the setting change was triggered.
      */
     public static void setDevicePrefBookmarkBarVisibilityState(
-            @BookmarkBarVisibilityState int state, @BookmarkBarSettingChangeOrigin int origin) {
+            Profile profile,
+            @BookmarkBarVisibilityState int state,
+            @BookmarkBarSettingChangeOrigin int origin) {
         recordBookmarkBarVisibilityStateToggled(state, origin);
-        ContextUtils.getAppSharedPreferences()
-                .edit()
-                .putInt(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE, state)
-                .apply();
+        getPrefService(profile).setInteger(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE, state);
     }
 
     /**
      * Returns true when the user has previously set the visibility of the bookmarks bar explicitly
      * at the device preference level. This is only used on tablets, where bookmarks bar does not
      * sync with the user's Desktop preference, but is instead stored locally on the device with the
-     * key: BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE.
+     * key: Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE.
      *
-     * @return Whether the user has set the
-     *     BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE device preference
-     *     manually.
+     * @param profile The profile for which the device preference should be assessed.
+     * @return Whether the user has set the Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE device
+     *     preference manually.
      */
-    public static boolean hasUserSetDevicePrefBookmarkBarVisibilityState() {
-        maybeMigrateDevicePrefShowBookmarksBar();
-        return ContextUtils.getAppSharedPreferences()
-                .contains(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE);
+    public static boolean hasUserSetDevicePrefBookmarkBarVisibilityState(Profile profile) {
+        maybeMigrateDevicePrefShowBookmarksBar(profile);
+        return getPrefService(profile).hasPrefPath(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE);
     }
 
     /**
      * Migrates the legacy v1 boolean device preference to the v2 tri-state device preference once,
      * preserving the v1 key in case the v2 feature is rolled back.
      */
-    private static void maybeMigrateDevicePrefShowBookmarksBar() {
-        SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
-        if (prefs.contains(BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE)
-                || !prefs.contains(BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR)) {
+    private static void maybeMigrateDevicePrefShowBookmarksBar(Profile profile) {
+        PrefService prefs = getPrefService(profile);
+        if (prefs.hasPrefPath(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE)
+                || !prefs.hasPrefPath(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR)) {
             return;
         }
-        boolean showBookmarkBar =
-                prefs.getBoolean(
-                        BookmarkBarConstants.BOOKMARK_BAR_SHOW_BOOKMARK_BAR, /* defValue= */ false);
+        boolean showBookmarkBar = prefs.getBoolean(Pref.BOOKMARK_BAR_DEVICE_SHOW_BOOKMARK_BAR);
         @BookmarkBarVisibilityState
         int migratedState =
                 showBookmarkBar
                         ? BookmarkBarVisibilityState.ALWAYS_SHOW
                         : BookmarkBarVisibilityState.ALWAYS_HIDE;
-        prefs.edit()
-                .putInt(
-                        BookmarkBarConstants.BOOKMARK_BAR_BOOKMARK_BAR_VISIBILITY_STATE,
-                        migratedState)
-                .apply();
+        prefs.setInteger(Pref.BOOKMARK_BAR_DEVICE_VISIBILITY_STATE, migratedState);
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -957,11 +936,11 @@ public class BookmarkBarUtils {
     }
 
     public static void recordStartUpMetrics(
-            Context context, @Nullable Profile profile, boolean isXrFullSpaceMode) {
+            Context context, Profile profile, boolean isXrFullSpaceMode) {
         boolean isCurrentlyVisible = isBookmarkBarVisible(context, profile, isXrFullSpaceMode);
 
         // Record if the Bookmark Bar is visible, but not in cases of a forced feature param.
-        if (DeviceInfo.isDesktop() || hasUserSetDevicePrefShowBookmarksBar()) {
+        if (DeviceInfo.isDesktop() || hasUserSetDevicePrefShowBookmarksBar(profile)) {
             RecordHistogram.recordBooleanHistogram(
                     BOOKMARK_BAR_SHOWN_ON_START_UP, isCurrentlyVisible);
         }
@@ -977,7 +956,7 @@ public class BookmarkBarUtils {
         } else {
             // On non-Desktop, we need to consider whether the device preference has been explicitly
             // chosen by the user, or if they have a default feature param value.
-            if (hasUserSetDevicePrefShowBookmarksBar()) {
+            if (hasUserSetDevicePrefShowBookmarksBar(profile)) {
                 RecordHistogram.recordEnumeratedHistogram(
                         BOOKMARK_BAR_SHOWN_ON_START_UP_REASON,
                         isCurrentlyVisible
@@ -995,7 +974,7 @@ public class BookmarkBarUtils {
         }
     }
 
-    public static void recordStartUpMetricsForVisibilityState(@Nullable Profile profile) {
+    public static void recordStartUpMetricsForVisibilityState(Profile profile) {
         @BookmarkBarVisibilityState
         int settingState =
                 shouldUseProfileUserPrefs()
@@ -1003,7 +982,8 @@ public class BookmarkBarUtils {
                         : getDevicePrefBookmarkBarVisibilityState(profile);
 
         // Record if the Bookmark Bar is visible, but not in cases of an unselected default state.
-        if (shouldUseProfileUserPrefs() || hasUserSetDevicePrefBookmarkBarVisibilityState()) {
+        if (shouldUseProfileUserPrefs()
+                || hasUserSetDevicePrefBookmarkBarVisibilityState(profile)) {
             RecordHistogram.recordEnumeratedHistogram(
                     VISIBILITY_STATE_ON_START_UP,
                     settingState,
@@ -1025,7 +1005,7 @@ public class BookmarkBarUtils {
                         default -> BookmarkBarVisibilityStateOnStartUpReason.UNKNOWN;
                     };
         } else {
-            if (hasUserSetDevicePrefBookmarkBarVisibilityState()) {
+            if (hasUserSetDevicePrefBookmarkBarVisibilityState(profile)) {
                 reason =
                         switch (settingState) {
                             case BookmarkBarVisibilityState.ALWAYS_SHOW ->

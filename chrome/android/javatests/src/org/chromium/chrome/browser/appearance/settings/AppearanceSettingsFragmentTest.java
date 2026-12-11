@@ -12,6 +12,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -91,7 +92,6 @@ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
-import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -114,12 +114,12 @@ public class AppearanceSettingsFragmentTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private GlicEnabling.Natives mGlicEnablingJni;
-    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
-    @Mock private PrefService mPrefService;
     @Mock private Profile mProfile;
     @Mock private SettingsIndexData mIndexData;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private Tracker mTracker;
+
+    private final PrefService mPrefService = spy(PrefService.createForTesting());
 
     private Set<PrefObserver> mBookmarkBarSettingObserverCache;
     private SettableNonNullObservableSupplier<Boolean> mBookmarkBarSettingSupplier;
@@ -139,7 +139,6 @@ public class AppearanceSettingsFragmentTest {
         ProfileManager.setLastUsedProfileForTesting(mProfile);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
-        when(mPrefService.createPrefChangeRegistrar()).thenReturn(mPrefChangeRegistrar);
 
         // Set up natives.
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJni);
@@ -296,6 +295,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                            mProfile,
                             BookmarkBarVisibilityState.ALWAYS_SHOW,
                             BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
                 });
@@ -311,6 +311,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                            mProfile,
                             BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP,
                             BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
                 });
@@ -321,6 +322,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                            mProfile,
                             BookmarkBarVisibilityState.ALWAYS_HIDE,
                             BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
                 });
@@ -377,7 +379,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                            true, /* fromKeyboardShortcut= */ false);
+                            mProfile, true, /* fromKeyboardShortcut= */ false);
                 });
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
         launchSettings();
@@ -388,12 +390,12 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(bookmarkBarPref::performClick);
         Assert.assertFalse(bookmarkBarPref.isChecked());
         Assert.assertFalse(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
-        Assert.assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar());
+        Assert.assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(mProfile));
 
         ThreadUtils.runOnUiThreadBlocking(bookmarkBarPref::performClick);
         Assert.assertTrue(bookmarkBarPref.isChecked());
         Assert.assertTrue(BookmarkBarUtils.isDevicePrefShowBookmarksBarEnabled(mProfile));
-        Assert.assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar());
+        Assert.assertTrue(BookmarkBarUtils.hasUserSetDevicePrefShowBookmarksBar(mProfile));
     }
 
     @Test
@@ -404,7 +406,7 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                            true, /* fromKeyboardShortcut= */ false);
+                            mProfile, true, /* fromKeyboardShortcut= */ false);
                 });
 
         BookmarkBarUtils.setDeviceBookmarkBarCompatibleForTesting(true);
@@ -416,13 +418,13 @@ public class AppearanceSettingsFragmentTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                false, /* fromKeyboardShortcut= */ true));
+                                mProfile, false, /* fromKeyboardShortcut= */ true));
         Assert.assertFalse(bookmarkBarPref.isChecked());
 
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         BookmarkBarUtils.setDevicePrefShowBookmarksBar(
-                                true, /* fromKeyboardShortcut= */ false));
+                                mProfile, true, /* fromKeyboardShortcut= */ false));
         Assert.assertTrue(bookmarkBarPref.isChecked());
     }
 

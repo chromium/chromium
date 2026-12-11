@@ -902,6 +902,10 @@ public final class ChromePreferenceKeys {
                 APPLICATION_OVERRIDE_LANGUAGE,
                 BACKGROUND_TAB_POOL_LAST_PROFILE_TOKEN,
                 BLUETOOTH_NOTIFICATION_IDS,
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarkBarDeviceVisibilityState.
+                "Chrome.BookmarkBar.BookmarkBarVisibilityState",
+                // Migrated 12/2026 to bookmarks::prefs::kBookmarkBarDeviceShowBookmarkBar.
+                "Chrome.BookmarkBar.ShowBookmarkBar",
                 // Migrated 12/2026 to bookmarks::prefs::kBookmarksRowSortOrder.
                 "Chrome.Bookmarks.BookmarkRowSortOrder",
                 // Migrated 12/2026 to bookmarks::prefs::kBookmarksRowDisplay.

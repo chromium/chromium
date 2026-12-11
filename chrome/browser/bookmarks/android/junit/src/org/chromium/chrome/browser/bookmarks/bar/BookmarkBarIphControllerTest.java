@@ -5,8 +5,10 @@
 package org.chromium.chrome.browser.bookmarks.bar;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,7 +27,6 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -54,7 +55,6 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 
 import java.util.ArrayList;
@@ -85,8 +85,7 @@ public class BookmarkBarIphControllerTest {
     @Mock private BookmarkItem mDesktopFolderItem;
     @Mock private BookmarkId mChildBookmarkId;
     @Mock private BookmarkItem mChildBookmarkItem;
-    @Mock private UserPrefs.Natives mUserPrefsJni;
-    @Mock private PrefService mPrefService;
+    private final PrefService mPrefService = PrefService.createForTesting();
 
     @Captor private ArgumentCaptor<IphCommand> mIphCommandCaptor;
 
@@ -97,25 +96,13 @@ public class BookmarkBarIphControllerTest {
 
     @Before
     public void setUp() {
-        ContextUtils.getAppSharedPreferences().edit().clear().apply();
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
 
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
-        when(mUserPrefsJni.get(mProfile)).thenReturn(mPrefService);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-
-        // Set the default behavior for policy checks (no policy active).
-        when(mPrefService.isManagedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.hasRecommendation(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.isRecommendedPreference(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(false);
-        when(mPrefService.hasRecommendation(Pref.BOOKMARK_BAR_VISIBILITY_STATE)).thenReturn(false);
-
-        // Set the default behavior for reading the pref value.
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, true);
+        mPrefService.setInteger(
+                Pref.BOOKMARK_BAR_VISIBILITY_STATE, BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Attach the button to a window so that View#post() runs on the main looper.
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -365,7 +352,7 @@ public class BookmarkBarIphControllerTest {
     public void testHighVariant_BookmarkManagerOpened_Eligible_ShowsIph() {
         enableHighVariant();
         setupLocalBookmarkInBookmarksBar();
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, true);
 
         mController.bookmarkManagerOpened();
         RobolectricUtil.runAllBackgroundAndUi();
@@ -376,11 +363,9 @@ public class BookmarkBarIphControllerTest {
     public void testHighVariant_BookmarkManagerOpened_EligibleOnNtpSyncedPref_ShowsIph() {
         enableHighVariant();
         setupLocalBookmarkInBookmarksBar();
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.isDefaultValuePreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(false);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
+        mPrefService.setInteger(
+                Pref.BOOKMARK_BAR_VISIBILITY_STATE, BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
 
         mController.bookmarkManagerOpened();
         RobolectricUtil.runAllBackgroundAndUi();
@@ -391,11 +376,14 @@ public class BookmarkBarIphControllerTest {
     public void testHighVariant_BookmarkManagerOpened_IneligibleWhenVisibilityStateIsDefault() {
         enableHighVariant();
         setupLocalBookmarkInBookmarksBar();
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
-        when(mPrefService.isDefaultValuePreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
+        // Unset pref that reads as its registered default, ONLY_SHOW_ON_NTP.
+        mPrefService.clearPref(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        PrefService prefService = spy(mPrefService);
+        doReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP)
+                .when(prefService)
+                .getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
 
         mController.bookmarkManagerOpened();
         RobolectricUtil.runAllBackgroundAndUi();
@@ -406,7 +394,7 @@ public class BookmarkBarIphControllerTest {
     public void testHighVariant_BookmarkManagerOpened_IneligibleWhenSyncedPrefHidden() {
         enableHighVariant();
         setupLocalBookmarkInBookmarksBar();
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
 
         mController.bookmarkManagerOpened();
         RobolectricUtil.runAllBackgroundAndUi();
@@ -418,7 +406,7 @@ public class BookmarkBarIphControllerTest {
         enableHighVariant();
         setupLocalBookmarkInBookmarksBar();
         when(mDesktopFolderItem.getId()).thenReturn(mDesktopFolderId);
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, true);
 
         mController.bookmarkNodeAdded(mDesktopFolderItem, 0, /* addedByUser= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -436,7 +424,7 @@ public class BookmarkBarIphControllerTest {
         when(mBookmarkModel.getChildIds(mOtherFolderId)).thenReturn(children);
         when(mBookmarkModel.getBookmarkById(mChildBookmarkId)).thenReturn(mChildBookmarkItem);
         when(mChildBookmarkItem.isFolder()).thenReturn(false);
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(true);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, true);
 
         mController.bookmarkNodeAdded(mDesktopFolderItem, 0, /* addedByUser= */ true);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -447,6 +435,7 @@ public class BookmarkBarIphControllerTest {
     @Features.EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
     public void testDoesNotShowIphIfDevicePrefSet_TriState() {
         BookmarkBarUtils.setDevicePrefBookmarkBarVisibilityState(
+                mProfile,
                 BookmarkBarVisibilityState.ALWAYS_HIDE,
                 BookmarkBarSettingChangeOrigin.APPEARANCE_SETTINGS);
 
@@ -458,9 +447,11 @@ public class BookmarkBarIphControllerTest {
     @Test
     @Features.EnableFeatures(ChromeFeatureList.BOOKMARKS_BAR_NTP)
     public void testDoesNotShowIphIfNotAlwaysHide_TriState() {
-        when(mPrefService.isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE)).thenReturn(true);
-        when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
-                .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        mPrefService.setInteger(
+                Pref.BOOKMARK_BAR_VISIBILITY_STATE, BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
+        PrefService prefService = spy(mPrefService);
+        doReturn(true).when(prefService).isManagedPreference(Pref.BOOKMARK_BAR_VISIBILITY_STATE);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
 
         mController.showIph();
         RobolectricUtil.runAllBackgroundAndUi();
@@ -517,7 +508,7 @@ public class BookmarkBarIphControllerTest {
     @Test
     public void testDoesNotShowIphIfShouldUseProfileUserPrefs() {
         mOverrideContextRule.setIsDesktop(true);
-        when(mPrefService.getBoolean(Pref.SHOW_BOOKMARK_BAR)).thenReturn(false);
+        mPrefService.setBoolean(Pref.SHOW_BOOKMARK_BAR, false);
 
         mController.showIph();
         RobolectricUtil.runAllBackgroundAndUi();
