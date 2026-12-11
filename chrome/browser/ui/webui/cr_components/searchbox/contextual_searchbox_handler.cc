@@ -2953,6 +2953,21 @@ bool ContextualSearchboxHandler::CancelChromeDefaultPicker() {
   return false;
 }
 
+void ContextualSearchboxHandler::CaptureWindow(
+    const content::DesktopMediaID& window,
+    StartScreenshareCallback callback) {
+  if (!screenshare_controller_) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  screenshare_controller_->CaptureWindow(window, std::move(callback));
+}
+
+bool ContextualSearchboxHandler::IsScreenshareInProgress() const {
+  return screenshare_controller_ &&
+         screenshare_controller_->IsScreenshareInProgress();
+}
+
 void ContextualSearchboxHandler::UploadScreenshot(
     std::string file_name,
     std::string mime_type,

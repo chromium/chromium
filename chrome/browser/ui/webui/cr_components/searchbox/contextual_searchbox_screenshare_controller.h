@@ -34,6 +34,7 @@
 #endif
 
 namespace content {
+struct DesktopMediaID;
 class WebContents;
 namespace desktop_capture {
 class RetainedNativeScreenCaptureSession;
@@ -156,13 +157,20 @@ class ContextualSearchboxScreenshareController {
     return weak_ptr_factory_.GetWeakPtr();
   }
 
+  // Captures `window` without showing a picker and attaches it like any
+  // screenshot. `window` must come from the browser, not the page, and callers
+  // handle screenshot consent. Runs `callback` with std::nullopt if another
+  // capture is in progress or the capture fails.
+  void CaptureWindow(const content::DesktopMediaID& window,
+                     StartScreenshareCallback callback);
+
+  // Whether a picker, capture or region selection is in progress.
+  bool IsScreenshareInProgress() const;
+
 #if !BUILDFLAG(IS_ANDROID)
   void set_screen_capture_delay_for_testing(
       std::optional<base::TimeDelta> delay) {
     screen_capture_delay_for_testing_ = delay;
-  }
-  bool IsScreenshareInProgressForTesting() const {
-    return IsScreenshareInProgress();
   }
   DesktopMediaPickerController* screenshare_picker_controller_for_testing() {
     return screenshare_picker_controller_.get();
@@ -237,7 +245,6 @@ class ContextualSearchboxScreenshareController {
                              ProcessedScreenshot result);
   void NotifyScreensharePickerOpened();
   void NotifyScreensharePickerClosed();
-  bool IsScreenshareInProgress() const;
   // Returns the store that caches the sessions of the screens that the user
   // picked, or nullptr if `web_contents_` has no such store.
   CachedScreenSessionStore* GetCachedScreenSessionStore();
