@@ -28,6 +28,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -68,7 +69,8 @@ import org.chromium.url.JUnitTestOrigins;
     PaymentFeatureList.PAYMENT_HANDLER_DYNAMIC_CUSTOM_SIZE,
 })
 public class PaymentHandlerCoordinatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private WebContents mPaymentRequestWebContents;
     @Mock private Profile mProfile;
@@ -104,7 +106,6 @@ public class PaymentHandlerCoordinatorUnitTest {
         Profile.setProfileFromWebContentsForTesting(mProfile);
         BottomSheetControllerProvider.setInstanceForTesting(mBottomSheetController);
         TabModelSelectorSupplier.setInstanceForTesting(mTabModelSelector);
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         WebContentsFactory.setWebContentsForTesting(mPaymentHandlerWebContents);
 
         mCoordinator = new PaymentHandlerCoordinator();
@@ -118,6 +119,7 @@ public class PaymentHandlerCoordinatorUnitTest {
 
     private void setUpForBottomSheetShow() {
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab);
         when(mPaymentHandlerWebContents.isDestroyed()).thenReturn(true);
         when(mPaymentHandlerWebContents.getNavigationController())
                 .thenReturn(mNavigationController);
