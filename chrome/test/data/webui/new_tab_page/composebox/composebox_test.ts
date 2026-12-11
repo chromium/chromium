@@ -705,7 +705,7 @@ suite('NewTabPageComposeboxTest', () => {
 
           let chip = testProxy.element.shadowRoot
                          .querySelector<ComposeboxToolChipElement>(
-                             '#toolChipsContainer cr-composebox-tool-chip');
+                             '#contextMenuContainer cr-composebox-tool-chip');
           assertTrue(
               !!chip!.shadowRoot.querySelector('#leftCloseIcon'),
               'ImageGen should render the legacy layout when isAndroid is' +
@@ -725,7 +725,7 @@ suite('NewTabPageComposeboxTest', () => {
 
           chip = testProxy.element.shadowRoot
                      .querySelector<ComposeboxToolChipElement>(
-                         '#toolChipsContainer cr-composebox-tool-chip');
+                         '#contextMenuContainer cr-composebox-tool-chip');
           assertTrue(
               !!chip!.shadowRoot.querySelector('.chip-close-icon'),
               'ImageGen should render the Clank close icon when isAndroid is' +
@@ -744,7 +744,7 @@ suite('NewTabPageComposeboxTest', () => {
 
           chip = testProxy.element.shadowRoot
                      .querySelector<ComposeboxToolChipElement>(
-                         '#toolChipsContainer cr-composebox-tool-chip');
+                         '#contextMenuContainer cr-composebox-tool-chip');
           assertTrue(
               !!chip!.shadowRoot.querySelector('.chip-close-icon'),
               'Canvas should render the Clank close icon when isAndroid is' +

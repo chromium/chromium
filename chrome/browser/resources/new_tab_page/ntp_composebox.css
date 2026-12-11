@@ -132,6 +132,7 @@ cr-composebox-submit::part(submit) {
 
 #inputContainer:has(.has-tabs) #contextEntrypoint {
   inset-inline-start: unset;
+  padding-inline-end: 0;
   position: relative;
   top: unset;
 }
@@ -242,14 +243,17 @@ cr-composebox-file-carousel::part(thumbnail) {
   background-color: var(--color-composebox-file-chip-favicon-background);
 }
 
-#toolChipsContainer,
+#contextMenuContainer {
+  gap: 8px;
+}
+
 #voiceToolChipsContainer {
   padding-block-end: var(--ntp-composebox-tool-chip-padding-block-end);
 }
 
 :host([searchbox-next-enabled])
     #inputContainer:has(.has-tabs) #contextMenuContainer,
-:host([searchbox-next-enabled]) #toolChipsContainer,
+:host([searchbox-next-enabled][in-tool-mode]) #contextMenuContainer,
 :host([searchbox-next-enabled]) #voiceToolChipsContainer {
   padding-block-end: 0;
   padding-block-start: 16px;
@@ -257,9 +261,15 @@ cr-composebox-file-carousel::part(thumbnail) {
 
 :host([searchbox-next-enabled][show-file-carousel])
     #inputContainer:has(.has-tabs) #contextMenuContainer,
-:host([searchbox-next-enabled][show-file-carousel]) #toolChipsContainer,
+:host([searchbox-next-enabled][show-file-carousel][in-tool-mode])
+    #contextMenuContainer,
 :host([searchbox-next-enabled][show-file-carousel]) #voiceToolChipsContainer {
   padding-block-start: 6px;
+}
+
+:host([in-tool-mode]) #inputContainer:not(:has(.has-tabs))
+    #contextMenuContainer {
+  padding-inline-start: 16px;
 }
 
  /* When there are tabs, both of these variables
