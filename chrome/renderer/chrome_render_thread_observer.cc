@@ -86,6 +86,14 @@ scoped_refptr<base::SequencedTaskRunner> GetCallbackGroupTaskRunner() {
   // This will happen when running via tests.
   return base::SequencedTaskRunner::GetCurrentDefault();
 }
+
+// Offline updates are ignored when the feature is disabled so `is_online_`
+// stays true and merge-session deferral never skips offline requests.
+// Online updates short-circuit without consulting FeatureList.
+bool ShouldIgnoreOfflineUpdate(bool is_online) {
+  return !is_online &&
+         !base::FeatureList::IsEnabled(kAshMergeSessionThrottleSkipOffline);
+}
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
@@ -95,8 +103,9 @@ scoped_refptr<base::SequencedTaskRunner> GetCallbackGroupTaskRunner() {
 scoped_refptr<ChromeRenderThreadObserver::ChromeOSListener>
 ChromeRenderThreadObserver::ChromeOSListener::Create(
     mojo::PendingReceiver<chrome::mojom::ChromeOSListener>
-        chromeos_listener_receiver) {
-  scoped_refptr<ChromeOSListener> helper = new ChromeOSListener();
+        chromeos_listener_receiver,
+    bool is_online) {
+  scoped_refptr<ChromeOSListener> helper = new ChromeOSListener(is_online);
   content::ChildThread::Get()->GetIOTaskRunner()->PostTask(
       FROM_HERE, base::BindOnce(&ChromeOSListener::BindOnIOThread, helper,
                                 std::move(chromeos_listener_receiver)));
@@ -109,11 +118,29 @@ bool ChromeRenderThreadObserver::ChromeOSListener::IsMergeSessionRunning()
   return merge_session_running_;
 }
 
-void ChromeRenderThreadObserver::ChromeOSListener::RunWhenMergeSessionFinished(
-    DelayedCallbackGroup::Callback callback) {
+void ChromeRenderThreadObserver::ChromeOSListener::SetOnline(bool is_online) {
+  if (ShouldIgnoreOfflineUpdate(is_online)) {
+    return;
+  }
+  {
+    base::AutoLock lock(lock_);
+    is_online_ = is_online;
+  }
+  if (!is_online) {
+    // Transitioning offline makes waiting for cookie minting pointless;
+    // release any already-deferred requests immediately.
+    session_merged_callbacks_->RunAll();
+  }
+}
+
+bool ChromeRenderThreadObserver::ChromeOSListener::
+    MaybeRunWhenMergeSessionFinished(DelayedCallbackGroup::Callback callback) {
   base::AutoLock lock(lock_);
-  DCHECK(merge_session_running_);
+  if (!merge_session_running_ || !is_online_) {
+    return false;
+  }
   session_merged_callbacks_->Add(std::move(callback));
+  return true;
 }
 
 void ChromeRenderThreadObserver::ChromeOSListener::MergeSessionComplete() {
@@ -124,11 +151,12 @@ void ChromeRenderThreadObserver::ChromeOSListener::MergeSessionComplete() {
   session_merged_callbacks_->RunAll();
 }
 
-ChromeRenderThreadObserver::ChromeOSListener::ChromeOSListener()
+ChromeRenderThreadObserver::ChromeOSListener::ChromeOSListener(bool is_online)
     : session_merged_callbacks_(base::MakeRefCounted<DelayedCallbackGroup>(
           AshMergeSessionLoaderThrottle::GetMergeSessionTimeout(),
           GetCallbackGroupTaskRunner())),
-      merge_session_running_(true) {}
+      merge_session_running_(true),
+      is_online_(is_online) {}
 
 ChromeRenderThreadObserver::ChromeOSListener::~ChromeOSListener() = default;
 
@@ -188,6 +216,18 @@ void ChromeRenderThreadObserver::UnregisterMojoInterfaces(
       chrome::mojom::RendererConfiguration::Name_);
 }
 
+#if BUILDFLAG(IS_CHROMEOS)
+void ChromeRenderThreadObserver::SetOnline(bool is_online) {
+  if (ShouldIgnoreOfflineUpdate(is_online)) {
+    return;
+  }
+  is_online_ = is_online;
+  if (chromeos_listener_) {
+    chromeos_listener_->SetOnline(is_online);
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 void ChromeRenderThreadObserver::SetInitialConfiguration(
     bool is_incognito_process,
     mojo::PendingReceiver<chrome::mojom::ChromeOSListener>
@@ -201,8 +241,8 @@ void ChromeRenderThreadObserver::SetInitialConfiguration(
   process_state::SetIsIncognitoProcess(is_incognito_process);
 #if BUILDFLAG(IS_CHROMEOS)
   if (chromeos_listener_receiver) {
-    chromeos_listener_ =
-        ChromeOSListener::Create(std::move(chromeos_listener_receiver));
+    chromeos_listener_ = ChromeOSListener::Create(
+        std::move(chromeos_listener_receiver), is_online_);
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

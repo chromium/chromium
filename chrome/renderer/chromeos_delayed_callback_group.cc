@@ -29,7 +29,6 @@ DelayedCallbackGroup::DelayedCallbackGroup(
 
 DelayedCallbackGroup::~DelayedCallbackGroup() {
   base::AutoLock lock(callbacks_lock_);
-  CancelExpirationTimer();
   ExpireAllCallbacks();
 }
 
@@ -48,27 +47,30 @@ void DelayedCallbackGroup::Add(Callback callback) {
       base::BindOnce(&DelayedCallbackGroup::StartExpirationTimer, this));
 }
 
-void DelayedCallbackGroup::CancelExpirationTimer() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  expiration_timeout_.Cancel();
-}
-
 void DelayedCallbackGroup::StartExpirationTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  base::AutoLock lock(callbacks_lock_);
-  if (callbacks_.empty() || !expiration_timeout_.IsCancelled())
+  if (expiration_timer_running_) {
     return;
+  }
 
-  base::TimeDelta delay_until_next_expiration =
-      callbacks_.front().expiration_time_ - base::TimeTicks::Now();
-  expiration_timeout_.Reset(
-      base::BindOnce(&DelayedCallbackGroup::OnExpirationTimer, this));
-  expiration_task_runner_->PostDelayedTask(
-      FROM_HERE, expiration_timeout_.callback(), delay_until_next_expiration);
+  base::TimeDelta delay_until_next_expiration;
+  {
+    base::AutoLock lock(callbacks_lock_);
+    if (callbacks_.empty()) {
+      return;
+    }
+    delay_until_next_expiration =
+        callbacks_.front().expiration_time_ - base::TimeTicks::Now();
+  }
+
+  expiration_timer_running_ = expiration_task_runner_->PostDelayedTask(
+      FROM_HERE, base::BindOnce(&DelayedCallbackGroup::OnExpirationTimer, this),
+      delay_until_next_expiration);
 }
 
 void DelayedCallbackGroup::OnExpirationTimer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  expiration_timer_running_ = false;
   ProcessExpiredCallbacks(base::TimeTicks::Now());
   StartExpirationTimer();
 }
@@ -88,7 +90,6 @@ void DelayedCallbackGroup::ProcessExpiredCallbacks(
     base::TimeTicks expiration_time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   base::AutoLock lock(callbacks_lock_);
-  CancelExpirationTimer();
   while (!callbacks_.empty()) {
     CallbackEntry& entry = callbacks_.front();
     if (entry.expiration_time_ <= expiration_time) {

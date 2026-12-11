@@ -4,6 +4,13 @@
 
 #include "chrome/renderer/chromeos_delayed_callback_group.h"
 
+#include <memory>
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/test/bind.h"
@@ -104,4 +111,31 @@ TEST(DelayedCallbackGroup, DoubleExpiration) {
   EXPECT_TRUE(future2.IsReady());
   DelayedCallbackGroup::RunReason reason2 = future2.Get();
   EXPECT_EQ(DelayedCallbackGroup::RunReason::TIMEOUT, reason2);
+}
+
+// Dropping a DelayedCallbackGroup after its expiration timer has been scheduled
+// must release the group and its queued callbacks when the expiration task
+// runner shuts down rather than leaking via a self-reference cycle.
+TEST(DelayedCallbackGroup, DestroyedBeforeExpirationDoesNotLeak) {
+  bool callback_destroyed = false;
+  {
+    base::test::TaskEnvironment task_environment;
+    auto callback_group = base::MakeRefCounted<DelayedCallbackGroup>(
+        base::Seconds(20), base::SequencedTaskRunner::GetCurrentDefault());
+
+    auto sentinel = std::make_unique<base::ScopedClosureRunner>(
+        base::BindLambdaForTesting([&] { callback_destroyed = true; }));
+    callback_group->Add(
+        base::BindOnce([](std::unique_ptr<base::ScopedClosureRunner>,
+                          DelayedCallbackGroup::RunReason) {},
+                       std::move(sentinel)));
+
+    // Flush the StartExpirationTimer() task posted by Add() without advancing
+    // past the timeout.
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+  EXPECT_TRUE(callback_destroyed);
 }

@@ -9,7 +9,7 @@
 #include <list>
 #include <queue>
 
-#include "base/cancelable_callback.h"
+#include "base/functional/callback.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/sequence_checker.h"
@@ -76,7 +76,6 @@ class DelayedCallbackGroup
   ~DelayedCallbackGroup();
 
   void StartExpirationTimer();
-  void CancelExpirationTimer();
   void OnExpirationTimer();
 
   // Call all expired callbacks with the RunReason::TIMEOUT parameter value.
@@ -88,7 +87,11 @@ class DelayedCallbackGroup
   std::queue<CallbackEntry, std::list<CallbackEntry>> callbacks_
       GUARDED_BY(callbacks_lock_);
   base::TimeDelta expiration_delay_ GUARDED_BY(callbacks_lock_);
-  base::CancelableOnceClosure expiration_timeout_;
+  // True while an expiration task is scheduled on `expiration_task_runner_`.
+  // Tracked as a boolean instead of a member CancelableOnceClosure bound to
+  // `this`, which would create a strong reference cycle and leak if the task
+  // runner shuts down before the timeout fires.
+  bool expiration_timer_running_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
   mutable base::Lock callbacks_lock_;
 
   scoped_refptr<base::SequencedTaskRunner> expiration_task_runner_;
