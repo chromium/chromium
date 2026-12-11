@@ -17,9 +17,12 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/compiler_specific.h"
 #include "base/containers/heap_array.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/numerics/clamped_math.h"
+#include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace cc {
@@ -57,6 +60,10 @@ class RTree {
   // Search will then return indices into this container.
   template <typename Container>
   void Build(const Container& items);
+
+  // Constructs the rtree directly from parallel spans of bounds and payloads,
+  // building leaf nodes directly without an O(N) temporary Branch allocation.
+  void Build(base::span<const gfx::Rect> bounds, base::span<const T> payloads);
 
   // Build helper that takes a functions to provide rects and payloads.
   // `bounds_getter(i)` should return the gfx::Rect representing the bounds of
@@ -127,7 +134,6 @@ class RTree {
     std::array<Branch, kMaxChildren> children;
 
     Node() = default;
-    explicit Node(uint16_t level) : level(level) {}
   };
 
   template <typename ResultFunctor>
@@ -142,9 +148,58 @@ class RTree {
                                       const gfx::Rect& query,
                                       const ResultFunctor& result_handler);
 
+  // Inline storage for upper-level branches during bulk-loading, sized from a
+  // 4 KiB byte budget so large payloads (e.g. RTree<GURL>) do not inflate stack
+  // frames while RTree<size_t> keeps 128 inline parent branches (covering up to
+  // 128 * kMaxChildren = 1,408 non-empty items with zero temporary heap
+  // allocations).
+  static constexpr size_t kMaxInlineBranchBytes = 4096;
+  static constexpr size_t kInlineBranchCapacity =
+      std::max<size_t>(kMaxChildren, kMaxInlineBranchBytes / sizeof(Branch));
+  using BranchList = absl::InlinedVector<Branch, kInlineBranchCapacity>;
+
+  // Packs the next `group_size` non-empty items starting at `input_index` into
+  // a newly allocated level-0 leaf node, advancing `input_index` and
+  // `nodes_size`, updating `has_valid_bounds_` on overflow, and returning the
+  // parent branch for the leaf.
+  template <typename BoundsGetter, typename PayloadGetter>
+  Branch PackLeafNode(size_t group_size,
+                      size_t& input_index,
+                      const BoundsGetter& bounds_getter,
+                      const PayloadGetter& payload_getter,
+                      size_t& nodes_size);
+
+  // Builds multiple level-0 leaf nodes for `count > kMaxChildren` non-empty
+  // items and constructs the upper tree levels into `root_`, updating
+  // `nodes_size`. Kept out-of-line so single-leaf builds avoid the stack frame
+  // of `BranchList`.
+  template <typename BoundsGetter, typename PayloadGetter>
+  NOINLINE void BuildLevel0MultiLeaf(size_t count,
+                                     const BoundsGetter& bounds_getter,
+                                     const PayloadGetter& payload_getter,
+                                     size_t& nodes_size);
+
+  // Builds the tree directly into `root_` from `count` (> 0) pre-counted
+  // non-empty items, handling single-leaf trees inline and delegating larger
+  // trees to `BuildLevel0MultiLeaf`. Updates `nodes_size` as nodes are
+  // allocated.
+  template <typename BoundsGetter, typename PayloadGetter>
+  void BuildLevel0(size_t count,
+                   const BoundsGetter& bounds_getter,
+                   const PayloadGetter& payload_getter,
+                   size_t& nodes_size);
+
+  // Bulk-loads an empty RTree from `item_count` items by counting non-empty
+  // bounds to pre-allocate `nodes_` and then packing level-0 leaves directly
+  // without materializing an O(N) temporary branch vector.
+  template <typename BoundsGetter, typename PayloadGetter>
+  void BuildDirect(size_t item_count,
+                   const BoundsGetter& bounds_getter,
+                   const PayloadGetter& payload_getter);
+
   // Consumes the input array.
   Node* AllocateNodeAtLevel(uint16_t level, size_t& nodes_size);
-  Branch BuildRecursive(std::vector<Branch>& branches,
+  Branch BuildRecursive(BranchList& branches,
                         uint16_t level,
                         size_t& nodes_size);
 
@@ -170,9 +225,176 @@ RTree<T>::~RTree() = default;
 template <typename T>
 template <typename Container>
 void RTree<T>::Build(const Container& items) {
-  Build(
-      items.size(), [&items](size_t index) { return items[index]; },
+  BuildDirect(
+      items.size(),
+      [&items](size_t index) -> decltype(auto) { return items[index]; },
       [](size_t index) { return index; });
+}
+
+template <typename T>
+void RTree<T>::Build(base::span<const gfx::Rect> bounds,
+                     base::span<const T> payloads) {
+  CHECK_EQ(bounds.size(), payloads.size());
+  BuildDirect(
+      bounds.size(),
+      [bounds](size_t index) -> const gfx::Rect& { return bounds[index]; },
+      [payloads](size_t index) -> const T& { return payloads[index]; });
+}
+
+template <typename T>
+template <typename BoundsGetter, typename PayloadGetter>
+auto RTree<T>::PackLeafNode(size_t group_size,
+                            size_t& input_index,
+                            const BoundsGetter& bounds_getter,
+                            const PayloadGetter& payload_getter,
+                            size_t& nodes_size) -> Branch {
+  auto next_index = [&]() -> size_t {
+    while (bounds_getter(input_index).IsEmpty()) {
+      ++input_index;
+    }
+    return input_index++;
+  };
+
+  Node* node = AllocateNodeAtLevel(0, nodes_size);
+  size_t idx = next_index();
+  const gfx::Rect& first_rect = bounds_getter(idx);
+  node->num_children = static_cast<uint16_t>(group_size);
+  node->children[0].payload = payload_getter(idx);
+  node->children[0].bounds = first_rect;
+
+  Branch branch;
+  branch.bounds = first_rect;
+  branch.subtree = node;
+  int x = branch.bounds.x();
+  int y = branch.bounds.y();
+  int right = branch.bounds.right();
+  int bottom = branch.bounds.bottom();
+  for (size_t k = 1; k < group_size; ++k) {
+    idx = next_index();
+    const gfx::Rect& rect = bounds_getter(idx);
+    x = std::min(x, rect.x());
+    y = std::min(y, rect.y());
+    right = std::max(right, rect.right());
+    bottom = std::max(bottom, rect.bottom());
+
+    node->children[k].payload = payload_getter(idx);
+    node->children[k].bounds = rect;
+  }
+  branch.bounds.SetRect(x, y, base::ClampSub(right, x),
+                        base::ClampSub(bottom, y));
+  bool overflow =
+      branch.bounds.right() != right || branch.bounds.bottom() != bottom;
+  has_valid_bounds_ &= !overflow;
+  return branch;
+}
+
+template <typename T>
+template <typename BoundsGetter, typename PayloadGetter>
+NOINLINE void RTree<T>::BuildLevel0MultiLeaf(
+    size_t count,
+    const BoundsGetter& bounds_getter,
+    const PayloadGetter& payload_getter,
+    size_t& nodes_size) {
+  size_t remainder = count % kMaxChildren;
+  if (remainder > 0) {
+    if (remainder >= kMinChildren) {
+      remainder = 0;
+    } else {
+      remainder = kMinChildren - remainder;
+    }
+  }
+
+  BranchList branches;
+  branches.reserve((count + kMaxChildren - 1) / kMaxChildren);
+
+  size_t input_index = 0;
+  size_t remaining = count;
+  while (remaining > 0) {
+    size_t increment_by = kMaxChildren;
+    if (remainder != 0) {
+      if (remainder <= kMaxChildren - kMinChildren) {
+        increment_by -= remainder;
+        remainder = 0;
+      } else {
+        increment_by = kMinChildren;
+        remainder -= kMaxChildren - kMinChildren;
+      }
+    }
+    size_t group_size = std::min(increment_by, remaining);
+    branches.push_back(PackLeafNode(group_size, input_index, bounds_getter,
+                                    payload_getter, nodes_size));
+    remaining -= group_size;
+  }
+
+  root_ = BuildRecursive(branches, 1, nodes_size);
+}
+
+template <typename T>
+template <typename BoundsGetter, typename PayloadGetter>
+void RTree<T>::BuildLevel0(size_t count,
+                           const BoundsGetter& bounds_getter,
+                           const PayloadGetter& payload_getter,
+                           size_t& nodes_size) {
+  if (count == 1u) {
+    size_t idx = 0;
+    while (bounds_getter(idx).IsEmpty()) {
+      ++idx;
+    }
+    Node* node = AllocateNodeAtLevel(0, nodes_size);
+    const gfx::Rect& rect = bounds_getter(idx);
+    root_.subtree = node;
+    root_.bounds = rect;
+    node->num_children = 1;
+    node->children[0].payload = payload_getter(idx);
+    node->children[0].bounds = rect;
+    return;
+  }
+
+  if (count <= kMaxChildren) {
+    size_t input_index = 0;
+    root_ = PackLeafNode(count, input_index, bounds_getter, payload_getter,
+                         nodes_size);
+    return;
+  }
+
+  BuildLevel0MultiLeaf(count, bounds_getter, payload_getter, nodes_size);
+}
+
+template <typename T>
+template <typename BoundsGetter, typename PayloadGetter>
+void RTree<T>::BuildDirect(size_t item_count,
+                           const BoundsGetter& bounds_getter,
+                           const PayloadGetter& payload_getter) {
+  CHECK_EQ(0u, num_data_elements_);
+
+  size_t count = 0;
+  for (size_t i = 0; i < item_count; ++i) {
+    if (!bounds_getter(i).IsEmpty()) {
+      ++count;
+    }
+  }
+
+  num_data_elements_ = count;
+  if (count == 0u) {
+    return;
+  }
+
+  size_t node_count = 0;
+  if (count == 1u) {
+    node_count = 1;
+  } else {
+    for (size_t n = count; n > 1;) {
+      n = (n + kMaxChildren - 1) / kMaxChildren;
+      node_count += n;
+    }
+  }
+  // Node is not trivially constructible (because gfx::Rect is not), so we
+  // cannot use base::HeapArray::Uninit.
+  nodes_ = base::HeapArray<Node>::WithSize(node_count);
+
+  size_t nodes_size = 0;
+  BuildLevel0(count, bounds_getter, payload_getter, nodes_size);
+  CHECK_EQ(nodes_.size(), nodes_size);
 }
 
 template <typename T>
@@ -182,7 +404,7 @@ void RTree<T>::Build(size_t item_count,
                      const PayloadFunctor& payload_getter) {
   DCHECK_EQ(0u, num_data_elements_);
 
-  std::vector<Branch> branches;
+  BranchList branches;
   branches.reserve(item_count);
 
   for (size_t i = 0; i < item_count; i++) {
@@ -235,13 +457,15 @@ auto RTree<T>::AllocateNodeAtLevel(uint16_t level, size_t& nodes_size)
   // HeapArray does not support reallocations, so pointers to nodes are stable
   // for the lifetime of the RTree. HeapArray's operator[] will CHECK if we
   // exceed the pre-allocated capacity.
+  // `nodes_` is freshly default-constructed in `Build()`, so `num_children` is
+  // already 0 and all child `subtree` pointers are already nullptr.
   Node& node = nodes_[nodes_size++];
-  node = Node(level);
+  node.level = level;
   return &node;
 }
 
 template <typename T>
-auto RTree<T>::BuildRecursive(std::vector<Branch>& branches,
+auto RTree<T>::BuildRecursive(BranchList& branches,
                               uint16_t level,
                               size_t& nodes_size) -> Branch {
   // Only one branch.  It will be the root.

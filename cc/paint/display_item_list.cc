@@ -10,6 +10,7 @@
 #include <map>
 #include <string>
 
+#include "base/containers/span.h"
 #include "base/memory/safety_checks.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/trace_event.h"
@@ -326,10 +327,8 @@ void DisplayItemList::Finalize() {
   // execution or escaping untrusted pointers. Avoids high-frequency quarantine
   // zapping and page-fault churn on transient paint recording buffers.
   base::ScopedSafetyChecksExclusion excluded;
-  rtree_.Build(
-      visual_rects_.size(),
-      [this](size_t index) { return visual_rects_[index]; },
-      [this](size_t index) { return offsets_[index]; });
+  rtree_.Build(base::span<const gfx::Rect>(visual_rects_),
+               base::span<const size_t>(offsets_));
   visual_rects_.clear();
   visual_rects_.shrink_to_fit();
   offsets_.clear();

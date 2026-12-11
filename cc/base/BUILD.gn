@@ -52,6 +52,8 @@ cc_component("base") {
     "unique_notifier.h",
   ]
 
+  public_deps = [ "//third_party/abseil-cpp:absl" ]
+
   deps = [
     "//base",
     "//skia",

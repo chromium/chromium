@@ -6,10 +6,13 @@
 
 #include <stddef.h>
 
+#include <limits>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/fuzztest/src/fuzztest/fuzztest.h"
 
@@ -286,6 +289,91 @@ TEST(RTreeTest, InvalidBoundsGetAllBounds) {
                                                      {3, rects[3]},
                                                      {4, rects[4]}};
   EXPECT_EQ(all_bounds, expected_all_bounds);
+}
+
+TEST(RTreeTest, BuildFromSpansMatchesFunctorBuild) {
+  for (size_t count : {0u, 1u, 5u, 11u, 12u, 23u, 100u, 1500u}) {
+    for (bool include_empty : {false, true}) {
+      std::vector<gfx::Rect> rects;
+      std::vector<size_t> payloads;
+      rects.reserve(count);
+      payloads.reserve(count);
+      for (size_t i = 0; i < count; ++i) {
+        if (include_empty && (i % 3 == 0)) {
+          rects.emplace_back(0, 0, 0, 0);
+        } else {
+          rects.emplace_back(static_cast<int>((i * 7) % 100),
+                             static_cast<int>((i * 13) % 100), 10, 10);
+        }
+        payloads.push_back(i * 16);
+      }
+
+      RTree<size_t> span_tree;
+      span_tree.Build(base::span<const gfx::Rect>(rects),
+                      base::span<const size_t>(payloads));
+
+      RTree<size_t> functor_tree;
+      functor_tree.Build(
+          rects.size(), [&rects](size_t i) { return rects[i]; },
+          [&payloads](size_t i) { return payloads[i]; });
+
+      EXPECT_EQ(span_tree.bounds(), functor_tree.bounds());
+      EXPECT_EQ(span_tree.has_valid_bounds(), functor_tree.has_valid_bounds());
+      EXPECT_EQ(span_tree.GetAllBoundsForTracing(),
+                functor_tree.GetAllBoundsForTracing());
+
+      std::vector<size_t> span_results;
+      std::vector<size_t> functor_results;
+      const gfx::Rect query(20, 20, 40, 40);
+      span_tree.Search(query, &span_results);
+      functor_tree.Search(query, &functor_results);
+      EXPECT_EQ(span_results, functor_results);
+    }
+  }
+}
+
+TEST(RTreeTest, BuildFromSpansMultiLeafInvalidBounds) {
+  constexpr int kMaxInt = std::numeric_limits<int>::max();
+  for (bool include_empty : {false, true}) {
+    std::vector<gfx::Rect> rects;
+    std::vector<size_t> payloads;
+    // Use > kMaxChildren (11) non-empty rects so BuildLevel0 exercises the
+    // multi-leaf loop and its overflow detection path.
+    for (int i = 0; i < 15; ++i) {
+      if (include_empty && i == 2) {
+        rects.emplace_back(0, 0, 0, 0);
+      } else if (i == 9) {
+        rects.emplace_back(-kMaxInt, -kMaxInt, kMaxInt, kMaxInt);
+      } else {
+        rects.emplace_back(i * 10, i * 10, 20, 20);
+      }
+      payloads.push_back(static_cast<size_t>(i) * 8);
+    }
+
+    RTree<size_t> span_tree;
+    span_tree.Build(base::span<const gfx::Rect>(rects),
+                    base::span<const size_t>(payloads));
+
+    RTree<size_t> functor_tree;
+    functor_tree.Build(
+        rects.size(), [&rects](size_t i) { return rects[i]; },
+        [&payloads](size_t i) { return payloads[i]; });
+
+    EXPECT_FALSE(span_tree.has_valid_bounds());
+    EXPECT_FALSE(functor_tree.has_valid_bounds());
+    EXPECT_EQ(span_tree.bounds(), std::nullopt);
+    EXPECT_EQ(span_tree.bounds(), functor_tree.bounds());
+    EXPECT_EQ(span_tree.GetAllBoundsForTracing(),
+              functor_tree.GetAllBoundsForTracing());
+
+    std::vector<size_t> span_results;
+    std::vector<size_t> functor_results;
+    const gfx::Rect query(10, 10, 120, 120);
+    span_tree.Search(query, &span_results);
+    functor_tree.Search(query, &functor_results);
+    EXPECT_EQ(span_results, functor_results);
+    EXPECT_FALSE(span_results.empty());
+  }
 }
 
 TEST(RTreeTest, LargeTreeDoesntCrash) {
