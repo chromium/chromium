@@ -313,41 +313,4 @@ void GlicProfileMetrics::RecordStartupEnablement() {
   recorded_startup_enablement_ = true;
 }
 
-void RecordHotkeyCleared(prefs::DefaultHotkeyScope default_scope,
-                         bool is_global,
-                         bool launcher_enabled) {
-  if (default_scope == prefs::DefaultHotkeyScope::kGlobal) {
-    // Justification: Browser-level hotkey preference histogram, not
-    // split by provider.
-    base::UmaHistogramEnumeration(
-        "Glic.Preferences.HotkeyCleared",
-        is_global ? GlicHotkeyCleared::kDefaultGlobalWithGlobalScope
-                  : GlicHotkeyCleared::kDefaultGlobalWithLocalScope);
-  } else if (default_scope == prefs::DefaultHotkeyScope::kLocal) {
-    // Justification: Browser-level hotkey preference histogram, not
-    // split by provider.
-    base::UmaHistogramEnumeration(
-        "Glic.Preferences.HotkeyCleared",
-        is_global ? GlicHotkeyCleared::kDefaultLocalWithGlobalScope
-                  : GlicHotkeyCleared::kDefaultLocalWithLocalScope);
-  } else if (launcher_enabled) {
-    // When `default_scope` is `kNotMigrated` (i.e. `kGlicHotkeyLocalScope` is
-    // disabled) and the launcher is enabled, the user has an active global
-    // hotkey and maps to `kDefaultGlobalWithGlobalScope` for Control vs.
-    // Treatment comparison.
-    // Justification: Browser-level hotkey preference histogram, not
-    // split by provider.
-    base::UmaHistogramEnumeration(
-        "Glic.Preferences.HotkeyCleared",
-        GlicHotkeyCleared::kDefaultGlobalWithGlobalScope);
-  }
-}
-
-void RecordHotkeyScopeChange(GlicHotkeyScopeChange scope_change) {
-  // Justification: Browser-level hotkey preference histogram, not
-  // split by provider.
-  base::UmaHistogramEnumeration("Glic.Preferences.HotkeyScopeChange",
-                                scope_change);
-}
-
 }  // namespace glic

@@ -13,8 +13,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/timer/timer.h"
 #include "build/build_config.h"
-#include "chrome/browser/glic/glic_enums.h"
-#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -116,14 +114,6 @@ class GlicProfileMetrics {
   bool is_pinned_ = false;
   PrefChangeRegistrar pref_registrar_;
 };
-
-// Records the hotkey cleared preference metric.
-void RecordHotkeyCleared(prefs::DefaultHotkeyScope default_scope,
-                         bool is_global,
-                         bool launcher_enabled);
-
-// Records the hotkey scope change preference metric.
-void RecordHotkeyScopeChange(GlicHotkeyScopeChange scope_change);
 
 }  // namespace glic
 #endif  // CHROME_BROWSER_GLIC_GLIC_PROFILE_METRICS_H_
