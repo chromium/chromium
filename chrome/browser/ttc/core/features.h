@@ -52,6 +52,20 @@ BASE_DECLARE_FEATURE(kTtcHotlClickConfirmation);
 inline constexpr base::FeatureParam<base::TimeDelta> kHotlConfirmationTimeout{
     &kTtcHotlClickConfirmation, "confirmation_timeout", base::Seconds(10)};
 
+// Finch-configurable maximum time to let already-queued model playback finish
+// draining before flushing it and routing microphone audio to the HOTL speech
+// recognizer.
+inline constexpr base::FeatureParam<base::TimeDelta> kHotlPlaybackDrainTimeout{
+    &kTtcHotlClickConfirmation, "playback_drain_timeout", base::Seconds(2)};
+
+// Finch-configurable delay after queued playback drains or flushes before
+// routing microphone frames to the HOTL speech recognizer, covering output
+// latency and in-flight capture chunks.
+inline constexpr base::FeatureParam<base::TimeDelta>
+    kHotlPlaybackDrainTailGuard{&kTtcHotlClickConfirmation,
+                                "playback_drain_tail_guard",
+                                base::Milliseconds(250)};
+
 // Warns the user with a toast when the system output is muted or very quiet,
 // so that they know why they don't hear the model. Only ChromeOS reads the
 // output volume so far; other platforms never warn.

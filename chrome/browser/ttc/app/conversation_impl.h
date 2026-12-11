@@ -9,6 +9,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -16,6 +17,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/ttc/app/audio_logger.h"
 #include "chrome/browser/ttc/app/playback_status_reporter.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
@@ -98,6 +100,15 @@ class ConversationImpl : public Conversation,
   Speaker speaker() const { return speaker_tracker_.speaker(); }
 
  private:
+  enum class HotlDrainState {
+    kIdle,
+    kDraining,
+    kTailGuard,
+  };
+
+  bool IsHotlRoutingActive() const;
+  void FinishHotlPlaybackDrain(std::string_view reason);
+  void ActivatePendingHotlAudioSink(std::string_view reason);
   void OnSpeakerChanged(Speaker old_speaker, Speaker new_speaker);
   void SendPlaybackStatusReport(base::TimeDelta playback_progress,
                                 bool playback_complete,
@@ -119,6 +130,16 @@ class ConversationImpl : public Conversation,
   std::unique_ptr<PlaybackStatusReporter> playback_status_reporter_;
 
   HotlAudioSinkCallback hotl_audio_sink_;
+  // Non-null while waiting for already-queued model playback to drain and for
+  // the post-drain tail guard before activating `hotl_audio_sink_`. Mutually
+  // exclusive with `hotl_audio_sink_`.
+  HotlAudioSinkCallback pending_hotl_audio_sink_;
+  HotlDrainState hotl_drain_state_ = HotlDrainState::kIdle;
+  base::OneShotTimer hotl_playback_drain_timer_;
+  // Tracks whether incoming model audio for the active turn was dropped during
+  // a pending drain so clearing the sink early does not resume playback
+  // mid-sentence on trailing chunks from that same turn.
+  bool suppressed_current_turn_audio_ = false;
   AudioCaptureTapCallback audio_capture_tap_;
 
   base::ScopedObservation<AudioController, AudioController::Observer>

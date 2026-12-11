@@ -6,12 +6,16 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "chrome/browser/ttc/app/public/audio_controller.h"
+#include "chrome/browser/ttc/core/features.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "components/actor/core/journal_details_builder.h"
@@ -50,7 +54,11 @@ void ConversationImpl::Stop() {
   user_audio_end_signaller_.OnAudioInterrupted();
 
   audio_controller_observation_.Reset();
+  hotl_playback_drain_timer_.Stop();
+  hotl_drain_state_ = HotlDrainState::kIdle;
+  pending_hotl_audio_sink_.Reset();
   hotl_audio_sink_.Reset();
+  suppressed_current_turn_audio_ = false;
   audio_capture_tap_.Reset();
 
   audio_controller_->StopCapture();
@@ -85,11 +93,11 @@ void ConversationImpl::SetMicMuted(bool muted) {
     // App-level mute stops capture without triggering OnCaptureMuted()
     // (which only reports OS/hardware mute), so notify the signaller here
     // as well.
-    if (was_capturing && !hotl_audio_sink_) {
+    if (was_capturing && !IsHotlRoutingActive()) {
       user_audio_end_signaller_.DidChangeMute(/*muted=*/true);
     }
   } else {
-    if (!hotl_audio_sink_) {
+    if (!IsHotlRoutingActive()) {
       user_audio_end_signaller_.DidChangeMute(/*muted=*/false);
     }
     audio_controller_->StartCapture(/*device_id=*/"");
@@ -97,16 +105,92 @@ void ConversationImpl::SetMicMuted(bool muted) {
 }
 
 void ConversationImpl::SetHotlAudioSink(HotlAudioSinkCallback sink) {
-  hotl_audio_sink_ = std::move(sink);
-  if (hotl_audio_sink_) {
-    user_audio_end_signaller_.OnAudioInterrupted();
-    audio_controller_->ClearPlaybackQueue();
-    // Notify the backend that playback is complete for any active model turn so
-    // it does not hang waiting for drained audio while we drop output during
-    // local confirmation. See Conversation::SetHotlAudioSink().
-    if (playback_status_reporter_) {
-      playback_status_reporter_->CompleteIfNeeded();
+  if (!sink) {
+    hotl_playback_drain_timer_.Stop();
+    hotl_drain_state_ = HotlDrainState::kIdle;
+    if (pending_hotl_audio_sink_) {
+      pending_hotl_audio_sink_.Reset();
+      session_controller_->GetJournal().Log(
+          "TtcHotlPlaybackDrainEnded",
+          actor::JournalDetailsBuilder().Add("reason", "cancelled").Build());
     }
+    hotl_audio_sink_.Reset();
+    return;
+  }
+
+  user_audio_end_signaller_.OnAudioInterrupted();
+
+  if (pending_hotl_audio_sink_) {
+    // Keep the existing drain or tail-guard timer running so repeated
+    // SetHotlAudioSink() calls cannot extend the drain deadline.
+    pending_hotl_audio_sink_ = std::move(sink);
+    return;
+  }
+
+  const base::TimeDelta drain_timeout = kHotlPlaybackDrainTimeout.Get();
+  if (audio_controller_->is_playing() && drain_timeout.is_positive()) {
+    hotl_audio_sink_.Reset();
+    pending_hotl_audio_sink_ = std::move(sink);
+    hotl_drain_state_ = HotlDrainState::kDraining;
+    session_controller_->GetJournal().Log(
+        "TtcHotlPlaybackDrainStarted",
+        actor::JournalDetailsBuilder()
+            .Add("timeout_ms", drain_timeout.InMilliseconds())
+            .Build());
+    hotl_playback_drain_timer_.Start(
+        FROM_HERE, drain_timeout,
+        base::BindOnce(&ConversationImpl::FinishHotlPlaybackDrain,
+                       base::Unretained(this), "timeout"));
+    return;
+  }
+
+  hotl_audio_sink_ = std::move(sink);
+  audio_controller_->ClearPlaybackQueue();
+  // Notify the backend that playback is complete for any active model turn so
+  // it does not hang waiting for drained audio while we drop output during
+  // local confirmation. See Conversation::SetHotlAudioSink().
+  if (playback_status_reporter_) {
+    playback_status_reporter_->CompleteIfNeeded();
+  }
+}
+
+bool ConversationImpl::IsHotlRoutingActive() const {
+  return hotl_audio_sink_ || pending_hotl_audio_sink_;
+}
+
+void ConversationImpl::FinishHotlPlaybackDrain(std::string_view reason) {
+  CHECK(pending_hotl_audio_sink_);
+  CHECK_EQ(hotl_drain_state_, HotlDrainState::kDraining);
+  hotl_playback_drain_timer_.Stop();
+  audio_controller_->ClearPlaybackQueue();
+  if (playback_status_reporter_) {
+    playback_status_reporter_->CompleteIfNeeded();
+  }
+
+  const base::TimeDelta tail_guard = kHotlPlaybackDrainTailGuard.Get();
+  if (tail_guard.is_positive()) {
+    hotl_drain_state_ = HotlDrainState::kTailGuard;
+    hotl_playback_drain_timer_.Start(
+        FROM_HERE, tail_guard,
+        base::BindOnce(&ConversationImpl::ActivatePendingHotlAudioSink,
+                       base::Unretained(this), std::string(reason)));
+    return;
+  }
+
+  ActivatePendingHotlAudioSink(reason);
+}
+
+void ConversationImpl::ActivatePendingHotlAudioSink(std::string_view reason) {
+  CHECK(pending_hotl_audio_sink_);
+  hotl_playback_drain_timer_.Stop();
+  hotl_drain_state_ = HotlDrainState::kIdle;
+  hotl_audio_sink_ = std::move(pending_hotl_audio_sink_);
+  session_controller_->GetJournal().Log(
+      "TtcHotlPlaybackDrainEnded",
+      actor::JournalDetailsBuilder().Add("reason", reason).Build());
+  audio_controller_->ClearPlaybackQueue();
+  if (playback_status_reporter_) {
+    playback_status_reporter_->CompleteIfNeeded();
   }
 }
 
@@ -123,6 +207,14 @@ void ConversationImpl::OnCapturedAudio(base::span<const int16_t> pcm_data,
                                        const media::AudioParameters& params,
                                        float energy) {
   session_controller_->UserAudioLevelUpdate(energy);
+
+  if (pending_hotl_audio_sink_) {
+    // Withhold microphone audio from both the backend and the pending HOTL sink
+    // while queued model playback drains and the tail guard runs, reducing
+    // speaker bleed into the sink and keeping early user answers off the
+    // backend.
+    return;
+  }
 
   if (hotl_audio_sink_) {
     // Avoid logging local confirmation audio to the persistent session journal.
@@ -160,7 +252,7 @@ void ConversationImpl::OnCaptureStopped() {
 
 void ConversationImpl::OnCaptureMuted(bool muted, bool at_stream_start) {
   session_controller_->OnSystemMicMuteChanged(muted, at_stream_start);
-  if (!at_stream_start && !hotl_audio_sink_) {
+  if (!at_stream_start && !IsHotlRoutingActive()) {
     user_audio_end_signaller_.DidChangeMute(muted);
   }
 }
@@ -176,6 +268,9 @@ void ConversationImpl::OnPlaybackProgress(base::TimeDelta played_duration,
     playback_status_reporter_->OnPlaybackProgress(played_duration,
                                                   did_fully_drain_queue);
   }
+  if (did_fully_drain_queue && hotl_drain_state_ == HotlDrainState::kDraining) {
+    FinishHotlPlaybackDrain("drained");
+  }
 }
 
 void ConversationImpl::OnAudioError(ErrorCode error) {
@@ -185,6 +280,9 @@ void ConversationImpl::OnAudioError(ErrorCode error) {
 void ConversationImpl::OnPlaybackError() {
   if (playback_status_reporter_) {
     playback_status_reporter_->OnPlaybackError();
+  }
+  if (pending_hotl_audio_sink_) {
+    ActivatePendingHotlAudioSink("playback_error");
   }
 }
 
@@ -237,9 +335,16 @@ void ConversationImpl::OnTranscriptions(
 
 void ConversationImpl::OnAudioOutput(base::span<const int16_t> audio_data,
                                      int64_t sequence_number) {
-  // Drop model audio while a HOTL sink is active, and keep dropping trailing
-  // chunks for any turn whose playback completion was already reported.
-  if (hotl_audio_sink_ ||
+  // Drop incoming model audio while a HOTL sink is draining or active, and keep
+  // dropping trailing chunks for any turn whose playback was already suppressed
+  // or completed.
+  if (pending_hotl_audio_sink_) {
+    if (playback_status_reporter_) {
+      suppressed_current_turn_audio_ = true;
+    }
+    return;
+  }
+  if (hotl_audio_sink_ || suppressed_current_turn_audio_ ||
       (playback_status_reporter_ &&
        playback_status_reporter_->is_playback_completed())) {
     return;
@@ -258,6 +363,9 @@ void ConversationImpl::OnGenerationStateChanged(bool started,
                                             .Build());
   if (interrupted) {
     audio_controller_->ClearPlaybackQueue();
+    if (hotl_drain_state_ == HotlDrainState::kDraining) {
+      FinishHotlPlaybackDrain("interrupted");
+    }
     session_controller_->OnModelInterrupted();
   }
   if (started) {
@@ -279,11 +387,12 @@ void ConversationImpl::OnModelTurnStateUpdate(ModelTurnStateUpdate update,
   switch (update) {
     case ModelTurnStateUpdate::kTurnStarted:
       session_controller_->OnModelTurnStarted();
+      suppressed_current_turn_audio_ = false;
       playback_status_reporter_ = std::make_unique<PlaybackStatusReporter>(
           generation_id,
           base::BindRepeating(&ConversationImpl::SendPlaybackStatusReport,
                               base::Unretained(this)));
-      if (hotl_audio_sink_) {
+      if (IsHotlRoutingActive()) {
         playback_status_reporter_->CompleteIfNeeded();
       }
       break;
@@ -297,8 +406,12 @@ void ConversationImpl::OnModelTurnStateUpdate(ModelTurnStateUpdate update,
       if (playback_status_reporter_) {
         playback_status_reporter_->OnInterrupted();
       }
+      if (hotl_drain_state_ == HotlDrainState::kDraining) {
+        FinishHotlPlaybackDrain("interrupted");
+      }
       break;
     case ModelTurnStateUpdate::kTurnCompleted:
+      suppressed_current_turn_audio_ = false;
       if (playback_status_reporter_) {
         playback_status_reporter_->CompleteIfNeeded();
         playback_status_reporter_.reset();

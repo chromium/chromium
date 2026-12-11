@@ -53,10 +53,11 @@ class Conversation {
   virtual void SetMicMuted(bool muted) = 0;
 
   // Routes captured microphone PCM frames to `sink` instead of the TTC model
-  // backend while a Human-on-the-Loop (HOTL) confirmation is active.
-  // Activating a non-null sink clears queued model playback, completes playback
-  // reporting for any active turn, and drops incoming model audio so the sink
-  // hears only the user. Passing a null callback restores normal routing.
+  // backend during a Human-on-the-Loop (HOTL) confirmation. While queued model
+  // audio is playing, drops new model chunks and withholds mic frames from both
+  // the backend and `sink` until playback drains or times out, flushes any
+  // remainder, reports playback complete, and activates `sink` after a brief
+  // tail guard. Passing a null callback restores normal routing.
   using HotlAudioSinkCallback =
       base::RepeatingCallback<void(base::span<const int16_t> pcm_data,
                                    const media::AudioParameters& params)>;
