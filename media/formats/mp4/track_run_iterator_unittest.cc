@@ -14,8 +14,6 @@
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/string_split.h"
-#include "base/test/scoped_feature_list.h"
-#include "media/base/media_switches.h"
 #include "media/base/mock_media_log.h"
 #include "media/formats/mp4/box_definitions.h"
 #include "media/formats/mp4/rcheck.h"
@@ -915,34 +913,6 @@ TEST_F(TrackRunIteratorTest, LeadingEmptyEditListTest) {
   EXPECT_EQ(iter_->dts(), DecodeTimestampFromRational(3, kVideoScale));
   EXPECT_EQ(iter_->cts(), TimeDeltaFromRational(5, kVideoScale));
   EXPECT_EQ(iter_->duration(), TimeDeltaFromRational(3, kVideoScale));
-}
-
-TEST_F(TrackRunIteratorTest, LeadingEmptyEditListDisabledTest) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kMP4ApplyEmptyEditList);
-
-  iter_ = std::make_unique<TrackRunIterator>(&moov_, &media_log_);
-  EditListEntry empty_entry;
-  empty_entry.segment_duration = 80;
-  empty_entry.media_time = -1;
-  empty_entry.media_rate_integer = 1;
-  empty_entry.media_rate_fraction = 0;
-  moov_.tracks[1].edit.list.edits.push_back(empty_entry);
-
-  EditListEntry media_entry;
-  media_entry.segment_duration = 0;
-  media_entry.media_time = 0;
-  media_entry.media_rate_integer = 1;
-  media_entry.media_rate_fraction = 0;
-  moov_.tracks[1].edit.list.edits.push_back(media_entry);
-
-  MovieFragment moof = CreateFragment();
-  moof.tracks[1].decode_time.decode_time = 0;
-
-  ASSERT_TRUE(iter_->Init(moof));
-  iter_->AdvanceRun();
-  EXPECT_EQ(iter_->dts(), DecodeTimestampFromRational(0, kVideoScale));
-  EXPECT_EQ(iter_->cts(), TimeDeltaFromRational(0, kVideoScale));
 }
 
 TEST_F(TrackRunIteratorTest, LeadingEmptyEditWithMediaOffsetTest) {
