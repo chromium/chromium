@@ -100,7 +100,6 @@ InterpolationValue CSSTransformInterpolationType::MaybeConvertValue(
       if (transform_function.FunctionType() == CSSValueID::kMatrix ||
           transform_function.FunctionType() == CSSValueID::kMatrix3d) {
         types.set(CSSPrimitiveValue::kUnitTypePixels);
-        continue;
       }
       for (const CSSValue* argument : transform_function) {
         // perspective(none) is an identifier value rather than a
@@ -116,10 +115,6 @@ InterpolationValue CSSTransformInterpolationType::MaybeConvertValue(
         }
         if (primitive_value->IsElementDependent()) {
           needs_tree_counting_checker = true;
-        }
-        if (!primitive_value || (!primitive_value->IsLength() &&
-                                 primitive_value->IsResolvableBeforeLayout())) {
-          continue;
         }
         primitive_value->AccumulateLengthUnitTypes(types);
       }

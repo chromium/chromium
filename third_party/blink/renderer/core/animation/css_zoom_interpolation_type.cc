@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/animation/css_zoom_interpolation_type.h"
 
 #include "third_party/blink/renderer/core/animation/interpolable_value.h"
+#include "third_party/blink/renderer/core/animation/length_units_checker.h"
 #include "third_party/blink/renderer/core/animation/tree_counting_checker.h"
 #include "third_party/blink/renderer/core/css/css_identifier_value.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
@@ -30,6 +31,12 @@ InterpolationValue CSSZoomInterpolationType::MaybeConvertValue(
   const CSSLengthResolver& length_resolver = state.CssToLengthConversionData();
   if (primitive_value->IsElementDependent()) {
     conversion_checkers.push_back(TreeCountingChecker::Create(length_resolver));
+  }
+  CSSPrimitiveValue::LengthTypeFlags types;
+  primitive_value->AccumulateLengthUnitTypes(types);
+  if (InterpolationType::ConversionChecker* length_units_checker =
+          LengthUnitsChecker::MaybeCreate(types, state)) {
+    conversion_checkers.push_back(length_units_checker);
   }
   return InterpolationValue(MakeGarbageCollected<InterpolableNumber>(
       primitive_value->ComputePercentage(length_resolver) / 100.0));

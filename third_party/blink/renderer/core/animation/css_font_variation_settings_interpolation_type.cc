@@ -148,20 +148,23 @@ InterpolationValue CSSFontVariationSettingsInterpolationType::MaybeConvertValue(
     const StyleResolverState& state,
     ConversionCheckers& conversion_checkers) const {
   if (const auto* value_list = DynamicTo<CSSValueList>(value)) {
+    bool needs_tree_counting_checker = false;
+    CSSPrimitiveValue::LengthTypeFlags types;
     for (const CSSValue* feature : *value_list) {
       const CSSPrimitiveValue* primitive_value =
           To<cssvalue::CSSFontVariationValue>(feature)->Value();
-      if (primitive_value->IsElementDependent()) {
-        conversion_checkers.push_back(
-            TreeCountingChecker::Create(state.CssToLengthConversionData()));
-        break;
-      }
-      CSSPrimitiveValue::LengthTypeFlags types;
       primitive_value->AccumulateLengthUnitTypes(types);
-      if (CSSInterpolationType::ConversionChecker* length_units_checker =
-              LengthUnitsChecker::MaybeCreate(types, state)) {
-        conversion_checkers.push_back(length_units_checker);
+      if (primitive_value->IsElementDependent()) {
+        needs_tree_counting_checker = true;
       }
+    }
+    if (needs_tree_counting_checker) {
+      conversion_checkers.push_back(
+          TreeCountingChecker::Create(state.CssToLengthConversionData()));
+    }
+    if (CSSInterpolationType::ConversionChecker* length_units_checker =
+            LengthUnitsChecker::MaybeCreate(types, state)) {
+      conversion_checkers.push_back(length_units_checker);
     }
   }
   scoped_refptr<FontVariationSettings> settings =

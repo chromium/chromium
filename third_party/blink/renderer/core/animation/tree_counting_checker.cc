@@ -29,18 +29,23 @@ TreeCountingChecker* TreeCountingChecker::Create(
 
 bool TreeCountingChecker::IsValid(const StyleResolverState& state,
                                   const InterpolationValue& underlying) const {
-  const Element* element = state.CssToLengthConversionData().GetElement();
+  const CSSLengthResolver& length_resolver = state.CssToLengthConversionData();
+  const Element* element = length_resolver.GetElement();
   CHECK(element);
-  return nth_child_index_ ==
-             NthIndexCache::NthChildIndex(const_cast<Element&>(*element),
-                                          /*filter=*/nullptr,
-                                          /*selector_checker=*/nullptr,
-                                          /*context=*/nullptr) &&
-         nth_last_child_index_ ==
-             NthIndexCache::NthLastChildIndex(const_cast<Element&>(*element),
-                                              /*filter=*/nullptr,
-                                              /*selector_checker=*/nullptr,
-                                              /*context=*/nullptr);
+  if (nth_child_index_ ==
+          NthIndexCache::NthChildIndex(const_cast<Element&>(*element),
+                                       /*filter=*/nullptr,
+                                       /*selector_checker=*/nullptr,
+                                       /*context=*/nullptr) &&
+      nth_last_child_index_ ==
+          NthIndexCache::NthLastChildIndex(const_cast<Element&>(*element),
+                                           /*filter=*/nullptr,
+                                           /*selector_checker=*/nullptr,
+                                           /*context=*/nullptr)) {
+    length_resolver.ReferenceSibling();
+    return true;
+  }
+  return false;
 }
 
 }  // namespace blink

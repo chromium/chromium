@@ -229,7 +229,6 @@ InterpolationValue CSSRotateInterpolationType::MaybeConvertValue(
       primitive_value->AccumulateLengthUnitTypes(types);
       if (primitive_value->IsElementDependent()) {
         needs_tree_counting_checker = true;
-        break;
       }
     }
   }

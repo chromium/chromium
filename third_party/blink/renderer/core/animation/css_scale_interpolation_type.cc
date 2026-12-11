@@ -201,17 +201,20 @@ InterpolationValue CSSScaleInterpolationType::MaybeConvertValue(
   const auto& list = To<CSSValueList>(value);
   DCHECK(list.length() >= 1 && list.length() <= 3);
 
-  CSSToLengthConversionData conversion_data = state.CssToLengthConversionData();
+  const CSSToLengthConversionData& conversion_data =
+      state.CssToLengthConversionData();
 
+  bool needs_tree_counting_checker = false;
   CSSPrimitiveValue::LengthTypeFlags types;
   for (const auto& scale_value : list) {
     const auto& primitive_value = To<CSSPrimitiveValue>(*scale_value);
     primitive_value.AccumulateLengthUnitTypes(types);
     if (primitive_value.IsElementDependent()) {
-      conversion_checkers.push_back(
-          TreeCountingChecker::Create(conversion_data));
-      break;
+      needs_tree_counting_checker = true;
     }
+  }
+  if (needs_tree_counting_checker) {
+    conversion_checkers.push_back(TreeCountingChecker::Create(conversion_data));
   }
   if (InterpolationType::ConversionChecker* length_units_checker =
           LengthUnitsChecker::MaybeCreate(types, state)) {

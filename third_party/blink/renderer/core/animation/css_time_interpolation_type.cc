@@ -6,6 +6,7 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/notreached.h"
+#include "third_party/blink/renderer/core/animation/length_units_checker.h"
 #include "third_party/blink/renderer/core/animation/tree_counting_checker.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/css/css_primitive_value.h"
@@ -38,13 +39,21 @@ InterpolationValue CSSTimeInterpolationType::MaybeConvertValue(
     ConversionCheckers& conversion_checkers) const {
   const CSSToLengthConversionData& conversion_data =
       state.CssToLengthConversionData();
-  if (const auto* primitive_value = DynamicTo<CSSPrimitiveValue>(value)) {
-    if (primitive_value->IsElementDependent()) {
+  InterpolationValue result = MaybeConvertTime(value, conversion_data);
+  if (result) {
+    const auto& primitive_value = To<CSSPrimitiveValue>(value);
+    if (primitive_value.IsElementDependent()) {
       conversion_checkers.push_back(
           TreeCountingChecker::Create(conversion_data));
     }
+    CSSPrimitiveValue::LengthTypeFlags types;
+    primitive_value.AccumulateLengthUnitTypes(types);
+    if (InterpolationType::ConversionChecker* length_units_checker =
+            LengthUnitsChecker::MaybeCreate(types, state)) {
+      conversion_checkers.push_back(length_units_checker);
+    }
   }
-  return MaybeConvertTime(value, conversion_data);
+  return result;
 }
 
 const CSSValue* CSSTimeInterpolationType::CreateCSSValue(

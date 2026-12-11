@@ -5203,4 +5203,416 @@ TEST_P(CSSAnimationsTest, LayoutTransitionParsingAndSerialization) {
   }
 }
 
+// TODO(crbug.com/594000167): Add WPT coverage for the conversion-checker
+// invalidation tests below once the fix has been merged.
+TEST_P(CSSAnimationsTest, RotateConversionCheckersAfterElementDependentAxis) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim {
+        from, to {
+          rotate: calc(sibling-index()) calc(sign(1em - 20px)) 0 90deg;
+        }
+      }
+      #target {
+        font-size: 10px;
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="container"><div id="target"></div></div>
+  )HTML");
+
+  Element* container = GetElementById("container");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(target);
+
+  const RotateTransformOperation* rotate = target->GetComputedStyle()->Rotate();
+  ASSERT_TRUE(rotate);
+  EXPECT_GT(rotate->X(), 0.0);
+  EXPECT_LT(rotate->Y(), 0.0);
+
+  // Changing font-size must invalidate the cached keyframe conversion even when
+  // an earlier axis component uses sibling-index().
+  target->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  rotate = target->GetComputedStyle()->Rotate();
+  ASSERT_TRUE(rotate);
+  EXPECT_GT(rotate->X(), 0.0);
+  EXPECT_GT(rotate->Y(), 0.0);
+
+  // Inserting a preceding sibling must also invalidate the cached conversion.
+  double x_before = rotate->X();
+  Element* sibling = GetDocument().CreateRawElement(html_names::kDivTag);
+  container->insertBefore(sibling, target);
+  UpdateAllLifecyclePhasesForTest();
+  rotate = target->GetComputedStyle()->Rotate();
+  ASSERT_TRUE(rotate);
+  EXPECT_GT(rotate->X(), x_before);
+}
+
+TEST_P(CSSAnimationsTest, ScaleConversionCheckersAfterElementDependentValue) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim {
+        from, to {
+          scale: calc(sibling-index()) calc(2 + sign(1em - 20px));
+        }
+      }
+      #target {
+        font-size: 10px;
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="container"><div id="target"></div></div>
+  )HTML");
+
+  Element* container = GetElementById("container");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(target);
+
+  const ScaleTransformOperation* scale = target->GetComputedStyle()->Scale();
+  ASSERT_TRUE(scale);
+  EXPECT_NEAR(scale->X(), 1.0, kTolerance);
+  EXPECT_NEAR(scale->Y(), 1.0, kTolerance);
+
+  target->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  scale = target->GetComputedStyle()->Scale();
+  ASSERT_TRUE(scale);
+  EXPECT_NEAR(scale->X(), 1.0, kTolerance);
+  EXPECT_NEAR(scale->Y(), 3.0, kTolerance);
+
+  Element* sibling = GetDocument().CreateRawElement(html_names::kDivTag);
+  container->insertBefore(sibling, target);
+  UpdateAllLifecyclePhasesForTest();
+  scale = target->GetComputedStyle()->Scale();
+  ASSERT_TRUE(scale);
+  EXPECT_NEAR(scale->X(), 2.0, kTolerance);
+  EXPECT_NEAR(scale->Y(), 3.0, kTolerance);
+}
+
+TEST_P(CSSAnimationsTest, TransformConversionCheckersWithMathAndMatrix) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim-angle-number {
+        from, to {
+          transform: rotate(calc(sign(1em - 20px) * 90deg))
+                     scale(calc(2 + sign(1em - 20px)));
+        }
+      }
+      @keyframes anim-matrix {
+        from, to {
+          transform: matrix(calc(sibling-index()), 0, 0,
+                            calc(2 + sign(1em - 20px)), 0, 0);
+        }
+      }
+      @keyframes anim-matrix3d {
+        from, to {
+          transform: matrix3d(calc(sibling-index()), 0, 0, 0,
+                              0, calc(2 + sign(1em - 20px)), 0, 0,
+                              0, 0, 1, 0,
+                              0, 0, 0, 1);
+        }
+      }
+      .animated {
+        font-size: 10px;
+      }
+      #angle-number {
+        animation: anim-angle-number 10s -5s linear paused;
+      }
+      #matrix {
+        animation: anim-matrix 10s -5s linear paused;
+      }
+      #matrix3d {
+        animation: anim-matrix3d 10s -5s linear paused;
+      }
+    </style>
+    <div id="angle-number" class="animated"></div>
+    <div id="matrix-container"><div id="matrix" class="animated"></div></div>
+    <div id="matrix3d-container"><div id="matrix3d" class="animated"></div></div>
+  )HTML");
+
+  auto get_transform_matrix = [](Element* element) {
+    gfx::Transform transform;
+    element->GetComputedStyle()->Transform().Apply(gfx::SizeF(), transform);
+    return transform;
+  };
+
+  // Non-length angle and number math functions containing font-relative units.
+  Element* angle_number = GetElementById("angle-number");
+  ASSERT_TRUE(angle_number);
+  const auto& ops_before =
+      angle_number->GetComputedStyle()->Transform().Operations();
+  ASSERT_EQ(ops_before.size(), 2u);
+  EXPECT_NEAR(To<RotateTransformOperation>(ops_before[0].Get())->Angle(), -90.0,
+              kTolerance);
+  EXPECT_NEAR(To<ScaleTransformOperation>(ops_before[1].Get())->X(), 1.0,
+              kTolerance);
+
+  angle_number->setAttribute(html_names::kStyleAttr,
+                             AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  const auto& ops_after =
+      angle_number->GetComputedStyle()->Transform().Operations();
+  ASSERT_EQ(ops_after.size(), 2u);
+  EXPECT_NEAR(To<RotateTransformOperation>(ops_after[0].Get())->Angle(), 90.0,
+              kTolerance);
+  EXPECT_NEAR(To<ScaleTransformOperation>(ops_after[1].Get())->X(), 3.0,
+              kTolerance);
+
+  // matrix() arguments with sibling-index() and font-relative length units.
+  Element* matrix_container = GetElementById("matrix-container");
+  Element* matrix_el = GetElementById("matrix");
+  ASSERT_TRUE(matrix_container);
+  ASSERT_TRUE(matrix_el);
+  gfx::Transform matrix = get_transform_matrix(matrix_el);
+  EXPECT_NEAR(matrix.rc(0, 0), 1.0, kTolerance);
+  EXPECT_NEAR(matrix.rc(1, 1), 1.0, kTolerance);
+
+  matrix_el->setAttribute(html_names::kStyleAttr,
+                          AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  matrix = get_transform_matrix(matrix_el);
+  EXPECT_NEAR(matrix.rc(0, 0), 1.0, kTolerance);
+  EXPECT_NEAR(matrix.rc(1, 1), 3.0, kTolerance);
+
+  matrix_container->insertBefore(
+      GetDocument().CreateRawElement(html_names::kDivTag), matrix_el);
+  UpdateAllLifecyclePhasesForTest();
+  matrix = get_transform_matrix(matrix_el);
+  EXPECT_NEAR(matrix.rc(0, 0), 2.0, kTolerance);
+  EXPECT_NEAR(matrix.rc(1, 1), 3.0, kTolerance);
+
+  // matrix3d() arguments with sibling-index() and font-relative length units.
+  Element* matrix3d_container = GetElementById("matrix3d-container");
+  Element* matrix3d_el = GetElementById("matrix3d");
+  ASSERT_TRUE(matrix3d_container);
+  ASSERT_TRUE(matrix3d_el);
+  gfx::Transform matrix3d = get_transform_matrix(matrix3d_el);
+  EXPECT_NEAR(matrix3d.rc(0, 0), 1.0, kTolerance);
+  EXPECT_NEAR(matrix3d.rc(1, 1), 1.0, kTolerance);
+
+  matrix3d_el->setAttribute(html_names::kStyleAttr,
+                            AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  matrix3d = get_transform_matrix(matrix3d_el);
+  EXPECT_NEAR(matrix3d.rc(0, 0), 1.0, kTolerance);
+  EXPECT_NEAR(matrix3d.rc(1, 1), 3.0, kTolerance);
+
+  matrix3d_container->insertBefore(
+      GetDocument().CreateRawElement(html_names::kDivTag), matrix3d_el);
+  UpdateAllLifecyclePhasesForTest();
+  matrix3d = get_transform_matrix(matrix3d_el);
+  EXPECT_NEAR(matrix3d.rc(0, 0), 2.0, kTolerance);
+  EXPECT_NEAR(matrix3d.rc(1, 1), 3.0, kTolerance);
+}
+
+TEST_P(CSSAnimationsTest, OpacityConversionCheckersWithRelativeUnits) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim {
+        from, to {
+          opacity: calc(0.5 + 0.5 * sign(1em - 20px));
+        }
+      }
+      #target {
+        font-size: 10px;
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  EXPECT_NEAR(target->GetComputedStyle()->Opacity(), 0.0f, kTolerance);
+
+  target->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_NEAR(target->GetComputedStyle()->Opacity(), 1.0f, kTolerance);
+}
+
+TEST_P(CSSAnimationsTest, FontVariationSettingsConversionCheckers) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim-multi {
+        from, to {
+          font-variation-settings:
+              'wght' calc(sibling-index() * 100),
+              'wdth' calc((2 + sign(1em - 20px)) * 100);
+        }
+      }
+      @keyframes anim-single {
+        from, to {
+          font-variation-settings:
+              'wght' calc((sibling-index() + 2 + sign(1em - 20px)) * 100);
+        }
+      }
+      #multi {
+        font-size: 10px;
+        animation: anim-multi 10s -5s linear paused;
+      }
+      #single {
+        font-size: 10px;
+        animation: anim-single 10s -5s linear paused;
+      }
+    </style>
+    <div id="multi-container"><div id="multi"></div></div>
+    <div id="single-container"><div id="single"></div></div>
+  )HTML");
+
+  Element* multi_container = GetElementById("multi-container");
+  Element* multi = GetElementById("multi");
+  Element* single = GetElementById("single");
+  ASSERT_TRUE(multi_container);
+  ASSERT_TRUE(multi);
+  ASSERT_TRUE(single);
+
+  const FontVariationSettings* settings =
+      multi->GetComputedStyle()->GetFontDescription().VariationSettings();
+  ASSERT_TRUE(settings);
+  EXPECT_EQ(settings->ToString(), "wdth=100,wght=100");
+
+  multi->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  settings =
+      multi->GetComputedStyle()->GetFontDescription().VariationSettings();
+  ASSERT_TRUE(settings);
+  EXPECT_EQ(settings->ToString(), "wdth=300,wght=100");
+
+  multi_container->insertBefore(
+      GetDocument().CreateRawElement(html_names::kDivTag), multi);
+  UpdateAllLifecyclePhasesForTest();
+  settings =
+      multi->GetComputedStyle()->GetFontDescription().VariationSettings();
+  ASSERT_TRUE(settings);
+  EXPECT_EQ(settings->ToString(), "wdth=300,wght=200");
+
+  settings =
+      single->GetComputedStyle()->GetFontDescription().VariationSettings();
+  ASSERT_TRUE(settings);
+  EXPECT_EQ(settings->ToString(), "wght=200");
+
+  single->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  settings =
+      single->GetComputedStyle()->GetFontDescription().VariationSettings();
+  ASSERT_TRUE(settings);
+  EXPECT_EQ(settings->ToString(), "wght=400");
+}
+
+TEST_P(CSSAnimationsTest, ZoomPercentageConversionCheckersWithRelativeUnits) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim {
+        from, to {
+          zoom: calc(100% + sign(1em - 20px) * 50%);
+        }
+      }
+      #target {
+        font-size: 10px;
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  EXPECT_NEAR(target->GetComputedStyle()->EffectiveZoom(), 0.5f, kTolerance);
+
+  target->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_NEAR(target->GetComputedStyle()->EffectiveZoom(), 1.5f, kTolerance);
+}
+
+TEST_P(CSSAnimationsTest,
+       TimeAndResolutionConversionCheckersWithRelativeUnits) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --t {
+        syntax: "<time>";
+        inherits: false;
+        initial-value: 0s;
+      }
+      @property --r {
+        syntax: "<resolution>";
+        inherits: false;
+        initial-value: 1dppx;
+      }
+      @keyframes anim {
+        from, to {
+          --t: calc(2s + sign(1em - 20px) * 1s);
+          --r: calc(2dppx + sign(1em - 20px) * 1dppx);
+        }
+      }
+      #target {
+        font-size: 10px;
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="target"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  const ComputedStyle* style = target->GetComputedStyle();
+  const CSSVariableData* t_value = style->GetVariableData(AtomicString("--t"));
+  const CSSVariableData* r_value = style->GetVariableData(AtomicString("--r"));
+  ASSERT_TRUE(t_value);
+  ASSERT_TRUE(r_value);
+  EXPECT_EQ(t_value->Serialize(), "1s");
+  EXPECT_EQ(r_value->Serialize(), "1dppx");
+
+  target->setAttribute(html_names::kStyleAttr, AtomicString("font-size: 30px"));
+  UpdateAllLifecyclePhasesForTest();
+  style = target->GetComputedStyle();
+  t_value = style->GetVariableData(AtomicString("--t"));
+  r_value = style->GetVariableData(AtomicString("--r"));
+  ASSERT_TRUE(t_value);
+  ASSERT_TRUE(r_value);
+  EXPECT_EQ(t_value->Serialize(), "3s");
+  EXPECT_EQ(r_value->Serialize(), "3dppx");
+}
+
+TEST_P(CSSAnimationsTest, TreeCountingCheckerPreservesSiblingFunctionsFlag) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @keyframes anim {
+        from, to {
+          scale: calc(sibling-index());
+        }
+      }
+      #target {
+        animation: anim 10s -5s linear paused;
+      }
+    </style>
+    <div id="container"><div id="target"></div></div>
+  )HTML");
+
+  Element* container = GetElementById("container");
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(container);
+  ASSERT_TRUE(target);
+  const ComputedStyle* style = target->GetComputedStyle();
+  const ScaleTransformOperation* scale = style->Scale();
+  ASSERT_TRUE(scale);
+  EXPECT_NEAR(scale->X(), 1.0, kTolerance);
+  EXPECT_TRUE(style->HasSiblingFunctions());
+
+  // An unrelated style recalc hits the cached TreeCountingChecker without
+  // re-converting the keyframe and must preserve HasSiblingFunctions().
+  target->setAttribute(html_names::kStyleAttr, AtomicString("color: green"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(target->GetComputedStyle()->HasSiblingFunctions());
+
+  container->insertBefore(GetDocument().CreateRawElement(html_names::kDivTag),
+                          target);
+  UpdateAllLifecyclePhasesForTest();
+  scale = target->GetComputedStyle()->Scale();
+  ASSERT_TRUE(scale);
+  EXPECT_NEAR(scale->X(), 2.0, kTolerance);
+}
+
 }  // namespace blink
