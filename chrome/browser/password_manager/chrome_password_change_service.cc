@@ -80,6 +80,10 @@ void PopulateChangePasswordUrl(
     details.change_password_url_match->change_password_url =
         std::move(change_pwd_url);
   } else {
+    // TODO(crbug.com/592152421): When `kPasswordChangeWithGlic` is enabled or a
+    // URL override is set, this leaves affiliations and the ePSL empty.
+    // Fix this so they are passed from `AffiliationService` even without a
+    // change-password URL.
     details.change_password_url_match.emplace(std::move(change_pwd_url));
   }
 }

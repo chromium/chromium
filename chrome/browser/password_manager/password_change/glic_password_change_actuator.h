@@ -88,6 +88,8 @@ class GlicPasswordChangeActuator
   void OnUpdatesReceiverDisconnected();
 
   const password_manager::StoredCredential credential_;
+  // Note: This ChangePasswordUrlMatch is not guaranteed
+  // to come with affiliations or the ePSL.
   const affiliations::AffiliationService::ChangePasswordUrlMatch
       change_password_url_match_;
   std::optional<password_manager::PasswordString> generated_password_;

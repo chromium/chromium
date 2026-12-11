@@ -8,7 +8,6 @@
 
 #include "base/check.h"
 #include "base/notimplemented.h"
-#include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/password_manager/password_change/cross_origin_navigation_observer.h"
 #include "chrome/browser/profiles/profile.h"
@@ -100,30 +99,31 @@ ScriptPasswordChangeActuator::ScriptPasswordChangeActuator(
     password_manager::LeakedPasswordDetails leak_details,
     Profile* profile,
     ModelQualityLogsUploader* logs_uploader)
-    : change_password_url_(std::move(leak_details.change_password_url_match)
-                               .value()
-                               .change_password_url),
+    : change_password_url_match_(
+          std::move(leak_details.change_password_url_match).value()),
       username_(std::move(leak_details.credentials.username_value)),
       original_password_(std::move(leak_details.credentials.password_value)),
       profile_(profile),
       logs_uploader_(logs_uploader) {
-  CHECK(change_password_url_.is_valid());
+  CHECK(change_password_url_match_.change_password_url.is_valid());
 }
 
 ScriptPasswordChangeActuator::~ScriptPasswordChangeActuator() = default;
 
 void ScriptPasswordChangeActuator::Start() {
+  // Check for an override from `inject_hidden_executor_for_testing`.
   if (!hidden_executor_) {
-    hidden_executor_ =
-        CreateDetachedWebContents(profile_, change_password_url_);
+    hidden_executor_ = CreateDetachedWebContents(
+        profile_, change_password_url_match_.change_password_url);
   }
   CHECK(GetExecutorWebContents());
   auto* client =
       ChromePasswordManagerClient::FromWebContents(GetExecutorWebContents());
 
   navigation_observer_ = std::make_unique<CrossOriginNavigationObserver>(
-      GetExecutorWebContents(), change_password_url_,
-      AffiliationServiceFactory::GetForProfile(profile_),
+      GetExecutorWebContents(), change_password_url_match_.change_password_url,
+      change_password_url_match_.affiliations,
+      change_password_url_match_.psl_extension_list,
       base::BindOnce(
           &ScriptPasswordChangeActuator::OnCrossOriginNavigationDetected,
           weak_ptr_factory_.GetWeakPtr()));
@@ -165,7 +165,7 @@ void ScriptPasswordChangeActuator::OpenPasswordChangeTab(
   if (!web_contents) {
     web_contents = originator->OpenURL(
         content::OpenURLParams::CreateBrowserInitiated(
-            GURL(change_password_url_),
+            change_password_url_match_.change_password_url,
             ui::mojom::WindowOpenDisposition::kNewForegroundTab,
             ui::PAGE_TRANSITION_LINK),
         /*navigation_handle_callback=*/{});

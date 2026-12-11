@@ -221,6 +221,9 @@ GlicPasswordChangeActuator::GlicPasswordChangeActuator(
     password_manager::StoredCredential credential,
     content::WebContents* originator)
     : credential_(std::move(credential)),
+      // Note: This is only okay for the prototype. The
+      // change_password_url_match lacks affiliations and the ePSL, so some
+      // features might not work as expected.
       change_password_url_match_(credential_.url),
       originator_(originator ? originator->GetWeakPtr() : nullptr) {
   CHECK(change_password_url_match_.change_password_url.is_valid());

@@ -22,6 +22,7 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/affiliations/core/browser/affiliation_service.h"
+#include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/optimization_guide/core/model_quality/test_model_quality_logs_uploader_service.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/password_form.h"
@@ -146,16 +147,27 @@ TEST_F(ScriptPasswordChangeActuatorTest, StartCreatesExecutorAndFormFinder) {
   EXPECT_TRUE(actuator.GetNavigationObserverForTesting());
 }
 
-TEST_F(ScriptPasswordChangeActuatorTest, StartCalledTwiceReusesExecutor) {
-  ScriptPasswordChangeActuator actuator(CreateLeakDetails(), profile(),
+TEST_F(ScriptPasswordChangeActuatorTest,
+       StartForwardsAffiliationsAndPSLExtensionsToNavigationObserver) {
+  password_manager::LeakedPasswordDetails details = CreateLeakDetails();
+  details.change_password_url_match =
+      affiliations::AffiliationService::ChangePasswordUrlMatch(
+          GURL("https://sub.example.com/password/"),
+          {affiliations::FacetURI::FromCanonicalSpec("https://affiliated.org")},
+          {"example.com"});
+  ScriptPasswordChangeActuator actuator(std::move(details), profile(),
                                         GetLogsUploader());
+
   InjectHiddenExecutor(actuator);
   actuator.Start();
-  content::WebContents* first_executor = actuator.GetExecutorWebContents();
-  EXPECT_TRUE(first_executor);
 
-  actuator.Start();
-  EXPECT_EQ(actuator.GetExecutorWebContents(), first_executor);
+  CrossOriginNavigationObserver* observer =
+      actuator.GetNavigationObserverForTesting();
+  ASSERT_TRUE(observer);
+  EXPECT_TRUE(observer->IsNavigationAllowed(GURL("https://affiliated.org/")));
+  // Forbidden by ePSL.
+  EXPECT_FALSE(
+      observer->IsNavigationAllowed(GURL("https://other.example.com/")));
 }
 
 TEST_F(ScriptPasswordChangeActuatorTest, CancelNotifiesObserverAndResetsState) {

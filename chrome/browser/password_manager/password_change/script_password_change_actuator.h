@@ -19,9 +19,9 @@
 #include "chrome/browser/password_manager/password_change/model_quality_logs_uploader.h"
 #include "chrome/browser/password_manager/password_change/password_change_actuator.h"
 #include "chrome/browser/password_manager/password_change/password_change_submission_verifier.h"
+#include "components/affiliations/core/browser/affiliation_service.h"
 #include "components/password_manager/core/browser/password_form_manager.h"
 #include "components/password_manager/core/browser/password_string.h"
-#include "url/gurl.h"
 
 namespace content {
 class WebContents;
@@ -88,7 +88,8 @@ class ScriptPasswordChangeActuator : public PasswordChangeActuator {
   void NotifyStateChanged(PasswordChangeActuator::State new_state);
   void ResetInternalState();
 
-  const GURL change_password_url_;
+  const affiliations::AffiliationService::ChangePasswordUrlMatch
+      change_password_url_match_;
   const std::u16string username_;
   const password_manager::PasswordString original_password_;
   std::optional<password_manager::PasswordString> generated_password_;

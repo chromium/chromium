@@ -4,30 +4,50 @@
 
 #include "chrome/browser/password_manager/password_change/cross_origin_navigation_observer.h"
 
-#include <ranges>
+#include <string>
+#include <utility>
+#include <vector>
 
-#include "base/barrier_closure.h"
-#include "components/affiliations/core/browser/affiliation_service.h"
+#include "base/check.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
-#include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/password_form_manager.h"
-#include "components/password_manager/core/browser/password_manager_client.h"
 #include "content/public/browser/navigation_details.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
+#include "url/gurl.h"
 
 namespace {
 
-std::vector<std::string> ParseFacets(
-    const affiliations::AffiliatedFacets& results,
-    bool success) {
+base::flat_set<std::string> BuildAllowedMainDomains(
+    const GURL& initial_url,
+    base::span<const affiliations::FacetURI> affiliations,
+    const base::flat_set<std::string>& psl_extension_list) {
   std::vector<std::string> domains;
-  std::ranges::transform(results, std::back_inserter(domains),
-                         [](const affiliations::Facet& facet) {
-                           return affiliations::GetExtendedTopLevelDomain(
-                               GURL(facet.uri.potentially_invalid_spec()), {});
-                         });
-  return domains;
+  domains.reserve(affiliations.size() + 1);
+
+  auto add_main_domain = [&](const GURL& url) {
+    if (std::string domain =
+            affiliations::GetExtendedTopLevelDomain(url, psl_extension_list);
+        !domain.empty()) {
+      domains.push_back(std::move(domain));
+    }
+  };
+
+  add_main_domain(initial_url);
+  for (const affiliations::FacetURI& facet : affiliations) {
+    if (!facet.IsValidWebFacetURI()) {
+      continue;
+    }
+    // TODO(crbug.com/595596862): Allowing comparison against the subdomains and
+    // sibling domains of strong affiliations is not how strong
+    // affiliations are meant to be used. They only guarantee that
+    // the facet itself is affiliated. This might still be okay
+    // to allow navigation closer towards an affiliated domain.
+    add_main_domain(GURL(facet.canonical_spec()));
+  }
+
+  return base::flat_set<std::string>(std::move(domains));
 }
 
 }  // namespace
@@ -35,37 +55,18 @@ std::vector<std::string> ParseFacets(
 CrossOriginNavigationObserver::CrossOriginNavigationObserver(
     content::WebContents* web_contents,
     const GURL& initial_url,
-    affiliations::AffiliationService* affiliation_service,
+    base::span<const affiliations::FacetURI> affiliations,
+    base::flat_set<std::string> psl_extension_list,
     base::OnceClosure on_cross_origin_navigation_detected)
-    : web_contents_(web_contents),
+    : content::WebContentsObserver(web_contents),
       initial_origin_(url::Origin::Create(initial_url)),
+      psl_extension_list_(std::move(psl_extension_list)),
+      allowed_main_domains_(BuildAllowedMainDomains(initial_url,
+                                                    affiliations,
+                                                    psl_extension_list_)),
       on_cross_origin_navigation_detected_(
           std::move(on_cross_origin_navigation_detected)) {
-  // Populate the initial domain immediately so synchronous calls to
-  // `IsSameOrAffiliatedDomain()` work before the asynchronous
-  // `AffiliationService` callbacks complete.
-  std::string main_domain =
-      affiliations::GetExtendedTopLevelDomain(initial_url, {});
-  if (!main_domain.empty()) {
-    affiliated_domains_.insert(main_domain);
-  }
-
-  base::RepeatingClosure barrier = base::BarrierClosure(
-      2, base::BindOnce(&CrossOriginNavigationObserver::OnReady,
-                        weak_ptr_factory_.GetWeakPtr()));
-
-  affiliation_service->GetPSLExtensions(
-      base::BindOnce(&CrossOriginNavigationObserver::OnPSLExtensionsReceived,
-                     weak_ptr_factory_.GetWeakPtr(), initial_url)
-          .Then(barrier));
-  affiliation_service->GetAffiliationsAndBranding(
-      affiliations::FacetURI::FromPotentiallyInvalidSpec(
-          initial_url.GetWithEmptyPath().spec()),
-      base::BindOnce(&ParseFacets)
-          .Then(base::BindOnce(
-              &CrossOriginNavigationObserver::OnAffiliationsReceived,
-              weak_ptr_factory_.GetWeakPtr()))
-          .Then(barrier));
+  CHECK(on_cross_origin_navigation_detected_);
 }
 
 CrossOriginNavigationObserver::~CrossOriginNavigationObserver() = default;
@@ -75,16 +76,14 @@ void CrossOriginNavigationObserver::NavigationEntryCommitted(
   if (!load_details.entry) {
     return;
   }
-  if (IsSameOrAffiliatedDomain(load_details.entry->GetURL())) {
+  if (IsNavigationAllowed(load_details.entry->GetURL())) {
     return;
   }
 
-  CHECK(on_cross_origin_navigation_detected_);
-  std::move(on_cross_origin_navigation_detected_).Run();
+  NotifyCrossOriginNavigation();
 }
 
-bool CrossOriginNavigationObserver::IsSameOrAffiliatedDomain(
-    const GURL& url) const {
+bool CrossOriginNavigationObserver::IsNavigationAllowed(const GURL& url) const {
   if (url.scheme() != initial_origin_.scheme() ||
       url.EffectiveIntPort() != initial_origin_.port()) {
     return false;
@@ -96,28 +95,13 @@ bool CrossOriginNavigationObserver::IsSameOrAffiliatedDomain(
   if (domain.empty()) {
     return initial_origin_.IsSameOriginWith(url);
   }
-  return affiliated_domains_.contains(domain);
+  return allowed_main_domains_.contains(domain);
 }
 
-void CrossOriginNavigationObserver::OnPSLExtensionsReceived(
-    const GURL& initial_url,
-    std::vector<std::string> psl_extension_list) {
-  psl_extension_list_ = base::flat_set<std::string>(
-      std::make_move_iterator(psl_extension_list.begin()),
-      std::make_move_iterator(psl_extension_list.end()));
-
-  std::string main_domain =
-      affiliations::GetExtendedTopLevelDomain(initial_url, psl_extension_list_);
-  if (!main_domain.empty()) {
-    affiliated_domains_.insert(main_domain);
-  }
-}
-
-void CrossOriginNavigationObserver::OnAffiliationsReceived(
-    std::vector<std::string> affiliations) {
-  affiliated_domains_.insert_range(std::views::as_rvalue(affiliations));
-}
-
-void CrossOriginNavigationObserver::OnReady() {
-  Observe(web_contents_);
+void CrossOriginNavigationObserver::NotifyCrossOriginNavigation() {
+  CHECK(on_cross_origin_navigation_detected_);
+  // Stop observing before running the `OnceClosure` so subsequent navigations
+  // cannot trigger it again.
+  Observe(nullptr);
+  std::move(on_cross_origin_navigation_detected_).Run();
 }

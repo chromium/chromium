@@ -10,7 +10,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
-#include "chrome/browser/affiliations/affiliation_service_factory.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
@@ -212,7 +211,7 @@ void PasswordChangeDelegateImpl::OnOtpNotFound() {
   // Stop listening for the removal of an OTP field.
   otp_fields_submitted_subscription_ = {};
 
-  if (navigation_observer_ && !navigation_observer_->IsSameOrAffiliatedDomain(
+  if (navigation_observer_ && !navigation_observer_->IsNavigationAllowed(
                                   originator_->GetLastCommittedURL())) {
     // We may have detected an OTP submission that is actually a cross domain
     // navigation. In this case we want to abort the flow because the user
@@ -672,7 +671,8 @@ void PasswordChangeDelegateImpl::ObserveCrossOriginNavigationInOriginator() {
   }
   navigation_observer_ = std::make_unique<CrossOriginNavigationObserver>(
       originator_.get(), originator_->GetURL(),
-      AffiliationServiceFactory::GetForProfile(profile_),
+      leak_details_.change_password_url_match->affiliations,
+      leak_details_.change_password_url_match->psl_extension_list,
       base::BindOnce(
           &PasswordChangeDelegateImpl::OnCrossOriginNavigationDetected,
           weak_ptr_factory_.GetWeakPtr()));
