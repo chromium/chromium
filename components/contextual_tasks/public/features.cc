@@ -506,6 +506,9 @@ BASE_FEATURE(kContextualTasksSidePanelRearchitecture,
 BASE_FEATURE(kContextualTasksSidePanelRearchitectureExpandToFullTab,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kContextualTasksSidePanelAllowWindowOpen,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kContextualTasksEnableStickyConversation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1368,6 +1371,11 @@ bool IsContextualTasksSidePanelRearchitectureExpandToFullTabEnabled() {
   return IsContextualTasksSidePanelRearchitectureEnabled() &&
          base::FeatureList::IsEnabled(
              kContextualTasksSidePanelRearchitectureExpandToFullTab);
+}
+
+bool IsContextualTasksSidePanelAllowWindowOpenEnabled() {
+  return IsContextualTasksSidePanelRearchitectureEnabled() &&
+         base::FeatureList::IsEnabled(kContextualTasksSidePanelAllowWindowOpen);
 }
 
 bool IsContextualTasksClobberActiveTabEnabled() {

@@ -16,6 +16,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/uuid.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_cookie_synchronizer.h"
@@ -43,7 +44,9 @@
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
+#include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -67,6 +70,7 @@
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -105,11 +109,13 @@ class MockLensSearchController : public LensSearchController {
 
 class FakeContextualTasksUiService : public ContextualTasksUiService {
  public:
-  explicit FakeContextualTasksUiService(Profile* profile)
+  explicit FakeContextualTasksUiService(
+      Profile* profile,
+      ContextualTasksService* contextual_tasks_service = nullptr)
       : ContextualTasksUiService(
             profile,
             std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
-            /*contextual_tasks_service=*/nullptr,
+            contextual_tasks_service,
             /*identity_manager=*/nullptr,
             /*aim_eligibility_service=*/nullptr,
             /*eligibility_manager=*/nullptr,
@@ -150,11 +156,15 @@ class ContextualTasksWebViewTest : public testing::Test {
         .WillByDefault(ReturnRef(unowned_user_data_host_));
 
     ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
-        profile_, base::BindRepeating([](content::BrowserContext* context)
-                                          -> std::unique_ptr<KeyedService> {
-          return std::make_unique<FakeContextualTasksUiService>(
-              Profile::FromBrowserContext(context));
-        }));
+        profile_, base::BindRepeating(
+                      [](ContextualTasksService* tasks_service,
+                         content::BrowserContext* context)
+                          -> std::unique_ptr<KeyedService> {
+                        return std::make_unique<FakeContextualTasksUiService>(
+                            Profile::FromBrowserContext(context),
+                            tasks_service);
+                      },
+                      &mock_contextual_tasks_service_));
   }
 
   void TearDown() override {
@@ -167,6 +177,7 @@ class ContextualTasksWebViewTest : public testing::Test {
   content::BrowserTaskEnvironment task_environment_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
+  NiceMock<MockContextualTasksService> mock_contextual_tasks_service_;
   TestingProfileManager profile_manager_{TestingBrowserProcess::GetGlobal()};
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   base::test::ScopedFeatureList feature_list_;
@@ -662,6 +673,16 @@ class MockTabWebContentsDelegate : public content::WebContentsDelegate {
                const content::OpenURLParams& params,
                base::OnceCallback<void(content::NavigationHandle&)>
                    navigation_handle_callback),
+              (override));
+  MOCK_METHOD(content::WebContents*,
+              AddNewContents,
+              (content::WebContents * source,
+               std::unique_ptr<content::WebContents> new_contents,
+               const GURL& target_url,
+               ui::mojom::WindowOpenDisposition disposition,
+               const blink::mojom::WindowFeatures& window_features,
+               bool user_gesture,
+               bool* was_blocked),
               (override));
 };
 
@@ -2014,6 +2035,168 @@ TEST_F(ContextualTasksWebViewFocusTest,
   permission_controller.UnregisterWebContents(web_contents.get());
   web_view->SetWebContents(nullptr);
   widget.reset();
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_ForwardsTabAndAssociatesTask) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(task_id)));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  content::WebContents* raw_new_contents = new_contents.get();
+  const GURL target_url("https://example.com/");
+
+  EXPECT_CALL(mock_contextual_tasks_service_, AssociateTabWithTask(task_id, _))
+      .Times(1);
+  EXPECT_CALL(
+      tab_delegate,
+      AddNewContents(tab_contents.get(), _, target_url,
+                     ui::mojom::WindowOpenDisposition::kNewForegroundTab, _,
+                     true, _))
+      .WillOnce(Return(raw_new_contents));
+
+  bool was_blocked = false;
+  EXPECT_EQ(
+      raw_new_contents,
+      web_view_->AddNewContents(
+          panel_contents.get(), std::move(new_contents), target_url,
+          ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+          blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked));
+  EXPECT_FALSE(was_blocked);
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_ForwardsPopupWithoutTaskAssociation) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ON_CALL(panel_controller, GetCurrentTask())
+      .WillByDefault(Return(ContextualTask(base::Uuid::GenerateRandomV4())));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  std::unique_ptr<content::WebContents> new_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  content::WebContents* raw_new_contents = new_contents.get();
+  const GURL target_url("https://example.com/");
+
+  EXPECT_CALL(mock_contextual_tasks_service_, AssociateTabWithTask(_, _))
+      .Times(0);
+  EXPECT_CALL(
+      tab_delegate,
+      AddNewContents(tab_contents.get(), _, target_url,
+                     ui::mojom::WindowOpenDisposition::kNewPopup, _, true, _))
+      .WillOnce(Return(raw_new_contents));
+
+  bool was_blocked = false;
+  EXPECT_EQ(
+      raw_new_contents,
+      web_view_->AddNewContents(
+          panel_contents.get(), std::move(new_contents), target_url,
+          ui::mojom::WindowOpenDisposition::kNewPopup,
+          blink::mojom::WindowFeatures(), /*user_gesture=*/true, &was_blocked));
+  EXPECT_FALSE(was_blocked);
+
+  tab_contents->SetDelegate(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       AddNewContents_RejectsHiddenPiPAndDisallowedScheme) {
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> tab_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  NiceMock<MockTabWebContentsDelegate> tab_delegate;
+  tab_contents->SetDelegate(&tab_delegate);
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(tab_contents.get()));
+  ON_CALL(*browser_window_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  std::unique_ptr<content::WebContents> panel_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  web_view_->SetWebContents(panel_contents.get());
+
+  EXPECT_CALL(tab_delegate, AddNewContents(_, _, _, _, _, _, _)).Times(0);
+
+  // Disallowed scheme.
+  {
+    bool was_blocked = false;
+    EXPECT_EQ(nullptr, web_view_->AddNewContents(
+                           panel_contents.get(),
+                           content::WebContentsTester::CreateTestWebContents(
+                               profile_, nullptr),
+                           GURL("javascript:alert(1)"),
+                           ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                           blink::mojom::WindowFeatures(),
+                           /*user_gesture=*/true, &was_blocked));
+    EXPECT_TRUE(was_blocked);
+  }
+
+  // Picture-in-Picture disposition.
+  {
+    bool was_blocked = false;
+    EXPECT_EQ(nullptr,
+              web_view_->AddNewContents(
+                  panel_contents.get(),
+                  content::WebContentsTester::CreateTestWebContents(profile_,
+                                                                    nullptr),
+                  GURL("https://example.com/"),
+                  ui::mojom::WindowOpenDisposition::kNewPictureInPicture,
+                  blink::mojom::WindowFeatures(), /*user_gesture=*/true,
+                  &was_blocked));
+    EXPECT_TRUE(was_blocked);
+  }
+
+  // Hidden source WebContents.
+  panel_contents->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
+  {
+    bool was_blocked = false;
+    EXPECT_EQ(nullptr, web_view_->AddNewContents(
+                           panel_contents.get(),
+                           content::WebContentsTester::CreateTestWebContents(
+                               profile_, nullptr),
+                           GURL("https://example.com/"),
+                           ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+                           blink::mojom::WindowFeatures(),
+                           /*user_gesture=*/true, &was_blocked));
+    EXPECT_TRUE(was_blocked);
+  }
+
+  tab_contents->SetDelegate(nullptr);
 }
 
 }  // namespace

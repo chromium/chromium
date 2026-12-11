@@ -4,6 +4,7 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -26,6 +27,7 @@
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/sessions/session_tab_helper_factory.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -51,6 +53,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/page_zoom.h"
 #include "extensions/browser/view_type_utils.h"
@@ -865,6 +868,63 @@ content::WebContents* ContextualTasksWebView::OpenURLFromTab(
     return new_contents;
   }
   return nullptr;
+}
+
+content::WebContents* ContextualTasksWebView::AddNewContents(
+    content::WebContents* source,
+    std::unique_ptr<content::WebContents> new_contents,
+    const GURL& target_url,
+    ui::mojom::WindowOpenDisposition disposition,
+    const blink::mojom::WindowFeatures& window_features,
+    bool user_gesture,
+    bool* was_blocked) {
+  auto reject = [&]() -> content::WebContents* {
+    if (was_blocked) {
+      *was_blocked = true;
+    }
+    return nullptr;
+  };
+
+  if (!IsContextualTasksSidePanelAllowWindowOpenEnabled() || !source ||
+      source != web_contents() || !new_contents ||
+      source->GetVisibility() == content::Visibility::HIDDEN ||
+      disposition == ui::mojom::WindowOpenDisposition::kNewPictureInPicture ||
+      !ContextualTasksUiService::IsAllowedWindowOpenTargetUrl(target_url) ||
+      !browser_window_) {
+    return reject();
+  }
+
+  tabs::TabInterface* active_tab = browser_window_->GetActiveTabInterface();
+  content::WebContents* tab_contents =
+      active_tab ? active_tab->GetContents() : nullptr;
+  if (!tab_contents || !tab_contents->GetDelegate()) {
+    return reject();
+  }
+
+  // Only pre-associate tab dispositions that open in this browser window so
+  // activating the new tab keeps the side panel open; popups and separate
+  // windows do not host the side panel.
+  const bool opens_in_tab_strip =
+      disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
+      disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab;
+  if (opens_in_tab_strip &&
+      new_contents->GetBrowserContext() == source->GetBrowserContext()) {
+    auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+        source->GetBrowserContext());
+    auto* controller = ContextualTasksPanelController::From(browser_window_);
+    if (ui_service && controller) {
+      if (std::optional<ContextualTask> current_task =
+              controller->GetCurrentTask()) {
+        CreateSessionServiceTabHelper(new_contents.get());
+        ui_service->AssociateWebContentsToTask(new_contents.get(),
+                                               current_task->GetTaskId());
+      }
+    }
+  }
+
+  return tab_contents->GetDelegate()->AddNewContents(
+      tab_contents, std::move(new_contents), target_url, disposition,
+      window_features, user_gesture, was_blocked);
 }
 
 void ContextualTasksWebView::RunFileChooser(

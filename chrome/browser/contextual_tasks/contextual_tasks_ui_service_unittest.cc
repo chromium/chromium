@@ -64,6 +64,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/page_navigator.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
@@ -4553,6 +4554,173 @@ TEST_F(
 
   run_loop.Run();
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ContextualTasksUiServiceTest,
+       HandleNavigation_PostRearchitecture_AllowsWindowOpenWithUserGesture) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
+      {contextual_tasks::kContextualTasksClobberActiveTab});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(testing::Return(false));
+
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL("https://www.google.com/search?q=shoes"));
+  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  const GURL target_url("https://www.example.com/");
+  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+  content::OpenURLParams params =
+      CreateOpenUrlParams(target_url, /*is_renderer_initiated=*/true);
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  params.user_gesture = true;
+
+  // Returning false allows `CanCreateWindow` to return true so `window.open()`
+  // returns a non-null `Window` handle and forwards to `AddNewContents`.
+  EXPECT_FALSE(service_for_nav_->HandleNavigation(
+      std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+      /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       HandleNavigation_PostRearchitecture_KillswitchDisablesWindowOpen) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
+      {contextual_tasks::kContextualTasksClobberActiveTab,
+       contextual_tasks::kContextualTasksSidePanelAllowWindowOpen});
+
+  ON_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillByDefault(testing::Return(false));
+
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  content::WebContentsTester::For(web_contents.get())
+      ->SetLastCommittedURL(GURL("https://www.google.com/search?q=shoes"));
+  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  const GURL target_url("https://www.example.com/");
+  base::RunLoop run_loop;
+  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _))
+      .WillOnce(testing::InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+
+  content::OpenURLParams params =
+      CreateOpenUrlParams(target_url, /*is_renderer_initiated=*/true);
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  params.user_gesture = true;
+
+  EXPECT_TRUE(service_for_nav_->HandleNavigation(
+      std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+      /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+      /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+      blink::mojom::WindowFeatures()));
+  run_loop.Run();
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       HandleNavigation_PostRearchitecture_BlocksDisallowedWindowOpen) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
+      {contextual_tasks::kContextualTasksClobberActiveTab});
+
+  auto web_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  web_contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+  // Without user gesture.
+  {
+    content::OpenURLParams params = CreateOpenUrlParams(
+        GURL("https://www.example.com/"), /*is_renderer_initiated=*/true);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.user_gesture = false;
+    EXPECT_TRUE(service_for_nav_->HandleNavigation(
+        std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+        /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()));
+  }
+
+  // Disallowed scheme.
+  {
+    content::OpenURLParams params = CreateOpenUrlParams(
+        GURL("javascript:alert(1)"), /*is_renderer_initiated=*/true);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.user_gesture = true;
+    EXPECT_TRUE(service_for_nav_->HandleNavigation(
+        std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+        /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()));
+  }
+
+  // Picture-in-Picture disposition.
+  {
+    content::OpenURLParams params = CreateOpenUrlParams(
+        GURL("https://www.example.com/"), /*is_renderer_initiated=*/true);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewPictureInPicture;
+    params.user_gesture = true;
+    EXPECT_TRUE(service_for_nav_->HandleNavigation(
+        std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+        /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()));
+  }
+
+  // Hidden side panel.
+  web_contents->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
+  {
+    content::OpenURLParams params = CreateOpenUrlParams(
+        GURL("https://www.example.com/"), /*is_renderer_initiated=*/true);
+    params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+    params.user_gesture = true;
+    EXPECT_TRUE(service_for_nav_->HandleNavigation(
+        std::move(params), web_contents.get(), /*is_from_embedded_page=*/false,
+        /*from_can_create_window=*/true, /*is_same_site_or_from_ui=*/false,
+        /*is_mobile_ua=*/false, std::nullopt, std::nullopt,
+        blink::mojom::WindowFeatures()));
+  }
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       HandleNavigation_PostRearchitecture_BlocksCrossWebContentsOpenerNav) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {contextual_tasks::kContextualTasksSidePanelRearchitecture},
+      {contextual_tasks::kContextualTasksClobberActiveTab});
+
+  auto panel_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  auto child_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  service_for_nav_->SetIsWebContentsInSidePanelForTesting(true);
+
+  EXPECT_CALL(*service_for_nav_, OpenUrl(_, _, _)).Times(0);
+
+  EXPECT_TRUE(service_for_nav_->HandleNavigation(
+      CreateOpenUrlParams(GURL("https://www.google.com/search?q=hijack"),
+                          /*is_renderer_initiated=*/true),
+      panel_contents.get(), /*is_from_embedded_page=*/false,
+      /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
+      /*is_mobile_ua=*/false, std::nullopt,
+      child_contents->GetPrimaryMainFrame()->GetGlobalFrameToken(),
+      blink::mojom::WindowFeatures()));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(
     ContextualTasksUiServiceTest,

@@ -162,6 +162,11 @@ BASE_DECLARE_FEATURE(kContextualTasksSidePanelRearchitecture);
 // `kContextualTasksSidePanelRearchitecture` is enabled.
 BASE_DECLARE_FEATURE(kContextualTasksSidePanelRearchitectureExpandToFullTab);
 
+// Killswitch for allowing `window.open()` to create windows natively from the
+// desktop rearchitected side panel. Has no effect unless
+// `kContextualTasksSidePanelRearchitecture` is enabled.
+BASE_DECLARE_FEATURE(kContextualTasksSidePanelAllowWindowOpen);
+
 // Enables sticky conversation UI that follows the user around.
 BASE_DECLARE_FEATURE(kContextualTasksEnableStickyConversation);
 
@@ -759,6 +764,8 @@ extern bool IsContextualTasksRearchitectureEnabled();
 extern bool IsContextualTasksSidePanelRearchitectureEnabled();
 // Returns whether the rearchitected side panel may expand to a full tab.
 extern bool IsContextualTasksSidePanelRearchitectureExpandToFullTabEnabled();
+// Returns whether the rearchitected side panel allows native `window.open()`.
+extern bool IsContextualTasksSidePanelAllowWindowOpenEnabled();
 extern bool IsContextualTasksClobberActiveTabEnabled();
 extern bool IsContextualTasksTabBasedSuggestionsEnabled();
 extern bool IsContextualTasksUnboundedMenuEnabled();

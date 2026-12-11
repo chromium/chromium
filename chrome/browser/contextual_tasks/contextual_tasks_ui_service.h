@@ -183,6 +183,10 @@ class ContextualTasksUiService : public KeyedService {
       content::OpenURLParams url_params,
       base::WeakPtr<ContextualTasksUIInterface> web_ui_interface);
 
+  // Returns true if `url` is allowed as a `window.open()` target from the
+  // desktop rearchitected side panel.
+  static bool IsAllowedWindowOpenTargetUrl(const GURL& url);
+
   // A notification that a navigation is occurring. This method gives the
   // service the opportunity to prevent the navigation from happening in
   // order to handle it manually. Returns true if the navigation is being
