@@ -242,6 +242,11 @@ static const char* kInterstitialWaitingContent = "Waiting for permission";
 
   // Check the previously used tabs are maintained.
   [ChromeEarlGrey waitForMainTabCount:3];
+  // Wait for the active tab to finish restoring its page. Otherwise, the
+  // restore navigation can record an extra filtering sample after the
+  // histogram tester is set up, or commit after the filtering change so that
+  // the tab is not reloaded with the interstitial.
+  [ChromeEarlGrey waitForWebStateContainingText:kEchoContent];
   // Set up histogram tracking before changing the filtering behaviour.
   chrome_test_util::GREYAssertErrorNil(
       [MetricsAppInterface setupHistogramTester]);
