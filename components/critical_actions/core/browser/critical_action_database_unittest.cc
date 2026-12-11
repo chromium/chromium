@@ -55,6 +55,15 @@ class CriticalActionDatabaseTest : public testing::Test {
     return entry;
   }
 
+  // Returns the raw bytes of the database file. Chromium builds SQLite with
+  // SQLITE_SECURE_DELETE, so deleted content is overwritten and must not show
+  // up here. The database must be closed so that everything is on disk.
+  std::string ReadDatabaseFile() {
+    std::string contents;
+    EXPECT_TRUE(base::ReadFileToString(db_path_, &contents));
+    return contents;
+  }
+
   base::test::TaskEnvironment task_environment_;
   base::ScopedTempDir temp_dir_;
   base::FilePath db_path_;
@@ -330,6 +339,123 @@ TEST_F(CriticalActionDatabaseTest, DeleteByVisitIds) {
       database.GetCriticalAction(entry3.critical_action_id).has_value());
 
   database.Close();
+}
+
+// The conversation anchor is stored on the entry row, so every deletion path
+// must remove it together with the action, while other actions keep theirs.
+TEST_F(CriticalActionDatabaseTest, DeleteSingleEntryRemovesConversationAnchor) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  CriticalActionEntry deleted = CreateDefaultEntry();
+  deleted.conversation_id = "conv_1";
+  deleted.conversation_anchor_id = "r_deleted";
+  ASSERT_TRUE(database.AddCriticalAction(deleted));
+
+  CriticalActionEntry kept = CreateDefaultEntry();
+  kept.conversation_id = "conv_1";
+  kept.conversation_anchor_id = "r_kept";
+  ASSERT_TRUE(database.AddCriticalAction(kept));
+
+  EXPECT_TRUE(database.DeleteCriticalAction(deleted.critical_action_id));
+
+  std::optional<CriticalActionEntry> retrieved_kept =
+      database.GetCriticalAction(kept.critical_action_id);
+  ASSERT_TRUE(retrieved_kept.has_value());
+  EXPECT_EQ(*retrieved_kept, kept);
+  database.Close();
+
+  const std::string contents = ReadDatabaseFile();
+  EXPECT_THAT(contents, Not(HasSubstr("r_deleted")));
+  EXPECT_THAT(contents, HasSubstr("r_kept"));
+}
+
+TEST_F(CriticalActionDatabaseTest, DeleteInTimeRangeRemovesConversationAnchor) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  const base::Time base_time = base::Time::Now();
+
+  CriticalActionEntry deleted = CreateDefaultEntry();
+  deleted.timestamp = base_time;
+  deleted.conversation_id = "conv_1";
+  deleted.conversation_anchor_id = "r_deleted";
+  ASSERT_TRUE(database.AddCriticalAction(deleted));
+
+  CriticalActionEntry kept = CreateDefaultEntry();
+  kept.timestamp = base_time - base::Hours(2);
+  kept.conversation_id = "conv_1";
+  kept.conversation_anchor_id = "r_kept";
+  ASSERT_TRUE(database.AddCriticalAction(kept));
+
+  EXPECT_TRUE(database.DeleteCriticalActionsInTimeRange(
+      base_time - base::Hours(1), base_time + base::Hours(1)));
+
+  std::optional<CriticalActionEntry> retrieved_kept =
+      database.GetCriticalAction(kept.critical_action_id);
+  ASSERT_TRUE(retrieved_kept.has_value());
+  EXPECT_EQ(*retrieved_kept, kept);
+  database.Close();
+
+  const std::string contents = ReadDatabaseFile();
+  EXPECT_THAT(contents, Not(HasSubstr("r_deleted")));
+  EXPECT_THAT(contents, HasSubstr("r_kept"));
+}
+
+TEST_F(CriticalActionDatabaseTest, DeleteAllRemovesConversationAnchors) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  CriticalActionEntry first = CreateDefaultEntry();
+  first.conversation_id = "conv_1";
+  first.conversation_anchor_id = "r_deleted_1";
+  ASSERT_TRUE(database.AddCriticalAction(first));
+
+  CriticalActionEntry second = CreateDefaultEntry();
+  second.conversation_id = "conv_2";
+  second.conversation_anchor_id = "r_deleted_2";
+  ASSERT_TRUE(database.AddCriticalAction(second));
+
+  EXPECT_TRUE(database.DeleteAllCriticalActions());
+
+  EXPECT_FALSE(
+      database.GetCriticalAction(first.critical_action_id).has_value());
+  EXPECT_FALSE(
+      database.GetCriticalAction(second.critical_action_id).has_value());
+  database.Close();
+
+  const std::string contents = ReadDatabaseFile();
+  EXPECT_THAT(contents, Not(HasSubstr("r_deleted_1")));
+  EXPECT_THAT(contents, Not(HasSubstr("r_deleted_2")));
+}
+
+TEST_F(CriticalActionDatabaseTest, DeleteByVisitIdsRemovesConversationAnchor) {
+  CriticalActionDatabase database(db_path_);
+  ASSERT_EQ(database.Init(), InitStatus::kOk);
+
+  CriticalActionEntry deleted = CreateDefaultEntry();
+  deleted.visit_id = 101;
+  deleted.conversation_id = "conv_1";
+  deleted.conversation_anchor_id = "r_deleted";
+  ASSERT_TRUE(database.AddCriticalAction(deleted));
+
+  CriticalActionEntry kept = CreateDefaultEntry();
+  kept.visit_id = 102;
+  kept.conversation_id = "conv_1";
+  kept.conversation_anchor_id = "r_kept";
+  ASSERT_TRUE(database.AddCriticalAction(kept));
+
+  EXPECT_TRUE(database.DeleteCriticalActionsByVisitIds({101}));
+
+  std::optional<CriticalActionEntry> retrieved_kept =
+      database.GetCriticalAction(kept.critical_action_id);
+  ASSERT_TRUE(retrieved_kept.has_value());
+  EXPECT_EQ(*retrieved_kept, kept);
+  database.Close();
+
+  const std::string contents = ReadDatabaseFile();
+  EXPECT_THAT(contents, Not(HasSubstr("r_deleted")));
+  EXPECT_THAT(contents, HasSubstr("r_kept"));
 }
 
 TEST_F(CriticalActionDatabaseTest, GetCriticalActionsWithOptions) {
