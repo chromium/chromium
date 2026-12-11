@@ -6,8 +6,11 @@
 
 #include "base/feature_list.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/task/single_thread_task_runner.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
+#include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/streams/readable_byte_stream_controller.h"
 #include "third_party/blink/renderer/core/streams/readable_stream_byob_request.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_typed_array.h"
@@ -29,7 +32,10 @@ SerialPortUnderlyingSource::SerialPortUnderlyingSource(
     mojo::ScopedDataPipeConsumerHandle handle)
     : ExecutionContextLifecycleObserver(ExecutionContext::From(script_state)),
       data_pipe_(std::move(handle)),
-      watcher_(FROM_HERE, mojo::SimpleWatcher::ArmingPolicy::MANUAL),
+      watcher_(
+          FROM_HERE,
+          mojo::SimpleWatcher::ArmingPolicy::MANUAL,
+          GetExecutionContext()->GetTaskRunner(TaskType::kMiscPlatformAPI)),
       script_state_(script_state),
       serial_port_(serial_port) {
   watcher_.Watch(data_pipe_.get(), MOJO_HANDLE_SIGNAL_READABLE,
