@@ -103,6 +103,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileKey;
 import org.chromium.chrome.browser.tab.Tab;
@@ -111,6 +112,8 @@ import org.chromium.chrome.browser.util.HashUtil;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
 import org.chromium.ui.test.util.MockitoHelper;
@@ -2125,14 +2128,42 @@ public class NtpCustomizationUtilsUnitTest {
 
     @Test
     public void testThemeTipBottomSheetShownTimestamp() {
-        assertFalse(NtpCustomizationUtils.isThemeTipBottomSheetShownFromSharedPreference());
+        Profile profile = mock(Profile.class);
+        Profile incognitoProfile = mock(Profile.class);
+        when(profile.getOriginalProfile()).thenReturn(profile);
+        when(incognitoProfile.getOriginalProfile()).thenReturn(profile);
+        PrefService prefService = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(profile, prefService);
+
+        assertFalse(NtpCustomizationUtils.isThemeTipBottomSheetShown(profile));
+        assertEquals(0, NtpCustomizationUtils.getThemeTipBottomSheetShownTimestamp(profile));
 
         long timestamp = 100L;
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(timestamp);
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(profile, timestamp);
         assertEquals(
-                timestamp,
-                NtpCustomizationUtils.getThemeTipBottomSheetShownTimestampFromSharedPreference());
-        assertTrue(NtpCustomizationUtils.isThemeTipBottomSheetShownFromSharedPreference());
+                timestamp, NtpCustomizationUtils.getThemeTipBottomSheetShownTimestamp(profile));
+        assertTrue(NtpCustomizationUtils.isThemeTipBottomSheetShown(profile));
+        // Off-the-record profiles share the value of their original profile.
+        assertTrue(NtpCustomizationUtils.isThemeTipBottomSheetShown(incognitoProfile));
+
+        NtpCustomizationUtils.resetThemeTipBottomSheetShownTimestampForTesting(profile);
+        assertFalse(NtpCustomizationUtils.isThemeTipBottomSheetShown(profile));
+    }
+
+    @Test
+    public void testThemeSnackbarShown() {
+        Profile profile = mock(Profile.class);
+        Profile incognitoProfile = mock(Profile.class);
+        when(profile.getOriginalProfile()).thenReturn(profile);
+        when(incognitoProfile.getOriginalProfile()).thenReturn(profile);
+        PrefService prefService = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(profile, prefService);
+
+        assertFalse(NtpCustomizationUtils.isThemeSnackbarShown(profile));
+
+        NtpCustomizationUtils.setThemeSnackbarShown(incognitoProfile, true);
+        assertTrue(NtpCustomizationUtils.isThemeSnackbarShown(profile));
+        assertTrue(prefService.getBoolean(Pref.NTP_CUSTOMIZATION_THEME_SNACKBAR_SHOWN));
     }
 
     @Test

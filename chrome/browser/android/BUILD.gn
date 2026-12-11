@@ -1332,6 +1332,7 @@ source_set("unit_tests") {
     "//chrome/browser/history",
     "//chrome/browser/keyboard_accessory/android:impl",
     "//chrome/browser/media/webrtc",
+    "//chrome/browser/new_tab_page/prefs",
     "//chrome/browser/password_manager/factories",
     "//chrome/browser/permissions",
     "//chrome/browser/persisted_state_db",

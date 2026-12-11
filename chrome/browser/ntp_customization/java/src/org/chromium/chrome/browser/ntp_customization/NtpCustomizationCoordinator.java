@@ -323,7 +323,7 @@ public class NtpCustomizationCoordinator {
 
     private void onCustomizeButtonClicked(View view) {
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, /* taskId= */ 0);
+                assumeNonNull(mProfileSupplier.get()), SnackBarState.PROMO_OPEN, /* taskId= */ 0);
         showThemeBottomSheet();
     }
 

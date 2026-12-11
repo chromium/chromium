@@ -30,8 +30,6 @@ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_C
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR_DARK;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_PRIMARY_COLOR_FOR_DAILY_REFRESH;
 import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN;
-import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS;
 import static org.chromium.chrome.browser.url_constants.UrlOverrideUtils.isWebUiNtpOverrideEnabled;
 import static org.chromium.components.browser_ui.styles.SemanticColorUtils.getDefaultIconColor;
 
@@ -107,6 +105,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
@@ -118,6 +117,7 @@ import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcherConfig;
 import org.chromium.components.image_fetcher.ImageFetcherFactory;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.net.NetworkTrafficAnnotationTag;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
@@ -1137,27 +1137,35 @@ public class NtpCustomizationUtils {
     }
 
     /**
-     * Sets the timestamp when the theme tip bottom sheet has been shown to the SharedPreference.
+     * Sets the timestamp when the theme tip bottom sheet has been shown. Off-the-record profiles
+     * share the value of their original profile.
+     *
+     * @param profile The profile showing the bottom sheet.
+     * @param timestamp The time in milliseconds since the Unix epoch.
      */
-    public static void setThemeTipBottomSheetShownTimestampToSharedPreference(long timestamp) {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        prefsManager.writeLong(
-                NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS, timestamp);
+    public static void setThemeTipBottomSheetShownTimestamp(Profile profile, long timestamp) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .setLong(Pref.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP, timestamp);
     }
 
     /**
-     * Gets the timestamp when the theme tip bottom sheet has been shown from the SharedPreference.
+     * Gets the timestamp when the theme tip bottom sheet has been shown, or 0 if it hasn't.
+     *
+     * @param profile The profile whose value is read.
      */
-    public static long getThemeTipBottomSheetShownTimestampFromSharedPreference() {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        return prefsManager.readLong(
-                NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS, 0);
+    public static long getThemeTipBottomSheetShownTimestamp(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getLong(Pref.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP);
     }
 
-    /** Returns whether the theme tip bottom sheet has been shown before. */
-    public static boolean isThemeTipBottomSheetShownFromSharedPreference() {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        return prefsManager.contains(NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS);
+    /**
+     * Returns whether the theme tip bottom sheet has been shown before.
+     *
+     * @param profile The profile whose value is read.
+     */
+    public static boolean isThemeTipBottomSheetShown(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .hasPrefPath(Pref.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP);
     }
 
     /** Sets the background image file path to SharedPreference. */
@@ -1172,16 +1180,26 @@ public class NtpCustomizationUtils {
         return prefsManager.readString(NTP_CUSTOMIZATION_BACKGROUND_IMAGE_FILE_PATH, null);
     }
 
-    /** Sets whether the customized NTP theme snackbar has been shown to the SharedPreference. */
-    public static void setThemeSnackbarShownToSharedPreference(boolean shown) {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        prefsManager.writeBoolean(NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN, shown);
+    /**
+     * Sets whether the customized NTP theme snackbar has been shown. Off-the-record profiles share
+     * the value of their original profile.
+     *
+     * @param profile The profile showing the snackbar.
+     * @param shown Whether the snackbar has been shown.
+     */
+    public static void setThemeSnackbarShown(Profile profile, boolean shown) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .setBoolean(Pref.NTP_CUSTOMIZATION_THEME_SNACKBAR_SHOWN, shown);
     }
 
-    /** Gets whether the customized NTP theme snackbar has been shown from the SharedPreference. */
-    public static boolean isThemeSnackbarShownFromSharedPreference() {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        return prefsManager.readBoolean(NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN, false);
+    /**
+     * Gets whether the customized NTP theme snackbar has been shown.
+     *
+     * @param profile The profile whose value is read.
+     */
+    public static boolean isThemeSnackbarShown(Profile profile) {
+        return UserPrefs.get(profile.getOriginalProfile())
+                .getBoolean(Pref.NTP_CUSTOMIZATION_THEME_SNACKBAR_SHOWN);
     }
 
     /**
@@ -2088,8 +2106,6 @@ public class NtpCustomizationUtils {
     public static void resetSharedPreferenceForTesting() {
         removeAllNtpBackgroundDataFromSharedPreference();
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        prefsManager.removeKey(NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS);
-        prefsManager.removeKey(NTP_CUSTOMIZATION_THEME_IS_SNACKBAR_SHOWN);
         prefsManager.removeKey(NTP_CUSTOMIZATION_LAST_APPLY_THEME_TIMESTAMP_MS);
         NtpBackgroundDataManager.resetSharedPreference();
         NtpCustomizationPolicyManager.resetSharedPreferenceForTesting();
@@ -2176,10 +2192,10 @@ public class NtpCustomizationUtils {
         }.executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR);
     }
 
-    /** Returns whether the theme tip bottom sheet has been shown before. */
-    public static void resetThemeTipBottomSheetShownTimestampFromSharedPreferenceForTesting() {
-        SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
-        prefsManager.removeKey(NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP_MS);
+    /** Clears the timestamp when the theme tip bottom sheet has been shown. */
+    public static void resetThemeTipBottomSheetShownTimestampForTesting(Profile profile) {
+        UserPrefs.get(profile.getOriginalProfile())
+                .clearPref(Pref.NTP_CUSTOMIZATION_THEME_TIP_BOTTOM_SHEET_SHOWN_TIMESTAMP);
     }
 
     /**

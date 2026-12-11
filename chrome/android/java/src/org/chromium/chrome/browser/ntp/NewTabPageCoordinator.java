@@ -415,7 +415,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
         }
 
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnRecreate(
-                mActivity, mSnackbarManager, ApplicationStatus.getTaskId(mActivity));
+                mActivity, mSnackbarManager, ApplicationStatus.getTaskId(mActivity), mProfile);
     }
 
     /**
@@ -1338,7 +1338,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
     void maybeTriggerCustomizationBottomSheet() {
         if (!BottomBarEducationCoordinator.hasEducationShownThisSession()
                 && NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, mIsLff, sCount)) {
+                        mProfile, mWindowAndroid, mIsLff, sCount)) {
             triggerCustomizationBottomSheet();
         }
     }
@@ -1718,8 +1718,8 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
                                 mModuleRegistrySupplier.get(),
                                 mSnackbarManager);
         mNtpCustomizationCoordinator.showBottomSheet();
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(
-                TimeUtils.currentTimeMillis());
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(
+                mProfile, TimeUtils.currentTimeMillis());
     }
 
     // ModuleDelegateHost implementation

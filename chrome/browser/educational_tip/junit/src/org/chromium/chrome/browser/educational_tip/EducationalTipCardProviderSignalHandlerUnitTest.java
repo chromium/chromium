@@ -45,9 +45,11 @@ import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.FeatureProperties;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.feature_engagement.UiFormat;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.segmentation_platform.InputContext;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
+import org.chromium.components.user_prefs.UserPrefs;
 
 /** Unit tests for {@link EducationalTipCardProviderSignalHandler}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -72,8 +74,12 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
     @Mock private Tab mTab;
     @Mock private NtpCustomizationPolicyManager mNtpCustomizationPolicyManager;
 
+    private final PrefService mPrefService = PrefService.createForTesting();
+
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         DefaultBrowserPromoUtils.setInstanceForTesting(mMockDefaultBrowserPromoUtils);
         TabGroupSyncServiceFactory.setForTesting(mMockTabGroupSyncService);
         TrackerFactory.setTrackerForTests(mTracker);
@@ -202,8 +208,7 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
         when(mActionDelegate.supportCustomizedNtpTheme()).thenReturn(true);
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(
                 NtpBackgroundType.CHROME_COLOR);
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(
-                /* timestamp= */ 100L);
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, /* timestamp= */ 100L);
         when(mTracker.isInitialized()).thenReturn(true);
         when(mTracker.wouldTriggerHelpUi(
                         FeatureConstants.NEW_TAB_PAGE_THEME_CUSTOMIZATION_MAGIC_STACK_FEATURE,
@@ -212,6 +217,7 @@ public class EducationalTipCardProviderSignalHandlerUnitTest {
         assertNtpThemePromoSignals(/* expected= */ true, /* expectedShownInOtherSurface= */ false);
 
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
+        NtpCustomizationUtils.resetThemeTipBottomSheetShownTimestampForTesting(mProfile);
         when(mActionDelegate.supportCustomizedNtpTheme()).thenReturn(false);
         NtpCustomizationUtils.setNtpBackgroundTypeToSharedPreference(NtpBackgroundType.DEFAULT);
         when(mTracker.wouldTriggerHelpUi(

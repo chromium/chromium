@@ -47,10 +47,13 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBa
 import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.policy.NtpCustomizationPolicyManager;
 import org.chromium.chrome.browser.ntp_customization.theme.NtpCustomizationPromoManager.SnackBarState;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.browser.url_constants.UrlOverrideUtils;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
 import org.chromium.url.JUnitTestGURLs;
@@ -70,6 +73,8 @@ public class NtpCustomizationPromoManagerUnitTest {
     @Mock private WindowAndroid mWindowAndroid;
     @Mock private Tab mTab;
     @Mock private SnackbarManager mSnackbarManager;
+    @Mock private Profile mProfile;
+    private final PrefService mPrefService = PrefService.createForTesting();
     private Context mContext;
 
     private EdgeToEdgeStateProvider mEdgeToEdgeStateProvider;
@@ -77,6 +82,9 @@ public class NtpCustomizationPromoManagerUnitTest {
     @Before
     public void setUp() {
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mTab.getProfile()).thenReturn(mProfile);
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
@@ -110,34 +118,33 @@ public class NtpCustomizationPromoManagerUnitTest {
         // Case 1: Background type is not DEFAULT.
         assertFalse(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
 
         // Case 2: Background type is DEFAULT, but ntpOpenedCount is 1.
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
         assertFalse(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 1));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 1));
 
         // Case 3: Background type is DEFAULT, ntpOpenedCount is 2, and not shown before.
         assertTrue(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
 
         // Case 4: Background type is DEFAULT, ntpOpenedCount is 2, but already shown.
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(100);
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, 100);
         assertFalse(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
 
-        NtpCustomizationUtils
-                .resetThemeTipBottomSheetShownTimestampFromSharedPreferenceForTesting();
+        NtpCustomizationUtils.resetThemeTipBottomSheetShownTimestampForTesting(mProfile);
 
         // Case 5: Within cool down period (last applied 6 days ago).
         long sixDaysAgo = TimeUtils.currentTimeMillis() - Duration.ofDays(6).toMillis();
         NtpCustomizationUtils.setLastApplyThemeTimestampToSharedPreference(sixDaysAgo);
         assertFalse(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
 
         // Case 6: Outside cool down period (last applied 8 days ago).
         long eightDaysAgo = TimeUtils.currentTimeMillis() - Duration.ofDays(8).toMillis();
@@ -148,7 +155,7 @@ public class NtpCustomizationPromoManagerUnitTest {
                 NtpCustomizationUtils.getLastApplyThemeTimestampFromSharedPreference());
         assertTrue(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
 
         // Reset for other tests.
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
@@ -164,10 +171,10 @@ public class NtpCustomizationPromoManagerUnitTest {
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
 
         // The bottom sheet is forced even though it has already been shown.
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(100);
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, 100);
         assertTrue(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ false, /* ntpOpenedCount= */ 2));
     }
 
     @Test
@@ -182,7 +189,7 @@ public class NtpCustomizationPromoManagerUnitTest {
 
         // Case 2: Bottom sheet shown, but within cool down period (e.g., 6 days ago).
         long sixDaysAgo = TimeUtils.currentTimeMillis() - Duration.ofDays(6).toMillis();
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(sixDaysAgo);
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(mProfile, sixDaysAgo);
         assertFalse(
                 NtpCustomizationPromoManager.canShowCustomizationIph(
                         mTab, mWindowAndroid, /* isLff= */ false));
@@ -233,12 +240,12 @@ public class NtpCustomizationPromoManagerUnitTest {
 
         // NOT_SET -> PROMO_OPEN
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, taskId);
+                mProfile, SnackBarState.PROMO_OPEN, taskId);
         assertEquals(SnackBarState.PROMO_OPEN, NtpCustomizationPromoManager.getStateForTesting());
 
         // PROMO_OPEN -> PENDING_ON_RECREATE
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PENDING_ON_RECREATE, taskId);
+                mProfile, SnackBarState.PENDING_ON_RECREATE, taskId);
         assertEquals(
                 SnackBarState.PENDING_ON_RECREATE,
                 NtpCustomizationPromoManager.getStateForTesting());
@@ -254,7 +261,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet.setForTesting(
                 false);
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, taskId);
+                mProfile, SnackBarState.PROMO_OPEN, taskId);
         assertEquals(SnackBarState.SHOWN, NtpCustomizationPromoManager.getStateForTesting());
     }
 
@@ -267,7 +274,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet.setForTesting(
                 true);
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, taskId);
+                mProfile, SnackBarState.PROMO_OPEN, taskId);
         assertEquals(SnackBarState.PROMO_OPEN, NtpCustomizationPromoManager.getStateForTesting());
 
         ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet.setForTesting(
@@ -283,7 +290,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet.setForTesting(
                 false);
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, taskId);
+                mProfile, SnackBarState.PROMO_OPEN, taskId);
         assertEquals(
                 SnackBarState.PENDING_ON_RECREATE,
                 NtpCustomizationPromoManager.getStateForTesting());
@@ -296,7 +303,7 @@ public class NtpCustomizationPromoManagerUnitTest {
 
         // Try to transition to PENDING_ON_RECREATE when state is NOT_SET
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PENDING_ON_RECREATE, taskId);
+                mProfile, SnackBarState.PENDING_ON_RECREATE, taskId);
         assertEquals(SnackBarState.NOT_SET, NtpCustomizationPromoManager.getStateForTesting());
     }
 
@@ -308,11 +315,11 @@ public class NtpCustomizationPromoManagerUnitTest {
 
         clearInvocations(mSnackbarManager);
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnRecreate(
-                mContext, mSnackbarManager, taskId);
+                mContext, mSnackbarManager, taskId, mProfile);
 
         verify(mSnackbarManager).showSnackbar(any(Snackbar.class));
         assertEquals(SnackBarState.SHOWN, NtpCustomizationPromoManager.getStateForTesting());
-        assertTrue(NtpCustomizationUtils.isThemeSnackbarShownFromSharedPreference());
+        assertTrue(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
     }
 
     @Test
@@ -323,7 +330,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationPromoManager.setTaskIdForRecreateForTesting(taskId);
 
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnRecreate(
-                mContext, mSnackbarManager, wrongTaskId);
+                mContext, mSnackbarManager, wrongTaskId, mProfile);
 
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         assertEquals(
@@ -337,7 +344,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationPromoManager.setStateForTesting(SnackBarState.PROMO_OPEN);
 
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnRecreate(
-                mContext, mSnackbarManager, taskId);
+                mContext, mSnackbarManager, taskId, mProfile);
 
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         assertEquals(SnackBarState.PROMO_OPEN, NtpCustomizationPromoManager.getStateForTesting());
@@ -348,11 +355,11 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationPromoManager.setStateForTesting(SnackBarState.PROMO_OPEN);
 
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnDismiss(
-                mContext, mSnackbarManager);
+                mContext, mSnackbarManager, mProfile);
 
         verify(mSnackbarManager).showSnackbar(any(Snackbar.class));
         assertEquals(SnackBarState.SHOWN, NtpCustomizationPromoManager.getStateForTesting());
-        assertTrue(NtpCustomizationUtils.isThemeSnackbarShownFromSharedPreference());
+        assertTrue(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
     }
 
     @Test
@@ -360,22 +367,22 @@ public class NtpCustomizationPromoManagerUnitTest {
         NtpCustomizationPromoManager.setStateForTesting(SnackBarState.NOT_SET);
 
         NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnDismiss(
-                mContext, mSnackbarManager);
+                mContext, mSnackbarManager, mProfile);
 
         verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
         assertEquals(SnackBarState.NOT_SET, NtpCustomizationPromoManager.getStateForTesting());
     }
 
     @Test
-    public void testMaybeUpdateShowThemeTipSnackbarState_alreadyShownInSharedPreference() {
+    public void testMaybeUpdateShowThemeTipSnackbarState_alreadyShownInPrefs() {
         int taskId = 123;
 
         // Set preference to true (already shown)
-        NtpCustomizationUtils.setThemeSnackbarShownToSharedPreference(true);
+        NtpCustomizationUtils.setThemeSnackbarShown(mProfile, true);
 
         // Try to transition to PROMO_OPEN
         NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                SnackBarState.PROMO_OPEN, taskId);
+                mProfile, SnackBarState.PROMO_OPEN, taskId);
 
         // State should remain NOT_SET because it was already shown
         assertEquals(SnackBarState.NOT_SET, NtpCustomizationPromoManager.getStateForTesting());
@@ -399,7 +406,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
         assertFalse(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
 
         // 2. Hides the NTP theme IPH.
         when(mTab.isIncognitoBranded()).thenReturn(false);
@@ -434,7 +441,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         when(configManager.getBackgroundType()).thenReturn(NtpBackgroundType.DEFAULT);
         assertTrue(
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
+                        mProfile, mWindowAndroid, /* isLff= */ true, /* ntpOpenedCount= */ 2));
 
         // Verifies that when isNtpThemeEditableByUser returns true and all other conditions
         // are satisfied, canShowCustomizationIph returns true
@@ -480,6 +487,7 @@ public class NtpCustomizationPromoManagerUnitTest {
         assertEquals(
                 expectedCanTrigger,
                 NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
+                        mProfile,
                         mWindowAndroid,
                         /* isLff= */ false,
                         /* ntpOpenedCount= */ NTP_OPENED_COUNT_FOR_BOTTOM_SHEET));
@@ -488,7 +496,7 @@ public class NtpCustomizationPromoManagerUnitTest {
     }
 
     private void setThemeTipBottomSheetShownOutsideCoolDown() {
-        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestampToSharedPreference(
-                TimeUtils.currentTimeMillis() - Duration.ofDays(8).toMillis());
+        NtpCustomizationUtils.setThemeTipBottomSheetShownTimestamp(
+                mProfile, TimeUtils.currentTimeMillis() - Duration.ofDays(8).toMillis());
     }
 }

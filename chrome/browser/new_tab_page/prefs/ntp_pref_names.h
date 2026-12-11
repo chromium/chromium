@@ -111,6 +111,19 @@ inline constexpr char kNtpWidgetPlatformBrowseWidgetsDismissed[] =
 inline constexpr char kContentSuggestionsShown[] =
     "suggestions.content_suggestions_shown";
 
+// Boolean that is true once the snackbar shown after the NTP theme tip bottom
+// sheet or theme promo card has been shown. Migrated from the Android
+// SharedPreferences key "Chrome.NtpCustomization.ThemeIsSnackbarShown".
+inline constexpr char kNtpCustomizationThemeSnackbarShown[] =
+    "ntp_customization.theme_snackbar_shown";
+
+// Int64 time in milliseconds since the Unix epoch when the NTP theme tip bottom
+// sheet was shown. Only set once the bottom sheet has been shown. Migrated from
+// the Android SharedPreferences key
+// "Chrome.NtpCustomization.ThemeTipBottomSheetShownTimestampMs".
+inline constexpr char kNtpCustomizationThemeTipBottomSheetShownTimestamp[] =
+    "ntp_customization.theme_tip_bottom_sheet_shown_timestamp";
+
 // Integer storing the position of the AI Mode tile in the NTP Most Visited
 // Tiles: 0 by default, N (> 0) after the user reordered it among custom
 // shortcuts, or -1 if the user removed it. Migrated from the Android

@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationConfigManag
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
 import org.chromium.chrome.browser.ntp_customization.R;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -67,12 +68,13 @@ public class NtpCustomizationPromoManager {
     /**
      * Returns whether to trigger the NTP theme tip bottom sheet showing.
      *
+     * @param profile The profile of the NTP.
      * @param windowAndroid The instance of {@link WindowAndroid}
      * @param isLff Whether the current device is a large form factor (LFF) device.
      * @param ntpOpenedCount The number of times that a NTP has been opened.
      */
     public static boolean canTriggerCustomizationBottomSheet(
-            WindowAndroid windowAndroid, boolean isLff, int ntpOpenedCount) {
+            Profile profile, WindowAndroid windowAndroid, boolean isLff, int ntpOpenedCount) {
         CommandLine commandLine = CommandLine.getInstance();
         if (commandLine.hasSwitch(ChromeSwitches.DISABLE_NTP_THEME_PROMO_BOTTOM_SHEET_FOR_TESTING)
                 || commandLine.hasSwitch(ChromeSwitches.NO_FIRST_RUN)) {
@@ -99,8 +101,7 @@ public class NtpCustomizationPromoManager {
 
         // Triggers the bottom sheet if this bottom sheet hasn't been shown before and this isn't
         // the first time that a NTP is open. The bottom sheet is shown once per lifetime.
-        if (ntpOpenedCount <= 1
-                || NtpCustomizationUtils.isThemeTipBottomSheetShownFromSharedPreference()) {
+        if (ntpOpenedCount <= 1 || NtpCustomizationUtils.isThemeTipBottomSheetShown(profile)) {
             return false;
         }
 
@@ -133,12 +134,12 @@ public class NtpCustomizationPromoManager {
         }
 
         // The IPH follows up on the theme tip bottom sheet and shares its cool down period.
-        if (!NtpCustomizationUtils.isThemeTipBottomSheetShownFromSharedPreference()) {
+        Profile profile = tab.getProfile();
+        if (!NtpCustomizationUtils.isThemeTipBottomSheetShown(profile)) {
             return false;
         }
 
-        long timestamp =
-                NtpCustomizationUtils.getThemeTipBottomSheetShownTimestampFromSharedPreference();
+        long timestamp = NtpCustomizationUtils.getThemeTipBottomSheetShownTimestamp(profile);
         if (timestamp > 0 && TimeUtils.currentTimeMillis() - timestamp < COOL_DOWN_PERIOD_MS) {
             return false;
         }
@@ -163,14 +164,15 @@ public class NtpCustomizationPromoManager {
      * @param context The context to load the string resource.
      * @param snackbarManager The {@link SnackbarManager} to display the snackbar.
      * @param taskId The taskId of the current activity.
+     * @param profile The profile of the current activity.
      */
     public static void maybeShowHomepageCustomizationSnackbarOnRecreate(
-            Context context, SnackbarManager snackbarManager, int taskId) {
+            Context context, SnackbarManager snackbarManager, int taskId, Profile profile) {
         if (sState != SnackBarState.PENDING_ON_RECREATE || sTaskIdForRecreate != taskId) {
             return;
         }
 
-        showSnackBar(context, snackbarManager);
+        showSnackBar(context, snackbarManager, profile);
     }
 
     /**
@@ -179,17 +181,19 @@ public class NtpCustomizationPromoManager {
      *
      * @param context The application context.
      * @param snackbarManager The {@link SnackbarManager} to display the snackbar.
+     * @param profile The profile of the current activity.
      */
     public static void maybeShowHomepageCustomizationSnackbarOnDismiss(
-            Context context, SnackbarManager snackbarManager) {
+            Context context, SnackbarManager snackbarManager, Profile profile) {
         if (sState != SnackBarState.PROMO_OPEN) return;
 
-        showSnackBar(context, snackbarManager);
+        showSnackBar(context, snackbarManager, profile);
     }
 
-    private static void showSnackBar(Context context, SnackbarManager snackbarManager) {
+    private static void showSnackBar(
+            Context context, SnackbarManager snackbarManager, Profile profile) {
         sState = SnackBarState.SHOWN;
-        NtpCustomizationUtils.setThemeSnackbarShownToSharedPreference(true);
+        NtpCustomizationUtils.setThemeSnackbarShown(profile, true);
         String messageText = context.getString(R.string.ntp_customization_theme_snackbar_text);
         Snackbar snackbar =
                 Snackbar.make(
@@ -206,16 +210,16 @@ public class NtpCustomizationPromoManager {
      * Updates the showing state of the NTP theme tip snackbar. If the snackbar has been shown
      * before, the state won't be changed.
      *
+     * @param profile The profile of the current activity.
      * @param newState The new state of the Snakcbar.
      * @param taskId The taskId of the current activity which updates the Snackbar state.
      */
     public static void maybeUpdateShowThemeTipSnackbarState(
-            @SnackBarState int newState, int taskId) {
+            Profile profile, @SnackBarState int newState, int taskId) {
         boolean forceBottomSheetShow =
                 ChromeFeatureList.sNewTabPageCustomizationThemeDebugForceShowTipBottomSheet
                         .getValue();
-        if ((sState == SnackBarState.SHOWN
-                        || NtpCustomizationUtils.isThemeSnackbarShownFromSharedPreference())
+        if ((sState == SnackBarState.SHOWN || NtpCustomizationUtils.isThemeSnackbarShown(profile))
                 && !forceBottomSheetShow) {
             return;
         }

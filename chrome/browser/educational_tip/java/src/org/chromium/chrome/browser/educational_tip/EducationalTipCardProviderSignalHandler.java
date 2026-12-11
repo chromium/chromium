@@ -83,8 +83,7 @@ public class EducationalTipCardProviderSignalHandler {
                 inputContext.addEntry(
                         "has_theme_tip_bottom_sheet_been_shown",
                         ProcessedValue.fromBoolean(
-                                NtpCustomizationUtils
-                                        .isThemeTipBottomSheetShownFromSharedPreference()));
+                                NtpCustomizationUtils.isThemeTipBottomSheetShown(profile)));
                 inputContext.addEntry(
                         "has_ntp_theme_promo_shown_in_other_surface",
                         ProcessedValue.fromBoolean(hasNtpThemePromoShownInOtherSurface(tracker)));

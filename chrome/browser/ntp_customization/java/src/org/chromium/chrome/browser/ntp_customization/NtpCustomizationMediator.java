@@ -173,6 +173,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
                                     mContext);
                             if (context instanceof Activity activity) {
                                 NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
+                                        assumeNonNull(mProfile),
                                         SnackBarState.PENDING_ON_RECREATE,
                                         ApplicationStatus.getTaskId(activity));
                             }
@@ -182,7 +183,7 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
                         } else {
                             NtpCustomizationPromoManager
                                     .maybeShowHomepageCustomizationSnackbarOnDismiss(
-                                            context, snackbarManager);
+                                            context, snackbarManager, assumeNonNull(mProfile));
                         }
                     }
                 };

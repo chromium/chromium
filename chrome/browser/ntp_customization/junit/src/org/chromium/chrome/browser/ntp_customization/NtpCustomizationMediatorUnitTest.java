@@ -79,6 +79,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.ViewUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeStateProvider;
@@ -108,6 +109,7 @@ public class NtpCustomizationMediatorUnitTest {
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
     @Captor private ArgumentCaptor<PrefChangeRegistrar.PrefObserver> mPrefObserverCaptor;
+    private final PrefService mUserPrefService = PrefService.createForTesting();
     private NtpCustomizationMediator mMediator;
     private final Runnable mShowMainBottomSheetRunnable = () -> mMediator.showBottomSheet(MAIN);
     private Map<Integer, Integer> mViewFlipperMap;
@@ -120,6 +122,8 @@ public class NtpCustomizationMediatorUnitTest {
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         mProfileSupplier = () -> mProfile;
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mUserPrefService);
         NtpCustomizationMediator.setPrefForTesting(mPrefService);
         NtpCustomizationMediator.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
         FeedServiceBridgeJni.setInstanceForTesting(mFeedServiceBridgeJniMock);
@@ -899,13 +903,13 @@ public class NtpCustomizationMediatorUnitTest {
         if (expectSnackbarShown) {
             // Verify snackbar is shown
             verify(mSnackbarManager).showSnackbar(any(Snackbar.class));
-            assertTrue(NtpCustomizationUtils.isThemeSnackbarShownFromSharedPreference());
+            assertTrue(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
             verify(mConfigManager, never())
                     .maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
         } else {
             // Verify snackbar isn't shown.
             verify(mSnackbarManager, never()).showSnackbar(any(Snackbar.class));
-            assertFalse(NtpCustomizationUtils.isThemeSnackbarShownFromSharedPreference());
+            assertFalse(NtpCustomizationUtils.isThemeSnackbarShown(mProfile));
             verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
         }
 
