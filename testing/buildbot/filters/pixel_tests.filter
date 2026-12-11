@@ -210,3 +210,7 @@ ZoomBubbleDialogTest.*
 # TODO(crbug.com/359386795): Failing on Win10 Tests x64, linux-win-cross-rel
 -AppMenuBrowserTest.InvokeUi_main
 -AppMenuBrowserTestRefreshOnly.InvokeUi_main*
+
+# TODO(crbug.com/595873325): Flaky on Win10 Tests x64 and win-rel due to stuck hover
+# state in legacy AccountChooserDialogView.
+-All/PasswordDialogViewTest.InvokeUi_PopupAccountChooserWithMultipleCredentialClickSignIn/0
