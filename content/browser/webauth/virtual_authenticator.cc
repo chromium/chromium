@@ -8,16 +8,18 @@
 #include <utility>
 
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/uuid.h"
 #include "crypto/hash.h"
+#include "device/fido/large_blob_compression.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/public_key_credential_rp_entity.h"
 #include "device/fido/public/public_key_credential_user_entity.h"
 #include "device/fido/virtual_ctap2_device.h"
 #include "device/fido/virtual_u2f_device.h"
-#include "mojo/public/cpp/base/big_buffer.h"
 
 namespace content {
 
@@ -265,19 +267,27 @@ void VirtualAuthenticator::GetLargeBlob(const std::vector<uint8_t>& key_handle,
     std::move(callback).Run(std::nullopt);
     return;
   }
-  data_decoder_.Inflate(
-      std::move(blob->compressed_data), blob->original_size,
-      base::BindOnce(&VirtualAuthenticator::OnLargeBlobUncompressed,
-                     weak_factory_.GetWeakPtr(), std::move(callback)));
+  if (base::FeatureList::IsEnabled(device::kWebAuthnLargeBlobRustCompression)) {
+    std::move(callback).Run(device::InflateLargeBlobSync(*blob));
+    return;
+  }
+  device::InflateLargeBlobWithDataDecoder(*blob, data_decoder_,
+                                          std::move(callback));
 }
 
 void VirtualAuthenticator::SetLargeBlob(const std::vector<uint8_t>& key_handle,
                                         const std::vector<uint8_t>& blob,
                                         SetLargeBlobCallback callback) {
-  data_decoder_.Deflate(
-      blob, base::BindOnce(&VirtualAuthenticator::OnLargeBlobCompressed,
-                           weak_factory_.GetWeakPtr(), key_handle, blob.size(),
-                           std::move(callback)));
+  if (base::FeatureList::IsEnabled(device::kWebAuthnLargeBlobRustCompression)) {
+    OnLargeBlobCompressed(key_handle, blob.size(), std::move(callback),
+                          device::DeflateLargeBlobSync(blob));
+    return;
+  }
+  device::DeflateLargeBlobWithDataDecoder(
+      blob, data_decoder_,
+      base::BindOnce(&VirtualAuthenticator::OnLargeBlobCompressed,
+                     weak_factory_.GetWeakPtr(), key_handle, blob.size(),
+                     std::move(callback)));
 }
 
 void VirtualAuthenticator::OnCredentialCreated(
@@ -308,22 +318,11 @@ void VirtualAuthenticator::OnAssertion(
   }
 }
 
-void VirtualAuthenticator::OnLargeBlobUncompressed(
-    GetLargeBlobCallback callback,
-    base::expected<mojo_base::BigBuffer, std::string> result) {
-  std::optional<mojo_base::BigBuffer> value;
-  if (result.has_value())
-    value = std::move(*result);
-
-  std::move(callback).Run(value ? std::make_optional(base::ToVector(*value))
-                                : std::nullopt);
-}
-
 void VirtualAuthenticator::OnLargeBlobCompressed(
     base::span<const uint8_t> key_handle,
     uint64_t original_size,
     SetLargeBlobCallback callback,
-    base::expected<mojo_base::BigBuffer, std::string> result) {
+    std::optional<std::vector<uint8_t>> result) {
   device::VirtualFidoDevice::RegistrationData* registration =
       state_->FindRegistration(key_handle);
   if (!registration) {
@@ -332,10 +331,11 @@ void VirtualAuthenticator::OnLargeBlobCompressed(
   }
   if (result.has_value()) {
     state_->InjectLargeBlob(
-        registration,
-        device::LargeBlob(base::ToVector(*result), original_size));
+        registration, device::LargeBlob(*std::move(result), original_size));
+    std::move(callback).Run(true);
+  } else {
+    std::move(callback).Run(false);
   }
-  std::move(callback).Run(result.has_value());
 }
 
 bool VirtualAuthenticator::AddCmtgKey(

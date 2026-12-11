@@ -198,6 +198,7 @@ test("device_unittests") {
       "fido/get_assertion_handler_unittest.cc",
       "fido/get_assertion_task_unittest.cc",
       "fido/hid/fido_hid_message_unittest.cc",
+      "fido/large_blob_compression_unittest.cc",
       "fido/large_blob_unittest.cc",
       "fido/make_credential_handler_unittest.cc",
       "fido/make_credential_task_unittest.cc",

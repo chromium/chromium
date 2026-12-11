@@ -1,6 +1,7 @@
 include_rules = [
   "+components/apdu",
   "+components/cbor",
+  "+components/compression",
   "+components/gcm_driver",
   "+components/sync/protocol",
   "+components/trusted_vault",

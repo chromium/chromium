@@ -10,6 +10,7 @@
 #include <variant>
 
 #include "base/base64url.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
@@ -26,6 +27,7 @@
 #include "device/fido/enclave/metrics.h"
 #include "device/fido/enclave/types.h"
 #include "device/fido/large_blob.h"
+#include "device/fido/large_blob_compression.h"
 #include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/public_key_credential_descriptor.h"
@@ -296,16 +298,21 @@ void EnclaveAuthenticator::GetAssertion(CtapGetAssertionRequest request,
       request, options, std::move(callback));
   // Large blob write preprocessing (compress then encode).
   if (options.large_blob_write.has_value()) {
-    std::vector<uint8_t> raw_blob = *options.large_blob_write;
-    const size_t original_size = raw_blob.size();
+    const size_t original_size = options.large_blob_write->size();
 
     auto* root = pending_get_assertion_request_->options.json->value.get();
     if (auto* exts = root->GetDict().FindDict(kExtensionsKey)) {
       exts->Remove(kLargeBlobKey);
     }
 
-    data_decoder()->Deflate(
-        std::move(raw_blob),
+    if (base::FeatureList::IsEnabled(kWebAuthnLargeBlobRustCompression)) {
+      OnHaveReencodedLargeBlob(original_size,
+                               DeflateLargeBlobSync(*options.large_blob_write));
+      return;
+    }
+
+    DeflateLargeBlobWithDataDecoder(
+        *options.large_blob_write, *data_decoder(),
         base::BindOnce(&EnclaveAuthenticator::OnHaveReencodedLargeBlob,
                        weak_factory_.GetWeakPtr(), original_size));
     return;
@@ -317,9 +324,8 @@ void EnclaveAuthenticator::GetAssertion(CtapGetAssertionRequest request,
 
 void EnclaveAuthenticator::OnHaveReencodedLargeBlob(
     size_t original_size,
-    base::expected<mojo_base::BigBuffer, std::string> maybe_deflated) {
+    std::optional<std::vector<uint8_t>> maybe_deflated) {
   if (!maybe_deflated.has_value()) {
-    FIDO_LOG(ERROR) << "largeBlob deflate failed: " << maybe_deflated.error();
     CompleteRequestWithError(GetAssertionStatus::kEnclaveError);
     return;
   }
@@ -511,10 +517,15 @@ void EnclaveAuthenticator::ProcessGetAssertionResponse(
       ReturnGetAssertionSuccess(std::move(assertion));
       return;
     }
-    auto compressed_data = assertion.large_blob_extension->compressed_data;
-    auto original_size = assertion.large_blob_extension->original_size;
-    data_decoder()->Inflate(
-        compressed_data, original_size,
+    LargeBlob large_blob = *std::move(assertion.large_blob_extension);
+    assertion.large_blob_extension.reset();
+    if (base::FeatureList::IsEnabled(kWebAuthnLargeBlobRustCompression)) {
+      OnHaveInflatedLargeBlobForGetAssertion(std::move(assertion),
+                                             InflateLargeBlobSync(large_blob));
+      return;
+    }
+    InflateLargeBlobWithDataDecoder(
+        large_blob, *data_decoder(),
         base::BindOnce(
             &EnclaveAuthenticator::OnHaveInflatedLargeBlobForGetAssertion,
             weak_factory_.GetWeakPtr(), std::move(assertion)));
@@ -544,13 +555,10 @@ void EnclaveAuthenticator::ReturnGetAssertionSuccess(
 
 void EnclaveAuthenticator::OnHaveInflatedLargeBlobForGetAssertion(
     AuthenticatorGetAssertionResponse response,
-    base::expected<mojo_base::BigBuffer, std::string> maybe_blob) {
-  // Copy the un-compressed blob (if any) into response.
+    std::optional<std::vector<uint8_t>> maybe_blob) {
+  // Move the uncompressed blob (if any) into response.
   if (maybe_blob.has_value()) {
-    response.large_blob =
-        std::vector<uint8_t>(maybe_blob->begin(), maybe_blob->end());
-  } else {
-    FIDO_LOG(ERROR) << "Failed to inflate large blob: " << maybe_blob.error();
+    response.large_blob = *std::move(maybe_blob);
   }
 
   // Build the vector to return.

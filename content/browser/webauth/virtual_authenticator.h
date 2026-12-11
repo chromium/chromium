@@ -208,14 +208,10 @@ class CONTENT_EXPORT VirtualAuthenticator
                                          bool generate);
 
  private:
-  void OnLargeBlobUncompressed(
-      GetLargeBlobCallback callback,
-      base::expected<mojo_base::BigBuffer, std::string> result);
-  void OnLargeBlobCompressed(
-      base::span<const uint8_t> key_handle,
-      uint64_t original_size,
-      SetLargeBlobCallback callback,
-      base::expected<mojo_base::BigBuffer, std::string> result);
+  void OnLargeBlobCompressed(base::span<const uint8_t> key_handle,
+                             uint64_t original_size,
+                             SetLargeBlobCallback callback,
+                             std::optional<std::vector<uint8_t>> result);
 
   // device::VirtualFidoDevice::Observer:
   void OnCredentialCreated(

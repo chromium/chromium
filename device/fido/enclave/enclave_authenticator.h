@@ -108,10 +108,10 @@ class COMPONENT_EXPORT(DEVICE_FIDO) EnclaveAuthenticator
   void DispatchGetAssertion();
   void OnHaveReencodedLargeBlob(
       size_t original_size,
-      base::expected<mojo_base::BigBuffer, std::string> maybe_deflated);
+      std::optional<std::vector<uint8_t>> maybe_deflated);
   void OnHaveInflatedLargeBlobForGetAssertion(
       AuthenticatorGetAssertionResponse,
-      base::expected<mojo_base::BigBuffer, std::string>);
+      std::optional<std::vector<uint8_t>>);
   void ReturnGetAssertionSuccess(AuthenticatorGetAssertionResponse);
   void DispatchMakeCredentialWithNewUVKey(
       base::span<const uint8_t> uv_public_key);

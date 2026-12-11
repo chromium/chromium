@@ -21,6 +21,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/rand_util.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "device/fido/authenticator_get_assertion_response.h"
@@ -28,6 +29,7 @@
 #include "device/fido/fido_test_data.h"
 #include "device/fido/large_blob.h"
 #include "device/fido/pin.h"
+#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_types.h"
 #include "device/fido/virtual_ctap2_device.h"
@@ -60,8 +62,13 @@ const std::vector<uint8_t> kSmallBlob3{'s', 't', 'a', 'r'};
 constexpr size_t kLargeBlobStorageSize = 4096;
 constexpr char kPin[] = "1234";
 
-class FidoDeviceAuthenticatorTest : public testing::Test {
+class FidoDeviceAuthenticatorTest : public testing::TestWithParam<bool> {
  protected:
+  FidoDeviceAuthenticatorTest() {
+    scoped_feature_list_.InitWithFeatureState(kWebAuthnLargeBlobRustCompression,
+                                              GetParam());
+  }
+
   void SetUp() override {
     VirtualCtap2Device::Config config;
     config.pin_support = true;
@@ -160,18 +167,19 @@ class FidoDeviceAuthenticatorTest : public testing::Test {
   raw_ptr<VirtualCtap2Device> virtual_device_;
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::SingleThreadTaskEnvironment task_environment_;
   data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
 };
 
-TEST_F(FidoDeviceAuthenticatorTest, TestReadEmptyLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestReadEmptyLargeBlob) {
   std::vector<AuthenticatorGetAssertionResponse> assertions =
       GetAssertionForRead();
   EXPECT_EQ(assertions.size(), 1u);
   EXPECT_FALSE(assertions.at(0).large_blob.has_value());
 }
 
-TEST_F(FidoDeviceAuthenticatorTest, TestReadInvalidLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestReadInvalidLargeBlob) {
   authenticator_state_->large_blob[0] += 1;
   std::vector<AuthenticatorGetAssertionResponse> assertions =
       GetAssertionForRead();
@@ -180,7 +188,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadInvalidLargeBlob) {
 }
 
 // Test reading and writing a blob that fits in a single fragment.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteSmallBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteSmallBlob) {
   AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
   EXPECT_TRUE(write.large_blob_written);
   std::vector<AuthenticatorGetAssertionResponse> read = GetAssertionForRead();
@@ -189,7 +197,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteSmallBlob) {
 
 // Tests that attempting to write a large blob overwrites the entire array if it
 // is corrupted.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteInvalidLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteInvalidLargeBlob) {
   authenticator_state_->large_blob[0] += 1;
   AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
   EXPECT_TRUE(write.large_blob_written);
@@ -198,7 +206,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteInvalidLargeBlob) {
 }
 
 // Regression test for crbug.com/1405288.
-TEST_F(FidoDeviceAuthenticatorTest,
+TEST_P(FidoDeviceAuthenticatorTest,
        TestWriteBlobDoesNotOverwriteNonStructuredData) {
   virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
       cbor::Value("comet observatory"));
@@ -212,7 +220,7 @@ TEST_F(FidoDeviceAuthenticatorTest,
 }
 
 // Test reading and writing a blob that must fit in multiple fragments.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteLargeBlob) {
   std::array<uint8_t, 2048> large_blob;
   base::RandBytes(large_blob);
   AuthenticatorGetAssertionResponse write = GetAssertionForWrite(large_blob);
@@ -223,7 +231,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlob) {
 }
 
 // Test reading and writing a blob using a PinUvAuthToken.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteSmallBlobWithToken) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteSmallBlobWithToken) {
   pin::TokenResponse pin_token = GetPINToken();
   {
     CtapGetAssertionOptions options;
@@ -248,7 +256,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteSmallBlobWithToken) {
 
 // Test updating a large blob in an array with multiple entries corresponding to
 // other keys.
-TEST_F(FidoDeviceAuthenticatorTest, TestUpdateLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestUpdateLargeBlob) {
   virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
                                                       kUserId2, "luma", "Luma");
   virtual_device_->mutable_state()
@@ -291,7 +299,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestUpdateLargeBlob) {
 
 // Test attempting to write a large blob with a serialized size larger than the
 // maximum. Chrome should not attempt writing the blob in this case.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobTooLarge) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteLargeBlobTooLarge) {
   {
     // First write a valid blob to make sure it isn't overwritten.
     AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
@@ -317,7 +325,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobTooLarge) {
 // Tests that reading a large blob whose declared original size exceeds
 // `kMaxLargeBlobReadSize` is rejected while valid blobs for other credentials
 // in the same response are still decompressed.
-TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
+TEST_P(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
   virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
                                                       kUserId2, "luma", "Luma");
   virtual_device_->mutable_state()
@@ -351,7 +359,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
 // Tests that duplicate largeBlob array entries matching the same largeBlobKey
 // are ignored after the first match, while subsequent entries for other keys
 // are still read.
-TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobIgnoresDuplicateKeys) {
+TEST_P(FidoDeviceAuthenticatorTest, TestReadLargeBlobIgnoresDuplicateKeys) {
   constexpr LargeBlobKey kKey1 = {{1}};
   constexpr LargeBlobKey kKey2 = {{2}};
   virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
@@ -407,7 +415,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobIgnoresDuplicateKeys) {
 
 // Tests the `kMaxLargeBlobReadSize` boundary on the single-extension largeBlob
 // path.
-TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
+TEST_P(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
   VirtualCtap2Device::Config config;
   config.pin_support = true;
   config.resident_key_support = true;
@@ -441,7 +449,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {
 
 // Tests writing a large blob for a credential that does not have a large blob
 // key set.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobNoLargeBlobKey) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteLargeBlobNoLargeBlobKey) {
   for (auto& [cred_id, registration] :
        virtual_device_->mutable_state()->GetAllRegistrations()) {
     registration->large_blob_key = std::nullopt;
@@ -452,7 +460,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobNoLargeBlobKey) {
 
 // Tests that a CTAP error returned while writing a large blob does not fail the
 // entire assertion.
-TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobCtapError) {
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteLargeBlobCtapError) {
   VirtualCtap2Device::Config config;
   config.pin_support = true;
   config.large_blob_support = true;
@@ -470,7 +478,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestWriteLargeBlobCtapError) {
 }
 
 // Tests garbage collecting a large blob.
-TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlob) {
+TEST_P(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlob) {
   {
     // First, write a large blob corresponding to a credential.
     AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
@@ -516,7 +524,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlob) {
 }
 
 // Tests garbage collecting a large blob when no changes are needed.
-TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoChanges) {
+TEST_P(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoChanges) {
   {
     // First, write a large blob corresponding to a credential.
     AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
@@ -538,7 +546,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoChanges) {
 
 // Tests that attempting to garbage collect an invalid large blob replaces it
 // with a new one.
-TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobInvalid) {
+TEST_P(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobInvalid) {
   std::vector<uint8_t> empty_large_blob = authenticator_state_->large_blob;
 
   // Write an invalid large blob.
@@ -556,7 +564,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobInvalid) {
 }
 
 // Tests garbage collecting a large blob when there are no credentials.
-TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoCredentials) {
+TEST_P(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoCredentials) {
   {
     // Write an orphaned large blob.
     AuthenticatorGetAssertionResponse write = GetAssertionForWrite(kSmallBlob1);
@@ -581,7 +589,7 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGarbageCollectLargeBlobNoCredentials) {
 }
 
 // Tests getting a touch.
-TEST_F(FidoDeviceAuthenticatorTest, TestGetTouch) {
+TEST_P(FidoDeviceAuthenticatorTest, TestGetTouch) {
   for (Ctap2Version version :
        {Ctap2Version::kCtap2_0, Ctap2Version::kCtap2_1}) {
     SCOPED_TRACE(std::string("CTAP ") +
@@ -602,6 +610,30 @@ TEST_F(FidoDeviceAuthenticatorTest, TestGetTouch) {
     EXPECT_TRUE(touch_pressed);
   }
 }
+
+// Regression test for crbug.com/590092503: 0-byte blobs succeed with Rust
+// compression, whereas DataDecoder::Inflate fails when max_uncompressed_size
+// is 0.
+TEST_P(FidoDeviceAuthenticatorTest, TestWriteAndReadZeroByteBlob) {
+  AuthenticatorGetAssertionResponse write = GetAssertionForWrite({});
+  EXPECT_TRUE(write.large_blob_written);
+  std::vector<AuthenticatorGetAssertionResponse> read = GetAssertionForRead();
+  ASSERT_EQ(read.size(), 1u);
+  if (GetParam()) {
+    ASSERT_TRUE(read.at(0).large_blob.has_value());
+    EXPECT_TRUE(read.at(0).large_blob->empty());
+  } else {
+    EXPECT_FALSE(read.at(0).large_blob.has_value());
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FidoDeviceAuthenticatorTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "RustCompression"
+                                             : "DataDecoder";
+                         });
 
 }  // namespace
 

@@ -190,6 +190,12 @@ extern const base::FeatureParam<LocalGpmPasskeysMode>
 // lists.
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnOmitExtensionsInSilentGetAssertion);
+
+// Uses in-process Rust (//components/compression) instead of out-of-process
+// DataDecoder::Deflate/Inflate for WebAuthn largeBlob compression and
+// decompression (https://crbug.com/465787215).
+COMPONENT_EXPORT(FIDO_PUBLIC)
+BASE_DECLARE_FEATURE(kWebAuthnLargeBlobRustCompression);
 }  // namespace device
 
 #endif  // DEVICE_FIDO_PUBLIC_FEATURES_H_

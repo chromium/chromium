@@ -182,4 +182,12 @@ constexpr base::FeatureParam<LocalGpmPasskeysMode>
 // Enabled by default in M160. Remove in or after M163.
 BASE_FEATURE(kWebAuthnOmitExtensionsInSilentGetAssertion,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Not yet enabled by default.
+// When removing this flag, also clean up the temporary wrappers in
+// `device/fido/large_blob_compression.{h,cc}` (and
+// `DataDecoder::{Deflate,Inflate}` if no other callers remain); see
+// `device/fido/large_blob_compression.h` for details.
+BASE_FEATURE(kWebAuthnLargeBlobRustCompression,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 }  // namespace device

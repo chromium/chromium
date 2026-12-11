@@ -1105,6 +1105,61 @@ TEST_F(ResidentKeyAuthenticatorImplTest,
   }
 }
 
+TEST_F(ResidentKeyAuthenticatorImplTest,
+       VirtualAuthenticatorLargeBlobWithRustCompression) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      device::kWebAuthnLargeBlobRustCompression);
+  base::HistogramTester histograms;
+
+  VirtualAuthenticator::Options options;
+  options.protocol = device::ProtocolVersion::kCtap2;
+  options.ctap2_version = device::Ctap2Version::kCtap2_1;
+  options.has_resident_key = true;
+  options.has_large_blob = true;
+  VirtualAuthenticator authenticator(options);
+
+  const std::vector<uint8_t> cred_id = {4, 3, 2, 1};
+  const std::vector<uint8_t> private_key =
+      device::VirtualFidoDevice::PrivateKey(
+          device::CoseAlgorithmIdentifier::kEs256)
+          .GetPKCS8PrivateKey();
+  ASSERT_TRUE(authenticator.AddResidentRegistration(
+      cred_id, kTestRelyingPartyId, private_key, /*counter=*/0,
+      /*user_handle=*/{1, 2, 3, 4}, /*user_name=*/std::nullopt,
+      /*user_display_name=*/std::nullopt));
+
+  const std::vector<uint8_t> blob = {'r', 'u', 's', 't', '-',
+                                     'b', 'l', 'o', 'b'};
+  {
+    base::test::TestFuture<bool> set_future;
+    authenticator.SetLargeBlob(cred_id, blob, set_future.GetCallback());
+    EXPECT_TRUE(set_future.Get());
+  }
+  {
+    base::test::TestFuture<std::optional<std::vector<uint8_t>>> get_future;
+    authenticator.GetLargeBlob(cred_id, get_future.GetCallback());
+    EXPECT_EQ(get_future.Get(), blob);
+  }
+
+  // Regression test for crbug.com/590092503: 0-byte blobs succeed with Rust.
+  {
+    base::test::TestFuture<bool> set_future;
+    authenticator.SetLargeBlob(cred_id, {}, set_future.GetCallback());
+    EXPECT_TRUE(set_future.Get());
+  }
+  {
+    base::test::TestFuture<std::optional<std::vector<uint8_t>>> get_future;
+    authenticator.GetLargeBlob(cred_id, get_future.GetCallback());
+    ASSERT_TRUE(get_future.Get().has_value());
+    EXPECT_TRUE(get_future.Get()->empty());
+  }
+
+  histograms.ExpectUniqueSample("WebAuthentication.LargeBlob.Deflate.Success",
+                                true, 2);
+  histograms.ExpectUniqueSample("WebAuthentication.LargeBlob.Inflate.Success",
+                                true, 2);
+}
+
 static const char* ProtectionPolicyDescription(
     blink::mojom::ProtectionPolicy p) {
   switch (p) {

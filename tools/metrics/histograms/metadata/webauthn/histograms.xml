@@ -39,6 +39,11 @@ chromium-metrics-reviews@google.com.
       summary="recovery_key_store/wrap_pin_and_secret"/>
 </variants>
 
+<variants name="LargeBlobCompressionOperation">
+  <variant name="Deflate" summary="raw DEFLATE compression"/>
+  <variant name="Inflate" summary="raw DEFLATE decompression"/>
+</variants>
+
 <variants name="PasskeyRequestMediation">
   <variant name="" summary="all requests"/>
   <variant name=".Conditional" summary="conditional mediation requests"/>
@@ -1010,6 +1015,57 @@ chromium-metrics-reviews@google.com.
     PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() API
     call.
   </summary>
+</histogram>
+
+<histogram name="WebAuthentication.LargeBlob.Deflate.InputSize" units="bytes"
+    expires_after="2027-06-01">
+  <owner>apaseltiner@chromium.org</owner>
+  <owner>kenrb@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records the uncompressed input size in bytes of each WebAuthn largeBlob raw
+    DEFLATE compression request. Emitted whenever compression completes without
+    being cancelled. See crbug.com/465787215 for details.
+  </summary>
+</histogram>
+
+<histogram name="WebAuthentication.LargeBlob.Inflate.OutputSize" units="bytes"
+    expires_after="2027-06-01">
+  <owner>apaseltiner@chromium.org</owner>
+  <owner>kenrb@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records the uncompressed output size in bytes of each successful WebAuthn
+    largeBlob raw DEFLATE decompression request. Emitted whenever decompression
+    succeeds. See crbug.com/465787215 for details.
+  </summary>
+</histogram>
+
+<histogram name="WebAuthentication.LargeBlob.{Operation}.Success"
+    enum="BooleanSuccess" expires_after="2027-06-01">
+  <owner>apaseltiner@chromium.org</owner>
+  <owner>kenrb@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Records whether {Operation} of a WebAuthn largeBlob succeeded. Emitted
+    whenever a largeBlob {Operation} request completes without being cancelled.
+    See crbug.com/465787215 for details.
+  </summary>
+  <token key="Operation" variants="LargeBlobCompressionOperation"/>
+</histogram>
+
+<histogram name="WebAuthentication.LargeBlob.{Operation}.Time"
+    units="microseconds" expires_after="2027-06-01">
+  <owner>apaseltiner@chromium.org</owner>
+  <owner>kenrb@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    The end-to-end time taken for {Operation} of a WebAuthn largeBlob. Emitted
+    whenever a largeBlob {Operation} request completes without being cancelled.
+    Note: This metric is reported only for clients with high-resolution clocks.
+    See crbug.com/465787215 for details.
+  </summary>
+  <token key="Operation" variants="LargeBlobCompressionOperation"/>
 </histogram>
 
 <histogram

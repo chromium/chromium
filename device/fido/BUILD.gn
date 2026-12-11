@@ -178,6 +178,8 @@ component("fido") {
         "hid/fido_hid_packet.h",
         "large_blob.cc",
         "large_blob.h",
+        "large_blob_compression.cc",
+        "large_blob_compression.h",
         "mac/icloud_keychain.h",
         "mac/icloud_keychain_sys.h",
         "make_credential_request_handler.cc",
@@ -210,6 +212,7 @@ component("fido") {
       ]
 
       deps += [
+        "//components/compression",
         "//components/sync/protocol",
         "//device/fido/enclave/proto",
         "//services/device/public/cpp/hid",
