@@ -253,6 +253,11 @@ void AppendSectionToModel(TableViewModel* model,
   UIBarButtonItem* _settingsButtonInNavigationBar;
   // The pencil icon button for the bottom toolbar to start editing passwords.
   UIBarButtonItem* _editButtonInToolbar;
+  // The "Add password…" button for the bottom toolbar in a non-empty list.
+  UIBarButtonItem* _addPasswordButtonInToolbar;
+  // Whether the add password sheet should be presented once an active search
+  // controller finishes dismissing.
+  BOOL _showAddPasswordAfterSearchDismissal;
 }
 
 @synthesize manageAccountLinkItem = _manageAccountLinkItem;
@@ -348,6 +353,7 @@ void AppendSectionToModel(TableViewModel* model,
 
 - (void)viewWillDisappear:(BOOL)animated {
   [super viewWillDisappear:animated];
+  _showAddPasswordAfterSearchDismissal = NO;
 
   // viewWillDisappear is also called if you drag the sheet down then release
   // without actually closing.
@@ -386,6 +392,10 @@ void AppendSectionToModel(TableViewModel* model,
   BOOL viewWasInEditMode = self.editing;
   [super setEditing:editing animated:animated];
 
+  if (editing) {
+    _showAddPasswordAfterSearchDismissal = NO;
+  }
+
   // The UI needs to be updated only when we are switching between editing
   // states (i.e. no-edit -> edit and edit -> no-edit). Updating the UI using
   // batchUpdate (or equivalent) when the view is already in edit mode, causes
@@ -404,14 +414,17 @@ void AppendSectionToModel(TableViewModel* model,
   [self setSearchBarEnabled:self.shouldEnableSearchBar];
   [self setWidgetPromoItemEnabled:!editing];
   [self setTrustedVaultWidgetPromoItemEnabled:!editing];
-  [self updatePasswordCheckButtonWithState:self.passwordCheckState];
-  [self updatePasswordCheckStatusLabelWithState:self.passwordCheckState];
-  [self setAddPasswordButtonEnabled:!editing];
+  PasswordCheckUIState passwordCheckState = self.passwordCheckState;
+  [self updatePasswordCheckButtonWithState:passwordCheckState];
+  [self updatePasswordCheckStatusLabelWithState:passwordCheckState];
+  if (!password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
+    [self setAddPasswordButtonEnabled:!editing];
+  }
   if ([self.navigationController.topViewController
           isKindOfClass:[PasswordManagerViewController class]]) {
     [self updateUIForEditState];
   }
-  [self reconfigurePasswordCheckSectionCellsWithState:self.passwordCheckState];
+  [self reconfigurePasswordCheckSectionCellsWithState:passwordCheckState];
 }
 
 - (BOOL)hasPasswords {
@@ -604,13 +617,21 @@ void AppendSectionToModel(TableViewModel* model,
   }
 
   if (password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
-    // TODO(crbug.com/584663452): Add the "Add password…" and "Sort" buttons
-    // to the toolbar.
-    [self setToolbarItems:@[
-      [self editButtonInToolbar],
-      [UIBarButtonItem flexibleSpaceItem],
-    ]
-                 animated:YES];
+    // TODO(crbug.com/584663452): Append the "Sort" menu button on the trailing
+    // edge.
+    NSArray<UIBarButtonItem*>* toolbarItems =
+        _allowsAddPassword
+            ? @[
+                [self editButtonInToolbar],
+                [UIBarButtonItem flexibleSpaceItem],
+                [self addPasswordButtonInToolbar],
+                [UIBarButtonItem flexibleSpaceItem],
+              ]
+            : @[
+                [self editButtonInToolbar],
+                [UIBarButtonItem flexibleSpaceItem],
+              ];
+    [self setToolbarItems:toolbarItems animated:YES];
     return;
   }
 
@@ -881,11 +902,21 @@ void AppendSectionToModel(TableViewModel* model,
     return;
   }
   _allowsAddPassword = allowsAddPassword;
+  if (!allowsAddPassword) {
+    _showAddPasswordAfterSearchDismissal = NO;
+  }
 
-  // Reload data to update the add password button. No need to reload before the
-  // view is loaded, as loading the view triggers a data reload.
+  // Update the "Add password…" control once the view is loaded. Before
+  // passwords have been received, `-viewWillAppear:` and `-didHideSpinner`
+  // configure both the navigation bar and toolbar via `-updateUIForEditState`.
   if (self.viewLoaded) {
-    [self reloadData];
+    if (password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
+      if (_didReceivePasswords) {
+        [self updatedToolbarForEditState];
+      }
+    } else {
+      [self reloadData];
+    }
   }
 }
 
@@ -1090,13 +1121,24 @@ void AppendSectionToModel(TableViewModel* model,
 }
 
 - (void)didDismissSearchController:(UISearchController*)searchController {
-  if (![self shouldShowEmptyStateView]) {
+  if ([self shouldShowEmptyStateView]) {
+    UINavigationItem* navigationItem = self.navigationItem;
+    if (navigationItem.searchController == searchController) {
+      navigationItem.searchController = nil;
+    }
+  }
+
+  if (!_showAddPasswordAfterSearchDismissal) {
     return;
   }
-  UINavigationItem* navigationItem = self.navigationItem;
-  if (navigationItem.searchController == searchController) {
-    navigationItem.searchController = nil;
+  _showAddPasswordAfterSearchDismissal = NO;
+  UINavigationController* navigationController = self.navigationController;
+  if (navigationController.beingDismissed ||
+      navigationController.topViewController != self ||
+      self.tableView.editing) {
+    return;
   }
+  [self.handler showAddPasswordSheet];
 }
 
 #pragma mark - UISearchBarDelegate
@@ -1153,11 +1195,12 @@ void AppendSectionToModel(TableViewModel* model,
   // Must run before adding `self.passwordProblemsItem` to `model` so
   // `-reconfigureCellsForItems:` remains a no-op during `performBatchUpdates:`
   // before `self.tableView` inserts the section.
-  [self updatePasswordCheckStatusLabelWithState:self.passwordCheckState];
+  PasswordCheckUIState passwordCheckState = self.passwordCheckState;
+  [self updatePasswordCheckStatusLabelWithState:passwordCheckState];
   [model addItem:self.passwordProblemsItem
       toSectionWithIdentifier:SectionIdentifierPasswordCheck];
 
-  [self updatePasswordCheckButtonWithState:self.passwordCheckState];
+  [self updatePasswordCheckButtonWithState:passwordCheckState];
   // Only add check button if the current `PasswordCheckUIState` requires the
   // button to be shown.
   if (self.shouldShowCheckButton) {
@@ -1166,7 +1209,8 @@ void AppendSectionToModel(TableViewModel* model,
   }
 
   // Add Password button.
-  if (_allowsAddPassword) {
+  if (_allowsAddPassword &&
+      !password_manager::features::IsPasswordManagerSortAndFilterEnabled()) {
     AppendSectionToModel(model, insertedSections,
                          SectionIdentifierAddPasswordButton);
     [model addItem:self.addPasswordItem
@@ -1922,10 +1966,39 @@ void AppendSectionToModel(TableViewModel* model,
 }
 
 - (void)settingsButtonCallback {
+  _showAddPasswordAfterSearchDismissal = NO;
   [self.presentationDelegate showPasswordSettingsSubmenu];
 }
 
 - (void)addButtonCallback {
+  if (_showAddPasswordAfterSearchDismissal) {
+    return;
+  }
+  UISearchController* searchController = self.searchController;
+  // Ignore taps while search presentation is mid-transition to avoid racing
+  // UIKit's presentation stack.
+  if (searchController.beingPresented) {
+    return;
+  }
+  // Search is already dismissing; defer presenting the add sheet until
+  // `-didDismissSearchController:` if UIKit is actually presenting it.
+  if (searchController.beingDismissed) {
+    if (searchController.presentingViewController) {
+      _showAddPasswordAfterSearchDismissal = YES;
+    }
+    return;
+  }
+  // Deactivate active search before presenting the add sheet; when UIKit is
+  // presenting `searchController`, wait for `-didDismissSearchController:` so
+  // the add sheet does not collide with the dismissal transition.
+  if (searchController.active) {
+    if (searchController.presentingViewController) {
+      _showAddPasswordAfterSearchDismissal = YES;
+      searchController.active = NO;
+      return;
+    }
+    searchController.active = NO;
+  }
   [self.handler showAddPasswordSheet];
 }
 
@@ -2123,6 +2196,24 @@ void AppendSectionToModel(TableViewModel* model,
     _editButtonInToolbar.accessibilityIdentifier = kSettingsToolbarEditButtonId;
   }
   return _editButtonInToolbar;
+}
+
+// Returns the "Add password…" button for the bottom toolbar in a non-empty
+// list (distinct from `addButtonInToolbar`, which shows "Add" in the empty
+// state).
+- (UIBarButtonItem*)addPasswordButtonInToolbar {
+  if (!_addPasswordButtonInToolbar) {
+    // TODO(crbug.com/584663452): Confirm with UX whether the toolbar button
+    // label should omit the trailing ellipsis and update the string and related
+    // comments accordingly.
+    _addPasswordButtonInToolbar = [[UIBarButtonItem alloc]
+        initWithTitle:l10n_util::GetNSString(IDS_IOS_ADD_PASSWORD)
+                style:UIBarButtonItemStylePlain
+               target:self
+               action:@selector(addButtonCallback)];
+    _addPasswordButtonInToolbar.accessibilityIdentifier = kAddPasswordButtonID;
+  }
+  return _addPasswordButtonInToolbar;
 }
 
 // Closes the password manager.

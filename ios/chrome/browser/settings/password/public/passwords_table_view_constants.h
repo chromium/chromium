@@ -31,8 +31,9 @@ extern NSString* const kPasswordIssuesTableViewID;
 // issues table view.
 extern NSString* const kDismissedWarningsCellID;
 
-// The accessibility identifier of the large "Add Password..." button when
-// displayed in the table.
+// The accessibility identifier of the "Add password…" button (displayed in the
+// table or, when `kIOSPasswordManagerSortAndFilter` is enabled, in the bottom
+// toolbar for a non-empty list).
 extern NSString* const kAddPasswordButtonID;
 
 // Username text field accessibility identifier for Password Details.

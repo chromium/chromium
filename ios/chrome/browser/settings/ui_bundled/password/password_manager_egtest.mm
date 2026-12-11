@@ -306,7 +306,9 @@ id<GREYMatcher> PopUpMenuItemWithLabel(int label) {
       grey_userInteractionEnabled(), nil);
 }
 
-// Returns matcher for the "Add Password" button.
+// Returns matcher for the "Add password…" button (displayed in the table or,
+// when `kIOSPasswordManagerSortAndFilter` is enabled, in the bottom toolbar for
+// a non-empty list).
 id<GREYMatcher> AddPasswordButton() {
   return grey_accessibilityID(kAddPasswordButtonID);
 }
@@ -355,6 +357,13 @@ id<GREYMatcher> ToolbarEditPencilButton() {
       SettingsToolbarEditButton(),
       ButtonWithAccessibilityLabelId(IDS_IOS_NAVIGATION_BAR_EDIT_BUTTON),
       grey_not(grey_ancestor(SettingsNavigationBar())), nil);
+}
+
+// Returns matcher for the "Add password…" button in the bottom toolbar
+// (outside `PasswordsTableViewMatcher()`).
+id<GREYMatcher> ToolbarAddPasswordButton() {
+  return grey_allOf(AddPasswordButton(),
+                    grey_not(grey_ancestor(PasswordsTableViewMatcher())), nil);
 }
 
 // Returns matcher for the password details / add password view footer displayed
@@ -460,6 +469,22 @@ void SaveExampleBlockedFormsToProfileStore() {
 void OpenSettingsSubmenu() {
   [[EarlGrey selectElementWithMatcher:ToolbarSettingsSubmenuButton()]
       performAction:grey_tap()];
+}
+
+// Taps the bottom-toolbar "Add password…" button, verifies the add sheet opens,
+// and cancels it.
+void OpenAndCancelAddPasswordFromToolbar() {
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarAddPasswordButton()];
+  [[EarlGrey selectElementWithMatcher:ToolbarAddPasswordButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:AddPasswordSaveButton()];
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kPasswordsAddPasswordCancelButtonID)]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:AddPasswordSaveButton()];
 }
 
 void CopyPasswordDetailWithInteraction(GREYElementInteraction* element) {
@@ -4236,22 +4261,18 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
 #pragma mark - Tests
 
 // Tests that enabling `kIOSPasswordManagerSortAndFilter` shows the "Settings"
-// gear button alongside "Back" in the navigation bar and toggles edit mode
-// from the leading "Edit" pencil button in the bottom toolbar.
+// gear button alongside "Back" in the navigation bar, moves "Add password…" to
+// the bottom toolbar (including from active search), and toggles edit mode from
+// the leading "Edit" button.
 - (void)testNavigationBarSettingsAndToolbarEdit {
   SaveExamplePasswordForms();
   OpenPasswordManager();
 
-  // Both "Back" and the top-bar "Settings" gear button should be visible, and
-  // the in-table "Add password…" row remains in the table.
+  // Both "Back" and the top-bar "Settings" gear button should be visible.
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:NavigationBarBackButton()];
   [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
                       NavigationBarPasswordSettingsButton()];
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:
-          grey_allOf(AddPasswordButton(),
-                     grey_ancestor(PasswordsTableViewMatcher()), nil)];
   [ChromeEarlGrey verifyAccessibilityForCurrentScreen];
 
   // Tapping "Settings" opens password settings; dismissing returns to the list.
@@ -4265,14 +4286,29 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:PasswordsTableViewMatcher()];
 
+  // The in-table "Add password…" button is removed; tapping the bottom toolbar
+  // "Add password…" button opens the add sheet, and canceling returns to the
+  // password list.
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(
+                                   AddPasswordButton(),
+                                   grey_ancestor(PasswordsTableViewMatcher()),
+                                   nil)] assertWithMatcher:grey_nil()];
+  OpenAndCancelAddPasswordFromToolbar();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:SettingsDoneButton()];
+
   // Tapping the leading "Edit" pencil button enters edit mode, hiding the
-  // "Settings" gear button and showing "Delete" and "Done".
+  // "Settings" gear and "Add password…" buttons and showing "Delete" and
+  // "Done".
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:ToolbarEditPencilButton()];
   [[EarlGrey selectElementWithMatcher:ToolbarEditPencilButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForNotSufficientlyVisibleElementWithMatcher:
                       ToolbarSettingsSubmenuButton()];
+  [ChromeEarlGrey
+      waitForNotSufficientlyVisibleElementWithMatcher:AddPasswordButton()];
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:DeleteButtonAtBottom()];
   [ChromeEarlGrey
@@ -4285,6 +4321,29 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
                       NavigationBarPasswordSettingsButton()];
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:ToolbarEditPencilButton()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:ToolbarAddPasswordButton()];
+
+  // Tapping "Add password…" during active search exits search and presents the
+  // add sheet cleanly.
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::SearchBar()]
+      performAction:grey_replaceText(@"2")];
+  [ChromeEarlGrey simulatePhysicalKeyboardEvent:@"\n" flags:0];
+  // Match visible elements only so hidden recycled `UITableViewCell`s do not
+  // match.
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_allOf(
+                                                 ButtonWithAccessibilityID(
+                                                     @"example11.com"),
+                                                 grey_sufficientlyVisible(),
+                                                 nil)];
+  OpenAndCancelAddPasswordFromToolbar();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:PasswordsTableViewMatcher()];
+  [[self interactionForSinglePasswordEntryWithDomain:@"example11.com"]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      NavigationBarPasswordSettingsButton()];
   [ChromeEarlGrey
       waitForSufficientlyVisibleElementWithMatcher:SettingsDoneButton()];
 
