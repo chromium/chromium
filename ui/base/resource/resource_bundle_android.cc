@@ -313,9 +313,8 @@ void UnloadAndroidLocaleResources() {
   GetLocalePaksGlobal().clear();
 }
 
-std::vector<ResourceBundle::FdAndRegion> SwapAndroidGlobalsForTesting(
-    const std::vector<ResourceBundle::FdAndRegion>& new_locale_packs) {
-  return std::exchange(GetLocalePaksGlobal(), new_locale_packs);
+void ResourceBundle::SharedInstanceSwapperForTesting::SwapAndroidLocalePacks() {
+  android_locale_packs_.swap(GetLocalePaksGlobal());
 }
 
 }  // namespace ui

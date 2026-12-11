@@ -336,23 +336,19 @@ ResourceBundle::SharedInstanceSwapperForTesting::
     : SharedInstanceSwapperForTesting(/*instance=*/nullptr) {}
 
 ResourceBundle::SharedInstanceSwapperForTesting::
-    SharedInstanceSwapperForTesting(ResourceBundle* instance) {
-  instance_ = SwapSharedInstanceForTesting(instance  // IN-TEST
+    SharedInstanceSwapperForTesting(ResourceBundle* instance)
+    : instance_(std::exchange(g_shared_instance_, instance)) {
 #if BUILDFLAG(IS_ANDROID)
-                                           ,
-                                           {}, &android_locale_packs_
+  SwapAndroidLocalePacks();
 #endif  // BUILDFLAG(IS_ANDROID)
-  );
 }
 
 ResourceBundle::SharedInstanceSwapperForTesting::
     ~SharedInstanceSwapperForTesting() {
-  SwapSharedInstanceForTesting(instance_  // IN-TEST
 #if BUILDFLAG(IS_ANDROID)
-                               ,
-                               android_locale_packs_, nullptr
+  SwapAndroidLocalePacks();
 #endif  // BUILDFLAG(IS_ANDROID)
-  );
+  g_shared_instance_ = instance_;
 }
 
 // static
@@ -436,27 +432,6 @@ void ResourceBundle::CleanupSharedInstance() {
 #if BUILDFLAG(IS_ANDROID)
   UnloadAndroidLocaleResources();
 #endif  // BUILDFLAG(IS_ANDROID)
-}
-
-// static
-ResourceBundle* ResourceBundle::SwapSharedInstanceForTesting(
-    ResourceBundle* instance
-#if BUILDFLAG(IS_ANDROID)
-    ,
-    const std::vector<ResourceBundle::FdAndRegion>& new_android_locale_packs,
-    std::vector<ResourceBundle::FdAndRegion>* old_android_locale_packs
-#endif  // BUILDFLAG(IS_ANDROID)
-) {
-#if BUILDFLAG(IS_ANDROID)
-  const std::vector<ResourceBundle::FdAndRegion> tmp =
-      SwapAndroidGlobalsForTesting(new_android_locale_packs);  // IN-TEST
-  if (old_android_locale_packs != nullptr) {
-    *old_android_locale_packs = tmp;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-  ResourceBundle* ret = g_shared_instance_;
-  g_shared_instance_ = instance;
-  return ret;
 }
 
 // static

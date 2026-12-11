@@ -53,12 +53,6 @@ COMPONENT_EXPORT(UI_BASE) void SetLocalePaksStoredInApk(bool value);
 // locale state.
 COMPONENT_EXPORT(UI_BASE) void UnloadAndroidLocaleResources();
 
-// Returns the existing locale packs and sets them to the given instance. This
-// passes vectors by copy, but the vectors should be only up to size 2.
-COMPONENT_EXPORT(UI_BASE)
-std::vector<ResourceBundle::FdAndRegion> SwapAndroidGlobalsForTesting(
-    const std::vector<ResourceBundle::FdAndRegion>& new_locale_packs);
-
 // Get the density of the primary display. Use this instead of using Display
 // to avoid initializing Display in child processes.
 float GetPrimaryDisplayScale();

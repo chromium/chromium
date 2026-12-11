@@ -168,9 +168,8 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
     virtual ~Delegate() = default;
   };
 
-  // RAII object for tests that wraps SwapSharedInstanceForTesting() to swap out
-  // (and then back in) the current shared instance and, on Android, also the
-  // Android global locale packs.
+  // RAII object for tests that swaps out (and then back in) the current shared
+  // instance and, on Android, also the Android global locale packs.
   class COMPONENT_EXPORT(UI_BASE) SharedInstanceSwapperForTesting {
    public:
     SharedInstanceSwapperForTesting();
@@ -178,6 +177,12 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
     ~SharedInstanceSwapperForTesting();
 
    private:
+#if BUILDFLAG(IS_ANDROID)
+    // Swaps `android_locale_packs_` with the Android global locale packs.
+    // Defined in resource_bundle_android.cc.
+    void SwapAndroidLocalePacks();
+#endif  // BUILDFLAG(IS_ANDROID)
+
     raw_ptr<ResourceBundle> instance_;
 #if BUILDFLAG(IS_ANDROID)
     std::vector<ResourceBundle::FdAndRegion> android_locale_packs_;
@@ -241,22 +246,6 @@ class COMPONENT_EXPORT(UI_BASE) ResourceBundle {
 
   // Delete the ResourceBundle for this process if it exists.
   static void CleanupSharedInstance();
-
-  // Returns the existing shared instance and sets it to the given instance. On
-  // Android, it also sets the global android locale pack data to
-  // |new_android_locale_packs| and returns the original data in
-  // |old_android_locale_packs|.
-  //
-  // Prefer to use the RAII class SharedInstanceSwapperForTesting instead of
-  // calling this directly when possible.
-  static ResourceBundle* SwapSharedInstanceForTesting(
-      ResourceBundle* instance
-#if BUILDFLAG(IS_ANDROID)
-      ,
-      const std::vector<ResourceBundle::FdAndRegion>& new_android_locale_packs,
-      std::vector<ResourceBundle::FdAndRegion>* old_android_locale_packs
-#endif  // BUILDFLAG(IS_ANDROID)
-  );
 
   // Returns true after the global resource loader instance has been created.
   static bool HasSharedInstance();
