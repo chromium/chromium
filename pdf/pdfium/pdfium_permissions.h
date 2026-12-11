@@ -12,10 +12,12 @@
 
 namespace chrome_pdf {
 
-// See Table 3.20 in the PDF 1.7 spec for details on how to interpret permission
+// See Table 22 in ISO 32000-1:2008 for details on how to interpret permission
 // bits. Exposed for use in testing.
 inline constexpr uint32_t kPDFPermissionBit03PrintMask = 1 << 2;
 inline constexpr uint32_t kPDFPermissionBit05CopyMask = 1 << 4;
+inline constexpr uint32_t kPDFPermissionBit06ModifyAnnotationMask = 1 << 5;
+inline constexpr uint32_t kPDFPermissionBit09FillFormMask = 1 << 8;
 inline constexpr uint32_t kPDFPermissionBit10CopyAccessibleMask = 1 << 9;
 inline constexpr uint32_t kPDFPermissionBit12PrintHighQualityMask = 1 << 11;
 

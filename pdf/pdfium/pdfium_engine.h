@@ -124,6 +124,7 @@ enum class FontMappingMode {
 enum class DocumentPermission {
   kPrintLowQuality,
   kCopy,
+  kFillForm,
   kCopyAccessible,
   kPrintHighQuality,
 };

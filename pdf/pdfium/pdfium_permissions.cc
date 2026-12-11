@@ -51,6 +51,10 @@ bool PDFiumPermissions::HasPermission(DocumentPermission permission) const {
       case DocumentPermission::kCopyAccessible:
         // Check the same copy bit for all copying permissions.
         return HasPermissionBits(kPDFPermissionBit05CopyMask);
+      case DocumentPermission::kFillForm:
+        // In revision 2, bit 9 is reserved (always set), so only bit 6 governs
+        // form filling per ISO 32000-1:2008 Table 22.
+        return HasPermissionBits(kPDFPermissionBit06ModifyAnnotationMask);
     }
     NOTREACHED();
   } else {
@@ -61,6 +65,11 @@ bool PDFiumPermissions::HasPermission(DocumentPermission permission) const {
         return HasPermissionBits(kPDFPermissionBit03PrintMask);
       case DocumentPermission::kCopy:
         return HasPermissionBits(kPDFPermissionBit05CopyMask);
+      case DocumentPermission::kFillForm:
+        // Per ISO 32000-1:2008 Table 22, either bit 6 or bit 9 grants form
+        // filling.
+        return HasPermissionBits(kPDFPermissionBit06ModifyAnnotationMask) ||
+               HasPermissionBits(kPDFPermissionBit09FillFormMask);
       case DocumentPermission::kCopyAccessible:
         return HasPermissionBits(kPDFPermissionBit10CopyAccessibleMask);
       case DocumentPermission::kPrintHighQuality:
