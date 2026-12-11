@@ -6,6 +6,7 @@
 
 #include "base/check.h"
 #include "base/json/json_writer.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/host_zoom_map.h"
@@ -14,6 +15,11 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/common/bindings_policy.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_profile.h"
+#include "content/public/browser/page.h"
+#endif
 
 TopChromeWebUIController::TopChromeWebUIController(
     content::WebUI* contents,
@@ -25,6 +31,10 @@ TopChromeWebUIController::TopChromeWebUIController(
 
 void TopChromeWebUIController::WebUIPrimaryPageChanged(content::Page& page) {
   MojoWebUIController::WebUIPrimaryPageChanged(page);
+#if !BUILDFLAG(IS_ANDROID)
+  webui::MaybeKeepTopChromeWebUIProcessAlive(
+      page.GetMainDocument().GetProcess());
+#endif
   // Manually set zoom level to 100% and disable zoom mode.
   content::WebContents* web_contents = web_ui()->GetWebContents();
 

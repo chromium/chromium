@@ -89,6 +89,7 @@ source_set("impl") {
     deps += [
       "//chrome/browser:browser_process",
       "//chrome/browser/lifetime",
+      "//chrome/browser/lifetime:termination_notification",
       "//chrome/browser/page_load_metrics",
       "//chrome/browser/task_manager",
       "//chrome/browser/ui:browser_window_header",
@@ -167,6 +168,7 @@ source_set("unit_tests") {
   deps = [
     ":impl",
     ":top_chrome",
+    "//base",
     "//base/test:test_support",
     "//chrome/browser/ui/waap:waap_utils",
     "//chrome/common",
@@ -191,6 +193,7 @@ source_set("unit_tests") {
     ]
     deps += [
       ":test_support",
+      "//chrome/browser/lifetime",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:ui_features",
       "//chrome/common:constants",

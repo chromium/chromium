@@ -2008,6 +2008,14 @@ BASE_FEATURE(kWebium, base::FEATURE_DISABLED_BY_DEFAULT);
 // chrome://webui-toolbar.top-chrome will be loaded as the content.
 // crbug.com/444358999
 BASE_FEATURE(kWebUIReloadButton, base::FEATURE_DISABLED_BY_DEFAULT);
+// Keeps at most one active shared Top Chrome WebUI renderer process in
+// `TopChromeWebUIProfile` alive across zero-window states (such as the macOS
+// Dock, Windows/Linux background mode and system-tray/Glic keep-alive, and
+// ChromeOS zero-window states) so the next window can reuse a warm renderer
+// process. Only takes effect when `kTopChromeWebUISharedRenderer` is also
+// enabled.
+BASE_FEATURE(kTopChromeWebUIKeepProcessAlive,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 // Keeps one prewarmed WebUI toolbar ready for each profile's next window, and
 // builds a new one shortly after each window takes it, so later windows can
 // also adopt one, not only the first. It only takes effect when the WebUI
