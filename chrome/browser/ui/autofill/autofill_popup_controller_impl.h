@@ -263,6 +263,13 @@ class AutofillPopupControllerImpl : public AutofillPopupController {
   // Tracks whether the active popup view in `view_` is tabbed.
   bool is_tabbed_popup_ = false;
 
+  // Whether the popup was successfully shown at least once, so `Hide()` only
+  // notifies the delegate (`ClearPreviewedForm()` and `OnSuggestionsHidden()`)
+  // after the popup has been shown (see crbug.com/593756215). Not reset in
+  // `ClearState()`/`Recycle()` because a recycled controller was already shown
+  // and may still have an active preview.
+  bool was_shown_ = false;
+
   // AutofillPopupControllerImpl deletes itself. To simplify memory management,
   // we delete the object asynchronously.
   base::WeakPtrFactory<AutofillPopupControllerImpl>

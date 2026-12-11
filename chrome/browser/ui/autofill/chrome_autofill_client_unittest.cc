@@ -559,6 +559,9 @@ TEST_F(ChromeAutofillClientTest,
 
 TEST_F(ChromeAutofillClientTest,
        ShowAutofillSuggestions_AbortsIfQueriedFieldChanges) {
+  testing::NiceMock<MockAutofillPopupController> mock_controller;
+  ON_CALL(mock_controller, MayRecycle).WillByDefault(Return(true));
+  test_api(*client()).set_suggestion_controller(mock_controller.GetWeakPtr());
   auto delegate = std::make_unique<MockAutofillSuggestionDelegate>();
 
   FieldGlobalId field1(LocalFrameToken(base::UnguessableToken::Create()),
@@ -571,8 +574,8 @@ TEST_F(ChromeAutofillClientTest,
   // Because ShowAutofillSuggestionsImpl() early-returns upon detecting a
   // queried field mismatch (field2 != field1), it aborts before creating or
   // showing an AutofillSuggestionController. Thus, no popup session is
-  // created and delegate->OnSuggestionsHidden() must not be called (0 times).
-  EXPECT_CALL(*delegate, OnSuggestionsHidden).Times(0);
+  // created and mock_controller.Show() must not be called (0 times).
+  EXPECT_CALL(mock_controller, Show).Times(0);
 
   client()->ShowAutofillSuggestions(AutofillClient::PopupOpenArgs(),
                                     delegate->GetWeakPtr());
@@ -586,17 +589,12 @@ TEST_F(ChromeAutofillClientTest,
     run_loop.Run();
   }
 
-  testing::Mock::VerifyAndClearExpectations(delegate.get());
+  testing::Mock::VerifyAndClearExpectations(&mock_controller);
 
   // When the queried field ID matches (field2 == field2),
   // ShowAutofillSuggestionsImpl() passes the guard check and proceeds to
-  // create AutofillSuggestionController and call Show(). In this headless unit
-  // test environment without window focus, Show() immediately dismisses the
-  // popup with kNoFrameHasFocus, triggering delegate->OnSuggestionsHidden()
-  // exactly once.
-  EXPECT_CALL(*delegate,
-              OnSuggestionsHidden(SuggestionHidingReason::kNoFrameHasFocus))
-      .Times(1);
+  // reuse mock_controller and call Show().
+  EXPECT_CALL(mock_controller, Show);
 
   client()->ShowAutofillSuggestions(AutofillClient::PopupOpenArgs(),
                                     delegate->GetWeakPtr());

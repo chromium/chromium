@@ -405,7 +405,7 @@ void AutofillKeyboardAccessoryControllerImpl::Hide(
     return;
   }
 
-  if (delegate_) {
+  if (delegate_ && was_shown_) {
     delegate_->ClearPreviewedForm();
     delegate_->OnSuggestionsHidden(reason);
   }
@@ -890,6 +890,7 @@ void AutofillKeyboardAccessoryControllerImpl::Show(
 
   barrier_for_accepting_ = NextIdleBarrier::CreateNextIdleBarrierWithDelay(
       kIgnoreEarlyClicksOnSuggestionsDuration);
+  was_shown_ = true;
   // TODO(crbug.com/364165357): Use actually shown suggestions.
   delegate_->OnSuggestionsShown(suggestions_, /*metadata=*/{});
 

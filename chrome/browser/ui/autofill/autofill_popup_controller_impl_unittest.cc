@@ -408,8 +408,10 @@ TEST_F(AutofillPopupControllerImplTest,
                 "Autofill_PopupInteraction_PopupLevel_0_SuggestionAccepted"));
 }
 
+// Tests that `OnSuggestionsHidden()` is only called when hiding the root popup.
 TEST_F(AutofillPopupControllerImplTest,
        OnSuggestionsHiddenIsCalledOnlyByRootPopup) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
   // `OnSuggestionsShown` is also called by sub-popups, but they pass non-empty
   // multi_index.
   EXPECT_CALL(
@@ -1822,6 +1824,14 @@ TEST_F(AutofillPopupControllerImplTest,
 TEST_F(AutofillPopupControllerImplTest, UnselectingClearsPreview) {
   EXPECT_CALL(manager().external_delegate(), ClearPreviewedForm());
   client().suggestion_controller(manager()).UnselectSuggestion();
+}
+
+// Tests that hiding the popup before `Show()` succeeds does not ask the
+// delegate to clear the previewed form or notify it that suggestions hid.
+TEST_F(AutofillPopupControllerImplTest, HidingBeforeShowDoesNotNotifyDelegate) {
+  EXPECT_CALL(manager().external_delegate(), ClearPreviewedForm()).Times(0);
+  EXPECT_CALL(manager().external_delegate(), OnSuggestionsHidden).Times(0);
+  client().suggestion_controller(manager()).DoHide();
 }
 
 TEST_F(AutofillPopupControllerImplTest,

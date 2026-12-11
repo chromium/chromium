@@ -234,6 +234,13 @@ class AutofillKeyboardAccessoryControllerImpl
   std::optional<AutofillKeyboardAccessoryWithMouseMetricsRecorder>
       mouse_metrics_recorder_;
 
+  // Whether the accessory was successfully shown at least once, so `Hide()`
+  // only notifies the delegate (`ClearPreviewedForm()` and
+  // `OnSuggestionsHidden()`) after it has been shown (see crbug.com/593756215).
+  // Not reset in `Recycle()` because a recycled controller was already shown
+  // and may still have an active preview.
+  bool was_shown_ = false;
+
   base::WeakPtrFactory<AutofillKeyboardAccessoryControllerImpl>
       self_deletion_weak_ptr_factory_{this};
 

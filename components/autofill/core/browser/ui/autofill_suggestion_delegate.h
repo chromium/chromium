@@ -98,9 +98,8 @@ class AutofillSuggestionDelegate {
   virtual void OnSuggestionsShown(base::span<const Suggestion> suggestions,
                                   const SuggestionUiMetadata& metadata) = 0;
 
-  // Called when Autofill suggestions are hidden. This may also get called if
-  // the suggestions were never shown at all, e.g. because of insufficient
-  // space. On Desktop, only the root popup triggers this call.
+  // Called when previously shown Autofill suggestions are hidden. On Desktop,
+  // only the root popup triggers this call.
   virtual void OnSuggestionsHidden(SuggestionHidingReason reason) = 0;
 
   // Called when the autofill `suggestion` has been temporarily selected (e.g.,

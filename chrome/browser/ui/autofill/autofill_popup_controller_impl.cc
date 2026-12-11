@@ -418,6 +418,7 @@ void AutofillPopupControllerImpl::Show(
                          SuggestionHidingReason::kFadeTimerExpired));
     }
   }
+  was_shown_ = true;
   delegate_->OnSuggestionsShown(non_filtered_suggestions_, GetPopupMetadata());
 
   if (autofill_metrics::ShouldLogAutofillSuggestionShown(trigger_source_)) {
@@ -485,7 +486,7 @@ void AutofillPopupControllerImpl::Hide(SuggestionHidingReason reason) {
              // they are all autofilled by default).
   }
 
-  if (delegate_ && IsRootPopup()) {
+  if (delegate_ && IsRootPopup() && was_shown_) {
     delegate_->ClearPreviewedForm();
     delegate_->OnSuggestionsHidden(reason);
   }

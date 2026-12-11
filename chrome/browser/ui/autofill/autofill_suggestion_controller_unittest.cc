@@ -358,7 +358,11 @@ TEST_F(AutofillSuggestionControllerTest, ProperlyResetController) {
   task_environment()->RunUntilIdle();
 }
 
+// Tests that hiding the suggestion UI after it has been shown clears the
+// previewed form.
 TEST_F(AutofillSuggestionControllerTest, HidingClearsPreview) {
+  ShowSuggestions(
+      manager(), {Suggestion(u"Address entry", SuggestionType::kAddressEntry)});
   EXPECT_CALL(manager().external_delegate(), ClearPreviewedForm());
   EXPECT_CALL(manager().external_delegate(), OnSuggestionsHidden);
   client().suggestion_controller(manager()).DoHide();
