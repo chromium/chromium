@@ -3281,17 +3281,16 @@ public class MultiInstanceManagerApi31UnitTest {
         IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(true);
         MultiWindowUtils.setMaxInstancesForTesting(5);
         MultiWindowUtils.setAppTaskIdsForTesting(null);
-        List<AppTask> appTasks = setupActivityManagerAppTasks(mCurrentActivity);
-
-        var manager = createTestMultiInstanceManager(mCurrentActivity);
+        List<AppTask> appTasks = setupActivityManagerAppTasks(mTabbedActivityTask62);
+        var manager = createTestMultiInstanceManager(mTabbedActivityTask62);
         MultiWindowUtils.setAppTaskIdsForTesting(null);
-        ApplicationStatus.onStateChangeForTesting(mCurrentActivity, ActivityState.CREATED);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivityTask62, ActivityState.CREATED);
         clearInvocations(mActivityManager, appTasks.get(0));
 
         AllocatedIdInfo idInfo =
                 manager.allocInstanceId(
                         PASSED_ID_INVALID,
-                        TASK_ID_56,
+                        TASK_ID_62,
                         /* preferNew= */ true,
                         /* isIncognitoIntent= */ false);
         assertEquals(0, idInfo.instanceId);
@@ -3303,10 +3302,24 @@ public class MultiInstanceManagerApi31UnitTest {
         verify(appTasks.get(0), times(1)).getTaskInfo();
 
         clearInvocations(mActivityManager, appTasks.get(0));
-        manager.initialize(0, TASK_ID_56, SupportedProfileType.REGULAR);
+        manager.initialize(0, TASK_ID_62, SupportedProfileType.REGULAR);
 
-        // initialize() should fetch getAllAppTaskIds() once and share it across
-        // recordInstanceCountHistogram() and recordActivityCountHistogram().
+        // With only running tabbed activities persisted, LiveTaskLookup skips getAppTasks().
+        verify(mActivityManager, never()).getAppTasks();
+        verify(appTasks.get(0), never()).getTaskInfo();
+
+        // A non-running 0-normal-tab OFF_THE_RECORD instance forces all three histogram queries
+        // across both helpers to check liveness, sharing a single getAppTasks() IPC.
+        MultiWindowTestUtils.createPersistedInstanceWithoutAppTaskCache(INSTANCE_ID_1, TASK_ID_57);
+        ChromeMultiInstancePersistentStore.writeProfileType(
+                INSTANCE_ID_1, SupportedProfileType.OFF_THE_RECORD);
+        var secondManager = createTestMultiInstanceManager(mTabbedActivityTask63);
+        MultiWindowUtils.setAppTaskIdsForTesting(null);
+        ApplicationStatus.onStateChangeForTesting(mTabbedActivityTask63, ActivityState.CREATED);
+        clearInvocations(mActivityManager, appTasks.get(0));
+
+        secondManager.initialize(INSTANCE_ID_2, TASK_ID_63, SupportedProfileType.REGULAR);
+
         verify(mActivityManager, times(1)).getAppTasks();
         verify(appTasks.get(0), times(1)).getTaskInfo();
     }

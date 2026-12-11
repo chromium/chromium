@@ -278,12 +278,12 @@ public class TabbedModeTabModelOrchestrator extends TabModelOrchestrator {
             // For multi-instance on Android S, this is a restart after the upgrade or fresh
             // installation. Allow merging tabs from CTA/CTA2 used by the previous version
             // if present.
-            return MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY) == 0
-                    && !ChromeSharedPreferences.getInstance()
+            return !ChromeSharedPreferences.getInstance()
                             .readBoolean(
                                     ChromePreferenceKeys
                                             .TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION,
-                                    false);
+                                    false)
+                    && MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY) == 0;
         }
 
         // Merge tabs if this TabModelSelector is for a ChromeTabbedActivity created in

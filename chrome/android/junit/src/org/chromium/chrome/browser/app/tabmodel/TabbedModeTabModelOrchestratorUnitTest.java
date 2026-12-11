@@ -13,11 +13,17 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.ActivityManager;
+import android.content.Context;
+import android.content.ContextWrapper;
 import android.util.Pair;
+
+import androidx.test.core.app.ApplicationProvider;
 
 import org.jni_zero.JniUniquePtr;
 import org.junit.After;
@@ -31,6 +37,8 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.shadow.api.Shadow;
+import org.robolectric.shadows.ShadowContextImpl;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Holder;
@@ -250,6 +258,36 @@ public class TabbedModeTabModelOrchestratorUnitTest {
         List<Pair<AsyncTask<DataInputStream>, String>> tabStatesToMerge =
                 tabPersistentStore.getTabListToMergeTasksForTesting();
         assertTrue("Should not have any tab state file to merge", tabStatesToMerge.isEmpty());
+    }
+
+    @Test
+    @Feature({"TabPersistentStore"})
+    public void testCreateTabModels_migrationAlreadyRan_skipsGetAppTasks() {
+        MultiWindowTestUtils.enableMultiInstance();
+        MultiWindowTestUtils.createPersistedInstanceWithoutAppTaskCache(
+                /* instanceId= */ 1, /* taskId= */ 42);
+        ActivityManager activityManager = mock(ActivityManager.class);
+        ShadowContextImpl shadowContext =
+                Shadow.extract(
+                        ((ContextWrapper) ApplicationProvider.getApplicationContext())
+                                .getBaseContext());
+        shadowContext.setSystemService(Context.ACTIVITY_SERVICE, activityManager);
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(
+                        ChromePreferenceKeys.TABMODEL_HAS_RUN_MULTI_INSTANCE_FILE_MIGRATION, true);
+        TabbedModeTabModelOrchestrator orchestrator = new TabbedModeTabModelOrchestratorApi31();
+
+        orchestrator.createTabModels(
+                mChromeActivity,
+                mModalDialogManager,
+                mProfileProviderSupplier,
+                mTabCreatorManager,
+                mNextTabPolicySupplier,
+                mMismatchedIndicesHandler,
+                0,
+                SupportedProfileType.MIXED);
+
+        verify(activityManager, never()).getAppTasks();
     }
 
     @Test

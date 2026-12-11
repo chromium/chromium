@@ -603,11 +603,11 @@ public class MultiWindowUtils implements ActivityStateListener {
      * {@link #getAllAppTaskInfos(Context)} excluding INVALID_TASK_ID and always including running
      * tabbed activity tasks.
      */
-    private static final class LiveTaskLookup {
+    /* package */ static final class LiveTaskLookup {
         private @Nullable Set<Integer> mRunningTaskIds;
         private @Nullable Set<Integer> mAllAppTaskIds;
 
-        private LiveTaskLookup() {
+        /* package */ LiveTaskLookup() {
             mAllAppTaskIds = sAppTaskIdsForTesting;
         }
 
@@ -646,7 +646,8 @@ public class MultiWindowUtils implements ActivityStateListener {
         return getInstanceCount(type, new LiveTaskLookup(appTaskIds));
     }
 
-    private static int getInstanceCount(@PersistedInstanceType int type, LiveTaskLookup liveTasks) {
+    /* package */ static int getInstanceCount(
+            @PersistedInstanceType int type, LiveTaskLookup liveTasks) {
         if (sInstanceCountForTesting != null) {
             return sInstanceCountForTesting;
         }

@@ -653,9 +653,9 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
         ChromeMultiInstancePersistentStore.clearClosureTime(instanceId);
         ChromeMultiInstancePersistentStore.writeIsRecoverable(instanceId, true);
         installTabModelObserver();
-        Set<Integer> appTaskIds = MultiWindowUtils.getAllAppTaskIds(mActivity);
-        recordInstanceCountHistogram(appTaskIds);
-        recordActivityCountHistogram(appTaskIds);
+        MultiWindowUtils.LiveTaskLookup liveTasks = new MultiWindowUtils.LiveTaskLookup();
+        recordInstanceCountHistogram(liveTasks);
+        recordActivityCountHistogram(liveTasks);
         ActivityManager activityManager =
                 (ActivityManager)
                         ContextUtils.getApplicationContext()
@@ -836,7 +836,7 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
         return false;
     }
 
-    private void recordActivityCountHistogram(Set<Integer> appTaskIds) {
+    private void recordActivityCountHistogram(MultiWindowUtils.LiveTaskLookup liveTasks) {
         RecordHistogram.recordExactLinearHistogram(
                 "Android.MultiInstance.NumActivities",
                 MultiWindowUtils.getRunningTabbedActivityCount(),
@@ -846,22 +846,22 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
                     "Android.MultiInstance.NumActivities.Incognito",
                     MultiWindowUtils.getInstanceCount(
                             PersistedInstanceType.ACTIVE | PersistedInstanceType.OFF_THE_RECORD,
-                            appTaskIds),
+                            liveTasks),
                     TabWindowManager.MAX_SELECTORS_1000 + 1);
         }
     }
 
-    private void recordInstanceCountHistogram(Set<Integer> appTaskIds) {
+    private void recordInstanceCountHistogram(MultiWindowUtils.LiveTaskLookup liveTasks) {
         RecordHistogram.recordExactLinearHistogram(
                 "Android.MultiInstance.NumInstances",
-                MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY, appTaskIds),
+                MultiWindowUtils.getInstanceCount(PersistedInstanceType.ANY, liveTasks),
                 TabWindowManager.MAX_SELECTORS_1000 + 1);
 
         if (IncognitoUtils.shouldOpenIncognitoAsWindow()) {
             RecordHistogram.recordExactLinearHistogram(
                     "Android.MultiInstance.NumInstances.Incognito",
                     MultiWindowUtils.getInstanceCount(
-                            PersistedInstanceType.OFF_THE_RECORD, appTaskIds),
+                            PersistedInstanceType.OFF_THE_RECORD, liveTasks),
                     TabWindowManager.MAX_SELECTORS_1000 + 1);
         }
     }

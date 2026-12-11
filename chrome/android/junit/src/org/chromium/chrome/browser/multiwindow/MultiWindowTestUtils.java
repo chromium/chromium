@@ -45,6 +45,16 @@ public class MultiWindowTestUtils {
     }
 
     /**
+     * Persists a 0-normal-tab instance without adding {@code taskId} to {@link MultiWindowUtils}'s
+     * test app-task cache, so callers can keep {@code sAppTaskIdsForTesting} null and observe real
+     * {@code ActivityManager#getAppTasks()} calls.
+     */
+    public static void createPersistedInstanceWithoutAppTaskCache(int instanceId, int taskId) {
+        ChromeMultiInstancePersistentStore.writeLastAccessedTime(instanceId);
+        ChromeMultiInstancePersistentStore.writeTaskId(instanceId, taskId);
+    }
+
+    /**
      * Create test persisted instance state.
      *
      * @param numActive The number of active instances to create.
