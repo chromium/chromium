@@ -158,6 +158,7 @@
 #include "third_party/blink/renderer/core/speculation_rules/speculation_rules_header.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/event_timing.h"
+#include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/core/timing/profiler_group.h"
 #include "third_party/blink/renderer/core/timing/soft_navigation_heuristics.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
@@ -4049,6 +4050,11 @@ void DocumentLoader::NotifyPrerenderingDocumentActivated(
   }
 
   GetTiming().SetActivationStart(*params.activation_start);
+
+  // Prerendered documents may complete load while prerendering before
+  // `activationStart` is known, so flush an updated navigation snapshot now.
+  Performance::NotifyDeclarativeNavigationTimingChanged(
+      frame_.Get(), /*flush_immediately=*/true);
 
   if (params.view_transition_state) {
     CHECK(!view_transition_state_);

@@ -140,7 +140,11 @@ PerformanceNavigationTiming::PerformanceNavigationTiming(
       expose_cross_origin_redirect_timing_(
           ComputeExposeCrossOriginRedirectTiming(
               window,
-              *document_load_timing_values_)) {}
+              *document_load_timing_values_)),
+      not_restored_reasons_(
+          window.GetFrame() && window.GetFrame()->IsOutermostMainFrame()
+              ? window.GetFrame()->GetNotRestoredReasons().Clone()
+              : nullptr) {}
 
 // https://html.spec.whatwg.org/#create-the-navigation-timing-entry
 // static
@@ -486,7 +490,8 @@ PerformanceNavigationTiming::ToNavigationTimingData() const {
   // value itself is null; consumers do not distinguish the two on the wire.
   if (RuntimeEnabledFeatures::BackForwardCacheNotRestoredReasonsEnabled(
           context)) {
-    not_restored_reasons = ToNotRestoredReasonsData(notRestoredReasons());
+    not_restored_reasons = ToNotRestoredReasonsData(
+        BuildNotRestoredReasons(not_restored_reasons_));
   }
 
   mojom::blink::PerformanceTimingConfidenceDataPtr confidence;

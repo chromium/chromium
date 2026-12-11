@@ -6,6 +6,7 @@ module blink.mojom;
 
 import "mojo/public/mojom/base/time.mojom";
 import "mojo/public/mojom/base/values.mojom";
+import "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom";
 
 // Represents a PerformanceMark entry.
 struct DeclarativePerformanceMark {
@@ -32,11 +33,19 @@ struct DeclarativeLargestContentfulPaint {
 union DeclarativePerformanceEntry {
   DeclarativePerformanceMark mark;
   DeclarativeLargestContentfulPaint lcp;
+  // W3C PerformanceNavigationTiming snapshot populated by Blink's
+  // `PerformanceNavigationTiming::ToNavigationTimingData()`. The browser
+  // validates finiteness, bounds, and byte budget and overwrites `entry.name`
+  // with the sanitized document URL before storing.
+  PerformanceNavigationTimingData navigation;
 };
 
 // Implemented by the browser process (`content::DeclarativePerformanceObserver`)
 // and called by the renderer process (`blink::Performance`) to forward
 // observed performance entries (e.g. marks) associated with the frame.
+// The browser intentionally drops the `PendingReceiver` when no observer is
+// active for the document, so renderers treat a disconnect as a per-document
+// opt-out signal rather than browser-crash recovery.
 interface DeclarativePerformanceObserverHost {
   // Sent to notify the browser of new performance entries observed in the frame.
   // This is throttled and sent in batches to minimize IPC overhead.

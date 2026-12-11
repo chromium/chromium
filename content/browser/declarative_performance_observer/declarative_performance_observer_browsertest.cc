@@ -2,7 +2,16 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "content/browser/declarative_performance_observer/declarative_performance_observer.h"
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
+#include "base/run_loop.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/synchronization/lock.h"
 #include "base/test/scoped_feature_list.h"
@@ -13,6 +22,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/clear_site_data_utils.h"
 #include "content/public/browser/network_service_util.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/storage_partition_config.h"
@@ -32,6 +42,8 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -117,6 +129,25 @@ class DeclarativePerformanceObserverBrowserTest : public ContentBrowserTest {
  private:
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) {
+    if (request.relative_url ==
+        "/declarative-performance-observer-conformance") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->set_content(
+          "<html><body>Declarative Performance Observer "
+          "Conformance</body></html>");
+      response->AddCustomHeader("Reporting-Endpoints",
+                                "conformance_sink=\"" +
+                                    https_server_->GetURL("/report").spec() +
+                                    "\"");
+      response->AddCustomHeader(
+          "Performance-Observer",
+          "report-to=\"conformance_sink\", entry-types=(\"navigation\")");
+      response->AddCustomHeader("Server-Timing",
+                                "db;dur=20.5;desc=\"database\"");
+      return response;
+    }
     if (request.relative_url == "/dpo-page" ||
         request.relative_url == "/declarative-performance-observer-page") {
       auto response = std::make_unique<net::test_server::BasicHttpResponse>();
@@ -525,6 +556,130 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(reports[0].contains(expected_sanitized_url.spec()));
   EXPECT_FALSE(reports[0].contains("#frag"));
   EXPECT_TRUE(reports[0].contains("session-end"));
+}
+
+namespace {
+
+void ExpectJsonValuesEqual(const base::Value& actual,
+                           const base::Value& expected,
+                           const std::string& path = "") {
+  if ((actual.is_int() || actual.is_double()) &&
+      (expected.is_int() || expected.is_double())) {
+    EXPECT_DOUBLE_EQ(actual.GetDouble(), expected.GetDouble())
+        << " at " << path;
+    return;
+  }
+  ASSERT_EQ(actual.type(), expected.type()) << " at " << path;
+  if (actual.is_dict()) {
+    const base::DictValue& actual_dict = actual.GetDict();
+    const base::DictValue& expected_dict = expected.GetDict();
+    EXPECT_EQ(actual_dict.size(), expected_dict.size()) << " at " << path;
+    for (const auto [key, expected_val] : expected_dict) {
+      std::string child_path = path.empty() ? key : path + "." + key;
+      const base::Value* actual_val = actual_dict.Find(key);
+      ASSERT_TRUE(actual_val) << "Missing key in report: " << child_path;
+      ExpectJsonValuesEqual(*actual_val, expected_val, child_path);
+    }
+    for (const auto [key, actual_val] : actual_dict) {
+      std::string child_path = path.empty() ? key : path + "." + key;
+      EXPECT_TRUE(expected_dict.Find(key))
+          << "Extra key in report: " << child_path;
+    }
+    return;
+  }
+  if (actual.is_list()) {
+    const base::ListValue& actual_list = actual.GetList();
+    const base::ListValue& expected_list = expected.GetList();
+    ASSERT_EQ(actual_list.size(), expected_list.size()) << " at " << path;
+    for (size_t i = 0; i < expected_list.size(); ++i) {
+      ExpectJsonValuesEqual(actual_list[i], expected_list[i],
+                            path + "[" + base::NumberToString(i) + "]");
+    }
+    return;
+  }
+  EXPECT_EQ(actual, expected) << " at " << path;
+}
+
+}  // namespace
+
+// Verifies end-to-end that the Reporting API `navigation` entry delivered from
+// Blink's typed `PerformanceNavigationTimingData` matches
+// `JSON.stringify(performance.getEntriesByType('navigation')[0])` key-for-key
+// and value-for-value.
+IN_PROC_BROWSER_TEST_F(
+    DeclarativePerformanceObserverBrowserTest,
+    NavigationEntryMatchesPerformanceNavigationTimingToJSON) {
+  GURL conformance_url = https_server()->GetURL(
+      "origin1.com", "/declarative-performance-observer-conformance");
+  GURL next_url = https_server()->GetURL("origin1.com", "/clear-site-data");
+
+  EXPECT_TRUE(NavigateToURL(shell(), conformance_url));
+  RenderFrameHost* rfh = shell()->web_contents()->GetPrimaryMainFrame();
+  DeclarativePerformanceObserver* observer =
+      DeclarativePerformanceObserver::GetForCurrentDocument(rfh);
+  ASSERT_TRUE(observer);
+
+  auto is_complete_snapshot = [&]() {
+    const base::DictValue* entry = observer->GetNavigationEntryForTesting();
+    if (!entry) {
+      return false;
+    }
+    const std::optional<double> load_event_end =
+        entry->FindDouble("loadEventEnd");
+    return load_event_end && *load_event_end > 0.0 &&
+           entry->FindDict("confidence") != nullptr;
+  };
+  while (!is_complete_snapshot()) {
+    base::RunLoop timing_loop;
+    observer->SetRendererNavigationSnapshotCallbackForTesting(
+        timing_loop.QuitClosure());
+    timing_loop.Run();
+  }
+  observer->SetRendererNavigationSnapshotCallbackForTesting(
+      base::NullCallback());
+
+  std::string js_json =
+      EvalJs(shell(),
+             "JSON.stringify(performance.getEntriesByType('navigation')[0])")
+          .ExtractString();
+  std::optional<base::Value> js_parsed =
+      base::JSONReader::Read(js_json, base::JSON_PARSE_RFC);
+  ASSERT_NE(js_parsed, std::nullopt);
+  ASSERT_TRUE(js_parsed->is_dict());
+
+  EXPECT_TRUE(NavigateToURL(shell(), next_url));
+  WaitForReportCount(1u);
+
+  std::vector<std::string> reports = GetReceivedReports();
+  ASSERT_EQ(reports.size(), 1u);
+
+  std::optional<base::Value> report_parsed =
+      base::JSONReader::Read(reports[0], base::JSON_PARSE_RFC);
+  ASSERT_NE(report_parsed, std::nullopt);
+  ASSERT_TRUE(report_parsed->is_list());
+  ASSERT_GE(report_parsed->GetList().size(), 1u);
+  const base::DictValue* report_obj = report_parsed->GetList()[0].GetIfDict();
+  ASSERT_TRUE(report_obj);
+  const base::ListValue* entries =
+      report_obj->FindListByDottedPath("body.entries");
+  ASSERT_TRUE(entries);
+  ASSERT_GE(entries->size(), 1u);
+  const base::DictValue* report_nav_entry = (*entries)[0].GetIfDict();
+  ASSERT_TRUE(report_nav_entry);
+
+  EXPECT_GE(report_nav_entry->size(), 50u);
+  const base::ListValue* server_timing =
+      report_nav_entry->FindList("serverTiming");
+  ASSERT_TRUE(server_timing);
+  ASSERT_EQ(server_timing->size(), 1u);
+  const base::DictValue* first_server_timing = (*server_timing)[0].GetIfDict();
+  ASSERT_TRUE(first_server_timing);
+  EXPECT_EQ(first_server_timing->FindStr("name"), "db");
+  EXPECT_THAT(first_server_timing->FindDouble("duration"),
+              testing::Optional(testing::DoubleEq(20.5)));
+  EXPECT_EQ(first_server_timing->FindStr("description"), "database");
+
+  ExpectJsonValuesEqual(base::Value(report_nav_entry->Clone()), *js_parsed);
 }
 
 }  // namespace content

@@ -50,6 +50,7 @@
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "services/network/public/cpp/content_security_policy/content_security_policy.h"
+#include "services/network/public/cpp/declarative_performance_observer_parser.h"
 #include "services/network/public/cpp/no_vary_search_header_parser.h"
 #include "services/network/public/cpp/parsed_headers.h"
 #include "services/network/public/cpp/sri_message_signatures.h"
@@ -1212,5 +1213,12 @@ bool AreUrlsEquivalentUnderNoVarySearch(
                     no_vary_search->search_variance->get_no_vary_params()),
                 no_vary_search->vary_on_key_order);
   return data.AreEquivalent(GURL(url1), GURL(url2));
+}
+
+bool DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+    const String& header_value) {
+  StringUtf8Adaptor adaptor(header_value);
+  return network::DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      adaptor.AsStringView());
 }
 }  // namespace blink

@@ -5,8 +5,10 @@
 #include "content/browser/declarative_performance_observer/declarative_performance_observer.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -15,6 +17,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/strings/string_util.h"
 #include "content/browser/declarative_performance_observer/declarative_performance_observer_store.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/public/browser/content_browser_client.h"
@@ -166,6 +169,138 @@ std::string SerializeUrlForReporting(const GURL& url) {
 // renderers, which would hit `DUMP_WILL_BE_NOTREACHED` in `base::Value`.
 base::Value FiniteDoubleOrNull(double value) {
   return std::isfinite(value) ? base::Value(value) : base::Value();
+}
+
+bool IsValidOptionalUtf8(const std::optional<std::string>& value) {
+  return !value.has_value() || base::IsStringUTF8AllowingNoncharacters(*value);
+}
+
+bool IsValidNotRestoredReasons(const blink::mojom::NotRestoredReasonsData& data,
+                               size_t depth) {
+  if (depth > blink::mojom::kMaxNotRestoredReasonsDepth) {
+    return false;
+  }
+  if (!IsValidOptionalUtf8(data.src) || !IsValidOptionalUtf8(data.id) ||
+      !IsValidOptionalUtf8(data.name)) {
+    return false;
+  }
+  // Blink's `NotRestoredReasons` exposes `url`, `reasons`, and `children`
+  // biconditionally: all three are null for a cross-origin masked frame, and
+  // all three are non-null for a same-origin frame (including when `children`
+  // is truncated to `[]` at `kMaxNotRestoredReasonsDepth`).
+  if (data.url.has_value() != data.reasons.has_value() ||
+      data.url.has_value() != data.children.has_value()) {
+    return false;
+  }
+  if (data.reasons &&
+      std::ranges::any_of(*data.reasons, [](const auto& detail) {
+        return !detail ||
+               !base::IsStringUTF8AllowingNoncharacters(detail->reason);
+      })) {
+    return false;
+  }
+  if (data.children) {
+    for (const auto& child : *data.children) {
+      if (!child || !IsValidNotRestoredReasons(*child, depth + 1)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+// Validates untrusted renderer `PerformanceNavigationTimingData` invariants at
+// the Mojo boundary before serialization into `base::DictValue`.
+bool IsValidNavigationTimingData(
+    const blink::mojom::PerformanceNavigationTimingData& data) {
+  if (!data.entry || !data.resource) {
+    return false;
+  }
+  const blink::mojom::PerformanceEntryData& entry = *data.entry;
+  const blink::mojom::PerformanceResourceTimingData& resource = *data.resource;
+
+  // Mojo `std::string` deserialization does not validate UTF-8, whereas
+  // `base::Value` DCHECKs UTF-8 validity during serialization.
+  const std::array<std::string_view, 6> strings = {
+      entry.name,
+      resource.initiator_type,
+      resource.delivery_type,
+      resource.next_hop_protocol,
+      resource.content_type,
+      resource.content_encoding,
+  };
+  if (!std::ranges::all_of(strings, [](std::string_view s) {
+        return base::IsStringUTF8AllowingNoncharacters(s);
+      })) {
+    return false;
+  }
+
+  // Blink creates navigation `ResourceTimingInfo` with
+  // `allow_negative_values = false`, so non-finite or negative timestamps
+  // indicate a compromised renderer (and non-finite doubles would hit
+  // `DUMP_WILL_BE_NOTREACHED` in `base::Value`).
+  auto is_valid_timestamp = [](double t) {
+    return std::isfinite(t) && t >= 0.0;
+  };
+  const std::array timestamps = {
+      entry.start_time,
+      entry.duration,
+      resource.worker_start,
+      resource.redirect_start,
+      resource.redirect_end,
+      resource.fetch_start,
+      resource.domain_lookup_start,
+      resource.domain_lookup_end,
+      resource.connect_start,
+      resource.secure_connection_start,
+      resource.connect_end,
+      resource.request_start,
+      resource.response_start,
+      resource.first_interim_response_start,
+      resource.final_response_headers_start,
+      resource.response_end,
+      data.unload_event_start,
+      data.unload_event_end,
+      data.dom_interactive,
+      data.dom_content_loaded_event_start,
+      data.dom_content_loaded_event_end,
+      data.dom_complete,
+      data.load_event_start,
+      data.load_event_end,
+      data.activation_start,
+      data.critical_ch_restart,
+  };
+  if (!std::ranges::all_of(timestamps, is_valid_timestamp)) {
+    return false;
+  }
+  if (resource.worker_router_timing &&
+      (!is_valid_timestamp(
+           resource.worker_router_timing->router_evaluation_start) ||
+       !is_valid_timestamp(
+           resource.worker_router_timing->cache_lookup_start))) {
+    return false;
+  }
+  if (data.confidence) {
+    // `GetConfidenceRandomizedTriggerRate()` only produces `[0.0, 1.0]`.
+    const double rate = data.confidence->randomized_trigger_rate;
+    if (!std::isfinite(rate) || rate < 0.0 || rate > 1.0) {
+      return false;
+    }
+  }
+  // `Server-Timing` `dur` may validly be +/-Infinity or negative;
+  // `FiniteDoubleOrNull()` maps non-finite values to JSON `null`.
+  if (std::ranges::any_of(resource.server_timing, [](const auto& timing) {
+        return !timing ||
+               !base::IsStringUTF8AllowingNoncharacters(timing->name) ||
+               !base::IsStringUTF8AllowingNoncharacters(timing->description);
+      })) {
+    return false;
+  }
+  if (data.not_restored_reasons &&
+      !IsValidNotRestoredReasons(*data.not_restored_reasons, /*depth=*/0)) {
+    return false;
+  }
+  return true;
 }
 
 base::DictValue SerializeNotRestoredReasons(
@@ -356,6 +491,62 @@ base::DictValue DeclarativePerformanceObserver::SerializeNavigationTimingData(
   return dict;
 }
 
+DeclarativePerformanceObserver::NavigationSlot::NavigationSlot() = default;
+DeclarativePerformanceObserver::NavigationSlot::~NavigationSlot() = default;
+
+bool DeclarativePerformanceObserver::NavigationSlot::TrySet(
+    base::DictValue entry,
+    size_t remaining_bytes,
+    Source source,
+    bool seal) {
+  CHECK_NE(source, Source::kNone);
+  if (source == Source::kRendererSnapshot) {
+    CHECK(!seal);
+    CHECK(!sealed_);
+  }
+  const size_t entry_bytes = entry.EstimateMemoryUsage();
+  if (entry_bytes > remaining_bytes) {
+    if (source != Source::kRendererSnapshot) {
+      entry_.reset();
+      bytes_ = 0;
+      source_ = Source::kNone;
+      if (seal) {
+        sealed_ = true;
+      }
+    }
+    return false;
+  }
+  entry_ = std::move(entry);
+  bytes_ = entry_bytes;
+  source_ = source;
+  if (seal) {
+    sealed_ = true;
+  }
+  return true;
+}
+
+void DeclarativePerformanceObserver::NavigationSlot::SealEmpty() {
+  entry_.reset();
+  bytes_ = 0;
+  source_ = Source::kNone;
+  sealed_ = true;
+}
+
+void DeclarativePerformanceObserver::NavigationSlot::
+    SetActivationStartIfBrowserFallback(double activation_start_ms) {
+  if (!sealed_ && source_ == Source::kBrowserFallback) {
+    CHECK(entry_.has_value());
+    entry_->Set("activationStart", activation_start_ms);
+  }
+}
+
+std::optional<base::DictValue>
+DeclarativePerformanceObserver::NavigationSlot::Take() {
+  bytes_ = 0;
+  source_ = Source::kNone;
+  return std::exchange(entry_, std::nullopt);
+}
+
 DeclarativePerformanceObserver::DeclarativePerformanceObserver(
     RenderFrameHost* rfh,
     NavigationHandle* navigation_handle)
@@ -392,8 +583,9 @@ DeclarativePerformanceObserver::DeclarativePerformanceObserver(
       web_contents && web_contents->GetVisibility() == Visibility::VISIBLE;
 
   if (enabled_types_.Has(network::mojom::PerformanceEntryType::kNavigation)) {
-    navigation_entry_ =
-        BuildNavigationEntry(committed_url_, *navigation_handle);
+    TryStoreNavigationEntry(
+        *BuildNavigationEntry(committed_url_, *navigation_handle),
+        NavigationSlot::Source::kBrowserFallback, /*seal=*/false);
   }
 
   if (enabled_types_.Has(
@@ -434,7 +626,7 @@ void DeclarativePerformanceObserver::OnDidFinishNavigation(
   navigation_start_ = navigation_handle->NavigationStart();
   committed_url_ =
       network::SerializeResponseUrlForReporting(navigation_handle->GetURL());
-  navigation_entry_.reset();
+  navigation_slot_.SealEmpty();
   buffered_entries_.clear();
   current_buffer_bytes_ = 0;
 
@@ -443,9 +635,11 @@ void DeclarativePerformanceObserver::OnDidFinishNavigation(
   is_session_ended_ = false;
 
   if (enabled_types_.Has(network::mojom::PerformanceEntryType::kNavigation)) {
-    navigation_entry_ = CreateEmptyBrowserNavigationTimingData(
-        committed_url_.spec(),
-        blink::mojom::NavigationTimingType::kBackForward);
+    TryStoreNavigationEntry(
+        *CreateEmptyBrowserNavigationTimingData(
+            committed_url_.spec(),
+            blink::mojom::NavigationTimingType::kBackForward),
+        NavigationSlot::Source::kBrowserFallback, /*seal=*/true);
   }
 
   if (enabled_types_.Has(
@@ -464,11 +658,9 @@ void DeclarativePerformanceObserver::OnPrerenderActivation(
   // The constructor deferred this while the page was only prerendered.
   TakeEarlyFailureReports();
 
-  if (navigation_entry_) {
-    navigation_entry_->activation_start =
-        (navigation_handle->NavigationStart() - navigation_start_)
-            .InMillisecondsF();
-  }
+  navigation_slot_.SetActivationStartIfBrowserFallback(
+      (navigation_handle->NavigationStart() - navigation_start_)
+          .InMillisecondsF());
 
   // During prerender activation, the tab itself does not change visibility, so
   // WebContentsObserver::OnVisibilityChanged does not fire. We must explicitly
@@ -539,15 +731,15 @@ void DeclarativePerformanceObserver::QueueAndSendReport(const GURL& url,
 }
 
 void DeclarativePerformanceObserver::FlushMetrics() {
-  if (!navigation_entry_ && buffered_entries_.empty()) {
+  if (!navigation_slot_.has_entry() && buffered_entries_.empty()) {
     return;
   }
 
   base::ListValue entries;
-  if (navigation_entry_) {
+  if (std::optional<base::DictValue> navigation_entry =
+          navigation_slot_.Take()) {
     entries.reserve(buffered_entries_.size() + 1);
-    entries.Append(SerializeNavigationTimingData(*navigation_entry_));
-    navigation_entry_.reset();
+    entries.Append(std::move(*navigation_entry));
     for (base::Value& entry : buffered_entries_) {
       entries.Append(std::move(entry));
     }
@@ -593,20 +785,38 @@ void DeclarativePerformanceObserver::EndSessionAndFlush() {
   FlushMetrics();
 }
 
+bool DeclarativePerformanceObserver::TryStoreNavigationEntry(
+    const blink::mojom::PerformanceNavigationTimingData& entry,
+    NavigationSlot::Source source,
+    bool seal) {
+  if (navigation_slot_.TrySet(SerializeNavigationTimingData(entry),
+                              kMaxDocumentBufferBytes - current_buffer_bytes_,
+                              source, seal)) {
+    peak_buffer_bytes_ = std::max(
+        peak_buffer_bytes_, current_buffer_bytes_ + navigation_slot_.bytes());
+    return true;
+  }
+  buffer_limit_exceeded_ = true;
+  return false;
+}
+
 void DeclarativePerformanceObserver::AddEntryToBuffer(base::DictValue entry) {
+  const size_t navigation_entry_count = navigation_slot_.has_entry() ? 1u : 0u;
   size_t max_entries = max_buffered_entries_for_testing_
                            ? max_buffered_entries_for_testing_
                            : kMaxBufferedEntries;
-  if (buffered_entries_.size() >= max_entries) {
+  if (buffered_entries_.size() + navigation_entry_count >= max_entries) {
     return;
   }
   size_t entry_size = entry.EstimateMemoryUsage();
-  if (current_buffer_bytes_ + entry_size > kMaxDocumentBufferBytes) {
+  if (current_buffer_bytes_ + navigation_slot_.bytes() + entry_size >
+      kMaxDocumentBufferBytes) {
     buffer_limit_exceeded_ = true;
     return;
   }
   current_buffer_bytes_ += entry_size;
-  peak_buffer_bytes_ = std::max(peak_buffer_bytes_, current_buffer_bytes_);
+  peak_buffer_bytes_ = std::max(
+      peak_buffer_bytes_, current_buffer_bytes_ + navigation_slot_.bytes());
   buffered_entries_.Append(std::move(entry));
 }
 
@@ -707,6 +917,33 @@ void DeclarativePerformanceObserver::DidObservePerformanceEntries(
         dict.Set("element", lcp->element.value_or(""));
 
         AddEntryToBuffer(std::move(dict));
+        break;
+      }
+      case blink::mojom::DeclarativePerformanceEntry::Tag::kNavigation: {
+        blink::mojom::PerformanceNavigationTimingDataPtr nav =
+            std::move(entry->get_navigation());
+        if (!nav || !IsValidNavigationTimingData(*nav)) {
+          receiver_.ReportBadMessage(
+              "DeclarativePerformanceObserver received an invalid navigation "
+              "entry.");
+          return;
+        }
+        if (!enabled_types_.Has(
+                network::mojom::PerformanceEntryType::kNavigation) ||
+            navigation_slot_.is_sealed()) {
+          continue;
+        }
+        // Overwrite `name` with the sanitized document URL (fragment and
+        // userinfo stripped) rather than trusting the renderer-supplied string.
+        nav->entry->name = committed_url_.spec();
+        if (!TryStoreNavigationEntry(*nav,
+                                     NavigationSlot::Source::kRendererSnapshot,
+                                     /*seal=*/false)) {
+          continue;
+        }
+        if (renderer_navigation_snapshot_callback_for_testing_) {
+          renderer_navigation_snapshot_callback_for_testing_.Run();
+        }
         break;
       }
     }

@@ -211,6 +211,11 @@ PLATFORM_EXPORT bool AreUrlsEquivalentUnderNoVarySearch(
     const KURL& url2,
     const network::mojom::blink::NoVarySearchPtr& no_vary_search);
 
+// Wraps `network::DoesDeclarativePerformanceObserverHeaderObserveNavigation`
+// with Blink string types.
+PLATFORM_EXPORT bool DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+    const String& header_value);
+
 }  // namespace blink
 
 #endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_NETWORK_HTTP_PARSERS_H_

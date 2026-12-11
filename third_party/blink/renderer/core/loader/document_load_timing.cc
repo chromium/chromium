@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/perfetto/include/perfetto/tracing/traced_value.h"
@@ -264,6 +265,8 @@ void DocumentLoadTiming::MarkLoadEventStart() {
       document_load_timing_values_->load_event_start, "frame",
       GetFrameIdForTracing(GetFrame()));
   NotifyDocumentTimingChanged();
+  Performance::NotifyDeclarativeNavigationTimingChanged(
+      GetFrame(), /*flush_immediately=*/false);
 }
 
 void DocumentLoadTiming::MarkLoadEventEnd() {

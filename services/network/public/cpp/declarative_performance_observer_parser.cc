@@ -4,6 +4,7 @@
 
 #include "services/network/public/cpp/declarative_performance_observer_parser.h"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/map_util.h"
 #include "net/http/structured_headers.h"
+#include "services/network/public/mojom/declarative_performance_observer.mojom.h"
 
 namespace network {
 
@@ -115,6 +117,16 @@ ParseDeclarativePerformanceObserverPolicy(std::string_view header) {
   }
 
   return policy;
+}
+
+bool DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+    std::string_view header) {
+  mojom::DeclarativePerformanceObserverPolicyPtr policy =
+      ParseDeclarativePerformanceObserverPolicy(header);
+  return policy && policy->reporting_endpoint &&
+         !policy->reporting_endpoint->empty() &&
+         std::ranges::contains(policy->entry_types,
+                               mojom::PerformanceEntryType::kNavigation);
 }
 
 }  // namespace network

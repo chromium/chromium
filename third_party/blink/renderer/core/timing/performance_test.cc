@@ -5,17 +5,47 @@
 #include "third_party/blink/renderer/core/timing/performance.h"
 
 #include <algorithm>
+#include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/task_environment.h"
+#include "base/time/time.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/system/message_pipe.h"
+#include "services/network/public/mojom/load_timing_info.mojom-blink.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/back_forward_cache_not_restored_reasons.mojom-blink.h"
+#include "third_party/blink/public/mojom/confidence_level.mojom-blink.h"
+#include "third_party/blink/public/mojom/navigation/was_activated_option.mojom-blink.h"
+#include "third_party/blink/public/mojom/page/page.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/performance_navigation_timing.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
+#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/platform/web_policy_container.h"
+#include "third_party/blink/public/web/web_navigation_params.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_performance_observer_callback.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_performance_observer_init.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_timing.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/loader/document_load_timing.h"
+#include "third_party/blink/renderer/core/loader/document_loader.h"
+#include "third_party/blink/renderer/core/page/frame_tree.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/performance_entry_names.h"
+#include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/core/testing/mock_policy_container_host.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/timing/back_forward_cache_restoration.h"
@@ -25,6 +55,15 @@
 #include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
+#include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/hash_map.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 namespace {
@@ -688,6 +727,443 @@ TEST_F(PerformanceTest, CanExposeNodeRequiresMatchingSourceWindow) {
 
   entry->SetTarget(main_node);
   EXPECT_EQ(main_node, entry->target());
+}
+
+namespace {
+
+class FakeDeclarativePerformanceObserverHost final
+    : public mojom::blink::DeclarativePerformanceObserverHost {
+ public:
+  void Bind(mojo::ScopedMessagePipeHandle pipe) {
+    ++bind_count_;
+    receiver_.reset();
+    receiver_.Bind(
+        mojo::PendingReceiver<mojom::blink::DeclarativePerformanceObserverHost>(
+            std::move(pipe)));
+    receiver_.set_disconnect_handler(
+        BindOnce([](int* disconnect_count) { ++(*disconnect_count); },
+                 Unretained(&disconnect_count_)));
+  }
+
+  void DidObservePerformanceEntries(
+      Vector<mojom::blink::DeclarativePerformanceEntryPtr> entries) override {
+    ++ipc_count_;
+    for (auto& entry : entries) {
+      if (entry->is_navigation()) {
+        navigation_entries_.push_back(std::move(entry->get_navigation()));
+      }
+    }
+  }
+
+  void FlushReceiverForTesting() {
+    if (receiver_.is_bound()) {
+      receiver_.FlushForTesting();
+    }
+  }
+
+  int bind_count() const { return bind_count_; }
+  int disconnect_count() const { return disconnect_count_; }
+  int ipc_count() const { return ipc_count_; }
+  const Vector<mojom::blink::PerformanceNavigationTimingDataPtr>&
+  navigation_entries() const {
+    return navigation_entries_;
+  }
+
+ private:
+  int bind_count_ = 0;
+  int disconnect_count_ = 0;
+  int ipc_count_ = 0;
+  Vector<mojom::blink::PerformanceNavigationTimingDataPtr> navigation_entries_;
+  mojo::Receiver<mojom::blink::DeclarativePerformanceObserverHost> receiver_{
+      this};
+};
+
+mojom::blink::ResourceTimingInfoPtr MakeNavigationResourceTimingInfo(
+    base::TimeTicks time_origin) {
+  auto load_timing = network::mojom::blink::LoadTimingInfo::New();
+  load_timing->connect_timing =
+      network::mojom::blink::LoadTimingInfoConnectTiming::New();
+
+  auto info = mojom::blink::ResourceTimingInfo::New();
+  info->name = "https://example.com/navigation";
+  info->start_time = time_origin;
+  info->timing = std::move(load_timing);
+  info->response_end = time_origin + base::Milliseconds(10);
+  info->allow_timing_details = true;
+  info->is_secure_transport = true;
+  info->response_status = 200;
+  return info;
+}
+
+}  // namespace
+
+class DeclarativeNavigationSnapshotTest : public PageTestBase {
+ public:
+  DeclarativeNavigationSnapshotTest()
+      : PageTestBase(base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+
+ protected:
+  void SetUp() override {
+    SetupPageWithClients(/*chrome_client=*/nullptr,
+                         MakeGarbageCollected<SingleChildLocalFrameClient>());
+  }
+
+  void TearDown() override {
+    RemoveHost();
+    PageTestBase::TearDown();
+  }
+
+  void CommitDocumentWithPerformanceObserverHeader(
+      const char* header_value =
+          "report-to=\"sink\", entry-types=(navigation)") {
+    // Suppress observer snapshots triggered during synthetic empty-HTML load
+    // inside `NavigateTo()` so each test controls the exact sequence after
+    // installing `FakeDeclarativePerformanceObserverHost`.
+    ScopedDeclarativePerformanceObserverForTest suppress_during_commit(false);
+    HashMap<String, String> headers;
+    if (header_value) {
+      headers.Set("Performance-Observer", header_value);
+    }
+    NavigateTo(KURL("https://example.com/nav.html"), headers);
+  }
+
+  void InstallHost(FakeDeclarativePerformanceObserverHost* host = nullptr,
+                   LocalFrame* frame = nullptr) {
+    FakeDeclarativePerformanceObserverHost* target = host ? host : &host_;
+    LocalFrame& target_frame = frame ? *frame : GetFrame();
+    target_frame.GetBrowserInterfaceBroker().SetBinderForTesting(
+        mojom::blink::DeclarativePerformanceObserverHost::Name_,
+        BindRepeating(
+            [](FakeDeclarativePerformanceObserverHost* target_host,
+               mojo::ScopedMessagePipeHandle pipe) {
+              target_host->Bind(std::move(pipe));
+            },
+            Unretained(target)));
+  }
+
+  void RemoveHost(LocalFrame* frame = nullptr) {
+    LocalFrame& target_frame = frame ? *frame : GetFrame();
+    target_frame.GetBrowserInterfaceBroker().SetBinderForTesting(
+        mojom::blink::DeclarativePerformanceObserverHost::Name_, {});
+  }
+
+  WindowPerformance* GetWindowPerformance(LocalFrame* frame = nullptr) {
+    LocalFrame& target_frame = frame ? *frame : GetFrame();
+    return DOMWindowPerformance::performance(*target_frame.DomWindow());
+  }
+
+  WindowPerformance* CreateNavigationTiming(LocalFrame* frame = nullptr) {
+    WindowPerformance* performance = GetWindowPerformance(frame);
+    performance->CreateNavigationTimingInstance(
+        MakeNavigationResourceTimingInfo(performance->GetTimeOriginInternal()));
+    return performance;
+  }
+
+  WindowPerformance* StartObservedNavigation() {
+    CommitDocumentWithPerformanceObserverHeader();
+    InstallHost();
+    return CreateNavigationTiming();
+  }
+
+  FakeDeclarativePerformanceObserverHost host_;
+};
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       SendsNothingWithoutValidNavigationObserverHeader) {
+  for (const char* header : {
+           static_cast<const char*>(nullptr),
+           "entry-types=(navigation)",
+           "report-to=\"\", entry-types=(navigation)",
+           "report-to=\"sink\", entry-types=(mark largest-contentful-paint)",
+           "report-to=\"navigation-sink\", entry-types=(\"mark\")",
+           "report-to=\"sink\", entry-types=(\"mark\"), "
+           "include-user-timing=(\"navigation-start\")",
+       }) {
+    CommitDocumentWithPerformanceObserverHeader(header);
+    ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+    FakeDeclarativePerformanceObserverHost host;
+    InstallHost(&host);
+
+    WindowPerformance* performance = CreateNavigationTiming();
+    performance->OnBodyLoadFinished(/*encoded_body_size=*/128,
+                                    /*decoded_body_size=*/256);
+    performance->NotifyNavigationTimingToObservers();
+    FastForwardBy(Performance::kBufferTimerDelay);
+    host.FlushReceiverForTesting();
+    RemoveHost();
+
+    EXPECT_EQ(host.bind_count(), 0);
+    EXPECT_EQ(host.ipc_count(), 0);
+    EXPECT_THAT(host.navigation_entries(), testing::IsEmpty());
+  }
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest, IgnoresSubframeNavigationSnapshots) {
+  CommitDocumentWithPerformanceObserverHeader();
+  {
+    ScopedDeclarativePerformanceObserverForTest suppress_during_commit(false);
+    SetBodyInnerHTML("<iframe id=\"child\"></iframe>");
+  }
+  LocalFrame* child_frame =
+      DynamicTo<LocalFrame>(GetFrame().Tree().FirstChild());
+  ASSERT_TRUE(child_frame);
+  ASSERT_FALSE(child_frame->IsOutermostMainFrame());
+
+  {
+    ScopedDeclarativePerformanceObserverForTest suppress_during_commit(false);
+    auto params = WebNavigationParams::CreateWithEmptyHTMLForTesting(
+        KURL("https://example.com/subframe.html"));
+    params->response.SetHttpHeaderField(
+        AtomicString("Performance-Observer"),
+        AtomicString("report-to=\"sink\", entry-types=(navigation)"));
+    MockPolicyContainerHost mock_policy_container_host;
+    params->policy_container = std::make_unique<WebPolicyContainer>(
+        WebPolicyContainerPolicies(),
+        mock_policy_container_host.BindNewEndpointAndPassDedicatedRemote());
+    child_frame->Loader().CommitNavigation(std::move(params),
+                                           /*extra_data=*/nullptr);
+    test::RunPendingTasks();
+  }
+
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  FakeDeclarativePerformanceObserverHost child_host;
+  InstallHost();
+  InstallHost(&child_host, child_frame);
+
+  WindowPerformance* child_performance = CreateNavigationTiming(child_frame);
+  Performance::NotifyDeclarativeNavigationTimingChanged(
+      child_frame, /*flush_immediately=*/true);
+  child_performance->NotifyNavigationTimingToObservers();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  child_host.FlushReceiverForTesting();
+  RemoveHost(child_frame);
+
+  EXPECT_EQ(child_host.bind_count(), 0);
+  EXPECT_EQ(child_host.ipc_count(), 0);
+  EXPECT_THAT(child_host.navigation_entries(), testing::IsEmpty());
+  EXPECT_EQ(host_.bind_count(), 0);
+  EXPECT_THAT(host_.navigation_entries(), testing::IsEmpty());
+}
+
+// Fast navigations coalesce commit and body-load updates onto the batch timer
+// so that `loadEventEnd` delivers everything in a single IPC.
+TEST_F(DeclarativeNavigationSnapshotTest,
+       CoalescesCommitAndBodyUpdatesBeforeLoadEventEnd) {
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  WindowPerformance* performance = StartObservedNavigation();
+  performance->OnBodyLoadFinished(/*encoded_body_size=*/512,
+                                  /*decoded_body_size=*/1024);
+
+  base::TimeTicks time_origin = performance->GetTimeOriginInternal();
+  DocumentLoadTimingValues* load_timing_values =
+      GetDocument().Loader()->GetTiming().GetDocumentLoadTimingValues();
+  load_timing_values->load_event_start = time_origin + base::Milliseconds(20);
+  load_timing_values->load_event_end = time_origin + base::Milliseconds(30);
+  performance->NotifyNavigationTimingToObservers();
+  host_.FlushReceiverForTesting();
+
+  EXPECT_EQ(host_.ipc_count(), 1);
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  EXPECT_EQ(host_.navigation_entries()[0]->resource->encoded_body_size, 512u);
+  EXPECT_EQ(host_.navigation_entries()[0]->resource->decoded_body_size, 1024u);
+  EXPECT_EQ(host_.navigation_entries()[0]->resource->response_status, 200u);
+  EXPECT_NEAR(host_.navigation_entries()[0]->load_event_end, 30.0, 1.0);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       SendsUpdatedSnapshotWhenConfidenceArrivesAfterLoad) {
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  WindowPerformance* performance = StartObservedNavigation();
+  performance->NotifyNavigationTimingToObservers();
+
+  GetFrame().SetNavigationConfidence(
+      /*randomized_trigger_rate=*/0.5, mojom::blink::ConfidenceLevel::kHigh);
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+
+  ASSERT_EQ(host_.navigation_entries().size(), 2u);
+  EXPECT_FALSE(host_.navigation_entries()[0]->confidence);
+  ASSERT_TRUE(host_.navigation_entries()[1]->confidence);
+  EXPECT_DOUBLE_EQ(
+      host_.navigation_entries()[1]->confidence->randomized_trigger_rate, 0.5);
+  EXPECT_EQ(host_.navigation_entries()[1]->confidence->value,
+            mojom::blink::ConfidenceLevel::kHigh);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       DefersSnapshotUntilPrerenderActivation) {
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  InstallHost();
+
+  GetPage().SetIsPrerendering(true);
+  NavigateTo(KURL("https://example.com/prerender.html"),
+             {{"Performance-Observer",
+               "report-to=\"sink\", entry-types=(navigation)"}});
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  EXPECT_EQ(host_.bind_count(), 0);
+  EXPECT_THAT(host_.navigation_entries(), testing::IsEmpty());
+
+  auto activation_params = mojom::blink::PrerenderPageActivationParams::New(
+      mojom::blink::WasActivatedOption::kNo,
+      GetWindowPerformance()->GetTimeOriginInternal() + base::Milliseconds(45),
+      /*view_transition_state=*/std::nullopt);
+  GetDocument().ActivateForPrerendering(*activation_params,
+                                        /*should_unblock_scripts=*/false);
+  host_.FlushReceiverForTesting();
+
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  EXPECT_NEAR(host_.navigation_entries()[0]->activation_start, 45.0, 1.0);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       MarksNavigationDirtyOnIntermediateDomMilestones) {
+  CommitDocumentWithPerformanceObserverHeader();
+  GetDocument().SetReadyState(Document::kLoading);
+  DocumentTimingValues* doc_timing_values =
+      GetDocument().GetTiming().GetDocumentTimingValues();
+  doc_timing_values->dom_interactive = base::TimeTicks();
+  doc_timing_values->dom_complete = base::TimeTicks();
+
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  InstallHost();
+  WindowPerformance* performance = CreateNavigationTiming();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  EXPECT_EQ(host_.navigation_entries()[0]->dom_interactive, 0.0);
+  EXPECT_EQ(host_.navigation_entries()[0]->dom_complete, 0.0);
+
+  FastForwardBy(base::Milliseconds(10));
+  GetDocument().SetReadyState(Document::kInteractive);
+  performance->FlushPerformanceEntries();
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.navigation_entries().size(), 2u);
+  EXPECT_GT(host_.navigation_entries()[1]->dom_interactive, 0.0);
+  EXPECT_EQ(host_.navigation_entries()[1]->dom_complete, 0.0);
+
+  FastForwardBy(base::Milliseconds(10));
+  GetDocument().SetReadyState(Document::kComplete);
+  performance->FlushPerformanceEntries();
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.navigation_entries().size(), 3u);
+  EXPECT_GT(host_.navigation_entries()[2]->dom_complete, 0.0);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       MarksNavigationDirtyOnLoadEventStart) {
+  CommitDocumentWithPerformanceObserverHeader();
+  DocumentLoadTimingValues* load_timing_values =
+      GetDocument().Loader()->GetTiming().GetDocumentLoadTimingValues();
+  load_timing_values->load_event_start = base::TimeTicks();
+  load_timing_values->load_event_end = base::TimeTicks();
+
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  InstallHost();
+  WindowPerformance* performance = CreateNavigationTiming();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  EXPECT_EQ(host_.navigation_entries()[0]->load_event_start, 0.0);
+
+  FastForwardBy(base::Milliseconds(10));
+  GetDocument().Loader()->GetTiming().MarkLoadEventStart();
+  performance->FlushPerformanceEntries();
+  host_.FlushReceiverForTesting();
+
+  ASSERT_EQ(host_.navigation_entries().size(), 2u);
+  EXPECT_GT(host_.navigation_entries()[1]->load_event_start, 0.0);
+  EXPECT_EQ(host_.navigation_entries()[1]->load_event_end, 0.0);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       PreservesNotRestoredReasonsAcrossTeardownAndFrameOverwrite) {
+  CommitDocumentWithPerformanceObserverHeader();
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  ScopedBackForwardCacheNotRestoredReasonsForTest enable_nrr(true);
+  InstallHost();
+
+  auto root_details = mojom::blink::SameOriginBfcacheNotRestoredDetails::New();
+  root_details->url = KURL("https://example.com/nav.html");
+  auto nrr = mojom::blink::BackForwardCacheNotRestoredReasons::New();
+  nrr->reasons.push_back(mojom::blink::BFCacheBlockingDetailedReason::New(
+      "websocket", /*source=*/nullptr));
+  nrr->same_origin_details = std::move(root_details);
+  GetFrame().SetNotRestoredReasons(std::move(nrr));
+
+  WindowPerformance* performance = CreateNavigationTiming();
+  performance->NotifyNavigationTimingToObservers();
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  ASSERT_TRUE(host_.navigation_entries()[0]->not_restored_reasons);
+
+  // Simulate a late confidence update followed by a same-frame cross-document
+  // commit overwriting `LocalFrame::not_restored_reasons_` before teardown.
+  GetFrame().SetNavigationConfidence(
+      /*randomized_trigger_rate=*/0.5, mojom::blink::ConfidenceLevel::kHigh);
+  GetFrame().SetNotRestoredReasons(nullptr);
+  NavigateTo(KURL("https://example.com/next.html"));
+  host_.FlushReceiverForTesting();
+
+  ASSERT_EQ(host_.navigation_entries().size(), 2u);
+  ASSERT_TRUE(host_.navigation_entries()[1]->not_restored_reasons);
+  ASSERT_TRUE(host_.navigation_entries()[1]->not_restored_reasons->reasons);
+  ASSERT_EQ(
+      host_.navigation_entries()[1]->not_restored_reasons->reasons->size(), 1u);
+  EXPECT_EQ((*host_.navigation_entries()[1]->not_restored_reasons->reasons)[0]
+                ->reason,
+            "websocket");
+  ASSERT_TRUE(host_.navigation_entries()[1]->confidence);
+}
+
+TEST_F(DeclarativeNavigationSnapshotTest,
+       ClearForWindowReuseResetsDirtyNavigationAndHostState) {
+  ScopedDeclarativePerformanceObserverForTest enable_observer(true);
+  InstallHost();
+
+  // Cache a negative header decision on the initial empty document (no
+  // `Performance-Observer` header), then reuse the same `LocalDOMWindow` for
+  // an observed navigation via `ClearForReuse()`.
+  WindowPerformance* initial_performance = CreateNavigationTiming();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  EXPECT_EQ(host_.bind_count(), 0);
+  EXPECT_THAT(host_.navigation_entries(), testing::IsEmpty());
+
+  GetFrame().DomWindow()->GetSecurityContext().SetSecurityOriginForTesting(
+      SecurityOrigin::Create(KURL("https://example.com/nav.html")));
+  CommitDocumentWithPerformanceObserverHeader();
+  WindowPerformance* performance = GetWindowPerformance();
+  ASSERT_EQ(performance, initial_performance);
+
+  // Clearing the cached `false` decision allows the reused window to bind a
+  // host and deliver snapshots.
+  CreateNavigationTiming();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  ASSERT_EQ(host_.bind_count(), 1);
+  ASSERT_EQ(host_.navigation_entries().size(), 1u);
+  EXPECT_EQ(host_.disconnect_count(), 0);
+
+  // Queue another dirty update, then dispose via `ClearForWindowReuse()`: the
+  // pending timer must not fire and the bound Mojo pipe must disconnect.
+  performance->OnBodyLoadFinished(/*encoded_body_size=*/128,
+                                  /*decoded_body_size=*/256);
+  performance->ClearForWindowReuse();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  test::RunPendingTasks();
+  host_.FlushReceiverForTesting();
+  EXPECT_EQ(host_.disconnect_count(), 1);
+  EXPECT_EQ(host_.navigation_entries().size(), 1u);
+
+  // A subsequent navigation on the reused `WindowPerformance` binds a fresh
+  // host and delivers snapshots.
+  CreateNavigationTiming();
+  FastForwardBy(Performance::kBufferTimerDelay);
+  host_.FlushReceiverForTesting();
+  EXPECT_EQ(host_.bind_count(), 2);
+  EXPECT_EQ(host_.navigation_entries().size(), 2u);
 }
 
 }  // namespace blink

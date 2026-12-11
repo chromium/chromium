@@ -5,11 +5,10 @@
 #ifndef SERVICES_NETWORK_PUBLIC_CPP_DECLARATIVE_PERFORMANCE_OBSERVER_PARSER_H_
 #define SERVICES_NETWORK_PUBLIC_CPP_DECLARATIVE_PERFORMANCE_OBSERVER_PARSER_H_
 
-#include <optional>
-#include <string>
+#include <string_view>
 
 #include "base/component_export.h"
-#include "services/network/public/mojom/declarative_performance_observer.mojom.h"
+#include "services/network/public/mojom/declarative_performance_observer.mojom-forward.h"
 
 namespace network {
 
@@ -21,6 +20,12 @@ namespace network {
 COMPONENT_EXPORT(NETWORK_CPP)
 mojom::DeclarativePerformanceObserverPolicyPtr
 ParseDeclarativePerformanceObserverPolicy(std::string_view header);
+
+// Returns true when `header` parses as a `Performance-Observer` policy with a
+// non-empty `report-to` endpoint and `navigation` in its `entry-types` list.
+COMPONENT_EXPORT(NETWORK_CPP)
+bool DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+    std::string_view header);
 
 }  // namespace network
 

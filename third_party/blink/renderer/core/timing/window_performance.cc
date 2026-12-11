@@ -491,6 +491,7 @@ void WindowPerformance::CreateNavigationTimingInstance(
   navigation_timing_ = MakeGarbageCollected<PerformanceNavigationTiming>(
       *DomWindow(), std::move(info), time_origin_,
       NavigationId().web_exposed_id);
+  NotifyDeclarativeNavigationTimingChanged(/*flush_immediately=*/false);
 }
 
 void WindowPerformance::OnBodyLoadFinished(int64_t encoded_body_size,
@@ -498,6 +499,7 @@ void WindowPerformance::OnBodyLoadFinished(int64_t encoded_body_size,
   if (navigation_timing_) {
     navigation_timing_->OnBodyLoadFinished(encoded_body_size,
                                            decoded_body_size);
+    NotifyDeclarativeNavigationTimingChanged(/*flush_immediately=*/false);
   }
 }
 

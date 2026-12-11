@@ -7,10 +7,12 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/containers/enum_set.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "content/common/content_export.h"
@@ -19,7 +21,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "mojo/public/cpp/bindings/receiver.h"
-#include "mojo/public/cpp/bindings/struct_ptr.h"
 #include "net/base/network_anonymization_key.h"
 #include "services/network/public/mojom/declarative_performance_observer.mojom.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
@@ -115,8 +116,59 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
     max_buffered_entries_for_testing_ = max_entries;
   }
 
+  const base::DictValue* GetNavigationEntryForTesting() const {
+    return navigation_slot_.entry();
+  }
+
+  void SetRendererNavigationSnapshotCallbackForTesting(
+      base::RepeatingClosure callback) {
+    renderer_navigation_snapshot_callback_for_testing_ = std::move(callback);
+  }
+
  private:
   friend class DocumentUserData<DeclarativePerformanceObserver>;
+
+  // Owns the session's single serialized `navigation` entry, enforces a
+  // caller-supplied byte budget on updates, and rejects renderer writes once
+  // sealed (e.g., on BackForwardCache restore).
+  class NavigationSlot {
+   public:
+    enum class Source {
+      kNone,
+      kBrowserFallback,
+      kRendererSnapshot,
+    };
+
+    NavigationSlot();
+    NavigationSlot(const NavigationSlot&) = delete;
+    NavigationSlot& operator=(const NavigationSlot&) = delete;
+    ~NavigationSlot();
+
+    bool has_entry() const { return entry_.has_value(); }
+    bool is_sealed() const { return sealed_; }
+    size_t bytes() const { return bytes_; }
+    const base::DictValue* entry() const { return entry_ ? &*entry_ : nullptr; }
+
+    // Stores `entry` when `entry.EstimateMemoryUsage() <= remaining_bytes` and
+    // records `source`, returning false solely on byte-budget overflow. Browser
+    // writes clear the slot on overflow (preserving `seal` for BFCache
+    // restores); renderer writes preserve any existing entry on overflow and
+    // require `!is_sealed()` and `!seal`.
+    bool TrySet(base::DictValue entry,
+                size_t remaining_bytes,
+                Source source,
+                bool seal = false);
+    void SealEmpty();
+    void SetActivationStartIfBrowserFallback(double activation_start_ms);
+    std::optional<base::DictValue> Take();
+
+   private:
+    std::optional<base::DictValue> entry_;
+    size_t bytes_ = 0;
+    Source source_ = Source::kNone;
+    bool sealed_ = false;
+  };
+
   DeclarativePerformanceObserver(RenderFrameHost* rfh,
                                  NavigationHandle* navigation_handle);
 
@@ -130,6 +182,10 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
   // each report is dispatched without waiting for the periodic Reporting API
   // delivery timer or being batched with subsequent lifecycle flushes.
   void QueueAndSendReport(const GURL& url, base::DictValue body);
+  bool TryStoreNavigationEntry(
+      const blink::mojom::PerformanceNavigationTimingData& entry,
+      NavigationSlot::Source source,
+      bool seal = false);
   void AddEntryToBuffer(base::DictValue entry);
   void FlushMetrics();
   void AppendSessionEndEntry();
@@ -164,12 +220,9 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
   size_t current_buffer_bytes_ = 0;
   size_t max_buffered_entries_for_testing_ = 0;
   size_t peak_buffer_bytes_ = 0;
-  bool buffer_limit_exceeded_ = false;
-  // Typed `navigation` entry for the active session, serialized as the first
-  // element of `entries` when `FlushMetrics()` runs. Null when `navigation`
-  // reporting is disabled or after the current session has been flushed.
-  blink::mojom::PerformanceNavigationTimingDataPtr navigation_entry_;
+  NavigationSlot navigation_slot_;
   base::ListValue buffered_entries_;
+  bool buffer_limit_exceeded_ = false;
   bool started_in_foreground_ = false;
   bool is_session_ended_ = false;
   base::TimeTicks navigation_start_;
@@ -177,6 +230,7 @@ class CONTENT_EXPORT DeclarativePerformanceObserver
   net::NetworkAnonymizationKey network_anonymization_key_;
   base::UnguessableToken reporting_source_;
   std::optional<raw_ptr<StoragePartition>> storage_partition_for_testing_;
+  base::RepeatingClosure renderer_navigation_snapshot_callback_for_testing_;
 
   mojo::Receiver<blink::mojom::DeclarativePerformanceObserverHost> receiver_{
       this};

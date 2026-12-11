@@ -93,4 +93,20 @@ TEST(DeclarativePerformanceObserverParserTest, TypeMismatches) {
   EXPECT_FALSE(policy->capture_early_failures);
 }
 
+TEST(DeclarativePerformanceObserverParserTest, DoesHeaderObserveNavigation) {
+  EXPECT_TRUE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      R"(report-to="sink", entry-types=(navigation))"));
+  EXPECT_TRUE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      R"(report-to="sink", entry-types=("mark" "navigation"))"));
+  EXPECT_FALSE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      R"(entry-types=(navigation))"));
+  EXPECT_FALSE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      R"(report-to="", entry-types=(navigation))"));
+  EXPECT_FALSE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      R"(report-to="sink", entry-types=(mark largest-contentful-paint))"));
+  EXPECT_FALSE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(
+      "invalid-header-@@"));
+  EXPECT_FALSE(DoesDeclarativePerformanceObserverHeaderObserveNavigation(""));
+}
+
 }  // namespace network

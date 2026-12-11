@@ -33,6 +33,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
@@ -46,6 +47,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/permissions_policy/document_policy_feature.mojom-blink.h"
+#include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom-blink.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/web_v8_value_converter.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_function.h"
@@ -95,15 +97,18 @@
 #include "third_party/blink/renderer/core/timing/profiler.h"
 #include "third_party/blink/renderer/core/timing/profiler_group.h"
 #include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_load_timing.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_timing_utils.h"
+#include "third_party/blink/renderer/platform/mojo/heap_mojo_remote.h"
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-metrics.h"
 
 namespace blink {
@@ -280,6 +285,123 @@ constexpr size_t kDefaultLongAnimationFrameBufferSize = 200;
 constexpr size_t kDefaultBackForwardCacheRestorationBufferSize = 200;
 constexpr size_t kDefaultSoftNavigationBufferSize = 50;
 
+class Performance::DeclarativePerformanceObserverReporter final
+    : public GarbageCollected<
+          Performance::DeclarativePerformanceObserverReporter> {
+ public:
+  DeclarativePerformanceObserverReporter(
+      Performance* performance,
+      scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+      ExecutionContext* context)
+      : performance_(performance),
+        flush_timer_(std::move(task_runner),
+                     this,
+                     &DeclarativePerformanceObserverReporter::FlushTimerFired),
+        host_(context) {}
+
+  bool IsDisposed() const { return state_ == State::kDisposed; }
+
+  void BufferEntry(mojom::blink::DeclarativePerformanceEntryPtr entry) {
+    if (state_ != State::kActive) {
+      return;
+    }
+    batched_entries_.push_back(std::move(entry));
+    ScheduleFlushIfNeeded();
+  }
+
+  void MarkNavigationTimingDirty(bool flush_immediately) {
+    if (state_ != State::kActive) {
+      return;
+    }
+    navigation_timing_dirty_ = true;
+    if (flush_immediately) {
+      Flush();
+    } else {
+      ScheduleFlushIfNeeded();
+    }
+  }
+
+  void Flush() {
+    if (state_ != State::kActive) {
+      return;
+    }
+    flush_timer_.Stop();
+    auto* window =
+        DynamicTo<LocalDOMWindow>(performance_->GetExecutionContext());
+    LocalFrame* frame = window ? window->GetFrame() : nullptr;
+    if (!frame) {
+      navigation_timing_dirty_ = false;
+      batched_entries_.clear();
+      return;
+    }
+    if (std::exchange(navigation_timing_dirty_, false) &&
+        performance_->navigation_timing_) {
+      batched_entries_.push_back(
+          mojom::blink::DeclarativePerformanceEntry::NewNavigation(
+              performance_->navigation_timing_->ToNavigationTimingData()));
+    }
+    if (batched_entries_.empty()) {
+      return;
+    }
+
+    if (!host_.is_bound()) {
+      frame->GetBrowserInterfaceBroker().GetInterface(
+          host_.BindNewPipeAndPassReceiver(
+              frame->GetTaskRunner(TaskType::kInternalDefault)));
+      // The browser intentionally drops the PendingReceiver when no observer is
+      // active for this document, so a disconnect disables further reporting
+      // rather than recovering from a browser crash.
+      host_.set_disconnect_handler(
+          BindOnce(&DeclarativePerformanceObserverReporter::OnHostDisconnected,
+                   WrapWeakPersistent(this)));
+    }
+    // Delivery from `LocalDOMWindow::FrameDestroyed()` is best-effort relative
+    // to `DidCommitProvisionalLoad` because `host_` uses the non-associated
+    // BrowserInterfaceBroker pipe (tracked under crbug.com/540538591).
+    host_->DidObservePerformanceEntries(std::move(batched_entries_));
+    batched_entries_.clear();
+  }
+
+  // Stops the flush timer and closes the Mojo pipe immediately so neither can
+  // fire across `LocalDOMWindow` reuse before Oilpan reclaims this object.
+  void Dispose() {
+    state_ = State::kDisposed;
+    navigation_timing_dirty_ = false;
+    flush_timer_.Stop();
+    batched_entries_.clear();
+    host_.reset();
+  }
+
+  void Trace(Visitor* visitor) const {
+    visitor->Trace(performance_);
+    visitor->Trace(flush_timer_);
+    visitor->Trace(host_);
+  }
+
+ private:
+  enum class State {
+    kActive,
+    kDisposed,
+  };
+
+  void ScheduleFlushIfNeeded() {
+    if (!flush_timer_.IsActive()) {
+      flush_timer_.StartOneShot(Performance::kBufferTimerDelay, FROM_HERE);
+    }
+  }
+
+  void FlushTimerFired(TimerBase*) { Flush(); }
+
+  void OnHostDisconnected() { Dispose(); }
+
+  Member<Performance> performance_;
+  Vector<mojom::blink::DeclarativePerformanceEntryPtr> batched_entries_;
+  HeapTaskRunnerTimer<DeclarativePerformanceObserverReporter> flush_timer_;
+  HeapMojoRemote<mojom::blink::DeclarativePerformanceObserverHost> host_;
+  State state_ = State::kActive;
+  bool navigation_timing_dirty_ = false;
+};
+
 Performance::Performance(
     base::TimeTicks time_origin,
     bool cross_origin_isolated_capability,
@@ -303,12 +425,7 @@ Performance::Performance(
       resource_timing_buffer_full_timer_(
           task_runner_,
           this,
-          &Performance::FireResourceTimingBufferFull),
-      performance_entries_flush_timer_(
-          task_runner_,
-          this,
-          &Performance::PerformanceEntriesFlushTimerFired),
-      declarative_performance_observer_host_(context) {
+          &Performance::FireResourceTimingBufferFull) {
   unix_at_zero_monotonic_ =
       GetUnixAtZeroMonotonic(base::DefaultClock::GetInstance());
   // |context| may be null in tests.
@@ -683,7 +800,68 @@ void Performance::AddResourceTiming(mojom::blink::ResourceTimingInfoPtr info,
 void Performance::NotifyNavigationTimingToObservers() {
   if (navigation_timing_) {
     NotifyObserversOfEntry(*navigation_timing_);
+    NotifyDeclarativeNavigationTimingChanged(/*flush_immediately=*/true);
   }
+}
+
+void Performance::NotifyDeclarativeNavigationTimingChanged(
+    bool flush_immediately) {
+  if (!navigation_timing_ || !CanReportDeclarativePerformanceEntries()) {
+    return;
+  }
+  auto* window = DynamicTo<LocalDOMWindow>(GetExecutionContext());
+  LocalFrame* frame = window ? window->GetFrame() : nullptr;
+  // DeclarativePerformanceObserver only observes outermost main frames.
+  if (!frame || !frame->IsOutermostMainFrame()) {
+    return;
+  }
+  // Defer navigation snapshots while prerendering: Mojo binding is deferred
+  // until activation, so queuing a pre-activation snapshot (`activationStart`
+  // == 0) would race against `OnPrerenderActivation()` and waste work on
+  // discarded prerenders. Activation flushes a fresh snapshot immediately.
+  if (window->document()->IsPrerendering()) {
+    return;
+  }
+  if (!observes_declarative_navigation_timing_.has_value()) {
+    DocumentLoader* loader = window->document()->Loader();
+    if (!loader) {
+      return;
+    }
+    // Unlike marks/LCP (which only fire when scripted or painted), a
+    // `navigation` entry exists for every navigation; gate up front so
+    // non-observing pages perform zero timer wakeups, serializations, or IPCs.
+    static const base::NoDestructor<AtomicString> kPerformanceObserverHeader(
+        AtomicString::FromLiteral<"Performance-Observer">());
+    const AtomicString& header =
+        loader->GetResponse().HttpHeaderField(*kPerformanceObserverHeader);
+    observes_declarative_navigation_timing_ =
+        !header.empty() &&
+        DoesDeclarativePerformanceObserverHeaderObserveNavigation(header);
+  }
+  if (!*observes_declarative_navigation_timing_) {
+    return;
+  }
+
+  EnsureDeclarativePerformanceObserverReporter().MarkNavigationTimingDirty(
+      flush_immediately);
+}
+
+// static
+void Performance::NotifyDeclarativeNavigationTimingChanged(
+    LocalFrame* frame,
+    bool flush_immediately) {
+  if (!frame || !frame->IsOutermostMainFrame()) {
+    return;
+  }
+  LocalDOMWindow* window = frame->DomWindow();
+  // Check the feature before `DOMWindowPerformance::performance(*window)` so
+  // disabled documents do not lazily instantiate `WindowPerformance`.
+  if (!window ||
+      !RuntimeEnabledFeatures::DeclarativePerformanceObserverEnabled(window)) {
+    return;
+  }
+  DOMWindowPerformance::performance(*window)
+      ->NotifyDeclarativeNavigationTimingChanged(flush_immediately);
 }
 
 bool Performance::IsContainerTimingBufferFull() const {
@@ -789,16 +967,15 @@ void Performance::AddLargestContentfulPaint(LargestContentfulPaint* entry) {
            ->value);
   }
 
-  if (RuntimeEnabledFeatures::DeclarativePerformanceObserverEnabled(
-          GetExecutionContext()) &&
-      !is_declarative_performance_observer_disabled_for_document_) {
+  if (CanReportDeclarativePerformanceEntries()) {
     auto lcp_mojom_entry = mojom::blink::DeclarativePerformanceEntry::NewLcp(
         mojom::blink::DeclarativeLargestContentfulPaint::New(
             base::Milliseconds(entry->startTime()), entry->size(),
             base::Milliseconds(entry->renderTime()),
             base::Milliseconds(entry->loadTime()), entry->id(), entry->url(),
             entry->element() ? entry->element()->tagName() : String()));
-    BufferPerformanceEntry(std::move(lcp_mojom_entry));
+    EnsureDeclarativePerformanceObserverReporter().BufferEntry(
+        std::move(lcp_mojom_entry));
   }
 }
 
@@ -964,9 +1141,7 @@ PerformanceMark* Performance::mark(ScriptState* script_state,
       }
     }
 
-    if (RuntimeEnabledFeatures::DeclarativePerformanceObserverEnabled(
-            GetExecutionContext()) &&
-        !is_declarative_performance_observer_disabled_for_document_) {
+    if (CanReportDeclarativePerformanceEntries()) {
       std::optional<base::Value> detail_value;
       if (mark_options && mark_options->hasDetail()) {
         ScriptValue detail = mark_options->detail();
@@ -984,7 +1159,8 @@ PerformanceMark* Performance::mark(ScriptState* script_state,
           mojom::blink::DeclarativePerformanceMark::New(
               mark_name, base::Milliseconds(performance_mark->startTime()),
               std::move(detail_value)));
-      BufferPerformanceEntry(std::move(entry));
+      EnsureDeclarativePerformanceObserverReporter().BufferEntry(
+          std::move(entry));
     }
 
     if (RuntimeEnabledFeatures::HTMLParserYieldByUserTimingEnabled() &&
@@ -1454,8 +1630,7 @@ void Performance::Trace(Visitor* visitor) const {
   visitor->Trace(deliver_observations_timer_);
   visitor->Trace(resource_timing_buffer_full_timer_);
   visitor->Trace(background_tracing_helper_);
-  visitor->Trace(performance_entries_flush_timer_);
-  visitor->Trace(declarative_performance_observer_host_);
+  visitor->Trace(declarative_performance_observer_reporter_);
   EventTarget::Trace(visitor);
 }
 
@@ -1514,42 +1689,29 @@ V8Function* Performance::bind(V8Function* inner_function,
           ->ToV8Function(inner_function->CallbackRelevantScriptState()));
 }
 
-void Performance::BufferPerformanceEntry(
-    mojom::blink::DeclarativePerformanceEntryPtr entry) {
-  batched_performance_entries_.push_back(std::move(entry));
-  if (!performance_entries_flush_timer_.IsActive()) {
-    performance_entries_flush_timer_.StartOneShot(kBufferTimerDelay, FROM_HERE);
-  }
+bool Performance::CanReportDeclarativePerformanceEntries() const {
+  ExecutionContext* context = GetExecutionContext();
+  return context &&
+         RuntimeEnabledFeatures::DeclarativePerformanceObserverEnabled(
+             context) &&
+         (!declarative_performance_observer_reporter_ ||
+          !declarative_performance_observer_reporter_->IsDisposed());
 }
 
-void Performance::PerformanceEntriesFlushTimerFired(TimerBase*) {
-  FlushPerformanceEntries();
+Performance::DeclarativePerformanceObserverReporter&
+Performance::EnsureDeclarativePerformanceObserverReporter() {
+  if (!declarative_performance_observer_reporter_) {
+    declarative_performance_observer_reporter_ =
+        MakeGarbageCollected<DeclarativePerformanceObserverReporter>(
+            this, task_runner_, GetExecutionContext());
+  }
+  return *declarative_performance_observer_reporter_;
 }
 
 void Performance::FlushPerformanceEntries() {
-  performance_entries_flush_timer_.Stop();
-  if (batched_performance_entries_.empty()) {
-    return;
+  if (declarative_performance_observer_reporter_) {
+    declarative_performance_observer_reporter_->Flush();
   }
-
-  if (ExecutionContext* execution_context = GetExecutionContext()) {
-    if (LocalDOMWindow* window = DynamicTo<LocalDOMWindow>(execution_context)) {
-      if (LocalFrame* frame = window->GetFrame()) {
-        if (!declarative_performance_observer_host_.is_bound()) {
-          frame->GetBrowserInterfaceBroker().GetInterface(
-              declarative_performance_observer_host_.BindNewPipeAndPassReceiver(
-                  frame->GetTaskRunner(TaskType::kInternalDefault)));
-          declarative_performance_observer_host_.set_disconnect_handler(
-              BindOnce(&Performance::
-                           OnDeclarativePerformanceObserverHostDisconnected,
-                       WrapWeakPersistent(this)));
-        }
-        declarative_performance_observer_host_->DidObservePerformanceEntries(
-            std::move(batched_performance_entries_));
-      }
-    }
-  }
-  batched_performance_entries_.clear();
 }
 
 void Performance::ResetTimeOriginForTesting(base::TimeTicks time_origin) {
@@ -1563,12 +1725,11 @@ void Performance::ClearForWindowReuse() {
   first_input_timing_ = nullptr;
   navigation_timing_ = nullptr;
   scroll_timing_buffer_.clear();
-}
-
-void Performance::OnDeclarativePerformanceObserverHostDisconnected() {
-  is_declarative_performance_observer_disabled_for_document_ = true;
-  declarative_performance_observer_host_.reset();
-  batched_performance_entries_.clear();
+  observes_declarative_navigation_timing_.reset();
+  if (declarative_performance_observer_reporter_) {
+    declarative_performance_observer_reporter_->Dispose();
+    declarative_performance_observer_reporter_ = nullptr;
+  }
 }
 
 }  // namespace blink

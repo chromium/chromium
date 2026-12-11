@@ -108,6 +108,10 @@ class CORE_EXPORT PerformanceNavigationTiming final
 
   // Whether redirect timing is exposed for this navigation.
   const bool expose_cross_origin_redirect_timing_;
+
+  // Cached at construction so teardown flushes still observe this document's
+  // reasons after `DocumentLoader` detaches or `LocalFrame` is overwritten.
+  mojom::blink::BackForwardCacheNotRestoredReasonsPtr not_restored_reasons_;
 };
 }  // namespace blink
 

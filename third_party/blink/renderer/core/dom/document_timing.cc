@@ -8,6 +8,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/loader/interactive_detector.h"
+#include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 
 namespace blink {
@@ -28,8 +29,12 @@ LocalFrame* DocumentTiming::GetFrame() const {
 }
 
 void DocumentTiming::NotifyDocumentTimingChanged() {
-  if (document_ && document_->Loader())
-    document_->Loader()->DidChangePerformanceTiming();
+  if (!document_ || !document_->Loader()) {
+    return;
+  }
+  document_->Loader()->DidChangePerformanceTiming();
+  Performance::NotifyDeclarativeNavigationTimingChanged(
+      GetFrame(), /*flush_immediately=*/false);
 }
 
 void DocumentTiming::MarkDomLoading() {
