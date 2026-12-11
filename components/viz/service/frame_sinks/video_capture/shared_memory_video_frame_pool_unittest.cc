@@ -4,6 +4,7 @@
 
 #include "components/viz/service/frame_sinks/video_capture/shared_memory_video_frame_pool.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "base/containers/span.h"
@@ -60,14 +61,25 @@ TEST(SharedMemoryVideoFramePoolTest, UsesAvailableBuffersIfPossible) {
   }
   frame = nullptr;  // Returns frame to pool.
 
-  // Now, attempt to reserve a smaller-sized frame. Expect that the same buffer
-  // is backing the frame because it's large enough.
-  frame = pool.ReserveVideoFrame(kFormat, kSmallerSize);
+  // Reserve another baseline-sized frame. Expect that the same buffer is
+  // backing the frame because it is exactly the right size.
+  frame = pool.ReserveVideoFrame(kFormat, kSize);
   ASSERT_TRUE(frame);
   {
     auto handle = pool.CloneHandleForDelivery(*frame);
     ExpectValidHandleForDelivery(handle->get_read_only_shmem_region());
     EXPECT_EQ(baseline_bytes_allocated,
+              handle->get_read_only_shmem_region().GetSize());
+  }
+  frame = nullptr;  // Returns frame to pool.
+
+  // Now, attempt to reserve a smaller-sized frame. Expect that a smaller
+  // buffer replaces the baseline one, since larger buffers are not reused.
+  frame = pool.ReserveVideoFrame(kFormat, kSmallerSize);
+  ASSERT_TRUE(frame);
+  {
+    auto handle = pool.CloneHandleForDelivery(*frame);
+    EXPECT_EQ(VideoFrame::AllocationSize(kFormat, kSmallerSize),
               handle->get_read_only_shmem_region().GetSize());
   }
   frame = nullptr;  // Returns frame to pool.
@@ -87,20 +99,51 @@ TEST(SharedMemoryVideoFramePoolTest, UsesAvailableBuffersIfPossible) {
   }
   frame = nullptr;  // Returns frame to pool.
 
-  // Finally, if either a baseline-sized or a smaller-than-baseline-sized frame
-  // is reserved, expect that the same larger buffer is backing the frames.
-  constexpr gfx::Size kTheSmallerSizes[] = {kSmallerSize, kSize};
-  for (const auto& size : kTheSmallerSizes) {
-    frame = pool.ReserveVideoFrame(kFormat, size);
-    ASSERT_TRUE(frame);
-    {
-      auto handle = pool.CloneHandleForDelivery(*frame);
-      ExpectValidHandleForDelivery(handle->get_read_only_shmem_region());
-      EXPECT_EQ(larger_buffer_bytes_allocated,
-                handle->get_read_only_shmem_region().GetSize());
-    }
-    frame = nullptr;  // Returns frame to pool.
+  // Finally, reserve a bigger-sized frame again. Expect that the same larger
+  // buffer is backing the frame.
+  frame = pool.ReserveVideoFrame(kFormat, kBiggerSize);
+  ASSERT_TRUE(frame);
+  {
+    auto handle = pool.CloneHandleForDelivery(*frame);
+    ExpectValidHandleForDelivery(handle->get_read_only_shmem_region());
+    EXPECT_EQ(larger_buffer_bytes_allocated,
+              handle->get_read_only_shmem_region().GetSize());
   }
+  frame = nullptr;  // Returns frame to pool.
+}
+
+// Regression test for crbug.com/593971424: a delivered region must not
+// expose stale bytes from an earlier, larger frame past the end of the
+// current frame.
+TEST(SharedMemoryVideoFramePoolTest, SmallerFrameDoesNotExposeStaleBytes) {
+  constexpr gfx::Size kSmallerSize =
+      gfx::Size(kSize.width() / 2, kSize.height() / 2);
+  SharedMemoryVideoFramePool pool(1);
+
+  // Fill a baseline-sized frame with non-zero content and return it to the
+  // pool.
+  scoped_refptr<media::VideoFrame> frame =
+      pool.ReserveVideoFrame(kFormat, kSize);
+  ASSERT_TRUE(frame);
+  media::FillYUV(frame.get(), 0x11, 0x22, 0x33);
+  frame = nullptr;
+
+  frame = pool.ReserveVideoFrame(kFormat, kSmallerSize);
+  ASSERT_TRUE(frame);
+  auto handle = pool.CloneHandleForDelivery(*frame);
+  const base::ReadOnlySharedMemoryRegion& region =
+      handle->get_read_only_shmem_region();
+  ASSERT_TRUE(region.IsValid());
+  const size_t frame_bytes = VideoFrame::AllocationSize(kFormat, kSmallerSize);
+  EXPECT_EQ(frame_bytes, region.GetSize());
+
+  // Map the whole region, as a compromised client could, and check that
+  // nothing past the frame is left over from the earlier frame.
+  base::ReadOnlySharedMemoryMapping mapping = region.Map();
+  ASSERT_TRUE(mapping.IsValid());
+  base::span<const uint8_t> tail = mapping.GetMemoryAsSpan<uint8_t>().subspan(
+      std::min(frame_bytes, mapping.size()));
+  EXPECT_TRUE(std::ranges::all_of(tail, [](uint8_t b) { return b == 0; }));
 }
 
 TEST(SharedMemoryVideoFramePoolTest, ReachesCapacityLimit) {

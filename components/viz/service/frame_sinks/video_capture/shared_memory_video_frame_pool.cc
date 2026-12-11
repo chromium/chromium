@@ -33,11 +33,13 @@ scoped_refptr<VideoFrame> SharedMemoryVideoFramePool::ReserveVideoFrame(
 
   const size_t bytes_required = VideoFrame::AllocationSize(format, size);
 
-  // Look for an available buffer that's large enough. If one is found, wrap it
-  // in a VideoFrame and return it.
+  // Look for an available buffer of exactly the required size. If one is
+  // found, wrap it in a VideoFrame and return it. A larger buffer is never
+  // reused: the whole region is shared with consumers, and the bytes past the
+  // end of the new frame would still hold content from earlier frames.
   for (auto it = available_buffers_.rbegin(); it != available_buffers_.rend();
        ++it) {
-    if (it->mapping.size() < bytes_required) {
+    if (it->mapping.size() != bytes_required) {
       continue;
     }
     PooledBuffer taken = std::move(*it);
@@ -45,8 +47,8 @@ scoped_refptr<VideoFrame> SharedMemoryVideoFramePool::ReserveVideoFrame(
     return WrapBuffer(std::move(taken), format, size);
   }
 
-  // Look for the largest available buffer, reallocate it, wrap it in a
-  // VideoFrame and return it.
+  // Release the largest available buffer, allocate a new one of the required
+  // size, wrap it in a VideoFrame and return it.
   while (!available_buffers_.empty()) {
     const auto it =
         std::max_element(available_buffers_.rbegin(), available_buffers_.rend(),
