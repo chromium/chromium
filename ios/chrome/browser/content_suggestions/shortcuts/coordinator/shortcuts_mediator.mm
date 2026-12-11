@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/content_suggestions/shortcuts/coordinator/shortcuts_mediator.h"
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/bind.h"
 #import "base/ios/crb_protocol_observers.h"
 #import "base/memory/raw_ptr.h"
 #import "components/feature_engagement/public/tracker.h"
@@ -59,6 +60,13 @@
     _shortcutsConfig = [[ShortcutsConfig alloc] init];
     _shortcutsConfig.shortcutItems = [self shortcutItems];
     _shortcutsConfig.commandHandler = self;
+
+    if (_tracker && !_tracker->IsInitialized()) {
+      __weak __typeof(self) weakSelf = self;
+      _tracker->AddOnInitializedCallback(base::BindOnce(^(bool success) {
+        [weakSelf didInitializeFeatureEngagementTracker:success];
+      }));
+    }
   }
   return self;
 }
@@ -100,8 +108,7 @@
   _readingListUnreadCount = model->unread_size();
   _readingListModelIsLoaded = model->loaded();
   if (_readingListItem) {
-    _shortcutsConfig.shortcutItems = [self shortcutItems];
-    [self.delegate shortcutsMediatorDidReconfigureItem];
+    [self reconfigureShortcuts];
   }
 }
 
@@ -164,6 +171,28 @@
 
 #pragma mark - Private
 
+// Rebuilds `shortcutItems` and notifies the delegate.
+- (void)reconfigureShortcuts {
+  _shortcutsConfig.shortcutItems = [self shortcutItems];
+  [self.delegate shortcutsMediatorDidReconfigureItem];
+}
+
+// Reconfigures shortcuts after `_tracker` finishes initializing when What's New
+// eligibility changed.
+- (void)didInitializeFeatureEngagementTracker:(BOOL)success {
+  if (!success || !_tracker) {
+    return;
+  }
+  BOOL showWhatsNew = [self shouldShowWhatsNewActionItem];
+  BOOL showingWhatsNew =
+      _shortcutsConfig.shortcutItems.count > 0 &&
+      _shortcutsConfig.shortcutItems.firstObject.collectionShortcutType ==
+          NTPCollectionShortcutTypeWhatsNew;
+  if (showWhatsNew == showingWhatsNew) {
+    return;
+  }
+  [self reconfigureShortcuts];
+}
 
 // YES if the "What's New" tile should be shown in the Shortcuts module.
 - (BOOL)shouldShowWhatsNewActionItem {
@@ -171,9 +200,9 @@
     return NO;
   }
 
-  // TODO(crbug.com/41483080): The FET is not ready upon app launch in the NTP.
-  // Consequently, we must load a URL first and then load the NTP where the FET
-  // becomes ready.
+  // During cold start on the NTP, `_tracker` may still be initializing and
+  // return false here; the initializer registers an `AddOnInitializedCallback`
+  // to reconfigure the shortcuts once initialization finishes.
   DCHECK(_tracker);
   if (!_tracker->WouldTriggerHelpUI(
           feature_engagement::kIPHWhatsNewUpdatedFeature)) {

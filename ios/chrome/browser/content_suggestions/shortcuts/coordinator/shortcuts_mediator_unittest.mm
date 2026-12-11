@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/content_suggestions/shortcuts/coordinator/shortcuts_mediator.h"
 
 #import "base/time/default_clock.h"
+#import "components/feature_engagement/public/feature_constants.h"
 #import "components/feature_engagement/test/mock_tracker.h"
 #import "components/reading_list/core/fake_reading_list_model_storage.h"
 #import "components/reading_list/core/reading_list_model_impl.h"
@@ -12,6 +13,7 @@
 #import "ios/chrome/browser/content_suggestions/public/content_suggestions_constants.h"
 #import "ios/chrome/browser/content_suggestions/shortcuts/coordinator/shortcuts_mediator_delegate.h"
 #import "ios/chrome/browser/content_suggestions/shortcuts/ui/shortcuts_action_item.h"
+#import "ios/chrome/browser/content_suggestions/shortcuts/ui/shortcuts_config.h"
 #import "ios/chrome/browser/content_suggestions/shortcuts/ui/shortcuts_tile_view.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_actions_delegate.h"
@@ -23,6 +25,7 @@
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -50,7 +53,12 @@ class ShortcutsMediatorTest : public PlatformTest {
     mock_delegate_ = OCMProtocolMock(@protocol(ShortcutsMediatorDelegate));
     mock_ntp_actions_delegate_ =
         OCMProtocolMock(@protocol(NewTabPageActionsDelegate));
+  }
 
+  ~ShortcutsMediatorTest() override { [mediator_ disconnect]; }
+
+ protected:
+  void CreateMediator() {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(profile_.get());
     mediator_ = [[ShortcutsMediator alloc]
@@ -63,7 +71,6 @@ class ShortcutsMediatorTest : public PlatformTest {
     mediator_.NTPActionsDelegate = mock_ntp_actions_delegate_;
   }
 
- protected:
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
@@ -78,6 +85,7 @@ class ShortcutsMediatorTest : public PlatformTest {
 // Tests that the command is sent to the dispatcher when opening the Reading
 // List.
 TEST_F(ShortcutsMediatorTest, TestOpenReadingList) {
+  CreateMediator();
   OCMExpect([dispatcher_ showReadingList]);
   OCMExpect([mock_ntp_actions_delegate_ shortcutTileOpened]);
   OCMExpect([mock_delegate_
@@ -101,6 +109,7 @@ TEST_F(ShortcutsMediatorTest, TestOpenReadingList) {
 
 // Tests that the command is sent to the dispatcher when opening the What's new.
 TEST_F(ShortcutsMediatorTest, TestOpenWhatsNew) {
+  CreateMediator();
   OCMExpect([dispatcher_ showWhatsNew]);
   OCMExpect([mock_ntp_actions_delegate_ shortcutTileOpened]);
   OCMExpect([mock_delegate_
@@ -118,5 +127,145 @@ TEST_F(ShortcutsMediatorTest, TestOpenWhatsNew) {
   // Test.
   EXPECT_OCMOCK_VERIFY(dispatcher_);
   EXPECT_OCMOCK_VERIFY(mock_ntp_actions_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that the first shortcut is What's New when the tracker is already
+// initialized and eligible for a signed-out user.
+TEST_F(ShortcutsMediatorTest, TestWhatsNewShownWhenTrackerInitialized) {
+  EXPECT_CALL(tracker_, IsInitialized()).WillOnce(testing::Return(true));
+  EXPECT_CALL(tracker_, AddOnInitializedCallback(testing::_)).Times(0);
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(true));
+
+  CreateMediator();
+
+  ASSERT_GT(mediator_.shortcutsConfig.shortcutItems.count, 0u);
+  EXPECT_EQ(mediator_.shortcutsConfig.shortcutItems.firstObject
+                .collectionShortcutType,
+            NTPCollectionShortcutTypeWhatsNew);
+}
+
+// Tests that the first shortcut updates from Bookmarks to What's New and
+// reconfigures once the tracker finishes initializing on cold start.
+TEST_F(ShortcutsMediatorTest, TestWhatsNewShownAfterTrackerInitializes) {
+  feature_engagement::Tracker::OnInitializedCallback init_callback;
+  EXPECT_CALL(tracker_, IsInitialized()).WillOnce(testing::Return(false));
+  EXPECT_CALL(tracker_, AddOnInitializedCallback(testing::_))
+      .WillOnce([&](feature_engagement::Tracker::OnInitializedCallback cb) {
+        init_callback = std::move(cb);
+      });
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(false));
+
+  CreateMediator();
+
+  ASSERT_TRUE(init_callback);
+  ASSERT_GT(mediator_.shortcutsConfig.shortcutItems.count, 0u);
+  EXPECT_EQ(mediator_.shortcutsConfig.shortcutItems.firstObject
+                .collectionShortcutType,
+            NTPCollectionShortcutTypeBookmark);
+  testing::Mock::VerifyAndClearExpectations(&tracker_);
+
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .Times(2)
+      .WillRepeatedly(testing::Return(true));
+  OCMExpect([mock_delegate_ shortcutsMediatorDidReconfigureItem]);
+
+  std::move(init_callback).Run(true);
+
+  ASSERT_GT(mediator_.shortcutsConfig.shortcutItems.count, 0u);
+  EXPECT_EQ(mediator_.shortcutsConfig.shortcutItems.firstObject
+                .collectionShortcutType,
+            NTPCollectionShortcutTypeWhatsNew);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that finishing tracker initialization does not reconfigure shortcuts
+// when What's New remains ineligible.
+TEST_F(ShortcutsMediatorTest, TestTrackerInitializedIneligibleIsNoOp) {
+  feature_engagement::Tracker::OnInitializedCallback init_callback;
+  EXPECT_CALL(tracker_, IsInitialized()).WillOnce(testing::Return(false));
+  EXPECT_CALL(tracker_, AddOnInitializedCallback(testing::_))
+      .WillOnce([&](feature_engagement::Tracker::OnInitializedCallback cb) {
+        init_callback = std::move(cb);
+      });
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(false));
+
+  CreateMediator();
+  ASSERT_TRUE(init_callback);
+  testing::Mock::VerifyAndClearExpectations(&tracker_);
+
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(false));
+  OCMReject([mock_delegate_ shortcutsMediatorDidReconfigureItem]);
+
+  std::move(init_callback).Run(true);
+
+  ASSERT_GT(mediator_.shortcutsConfig.shortcutItems.count, 0u);
+  EXPECT_EQ(mediator_.shortcutsConfig.shortcutItems.firstObject
+                .collectionShortcutType,
+            NTPCollectionShortcutTypeBookmark);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that firing the tracker initialization callback after `disconnect` is a
+// no-op.
+TEST_F(ShortcutsMediatorTest, TestTrackerInitializedAfterDisconnectIsNoOp) {
+  feature_engagement::Tracker::OnInitializedCallback init_callback;
+  EXPECT_CALL(tracker_, IsInitialized()).WillOnce(testing::Return(false));
+  EXPECT_CALL(tracker_, AddOnInitializedCallback(testing::_))
+      .WillOnce([&](feature_engagement::Tracker::OnInitializedCallback cb) {
+        init_callback = std::move(cb);
+      });
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(false));
+
+  CreateMediator();
+  ASSERT_TRUE(init_callback);
+  testing::Mock::VerifyAndClearExpectations(&tracker_);
+
+  [mediator_ disconnect];
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::_)).Times(0);
+  OCMReject([mock_delegate_ shortcutsMediatorDidReconfigureItem]);
+
+  std::move(init_callback).Run(true);
+
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that firing the tracker initialization callback with failure is a
+// no-op.
+TEST_F(ShortcutsMediatorTest, TestTrackerInitializationFailureIsNoOp) {
+  feature_engagement::Tracker::OnInitializedCallback init_callback;
+  EXPECT_CALL(tracker_, IsInitialized()).WillOnce(testing::Return(false));
+  EXPECT_CALL(tracker_, AddOnInitializedCallback(testing::_))
+      .WillOnce([&](feature_engagement::Tracker::OnInitializedCallback cb) {
+        init_callback = std::move(cb);
+      });
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::Ref(
+                            feature_engagement::kIPHWhatsNewUpdatedFeature)))
+      .WillOnce(testing::Return(false));
+
+  CreateMediator();
+  ASSERT_TRUE(init_callback);
+  testing::Mock::VerifyAndClearExpectations(&tracker_);
+
+  EXPECT_CALL(tracker_, WouldTriggerHelpUI(testing::_)).Times(0);
+  OCMReject([mock_delegate_ shortcutsMediatorDidReconfigureItem]);
+
+  std::move(init_callback).Run(false);
+
+  ASSERT_GT(mediator_.shortcutsConfig.shortcutItems.count, 0u);
+  EXPECT_EQ(mediator_.shortcutsConfig.shortcutItems.firstObject
+                .collectionShortcutType,
+            NTPCollectionShortcutTypeBookmark);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }

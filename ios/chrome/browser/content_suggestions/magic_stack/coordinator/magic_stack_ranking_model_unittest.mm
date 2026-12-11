@@ -139,9 +139,12 @@ namespace {
 
 std::unique_ptr<KeyedService> BuildFeatureEngagementMockTracker(
     ProfileIOS& profile) {
-  // Allow ShortcutsMediator to call WouldTriggerHelpUI() without causing log
-  // noise.
+  // Allow `ShortcutsMediator` to query tracker initialization state and
+  // `WouldTriggerHelpUI()` without causing log noise.
   auto tracker = std::make_unique<feature_engagement::test::MockTracker>();
+  EXPECT_CALL(*tracker, IsInitialized()).Times(testing::AnyNumber());
+  EXPECT_CALL(*tracker, AddOnInitializedCallback(testing::_))
+      .Times(testing::AnyNumber());
   EXPECT_CALL(*tracker, WouldTriggerHelpUI(testing::Ref(
                             feature_engagement::kIPHWhatsNewUpdatedFeature)))
       .Times(testing::AnyNumber());

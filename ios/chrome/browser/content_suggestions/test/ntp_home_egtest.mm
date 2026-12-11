@@ -8,6 +8,7 @@
 #import "base/functional/bind.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/ios/wait_util.h"
 #import "build/branding_buildflags.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "components/feed/core/v2/public/ios/pref_names.h"
@@ -350,18 +351,49 @@ bool AreNumbersEqual(CGFloat num1, CGFloat num2) {
       feature_engagement::kIPHWhatsNewUpdatedFeature.name;
   [[AppLaunchManager sharedManager] ensureAppLaunchedWithConfiguration:config];
 
-  // Navigate
-  // The FET is not ready upon app launch in the NTP. Consequently, close NTP
-  // and reopen the NTP where the FET becomes ready.
-  [ChromeEarlGrey closeAllTabs];
-  [ChromeEarlGrey openNewTab];
-
-  // Check the What's New.
-  [[[EarlGrey
-      selectElementWithMatcher:chrome_test_util::ButtonWithAccessibilityLabelId(
-                                   IDS_IOS_CONTENT_SUGGESTIONS_WHATS_NEW)]
-         usingSearchAction:grey_scrollInDirection(kGREYDirectionDown, 100.0f)
-      onElementWithMatcher:chrome_test_util::NTPCollectionView()]
+  // Wait for the Magic Stack and swipe to the Shortcuts module (keyed on
+  // Reading List, which is always present, since another module such as Tips
+  // may rank first on cold start), then wait for the Feature Engagement Tracker
+  // to finish initializing and replace Bookmarks with What's New.
+  id<GREYMatcher> magicStackMatcher =
+      grey_accessibilityID(kMagicStackScrollViewAccessibilityIdentifier);
+  id<GREYMatcher> readingListMatcher =
+      chrome_test_util::ButtonWithAccessibilityLabelId(
+          IDS_IOS_CONTENT_SUGGESTIONS_READING_LIST);
+  ConditionBlock shortcutsVisible = ^{
+    NSError* error = nil;
+    [[[EarlGrey
+        selectElementWithMatcher:grey_allOf(magicStackMatcher,
+                                            grey_sufficientlyVisible(), nil)]
+           usingSearchAction:grey_scrollInDirection(kGREYDirectionDown, 100.0f)
+        onElementWithMatcher:chrome_test_util::NTPCollectionView()]
+        assertWithMatcher:grey_notNil()
+                    error:&error];
+    if (error) {
+      return NO;
+    }
+    [[[EarlGrey
+        selectElementWithMatcher:grey_allOf(readingListMatcher,
+                                            grey_sufficientlyVisible(), nil)]
+           usingSearchAction:grey_swipeFastInDirection(kGREYDirectionLeft)
+        onElementWithMatcher:magicStackMatcher] assertWithMatcher:grey_notNil()
+                                                            error:&error];
+    if (error) {
+      [[EarlGrey selectElementWithMatcher:magicStackMatcher]
+          performAction:grey_scrollToContentEdge(kGREYContentEdgeLeft)
+                  error:nil];
+      return NO;
+    }
+    return YES;
+  };
+  GREYAssert(base::test::ios::WaitUntilConditionOrTimeout(
+                 base::test::ios::kWaitForUIElementTimeout, shortcutsVisible),
+             @"Shortcuts module did not appear on cold-start NTP.");
+  id<GREYMatcher> whatsNewMatcher =
+      chrome_test_util::ButtonWithAccessibilityLabelId(
+          IDS_IOS_CONTENT_SUGGESTIONS_WHATS_NEW);
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:whatsNewMatcher];
+  [[EarlGrey selectElementWithMatcher:whatsNewMatcher]
       performAction:grey_tap()];
   [[EarlGrey selectElementWithMatcher:
                  chrome_test_util::NavigationBarTitleWithAccessibilityLabelId(

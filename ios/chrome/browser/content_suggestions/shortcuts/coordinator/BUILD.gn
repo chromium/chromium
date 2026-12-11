@@ -32,6 +32,7 @@ source_set("unit_tests") {
   deps = [
     ":coordinator",
     "//base",
+    "//components/feature_engagement/public",
     "//components/feature_engagement/test:test_support",
     "//components/reading_list/core",
     "//components/reading_list/core:test_support",
@@ -47,6 +48,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/signin/model",
     "//ios/chrome/test:test_support",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
     "//third_party/ocmock",
   ]
