@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -27,6 +28,7 @@
 #include "components/sync/base/time.h"
 #include "components/sync/engine/required_passphrase_verifier.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
+#include "components/sync/model/model_error.h"
 #include "components/sync/nigori/keystore_keys_cryptographer.h"
 #include "components/sync/nigori/nigori_state.h"
 #include "components/sync/nigori/nigori_storage.h"
@@ -3633,6 +3635,146 @@ TEST_F(NigoriSyncBridgeImplTest,
                                            peer_key_pair.GetRawPublicKey(),
                                            /*recipient_key_version=*/0)
           .has_value());
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldFailOnImplicitPassphraseNigoriWithUnsetTypeDuringInitialSync) {
+  base::test::ScopedFeatureList feature_list(kSyncDisallowImplicitPassphrase);
+
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("password");
+  std::unique_ptr<CryptographerImpl> temp_cryptographer =
+      CryptographerImpl::FromSingleKeyForTesting(kKeyParams.password,
+                                                 kKeyParams.derivation_params);
+
+  // `passphrase_type` is unset (defaults to IMPLICIT_PASSPHRASE in proto2),
+  // with a non-empty keybag.
+  EntityData entity_data;
+  *entity_data.specifics.mutable_nigori() =
+      sync_pb::NigoriSpecifics::default_instance();
+  *entity_data.specifics.mutable_nigori()->mutable_encryption_keybag() =
+      temp_cryptographer->ExportEncryptedKeyBag();
+
+  ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+  EXPECT_CALL(*processor(), Put).Times(0);
+  std::optional<ModelError> error =
+      bridge()->MergeFullSyncData(std::move(entity_data));
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->type(), ModelError::Type::kNigoriInvalidSpecifics);
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldFailOnImplicitPassphraseNigoriDuringInitialSync) {
+  base::test::ScopedFeatureList feature_list(kSyncDisallowImplicitPassphrase);
+
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("password");
+  std::unique_ptr<CryptographerImpl> temp_cryptographer =
+      CryptographerImpl::FromSingleKeyForTesting(kKeyParams.password,
+                                                 kKeyParams.derivation_params);
+
+  // `passphrase_type` is explicitly set to IMPLICIT_PASSPHRASE, with a
+  // non-empty keybag.
+  EntityData entity_data;
+  entity_data.specifics.mutable_nigori()->set_passphrase_type(
+      sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE);
+  *entity_data.specifics.mutable_nigori()->mutable_encryption_keybag() =
+      temp_cryptographer->ExportEncryptedKeyBag();
+
+  ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+  EXPECT_CALL(*processor(), Put).Times(0);
+  std::optional<ModelError> error =
+      bridge()->MergeFullSyncData(std::move(entity_data));
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->type(), ModelError::Type::kNigoriInvalidSpecifics);
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldFailOnImplicitPassphraseNigoriDuringIncrementalSync) {
+  base::test::ScopedFeatureList feature_list(kSyncDisallowImplicitPassphrase);
+
+  ASSERT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("password");
+  std::unique_ptr<CryptographerImpl> temp_cryptographer =
+      CryptographerImpl::FromSingleKeyForTesting(kKeyParams.password,
+                                                 kKeyParams.derivation_params);
+
+  EntityData entity_data;
+  entity_data.specifics.mutable_nigori()->set_passphrase_type(
+      sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE);
+  *entity_data.specifics.mutable_nigori()->mutable_encryption_keybag() =
+      temp_cryptographer->ExportEncryptedKeyBag();
+
+  std::optional<ModelError> error =
+      bridge()->ApplyIncrementalSyncChanges(std::move(entity_data));
+  ASSERT_TRUE(error.has_value());
+  EXPECT_EQ(error->type(), ModelError::Type::kNigoriInvalidSpecifics);
+}
+
+TEST_F(NigoriSyncBridgeImplTest, ShouldIgnoreLocalDataWithImplicitPassphrase) {
+  // Produce valid persisted local data with IMPLICIT_PASSPHRASE (and keystore
+  // keys) as written by an older client before kSyncDisallowImplicitPassphrase.
+  sync_pb::NigoriLocalData implicit_local_data;
+  {
+    base::test::ScopedFeatureList disable_feature;
+    disable_feature.InitAndDisableFeature(kSyncDisallowImplicitPassphrase);
+
+    const KeyParamsForTesting kKeyParams =
+        Pbkdf2PassphraseKeyParamsForTesting("password");
+    std::unique_ptr<CryptographerImpl> temp_cryptographer =
+        CryptographerImpl::FromSingleKeyForTesting(
+            kKeyParams.password, kKeyParams.derivation_params);
+
+    EntityData entity_data;
+    *entity_data.specifics.mutable_nigori() =
+        sync_pb::NigoriSpecifics::default_instance();
+    *entity_data.specifics.mutable_nigori()->mutable_encryption_keybag() =
+        temp_cryptographer->ExportEncryptedKeyBag();
+
+    ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+    ASSERT_THAT(bridge()->MergeFullSyncData(std::move(entity_data)),
+                Eq(std::nullopt));
+    bridge()->SetDecryptionPassphrase(kKeyParams.password);
+    ASSERT_EQ(PassphraseType::kImplicitPassphrase,
+              bridge()->GetPassphraseType());
+    implicit_local_data = nigori_local_data();
+  }
+
+  ASSERT_EQ(implicit_local_data.nigori_model().passphrase_type(),
+            sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE);
+  ASSERT_GT(implicit_local_data.nigori_model().keystore_key_size(), 0);
+
+  // Upon restart with kSyncDisallowImplicitPassphrase enabled, the bridge
+  // should ignore persisted IMPLICIT_PASSPHRASE data and be ready for a fresh
+  // initial sync (e.g. downloading the server-migrated keystore Nigori).
+  base::test::ScopedFeatureList enable_feature(kSyncDisallowImplicitPassphrase);
+  EXPECT_CALL(*processor(),
+              ModelReadyToSync(NotNull(), IsEmptyMetadataBatch()));
+  MimicRestartWithLocalData(implicit_local_data);
+  EXPECT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+  EXPECT_EQ(PassphraseType::kKeystorePassphrase, bridge()->GetPassphraseType());
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldInitializeKeystoreNigoriWhenImplicitPassphraseDisallowed) {
+  base::test::ScopedFeatureList feature_list(kSyncDisallowImplicitPassphrase);
+
+  EntityData default_entity_data;
+  *default_entity_data.specifics.mutable_nigori() =
+      sync_pb::NigoriSpecifics::default_instance();
+  ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+
+  EXPECT_CALL(*processor(), Put(HasKeystoreNigori()));
+  EXPECT_THAT(bridge()->MergeFullSyncData(std::move(default_entity_data)),
+              Eq(std::nullopt));
+  EXPECT_THAT(bridge()->GetDataForCommit(), HasKeystoreNigori());
+
+  // Mimic commit completion.
+  EXPECT_THAT(bridge()->ApplyIncrementalSyncChanges(std::nullopt),
+              Eq(std::nullopt));
+  EXPECT_EQ(PassphraseType::kKeystorePassphrase, bridge()->GetPassphraseType());
 }
 
 }  // namespace

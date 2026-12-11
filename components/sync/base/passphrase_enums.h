@@ -43,17 +43,18 @@ enum class PassphraseType {
 bool IsExplicitPassphrase(PassphraseType type);
 
 // Function meant to convert `NigoriSpecifics.passphrase_type` into enum.
-// All unknown values are returned as UNKNOWN, which mainly represents future
-// values of the enum that are not currently supported. Note however that if the
-// field is not populated, it defaults to IMPLICIT_PASSPHRASE for backwards
+// All unknown values (and deprecated IMPLICIT_PASSPHRASE when
+// `kSyncDisallowImplicitPassphrase` is enabled) are returned as UNKNOWN, which
+// otherwise mainly represents future values of the enum that are not currently
+// supported. Note however that if the field is not populated on the wire, proto
+// deserialization defaults it to IMPLICIT_PASSPHRASE for backwards
 // compatibility reasons.
 sync_pb::NigoriSpecifics_PassphraseType ProtoPassphraseInt32ToProtoEnum(
     std::int32_t type);
 
-// Returns std::nullopt if `type` represents an unknown value, likely coming
-// from a future version of the browser. Note however that if the field is not
-// populated, it defaults to IMPLICIT_PASSPHRASE for backwards compatibility
-// reasons.
+// Returns std::nullopt if `type` represents an unknown value (likely coming
+// from a future version of the browser) or deprecated IMPLICIT_PASSPHRASE when
+// `kSyncDisallowImplicitPassphrase` is enabled.
 std::optional<PassphraseType> ProtoPassphraseInt32ToEnum(std::int32_t type);
 
 sync_pb::NigoriSpecifics_PassphraseType EnumPassphraseTypeToProto(

@@ -7,7 +7,9 @@
 #include <optional>
 
 #include "base/check_op.h"
+#include "base/feature_list.h"
 #include "base/notreached.h"
+#include "components/sync/base/features.h"
 #include "components/sync/protocol/nigori_specifics.pb.h"
 
 namespace syncer {
@@ -28,6 +30,10 @@ bool IsExplicitPassphrase(PassphraseType type) {
 
 sync_pb::NigoriSpecifics::PassphraseType ProtoPassphraseInt32ToProtoEnum(
     std::int32_t type) {
+  if (type == sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE &&
+      base::FeatureList::IsEnabled(kSyncDisallowImplicitPassphrase)) {
+    return sync_pb::NigoriSpecifics::UNKNOWN;
+  }
   return sync_pb::NigoriSpecifics::PassphraseType_IsValid(type)
              ? static_cast<sync_pb::NigoriSpecifics::PassphraseType>(type)
              : sync_pb::NigoriSpecifics::UNKNOWN;

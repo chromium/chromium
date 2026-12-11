@@ -152,6 +152,11 @@ BASE_DECLARE_FEATURE(kSyncNigoriAuthenticateIV);
 // CUSTOM_PASSPHRASE (if encrypt_everything is true).
 BASE_DECLARE_FEATURE(kSyncMigrateFromImplicitPassphrase);
 
+// If enabled, treats the deprecated IMPLICIT_PASSPHRASE passphrase type as
+// invalid (unknown) when reading NigoriSpecifics, local Nigori storage, or
+// cached passphrase type prefs.
+BASE_DECLARE_FEATURE(kSyncDisallowImplicitPassphrase);
+
 // If enabled, replaces the cross-user sharing key pair when upgrading to a
 // custom passphrase or trusted vault passphrase.
 BASE_DECLARE_FEATURE(kSyncReplaceCrossUserSharingKeyOnPassphraseUpgrade);

@@ -366,7 +366,8 @@ bool NigoriState::NeedsImplicitPassphraseMigration() const {
   if (!encrypt_everything && keystore_keys_cryptographer->IsEmpty()) {
     return false;
   }
-  return base::FeatureList::IsEnabled(kSyncMigrateFromImplicitPassphrase);
+  return !base::FeatureList::IsEnabled(kSyncDisallowImplicitPassphrase) &&
+         base::FeatureList::IsEnabled(kSyncMigrateFromImplicitPassphrase);
 }
 
 }  // namespace syncer

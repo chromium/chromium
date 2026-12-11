@@ -10,6 +10,7 @@
 
 #include "base/base64.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -18,6 +19,7 @@
 #include "base/notreached.h"
 #include "base/observer_list.h"
 #include "components/sync/base/custom_passphrase_bootstrap_token.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/base/time.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
@@ -298,6 +300,12 @@ bool IsValidLocalData(const sync_pb::NigoriLocalData& local_data) {
       return nigori_model.keystore_key_size() > 0 &&
              nigori_model.cryptographer_data().key_bag().key_size() == 0 &&
              !nigori_model.has_pending_keys();
+    case NigoriSpecifics::IMPLICIT_PASSPHRASE:
+      if (base::FeatureList::IsEnabled(kSyncDisallowImplicitPassphrase)) {
+        return false;
+      }
+      return nigori_model.cryptographer_data().key_bag().key_size() > 0 ||
+             nigori_model.has_pending_keys();
     case NigoriSpecifics::CUSTOM_PASSPHRASE:
       if (nigori_model.custom_passphrase_key_derivation_params()
               .custom_passphrase_key_derivation_method() ==
@@ -306,7 +314,6 @@ bool IsValidLocalData(const sync_pb::NigoriLocalData& local_data) {
         return false;
       }
       [[fallthrough]];
-    case NigoriSpecifics::IMPLICIT_PASSPHRASE:
     case NigoriSpecifics::FROZEN_IMPLICIT_PASSPHRASE:
     case NigoriSpecifics::TRUSTED_VAULT_PASSPHRASE:
     case NigoriSpecifics::KEYSTORE_PASSPHRASE:

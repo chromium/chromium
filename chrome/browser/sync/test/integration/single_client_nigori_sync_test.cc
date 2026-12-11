@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,6 +60,7 @@
 #include "components/sync/engine/loopback_server/loopback_server_entity.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
 #include "components/sync/model/crypto/nigori.h"
+#include "components/sync/model/model_error.h"
 #include "components/sync/nigori/cross_user_sharing_keys.h"
 #include "components/sync/nigori/cross_user_sharing_public_private_key_pair.h"
 #include "components/sync/nigori/cryptographer_impl.h"
@@ -2789,6 +2791,144 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriImplicitPassphraseMigrationSyncTest,
                   ->GetUserSettings()
                   ->GetExplicitPassphraseTime()
                   .is_null());
+}
+
+class SingleClientNigoriDisallowImplicitPassphraseSyncTest
+    : public SingleClientNigoriSyncTest {
+ public:
+  SingleClientNigoriDisallowImplicitPassphraseSyncTest() {
+    disallow_feature_list_.InitAndEnableFeature(
+        syncer::kSyncDisallowImplicitPassphrase);
+  }
+  ~SingleClientNigoriDisallowImplicitPassphraseSyncTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList disallow_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    SingleClientNigoriDisallowImplicitPassphraseSyncTest,
+    GetSyncTestModes(),
+    testing::PrintToStringParamName());
+
+// Verifies that when kSyncDisallowImplicitPassphrase is enabled, an
+// initialized IMPLICIT_PASSPHRASE Nigori from the server is rejected as invalid
+// rather than prompting for a passphrase or decrypting data.
+IN_PROC_BROWSER_TEST_P(SingleClientNigoriDisallowImplicitPassphraseSyncTest,
+                       ShouldFailOnImplicitPassphraseNigori) {
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("passphrase");
+  sync_pb::NigoriSpecifics specifics;
+  std::unique_ptr<syncer::CryptographerImpl> cryptographer =
+      syncer::CryptographerImpl::FromSingleKeyForTesting(
+          kKeyParams.password, kKeyParams.derivation_params);
+  *specifics.mutable_encryption_keybag() =
+      cryptographer->ExportEncryptedKeyBag();
+  SetNigoriInFakeServer(specifics, GetFakeServer());
+
+  const password_manager::PasswordForm password_form =
+      passwords_helper::CreateTestPasswordForm(0, GetPasswordStoreType());
+  passwords_helper::InjectEncryptedServerPassword(
+      password_form, kKeyParams.password, kKeyParams.derivation_params,
+      GetFakeServer());
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(SetupSync());
+
+  histogram_tester.ExpectUniqueSample(
+      "Sync.ModelError.NIGORI",
+      syncer::ModelError::Type::kNigoriInvalidSpecifics,
+      /*expected_bucket_count=*/1);
+  EXPECT_EQ(GetSyncService(0)->GetUserSettings()->GetPassphraseType(),
+            std::nullopt);
+  EXPECT_FALSE(GetSyncService(0)->GetUserSettings()->IsPassphraseRequired());
+  EXPECT_TRUE(WaitForPasswordForms({}));
+}
+
+// Simulates upgrading from a version with kSyncDisallowImplicitPassphrase
+// disabled (PRE_ test) to a version with it enabled (main test).
+class SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest
+    : public SingleClientNigoriSyncTest {
+ public:
+  SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest() {
+    if (content::IsPreTest()) {
+      // Disable both disallow and client-side migration in PRE_ so the client
+      // persists IMPLICIT_PASSPHRASE locally.
+      upgrade_feature_list_.InitWithFeatures(
+          {}, {syncer::kSyncDisallowImplicitPassphrase,
+               syncer::kSyncMigrateFromImplicitPassphrase});
+    } else {
+      upgrade_feature_list_.InitAndEnableFeature(
+          syncer::kSyncDisallowImplicitPassphrase);
+    }
+  }
+  ~SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest() override =
+      default;
+
+ private:
+  base::test::ScopedFeatureList upgrade_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest,
+    GetSyncTestModes(),
+    testing::PrintToStringParamName());
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest,
+    PRE_ShouldRecoverFromPersistedImplicitPassphraseAfterServerMigration) {
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("passphrase");
+  sync_pb::NigoriSpecifics specifics;
+  std::unique_ptr<syncer::CryptographerImpl> cryptographer =
+      syncer::CryptographerImpl::FromSingleKeyForTesting(
+          kKeyParams.password, kKeyParams.derivation_params);
+  *specifics.mutable_encryption_keybag() =
+      cryptographer->ExportEncryptedKeyBag();
+  SetNigoriInFakeServer(specifics, GetFakeServer());
+
+  ASSERT_TRUE(SetupSync());
+  ASSERT_TRUE(PassphraseRequiredChecker(GetSyncService(0)).Wait());
+  ASSERT_EQ(GetSyncService(0)->GetUserSettings()->GetPassphraseType(),
+            syncer::PassphraseType::kImplicitPassphrase);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientNigoriDisallowImplicitPassphraseUpgradeSyncTest,
+    ShouldRecoverFromPersistedImplicitPassphraseAfterServerMigration) {
+  // Simulate server-side migration from IMPLICIT_PASSPHRASE to
+  // KEYSTORE_PASSPHRASE while the browser was closed.
+  const std::vector<std::vector<uint8_t>>& keystore_keys =
+      GetFakeServer()->GetKeystoreKeys();
+  ASSERT_THAT(keystore_keys, SizeIs(1));
+  const KeyParamsForTesting kKeystoreKeyParams =
+      KeystoreKeyParamsForTesting(keystore_keys.back());
+  SetNigoriInFakeServer(BuildKeystoreNigoriSpecifics(
+                            /*keybag_keys_params=*/{kKeystoreKeyParams},
+                            /*keystore_decryptor_params=*/kKeystoreKeyParams,
+                            /*keystore_key_params=*/kKeystoreKeyParams),
+                        GetFakeServer());
+
+  const password_manager::PasswordForm password_form =
+      passwords_helper::CreateTestPasswordForm(0, GetPasswordStoreType());
+  passwords_helper::InjectEncryptedServerPassword(
+      password_form, kKeystoreKeyParams.password,
+      kKeystoreKeyParams.derivation_params, GetFakeServer());
+
+  base::HistogramTester histogram_tester;
+  ASSERT_TRUE(SetupClients());
+
+  // The cached IMPLICIT_PASSPHRASE pref should be treated as unknown rather
+  // than surfacing stale kImplicitPassphrase, and once the bridge drops its
+  // stale local IMPLICIT_PASSPHRASE Nigori and re-syncs, it should cleanly
+  // transition to kKeystorePassphrase and decrypt passwords.
+  EXPECT_TRUE(PassphraseTypeChecker(GetSyncService(0),
+                                    syncer::PassphraseType::kKeystorePassphrase)
+                  .Wait());
+  EXPECT_TRUE(WaitForPasswordForms({password_form}));
+  histogram_tester.ExpectTotalCount("Sync.ModelError.NIGORI", 0);
 }
 
 }  // namespace

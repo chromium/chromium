@@ -168,6 +168,23 @@ TEST_F(SyncPrefsTest, CachedPassphraseType) {
   EXPECT_FALSE(sync_prefs_->GetCachedPassphraseType().has_value());
 }
 
+TEST_F(SyncPrefsTest, CachedImplicitPassphraseTypeTreatedAsUnknown) {
+  pref_service_.SetInteger(prefs::internal::kSyncCachedPassphraseType,
+                           sync_pb::NigoriSpecifics::IMPLICIT_PASSPHRASE);
+
+  {
+    base::test::ScopedFeatureList feature_list(kSyncDisallowImplicitPassphrase);
+    EXPECT_FALSE(sync_prefs_->GetCachedPassphraseType().has_value());
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kSyncDisallowImplicitPassphrase);
+    EXPECT_EQ(PassphraseType::kImplicitPassphrase,
+              sync_prefs_->GetCachedPassphraseType());
+  }
+}
+
 TEST_F(SyncPrefsTest, CachedTrustedVaultAutoUpgradeExperimentGroup) {
   const int kTestCohort = 123;
   const sync_pb::TrustedVaultAutoUpgradeExperimentGroup::Type kTestType =
