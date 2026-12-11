@@ -75,10 +75,19 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/memory/raw_ref.h"
+#include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+#include "chrome/browser/ui/status_bubble.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host_interactive_uitest_mac.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/clipboard_buffer.h"
+#include "ui/base/clipboard/test/clipboard_test_util.h"
 #include "ui/base/mojom/menu_source_type.mojom-shared.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #endif
 
 namespace {
@@ -550,6 +559,113 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
       return !browser_view()->IsFullscreen() &&
              location_bar()->GetWidget() == browser_view()->GetWidget();
     }));
+  }
+
+  // Shows two `ZOrderLevel::kNormal` direct child widgets of `BrowserWidget`
+  // (`StatusBubble` and a non-activating page-anchored bubble) so
+  // `SublevelManager` reorders siblings on `BrowserNativeWidgetWindow`.
+  testing::AssertionResult TriggerNormalChildWindowOrdering() {
+    for (StatusBubble* status_bubble : browser_view()->GetStatusBubbles()) {
+      status_bubble->SetURL(GURL("https://example.com/status-bubble"));
+    }
+    auto bubble_delegate = std::make_unique<views::BubbleDialogDelegate>(
+        browser_view()->GetActiveContentsWebView(),
+        views::BubbleBorder::TOP_CENTER);
+    bubble_delegate->SetCanActivate(false);
+    std::unique_ptr<views::Widget> bubble_widget =
+        views::BubbleDialogDelegate::CreateBubble(bubble_delegate.get());
+    bubble_widget->Show();
+    if (!base::test::RunUntil([&] { return bubble_widget->IsVisible(); })) {
+      return testing::AssertionFailure()
+             << "waiting for page-anchored bubble widget to become visible";
+    }
+    return testing::AssertionSuccess();
+  }
+
+  // Verifies plain typing reaches the hosted omnibox input and main-menu Edit
+  // shortcuts (Cmd+A/C/X/Z/V) act on it rather than silently failing on the
+  // browser window responder.
+  testing::AssertionResult VerifyOmniboxTypingAndEditShortcutsWork() {
+    if (Eval("input.focus(); input.select(); return true;") != true) {
+      return testing::AssertionFailure() << "focusing omnibox input failed";
+    }
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_A,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/false) ||
+        !ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_B,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/false)) {
+      return testing::AssertionFailure() << "sending plain \"ab\" failed";
+    }
+    if (!WaitForInputValue("ab")) {
+      return testing::AssertionFailure() << "plain typing \"ab\" failed";
+    }
+
+    if (Eval(R"(
+      input.setSelectionRange(input.value.length, input.value.length);
+      return true;)") != true) {
+      return testing::AssertionFailure() << "clearing selection failed";
+    }
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_A,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/true) ||
+        !WaitForJs("input.selectionStart === 0 && "
+                   "input.selectionEnd === input.value.length")) {
+      return testing::AssertionFailure() << "Cmd+A failed";
+    }
+
+    ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
+    clipboard->Clear(ui::ClipboardBuffer::kCopyPaste);
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_C,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/true) ||
+        !base::test::RunUntil([&] {
+          return ui::clipboard_test_util::ReadAsciiText(
+                     clipboard, ui::ClipboardBuffer::kCopyPaste,
+                     /*data_dst=*/nullptr) == "ab";
+        })) {
+      return testing::AssertionFailure() << "Cmd+C failed";
+    }
+
+    clipboard->Clear(ui::ClipboardBuffer::kCopyPaste);
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_X,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/true) ||
+        !WaitForInputValue("")) {
+      return testing::AssertionFailure() << "Cmd+X failed";
+    }
+    if (!base::test::RunUntil([&] {
+          return ui::clipboard_test_util::ReadAsciiText(
+                     clipboard, ui::ClipboardBuffer::kCopyPaste,
+                     /*data_dst=*/nullptr) == "ab";
+        })) {
+      return testing::AssertionFailure() << "Cmd+X clipboard write failed";
+    }
+
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_Z,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/true) ||
+        !WaitForInputValue("ab")) {
+      return testing::AssertionFailure() << "Cmd+Z failed";
+    }
+
+    if (Eval(R"(
+      input.setSelectionRange(0, input.value.length);
+      return true;)") != true ||
+        !ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_X,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/false) ||
+        !WaitForInputValue("x")) {
+      return testing::AssertionFailure() << "replacing input with \"x\" failed";
+    }
+    if (!ui_test_utils::SendKeyPressSync(browser(), ui::VKEY_V,
+                                         /*control=*/false, /*shift=*/false,
+                                         /*alt=*/false, /*command=*/true) ||
+        !WaitForInputValue("xab")) {
+      return testing::AssertionFailure() << "Cmd+V failed";
+    }
+
+    return testing::AssertionSuccess();
   }
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -1158,6 +1274,104 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(edit_model()->has_focus());
   ASSERT_TRUE(web_view());
   EXPECT_TRUE(web_view()->popup_presented_for_testing());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+
+// Detaching AppKit's `NSToolbarFullScreenWindow` clears responder sharing,
+// so typing reaches the hosted omnibox while Edit shortcuts (Cmd+A/C/X/Z/V)
+// silently fail. Reordering `ZOrderLevel::kNormal` direct children of
+// `BrowserWidget` while active in macOS fullscreen must keep it attached and
+// preserve Edit shortcuts.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxPopupLocationBarHostTest,
+    FullscreenChildWindowOrderingPreservesOmniboxEditShortcuts) {
+  NavigateTo("/title1.html");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return location_bar()->IsFullWebUiOmniboxReady();
+  })) << "waiting for Full WebUI omnibox to become ready";
+
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+  ASSERT_TRUE(TriggerNormalChildWindowOrdering());
+
+  ASSERT_TRUE(FocusAndWaitForPopup())
+      << "focusing omnibox and waiting for Full WebUI popup";
+  ASSERT_TRUE(VerifyOmniboxTypingAndEditShortcutsWork());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+
+// Detaching AppKit's `NSToolbarFullScreenWindow` while the browser window is
+// inactive clears responder sharing and leaves the toolbar window non-key
+// after reactivation, so typing and Edit shortcuts in the Full WebUI omnibox
+// fail both after reactivation and in a new tab. Reordering
+// `ZOrderLevel::kNormal` direct children while inactive must keep it attached.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       FullscreenChildWindowOrderingPreservesOmniboxTyping) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
+                                                  true);
+  NavigateTo("/title1.html");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return location_bar()->IsFullWebUiOmniboxReady();
+  })) << "waiting for Full WebUI omnibox to become ready";
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+
+  ASSERT_TRUE(FocusAndWaitForPopup())
+      << "focusing omnibox and waiting for Full WebUI popup";
+  TypeAndWaitForDropdown("z");
+
+  // Keep the deactivation widget in the existing fullscreen Space so
+  // WindowServer never switches Spaces off `browser_window_` before
+  // `TriggerNormalChildWindowOrdering()`.
+  other_widget_ = std::make_unique<views::Widget>();
+  views::Widget::InitParams deactivate_params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW);
+  deactivate_params.bounds = gfx::Rect(0, 0, 200, 200);
+  other_widget_->Init(std::move(deactivate_params));
+  other_widget_->SetCanAppearInExistingFullscreenSpaces(true);
+  other_widget_->Show();
+  other_widget_->Activate();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !browser_view()->GetWidget()->IsActive();
+  })) << "deactivating browser window";
+  RunPostedActivationTasks();
+  ASSERT_TRUE(TriggerNormalChildWindowOrdering());
+
+  other_widget_.reset();
+  ASSERT_TRUE(ActivateBrowserWindow()) << "reactivating browser window";
+  RunPostedActivationTasks();
+  ASSERT_TRUE(WaitForOmniboxRefocused())
+      << "waiting for omnibox refocus after reactivation";
+
+  ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
+      browser(), ui::VKEY_A, /*control=*/false, /*shift=*/false,
+      /*alt=*/false, /*command=*/false))
+      << "sending 'a' to omnibox after reactivation";
+  EXPECT_TRUE(WaitForInputValue("za"));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return edit_model()->user_text() == u"za";
+  })) << "waiting for user_text \"za\" (got "
+      << edit_model()->user_text() << ")";
+
+  chrome::ExecuteCommand(browser(), IDC_NEW_TAB);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return browser()->GetTabStripModel()->count() == 2 && popup_contents();
+  })) << "waiting for second tab and Full WebUI popup";
+  RunPostedActivationTasks();
+  ASSERT_TRUE(WaitForOmniboxRefocused())
+      << "waiting for omnibox refocus in new tab";
+
+  ASSERT_TRUE(ui_test_utils::SendKeyPressSync(
+      browser(), ui::VKEY_B, /*control=*/false, /*shift=*/false,
+      /*alt=*/false, /*command=*/false))
+      << "sending 'b' to omnibox in new tab";
+  EXPECT_TRUE(WaitForInputValue("b"));
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return edit_model()->user_text() == u"b";
+  })) << "waiting for user_text \"b\" (got "
+      << edit_model()->user_text() << ")";
+  ASSERT_TRUE(VerifyOmniboxTypingAndEditShortcutsWork());
 
   ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
 }

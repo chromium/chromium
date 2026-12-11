@@ -58,4 +58,10 @@ BASE_FEATURE(kTrackAllTopLevelWindowsForOcclusion,
 // window.
 BASE_FEATURE(kMacCursorUpdatesUnderKeyChildWindow,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// When enabled, `OrderChildWindow()` skips `NSToolbarFullScreenWindow` so it
+// stays attached and keeps responder sharing with the browser window in
+// immersive fullscreen. Kill switch for b/592703950.
+BASE_FEATURE(kKeepToolbarFullScreenWindowAttachedOnReorder,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace remote_cocoa::features
