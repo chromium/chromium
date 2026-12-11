@@ -70,6 +70,35 @@ fn test_empty_message_write_and_send() {
     expect_eq!(bytes_only_msg.read_bytes().unwrap(), b"");
 }
 
+#[gtest(RustSystemAPITestSuite, AppendBytesTwiceTest)]
+fn test_append_bytes_twice() {
+    let (endpoint_a, endpoint_b) = system::message_pipe::MessageEndpoint::create_pipe().unwrap();
+
+    let mut msg = system::message::WritableMessage::new();
+    msg.append_bytes(b"hello").unwrap();
+    msg.append_bytes(b"world").unwrap();
+    endpoint_b.write(msg.into()).unwrap();
+
+    let received = endpoint_a.read().expect("failed to read from endpoint_a");
+    expect_eq!(received.read_bytes().unwrap(), b"helloworld");
+}
+
+#[gtest(RustSystemAPITestSuite, AppendBytesAcrossReallocationTest)]
+fn test_append_bytes_across_reallocation() {
+    let (endpoint_a, endpoint_b) = system::message_pipe::MessageEndpoint::create_pipe().unwrap();
+
+    // The second piece is too big for the message's first buffer.
+    let mut msg = system::message::WritableMessage::new();
+    msg.append_bytes(b"hello").unwrap();
+    msg.append_bytes(&[b'x'; 40]).unwrap();
+    msg.append_bytes(b"world").unwrap();
+    endpoint_b.write(msg.into()).unwrap();
+
+    let received = endpoint_a.read().expect("failed to read from endpoint_a");
+    let expected = [b"hello".as_slice(), &[b'x'; 40], b"world"].concat();
+    expect_eq!(received.read_bytes().unwrap(), expected);
+}
+
 #[gtest(RustSystemAPITestSuite, DataPipeWriteAndSendTest)]
 fn test_data_pipe_write_and_send() {
     let (producer, consumer) = system::data_pipe::create(5).unwrap();

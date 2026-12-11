@@ -11,18 +11,23 @@ use mojo_ffi::{MessageHandle, MojoError, MojoResult, UntypedHandle};
 use std::marker::PhantomData;
 
 /// An object representing a Mojo message that can be (or has been) sent through
-/// a pipe. This can be determined based on which State the MojoMessage is at.
+/// a pipe. This can be determined based on which State the message is at.
 /// Logically, the message has two components: a payload composed of raw bytes,
 /// and zero or more untyped mojo handles which are sent alongside the payload.
 /// These components can be accessed and manipulated using the message's
 /// methods under specific States, as defined below.
 ///
 /// State definitions ---
-/// Type aliases for the different States of a MojoMessage. The order in which
-/// these types appear is the order in which the MojoMessage transitions between
-/// States.
-pub struct Writable;
-pub type WritableMessage = MojoMessage<Writable>;
+/// Types for the different States of a message. The order in which these types
+/// appear is the order in which a message transitions between States.
+///
+/// Writable is its own type because it has to keep track of how many bytes
+/// have been written. The other States are type aliases of `MojoMessage`.
+pub struct WritableMessage {
+    message_handle: MessageHandle,
+    // How many bytes have been appended to the payload so far.
+    payload_len: usize,
+}
 pub struct Sendable;
 pub type SendableMessage = MojoMessage<Sendable>;
 pub struct ReadableWithHandles;
@@ -30,17 +35,20 @@ pub type ReadableWithHandlesMessage = MojoMessage<ReadableWithHandles>;
 pub struct ReadableBytesOnly;
 pub type ReadableBytesOnlyMessage = MojoMessage<ReadableBytesOnly>;
 
-/// All MojoMessage with different States are represented by this struct.
+/// Messages in every State except Writable are represented by this struct.
 pub struct MojoMessage<State> {
     pub(crate) message_handle: MessageHandle,
     // PhantomData is used to associate this struct with a type `State` that
-    // tracks the message's State (Writable, Sendable, etc.). This allows the
-    // compiler to enforce invariants about the message's State.
+    // tracks the message's State (Sendable, etc.). This allows the compiler to
+    // enforce invariants about the message's state.
     _phantom: PhantomData<State>,
 }
 
 /// We assume the caller knows what State the handle belongs in (e.g., when
 /// pulling from a pipe, it's FullyReadable).
+///
+/// We can't create a `WritableMessage` this way, because we'd also need to
+/// know how many bytes have been written.
 impl<State> From<MessageHandle> for MojoMessage<State> {
     fn from(message_handle: MessageHandle) -> Self {
         Self { message_handle, _phantom: PhantomData }
@@ -54,8 +62,14 @@ impl<State> From<MojoMessage<State>> for MessageHandle {
     }
 }
 
+impl From<WritableMessage> for MessageHandle {
+    fn from(message: WritableMessage) -> Self {
+        message.message_handle
+    }
+}
+
 /// Default can specifically mean a new Writable message, as it's the first
-/// State of the MojoMessage.
+/// State of a message.
 impl Default for WritableMessage {
     fn default() -> Self {
         Self::new()
@@ -64,9 +78,12 @@ impl Default for WritableMessage {
 
 /// Writable State implementation, the first State.
 impl WritableMessage {
-    /// Construct an empty MojoMessage, in a Writable State.
+    /// Construct an empty message, in a Writable State.
     pub fn new() -> Self {
-        message::MojoCreateMessage(message::CreateMessageFlags::empty()).into()
+        Self {
+            message_handle: message::MojoCreateMessage(message::CreateMessageFlags::empty()),
+            payload_len: 0,
+        }
     }
 
     /// Construct a new message with the specified contents. If this operation
@@ -100,30 +117,25 @@ impl WritableMessage {
     pub fn append_data(
         &mut self,
         bytes: &[u8],
-        mut handles: Vec<UntypedHandle>,
+        handles: Vec<UntypedHandle>,
     ) -> Result<(), (MojoError, Vec<UntypedHandle>)> {
-        // The Mojo C API doesn't explicitly promise that it will write all of
-        // our bytes at once, so write in a loop until they're all written.
-        let mut total_bytes_written = 0;
-        loop {
-            total_bytes_written += message::MojoAppendMessageData(
+        // SAFETY: A `WritableMessage` starts out empty, this function keeps
+        // `payload_len` up to date, and no other function modifies either it
+        // or the message.
+        unsafe {
+            message::MojoAppendMessageData(
                 &mut self.message_handle,
                 message::AppendMessageDataFlags::empty(),
-                &bytes[total_bytes_written..],
-                // Regardless of bytes, the handles should only be written once,
-                // so leave an empty Vec behind for any subsequent iterations.
-                std::mem::take(&mut handles),
-            )?;
-
-            if total_bytes_written >= bytes.len() {
-                break;
-            }
-        }
+                self.payload_len,
+                bytes,
+                handles,
+            )
+        }?;
+        self.payload_len += bytes.len();
         Ok(())
     }
 
-    /// Append bytes to the message's payload. If successful, returns the number
-    /// of bytes written.
+    /// Append bytes to the message's payload.
     ///
     /// See `append_data` for possible error codes.
     pub fn append_bytes(&mut self, bytes: &[u8]) -> MojoResult<()> {
@@ -144,12 +156,16 @@ impl WritableMessage {
 
 impl From<WritableMessage> for SendableMessage {
     fn from(mut msg: WritableMessage) -> Self {
-        let ret = message::MojoAppendMessageData(
-            &mut msg.message_handle,
-            message::AppendMessageDataFlags::COMMIT_SIZE,
-            &[],
-            vec![],
-        );
+        // SAFETY: `bytes` is empty
+        let ret = unsafe {
+            message::MojoAppendMessageData(
+                &mut msg.message_handle,
+                message::AppendMessageDataFlags::COMMIT_SIZE,
+                msg.payload_len,
+                &[],
+                vec![],
+            )
+        };
         debug_assert!(ret.is_ok());
 
         // Return a new MojoMessage with the Sendable State
@@ -157,7 +173,7 @@ impl From<WritableMessage> for SendableMessage {
     }
 }
 
-/// Sendable implementation, the second State of `MojoMessage`.
+/// Sendable implementation, the second State of a message.
 /// Sendable messages should have no methods. They are to be consumed by the
 /// Mojo message pipe when writing to a message pipe endpoint.
 impl SendableMessage {}

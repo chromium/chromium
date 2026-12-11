@@ -70,7 +70,7 @@ bitflags::bitflags! {
 }
 declare_mojo_options!(MojoAppendMessageDataOptions, flags: raw_ffi::MojoAppendMessageDataFlags);
 
-/// Append data to the message's payload. Returns the number of bytes written.
+/// Append data to the message's payload.
 ///
 /// This will append the contents of `bytes` and `handles` to the message's
 /// internal payload buffer. Ownership of the handles is transferred to the
@@ -80,6 +80,11 @@ declare_mojo_options!(MojoAppendMessageDataOptions, flags: raw_ffi::MojoAppendMe
 /// This function will panic if you try to append more than 2^32 handles at
 /// once. If you absolutely must do so, append them in chunks.
 ///
+/// # Safety
+/// If `bytes` is nonempty, then `payload_len` must be the number of bytes which
+/// are already in the message's payload. If it's wrong, the payload will
+/// contain uninitialized bytes.
+///
 /// # Flags:
 /// - COMMIT_SIZE: Indicate that this is the final write operation for the
 ///   message. This is one way of marking the message as ready to be sent.
@@ -88,12 +93,16 @@ declare_mojo_options!(MojoAppendMessageDataOptions, flags: raw_ffi::MojoAppendMe
 /// - `ResourceExhausted`: if the additional payload size exceeds some
 ///   implementation- or embedder-defined maximum.
 /// - `FailedPrecondition` if the message already has a context attached
-pub fn MojoAppendMessageData(
+pub unsafe fn MojoAppendMessageData(
     message: &mut MessageHandle,
     flags: AppendMessageDataFlags,
+    payload_len: usize,
     bytes: &[u8],
     handles: Vec<UntypedHandle>,
-) -> Result<usize, (MojoError, Vec<UntypedHandle>)> {
+) -> Result<(), (MojoError, Vec<UntypedHandle>)> {
+    let Ok(num_bytes) = u32::try_from(bytes.len()) else {
+        return Err((MojoError::ResourceExhausted, handles));
+    };
     let options = MojoAppendMessageDataOptions::new(flags.bits());
     let raw_handles_ptr: *const raw_ffi::MojoHandle = UntypedHandle::slice_as_ptr(&handles);
     let mut buffer_ptr: *mut std::ffi::c_void = std::ptr::null_mut();
@@ -107,7 +116,7 @@ pub fn MojoAppendMessageData(
     let result = MojoError::result_from_code(unsafe {
         raw_ffi::MojoAppendMessageData(
             message.handle_value.into(),
-            bytes.len().try_into().unwrap_or(u32::MAX), // Payload size
+            num_bytes, // Additional payload size to add
             raw_handles_ptr,
             handles.len().try_into().unwrap(), // Number of handles
             options.as_ptr(),
@@ -136,22 +145,20 @@ pub fn MojoAppendMessageData(
         // Will not panic if usize has at least 32 bits, which is true for
         // Chromium targets
         let buffer_size: usize = buffer_size.try_into().unwrap();
-        // This may be unnecessary, but `MojoAppendMessageData` doesn't
-        // explicitly promise that the returned capacity is at most the
-        // requested amount.
-        let bytes_to_write = std::cmp::min(bytes.len(), buffer_size);
 
         // SAFETY: The API call guarantees that the buffer pointer is valid
-        // and has at least `buffer_size` capacity, and `bytes_to_write` is
-        // at most `buffer_size`.
-        let buffer_slice: &mut [u8] =
-            unsafe { std::slice::from_raw_parts_mut(buffer_ptr.cast(), bytes_to_write) };
+        // and has `buffer_size` capacity. Parts of the buffer haven't been
+        // written to yet, so we use `MaybeUninit`.
+        let buffer: &mut [std::mem::MaybeUninit<u8>] =
+            unsafe { std::slice::from_raw_parts_mut(buffer_ptr.cast(), buffer_size) };
 
-        buffer_slice.copy_from_slice(&bytes[..bytes_to_write]);
-        return Ok(bytes_to_write);
-    };
+        // The buffer starts with the bytes which were already in the payload,
+        // so the new ones go after them. If `payload_len` is too big, this
+        // panics instead of writing outside the buffer.
+        buffer[payload_len..payload_len + bytes.len()].write_copy_of_slice(bytes);
+    }
 
-    Ok(0)
+    Ok(())
 }
 
 bitflags::bitflags! {

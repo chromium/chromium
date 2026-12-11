@@ -36,14 +36,17 @@ fn test_message_pipe() {
     // Append our data payload (an 8-byte integer and a handle) to the message.
     // We use COMMIT_SIZE to indicate this is the final write, marking it ready
     // to be sent.
-    let bytes_written = mojo_ffi::message::MojoAppendMessageData(
-        &mut message,
-        mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
-        &message_bytes,
-        vec![dummy_handle],
-    )
+    // SAFETY: The message is new, so it doesn't have any bytes yet.
+    unsafe {
+        mojo_ffi::message::MojoAppendMessageData(
+            &mut message,
+            mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
+            0,
+            &message_bytes,
+            vec![dummy_handle],
+        )
+    }
     .unwrap();
-    assert_eq!(bytes_written, std::mem::size_of::<u64>());
 
     // Send the message through the first endpoint. This consumes the message
     // object.
@@ -92,12 +95,16 @@ fn test_get_message_data_no_handles() {
     let mut message =
         mojo_ffi::message::MojoCreateMessage(mojo_ffi::message::CreateMessageFlags::empty());
     let message_bytes = 42424242u64.to_ne_bytes();
-    mojo_ffi::message::MojoAppendMessageData(
-        &mut message,
-        mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
-        &message_bytes,
-        vec![],
-    )
+    // SAFETY: The message is new, so it doesn't have any bytes yet.
+    unsafe {
+        mojo_ffi::message::MojoAppendMessageData(
+            &mut message,
+            mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
+            0,
+            &message_bytes,
+            vec![],
+        )
+    }
     .unwrap();
     mojo_ffi::message_pipe::MojoWriteMessage(&handle0, message).unwrap();
     let mut read_message = mojo_ffi::message_pipe::MojoReadMessage(&handle1).unwrap();
@@ -113,6 +120,38 @@ fn test_get_message_data_no_handles() {
     };
     expect_eq!(bytes, message_bytes.as_slice());
     expect_eq!(num_handles_written, 0);
+}
+
+#[gtest(RustSystemAPITestSuite, MojoAppendMessageDataTest)]
+fn test_append_message_data() {
+    let mut message =
+        mojo_ffi::message::MojoCreateMessage(mojo_ffi::message::CreateMessageFlags::empty());
+
+    // SAFETY: The message is new, so it doesn't have any bytes yet.
+    unsafe {
+        mojo_ffi::message::MojoAppendMessageData(
+            &mut message,
+            mojo_ffi::message::AppendMessageDataFlags::empty(),
+            0,
+            b"hello",
+            vec![],
+        )
+    }
+    .unwrap();
+
+    // SAFETY: We've appended five bytes so far.
+    unsafe {
+        mojo_ffi::message::MojoAppendMessageData(
+            &mut message,
+            mojo_ffi::message::AppendMessageDataFlags::COMMIT_SIZE,
+            5,
+            b"world",
+            vec![],
+        )
+    }
+    .unwrap();
+
+    expect_eq!(mojo_ffi::message::MojoGetMessageData(&message).unwrap(), b"helloworld");
 }
 
 #[gtest(RustSystemAPITestSuite, MojoSharedBufferTest)]
