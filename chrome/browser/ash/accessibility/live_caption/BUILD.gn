@@ -49,9 +49,10 @@ source_set("browser_tests") {
     "//base",
     "//chrome/browser/accessibility/live_caption",
     "//chrome/browser/ash/login/session",
+    "//chrome/browser/profiles:profile_test_util",
     "//chrome/browser/speech",
     "//chrome/browser/speech:test_support",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//components/live_caption",
     "//components/live_caption:constants",
   ]

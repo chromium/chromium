@@ -53,12 +53,13 @@ source_set("unit_tests") {
 
   deps = [
     ":virtual_tasks",
+    "//ash/constants",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/ash/file_manager",
     "//chrome/browser/web_applications:web_applications_test_support",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/file_manager:constants",
     "//content/test:test_support",
     "//storage/browser",

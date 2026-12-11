@@ -69,7 +69,7 @@ source_set("browser_tests") {
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications:web_applications_test_support",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//chromeos/ash/experiences/arc:notification_test_support",
     "//chromeos/ash/experiences/arc/mojom",
@@ -92,8 +92,8 @@ source_set("unit_tests") {
   deps = [
     ":apps",
     "//base",
-    "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/experiences/arc:arc_test_support",
     "//components/webapps/browser:constants",
     "//components/webapps/common",

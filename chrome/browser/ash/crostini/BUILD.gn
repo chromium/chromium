@@ -181,7 +181,7 @@ static_library("test_support") {
     "//chrome/browser/ash/guest_os/public",
     "//chrome/browser/profiles:profile",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
+    "//chrome/test/views",
     "//chromeos/ash/components/dbus/cicerone",
     "//chromeos/ash/components/disks:test_support",
     "//components/component_updater/ash:test_support",
@@ -198,6 +198,8 @@ static_library("browser_test_support") {
     "crostini_browser_test_util.h",
   ]
 
+  public_deps = [ "//chrome/test/base:in_process_browser_test" ]
+
   deps = [
     ":test_support",
     "//base",
@@ -206,7 +208,6 @@ static_library("browser_test_support") {
     "//chrome/browser:chrome_browser_main",
     "//chrome/browser:main_extra_parts",
     "//chrome/browser/ash/guest_os/public",
-    "//chrome/test:test_support",
     "//chrome/test/base:browser_process_platform_part_test_api_chromeos",
     "//chromeos/ash/components/disks",
     "//chromeos/ash/components/disks:test_support",
@@ -259,10 +260,10 @@ source_set("unit_tests") {
     "//chrome/browser/ui/views/crostini",
     "//chrome/common",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
     "//chrome/test/base:browser_process_platform_part_test_api_chromeos",
     "//chrome/test/base:browser_with_test_window_test",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/dbus/anomaly_detector",
     "//chromeos/ash/components/dbus/chunneld",
@@ -330,7 +331,7 @@ source_set("browser_tests") {
     "//chrome/browser:main_extra_parts",
     "//chrome/browser/ash/guest_os",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//chromeos/ash/components/disks",
     "//chromeos/ash/components/disks:test_support",
     "//components/component_updater/ash:test_support",
