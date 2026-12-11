@@ -6,7 +6,7 @@
 
 #include "base/containers/span.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/numerics/checked_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/pickle.h"
 #include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
@@ -445,7 +445,6 @@ void ServiceWorkerResourceReaderImpl::ReadResponseHead(
 #endif
   DCHECK(!read_response_head_callback_) << __func__ << " already called";
   DCHECK(!response_head_) << " another ReadResponseHead() in progress";
-  DCHECK(!metadata_buffer_);
   DCHECK(!data_reader_);
 
   read_response_head_callback_ = std::move(callback);
@@ -463,7 +462,6 @@ void ServiceWorkerResourceReaderImpl::PrepareReadData(
 #endif
   DCHECK(!read_response_head_callback_) << "ReadResponseHead() being operating";
   DCHECK(!response_head_);
-  DCHECK(!metadata_buffer_);
   DCHECK(!data_reader_);
 
   MojoCreateDataPipeOptions options;
@@ -553,25 +551,27 @@ void ServiceWorkerResourceReaderImpl::DidReadHttpResponseInfo(
   int64_t metadata_size =
       entry_opener_.entry()->GetSize(kResponseMetadataIndex);
   DCHECK_GE(metadata_size, 0);
-  if (metadata_size <= 0) {
+  if (metadata_size <= 0 ||
+      !base::IsValueInRangeForNumericType<int>(metadata_size)) {
     CompleteReadResponseHead(status);
     return;
   }
 
   // Read metadata.
-  metadata_buffer_ = base::MakeRefCounted<BigIOBuffer>(
+  auto metadata_buffer = base::MakeRefCounted<BigIOBuffer>(
       mojo_base::BigBuffer(base::checked_cast<size_t>(metadata_size)));
   int rv = entry_opener_.entry()->Read(
-      kResponseMetadataIndex, /*offset=*/0, metadata_buffer_.get(),
-      metadata_size,
+      kResponseMetadataIndex, /*offset=*/0, metadata_buffer.get(),
+      metadata_buffer->size(),
       base::BindOnce(&ServiceWorkerResourceReaderImpl::DidReadMetadata,
-                     weak_factory_.GetWeakPtr(), metadata_buffer_));
+                     weak_factory_.GetWeakPtr(), status, metadata_buffer));
   if (rv != net::ERR_IO_PENDING) {
-    DidReadMetadata(metadata_buffer_, rv);
+    DidReadMetadata(status, std::move(metadata_buffer), rv);
   }
 }
 
 void ServiceWorkerResourceReaderImpl::DidReadMetadata(
+    int response_info_status,
     scoped_refptr<BigIOBuffer> metadata_buffer,
     int status) {
 #if DCHECK_IS_ON()
@@ -579,36 +579,36 @@ void ServiceWorkerResourceReaderImpl::DidReadMetadata(
   state_ = State::kMetadataRead;
 #endif
   DCHECK(read_response_head_callback_);
-  DCHECK(metadata_buffer_);
+  DCHECK(metadata_buffer);
 
   if (status < 0) {
     FailReadResponseHead(status);
     return;
   }
 
-  CompleteReadResponseHead(status);
+  // Omit metadata if the read did not return the expected number of bytes.
+  if (status != metadata_buffer->size()) {
+    CompleteReadResponseHead(response_info_status);
+    return;
+  }
+
+  CompleteReadResponseHead(status, metadata_buffer->TakeBuffer());
 }
 
 void ServiceWorkerResourceReaderImpl::FailReadResponseHead(int status) {
   DCHECK_NE(net::OK, status);
   response_head_ = nullptr;
-  metadata_buffer_ = nullptr;
   CompleteReadResponseHead(status);
 }
 
-void ServiceWorkerResourceReaderImpl::CompleteReadResponseHead(int status) {
+void ServiceWorkerResourceReaderImpl::CompleteReadResponseHead(
+    int status,
+    std::optional<mojo_base::BigBuffer> metadata) {
 #if DCHECK_IS_ON()
   DCHECK_NE(state_, State::kIdle);
   state_ = State::kIdle;
 #endif
   DCHECK(read_response_head_callback_);
-
-  std::optional<mojo_base::BigBuffer> metadata =
-      metadata_buffer_
-          ? std::optional<mojo_base::BigBuffer>(metadata_buffer_->TakeBuffer())
-          : std::nullopt;
-
-  metadata_buffer_ = nullptr;
 
   std::move(read_response_head_callback_)
       .Run(status, std::move(response_head_), std::move(metadata));

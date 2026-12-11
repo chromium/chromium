@@ -5,6 +5,7 @@
 #include "components/services/storage/service_worker/service_worker_storage_control_impl.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -12,10 +13,12 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/services/storage/service_worker/service_worker_database.pb.h"
 #include "components/services/storage/service_worker/service_worker_storage_test_utils.h"
@@ -23,6 +26,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
 #include "net/base/hash_value.h"
+#include "net/base/net_errors.h"
 #include "net/disk_cache/disk_cache.h"
 #include "net/http/http_util.h"
 #include "net/test/cert_test_util.h"
@@ -56,6 +60,33 @@ struct ReadResponseHeadResult {
 struct ReadDataResult {
   int status;
   std::string data;
+};
+
+struct OpenResourceWithMetadata {
+  int64_t resource_id = blink::mojom::kInvalidServiceWorkerResourceId;
+  int expected_head_status = 0;
+  int seed_write_status = 0;
+  // Kept alive so subsequent operations reuse the open cache entry.
+  mojo::Remote<mojom::ServiceWorkerResourceReader> open_reader;
+};
+
+// Starts an asynchronous metadata write and holds its Mojo remote alive until
+// `Wait()` retrieves the write status.
+class PendingMetadataWrite {
+ public:
+  PendingMetadataWrite(
+      mojo::Remote<mojom::ServiceWorkerResourceMetadataWriter> writer,
+      base::span<const uint8_t> metadata)
+      : writer_(std::move(writer)) {
+    writer_->WriteMetadata(mojo_base::BigBuffer(metadata),
+                           future_.GetCallback());
+  }
+
+  int Wait() { return future_.Get(); }
+
+ private:
+  mojo::Remote<mojom::ServiceWorkerResourceMetadataWriter> writer_;
+  base::test::TestFuture<int> future_;
 };
 
 struct GetRegistrationsForOriginResult {
@@ -723,6 +754,12 @@ class ServiceWorkerStorageControlImplTest : public testing::Test {
     return ReadResponseData(reader.get(), data_size.InBytes());
   }
 
+  ReadResponseHeadResult ReadResourceHead(int64_t resource_id) {
+    mojo::Remote<mojom::ServiceWorkerResourceReader> reader =
+        CreateResourceReader(resource_id);
+    return ReadResponseHead(reader.get());
+  }
+
   mojo::Remote<mojom::ServiceWorkerResourceReader> CreateResourceReader(
       int64_t resource_id,
       const std::optional<net::SHA256HashValue>& sha256_checksum =
@@ -747,6 +784,30 @@ class ServiceWorkerStorageControlImplTest : public testing::Test {
     storage()->CreateResourceMetadataWriter(
         resource_id, writer.BindNewPipeAndPassReceiver());
     return writer;
+  }
+
+  // Creates a resource with `script_body`, opens a reader to keep the cache
+  // entry open and capture the response-info status, and synchronously seeds
+  // `seed_metadata` so the metadata stream starts non-empty.
+  OpenResourceWithMetadata SetUpResourceWithSeedMetadata(
+      const std::string& script_body,
+      base::span<const uint8_t> seed_metadata) {
+    LazyInitializeForTest();
+
+    const int64_t resource_id = GetNewResourceId();
+    WriteResource(resource_id, script_body);
+
+    mojo::Remote<mojom::ServiceWorkerResourceReader> open_reader =
+        CreateResourceReader(resource_id);
+    ReadResponseHeadResult initial_head = ReadResponseHead(open_reader.get());
+
+    mojo::Remote<mojom::ServiceWorkerResourceMetadataWriter> seed_writer =
+        CreateResourceMetadataWriter(resource_id);
+    int seed_write_status = WriteResponseMetadata(
+        seed_writer.get(), mojo_base::BigBuffer(seed_metadata));
+
+    return {resource_id, initial_head.status, seed_write_status,
+            std::move(open_reader)};
   }
 
   // Helper function that reads uncommitted resource ids from database.
@@ -1332,6 +1393,122 @@ TEST_F(ServiceWorkerStorageControlImplTest, WriteAndReadResource) {
     ASSERT_TRUE(result.metadata.has_value());
     EXPECT_EQ(base::span(*result.metadata), kMetadata);
   }
+}
+
+// Tests that ReadResponseHead() omits metadata while preserving response
+// headers and body when overlapping writes shrink the metadata stream.
+TEST_F(ServiceWorkerStorageControlImplTest,
+       ReadResponseHeadConcurrentMetadataShrink) {
+  const std::string kScriptBody("/* script body */");
+  const std::vector<uint8_t> kSeedMetadata(16, 'S');
+  const std::vector<uint8_t> kFirstMetadata(4096, 'A');
+  const std::vector<uint8_t> kSmallMetadata(64, 'B');
+
+  // Seed non-empty metadata synchronously so an out-of-order head read cannot
+  // take the empty-metadata early return and pass vacuously.
+  OpenResourceWithMetadata resource =
+      SetUpResourceWithSeedMetadata(kScriptBody, kSeedMetadata);
+  ASSERT_GT(resource.expected_head_status, 0);
+  ASSERT_EQ(resource.seed_write_status, static_cast<int>(kSeedMetadata.size()));
+
+  // Start an async metadata write to keep the cache entry busy, then issue
+  // ReadResponseHead() followed by writes that shrink the stream from 4096
+  // bytes to 64 bytes while the head read is in flight.
+  PendingMetadataWrite busy_write(
+      CreateResourceMetadataWriter(resource.resource_id), kSeedMetadata);
+  mojo::Remote<mojom::ServiceWorkerResourceReader> reader =
+      CreateResourceReader(resource.resource_id);
+  base::test::TestFuture<int, network::mojom::URLResponseHeadPtr,
+                         std::optional<mojo_base::BigBuffer>>
+      read_head_future;
+  reader->ReadResponseHead(read_head_future.GetCallback());
+  PendingMetadataWrite first_write(
+      CreateResourceMetadataWriter(resource.resource_id), kFirstMetadata);
+  PendingMetadataWrite final_write(
+      CreateResourceMetadataWriter(resource.resource_id), kSmallMetadata);
+
+  auto [read_status, response_head, metadata] = read_head_future.Take();
+  EXPECT_EQ(busy_write.Wait(), static_cast<int>(kSeedMetadata.size()));
+  EXPECT_EQ(first_write.Wait(), static_cast<int>(kFirstMetadata.size()));
+  EXPECT_EQ(final_write.Wait(), static_cast<int>(kSmallMetadata.size()));
+
+  // The overlapping read should omit the mismatched metadata and return the
+  // response-info status while leaving headers and script body intact.
+  EXPECT_EQ(read_status, resource.expected_head_status);
+  ASSERT_TRUE(response_head);
+  EXPECT_EQ(response_head->mime_type, "application/javascript");
+  EXPECT_EQ(response_head->content_length,
+            static_cast<int64_t>(kScriptBody.size()));
+  EXPECT_EQ(metadata, std::nullopt);
+
+  ReadDataResult data_result =
+      ReadResponseData(reader.get(), kScriptBody.size());
+  ASSERT_EQ(data_result.status, static_cast<int>(kScriptBody.size()));
+  EXPECT_EQ(data_result.data, kScriptBody);
+
+  // A subsequent read should observe the persisted 64-byte metadata.
+  ReadResponseHeadResult verify_result = ReadResourceHead(resource.resource_id);
+  ASSERT_EQ(verify_result.status, static_cast<int>(kSmallMetadata.size()));
+  ASSERT_TRUE(verify_result.response_head);
+  ASSERT_TRUE(verify_result.metadata.has_value());
+  EXPECT_EQ(base::span(*verify_result.metadata), base::span(kSmallMetadata));
+}
+
+// Tests that ReadResponseHead() omits metadata while preserving response
+// headers and body when overlapping writes clear the metadata stream.
+TEST_F(ServiceWorkerStorageControlImplTest,
+       ReadResponseHeadConcurrentMetadataClear) {
+  const std::string kScriptBody("/* script body */");
+  const std::vector<uint8_t> kSeedMetadata(16, 'S');
+  const std::vector<uint8_t> kLargeMetadata(70000, 'C');
+
+  // Seed non-empty metadata synchronously so an out-of-order head read cannot
+  // take the empty-metadata early return and pass vacuously.
+  OpenResourceWithMetadata resource =
+      SetUpResourceWithSeedMetadata(kScriptBody, kSeedMetadata);
+  ASSERT_GT(resource.expected_head_status, 0);
+  ASSERT_EQ(resource.seed_write_status, static_cast<int>(kSeedMetadata.size()));
+
+  // Start an async metadata write to keep the cache entry busy, then issue
+  // ReadResponseHead() followed by writes that clear the stream from 70000
+  // bytes to 0 bytes while the head read is in flight.
+  PendingMetadataWrite busy_write(
+      CreateResourceMetadataWriter(resource.resource_id), kSeedMetadata);
+  mojo::Remote<mojom::ServiceWorkerResourceReader> reader =
+      CreateResourceReader(resource.resource_id);
+  base::test::TestFuture<int, network::mojom::URLResponseHeadPtr,
+                         std::optional<mojo_base::BigBuffer>>
+      read_head_future;
+  reader->ReadResponseHead(read_head_future.GetCallback());
+  PendingMetadataWrite first_write(
+      CreateResourceMetadataWriter(resource.resource_id), kLargeMetadata);
+  PendingMetadataWrite final_write(
+      CreateResourceMetadataWriter(resource.resource_id), {});
+
+  auto [read_status, response_head, metadata] = read_head_future.Take();
+  EXPECT_EQ(busy_write.Wait(), static_cast<int>(kSeedMetadata.size()));
+  EXPECT_EQ(first_write.Wait(), static_cast<int>(kLargeMetadata.size()));
+  EXPECT_EQ(final_write.Wait(), 0);
+
+  // The overlapping read should omit the cleared metadata and return the
+  // response-info status while leaving headers and script body intact.
+  EXPECT_EQ(read_status, resource.expected_head_status);
+  ASSERT_TRUE(response_head);
+  EXPECT_EQ(response_head->mime_type, "application/javascript");
+  EXPECT_EQ(response_head->content_length,
+            static_cast<int64_t>(kScriptBody.size()));
+  EXPECT_EQ(metadata, std::nullopt);
+
+  ReadDataResult data_result =
+      ReadResponseData(reader.get(), kScriptBody.size());
+  ASSERT_EQ(data_result.status, static_cast<int>(kScriptBody.size()));
+  EXPECT_EQ(data_result.data, kScriptBody);
+
+  // A subsequent read should observe cleared metadata.
+  ReadResponseHeadResult verify_result = ReadResourceHead(resource.resource_id);
+  EXPECT_EQ(verify_result.status, resource.expected_head_status);
+  ASSERT_TRUE(verify_result.response_head);
+  EXPECT_EQ(verify_result.metadata, std::nullopt);
 }
 
 // Tests that uncommitted resources can be listed on storage and these resources
