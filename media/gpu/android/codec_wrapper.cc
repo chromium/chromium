@@ -11,16 +11,21 @@
 #include <string>
 #include <vector>
 
+#include "base/android/android_info.h"
 #include "base/android/device_info.h"
 #include "base/bits.h"
+#include "base/check.h"
 #include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/sequence_checker.h"
+#include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
@@ -124,7 +129,8 @@ class CodecWrapperImpl : public base::RefCountedThreadSafe<CodecWrapperImpl> {
   bool ReleaseCodecOutputBuffer(int64_t id, bool render);
 
   size_t GetUnreleasedOutputBufferCount() const {
-    base::AutoLock l(lock_);
+    DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+    base::AutoLock l(shared_state_.lock_);
     return buffer_ids_.size();
   }
 
@@ -137,38 +143,97 @@ class CodecWrapperImpl : public base::RefCountedThreadSafe<CodecWrapperImpl> {
     kDrained,
   };
 
+  // State written only on `sequence_checker_` while holding `lock_`, so
+  // owning-sequence methods can read it without locking while off-sequence
+  // ReleaseCodecOutputBuffer() calls read it under `lock_`. Thread-safety
+  // annotations enforce this contract at compile time in DCHECK builds.
+  class SequenceWrittenState {
+   public:
+    SequenceWrittenState(std::unique_ptr<MediaCodecBridge> codec,
+                         scoped_refptr<CodecSurfaceBundle> surface_bundle)
+        : codec_(std::move(codec)),
+          surface_bundle_(std::move(surface_bundle)) {}
+
+    MediaCodecBridge* codec() VALID_CONTEXT_REQUIRED(sequence_checker_) {
+      return codec_.get();
+    }
+    State codec_state() const VALID_CONTEXT_REQUIRED(sequence_checker_) {
+      return codec_state_;
+    }
+    const scoped_refptr<CodecSurfaceBundle>& surface_bundle() const
+        VALID_CONTEXT_REQUIRED(sequence_checker_) {
+      return surface_bundle_;
+    }
+
+    MediaCodecBridge* codec_locked() EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return codec_.get();
+    }
+    State codec_state_locked() const EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return codec_state_;
+    }
+    const scoped_refptr<CodecSurfaceBundle>& surface_bundle_locked() const
+        EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return surface_bundle_;
+    }
+
+    void set_codec_state(State state) VALID_CONTEXT_REQUIRED(sequence_checker_)
+        EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      codec_state_ = state;
+    }
+    void set_surface_bundle(scoped_refptr<CodecSurfaceBundle> bundle)
+        VALID_CONTEXT_REQUIRED(sequence_checker_)
+            EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      surface_bundle_ = std::move(bundle);
+    }
+    CodecSurfacePair Take() VALID_CONTEXT_REQUIRED(sequence_checker_)
+        EXCLUSIVE_LOCKS_REQUIRED(lock_) {
+      return {std::move(codec_), std::move(surface_bundle_)};
+    }
+
+    mutable base::Lock lock_;
+    SEQUENCE_CHECKER(sequence_checker_);
+
+   private:
+    std::unique_ptr<MediaCodecBridge> codec_;
+    State codec_state_ = State::kFlushed;
+    scoped_refptr<CodecSurfaceBundle> surface_bundle_;
+  };
+
   friend base::RefCountedThreadSafe<CodecWrapperImpl>;
   ~CodecWrapperImpl();
 
-  void DiscardOutputBuffers_Locked() EXCLUSIVE_LOCKS_REQUIRED(lock_);
-  void ProbeOutputFrame_Locked(int index, CodecOutputBuffer& buffer)
-      EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  void DiscardOutputBuffers_Locked()
+      VALID_CONTEXT_REQUIRED(shared_state_.sequence_checker_)
+          EXCLUSIVE_LOCKS_REQUIRED(shared_state_.lock_);
+  void ProbeOutputFrame(int index, CodecOutputBuffer& buffer)
+      VALID_CONTEXT_REQUIRED(shared_state_.sequence_checker_);
+  void SetCodecState(State state)
+      VALID_CONTEXT_REQUIRED(shared_state_.sequence_checker_);
+  void AddBufferId(int64_t buffer_id, int index)
+      VALID_CONTEXT_REQUIRED(shared_state_.sequence_checker_);
 
-  // |lock_| protects access to all member variables.
-  mutable base::Lock lock_;
-  State state_ = State::kFlushed;
-  std::unique_ptr<MediaCodecBridge> codec_;
-
-  // The currently configured surface.
-  scoped_refptr<CodecSurfaceBundle> surface_bundle_;
+  SequenceWrittenState shared_state_;
 
   // Buffer ids are unique for a given CodecWrapper and map to MediaCodec buffer
   // indices.
-  int64_t next_buffer_id_ = 0;
-  base::flat_map<int64_t, int> buffer_ids_;
+  int64_t next_buffer_id_ GUARDED_BY_CONTEXT(shared_state_.sequence_checker_) =
+      0;
+  base::flat_map<int64_t, int> buffer_ids_ GUARDED_BY(shared_state_.lock_);
 
   // An input buffer that was dequeued but subsequently rejected from
   // QueueInputBuffer() because the codec didn't have the crypto key. We
   // maintain ownership of it and reuse it next time.
-  std::optional<int> owned_input_buffer_;
+  std::optional<int> owned_input_buffer_
+      GUARDED_BY_CONTEXT(shared_state_.sequence_checker_);
 
   // The current output size. Updated when DequeueOutputBuffer() reports
   // OUTPUT_FORMAT_CHANGED.
-  gfx::Size media_format_output_size_;
+  gfx::Size media_format_output_size_
+      GUARDED_BY_CONTEXT(shared_state_.sequence_checker_);
 
   // The current visible_rect. Updated when DequeueOutputBuffer() reports
   // OUTPUT_FORMAT_CHANGED.
-  gfx::Rect visible_rect_;
+  gfx::Rect visible_rect_ GUARDED_BY_CONTEXT(shared_state_.sequence_checker_);
 
   // A callback that's called whenever an output buffer is released back to the
   // codec.
@@ -176,27 +241,35 @@ class CodecWrapperImpl : public base::RefCountedThreadSafe<CodecWrapperImpl> {
 
   // Do we owe the client an EOS in DequeueOutput, due to an eos that we elided
   // while we're already flushed?
-  bool elided_eos_pending_ = false;
+  bool elided_eos_pending_ GUARDED_BY_CONTEXT(shared_state_.sequence_checker_) =
+      false;
 
   // Most recently reported color space.
-  MediaFormatColorSpace color_space_;
+  MediaFormatColorSpace color_space_
+      GUARDED_BY_CONTEXT(shared_state_.sequence_checker_);
 
   // Whether Media.CodecWrapper.IsOverlayBacked has been recorded for the
   // current `surface_bundle_`. Reset on SetSurface() so each configured surface
   // is recorded at most once, on its first rendered output buffer.
-  bool surface_mode_recorded_ GUARDED_BY(lock_) = false;
+  bool surface_mode_recorded_ GUARDED_BY(shared_state_.lock_) = false;
 
   // Reset on Flush(), DiscardOutputBuffers(), and SetSurface() so inter-frame
   // release deltas are only measured within a continuous surface session.
-  std::optional<base::TimeTicks> last_render_release_time_ GUARDED_BY(lock_);
+  std::optional<base::TimeTicks> last_render_release_time_
+      GUARDED_BY(shared_state_.lock_);
 
   // The alignment to use for width, height when guessing coded size.
   const std::optional<gfx::Size> coded_size_alignment_;
 
   const OutputFrameMode output_frame_mode_;
-  int probe_frames_left_ GUARDED_BY(lock_) = kOutputFrameProbeCount;
-  int total_probes_left_ GUARDED_BY(lock_) = kMaxOutputFrameProbesPerCodec;
-  bool awaiting_first_output_frame_of_format_ GUARDED_BY(lock_) = true;
+  int probe_frames_left_ GUARDED_BY_CONTEXT(shared_state_.sequence_checker_) =
+      kOutputFrameProbeCount;
+  int total_probes_left_ GUARDED_BY_CONTEXT(shared_state_.sequence_checker_) =
+      kMaxOutputFrameProbesPerCodec;
+  bool awaiting_first_output_frame_of_format_
+      GUARDED_BY_CONTEXT(shared_state_.sequence_checker_) = true;
+
+  const bool lock_around_codec_calls_;
 };
 
 CodecOutputBuffer::CodecOutputBuffer(
@@ -291,79 +364,116 @@ CodecWrapperImpl::CodecWrapperImpl(
     const gfx::Size& initial_expected_size,
     std::optional<gfx::Size> coded_size_alignment,
     OutputFrameMode output_frame_mode)
-    : codec_(std::move(codec_surface_pair.first)),
-      surface_bundle_(std::move(codec_surface_pair.second)),
+    : shared_state_(std::move(codec_surface_pair.first),
+                    std::move(codec_surface_pair.second)),
       media_format_output_size_(initial_expected_size),
       visible_rect_(initial_expected_size),
       output_buffer_release_cb_(std::move(output_buffer_release_cb)),
       coded_size_alignment_(coded_size_alignment),
-      output_frame_mode_(output_frame_mode) {
-  CHECK(codec_);
-  CHECK(surface_bundle_);
+      output_frame_mode_(output_frame_mode),
+      // Gate unlocked MediaCodec calls to Android S+ (API 31+), matching
+      // ExoPlayer's thread-safety floor for concurrent buffer operations.
+      lock_around_codec_calls_(base::android::android_info::sdk_int() <
+                                   base::android::android_info::SDK_VERSION_S ||
+                               !base::FeatureList::IsEnabled(
+                                   kUnlockCodecWrapperAroundMediaCodecCalls)) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  CHECK(shared_state_.codec());
+  CHECK(shared_state_.surface_bundle());
   DVLOG(2) << __func__;
 }
 
 CodecWrapperImpl::~CodecWrapperImpl() = default;
 
+void CodecWrapperImpl::SetCodecState(State state) {
+  if (shared_state_.codec_state() == state) {
+    return;
+  }
+  if (lock_around_codec_calls_) {
+    shared_state_.lock_.AssertAcquired();
+    shared_state_.set_codec_state(state);
+    return;
+  }
+  base::AutoLock l(shared_state_.lock_);
+  shared_state_.set_codec_state(state);
+}
+
+void CodecWrapperImpl::AddBufferId(int64_t buffer_id, int index) {
+  if (lock_around_codec_calls_) {
+    shared_state_.lock_.AssertAcquired();
+    buffer_ids_[buffer_id] = index;
+    return;
+  }
+  base::AutoLock l(shared_state_.lock_);
+  buffer_ids_[buffer_id] = index;
+}
+
 CodecSurfacePair CodecWrapperImpl::TakeCodecSurfacePair() {
   DVLOG(2) << __func__;
-  base::AutoLock l(lock_);
-  if (!codec_)
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  base::AutoLock l(shared_state_.lock_);
+  if (!shared_state_.codec()) {
     return {nullptr, nullptr};
+  }
   DiscardOutputBuffers_Locked();
-  return {std::move(codec_), std::move(surface_bundle_)};
+  return shared_state_.Take();
 }
 
 bool CodecWrapperImpl::IsFlushed() const {
-  base::AutoLock l(lock_);
-  return state_ == State::kFlushed;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  return shared_state_.codec_state() == State::kFlushed;
 }
 
 bool CodecWrapperImpl::IsDraining() const {
-  base::AutoLock l(lock_);
-  return state_ == State::kDraining;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  return shared_state_.codec_state() == State::kDraining;
 }
 
 bool CodecWrapperImpl::IsDrained() const {
-  base::AutoLock l(lock_);
-  return state_ == State::kDrained;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  return shared_state_.codec_state() == State::kDrained;
 }
 
 bool CodecWrapperImpl::HasUnreleasedOutputBuffers() const {
-  base::AutoLock l(lock_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  base::AutoLock l(shared_state_.lock_);
   return !buffer_ids_.empty();
 }
 
 void CodecWrapperImpl::DiscardOutputBuffers() {
   DVLOG(2) << __func__;
-  base::AutoLock l(lock_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  base::AutoLock l(shared_state_.lock_);
   DiscardOutputBuffers_Locked();
 }
 
 void CodecWrapperImpl::DiscardOutputBuffers_Locked() {
   DVLOG(2) << __func__;
-  lock_.AssertAcquired();
-  for (auto& kv : buffer_ids_)
-    codec_->ReleaseOutputBuffer(kv.second, false);
+  MediaCodecBridge* const codec = shared_state_.codec();
+  for (auto& kv : buffer_ids_) {
+    codec->ReleaseOutputBuffer(kv.second, false);
+  }
   buffer_ids_.clear();
   last_render_release_time_.reset();
 }
 
 bool CodecWrapperImpl::Flush() {
   DVLOG(2) << __func__;
-  base::AutoLock l(lock_);
-  DCHECK(codec_ && state_ != State::kError);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  base::AutoLock l(shared_state_.lock_);
+  MediaCodecBridge* const codec = shared_state_.codec();
+  DCHECK(codec && shared_state_.codec_state() != State::kError);
 
   // Dequeued buffers are invalidated by flushing.
   buffer_ids_.clear();
   owned_input_buffer_.reset();
   last_render_release_time_.reset();
-  MediaCodecResult result = codec_->Flush();
+  MediaCodecResult result = codec->Flush();
   if (result.code() == MediaCodecResult::Codes::kError) {
-    state_ = State::kError;
+    shared_state_.set_codec_state(State::kError);
     return false;
   }
-  state_ = State::kFlushed;
+  shared_state_.set_codec_state(State::kFlushed);
   elided_eos_pending_ = false;
   // Re-probe after a flush (within total_probes_left_), since Flush() can
   // reset codec buffer state, without marking the format as new.
@@ -374,8 +484,13 @@ bool CodecWrapperImpl::Flush() {
 CodecWrapperImpl::QueueStatus CodecWrapperImpl::QueueInputBuffer(
     const DecoderBuffer& buffer) {
   DVLOG(4) << __func__;
-  base::AutoLock l(lock_);
-  DCHECK(codec_ && state_ != State::kError);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  // When unlocked, relies on Android MediaCodec serializing calls on its
+  // internal ALooper so ReleaseCodecOutputBuffer() can run concurrently.
+  base::AutoLockMaybe l(lock_around_codec_calls_ ? &shared_state_.lock_
+                                                 : nullptr);
+  MediaCodecBridge* const codec = shared_state_.codec();
+  DCHECK(codec && shared_state_.codec_state() != State::kError);
 
   // Dequeue an input buffer if we don't already own one.
   int input_buffer;
@@ -384,10 +499,10 @@ CodecWrapperImpl::QueueStatus CodecWrapperImpl::QueueInputBuffer(
     owned_input_buffer_.reset();
   } else {
     MediaCodecResult result =
-        codec_->DequeueInputBuffer(base::TimeDelta(), &input_buffer);
+        codec->DequeueInputBuffer(base::TimeDelta(), &input_buffer);
     switch (result.code()) {
       case MediaCodecResult::Codes::kError:
-        state_ = State::kError;
+        SetCodecState(State::kError);
         return {QueueStatus::Codes::kError, std::move(result)};
       case MediaCodecResult::Codes::kTryAgainLater:
         return QueueStatus::Codes::kTryAgainLater;
@@ -405,16 +520,17 @@ CodecWrapperImpl::QueueStatus CodecWrapperImpl::QueueInputBuffer(
     // kFlushed => elided eos => kDrained, and it would still be the first
     // buffer from MediaCodec's perspective.  While kDrained does not imply that
     // it's the first buffer in all cases, it's still safe to elide.
-    if (state_ == State::kFlushed || state_ == State::kDrained) {
+    if (shared_state_.codec_state() == State::kFlushed ||
+        shared_state_.codec_state() == State::kDrained) {
       elided_eos_pending_ = true;
     } else {
-      auto result = codec_->QueueEOS(input_buffer);
+      auto result = codec->QueueEOS(input_buffer);
       if (result == MediaCodecResult::Codes::kError) {
-        state_ = State::kError;
+        SetCodecState(State::kError);
         return {QueueStatus::Codes::kError, std::move(result)};
       }
     }
-    state_ = State::kDraining;
+    SetCodecState(State::kDraining);
     return QueueStatus::Codes::kOk;
   }
 
@@ -422,18 +538,18 @@ CodecWrapperImpl::QueueStatus CodecWrapperImpl::QueueInputBuffer(
   const DecryptConfig* decrypt_config = buffer.decrypt_config();
   MediaCodecResult result;
   if (decrypt_config) {
-    result = codec_->QueueSecureInputBuffer(
-        input_buffer, buffer, buffer.timestamp(), *decrypt_config);
+    result = codec->QueueSecureInputBuffer(input_buffer, buffer,
+                                           buffer.timestamp(), *decrypt_config);
   } else {
-    result = codec_->QueueInputBuffer(input_buffer, buffer, buffer.timestamp());
+    result = codec->QueueInputBuffer(input_buffer, buffer, buffer.timestamp());
   }
 
   switch (result.code()) {
     case MediaCodecResult::Codes::kOk:
-      state_ = State::kRunning;
+      SetCodecState(State::kRunning);
       return QueueStatus::Codes::kOk;
     case MediaCodecResult::Codes::kError:
-      state_ = State::kError;
+      SetCodecState(State::kError);
       return {QueueStatus::Codes::kError, std::move(result)};
     case MediaCodecResult::Codes::kNoKey:
       // The input buffer remains owned by us, so save it for reuse.
@@ -449,8 +565,13 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
     bool* end_of_stream,
     std::unique_ptr<CodecOutputBuffer>* codec_buffer) {
   DVLOG(4) << __func__;
-  base::AutoLock l(lock_);
-  DCHECK(codec_ && state_ != State::kError);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  // When unlocked, relies on Android MediaCodec serializing calls on its
+  // internal ALooper so ReleaseCodecOutputBuffer() can run concurrently.
+  base::AutoLockMaybe l(lock_around_codec_calls_ ? &shared_state_.lock_
+                                                 : nullptr);
+  MediaCodecBridge* const codec = shared_state_.codec();
+  DCHECK(codec && shared_state_.codec_state() != State::kError);
   // If |*codec_buffer| were not null, deleting it would deadlock when its
   // destructor calls ReleaseCodecOutputBuffer().
   DCHECK(!*codec_buffer);
@@ -458,7 +579,7 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
   if (elided_eos_pending_) {
     // An eos was sent while we were already flushed -- pretend it's ready.
     elided_eos_pending_ = false;
-    state_ = State::kDrained;
+    SetCodecState(State::kDrained);
     if (end_of_stream)
       *end_of_stream = true;
     return DequeueStatus::Codes::kOk;
@@ -472,24 +593,24 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
     size_t size = 0;
     bool eos = false;
     MediaCodecResult result =
-        codec_->DequeueOutputBuffer(base::TimeDelta(), &index, &unused, &size,
-                                    presentation_time, &eos, nullptr);
+        codec->DequeueOutputBuffer(base::TimeDelta(), &index, &unused, &size,
+                                   presentation_time, &eos, nullptr);
     switch (result.code()) {
       case MediaCodecResult::Codes::kOk: {
         if (eos) {
-          state_ = State::kDrained;
           // We assume that the EOS flag is only ever attached to empty output
           // buffers because we submit the EOS flag on empty input buffers. The
           // MediaCodec docs leave open the possibility that the last non-empty
           // output buffer has the EOS flag but we haven't seen that happen.
-          codec_->ReleaseOutputBuffer(index, false);
+          codec->ReleaseOutputBuffer(index, false);
+          SetCodecState(State::kDrained);
           if (end_of_stream)
             *end_of_stream = true;
           return DequeueStatus::Codes::kOk;
         }
 
         int64_t buffer_id = next_buffer_id_++;
-        buffer_ids_[buffer_id] = index;
+        AddBufferId(buffer_id, index);
         *codec_buffer = base::WrapUnique(new CodecOutputBuffer(
             this, buffer_id, media_format_output_size_, visible_rect_,
             color_space_, coded_size_alignment_));
@@ -499,7 +620,7 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
             probe_frames_left_ > 0 && total_probes_left_ > 0;
         if (output_frame_mode_ == OutputFrameMode::kProbe && has_probe_budget &&
             size > 0) {
-          ProbeOutputFrame_Locked(index, **codec_buffer);
+          ProbeOutputFrame(index, **codec_buffer);
         }
         return DequeueStatus::Codes::kOk;
       }
@@ -507,15 +628,15 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
         return DequeueStatus::Codes::kTryAgainLater;
       }
       case MediaCodecResult::Codes::kError: {
-        state_ = State::kError;
+        SetCodecState(State::kError);
         return {DequeueStatus::Codes::kError, std::move(result)};
       }
       case MediaCodecResult::Codes::kOutputFormatChanged: {
         gfx::Size temp_size;
         gfx::Rect visible_rect;
-        result = codec_->GetOutputSizeAndCropRect(temp_size, visible_rect);
+        result = codec->GetOutputSizeAndCropRect(temp_size, visible_rect);
         if (result.code() == MediaCodecResult::Codes::kError) {
-          state_ = State::kError;
+          SetCodecState(State::kError);
           return {DequeueStatus::Codes::kError,
                   "Output Size changed to an unusable size.",
                   std::move(result)};
@@ -534,7 +655,7 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
           awaiting_first_output_frame_of_format_ = true;
         }
 
-        bool error = codec_->GetOutputColorSpace(&color_space_) ==
+        bool error = codec->GetOutputColorSpace(&color_space_) ==
                      MediaCodecResult::Codes::kError;
         if (!error && !color_space_.ToGfxColorSpace().IsValid()) {
           error = true;
@@ -560,19 +681,17 @@ CodecWrapperImpl::DequeueStatus CodecWrapperImpl::DequeueOutputBuffer(
     }
   }
 
-  state_ = State::kError;
+  SetCodecState(State::kError);
   return {DequeueStatus::Codes::kError,
           "Failed to dequeue after multiple attempts."};
 }
 
-void CodecWrapperImpl::ProbeOutputFrame_Locked(int index,
-                                               CodecOutputBuffer& buffer) {
-  lock_.AssertAcquired();
+void CodecWrapperImpl::ProbeOutputFrame(int index, CodecOutputBuffer& buffer) {
   --probe_frames_left_;
   --total_probes_left_;
 
   const base::TimeTicks start_time = base::TimeTicks::Now();
-  auto result = codec_->GetOutputFrame(index);
+  auto result = shared_state_.codec()->GetOutputFrame(index);
   base::UmaHistogramCustomMicrosecondsTimes(
       "Media.Android.MediaCodec.OutputFrame.GetOutputFrameTime",
       base::TimeTicks::Now() - start_time, base::Microseconds(1),
@@ -599,28 +718,31 @@ void CodecWrapperImpl::ProbeOutputFrame_Locked(int index,
 bool CodecWrapperImpl::SetSurface(
     scoped_refptr<CodecSurfaceBundle> surface_bundle) {
   DVLOG(2) << __func__;
-  base::AutoLock l(lock_);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  base::AutoLock l(shared_state_.lock_);
   CHECK(surface_bundle);
-  DCHECK(codec_ && state_ != State::kError);
+  MediaCodecBridge* const codec = shared_state_.codec();
+  DCHECK(codec && shared_state_.codec_state() != State::kError);
 
-  if (!codec_->SetSurface(surface_bundle->GetJavaSurface())) {
-    state_ = State::kError;
+  if (!codec->SetSurface(surface_bundle->GetJavaSurface())) {
+    shared_state_.set_codec_state(State::kError);
     return false;
   }
-  surface_bundle_ = std::move(surface_bundle);
+  shared_state_.set_surface_bundle(std::move(surface_bundle));
   surface_mode_recorded_ = false;
   last_render_release_time_.reset();
   return true;
 }
 
 scoped_refptr<CodecSurfaceBundle> CodecWrapperImpl::SurfaceBundle() {
-  base::AutoLock l(lock_);
-  return surface_bundle_;
+  DCHECK_CALLED_ON_VALID_SEQUENCE(shared_state_.sequence_checker_);
+  return shared_state_.surface_bundle();
 }
 
 bool CodecWrapperImpl::ReleaseCodecOutputBuffer(int64_t id, bool render) {
-  base::AutoLock l(lock_);
-  if (!codec_ || state_ == State::kError) {
+  base::AutoLock l(shared_state_.lock_);
+  MediaCodecBridge* const codec = shared_state_.codec_locked();
+  if (!codec || shared_state_.codec_state_locked() == State::kError) {
     return false;
   }
 
@@ -633,8 +755,10 @@ bool CodecWrapperImpl::ReleaseCodecOutputBuffer(int64_t id, bool render) {
   }
 
   if (render) {
-    CHECK(surface_bundle_);
-    const bool is_overlay = surface_bundle_->overlay() != nullptr;
+    const scoped_refptr<CodecSurfaceBundle>& surface_bundle =
+        shared_state_.surface_bundle_locked();
+    CHECK(surface_bundle);
+    const bool is_overlay = surface_bundle->overlay() != nullptr;
     if (!surface_mode_recorded_) {
       surface_mode_recorded_ = true;
       base::UmaHistogramBoolean("Media.CodecWrapper.IsOverlayBacked",
@@ -664,12 +788,13 @@ bool CodecWrapperImpl::ReleaseCodecOutputBuffer(int64_t id, bool render) {
     last_render_release_time_ = now;
   }
 
-  codec_->ReleaseOutputBuffer(buffer_it->second, render);
+  codec->ReleaseOutputBuffer(buffer_it->second, render);
   buffer_ids_.erase(buffer_it);
   if (output_buffer_release_cb_) {
-    output_buffer_release_cb_.Run(state_ == State::kDrained ||
-                                  state_ == State::kDraining ||
-                                  buffer_ids_.empty());
+    output_buffer_release_cb_.Run(
+        shared_state_.codec_state_locked() == State::kDrained ||
+        shared_state_.codec_state_locked() == State::kDraining ||
+        buffer_ids_.empty());
   }
   return true;
 }

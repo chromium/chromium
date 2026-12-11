@@ -1397,6 +1397,11 @@ BASE_FEATURE(kSkipMediaCodecReallocation, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kStrictMediaCodecAudioDecoderSupport,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Allows CodecWrapper input queueing and output dequeueing to run without
+// holding CodecWrapper's lock on Android S+ (API 31+).
+BASE_FEATURE(kUnlockCodecWrapperAroundMediaCodecCalls,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Allow the video decoder (MediaCodecVideoDecoder) to query the MediaCrypto
 // object with a mime type to see if a secure decoder component is required.
 // If disabled, we use the fallback Widevine L1/L3 security level check.

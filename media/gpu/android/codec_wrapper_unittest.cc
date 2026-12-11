@@ -8,20 +8,26 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
 
+#include "base/android/android_info.h"
 #include "base/android/scoped_hardware_buffer_handle.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/threading/thread.h"
 #include "base/time/time.h"
@@ -31,6 +37,7 @@
 #include "media/base/android/mock_android_overlay.h"
 #include "media/base/android/mock_media_codec_bridge.h"
 #include "media/base/encryption_scheme.h"
+#include "media/base/media_switches.h"
 #include "media/base/subsample_entry.h"
 #include "media/gpu/android/output_frame_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -40,7 +47,6 @@
 
 using testing::_;
 using testing::DoAll;
-using testing::Invoke;
 using testing::NiceMock;
 using testing::Return;
 using testing::ReturnRef;
@@ -52,9 +58,12 @@ namespace media {
 constexpr gfx::Size kInitialCodedSize(640, 480);
 constexpr gfx::Size kCodedSizeAlignment(16, 16);
 
-class CodecWrapperTest : public testing::Test {
+class CodecWrapperTestBase : public testing::Test {
  public:
-  CodecWrapperTest() : other_thread_("Other thread") {
+  explicit CodecWrapperTestBase(bool unlock_around_codec_calls = false)
+      : other_thread_("Other thread") {
+    feature_list_.InitWithFeatureState(kUnlockCodecWrapperAroundMediaCodecCalls,
+                                       unlock_around_codec_calls);
     auto codec = std::make_unique<NiceMock<MockMediaCodecBridge>>();
     codec_ = codec.get();
     surface_bundle_ = base::MakeRefCounted<CodecSurfaceBundle>();
@@ -76,7 +85,7 @@ class CodecWrapperTest : public testing::Test {
     other_thread_.Start();
   }
 
-  ~CodecWrapperTest() override {
+  ~CodecWrapperTestBase() override {
     // ~CodecWrapper asserts that the codec was taken.
     wrapper_->TakeCodecSurfacePair();
   }
@@ -87,6 +96,9 @@ class CodecWrapperTest : public testing::Test {
     return codec_buffer;
   }
 
+  // Must be declared before `task_environment_` and `other_thread_` so it is
+  // destroyed after all background threads stop.
+  base::test::ScopedFeatureList feature_list_;
   // So that we can get the thread's task runner.
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -101,41 +113,47 @@ class CodecWrapperTest : public testing::Test {
   base::Thread other_thread_;
 };
 
-TEST_F(CodecWrapperTest, TakeCodecReturnsTheCodecFirstAndNullLater) {
+class CodecWrapperTest : public CodecWrapperTestBase,
+                         public testing::WithParamInterface<bool> {
+ public:
+  CodecWrapperTest() : CodecWrapperTestBase(GetParam()) {}
+};
+
+TEST_P(CodecWrapperTest, TakeCodecReturnsTheCodecFirstAndNullLater) {
   ASSERT_EQ(wrapper_->TakeCodecSurfacePair().first.get(), codec_);
   ASSERT_EQ(wrapper_->TakeCodecSurfacePair().first, nullptr);
 }
 
-TEST_F(CodecWrapperTest, NoCodecOutputBufferReturnedIfDequeueFails) {
+TEST_P(CodecWrapperTest, NoCodecOutputBufferReturnedIfDequeueFails) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kError));
   auto codec_buffer = DequeueCodecOutputBuffer();
   ASSERT_EQ(codec_buffer, nullptr);
 }
 
-TEST_F(CodecWrapperTest, InitiallyThereAreNoValidCodecOutputBuffers) {
+TEST_P(CodecWrapperTest, InitiallyThereAreNoValidCodecOutputBuffers) {
   ASSERT_FALSE(wrapper_->HasUnreleasedOutputBuffers());
 }
 
-TEST_F(CodecWrapperTest, FlushInvalidatesCodecOutputBuffers) {
+TEST_P(CodecWrapperTest, FlushInvalidatesCodecOutputBuffers) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->Flush();
   ASSERT_FALSE(codec_buffer->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, TakingTheCodecInvalidatesCodecOutputBuffers) {
+TEST_P(CodecWrapperTest, TakingTheCodecInvalidatesCodecOutputBuffers) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->TakeCodecSurfacePair();
   ASSERT_FALSE(codec_buffer->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, SetSurfaceInvalidatesCodecOutputBuffers) {
+TEST_P(CodecWrapperTest, SetSurfaceInvalidatesCodecOutputBuffers) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->SetSurface(base::MakeRefCounted<CodecSurfaceBundle>());
   ASSERT_FALSE(codec_buffer->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersAreAllInvalidatedTogether) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersAreAllInvalidatedTogether) {
   auto codec_buffer1 = DequeueCodecOutputBuffer();
   auto codec_buffer2 = DequeueCodecOutputBuffer();
   wrapper_->Flush();
@@ -144,14 +162,14 @@ TEST_F(CodecWrapperTest, CodecOutputBuffersAreAllInvalidatedTogether) {
   ASSERT_FALSE(wrapper_->HasUnreleasedOutputBuffers());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersAfterFlushAreValid) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersAfterFlushAreValid) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->Flush();
   codec_buffer = DequeueCodecOutputBuffer();
   ASSERT_TRUE(codec_buffer->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBufferReleaseUsesCorrectIndex) {
+TEST_P(CodecWrapperTest, CodecOutputBufferReleaseUsesCorrectIndex) {
   // The second arg is the buffer index pointer.
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(DoAll(SetArgPointee<1>(42), Return(OkStatus())));
@@ -160,53 +178,53 @@ TEST_F(CodecWrapperTest, CodecOutputBufferReleaseUsesCorrectIndex) {
   codec_buffer->ReleaseToSurface();
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersAreInvalidatedByRelease) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersAreInvalidatedByRelease) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   codec_buffer->ReleaseToSurface();
   ASSERT_FALSE(codec_buffer->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersReleaseOnDestruction) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersReleaseOnDestruction) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   EXPECT_CALL(*codec_, ReleaseOutputBuffer(_, false));
   codec_buffer = nullptr;
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersDoNotReleaseIfAlreadyReleased) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersDoNotReleaseIfAlreadyReleased) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   codec_buffer->ReleaseToSurface();
   EXPECT_CALL(*codec_, ReleaseOutputBuffer(_, _)).Times(0);
   codec_buffer = nullptr;
 }
 
-TEST_F(CodecWrapperTest, ReleasingCodecOutputBuffersAfterTheCodecIsSafe) {
+TEST_P(CodecWrapperTest, ReleasingCodecOutputBuffersAfterTheCodecIsSafe) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->TakeCodecSurfacePair();
   codec_buffer->ReleaseToSurface();
 }
 
-TEST_F(CodecWrapperTest, DeletingCodecOutputBuffersAfterTheCodecIsSafe) {
+TEST_P(CodecWrapperTest, DeletingCodecOutputBuffersAfterTheCodecIsSafe) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   wrapper_->TakeCodecSurfacePair();
   // This test ensures the destructor doesn't crash.
   codec_buffer = nullptr;
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBufferReleaseDoesNotInvalidateEarlierOnes) {
+TEST_P(CodecWrapperTest, CodecOutputBufferReleaseDoesNotInvalidateEarlierOnes) {
   auto codec_buffer1 = DequeueCodecOutputBuffer();
   auto codec_buffer2 = DequeueCodecOutputBuffer();
   codec_buffer2->ReleaseToSurface();
   EXPECT_TRUE(codec_buffer1->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBufferReleaseDoesNotInvalidateLaterOnes) {
+TEST_P(CodecWrapperTest, CodecOutputBufferReleaseDoesNotInvalidateLaterOnes) {
   auto codec_buffer1 = DequeueCodecOutputBuffer();
   auto codec_buffer2 = DequeueCodecOutputBuffer();
   codec_buffer1->ReleaseToSurface();
   ASSERT_TRUE(codec_buffer2->ReleaseToSurface());
 }
 
-TEST_F(CodecWrapperTest, FormatChangedStatusIsSwallowed) {
+TEST_P(CodecWrapperTest, FormatChangedStatusIsSwallowed) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
       .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
@@ -215,7 +233,7 @@ TEST_F(CodecWrapperTest, FormatChangedStatusIsSwallowed) {
   ASSERT_EQ(status, CodecWrapper::DequeueStatus::Codes::kTryAgainLater);
 }
 
-TEST_F(CodecWrapperTest, BuffersChangedStatusIsSwallowed) {
+TEST_P(CodecWrapperTest, BuffersChangedStatusIsSwallowed) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputBuffersChanged))
       .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
@@ -224,7 +242,7 @@ TEST_F(CodecWrapperTest, BuffersChangedStatusIsSwallowed) {
   ASSERT_EQ(status, CodecWrapper::DequeueStatus::Codes::kTryAgainLater);
 }
 
-TEST_F(CodecWrapperTest, MultipleFormatChangedStatusesIsAnError) {
+TEST_P(CodecWrapperTest, MultipleFormatChangedStatusesIsAnError) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillRepeatedly(Return(MediaCodecResult::Codes::kOutputFormatChanged));
   std::unique_ptr<CodecOutputBuffer> codec_buffer;
@@ -232,7 +250,7 @@ TEST_F(CodecWrapperTest, MultipleFormatChangedStatusesIsAnError) {
   ASSERT_EQ(status, CodecWrapper::DequeueStatus::Codes::kError);
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersHaveTheCorrectSize) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersHaveTheCorrectSize) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
       .WillOnce(Return(OkStatus()));
@@ -245,7 +263,7 @@ TEST_F(CodecWrapperTest, CodecOutputBuffersHaveTheCorrectSize) {
   ASSERT_EQ(codec_buffer->media_format_output_size(), gfx::Size(48, 48));
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSize) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersGuessCodedSize) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
       .WillOnce(Return(OkStatus()));
@@ -260,7 +278,7 @@ TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSize) {
   EXPECT_EQ(codec_buffer->GuessCodedSize(), gfx::Size(48, 48));
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeNoAlignment) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeNoAlignment) {
   auto surface_pair = wrapper_->TakeCodecSurfacePair();
   wrapper_ = std::make_unique<CodecWrapper>(std::move(surface_pair),
                                             output_buffer_release_cb_.Get(),
@@ -279,7 +297,7 @@ TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeNoAlignment) {
   EXPECT_FALSE(codec_buffer->CanGuessCodedSize());
 }
 
-TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeWeirdAlignment) {
+TEST_P(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeWeirdAlignment) {
   auto surface_pair = wrapper_->TakeCodecSurfacePair();
   wrapper_ = std::make_unique<CodecWrapper>(
       std::move(surface_pair), output_buffer_release_cb_.Get(),
@@ -299,18 +317,18 @@ TEST_F(CodecWrapperTest, CodecOutputBuffersGuessCodedSizeWeirdAlignment) {
   EXPECT_EQ(codec_buffer->GuessCodedSize(), gfx::Size(128, 42));
 }
 
-TEST_F(CodecWrapperTest, OutputBufferReleaseCbIsCalledWhenRendering) {
+TEST_P(CodecWrapperTest, OutputBufferReleaseCbIsCalledWhenRendering) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   EXPECT_CALL(output_buffer_release_cb_, Run(true)).Times(1);
   codec_buffer->ReleaseToSurface();
 }
 
-TEST_F(CodecWrapperTest, OutputBufferReleaseCbIsCalledWhenDestructing) {
+TEST_P(CodecWrapperTest, OutputBufferReleaseCbIsCalledWhenDestructing) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   EXPECT_CALL(output_buffer_release_cb_, Run(true)).Times(1);
 }
 
-TEST_F(CodecWrapperTest, OutputBufferReflectsDrainingOrDrainedStatus) {
+TEST_P(CodecWrapperTest, OutputBufferReflectsDrainingOrDrainedStatus) {
   wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
   auto eos = DecoderBuffer::CreateEOSBuffer();
   wrapper_->QueueInputBuffer(*eos);
@@ -319,33 +337,33 @@ TEST_F(CodecWrapperTest, OutputBufferReflectsDrainingOrDrainedStatus) {
   EXPECT_CALL(output_buffer_release_cb_, Run(true)).Times(1);
 }
 
-TEST_F(CodecWrapperTest, CodecStartsInFlushedState) {
+TEST_P(CodecWrapperTest, CodecStartsInFlushedState) {
   ASSERT_TRUE(wrapper_->IsFlushed());
   ASSERT_FALSE(wrapper_->IsDraining());
   ASSERT_FALSE(wrapper_->IsDrained());
 }
 
-TEST_F(CodecWrapperTest, CodecIsNotInFlushedStateAfterAnInputIsQueued) {
+TEST_P(CodecWrapperTest, CodecIsNotInFlushedStateAfterAnInputIsQueued) {
   wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
   ASSERT_FALSE(wrapper_->IsFlushed());
   ASSERT_FALSE(wrapper_->IsDraining());
   ASSERT_FALSE(wrapper_->IsDrained());
 }
 
-TEST_F(CodecWrapperTest, FlushTransitionsToFlushedState) {
+TEST_P(CodecWrapperTest, FlushTransitionsToFlushedState) {
   wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
   wrapper_->Flush();
   ASSERT_TRUE(wrapper_->IsFlushed());
 }
 
-TEST_F(CodecWrapperTest, EosTransitionsToDrainingState) {
+TEST_P(CodecWrapperTest, EosTransitionsToDrainingState) {
   wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
   auto eos = DecoderBuffer::CreateEOSBuffer();
   wrapper_->QueueInputBuffer(*eos);
   ASSERT_TRUE(wrapper_->IsDraining());
 }
 
-TEST_F(CodecWrapperTest, DequeuingEosTransitionsToDrainedState) {
+TEST_P(CodecWrapperTest, DequeuingEosTransitionsToDrainedState) {
   // Set EOS on next dequeue.
   codec_->ProduceOneOutput(MockMediaCodecBridge::kEos);
   DequeueCodecOutputBuffer();
@@ -355,7 +373,7 @@ TEST_F(CodecWrapperTest, DequeuingEosTransitionsToDrainedState) {
   ASSERT_FALSE(wrapper_->IsDrained());
 }
 
-TEST_F(CodecWrapperTest, RejectedInputBuffersAreReused) {
+TEST_P(CodecWrapperTest, RejectedInputBuffersAreReused) {
   // If we get a MediaCodecResult::Codes::kNoKey status, the next time we try to
   // queue a buffer the previous input buffer should be reused.
   EXPECT_CALL(*codec_, DequeueInputBuffer(_, _))
@@ -368,23 +386,23 @@ TEST_F(CodecWrapperTest, RejectedInputBuffersAreReused) {
   wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
 }
 
-TEST_F(CodecWrapperTest, SurfaceBundleIsInitializedByConstructor) {
+TEST_P(CodecWrapperTest, SurfaceBundleIsInitializedByConstructor) {
   ASSERT_EQ(surface_bundle_.get(), wrapper_->SurfaceBundle());
 }
 
-TEST_F(CodecWrapperTest, SurfaceBundleIsUpdatedBySetSurface) {
+TEST_P(CodecWrapperTest, SurfaceBundleIsUpdatedBySetSurface) {
   auto new_bundle = base::MakeRefCounted<CodecSurfaceBundle>();
   EXPECT_CALL(*codec_, SetSurface(_)).WillOnce(Return(true));
   wrapper_->SetSurface(new_bundle);
   ASSERT_EQ(new_bundle.get(), wrapper_->SurfaceBundle());
 }
 
-TEST_F(CodecWrapperTest, SurfaceBundleIsTaken) {
+TEST_P(CodecWrapperTest, SurfaceBundleIsTaken) {
   ASSERT_EQ(wrapper_->TakeCodecSurfacePair().second, surface_bundle_);
   ASSERT_EQ(wrapper_->SurfaceBundle(), nullptr);
 }
 
-TEST_F(CodecWrapperTest, EOSWhileFlushedOrDrainedIsElided) {
+TEST_P(CodecWrapperTest, EOSWhileFlushedOrDrainedIsElided) {
   // Nothing should call QueueEOS.
   EXPECT_CALL(*codec_, QueueEOS(_)).Times(0);
 
@@ -406,7 +424,7 @@ TEST_F(CodecWrapperTest, EOSWhileFlushedOrDrainedIsElided) {
   ASSERT_TRUE(is_eos);
 }
 
-TEST_F(CodecWrapperTest, RenderCallbackCalledIfRendered) {
+TEST_P(CodecWrapperTest, RenderCallbackCalledIfRendered) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   bool flag = false;
   codec_buffer->set_render_cb(base::BindOnce([](bool* flag) { *flag = true; },
@@ -415,7 +433,7 @@ TEST_F(CodecWrapperTest, RenderCallbackCalledIfRendered) {
   EXPECT_TRUE(flag);
 }
 
-TEST_F(CodecWrapperTest, RenderCallbackIsNotCalledIfNotRendered) {
+TEST_P(CodecWrapperTest, RenderCallbackIsNotCalledIfNotRendered) {
   auto codec_buffer = DequeueCodecOutputBuffer();
   bool flag = false;
   codec_buffer->set_render_cb(base::BindOnce([](bool* flag) { *flag = true; },
@@ -424,7 +442,7 @@ TEST_F(CodecWrapperTest, RenderCallbackIsNotCalledIfNotRendered) {
   EXPECT_FALSE(flag);
 }
 
-TEST_F(CodecWrapperTest, CodecWrapperGetsColorSpaceFromCodec) {
+TEST_P(CodecWrapperTest, CodecWrapperGetsColorSpaceFromCodec) {
   // CodecWrapper should provide the color space that's reported by the bridge.
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
@@ -436,7 +454,7 @@ TEST_F(CodecWrapperTest, CodecWrapperGetsColorSpaceFromCodec) {
   ASSERT_EQ(codec_buffer->color_space(), color_space);
 }
 
-TEST_F(CodecWrapperTest, CodecOutputsIgnoreZeroSize) {
+TEST_P(CodecWrapperTest, CodecOutputsIgnoreZeroSize) {
   EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
       .WillOnce(Return(MediaCodecResult::Codes::kOutputFormatChanged))
       .WillOnce(Return(OkStatus()))
@@ -463,7 +481,7 @@ TEST_F(CodecWrapperTest, CodecOutputsIgnoreZeroSize) {
   ASSERT_EQ(codec_buffer->media_format_output_size(), kNewSize);
 }
 
-TEST_F(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForTextureOwner) {
+TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForTextureOwner) {
   base::HistogramTester histogram_tester;
 
   auto codec_buffer1 = DequeueCodecOutputBuffer();
@@ -500,7 +518,7 @@ TEST_F(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForTextureOwner) {
       "Media.CodecOutputBuffer.ReleaseInterval.TextureOwner", 2);
 }
 
-TEST_F(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForOverlay) {
+TEST_P(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForOverlay) {
   base::HistogramTester histogram_tester;
 
   base::android::ScopedJavaLocalRef<jobject> fake_surface;
@@ -534,6 +552,13 @@ TEST_F(CodecWrapperTest, RecordsSubVsyncReleaseHistogramsForOverlay) {
       "Media.CodecOutputBuffer.ReleaseInterval.Overlay", base::Milliseconds(2),
       1);
 }
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CodecWrapperTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Unlocked" : "Locked";
+                         });
 
 namespace {
 
@@ -645,9 +670,10 @@ TEST(ValidateOutputFrameDescTest, ChecksAllRejectionReasonsAndPrecedence) {
             OutputFrameStatus::kProtectedBuffer);
 }
 
-class CodecWrapperOutputFrameTest : public CodecWrapperTest {
+class CodecWrapperOutputFrameTest : public CodecWrapperTestBase,
+                                    public testing::WithParamInterface<bool> {
  public:
-  CodecWrapperOutputFrameTest() {
+  CodecWrapperOutputFrameTest() : CodecWrapperTestBase(GetParam()) {
     // Each dequeue returns a new buffer with the next index, or a format
     // change if one is pending.
     ON_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
@@ -725,7 +751,7 @@ class CodecWrapperOutputFrameTest : public CodecWrapperTest {
   bool format_change_pending_ = false;
 };
 
-TEST_F(CodecWrapperOutputFrameTest, ModeOffNeverCallsGetOutputFrame) {
+TEST_P(CodecWrapperOutputFrameTest, ModeOffNeverCallsGetOutputFrame) {
   base::HistogramTester histograms;
   EXPECT_CALL(*codec_, GetOutputFrame(_)).Times(0);
 
@@ -737,7 +763,7 @@ TEST_F(CodecWrapperOutputFrameTest, ModeOffNeverCallsGetOutputFrame) {
   histograms.ExpectTotalCount(kGetOutputFrameTimeHistogram, 0);
 }
 
-TEST_F(CodecWrapperOutputFrameTest, ProbesFirstBuffersOfEachFormat) {
+TEST_P(CodecWrapperOutputFrameTest, ProbesFirstBuffersOfEachFormat) {
   constexpr gfx::Size kNewSize(320, 240);
   if (!CanAllocateAhb(kInitialCodedSize) || !CanAllocateAhb(kNewSize)) {
     GTEST_SKIP() << "AHardwareBuffer allocation is not supported";
@@ -758,7 +784,7 @@ TEST_F(CodecWrapperOutputFrameTest, ProbesFirstBuffersOfEachFormat) {
   ExpectProbeWindow(kNewSize, /*expect_first_of_format=*/true);
 }
 
-TEST_F(CodecWrapperOutputFrameTest,
+TEST_P(CodecWrapperOutputFrameTest,
        EmptySizeFormatChangeBlipDoesNotResetProbe) {
   if (!CanAllocateAhb(kInitialCodedSize)) {
     GTEST_SKIP() << "AHardwareBuffer allocation is not supported";
@@ -802,7 +828,7 @@ TEST_F(CodecWrapperOutputFrameTest,
   EXPECT_FALSE(after_second_blip->output_frame_status().has_value());
 }
 
-TEST_F(CodecWrapperOutputFrameTest,
+TEST_P(CodecWrapperOutputFrameTest,
        FlushRefillsProbeBudgetWithoutResettingFormat) {
   if (!CanAllocateAhb(kInitialCodedSize)) {
     GTEST_SKIP() << "AHardwareBuffer allocation is not supported";
@@ -818,7 +844,7 @@ TEST_F(CodecWrapperOutputFrameTest,
   ExpectProbeWindow(kInitialCodedSize, /*expect_first_of_format=*/false);
 }
 
-TEST_F(CodecWrapperOutputFrameTest, EmptyAndEosBuffersAreNotProbed) {
+TEST_P(CodecWrapperOutputFrameTest, EmptyAndEosBuffersAreNotProbed) {
   CreateWrapper(OutputFrameMode::kProbe);
   EXPECT_CALL(*codec_, GetOutputFrame(_)).Times(0);
 
@@ -854,7 +880,7 @@ TEST_F(CodecWrapperOutputFrameTest, EmptyAndEosBuffersAreNotProbed) {
   EXPECT_FALSE(fourth->output_frame_status().has_value());
 }
 
-TEST_F(CodecWrapperOutputFrameTest, CapsTotalProbesPerCodecInstance) {
+TEST_P(CodecWrapperOutputFrameTest, CapsTotalProbesPerCodecInstance) {
   CreateWrapper(OutputFrameMode::kProbe);
   EXPECT_CALL(*codec_, GetOutputFrame(_))
       .Times(15)
@@ -889,7 +915,7 @@ TEST_F(CodecWrapperOutputFrameTest, CapsTotalProbesPerCodecInstance) {
   EXPECT_FALSE(after_format_change->is_first_output_frame_of_format());
 }
 
-TEST_F(CodecWrapperOutputFrameTest,
+TEST_P(CodecWrapperOutputFrameTest,
        FirstOutputFrameOfFormatWaitsForFirstBufferWithDesc) {
   if (!CanAllocateAhb(kInitialCodedSize)) {
     GTEST_SKIP() << "AHardwareBuffer allocation is not supported";
@@ -919,7 +945,7 @@ TEST_F(CodecWrapperOutputFrameTest,
   EXPECT_FALSE(third->is_first_output_frame_of_format());
 }
 
-TEST_F(CodecWrapperOutputFrameTest, NotGpuSampleableBufferIsRejected) {
+TEST_P(CodecWrapperOutputFrameTest, NotGpuSampleableBufferIsRejected) {
   constexpr uint64_t kCpuOnlyUsage = AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN;
   if (!CanAllocateAhb(kInitialCodedSize, kCpuOnlyUsage)) {
     GTEST_SKIP() << "CPU-only AHardwareBuffer allocation is not supported";
@@ -943,7 +969,7 @@ TEST_F(CodecWrapperOutputFrameTest, NotGpuSampleableBufferIsRejected) {
   EXPECT_FALSE(second->is_first_output_frame_of_format());
 }
 
-TEST_F(CodecWrapperOutputFrameTest, BufferMustCoverVisibleRectAndOffset) {
+TEST_P(CodecWrapperOutputFrameTest, BufferMustCoverVisibleRectAndOffset) {
   constexpr gfx::Rect kVisibleRect(10, 20, 64, 48);
   constexpr gfx::Size kFormatOutputSize(80, 80);
   // Visible rect right=74, bottom=68.
@@ -982,7 +1008,7 @@ TEST_F(CodecWrapperOutputFrameTest, BufferMustCoverVisibleRectAndOffset) {
   EXPECT_TRUE(exact->output_frame_desc().has_value());
 }
 
-TEST_F(CodecWrapperOutputFrameTest, OkWithoutBufferCountsAsJniFailure) {
+TEST_P(CodecWrapperOutputFrameTest, OkWithoutBufferCountsAsJniFailure) {
   CreateWrapper(OutputFrameMode::kProbe);
   // Verify MediaCodec's index (10), not CodecWrapper's buffer ID (0), is
   // forwarded to GetOutputFrame().
@@ -998,7 +1024,7 @@ TEST_F(CodecWrapperOutputFrameTest, OkWithoutBufferCountsAsJniFailure) {
   EXPECT_FALSE(buffer->is_first_output_frame_of_format());
 }
 
-TEST_F(CodecWrapperOutputFrameTest, ProbedBufferIsReleasedAsUsual) {
+TEST_P(CodecWrapperOutputFrameTest, ProbedBufferIsReleasedAsUsual) {
   if (!CanAllocateAhb(kInitialCodedSize)) {
     GTEST_SKIP() << "AHardwareBuffer allocation is not supported";
   }
@@ -1021,7 +1047,7 @@ TEST_F(CodecWrapperOutputFrameTest, ProbedBufferIsReleasedAsUsual) {
   dropped.reset();
 }
 
-TEST_F(CodecWrapperOutputFrameTest, RecordsGetOutputFrameTimePerCall) {
+TEST_P(CodecWrapperOutputFrameTest, RecordsGetOutputFrameTimePerCall) {
   constexpr base::TimeDelta kCallDuration = base::Microseconds(250);
   CreateWrapper(OutputFrameMode::kProbe);
   base::HistogramTester histograms;
@@ -1037,6 +1063,316 @@ TEST_F(CodecWrapperOutputFrameTest, RecordsGetOutputFrameTimePerCall) {
   }
   histograms.ExpectUniqueSample(kGetOutputFrameTimeHistogram,
                                 kCallDuration.InMicroseconds(), 3);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CodecWrapperOutputFrameTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Unlocked" : "Locked";
+                         });
+
+class CodecWrapperUnlockedTest : public CodecWrapperTestBase {
+ public:
+  CodecWrapperUnlockedTest() : CodecWrapperTestBase(true) {}
+
+  void SetUp() override {
+    if (base::android::android_info::sdk_int() <
+        base::android::android_info::SDK_VERSION_S) {
+      GTEST_SKIP() << "Unlocked MediaCodec calls require Android S+ (API 31+)";
+    }
+  }
+
+ protected:
+  void StartBlockedRelease(std::unique_ptr<CodecOutputBuffer> buffer,
+                           base::WaitableEvent* started,
+                           base::WaitableEvent* allow_finish,
+                           base::WaitableEvent* finished) {
+    EXPECT_CALL(*codec_, ReleaseOutputBuffer(_, true))
+        .WillOnce([started, allow_finish](int, bool) {
+          started->Signal();
+          allow_finish->Wait();
+        });
+    other_thread_.task_runner()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](std::unique_ptr<CodecOutputBuffer> buf,
+                          base::WaitableEvent* done) {
+                         EXPECT_TRUE(buf->ReleaseToSurface());
+                         done->Signal();
+                       },
+                       std::move(buffer), finished));
+    started->Wait();
+  }
+  struct ThreadedCodecContext {
+    base::Thread decoder_thread{"Decoder thread"};
+    std::unique_ptr<CodecWrapper> wrapper;
+    raw_ptr<NiceMock<MockMediaCodecBridge>> codec = nullptr;
+    std::unique_ptr<CodecOutputBuffer> buffer1;
+    std::unique_ptr<CodecOutputBuffer> buffer2;
+  };
+
+  void CreateThreadedCodec(ThreadedCodecContext* ctx, bool dequeue_two) {
+    ASSERT_TRUE(ctx->decoder_thread.Start());
+    base::WaitableEvent setup_done;
+    ctx->decoder_thread.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          auto codec = std::make_unique<NiceMock<MockMediaCodecBridge>>();
+          ctx->codec = codec.get();
+          ON_CALL(*ctx->codec, DequeueOutputBuffer(_, _, _, _, _, _, _))
+              .WillByDefault(Return(OkStatus()));
+          ctx->wrapper = std::make_unique<CodecWrapper>(
+              CodecSurfacePair(std::move(codec),
+                               base::MakeRefCounted<CodecSurfaceBundle>()),
+              base::DoNothing(), kInitialCodedSize, kCodedSizeAlignment);
+          ctx->wrapper->DequeueOutputBuffer(nullptr, nullptr, &ctx->buffer1);
+          if (dequeue_two) {
+            ctx->wrapper->DequeueOutputBuffer(nullptr, nullptr, &ctx->buffer2);
+          }
+          setup_done.Signal();
+        }));
+    setup_done.Wait();
+  }
+
+  void DestroyThreadedCodec(ThreadedCodecContext* ctx) {
+    base::WaitableEvent teardown_done;
+    ctx->decoder_thread.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          ctx->codec = nullptr;
+          ctx->wrapper->TakeCodecSurfacePair();
+          ctx->wrapper.reset();
+          teardown_done.Signal();
+        }));
+    teardown_done.Wait();
+  }
+
+  void StartBlockedThreadedRelease(ThreadedCodecContext* ctx,
+                                   base::WaitableEvent* release_started,
+                                   base::WaitableEvent* allow_release_finish,
+                                   base::WaitableEvent* release_finished,
+                                   std::atomic<bool>* release_done) {
+    EXPECT_CALL(*ctx->codec, ReleaseOutputBuffer(_, true))
+        .WillOnce(
+            [release_started, allow_release_finish, release_done](int, bool) {
+              release_started->Signal();
+              allow_release_finish->Wait();
+              release_done->store(true);
+            });
+    ctx->codec = nullptr;
+    other_thread_.task_runner()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](std::unique_ptr<CodecOutputBuffer> buf,
+                          base::WaitableEvent* done) {
+                         EXPECT_TRUE(buf->ReleaseToSurface());
+                         done->Signal();
+                       },
+                       std::move(ctx->buffer1), release_finished));
+    release_started->Wait();
+  }
+
+  template <typename PrepareFn, typename BlockOp>
+  bool ExpectOperationWaitsForInFlightRelease(bool dequeue_two,
+                                              PrepareFn prepare,
+                                              BlockOp op) {
+    ThreadedCodecContext ctx;
+    CreateThreadedCodec(&ctx, dequeue_two);
+    std::atomic<bool> release_done = false;
+    prepare(ctx.codec, release_done);
+    base::WaitableEvent release_started;
+    base::WaitableEvent allow_release_finish;
+    base::WaitableEvent release_finished;
+    base::WaitableEvent op_started;
+    base::WaitableEvent op_done;
+    StartBlockedThreadedRelease(&ctx, &release_started, &allow_release_finish,
+                                &release_finished, &release_done);
+
+    ctx.decoder_thread.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          op_started.Signal();
+          op(ctx.wrapper.get(), release_done);
+          op_done.Signal();
+        }));
+    op_started.Wait();
+    const bool finished_early = op_done.TimedWait(base::Milliseconds(50));
+    allow_release_finish.Signal();
+    op_done.Wait();
+    release_finished.Wait();
+    const bool second_buffer_released =
+        ctx.buffer2 ? ctx.buffer2->ReleaseToSurface() : false;
+    DestroyThreadedCodec(&ctx);
+
+    EXPECT_FALSE(finished_early);
+    return second_buffer_released;
+  }
+};
+
+TEST_F(CodecWrapperUnlockedTest,
+       ReleaseOutputBufferDoesNotBlockOnInFlightQueueInputBuffer) {
+  auto codec_buffer = DequeueCodecOutputBuffer();
+  base::WaitableEvent release_done;
+  bool released = false;
+  EXPECT_CALL(*codec_, QueueInputBuffer(_, _, _))
+      .WillOnce([&](int, base::span<const uint8_t>, base::TimeDelta) {
+        other_thread_.task_runner()->PostTask(
+            FROM_HERE, base::BindOnce(
+                           [](std::unique_ptr<CodecOutputBuffer> buf,
+                              bool* out_released, base::WaitableEvent* done) {
+                             *out_released = buf->ReleaseToSurface();
+                             done->Signal();
+                           },
+                           std::move(codec_buffer), &released, &release_done));
+        release_done.Wait();
+        return OkStatus();
+      });
+
+  const auto queue_status = wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
+
+  EXPECT_EQ(queue_status, CodecWrapper::QueueStatus::Codes::kOk);
+  EXPECT_TRUE(released);
+}
+
+TEST_F(CodecWrapperUnlockedTest,
+       ReleaseOutputBufferDoesNotBlockOnInFlightDequeueOutputBuffer) {
+  auto codec_buffer = DequeueCodecOutputBuffer();
+  base::WaitableEvent release_done;
+  bool released = false;
+  EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce([&](base::TimeDelta, int*, size_t*, size_t*, base::TimeDelta*,
+                    bool*, bool*) {
+        other_thread_.task_runner()->PostTask(
+            FROM_HERE, base::BindOnce(
+                           [](std::unique_ptr<CodecOutputBuffer> buf,
+                              bool* out_released, base::WaitableEvent* done) {
+                             *out_released = buf->ReleaseToSurface();
+                             done->Signal();
+                           },
+                           std::move(codec_buffer), &released, &release_done));
+        release_done.Wait();
+        return OkStatus();
+      });
+  std::unique_ptr<CodecOutputBuffer> next_buffer;
+
+  const auto dequeue_status =
+      wrapper_->DequeueOutputBuffer(nullptr, nullptr, &next_buffer);
+
+  EXPECT_EQ(dequeue_status, CodecWrapper::DequeueStatus::Codes::kOk);
+  EXPECT_TRUE(released);
+  EXPECT_NE(next_buffer, nullptr);
+}
+
+TEST_F(CodecWrapperUnlockedTest,
+       SteadyStateQueueInputBufferDoesNotBlockOnInFlightRelease) {
+  ASSERT_EQ(wrapper_->QueueInputBuffer(*fake_decoder_buffer_),
+            CodecWrapper::QueueStatus::Codes::kOk);
+  auto codec_buffer = DequeueCodecOutputBuffer();
+  base::WaitableEvent release_started;
+  base::WaitableEvent allow_release_finish;
+  base::WaitableEvent release_finished;
+  StartBlockedRelease(std::move(codec_buffer), &release_started,
+                      &allow_release_finish, &release_finished);
+
+  const auto queue_status = wrapper_->QueueInputBuffer(*fake_decoder_buffer_);
+  allow_release_finish.Signal();
+  release_finished.Wait();
+
+  EXPECT_EQ(queue_status, CodecWrapper::QueueStatus::Codes::kOk);
+}
+
+TEST_F(CodecWrapperUnlockedTest,
+       DequeueTryAgainLaterDoesNotBlockOnInFlightRelease) {
+  auto codec_buffer = DequeueCodecOutputBuffer();
+  EXPECT_CALL(*codec_, DequeueOutputBuffer(_, _, _, _, _, _, _))
+      .WillOnce(Return(MediaCodecResult::Codes::kTryAgainLater));
+  base::WaitableEvent release_started;
+  base::WaitableEvent allow_release_finish;
+  base::WaitableEvent release_finished;
+  StartBlockedRelease(std::move(codec_buffer), &release_started,
+                      &allow_release_finish, &release_finished);
+  std::unique_ptr<CodecOutputBuffer> next_buffer;
+
+  const auto dequeue_status =
+      wrapper_->DequeueOutputBuffer(nullptr, nullptr, &next_buffer);
+  allow_release_finish.Signal();
+  release_finished.Wait();
+
+  EXPECT_EQ(dequeue_status, CodecWrapper::DequeueStatus::Codes::kTryAgainLater);
+  EXPECT_EQ(next_buffer, nullptr);
+}
+
+TEST_F(CodecWrapperUnlockedTest, FlushWaitsForInFlightRelease) {
+  bool release_done_before_flush = false;
+
+  const bool buffer2_released = ExpectOperationWaitsForInFlightRelease(
+      /*dequeue_two=*/true,
+      [&](NiceMock<MockMediaCodecBridge>* codec,
+          const std::atomic<bool>& release_done) {
+        EXPECT_CALL(*codec, Flush()).WillOnce([&]() {
+          release_done_before_flush = release_done.load();
+          return OkStatus();
+        });
+      },
+      [](CodecWrapper* wrapper, const std::atomic<bool>&) {
+        EXPECT_TRUE(wrapper->Flush());
+      });
+
+  EXPECT_TRUE(release_done_before_flush);
+  EXPECT_FALSE(buffer2_released);
+}
+
+TEST_F(CodecWrapperUnlockedTest, SetSurfaceWaitsForInFlightRelease) {
+  bool release_done_before_set_surface = false;
+
+  ExpectOperationWaitsForInFlightRelease(
+      /*dequeue_two=*/false,
+      [&](NiceMock<MockMediaCodecBridge>* codec,
+          const std::atomic<bool>& release_done) {
+        EXPECT_CALL(*codec, SetSurface(_)).WillOnce([&]() {
+          release_done_before_set_surface = release_done.load();
+          return true;
+        });
+      },
+      [](CodecWrapper* wrapper, const std::atomic<bool>&) {
+        EXPECT_TRUE(
+            wrapper->SetSurface(base::MakeRefCounted<CodecSurfaceBundle>()));
+      });
+
+  EXPECT_TRUE(release_done_before_set_surface);
+}
+
+TEST_F(CodecWrapperUnlockedTest, DiscardOutputBuffersWaitsForInFlightRelease) {
+  bool release_done_before_discard = false;
+
+  const bool buffer2_released = ExpectOperationWaitsForInFlightRelease(
+      /*dequeue_two=*/true,
+      [&](NiceMock<MockMediaCodecBridge>* codec,
+          const std::atomic<bool>& release_done) {
+        EXPECT_CALL(*codec, ReleaseOutputBuffer(_, false))
+            .WillOnce([&](int, bool) {
+              release_done_before_discard = release_done.load();
+            });
+      },
+      [](CodecWrapper* wrapper, const std::atomic<bool>&) {
+        wrapper->DiscardOutputBuffers();
+      });
+
+  EXPECT_TRUE(release_done_before_discard);
+  EXPECT_FALSE(buffer2_released);
+}
+
+TEST_F(CodecWrapperUnlockedTest, TakeCodecSurfacePairWaitsForInFlightRelease) {
+  bool took_non_null = false;
+  bool release_done_before_take = false;
+
+  ExpectOperationWaitsForInFlightRelease(
+      /*dequeue_two=*/false,
+      [](NiceMock<MockMediaCodecBridge>*, const std::atomic<bool>&) {},
+      [&](CodecWrapper* wrapper, const std::atomic<bool>& release_done) {
+        auto pair = wrapper->TakeCodecSurfacePair();
+        release_done_before_take = release_done.load();
+        took_non_null = pair.first != nullptr;
+      });
+
+  EXPECT_TRUE(release_done_before_take);
+  EXPECT_TRUE(took_non_null);
 }
 
 }  // namespace media
