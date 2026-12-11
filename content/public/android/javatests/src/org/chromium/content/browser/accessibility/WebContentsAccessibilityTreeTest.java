@@ -465,14 +465,18 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
+    })
     public void test_ariaContentinfo() {
         performAriaTest("aria-contentinfo.html");
     }
 
     @Test
     @SmallTest
-    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES)
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
+    @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
     public void test_ariaContentinfo_newClass() {
         performAriaTest("aria-contentinfo.html", "aria-contentinfo-new-class-feature");
     }
@@ -1760,7 +1764,6 @@ public class WebContentsAccessibilityTreeTest {
     @Test
     @SmallTest
     @DisableFeatures({
-        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
         AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
         AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS
     })
@@ -1770,10 +1773,7 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
-    @EnableFeatures({
-        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
-        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES
-    })
+    @EnableFeatures(AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES)
     @DisableFeatures(AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS)
     public void test_ariaApgPatternThirdPartyMenubarNavigation_newClass() {
         performApgPatternThirdPartyTest(

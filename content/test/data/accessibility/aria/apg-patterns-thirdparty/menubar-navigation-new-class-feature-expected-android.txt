@@ -19,4 +19,4 @@ android.webkit.WebView focusable focused interesting name='Navigation Menubar Ex
 ++++++++android.view.View role_description='link' clickable focusable link interesting name='Mythical University'
 ++++++++++android.widget.TextView name='Mythical University'
 ++++++++android.widget.TextView interesting name='.'
-++++android.accessibility.role.ContentInfo interesting name='Mythical University footer information'
+++++android.accessibility.role.ContentInfo role_description='content information' interesting name='Mythical University footer information'

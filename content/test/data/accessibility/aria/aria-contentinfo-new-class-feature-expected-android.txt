@@ -1,2 +1,2 @@
 android.webkit.WebView focusable focused
-++android.accessibility.role.ContentInfo interesting name='This is ARIA role contentinfo.'
+++android.accessibility.role.ContentInfo role_description='content information' interesting name='This is ARIA role contentinfo.'

@@ -470,7 +470,7 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
                  ? kAXBannerClassname
                  : kAXViewClassname;
     case ax::mojom::Role::kContentInfo:
-      return features::IsAccessibilityMapToNewClassNamesEnabled()
+      return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXContentInfoClassname
                  : kAXViewClassname;
     // <header> scoped to <body> maps to the same className as role="banner".
