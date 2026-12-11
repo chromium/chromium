@@ -17,6 +17,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/threading/thread.h"
+#include "build/build_config.h"
 #include "cc/base/features.h"
 #include "cc/test/fake_layer_tree_frame_sink_client.h"
 #include "components/viz/common/features.h"
@@ -37,6 +38,10 @@
 #include "services/viz/public/mojom/compositing/layer_context.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "base/mac/workgroup.h"
+#endif
 
 namespace cc {
 namespace mojo_embedder {
@@ -216,12 +221,20 @@ class MockCompositorFrameSink : public viz::mojom::CompositorFrameSink {
   MOCK_METHOD1(SetThreads, void(const std::vector<viz::Thread>&));
 #if BUILDFLAG(IS_MAC)
   void RequestWorkgroupPort(RequestWorkgroupPortCallback callback) override {
+    ++request_workgroup_port_count_;
     std::move(callback).Run(mojo::PlatformHandle());
   }
+  int request_workgroup_port_count() const {
+    return request_workgroup_port_count_;
+  }
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 #endif
   MOCK_METHOD0(NotifyNewLocalSurfaceIdExpectedWhilePaused, void(void));
 
  private:
+#if BUILDFLAG(IS_MAC)
+  int request_workgroup_port_count_ = 0;
+#endif
   mojo::Receiver<viz::mojom::CompositorFrameSink> receiver_{this};
 };
 
@@ -485,6 +498,81 @@ TEST_F(AsyncLayerTreeFrameSinkManualBeginFrameTest,
       10u,
       frame_tracking_client_.LastUsedBeginFrameArgs().frame_id.sequence_number);
 }
+
+#if BUILDFLAG(IS_MAC)
+TEST(AsyncLayerTreeFrameSinkTest, DefaultDoesNotRequestWorkgroupPort) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::mac::kMacWorkgroupInterval);
+  scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+      base::SingleThreadTaskRunner::GetCurrentDefault();
+  auto context_provider = viz::TestContextProvider::CreateRaster();
+
+  mojo::PendingRemote<viz::mojom::CompositorFrameSink> sink_remote;
+  mojo::PendingReceiver<viz::mojom::CompositorFrameSink> sink_receiver =
+      sink_remote.InitWithNewPipeAndPassReceiver();
+  mojo::PendingRemote<viz::mojom::CompositorFrameSinkClient> client_remote;
+
+  AsyncLayerTreeFrameSink::InitParams init_params;
+  init_params.compositor_task_runner = task_runner;
+  init_params.pipes.compositor_frame_sink_remote = std::move(sink_remote);
+  init_params.pipes.client_receiver =
+      client_remote.InitWithNewPipeAndPassReceiver();
+
+  MockCompositorFrameSink mock_compositor_frame_sink(std::move(sink_receiver),
+                                                     task_runner);
+  AsyncLayerTreeFrameSink layer_tree_frame_sink(
+      std::move(context_provider), nullptr,
+      /*shared_image_interface=*/nullptr, &init_params);
+  FakeLayerTreeFrameSinkClient frame_sink_client;
+
+  ASSERT_TRUE(layer_tree_frame_sink.BindToClient(&frame_sink_client));
+  mock_compositor_frame_sink.FlushForTesting();
+
+  EXPECT_EQ(mock_compositor_frame_sink.request_workgroup_port_count(), 0);
+  EXPECT_FALSE(base::mac::Workgroup::GetCurrentThreadWorkgroup());
+
+  layer_tree_frame_sink.DetachFromClient();
+}
+
+TEST(AsyncLayerTreeFrameSinkTest,
+     ProcessForegroundThreadsScopeRequestsWorkgroupPort) {
+  base::test::ScopedFeatureList scoped_feature_list(
+      base::mac::kMacWorkgroupInterval);
+  scoped_refptr<base::SingleThreadTaskRunner> task_runner =
+      base::SingleThreadTaskRunner::GetCurrentDefault();
+  auto context_provider = viz::TestContextProvider::CreateRaster();
+
+  mojo::PendingRemote<viz::mojom::CompositorFrameSink> sink_remote;
+  mojo::PendingReceiver<viz::mojom::CompositorFrameSink> sink_receiver =
+      sink_remote.InitWithNewPipeAndPassReceiver();
+  mojo::PendingRemote<viz::mojom::CompositorFrameSinkClient> client_remote;
+
+  AsyncLayerTreeFrameSink::InitParams init_params;
+  init_params.compositor_task_runner = task_runner;
+  init_params.workgroup_scope =
+      AsyncLayerTreeFrameSink::WorkgroupScope::kProcessForegroundThreads;
+  init_params.pipes.compositor_frame_sink_remote = std::move(sink_remote);
+  init_params.pipes.client_receiver =
+      client_remote.InitWithNewPipeAndPassReceiver();
+
+  MockCompositorFrameSink mock_compositor_frame_sink(std::move(sink_receiver),
+                                                     task_runner);
+  AsyncLayerTreeFrameSink layer_tree_frame_sink(
+      std::move(context_provider), nullptr,
+      /*shared_image_interface=*/nullptr, &init_params);
+  FakeLayerTreeFrameSinkClient frame_sink_client;
+
+  ASSERT_TRUE(layer_tree_frame_sink.BindToClient(&frame_sink_client));
+  mock_compositor_frame_sink.FlushForTesting();
+
+  const int expected_requests =
+      base::mac::WorkgroupInterval::IsSupported() ? 1 : 0;
+  EXPECT_EQ(mock_compositor_frame_sink.request_workgroup_port_count(),
+            expected_requests);
+
+  layer_tree_frame_sink.DetachFromClient();
+}
+#endif
 
 }  // namespace mojo_embedder
 }  // namespace cc

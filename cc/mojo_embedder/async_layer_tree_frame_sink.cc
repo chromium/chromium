@@ -32,6 +32,7 @@
 #if BUILDFLAG(IS_MAC)
 #include "base/apple/scoped_mach_port.h"
 #include "base/mac/workgroup.h"
+#include "base/notreached.h"
 #endif
 
 namespace cc {
@@ -158,7 +159,8 @@ bool AsyncLayerTreeFrameSink::BindToClient(LayerTreeFrameSinkClient* client) {
   }
   compositor_frame_sink_ptr_->SetThreads(threads);
 #elif BUILDFLAG(IS_MAC)
-  if (base::mac::WorkgroupInterval::IsSupported() &&
+  if (workgroup_scope_ != WorkgroupScope::kNone &&
+      base::mac::WorkgroupInterval::IsSupported() &&
       base::FeatureList::IsEnabled(base::mac::kMacWorkgroupInterval)) {
     compositor_frame_sink_ptr_->RequestWorkgroupPort(
         base::BindOnce(&AsyncLayerTreeFrameSink::OnWorkgroupPortReceived,
@@ -185,9 +187,8 @@ void AsyncLayerTreeFrameSink::OnWorkgroupPortReceived(
   }
 
   switch (workgroup_scope_) {
-    case WorkgroupScope::kBoundThread:
-      base::mac::Workgroup::JoinCurrentThread(std::move(workgroup));
-      return;
+    case WorkgroupScope::kNone:
+      NOTREACHED();
     case WorkgroupScope::kProcessForegroundThreads:
       base::mac::SetProcessForegroundWorkgroup(std::move(workgroup));
       return;

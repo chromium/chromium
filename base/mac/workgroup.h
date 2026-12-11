@@ -58,6 +58,11 @@ class BASE_EXPORT Workgroup {
   // false if the thread owns a live WorkgroupInterval or if os_workgroup_join
   // fails (e.g. EALREADY from an external framework, whose membership is left
   // untouched).
+  //
+  // WARNING: Do not keep the browser's AppKit main thread joined to a
+  // Workgroup. AppKit's PerfRegulatorStart (e.g. NSScrollView live scrolling in
+  // NSPrintPanel) creates its own work interval on the main thread and aborts
+  // the process if the thread already belongs to a workgroup.
   static bool JoinCurrentThread(Workgroup workgroup);
   static void LeaveCurrentThread();
 

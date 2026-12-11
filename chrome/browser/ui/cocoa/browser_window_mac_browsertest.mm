@@ -8,7 +8,10 @@
 
 #include <memory>
 
+#include "base/mac/workgroup.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
@@ -18,10 +21,12 @@
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_editor_view.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
+#include "components/viz/common/frame_timing_details.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest_mac.h"
@@ -29,6 +34,8 @@
 #import "ui/base/cocoa/window_size_constants.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/test/ns_ax_tree_validator.h"
+#include "ui/compositor/compositor.h"
+#include "ui/views/widget/widget.h"
 
 // Test harness for Mac-specific behaviors of BrowserWindow.
 class BrowserWindowMacTest : public InProcessBrowserTest {
@@ -208,4 +215,43 @@ IN_PROC_BROWSER_TEST_F(BrowserWindowMacTest, DisableCommandsWhenSheetAttached) {
   EXPECT_TRUE([window validateUserInterfaceItem:bookmark_all_tabs_item]);
   EXPECT_TRUE([window validateUserInterfaceItem:print_item]);
   EXPECT_TRUE([window validateUserInterfaceItem:save_item]);
+}
+
+class BrowserWindowMacWorkgroupTest : public BrowserWindowMacTest {
+ public:
+  BrowserWindowMacWorkgroupTest() {
+    scoped_feature_list_.InitAndEnableFeature(base::mac::kMacWorkgroupInterval);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// CrBrowserMain runs the AppKit UI loop and must not join Viz's display
+// os_workgroup (AppKit's PerfRegulatorStart aborts if the main thread already
+// belongs to a workgroup).
+IN_PROC_BROWSER_TEST_F(BrowserWindowMacWorkgroupTest,
+                       BrowserMainThreadDoesNotJoinDisplayWorkgroup) {
+  if (!base::mac::WorkgroupInterval::IsSupported()) {
+    GTEST_SKIP() << "WorkgroupInterval unsupported on this host";
+  }
+
+  ui::Compositor* compositor = BrowserView::GetBrowserViewForBrowser(browser())
+                                   ->GetWidget()
+                                   ->GetCompositor();
+  ASSERT_TRUE(compositor);
+
+  // Wait for two compositor presentations so the browser UI
+  // AsyncLayerTreeFrameSink has bound on CrBrowserMain and completed a full
+  // round-trip with Viz (including any RequestWorkgroupPort() reply, were one
+  // ever sent).
+  for (int i = 0; i < 2; ++i) {
+    base::test::TestFuture<const viz::FrameTimingDetails&> presentation_future;
+    compositor->RequestSuccessfulPresentationTimeForNextFrame(
+        presentation_future.GetCallback());
+    compositor->ScheduleFullRedraw();
+    ASSERT_TRUE(presentation_future.Wait());
+  }
+
+  EXPECT_FALSE(base::mac::Workgroup::GetCurrentThreadWorkgroup());
 }

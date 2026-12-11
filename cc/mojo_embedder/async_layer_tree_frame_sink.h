@@ -74,7 +74,7 @@ class CC_MOJO_EMBEDDER_EXPORT AsyncLayerTreeFrameSink
 
 #if BUILDFLAG(IS_MAC)
   enum class WorkgroupScope {
-    kBoundThread,               // Only the thread the sink is bound on.
+    kNone,                      // Do not join any os_workgroup.
     kProcessForegroundThreads,  // Every kDefault/kPresentation thread.
   };
 #endif
@@ -91,7 +91,7 @@ class CC_MOJO_EMBEDDER_EXPORT AsyncLayerTreeFrameSink
     base::PlatformThreadId io_thread_id = base::kInvalidThreadId;
     base::PlatformThreadId main_thread_id = base::kInvalidThreadId;
 #if BUILDFLAG(IS_MAC)
-    WorkgroupScope workgroup_scope = WorkgroupScope::kBoundThread;
+    WorkgroupScope workgroup_scope = WorkgroupScope::kNone;
 #endif
 
     // If `true`, the CompositorFrameSinkClient receiver will receive IPC
@@ -202,7 +202,7 @@ class CC_MOJO_EMBEDDER_EXPORT AsyncLayerTreeFrameSink
   base::PlatformThreadId main_thread_id_;
 #endif
 #if BUILDFLAG(IS_MAC)
-  WorkgroupScope workgroup_scope_ = WorkgroupScope::kBoundThread;
+  const WorkgroupScope workgroup_scope_ = WorkgroupScope::kNone;
 #endif
 
   // Message pipes that will be bound when BindToClient() is called.
