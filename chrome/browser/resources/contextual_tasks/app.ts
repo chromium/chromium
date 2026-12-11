@@ -1743,17 +1743,33 @@ export class ContextualTasksAppElement extends ContextualTasksAppElementBase {
       }]);
     }
 
-    // Allow downloading files. This is necessary since aim can generate
-    // images for download.
-    this.$.threadFrame.addEventListener('permissionrequest', (e: Event) => {
-      const permissionEvent = e as chrome.webviewTag.PermissionRequestEvent |
-          PermissionRequestEvent;
-      if (permissionEvent.permission === 'download') {
-        permissionEvent.request.allow();
-      } else if (permissionEvent.permission === 'geolocation') {
-        permissionEvent.request.allow();
-      }
-    });
+    // Allow downloading files (since AIM can generate images for download) and
+    // geolocation requests only from the exact Google base origin. Registered
+    // via `eventTracker_` so it is cleaned up in `disconnectedCallback()`.
+    this.eventTracker_.add(
+        this.$.threadFrame, 'permissionrequest', (e: Event) => {
+          const permissionEvent =
+              e as chrome.webviewTag.PermissionRequestEvent |
+              PermissionRequestEvent;
+          if (permissionEvent.permission === 'download') {
+            permissionEvent.request.allow();
+          } else if (permissionEvent.permission === 'geolocation') {
+            const request = permissionEvent.request as
+                chrome.webviewTag.GeolocationPermissionRequest;
+            const parsedUrl = request.url ? URL.parse(request.url) : null;
+            const allowedOrigin = loadTimeData.valueExists('googleBaseOrigin') ?
+                loadTimeData.getString('googleBaseOrigin') :
+                '';
+            if (allowedOrigin && parsedUrl &&
+                parsedUrl.origin === allowedOrigin) {
+              request.allow();
+            } else {
+              request.deny();
+            }
+          } else {
+            permissionEvent.request.deny();
+          }
+        });
 
     const userAgentSuffix = loadTimeData.getString('userAgentSuffix');
     if (userAgentSuffix) {

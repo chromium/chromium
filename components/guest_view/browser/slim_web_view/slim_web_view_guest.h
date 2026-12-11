@@ -11,6 +11,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/guest_view/browser/guest_view.h"
 #include "components/guest_view/browser/guest_view_base.h"
 #include "components/guest_view/browser/slim_web_view/request_utils.h"
@@ -19,6 +20,14 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 class GURL;
+
+namespace content {
+struct PermissionResult;
+}
+
+namespace url {
+class Origin;
+}
 
 namespace guest_view {
 
@@ -111,6 +120,9 @@ class SlimWebViewGuest : public GuestView<SlimWebViewGuest> {
   void DidFinishNavigation(content::NavigationHandle* navigation_handle) final;
 
   // guest_view::GuestViewBase:
+  std::optional<content::PermissionResult> OverridePermissionResult(
+      ContentSettingsType type,
+      const url::Origin& requesting_origin) const final;
   const char* GetAPINamespace() const final;
   int GetTaskPrefix() const final;
   void GuestViewDocumentOnLoadCompleted() final;

@@ -411,6 +411,14 @@ if (!is_android) {
       "//components/permissions/prediction_service",
     ]
 
+    if (enable_extensions_core) {
+      deps += [
+        "//components/guest_view/browser",
+        "//components/guest_view/browser:test_support",
+        "//extensions/browser",
+      ]
+    }
+
     if (enable_extensions) {
       deps += [
         "//chrome/browser/extensions",

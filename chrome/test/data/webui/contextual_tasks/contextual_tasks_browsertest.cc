@@ -1125,6 +1125,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest,
           "runMochaSuite('ContextualTasksWebviewTest HeadersHostAndViewport')");
 }
 
+IN_PROC_BROWSER_TEST_F(ContextualTasksBrowserTest, WebView_PermissionRequest) {
+  RunTest("contextual_tasks/contextual_tasks_webview_browsertest.js",
+          "runMochaSuite('ContextualTasksWebviewTest PermissionRequest')");
+}
+
 class ContextualTasksToolbarThemeBrowserTest
     : public ContextualTasksBrowserTest {
  protected:

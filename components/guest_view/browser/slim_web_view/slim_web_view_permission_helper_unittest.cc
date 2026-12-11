@@ -5,11 +5,14 @@
 #include "components/guest_view/browser/slim_web_view/slim_web_view_permission_helper.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/test/bind.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/guest_view/browser/guest_view_manager_delegate.h"
 #include "components/guest_view/browser/slim_web_view/slim_web_view.mojom.h"
 #include "components/guest_view/browser/slim_web_view/slim_web_view_constants.h"
@@ -25,6 +28,8 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace guest_view {
 
@@ -156,6 +161,7 @@ class SlimWebViewPermissionHelperTest
   }
 
   TestGuestViewManagerDelegate* delegate() { return delegate_; }
+  GuestViewBase& guest() { return *guest_; }
   SlimWebViewPermissionHelper& permission_helper() {
     return static_cast<SlimWebViewGuest*>(guest_.get())->permission_helper();
   }
@@ -205,6 +211,35 @@ TEST_F(SlimWebViewPermissionHelperTest, RequestDownloadPermission) {
   EXPECT_EQ(set_result,
             SlimWebViewPermissionHelper::SetPermissionResult::kAllowed);
   EXPECT_TRUE(permission_future.Get());
+}
+
+TEST_F(SlimWebViewPermissionHelperTest,
+       OverridePermissionResultForGeolocation) {
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+
+  std::optional<content::PermissionResult> geo_result =
+      guest().OverridePermissionResult(ContentSettingsType::GEOLOCATION,
+                                       origin);
+  ASSERT_TRUE(geo_result.has_value());
+  EXPECT_EQ(geo_result->status, blink::mojom::PermissionStatus::ASK);
+  EXPECT_EQ(geo_result->source, content::PermissionStatusSource::UNSPECIFIED);
+
+  std::optional<content::PermissionResult> geo_options_result =
+      guest().OverridePermissionResult(
+          ContentSettingsType::GEOLOCATION_WITH_OPTIONS, origin);
+  ASSERT_TRUE(geo_options_result.has_value());
+  EXPECT_EQ(geo_options_result->status, blink::mojom::PermissionStatus::ASK);
+  EXPECT_EQ(geo_options_result->source,
+            content::PermissionStatusSource::UNSPECIFIED);
+  ASSERT_TRUE(geo_options_result->retrieved_permission_setting.has_value());
+  EXPECT_EQ(geo_options_result->retrieved_permission_setting.value(),
+            PermissionSetting(GeolocationSetting{PermissionOption::kAsk,
+                                                 PermissionOption::kAsk}));
+
+  EXPECT_FALSE(
+      guest()
+          .OverridePermissionResult(ContentSettingsType::NOTIFICATIONS, origin)
+          .has_value());
 }
 
 }  // namespace guest_view

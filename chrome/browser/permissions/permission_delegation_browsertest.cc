@@ -6,32 +6,45 @@
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/ui_test_utils.h"
+#include "components/permissions/features.h"
+#include "components/permissions/permission_request_manager.h"
+#include "components/permissions/test/mock_permission_prompt_factory.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "extensions/buildflags/buildflags.h"
+#include "net/dns/mock_host_resolver.h"
+#include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include <string_view>
+
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/test/base/in_process_browser_test.h"
-#include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/browser/permission_settings_registry.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/contextual_tasks/public/features.h"
-#include "components/permissions/features.h"
-#include "components/permissions/permission_request_manager.h"
-#include "components/permissions/test/mock_permission_prompt_factory.h"
-#include "content/public/test/browser_test.h"
-#include "content/public/test/browser_test_utils.h"
+#include "components/guest_view/browser/guest_view_base.h"
+#include "components/guest_view/browser/guest_view_manager_delegate.h"
+#include "components/guest_view/browser/test_guest_view_manager.h"
+#include "content/public/test/test_frame_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
-#include "extensions/buildflags/buildflags.h"
-#include "net/dns/mock_host_resolver.h"
-#include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
+#include "extensions/browser/api/extensions_api_client.h"
+#include "url/origin.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "base/files/file_path.h"
@@ -42,7 +55,6 @@
 #include "chrome/browser/permissions/chrome_permissions_client.h"
 #include "chrome/browser/plugins/plugin_utils.h"
 #include "chrome/common/chrome_paths.h"
-#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/common/constants.h"
@@ -223,9 +235,19 @@ IN_PROC_BROWSER_TEST_F(PermissionDelegationBrowserTest,
   EXPECT_EQ("prompt", content::EvalJs(frame_2, kQueryPanTiltZoomScript));
 }
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
 class ContextualTasksPermissionDelegationBrowserTest
     : public PermissionDelegationBrowserTest {
  public:
+  static constexpr char kRequestGeolocationScript[] =
+      "new Promise(resolve => {"
+      "  navigator.geolocation.getCurrentPosition("
+      "    () => resolve(0),"
+      "    (err) => resolve(err.code)"
+      "  );"
+      "});";
+
   ContextualTasksPermissionDelegationBrowserTest() {
     feature_list_.InitWithFeatures(
         {contextual_tasks::kContextualTasks},
@@ -234,7 +256,39 @@ class ContextualTasksPermissionDelegationBrowserTest
   }
 
  protected:
-  content::WebContents* NavigateToContextualTasksAndWaitForGuest(
+  guest_view::TestGuestViewManager* GetGuestViewManager() {
+    return guest_view_manager_factory_.GetOrCreateTestGuestViewManager(
+        browser()->GetProfile(), extensions::ExtensionsAPIClient::Get()
+                                     ->CreateGuestViewManagerDelegate());
+  }
+
+  void PreGrantGeolocation(const GURL& origin_url) {
+    const ContentSettingsType geolocation_type =
+        content_settings::GeolocationContentSettingsType();
+    HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
+        ->SetPermissionSettingDefaultScope(
+            origin_url, origin_url, geolocation_type,
+            content_settings::PermissionSettingsRegistry::GetInstance()
+                ->Get(geolocation_type)
+                ->delegate()
+                .ToPermissionSetting(CONTENT_SETTING_ALLOW));
+  }
+
+  guest_view::GuestViewBase* NavigateToContextualTasksAndGetGuest() {
+    guest_view::TestGuestViewManager* guest_view_manager =
+        GetGuestViewManager();
+    EXPECT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), GURL(chrome::kChromeUIContextualTasksURL)));
+    guest_view::GuestViewBase* guest =
+        guest_view_manager->WaitForSingleGuestViewCreated();
+    if (!guest) {
+      return nullptr;
+    }
+    EXPECT_TRUE(guest_view_manager->WaitUntilAttachedAndLoaded(guest));
+    return guest;
+  }
+
+  guest_view::GuestViewBase* NavigateToContextualTasksWithDefaultGuest(
       GURL* out_default_ai_url) {
     GURL default_ai_url =
         contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
@@ -243,14 +297,12 @@ class ContextualTasksPermissionDelegationBrowserTest
     if (out_default_ai_url) {
       *out_default_ai_url = default_ai_url;
     }
-    std::string expected_host(default_ai_url.host());
 
     // Intercept the default AI page load to prevent ERR_CONNECTION_REFUSED and
     // allow JavaScript to execute.
-    content::URLLoaderInterceptor interceptor(base::BindRepeating(
-        [](std::string expected_host,
-           content::URLLoaderInterceptor::RequestParams* params) {
-          if (params->url_request.url.host() == expected_host) {
+    content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+        [&](content::URLLoaderInterceptor::RequestParams* params) {
+          if (params->url_request.url.host() == default_ai_url.host()) {
             content::URLLoaderInterceptor::WriteResponse(
                 "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
                 "<html><body>Test Guest Page</body></html>",
@@ -258,50 +310,43 @@ class ContextualTasksPermissionDelegationBrowserTest
             return true;
           }
           return false;
-        },
-        expected_host));
+        }));
 
-    EXPECT_TRUE(ui_test_utils::NavigateToURL(
-        browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-    content::WebContents* outer_web_contents = GetWebContents();
+    return NavigateToContextualTasksAndGetGuest();
+  }
 
-    // Wait for the WebUI to initialize and spawn the inner <webview> guest
-    // WebContents.
-    if (!base::test::RunUntil([&] {
-          return !outer_web_contents->GetInnerWebContents().empty();
-        })) {
-      ADD_FAILURE()
-          << "Timed out waiting for Contextual Tasks inner WebContents";
-      return nullptr;
-    }
-
-    // The guest (inner) web contents should load a zero state page.
-    content::WebContents* inner_web_contents =
-        outer_web_contents->GetInnerWebContents()[0];
-    if (!inner_web_contents) {
-      return nullptr;
-    }
-    EXPECT_TRUE(content::WaitForLoadStop(inner_web_contents));
-    return inner_web_contents;
+  void NavigateGuestWebView(guest_view::GuestViewBase* guest, const GURL& url) {
+    content::TestFrameNavigationObserver nav_observer(
+        guest->GetGuestMainFrame());
+    ASSERT_TRUE(content::ExecJs(
+        GetWebContents()->GetPrimaryMainFrame(),
+        content::JsReplace(
+            "const app = document.querySelector('contextual-tasks-app');"
+            "app.shadowRoot.querySelector('#threadFrame').src = $1;",
+            url.spec())));
+    nav_observer.Wait();
+    ASSERT_EQ(url::Origin::Create(url),
+              guest->GetGuestMainFrame()->GetLastCommittedOrigin());
   }
 
  private:
   base::test::ScopedFeatureList feature_list_;
+  guest_view::TestGuestViewManagerFactory guest_view_manager_factory_;
 };
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
                        RequestPermissionInWebView) {
   GURL default_ai_url;
-  content::WebContents* inner_web_contents =
-      NavigateToContextualTasksAndWaitForGuest(&default_ai_url);
-  ASSERT_TRUE(inner_web_contents);
+  guest_view::GuestViewBase* guest =
+      NavigateToContextualTasksWithDefaultGuest(&default_ai_url);
+  ASSERT_TRUE(guest);
 
-  // Trigger a geolocation permission request from the guest WebContents.
+  // Trigger a geolocation permission request from the guest frame.
   prompt_factory()->set_response_type(
       permissions::PermissionRequestManager::ACCEPT_ALL);
 
   EXPECT_EQ(true, content::EvalJs(
-                      inner_web_contents->GetPrimaryMainFrame(),
+                      guest->GetGuestMainFrame(),
                       "new Promise(resolve => {"
                       "  navigator.geolocation.getCurrentPosition(function(){ "
                       "    resolve(true); });"
@@ -317,12 +362,11 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
 IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
                        WatchPositionRevocationFollowsDelegatedDseOrigin) {
   GURL default_ai_url;
-  content::WebContents* inner_web_contents =
-      NavigateToContextualTasksAndWaitForGuest(&default_ai_url);
-  ASSERT_TRUE(inner_web_contents);
+  guest_view::GuestViewBase* guest =
+      NavigateToContextualTasksWithDefaultGuest(&default_ai_url);
+  ASSERT_TRUE(guest);
   const GURL dse_origin = default_ai_url.DeprecatedGetOriginAsURL();
-  content::RenderFrameHost* guest_frame =
-      inner_web_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* guest_frame = guest->GetGuestMainFrame();
 
   prompt_factory()->set_response_type(
       permissions::PermissionRequestManager::ACCEPT_ALL);
@@ -403,6 +447,169 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
   EXPECT_EQ(2, content::EvalJs(guest_frame, "window.positions.length"));
 }
 
+IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
+                       NonMatchingOriginRequestDeniedInWebView) {
+  GURL default_ai_url =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile())
+          ->GetDefaultAiPageUrl();
+  GURL external_url("https://example.com/test.html");
+  GURL subdomain_url("https://sites.google.com/test.html");
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const std::string_view host = params->url_request.url.host();
+        if (host == default_ai_url.host() || host == external_url.host() ||
+            host == subdomain_url.host()) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body>Guest Page</body></html>", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Pre-grant geolocation to the DSE origin to verify untrusted guest origins
+  // cannot silently inherit it.
+  PreGrantGeolocation(default_ai_url);
+
+  guest_view::GuestViewBase* guest = NavigateToContextualTasksAndGetGuest();
+  ASSERT_TRUE(guest);
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  for (const GURL& disallowed_url : {external_url, subdomain_url}) {
+    ASSERT_NO_FATAL_FAILURE(NavigateGuestWebView(guest, disallowed_url));
+
+    // Error code 1 indicates PERMISSION_DENIED.
+    EXPECT_EQ(1, content::EvalJs(guest->GetGuestMainFrame(),
+                                 kRequestGeolocationScript))
+        << "Expected geolocation denial for " << disallowed_url;
+  }
+
+  EXPECT_EQ(0, prompt_factory()->TotalRequestCount());
+}
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksPermissionDelegationBrowserTest,
+                       CrossOriginIframeRequestDeniedInWebView) {
+  GURL default_ai_url =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile())
+          ->GetDefaultAiPageUrl();
+  GURL iframe_url("https://example.com/iframe.html");
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.host() == default_ai_url.host()) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body><iframe name=\"untrusted\" src=\"" +
+                  iframe_url.spec() + "\"></iframe></body></html>",
+              params->client.get());
+          return true;
+        }
+        if (params->url_request.url == iframe_url) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body>Cross-origin iframe</body></html>",
+              params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Pre-grant geolocation to the DSE origin to verify a cross-origin iframe
+  // inside a trusted guest page cannot silently inherit it.
+  PreGrantGeolocation(default_ai_url);
+
+  guest_view::GuestViewBase* guest = NavigateToContextualTasksAndGetGuest();
+  ASSERT_TRUE(guest);
+
+  content::RenderFrameHost* iframe_rfh = content::FrameMatchingPredicate(
+      guest->GetGuestMainFrame()->GetPage(),
+      base::BindRepeating(&content::FrameMatchesName, "untrusted"));
+  ASSERT_NE(nullptr, iframe_rfh);
+  EXPECT_EQ(url::Origin::Create(iframe_url),
+            iframe_rfh->GetLastCommittedOrigin());
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  // Error code 1 indicates PERMISSION_DENIED.
+  EXPECT_EQ(1, content::EvalJs(iframe_rfh, kRequestGeolocationScript));
+  EXPECT_EQ(0, prompt_factory()->TotalRequestCount());
+
+  // The trusted guest main frame itself should still succeed.
+  EXPECT_EQ(0, content::EvalJs(guest->GetGuestMainFrame(),
+                               kRequestGeolocationScript));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksPermissionDelegationBrowserTest,
+    UntrustedGuestEmbeddingGoogleIframeRequestDeniedInWebView) {
+  GURL default_ai_url =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile())
+          ->GetDefaultAiPageUrl();
+  GURL untrusted_host_url("https://example.com/host.html");
+  GURL google_iframe_url =
+      default_ai_url.DeprecatedGetOriginAsURL().Resolve("/iframe.html");
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.host() == untrusted_host_url.host() &&
+            url.path() == untrusted_host_url.path()) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body><iframe name=\"google_frame\" allow=\"geolocation\" "
+              "src=\"" +
+                  google_iframe_url.spec() + "\"></iframe></body></html>",
+              params->client.get());
+          return true;
+        }
+        if (url.host() == google_iframe_url.host() &&
+            url.path() == google_iframe_url.path()) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body>Google iframe</body></html>", params->client.get());
+          return true;
+        }
+        if (url.host() == default_ai_url.host()) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "HTTP/1.1 200 OK\nContent-Type: text/html\n\n",
+              "<html><body>Initial Guest Page</body></html>",
+              params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  PreGrantGeolocation(default_ai_url);
+
+  guest_view::GuestViewBase* guest = NavigateToContextualTasksAndGetGuest();
+  ASSERT_TRUE(guest);
+
+  ASSERT_NO_FATAL_FAILURE(NavigateGuestWebView(guest, untrusted_host_url));
+
+  content::RenderFrameHost* google_iframe_rfh = content::FrameMatchingPredicate(
+      guest->GetGuestMainFrame()->GetPage(),
+      base::BindRepeating(&content::FrameMatchesName, "google_frame"));
+  ASSERT_NE(nullptr, google_iframe_rfh);
+  EXPECT_EQ(url::Origin::Create(google_iframe_url),
+            google_iframe_rfh->GetLastCommittedOrigin());
+
+  prompt_factory()->set_response_type(
+      permissions::PermissionRequestManager::ACCEPT_ALL);
+
+  // Even though the iframe itself is on the Google origin, the guest main frame
+  // is untrusted, so geolocation must be denied.
+  EXPECT_EQ(1, content::EvalJs(google_iframe_rfh, kRequestGeolocationScript));
+  EXPECT_EQ(0, prompt_factory()->TotalRequestCount());
+}
+
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 
 namespace {

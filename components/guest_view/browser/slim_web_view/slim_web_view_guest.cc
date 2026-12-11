@@ -15,6 +15,8 @@
 #include "base/strings/string_util.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
+#include "components/content_settings/core/common/content_settings.h"
+#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/guest_view/browser/guest_view_event.h"
 #include "components/guest_view/browser/guest_view_histogram_value.h"
 #include "components/guest_view/browser/slim_web_view/grit/slim_web_view_strings.h"
@@ -25,6 +27,7 @@
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/storage_partition_config.h"
@@ -650,6 +653,24 @@ double SlimWebViewGuest::GetZoom() const {
     return blink::ZoomLevelToZoomFactor(zoom_level);
   }
   return 1.0;
+}
+
+std::optional<content::PermissionResult>
+SlimWebViewGuest::OverridePermissionResult(
+    ContentSettingsType type,
+    const url::Origin& requesting_origin) const {
+  if (type == ContentSettingsType::GEOLOCATION) {
+    return content::PermissionResult(
+        content::PermissionStatus::ASK,
+        content::PermissionStatusSource::UNSPECIFIED);
+  }
+  if (type == ContentSettingsType::GEOLOCATION_WITH_OPTIONS) {
+    return content::PermissionResult(
+        content::PermissionStatus::ASK,
+        content::PermissionStatusSource::UNSPECIFIED,
+        GeolocationSetting{PermissionOption::kAsk, PermissionOption::kAsk});
+  }
+  return std::nullopt;
 }
 
 void SlimWebViewGuest::GuestZoomChanged(double old_zoom_level,
