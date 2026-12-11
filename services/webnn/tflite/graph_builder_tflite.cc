@@ -5939,10 +5939,10 @@ auto GraphBuilderTflite::SerializeBroadcastToAsReshapeAndTile(
     tile_input_tensor_index = reshaped_tensor_index;
   }
 
-  std::vector<int32_t> multiples(output_dimensions.size());
-  for (size_t i = 0; i < output_dimensions.size(); ++i) {
-    multiples[i] = output_dimensions[i] / padded_dimensions[i];
-  }
+  const std::vector<int32_t> multiples(
+      std::from_range,
+      std::views::zip_transform(std::divides(), output_dimensions,
+                                padded_dimensions));
 
   const std::array<int32_t, 1> multiples_shape = {
       base::checked_cast<int32_t>(multiples.size())};

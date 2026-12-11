@@ -5,6 +5,7 @@
 #include "services/device/generic_sensor/platform_sensor_fusion.h"
 
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <ranges>
 
@@ -257,9 +258,10 @@ bool PlatformSensorFusion::IsSignificantlyDifferent(
     const SensorReading& reading2,
     mojom::SensorType) {
   return std::ranges::any_of(
-      std::views::zip(reading1.raw.values, reading2.raw.values),
-      [threshold = fusion_algorithm_->threshold()](const auto& pair) {
-        return std::fabs(std::get<0>(pair) - std::get<1>(pair)) >= threshold;
+      std::views::zip_transform(std::minus(), reading1.raw.values,
+                                reading2.raw.values),
+      [threshold = fusion_algorithm_->threshold()](double diff) {
+        return std::fabs(diff) >= threshold;
       });
 }
 

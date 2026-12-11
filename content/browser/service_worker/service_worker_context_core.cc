@@ -4,8 +4,10 @@
 
 #include "content/browser/service_worker/service_worker_context_core.h"
 
+#include <algorithm>
 #include <limits>
 #include <memory>
+#include <ranges>
 #include <set>
 #include <tuple>
 #include <utility>
@@ -805,11 +807,7 @@ ServiceWorkerContextCore::PopNextWarmUpRequest() {
 
 bool ServiceWorkerContextCore::IsWaitingForWarmUp(
     const blink::StorageKey& key) const {
-  return std::find_if(
-             warm_up_requests_.begin(), warm_up_requests_.end(), [&](auto& it) {
-               const blink::StorageKey& warm_up_request_key = std::get<1>(it);
-               return key == warm_up_request_key;
-             }) != warm_up_requests_.end();
+  return std::ranges::contains(std::views::elements<1>(warm_up_requests_), key);
 }
 
 void ServiceWorkerContextCore::RegistrationComplete(

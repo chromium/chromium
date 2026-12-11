@@ -5,6 +5,7 @@
 #include "content/browser/webid/in_memory_federated_permission_context.h"
 
 #include <algorithm>
+#include <ranges>
 
 #include "base/command_line.h"
 #include "base/feature_list.h"
@@ -180,11 +181,8 @@ InMemoryFederatedPermissionContext::GetLastUsedTimestamp(
 
 bool InMemoryFederatedPermissionContext::HasSharingPermission(
     const url::Origin& relying_party_requester) {
-  return std::find_if(sharing_permissions_.begin(), sharing_permissions_.end(),
-                      [&](const auto& entry) {
-                        return relying_party_requester.Serialize() ==
-                               std::get<0>(entry);
-                      }) != sharing_permissions_.end();
+  return std::ranges::contains(std::views::elements<0>(sharing_permissions_),
+                               relying_party_requester.Serialize());
 }
 
 void InMemoryFederatedPermissionContext::GrantSharingPermission(

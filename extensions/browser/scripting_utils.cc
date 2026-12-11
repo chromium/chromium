@@ -5,7 +5,10 @@
 #include "extensions/browser/scripting_utils.h"
 
 #include <algorithm>
+#include <ranges>
+#include <utility>
 
+#include "base/containers/to_vector.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "content/public/browser/browser_context.h"
@@ -133,17 +136,14 @@ bool CollectFramesForInjection(const scripting::InjectionTarget& target,
 std::vector<InjectedFileSource> ConstructFileSources(
     std::vector<std::string> data,
     std::vector<std::string> file_names) {
-  // Note: CHECK (and not DCHECK) because if it fails, we have an out-of-bounds
-  // access.
+  // Note: CHECK (and not DCHECK) because if it fails, `zip_transform` would
+  // silently stop at the shorter range and drop trailing entries.
   CHECK_EQ(data.size(), file_names.size());
-  const size_t num_sources = data.size();
-  std::vector<InjectedFileSource> sources;
-  sources.reserve(num_sources);
-  for (size_t i = 0; i < num_sources; ++i) {
-    sources.emplace_back(std::move(file_names[i]), std::move(data[i]));
-  }
-
-  return sources;
+  return base::ToVector(std::views::zip_transform(
+      [](std::string& file_name, std::string& file_data) {
+        return InjectedFileSource(std::move(file_name), std::move(file_data));
+      },
+      file_names, data));
 }
 
 // Checks the loaded content of extension resources. Invokes `callback` with

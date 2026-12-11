@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -393,11 +394,9 @@ void RecentUserAutofillAiInteractionsForHats::SuggestionAccepted(
       // Form was modified between filling operations, reset filled fields.
       it->second.is_filled_per_field = is_filled_per_field;
     } else {
-      it->second.is_filled_per_field = base::ToVector(
-          std::views::zip(it->second.is_filled_per_field, is_filled_per_field),
-          [](std::pair<bool, bool> is_filled) {
-            return is_filled.first || is_filled.second;
-          });
+      it->second.is_filled_per_field = base::ToVector(std::views::zip_transform(
+          std::logical_or(), it->second.is_filled_per_field,
+          is_filled_per_field));
     }
   }
 }

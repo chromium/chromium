@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
@@ -593,15 +594,13 @@ WebUIReadOnlyOmnibox::ComputeMojoState() {
   breakpoints.erase(rm_begin, rm_end);
 
   // Now we can just split the text into pieces w/proper formatting.
-  for (size_t i = 0; i < breakpoints.size() - 1; ++i) {
-    size_t begin = breakpoints[i];
-    size_t end = breakpoints[i + 1];
-
-    state->text_pieces.push_back(toolbar_ui_api::mojom::OmniboxTextPortion::New(
-        text_.substr(begin, end - begin),
-        text_strike_through_.GetBreak(begin)->second,
-        text_colors_.GetBreak(begin)->second));
-  }
+  state->text_pieces.append_range(std::views::pairwise_transform(
+      breakpoints, [this](size_t begin, size_t end) {
+        return toolbar_ui_api::mojom::OmniboxTextPortion::New(
+            text_.substr(begin, end - begin),
+            text_strike_through_.GetBreak(begin)->second,
+            text_colors_.GetBreak(begin)->second);
+      }));
 
   std::u16string placeholder_text;
   // TODO(crbug.com/507045398): Pay attention to this.

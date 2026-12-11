@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -54,14 +55,11 @@ int32_t ToJavaSessionId(std::optional<SessionID> id) {
 std::vector<WebContentsStateByteBuffer> AllTabsWebContentsStateByteBuffer(
     const std::vector<ScopedJavaLocalRef<jobject>>& byte_buffers,
     const std::vector<int32_t>& saved_state_versions) {
-  size_t count = std::min(byte_buffers.size(), saved_state_versions.size());
-  std::vector<WebContentsStateByteBuffer> web_contents_states;
-  web_contents_states.reserve(count);
-
-  for (size_t i = 0; i < count; ++i) {
-    web_contents_states.emplace_back(byte_buffers[i], saved_state_versions[i]);
-  }
-  return web_contents_states;
+  return base::ToVector(std::views::zip_transform(
+      [](const ScopedJavaLocalRef<jobject>& buffer, int32_t version) {
+        return WebContentsStateByteBuffer(buffer, version);
+      },
+      byte_buffers, saved_state_versions));
 }
 
 std::optional<base::Uuid> StringToUuid(

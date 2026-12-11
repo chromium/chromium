@@ -7,10 +7,12 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <tuple>
 #include <variant>
 
+#include "base/containers/to_vector.h"
 #include "base/feature_list.h"
 #include "base/json/json_writer.h"
 #include "base/metrics/histogram_functions.h"
@@ -1014,18 +1016,16 @@ std::string ServiceWorkerRouterEvaluator::ToString() const {
 std::vector<ServiceWorkerRouterRule>
 ServiceWorkerRouterEvaluator::CalculateRouterRulesForDevTools() const {
   CHECK_EQ(rules_.rules.size(), compiled_rules_.size());
-  std::vector<ServiceWorkerRouterRule> router_rules;
-  router_rules.reserve(rules_.rules.size());
-  for (size_t idx = 0; idx < rules_.rules.size(); ++idx) {
-    const auto& r = rules_.rules[idx];
-    router_rules.push_back(
-        {.condition = r.condition,
-         // `sources` is always a singleton per the current spec.
-         // TODO(crbug.com/545781129): Refactor to a single source field.
-         .source = r.sources[0],
-         .id = base::checked_cast<int>(compiled_rules_[idx]->id())});
-  }
-  return router_rules;
+  return base::ToVector(std::views::zip_transform(
+      [](const auto& r, const auto& compiled_rule) {
+        return ServiceWorkerRouterRule{
+            .condition = r.condition,
+            // `sources` is always a singleton per the current spec.
+            // TODO(crbug.com/545781129): Refactor to a single source field.
+            .source = r.sources[0],
+            .id = base::checked_cast<int>(compiled_rule->id())};
+      },
+      rules_.rules, compiled_rules_));
 }
 
 void ServiceWorkerRouterEvaluator::RecordRouterRuleInfo() const {

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/arc/input_method_manager/input_connection_impl.h"
 
+#include <algorithm>
+#include <ranges>
 #include <tuple>
 #include <utility>
 
@@ -39,11 +41,8 @@ bool IsControlChar(const std::u16string& text) {
   const std::string str = base::UTF16ToUTF8(text);
   if (str.length() != 1)
     return false;
-  for (const auto& t : kControlCharToKeyEvent) {
-    if (str[0] == std::get<0>(t))
-      return true;
-  }
-  return false;
+  return std::ranges::contains(std::views::elements<0>(kControlCharToKeyEvent),
+                               str[0]);
 }
 
 ui::TextInputClient* GetTextInputClient() {

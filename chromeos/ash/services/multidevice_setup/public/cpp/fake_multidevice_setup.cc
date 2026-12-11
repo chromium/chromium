@@ -2,9 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <utility>
-
 #include "chromeos/ash/services/multidevice_setup/public/cpp/fake_multidevice_setup.h"
+
+#include <ranges>
+#include <utility>
 
 #include "base/containers/flat_map.h"
 #include "chromeos/ash/components/multidevice/remote_device.h"
@@ -31,9 +32,10 @@ FakeMultiDeviceSetup::~FakeMultiDeviceSetup() {
     }
   }
 
-  for (auto& set_host_arg : set_host_args_) {
-    if (std::get<2>(set_host_arg))
-      std::move(std::get<2>(set_host_arg)).Run(false /* success */);
+  for (auto& callback : std::views::elements<2>(set_host_args_)) {
+    if (callback) {
+      std::move(callback).Run(false /* success */);
+    }
   }
 
   for (auto& get_host_arg : get_host_args_) {
@@ -44,9 +46,10 @@ FakeMultiDeviceSetup::~FakeMultiDeviceSetup() {
     }
   }
 
-  for (auto& set_feature_enabled_args : set_feature_enabled_args_) {
-    if (std::get<3>(set_feature_enabled_args))
-      std::move(std::get<3>(set_feature_enabled_args)).Run(false /* success */);
+  for (auto& callback : std::views::elements<3>(set_feature_enabled_args_)) {
+    if (callback) {
+      std::move(callback).Run(false /* success */);
+    }
   }
 
   for (auto& get_feature_states_arg : get_feature_states_args_) {

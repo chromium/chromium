@@ -5,9 +5,11 @@
 #include "chromeos/ash/components/local_search_service/inverted_index.h"
 
 #include <cmath>
+#include <ranges>
 #include <string>
 #include <vector>
 
+#include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/task_environment.h"
@@ -24,11 +26,9 @@ namespace {
 
 std::vector<float> GetScoresFromTfidfResult(
     const std::vector<TfidfResult>& results) {
-  std::vector<float> scores;
-  for (const auto& item : results) {
-    scores.push_back(std::roundf(std::get<2>(item) * 100) / 100.0);
-  }
-  return scores;
+  return base::ToVector(std::views::elements<2>(results), [](float score) {
+    return std::roundf(score * 100) / 100.0f;
+  });
 }
 
 constexpr double kDefaultWeight = 1.0;

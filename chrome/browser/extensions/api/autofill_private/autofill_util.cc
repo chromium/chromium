@@ -4,10 +4,9 @@
 
 #include "chrome/browser/extensions/api/autofill_private/autofill_util.h"
 
-#include <stddef.h>
-
 #include <algorithm>
 #include <memory>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -298,13 +297,12 @@ AddressEntryList GenerateAddressList(const autofill::AddressDataManager& adm) {
                                                              adm.app_locale());
   CHECK_EQ(labels.size(), profiles.size(), base::NotFatalUntil::M161);
 
-  AddressEntryList list;
-  list.reserve(profiles.size());
-  for (size_t i = 0; i < profiles.size(); ++i) {
-    list.push_back(ProfileToAddressEntry(*profiles[i], labels[i]));
-  }
-
-  return list;
+  return base::ToVector(std::views::zip_transform(
+      [](const autofill::AutofillProfile* profile,
+         const std::u16string& label) {
+        return ProfileToAddressEntry(*profile, label);
+      },
+      profiles, labels));
 }
 
 CountryEntryList GenerateCountryList() {

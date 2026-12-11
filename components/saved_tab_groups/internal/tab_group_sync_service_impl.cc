@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -927,8 +928,8 @@ bool TabGroupSyncServiceImpl::ShouldExposeSavedTabGroupInList(
   }
 
   if (std::ranges::contains(
-          shared_tab_groups_waiting_for_collaboration_, group.saved_guid(),
-          [](const auto& entry) { return std::get<1>(entry); })) {
+          std::views::elements<1>(shared_tab_groups_waiting_for_collaboration_),
+          group.saved_guid())) {
     // The shared tab group should not be returned while its collaboration is
     // not available.
     return false;

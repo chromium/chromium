@@ -11,6 +11,7 @@
 #include <utility>
 #include <variant>
 
+#include "base/containers/to_vector.h"
 #include "base/i18n/rtl.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -172,13 +173,12 @@ bool DeserializeSection3(base::PickleIterator* iter,
     return false;
   }
   field_data->set_text_direction(text_direction);
-  std::vector<SelectOption> options;
-  for (auto [option_value, option_text] :
-       std::views::zip(option_values, option_texts)) {
-    options.push_back(
-        {.value = std::move(option_value), .text = std::move(option_text)});
-  }
-  field_data->set_options(std::move(options));
+  field_data->set_options(base::ToVector(std::views::zip_transform(
+      [](std::u16string& option_value, std::u16string& option_text) {
+        return SelectOption{.value = std::move(option_value),
+                            .text = std::move(option_text)};
+      },
+      option_values, option_texts)));
   return true;
 }
 

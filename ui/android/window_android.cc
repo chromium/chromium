@@ -4,6 +4,7 @@
 
 #include "ui/android/window_android.h"
 
+#include <ranges>
 #include <utility>
 #include <vector>
 
@@ -13,6 +14,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/to_vector.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
@@ -271,12 +273,14 @@ void WindowAndroid::OnAdaptiveRefreshRateInfoChanged(
   adaptive_refresh_rate_info_.suggested_frame_rate_high =
       suggested_frame_rate_high;
 
-  adaptive_refresh_rate_info_.velocity_mapping.clear();
   CHECK_EQ(frame_per_second.size(), dp_per_second.size());
-  for (size_t i = 0; i < frame_per_second.size(); ++i) {
-    adaptive_refresh_rate_info_.velocity_mapping.push_back(
-        {frame_per_second[i], dp_per_second[i]});
-  }
+  adaptive_refresh_rate_info_.velocity_mapping =
+      base::ToVector(std::views::zip_transform(
+          [](float fps, float dps) {
+            return FrameRateVelocityPoint{.frame_per_second = fps,
+                                          .dp_per_second = dps};
+          },
+          frame_per_second, dp_per_second));
 }
 
 void WindowAndroid::OnOverlayTransformUpdated(JNIEnv* env) {
