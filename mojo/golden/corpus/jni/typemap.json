@@ -1,17 +1,1 @@
-{
-  "c++": {
-    "golden.UnverifiedJniStruct": {
-      "typename": "::golden::UnverifiedJniType",
-      "forward_declaration": null,
-      "public_headers": ["unverified_jni.h"],
-      "traits_headers": [],
-      "copyable_pass_by_value": false,
-      "default_constructible": false,
-      "hashable": false,
-      "move_only": false,
-      "non_const_ref": true,
-      "nullable_is_same_type": false,
-      "non_copyable_non_movable": false
-    }
-  }
-}
+{}

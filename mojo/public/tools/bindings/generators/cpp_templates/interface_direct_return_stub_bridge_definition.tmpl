@@ -40,7 +40,7 @@ void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params(
 {%-      else %}
       std::move({{param.name}})
 {%-      endif %}
-{%-      if not loop.last %},{% endif %}
+{%-      if not loop.last %}, {% endif %}
 {%-    endfor %}
   ));
 {%-  endif %}
