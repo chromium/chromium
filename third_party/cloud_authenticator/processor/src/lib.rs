@@ -1329,7 +1329,7 @@ mod tests {
         [3u8; recovery_key_store::COUNTER_ID_LEN];
     pub const TEST_VAULT_HANDLE_WITHOUT_TYPE: [u8; recovery_key_store::VAULT_HANDLE_LEN - 1] =
         [4u8; recovery_key_store::VAULT_HANDLE_LEN - 1];
-    pub const TEST_CERT_XML_SERIAL_NUMBER: i64 = 10016;
+    pub const TEST_CERT_XML_SERIAL_NUMBER: i64 = 10024;
     pub const TEST_COHORT_PUBLIC_KEY: [u8; 32] = [4u8; 32];
 
     fn bytes(b: Vec<u8>) -> Value {
