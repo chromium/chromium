@@ -13,30 +13,20 @@
 
 @implementation FullscreenProgressAnimator {
   FullscreenProgressUpdateHandler _updateHandler;
-  ProceduralBlock _completion;
 
   CADisplayLink* _displayLink;
   CFTimeInterval _animationStartTime;
 
-  CGFloat _startProgress;
-  CGFloat _targetProgress;
   CGFloat _initialVelocity;
   base::TimeDelta _duration;
-
-  // Incremented on every `-animateFromProgress:...` call so that a completion
-  // belonging to a superseded animation can be identified and discarded.
-  NSInteger _generation;
 }
 
 - (instancetype)initWithUpdateHandler:
-                    (FullscreenProgressUpdateHandler)updateHandler
-                           completion:(ProceduralBlock)completion {
+    (FullscreenProgressUpdateHandler)updateHandler {
   self = [super init];
   if (self) {
     CHECK(updateHandler);
     _updateHandler = [updateHandler copy];
-    _completion = [completion copy];
-    _currentProgress = 1.0;
   }
   return self;
 }
@@ -49,23 +39,19 @@
 
 #pragma mark - Public
 
-- (void)animateFromProgress:(CGFloat)startProgress
-                 toProgress:(CGFloat)targetProgress
-                   duration:(base::TimeDelta)duration
+- (void)animateWithDuration:(base::TimeDelta)duration
             initialVelocity:(CGFloat)initialVelocity {
-  ++_generation;
-
-  _startProgress = startProgress;
-  _targetProgress = targetProgress;
   _initialVelocity = initialVelocity;
   _duration = duration;
-  _currentProgress = startProgress;
-  _animationStartTime = 0;
 
   if (!duration.is_positive()) {
     [self finish];
     return;
   }
+
+  // Anchor to the commit clock rather than the first display-link tick so
+  // frame 1 advances in lockstep with concurrent UIKit spring animations.
+  _animationStartTime = CACurrentMediaTime();
 
   if (!_displayLink) {
     _displayLink =
@@ -91,16 +77,13 @@
   _animationStartTime = 0;
 }
 
-// Handles a single frame tick: advances the interpolation and reports it.
+// Handles a single frame tick: evaluates the spring curve and reports it.
 - (void)handleDisplayLink:(CADisplayLink*)displayLink {
   // Target the frame currently being composed rather than the one just shown,
   // so the value reported is the one that will actually be displayed.
   CFTimeInterval frameTime = displayLink.targetTimestamp > 0
                                  ? displayLink.targetTimestamp
                                  : displayLink.timestamp;
-  if (_animationStartTime <= 0 || _animationStartTime > frameTime) {
-    _animationStartTime = frameTime;
-  }
   CFTimeInterval elapsed = std::max(0.0, frameTime - _animationStartTime);
 
   if (elapsed >= _duration.InSecondsF()) {
@@ -110,28 +93,18 @@
 
   const double easedProgress = web::CriticallyDampedSpringProgress(
       elapsed, _duration.InSecondsF(), _initialVelocity);
-  // A fast flick can drive the spring past its target; progress is
-  // contractually bound to [0, 1], so absorb the overshoot here rather than in
-  // every observer.
-  _currentProgress = std::clamp<CGFloat>(
-      _startProgress + easedProgress * (_targetProgress - _startProgress), 0.0,
-      1.0);
-  _updateHandler(_currentProgress);
+  _updateHandler(easedProgress);
 }
 
-// Settles exactly on the target and notifies the owner.
+// Settles exactly at 1.0 and notifies the owner.
 - (void)finish {
-  const NSInteger generation = _generation;
+  // Retain `_updateHandler` locally before invalidating the display link (which
+  // may drop the last strong reference to `self`) and clear `_animating` before
+  // invoking the callback so reentrant callers observe settled state.
+  FullscreenProgressUpdateHandler updateHandler = _updateHandler;
   [self invalidateDisplayLink];
   _animating = NO;
-  _currentProgress = _targetProgress;
-  _updateHandler(_targetProgress);
-
-  // The update handler may have started a new animation, in which case the
-  // completion belongs to that animation instead.
-  if (_completion && generation == _generation) {
-    _completion();
-  }
+  updateHandler(1.0);
 }
 
 @end

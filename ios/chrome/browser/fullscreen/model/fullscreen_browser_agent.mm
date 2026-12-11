@@ -7,7 +7,6 @@
 #import <algorithm>
 #import <utility>
 
-#import "base/auto_reset.h"
 #import "base/check_op.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
@@ -114,11 +113,26 @@ constexpr FullscreenState SettledStateForTransition(
              : FullscreenState::kUIExpanded;
 }
 
-// Maximum number of observer broadcasts (state updates and transition
-// completions) drained by a single FlushPendingNotifications() call. One
-// nesting level queues at most two broadcasts, so this leaves room for the
-// state to settle before the queue is abandoned.
-constexpr int kMaxNotificationPasses = 4;
+// Returns `start` linearly interpolated toward `target` by `eased_progress`,
+// with each edge clamped to be non-negative so spring overshoot cannot produce
+// negative viewport insets (which throw on iOS 26+ `WKWebView`).
+UIEdgeInsets InterpolateInsets(UIEdgeInsets start,
+                               UIEdgeInsets target,
+                               double eased_progress) {
+  auto lerp = [eased_progress](CGFloat from, CGFloat to) {
+    return std::max<CGFloat>(0.0, from + eased_progress * (to - from));
+  };
+  return UIEdgeInsetsMake(
+      lerp(start.top, target.top), lerp(start.left, target.left),
+      lerp(start.bottom, target.bottom), lerp(start.right, target.right));
+}
+
+// Maximum number of observer broadcasts (state updates, interpolated progress
+// settles, and transition completions) drained by a single
+// `FlushPendingNotifications()` call. One nesting level queues at most three
+// broadcasts, so this leaves room for the state to settle before the queue is
+// abandoned.
+constexpr int kMaxNotificationPasses = 6;
 
 }  // namespace
 
@@ -311,7 +325,8 @@ void FullscreenBrowserAgent::UpdateProgressAndBroadcast(
     return;
   }
 
-  CGFloat start_progress = interpolated_progress();
+  const CGFloat start_progress = interpolated_progress();
+  const UIEdgeInsets start_insets = interpolated_insets();
   top_progress_ = target_progress;
   bottom_progress_ = target_progress;
 
@@ -327,29 +342,64 @@ void FullscreenBrowserAgent::UpdateProgressAndBroadcast(
   // discarded.
   const int generation = ++animation_generation_;
   DCHECK(!notifying_observers_ || !animate_alongside);
-  base::WeakPtr<FullscreenBrowserAgent> weak_this =
-      weak_ptr_factory_.GetWeakPtr();
 
   if (!animated) {
-    [progress_animator_ stop];
-    is_animating_ = false;
-    interpolated_progress_ = target_progress;
-    settled_state_ = SettledStateForTransition(transition);
-    NotifyObserversOfUpdatedState();
-    if (!weak_this) {
-      return;
-    }
-    if (animate_alongside && animation_generation_ == generation &&
-        !notifying_observers_) {
-      animate_alongside();
-    }
-    if (weak_this) {
-      NotifyFullscreenDidTransition(transition);
-    }
+    ApplyImmediateTransition(transition, generation, animate_alongside);
     return;
   }
 
+  StartAnimatedTransition(transition, trigger, start_progress, start_insets,
+                          generation, animate_alongside);
+}
+
+void FullscreenBrowserAgent::ApplyImmediateTransition(
+    FullscreenTransition transition,
+    int generation,
+    ProceduralBlock animate_alongside) {
+  const bool was_animating = is_animating_;
+  [progress_animator_ stop];
+  is_animating_ = false;
+  pending_notifications_.state_update_duration = base::TimeDelta();
+  if (was_animating) {
+    // Ensure per-frame observers snap to the target after state updates drain,
+    // even if `DidUpdateState` is skipped because `insets_` was already
+    // committed at the target.
+    pending_notifications_.interpolated_progress = 1.0;
+  }
+  if (!animate_alongside) {
+    pending_notifications_.completed_transition = transition;
+    FlushPendingNotifications();
+    return;
+  }
+  base::WeakPtr<FullscreenBrowserAgent> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  FlushPendingNotifications();
+  if (!weak_this) {
+    return;
+  }
+  if (animation_generation_ == generation && !notifying_observers_) {
+    animate_alongside();
+  }
+  if (weak_this && animation_generation_ == generation) {
+    NotifyFullscreenDidTransition(transition);
+  }
+}
+
+void FullscreenBrowserAgent::StartAnimatedTransition(
+    FullscreenTransition transition,
+    FullscreenModeTransitionTrigger trigger,
+    CGFloat start_progress,
+    UIEdgeInsets start_insets,
+    int generation,
+    ProceduralBlock animate_alongside) {
+  pending_notifications_.interpolated_progress = std::nullopt;
+  pending_notifications_.completed_transition = std::nullopt;
   is_animating_ = true;
+  start_progress_ = start_progress;
+  start_insets_ = start_insets;
+  interpolated_progress_ = start_progress;
+  interpolated_insets_ = start_insets;
+
   base::TimeDelta duration = base::Seconds(kMaterialDuration1);
   animation_initial_velocity_ = 0.0;
 
@@ -359,13 +409,14 @@ void FullscreenBrowserAgent::UpdateProgressAndBroadcast(
     duration = params.duration;
     animation_initial_velocity_ = params.initial_spring_velocity;
   }
+  // Capture before `[UIView animateWithDuration:...]` because
+  // `BroadcastUpdatedState()` clears `animation_initial_velocity_` before
+  // `StartInterpolatedProgressAnimation()` runs.
+  const CGFloat initial_velocity = animation_initial_velocity_;
   scroll_velocity_ = 0.0;
 
-  // Started before the UIKit animation so both share the same duration and
-  // velocity. This must also precede NotifyObserversOfUpdatedState(), which
-  // clears `animation_initial_velocity_`.
-  StartInterpolatedProgressAnimation(start_progress, target_progress, duration);
-
+  base::WeakPtr<FullscreenBrowserAgent> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   ProceduralBlock update_state = ^{
     if (!weak_this) {
       return;
@@ -377,17 +428,24 @@ void FullscreenBrowserAgent::UpdateProgressAndBroadcast(
       animate_alongside();
     }
   };
-  auto completion_block = base::CallbackToBlock(base::BindOnce(
-      &FullscreenBrowserAgent::AnimationDidComplete,
-      weak_ptr_factory_.GetWeakPtr(), transition, animation_generation_));
+  auto completion_block = base::CallbackToBlock(
+      base::BindOnce(&FullscreenBrowserAgent::AnimationDidComplete,
+                     weak_ptr_factory_.GetWeakPtr(), transition, generation));
 
   [UIView animateWithDuration:duration.InSecondsF()
                         delay:0.0
        usingSpringWithDamping:1.0
-        initialSpringVelocity:animation_initial_velocity_
+        initialSpringVelocity:initial_velocity
                       options:UIViewAnimationOptionAllowUserInteraction
                    animations:update_state
                    completion:completion_block];
+
+  // Started after the UIKit animation block has collected target `insets_`,
+  // unless UIKit completed the animation synchronously or an observer
+  // superseded it.
+  if (weak_this && is_animating_ && animation_generation_ == generation) {
+    StartInterpolatedProgressAnimation(duration, initial_velocity);
+  }
 }
 
 void FullscreenBrowserAgent::NotifyObserversOfUpdatedState(
@@ -407,28 +465,44 @@ void FullscreenBrowserAgent::FlushPendingNotifications() {
     return;
   }
 
-  base::AutoReset<bool> notifying_observers(&notifying_observers_, true);
+  base::WeakPtr<FullscreenBrowserAgent> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
+  notifying_observers_ = true;
 
   // Draining normally converges after the queued broadcasts run, because the
   // insets stop changing and observers stop requesting updates. The cap only
   // exists so observers that keep invalidating each other cannot spin forever.
-  for (int pass = 0;
-       pending_notifications_.HasAny() && pass < kMaxNotificationPasses;
+  for (int pass = 0; weak_this && pending_notifications_.HasAny() &&
+                     pass < kMaxNotificationPasses;
        ++pass) {
-    // Always broadcast state updates before transition completion so observers
-    // see final insets/progress before FullscreenDidTransition().
+    // Always broadcast state updates before settling per-frame observers and
+    // reporting transition completion so observers see final insets/progress
+    // before `FullscreenDidTransition()`.
     if (auto duration = std::exchange(
             pending_notifications_.state_update_duration, std::nullopt)) {
       BroadcastUpdatedState(*duration);
+    } else if (auto eased_progress =
+                   std::exchange(pending_notifications_.interpolated_progress,
+                                 std::nullopt)) {
+      // Drop stale mid-flight ticks once `is_animating_` is false, while still
+      // delivering the exact `1.0` settle after completion or interruption.
+      if (is_animating_ || *eased_progress == 1.0) {
+        BroadcastInterpolatedProgress(*eased_progress);
+      }
     } else if (auto transition = std::exchange(
                    pending_notifications_.completed_transition, std::nullopt)) {
       BroadcastDidTransition(*transition);
     }
   }
 
+  if (!weak_this) {
+    return;
+  }
+
   // Discard any unsettled leftovers rather than replaying them from an
   // unrelated notification later on.
   pending_notifications_ = {};
+  notifying_observers_ = false;
 }
 
 UIEdgeInsets FullscreenBrowserAgent::content_insets() const {
@@ -450,10 +524,23 @@ void FullscreenBrowserAgent::BroadcastUpdatedState(base::TimeDelta duration) {
   }
   updating_insets_ = false;
 
+  // When the inset range changes mid-animation (e.g. rotation or omnibox
+  // position switch), snap the inset interpolation baseline to the new insets
+  // so subsequent display-link ticks do not interpolate from stale
+  // pre-invalidation insets.
+  bool snapped_interpolated_insets = false;
+  if (invalidating_inset_range_ && is_animating_) {
+    snapped_interpolated_insets =
+        !UIEdgeInsetsEqualToEdgeInsets(interpolated_insets_, insets_);
+    start_insets_ = insets_;
+    interpolated_insets_ = insets_;
+  }
+
   UIEdgeInsets new_content_insets = content_insets();
   if (!UIEdgeInsetsEqualToEdgeInsets(old_insets, insets_) ||
       !UIEdgeInsetsEqualToEdgeInsets(last_broadcast_content_insets_,
-                                     new_content_insets)) {
+                                     new_content_insets) ||
+      snapped_interpolated_insets) {
     last_broadcast_content_insets_ = new_content_insets;
     for (auto& observer : observers_) {
       observer.DidUpdateState(this);
@@ -474,21 +561,19 @@ void FullscreenBrowserAgent::AnimationDidComplete(
   }
 
   is_animating_ = false;
+  [progress_animator_ stop];
 
   // The UIKit animation and the display link terminate independently, so
-  // settle the per-frame value here to guarantee opted-in observers land
-  // exactly on the target even if the display link is truncated.
-  if (progress_animator_) {
-    [progress_animator_ stop];
-    NotifyObserversOfInterpolatedProgress(top_progress_);
-  }
-
-  // `finished` is deliberately ignored. The progress and the settled state were
-  // committed when the transition started, and an interruption by an external
-  // layout pass snaps the observer views to that committed progress, so the
-  // target is reached either way. Skipping the notification here would strand
-  // observers that only react to completed transitions.
-  NotifyFullscreenDidTransition(transition);
+  // queue a settle before transition completion to guarantee opted-in
+  // observers land on the final target even if the display link is truncated
+  // or UIKit completed synchronously during an active broadcast. `finished` is
+  // deliberately ignored: progress and settled state were committed when the
+  // transition started, and external layout interruptions snap observer views
+  // to that committed progress, so skipping completion would strand observers
+  // that only react to completed transitions.
+  pending_notifications_.interpolated_progress = 1.0;
+  pending_notifications_.completed_transition = transition;
+  FlushPendingNotifications();
 }
 
 void FullscreenBrowserAgent::BroadcastDidTransition(
@@ -499,28 +584,41 @@ void FullscreenBrowserAgent::BroadcastDidTransition(
 }
 
 void FullscreenBrowserAgent::StartInterpolatedProgressAnimation(
-    CGFloat start_progress,
-    CGFloat target_progress,
-    base::TimeDelta duration) {
-  interpolated_progress_ = start_progress;
+    base::TimeDelta duration,
+    CGFloat initial_velocity) {
   if (!progress_animator_) {
     auto update_handler = base::CallbackToBlock(base::BindRepeating(
         &FullscreenBrowserAgent::NotifyObserversOfInterpolatedProgress,
         weak_ptr_factory_.GetWeakPtr()));
-    progress_animator_ =
-        [[FullscreenProgressAnimator alloc] initWithUpdateHandler:update_handler
-                                                       completion:nil];
+    progress_animator_ = [[FullscreenProgressAnimator alloc]
+        initWithUpdateHandler:update_handler];
   }
 
-  [progress_animator_ animateFromProgress:start_progress
-                               toProgress:target_progress
-                                 duration:duration
-                          initialVelocity:animation_initial_velocity_];
+  [progress_animator_ animateWithDuration:duration
+                          initialVelocity:initial_velocity];
 }
 
 void FullscreenBrowserAgent::NotifyObserversOfInterpolatedProgress(
-    CGFloat progress) {
-  interpolated_progress_ = progress;
+    double eased_progress) {
+  pending_notifications_.interpolated_progress = eased_progress;
+  FlushPendingNotifications();
+}
+
+void FullscreenBrowserAgent::BroadcastInterpolatedProgress(
+    double eased_progress) {
+  if (eased_progress == 1.0) {
+    interpolated_progress_ = top_progress_;
+    interpolated_insets_ = insets_;
+  } else {
+    // A fast flick can drive the spring past its target; progress is
+    // contractually bound to [0, 1], so absorb the overshoot here rather than
+    // in every observer.
+    interpolated_progress_ = std::clamp<CGFloat>(
+        start_progress_ + eased_progress * (top_progress_ - start_progress_),
+        0.0, 1.0);
+    interpolated_insets_ =
+        InterpolateInsets(start_insets_, insets_, eased_progress);
+  }
   // Broadcast unconditionally: the default implementation is empty, so
   // filtering would cost an extra virtual call per observer per frame to avoid
   // a virtual call that does nothing.

@@ -93,6 +93,14 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
     return is_animating_ ? interpolated_progress_ : top_progress_;
   }
 
+  // The obscured insets for the frame currently being composed. While
+  // `is_animating()` this sweeps from the transition's starting insets to
+  // `insets()`, since the latter is committed to the transition target up
+  // front. Outside an animation the two are identical.
+  UIEdgeInsets interpolated_insets() const {
+    return is_animating_ ? interpolated_insets_ : insets_;
+  }
+
   // Returns whether an animated transition is currently in progress.
   bool is_animating() const { return is_animating_; }
 
@@ -172,6 +180,7 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
 
  private:
   friend class BrowserUserData<FullscreenBrowserAgent>;
+  friend class FullscreenBrowserAgentTest;
 
   explicit FullscreenBrowserAgent(Browser* browser);
 
@@ -180,6 +189,24 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
                                   FullscreenModeTransitionTrigger trigger,
                                   bool animated,
                                   ProceduralBlock animate_alongside = nil);
+
+  // Settles a non-animated transition immediately, stopping any in-flight
+  // animation and invoking `animate_alongside` after state updates drain.
+  // `generation` is the `animation_generation_` token used to ignore superseded
+  // transitions.
+  void ApplyImmediateTransition(FullscreenTransition transition,
+                                int generation,
+                                ProceduralBlock animate_alongside);
+
+  // Starts an animated UIKit spring transition alongside per-frame
+  // interpolation from `start_progress` / `start_insets`. `generation` is the
+  // `animation_generation_` token used to ignore superseded completions.
+  void StartAnimatedTransition(FullscreenTransition transition,
+                               FullscreenModeTransitionTrigger trigger,
+                               CGFloat start_progress,
+                               UIEdgeInsets start_insets,
+                               int generation,
+                               ProceduralBlock animate_alongside);
 
   // Internal helper that records exit metrics/timing and broadcasts an exit
   // transition regardless of whether forced fullscreen is active (used by
@@ -228,14 +255,23 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   void RecordExitFullscreenTiming();
 
   // Starts per-frame interpolation alongside the UIKit animation, so that
-  // observers whose UI is a non-linear function of progress can see the
-  // intermediate values that `top_progress_` skips.
-  void StartInterpolatedProgressAnimation(CGFloat start_progress,
-                                          CGFloat target_progress,
-                                          base::TimeDelta duration);
+  // observers whose UI is a non-linear function of progress or relies on
+  // non-animatable properties can see intermediate values. `initial_velocity`
+  // is normalized (fraction of remaining distance per second at t = 0).
+  void StartInterpolatedProgressAnimation(base::TimeDelta duration,
+                                          CGFloat initial_velocity);
 
-  // Publishes `progress` to the observers.
-  void NotifyObserversOfInterpolatedProgress(CGFloat progress);
+  // Queues an interpolated progress update for `eased_progress` (a normalized
+  // spring fraction in `[0, 1]` that may overshoot `1.0`, with exact `1.0`
+  // settling to target values) and drains the notification queue so reentrant
+  // observer calls cannot nest iteration.
+  void NotifyObserversOfInterpolatedProgress(double eased_progress);
+
+  // Updates `interpolated_progress_` and `interpolated_insets_` for
+  // `eased_progress` (normalized spring fraction; exact `1.0` settles to target
+  // values) and publishes them to observers. Only called by
+  // `FlushPendingNotifications()`.
+  void BroadcastInterpolatedProgress(double eased_progress);
 
   base::ObserverList<FullscreenBrowserAgentObserver, true> observers_;
 
@@ -281,11 +317,15 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   struct PendingNotifications {
     // Set when a WillUpdateState()/DidUpdateState() broadcast is pending.
     std::optional<base::TimeDelta> state_update_duration;
+    // Set when a `DidUpdateInterpolatedProgress()` tick or final `1.0` settle
+    // (after completion or interruption) is pending.
+    std::optional<double> interpolated_progress;
     // Set when a FullscreenDidTransition() broadcast is pending.
     std::optional<FullscreenTransition> completed_transition;
 
     bool HasAny() const {
       return state_update_duration.has_value() ||
+             interpolated_progress.has_value() ||
              completed_transition.has_value();
     }
   };
@@ -324,12 +364,19 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // The normalized initial velocity for the current transition.
   CGFloat animation_initial_velocity_ = 0.0;
 
-  // The progress for the frame currently being composed. Only meaningful
-  // while `is_animating_`; see `interpolated_progress()`.
-  CGFloat interpolated_progress_ = 1.0;
+  // Starting progress and obscured insets captured when an animated transition
+  // begins.
+  CGFloat start_progress_ = 1.0;
+  UIEdgeInsets start_insets_ = UIEdgeInsetsZero;
 
-  // Drives `interpolated_progress_`. Created lazily on the first animated
-  // transition and reused thereafter.
+  // The progress and obscured insets for the frame currently being composed.
+  // Only meaningful while `is_animating_`; see `interpolated_progress()` and
+  // `interpolated_insets()`.
+  CGFloat interpolated_progress_ = 1.0;
+  UIEdgeInsets interpolated_insets_ = UIEdgeInsetsZero;
+
+  // Drives `interpolated_progress_` and `interpolated_insets_`. Created lazily
+  // on the first animated transition and reused thereafter.
   FullscreenProgressAnimator* progress_animator_ = nil;
 
   // The obscured inset for the keyboard when visible.

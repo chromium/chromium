@@ -22,10 +22,11 @@ class FullscreenBrowserAgentObserver : public base::CheckedObserver {
   virtual void DidUpdateState(FullscreenBrowserAgent* agent) {}
 
   // Called once per display refresh while an animated transition is running,
-  // plus a final time with the exact target value. Read the value from
-  // FullscreenBrowserAgent::interpolated_progress(); top_progress() and
-  // bottom_progress() stay pinned to the transition target for the whole
-  // animation and are not useful here.
+  // plus a final time with the exact target value. Read the values from
+  // `FullscreenBrowserAgent::interpolated_progress()` and
+  // `FullscreenBrowserAgent::interpolated_insets()`; `top_progress()`,
+  // `bottom_progress()`, and `insets()` stay pinned to the transition target
+  // for the whole animation and are not useful here.
   //
   // Do not override this whenever the observer's UI is an *affine* function of
   // progress. UIKit already interpolates such UI correctly and off the main
@@ -36,11 +37,11 @@ class FullscreenBrowserAgentObserver : public base::CheckedObserver {
   //
   // An override MUST NOT let its per-frame work change the observer's obscured
   // inset contribution. Insets are collected once, at the transition target,
-  // during WillUpdateState(), and the web content then interpolates between
-  // its start and target insets independently. An observer whose *layout*
-  // varied non-linearly per frame would drift away from the web content and
-  // open a visible gap at the content edge. Keep per-frame work purely
-  // presentational (transform, alpha, blur, corner radius, ...).
+  // during `WillUpdateState()`, and interpolated linearly along the same spring
+  // curve into `interpolated_insets()`. An observer whose *layout* varied
+  // non-linearly per frame would drift away from the web content and open a
+  // visible gap at the content edge. Keep per-frame work purely presentational
+  // (transform, alpha, blur, corner radius, ...).
   virtual void DidUpdateInterpolatedProgress(FullscreenBrowserAgent* agent) {}
 
   // Called before the obscured inset range updates.

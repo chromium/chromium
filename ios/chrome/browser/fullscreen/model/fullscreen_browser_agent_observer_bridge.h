@@ -23,14 +23,13 @@
 - (void)fullscreenDidUpdateState:(FullscreenBrowserAgent*)agent;
 
 // Called once per display refresh while an animated transition is running,
-// plus a final time with the exact target value. Read the value from
-// `agent->interpolated_progress()`.
+// plus a final time with the exact target value. Read the values from
+// `agent->interpolated_progress()` and `agent->interpolated_insets()`.
 //
-// Implementing this method is itself the opt-in: observers that do not
-// implement it are never called, and no display link is scheduled unless at
-// least one observer does. Only implement it for UI that is a *non-linear*
-// function of progress; affine UI is already interpolated correctly by the
-// concurrent UIKit animation, for free and off the main thread.
+// Only implement this for UI that is a *non-linear* function of progress or
+// relies on non-animatable properties; affine UI is already interpolated
+// correctly by the concurrent UIKit animation, for free and off the main
+// thread.
 //
 // See FullscreenBrowserAgentObserver::DidUpdateInterpolatedProgress() for the
 // constraint on obscured insets.

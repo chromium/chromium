@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
 
+#import <vector>
+
 #import "base/scoped_observation.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -27,6 +29,9 @@ class TestFullscreenBrowserAgentObserver
   }
   void DidUpdateState(FullscreenBrowserAgent* agent) override {
     did_update_called_ = true;
+  }
+  void DidUpdateInterpolatedProgress(FullscreenBrowserAgent* agent) override {
+    interpolated_insets_updates_.push_back(agent->interpolated_insets());
   }
   void WillUpdateObscuredInsetRange(FullscreenBrowserAgent* agent) override {
     will_update_obscured_inset_range_called_ = true;
@@ -52,6 +57,7 @@ class TestFullscreenBrowserAgentObserver
   bool will_shut_down_called_ = false;
   FullscreenTransition transition_ = FullscreenTransition::kEnterFullscreen;
   base::TimeDelta animation_duration_ = base::TimeDelta();
+  std::vector<UIEdgeInsets> interpolated_insets_updates_;
 };
 
 // An observer that adds a specific obscured inset range when requested.
@@ -118,7 +124,18 @@ class ReentrantFullscreenBrowserAgentObserver
                           /*animated=*/false);
   }
 
+  void DidUpdateInterpolatedProgress(FullscreenBrowserAgent* agent) override {
+    if (!reenter_on_interpolated_progress_) {
+      return;
+    }
+    reenter_on_interpolated_progress_ = false;
+    agent->ExitFullscreen(pass_key_,
+                          FullscreenModeTransitionTrigger::kForcedByCode,
+                          /*animated=*/false);
+  }
+
   bool reenter_on_did_update_ = false;
+  bool reenter_on_interpolated_progress_ = false;
   int will_update_count_ = 0;
   int did_update_count_ = 0;
 
@@ -137,6 +154,11 @@ class FullscreenBrowserAgentTest : public PlatformTest {
 
   base::PassKey<FullscreenBrowserAgentTest> PassKey() {
     return base::PassKey<FullscreenBrowserAgentTest>();
+  }
+
+  void NotifyInterpolatedProgress(FullscreenBrowserAgent* agent,
+                                  double eased_progress) {
+    agent->NotifyObserversOfInterpolatedProgress(eased_progress);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -1256,4 +1278,139 @@ TEST_F(FullscreenBrowserAgentTest, ExitFullscreenAnimateAlongside) {
                           ran = true;
                         });
   EXPECT_FALSE(ran);
+}
+
+// Tests that `interpolated_insets()` interpolates diverging top/bottom insets,
+// retargets mid-animation, snaps on non-animated interruption, clamps overshoot
+// to non-negative edges, and snaps when `InvalidateInsetRange()` runs.
+TEST_F(FullscreenBrowserAgentTest,
+       InterpolatedInsetsOvershootRetargetAndInterrupt) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kFullscreenEasedTransitions);
+
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+
+  RangeTestFullscreenBrowserAgentObserver top_observer(UIRectEdgeTop, 0.0,
+                                                       40.0);
+  RangeTestFullscreenBrowserAgentObserver bottom_observer(UIRectEdgeBottom, 0.0,
+                                                          80.0);
+  TestFullscreenBrowserAgentObserver observer;
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      top_observation(&top_observer);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      bottom_observation(&bottom_observer);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      observation(&observer);
+  top_observation.Observe(agent);
+  bottom_observation.Observe(agent);
+  observation.Observe(agent);
+  agent->InvalidateInsetRange();
+
+  // Scroll 40pt so top reaches 0.0 while bottom is at 0.5 (40pt), then enter
+  // fullscreen: bottom must still interpolate smoothly despite top being at 0.
+  agent->IncrementalScroll(40.0, 0.0, PassKey());
+  agent->EnterFullscreen(
+      PassKey(), FullscreenModeTransitionTrigger::kUserInitiatedFinishedByCode,
+      /*animated=*/true);
+  ASSERT_TRUE(agent->is_animating());
+
+  NotifyInterpolatedProgress(agent, 0.5);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsMake(0.0, 0, 20.0, 0),
+                                            agent->interpolated_insets()));
+
+  // Retargeting mid-animation starts from current `interpolated_insets()`.
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/true);
+  NotifyInterpolatedProgress(agent, 0.5);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsMake(20.0, 0, 50.0, 0),
+                                            agent->interpolated_insets()));
+
+  // Non-animated exit to the same target interrupts and settles observers.
+  observer.interpolated_insets_updates_.clear();
+  agent->ExitFullscreen(PassKey(),
+                        FullscreenModeTransitionTrigger::kForcedByCode,
+                        /*animated=*/false);
+  EXPECT_FALSE(agent->is_animating());
+  ASSERT_EQ(1u, observer.interpolated_insets_updates_.size());
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsMake(40.0, 0, 80.0, 0),
+                                    observer.interpolated_insets_updates_[0]));
+
+  // Overshoot (`eased_progress > 1.0`) clamps edges to non-negative, and
+  // `InvalidateInsetRange()` mid-animation snaps the interpolation baseline.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kForcedByCode,
+                         /*animated=*/true);
+  NotifyInterpolatedProgress(agent, 1.5);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsZero,
+                                            agent->interpolated_insets()));
+  top_observer.SetRange(10.0, 60.0);
+  bottom_observer.SetRange(0.0, 0.0);
+  agent->InvalidateInsetRange();
+  NotifyInterpolatedProgress(agent, 0.5);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsMake(10.0, 0, 0.0, 0),
+                                            agent->interpolated_insets()));
+}
+
+// Tests that a reentrant non-animated `ExitFullscreen()` from `DidUpdateState`
+// or `DidUpdateInterpolatedProgress` during an animated `EnterFullscreen()`
+// settles with fresh expanded insets without nesting observer broadcasts.
+TEST_F(FullscreenBrowserAgentTest,
+       ReentrantNonAnimatedExitDuringAnimatedEnterSettlesFreshInsets) {
+  FullscreenBrowserAgent::CreateForBrowser(browser_.get());
+  FullscreenBrowserAgent* agent =
+      FullscreenBrowserAgent::FromBrowser(browser_.get());
+
+  RangeTestFullscreenBrowserAgentObserver range_observer(UIRectEdgeTop, 10.0,
+                                                         50.0);
+  ReentrantFullscreenBrowserAgentObserver reentrant_observer(PassKey());
+  TestFullscreenBrowserAgentObserver observer;
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      range_observation(&range_observer);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      reentrant_observation(&reentrant_observer);
+  base::ScopedObservation<FullscreenBrowserAgent,
+                          FullscreenBrowserAgentObserver>
+      observation(&observer);
+  range_observation.Observe(agent);
+  reentrant_observation.Observe(agent);
+  observation.Observe(agent);
+  agent->InvalidateInsetRange();
+
+  reentrant_observer.reenter_on_did_update_ = true;
+  observer.interpolated_insets_updates_.clear();
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kForcedByCode,
+                         /*animated=*/true);
+
+  EXPECT_FALSE(agent->is_animating());
+  EXPECT_DOUBLE_EQ(50.0, agent->interpolated_insets().top);
+  ASSERT_EQ(1u, observer.interpolated_insets_updates_.size());
+  EXPECT_DOUBLE_EQ(50.0, observer.interpolated_insets_updates_[0].top);
+
+  // Re-entering from a display-link tick must also defer the nested transition
+  // until the outer frame broadcast completes, then settle expanded insets.
+  agent->EnterFullscreen(PassKey(),
+                         FullscreenModeTransitionTrigger::kForcedByCode,
+                         /*animated=*/true);
+  ASSERT_TRUE(agent->is_animating());
+  reentrant_observer.reenter_on_interpolated_progress_ = true;
+  observer.interpolated_insets_updates_.clear();
+  observer.did_transition_called_ = false;
+  NotifyInterpolatedProgress(agent, 0.5);
+
+  EXPECT_FALSE(agent->is_animating());
+  EXPECT_TRUE(observer.did_transition_called_);
+  EXPECT_DOUBLE_EQ(50.0, agent->interpolated_insets().top);
+  ASSERT_EQ(2u, observer.interpolated_insets_updates_.size());
+  EXPECT_DOUBLE_EQ(10.0, observer.interpolated_insets_updates_[0].top);
+  EXPECT_DOUBLE_EQ(50.0, observer.interpolated_insets_updates_[1].top);
 }
