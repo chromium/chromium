@@ -4974,6 +4974,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="6430202563517028640">Thêm đường liên kết vào danh sách đọc</translation>
 <translation id="6430814529589430811">ASCII được mã hóa base64, chứng chỉ đơn</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> sẽ thiết lập cập nhật tự động cho tất cả người dùng của máy tính này.</translation>
+<translation id="6431556523611594411">Chia sẻ các thẻ đang mở</translation>
 <translation id="6431970976661940755">Để truy cập các thẻ mà bạn mở trên <ph name="DEVICE" />, hãy đăng nhập và đồng bộ hoá nhật ký. Bạn cũng có thể sử dụng danh sách đọc và nhiều nội dung khác trên mọi thiết bị của mình. Bạn có thể dừng đồng bộ hoá bất cứ lúc nào trong phần cài đặt. Google có thể cá nhân hoá dịch vụ Tìm kiếm và các dịch vụ khác dựa trên nhật ký của bạn.</translation>
 <translation id="6434309073475700221">Huỷ</translation>
 <translation id="6434755719322447931">Hỗn độn</translation>
@@ -5749,7 +5750,6 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7235873936132740888">Các trang web có thể xử lý những thao tác đặc biệt khi bạn nhấp vào một số loại đường liên kết, như tạo một thư mới trong ứng dụng email hoặc thêm sự kiện mới vào lịch trực tuyến của bạn</translation>
 <translation id="7237454422623102448">Cài đặt hệ thống</translation>
 <translation id="7237820815228048635">Cho <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Bạn có thể cần làm mới trang của một số ứng dụng Google, chẳng hạn như Gmail hoặc YouTube.</translation>
 <translation id="7239401402533584029">Giúp bạn viết mọi nội dung trên web trau chuốt hơn hoặc thêm cảm hứng sáng tạo</translation>
 <translation id="7241763419756062043">Chọn chất lượng tìm kiếm và duyệt web</translation>
 <translation id="7243092385765551741">Xoá khoá truy cập?</translation>

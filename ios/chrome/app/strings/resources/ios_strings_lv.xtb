@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Šo darbību nevar atsaukt.</translation>
 <translation id="2969979262385602596">Neizdevās pierakstīties. Vēlāk mēģiniet vēlreiz.</translation>
 <translation id="2975761176769946178">Jānorāda URL.</translation>
+<translation id="2976021065742004496">Iepērcieties, plānojiet un jautājiet par jebko savā lapā.</translation>
 <translation id="297667759942911166">Sadarbība ciļņu grupās</translation>
 <translation id="2986080119218811913">Atpakaļ uz <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Lai izmantotu Gemini pārlūkā Chrome, pierakstieties pārlūkā Chrome ar savu Google kontu.</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">MI nodrošināta reāllaika aizsardzība pret bīstamām vietnēm, lejupielādēm un paplašinājumiem, kura tiek panākta, sūtot jūsu pārlūkošanas datus uzņēmumam Google.</translation>
 <translation id="4231395118547300571">Drošības pārbaudes paziņojumi ir ieslēgti.</translation>
 <translation id="4232817129213135694">Iestatiet piekļuves atslēgas šai ierīcei</translation>
+<translation id="4235373062340853035">Jautājiet par jebko savā lapā.</translation>
 <translation id="4237377247299956313">Pieskarieties vienumam <ph name="BEGIN_BOLD" />Noklusējuma pārlūka lietotne<ph name="END_BOLD" />.</translation>
 <translation id="424063167283213501">Zināmā ceļotāja numura saglabāšana</translation>
 <translation id="4241893428331130998">Nav saglabātu paroļu vai piekļuves atslēgu</translation>
@@ -1470,6 +1472,7 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="5613297089029360427">Kārtot, sākot ar jaunāko saturu</translation>
 <translation id="561349411957324076">Pabeigta</translation>
 <translation id="5614553682702429503">Vai saglabāt paroli?</translation>
+<translation id="5614666236296939157">Automātiskā meklēšana</translation>
 <translation id="5617769621178348890">Atvērt lietotnē Files</translation>
 <translation id="5619871095170816857">Šajā kartītē tiek rādīta pēdējā izmantotā atvērtā cilne visās jūsu sinhronizētajās ierīcēs pēdējo 24 stundu laikā.</translation>
 <translation id="5624120631404540903">Pārvaldīt paroles</translation>
@@ -1980,6 +1983,7 @@ Lai turpinātu datorā, pārslēdzieties uz kontu <ph name="OTHER_EMAIL" />. Jū
 <translation id="7154417656353909837">Noņemt adreses</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sinhronizējiet grāmatzīmes, vēsturi un citu informāciju visās savās ierīcēs</translation>
+<translation id="7164359352230417740">Salīdziniet un apkopojiet informāciju vairākās cilnēs.</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> ir atļauts piekļūt jūsu kamerai ikreiz, kad apmeklējat šo vietni.</translation>
 <translation id="7173114856073700355">Atvērt iestatījumus</translation>
@@ -2336,6 +2340,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="8233237502828137700">Aizvērt paziņojumu</translation>
 <translation id="823339794112333264">Ieslēgt mikrofonu</translation>
 <translation id="8244387390464017490">Pielāgot jaunas cilnes lapu</translation>
+<translation id="824542549449245880">Aizvērt Gemini</translation>
 <translation id="8250920743982581267">Dokumenti</translation>
 <translation id="8258734532103758067">I've exported my data (Es eksportēju savus datus)</translation>
 <translation id="8258999165172757081">Pievienota</translation>

@@ -4977,6 +4977,7 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6430202563517028640">Lisää linkki lukulistalle</translation>
 <translation id="6430814529589430811">Base64-koodattu ASCII, yksittäinen varmenne</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> ottaa käyttöön automaattiset päivitykset kaikille tämän tietokoneen käyttäjille.</translation>
+<translation id="6431556523611594411">Jaa avoimet välilehdet</translation>
 <translation id="6431970976661940755">Jos haluat käyttää välilehtiä (<ph name="DEVICE" />), kirjaudu sisään ja synkronoi historia. Voit myös käyttää esimerkiksi lukulistaa kaikilla laitteillasi. Voit lopettaa synkronoinnin milloin tahansa asetuksista. Google voi personoida Hakua ja muita palveluita historiasi perusteella.</translation>
 <translation id="6434309073475700221">Hylkää</translation>
 <translation id="6434755719322447931">Kaoottinen</translation>
@@ -5754,7 +5755,6 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7235873936132740888">Sivut voivat suorittaa erikoistehtäviä, kun klikkaat tietyntyyppisiä linkkejä, esim. luoda uuden viestin sähköpostiohjelmassa tai lisätä uusia tapahtumia verkkokalenteriisi</translation>
 <translation id="7237454422623102448">Järjestelmän asetukset</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Sinun on ehkä päivitettävä joidenkin Google-sovellusten, kuten Gmailin tai YouTuben, sivut.</translation>
 <translation id="7239401402533584029">Auttaa kirjoittamaan mitä tahansa verkossa ja hiomaan tekstiä tai lisäämään siihen luovaa inspiraatiota</translation>
 <translation id="7241763419756062043">Haku‑ ja selauslaadun valitseminen</translation>
 <translation id="7243092385765551741">Poistetaanko avainkoodi?</translation>

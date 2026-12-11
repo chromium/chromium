@@ -4953,6 +4953,7 @@
 <translation id="6430202563517028640">将链接添加到阅读清单</translation>
 <translation id="6430814529589430811">Base64 编码 ASCII，单一证书</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" />将为此计算机上的所有用户设置自动更新。</translation>
+<translation id="6431556523611594411">分享已打开的标签页</translation>
 <translation id="6431970976661940755">如需获取<ph name="DEVICE" />上的标签页，请登录并同步历史记录。这样一来，您还可在所有设备上获取阅读清单等内容。您可以随时在设置中停止同步。Google 可能会根据历史记录在 Google 搜索及其他服务中提供个性化的体验。</translation>
 <translation id="6434309073475700221">舍弃</translation>
 <translation id="6434755719322447931">混乱</translation>
@@ -5728,7 +5729,6 @@
 <translation id="7235873936132740888">网站可在您点击特定类型的链接时处理特殊任务，例如：在您的邮件客户端中创建新邮件，或者向您的在线日历添加新活动</translation>
 <translation id="7237454422623102448">系统设置</translation>
 <translation id="7237820815228048635">适用于 <ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">您可能需要刷新某些 Google 应用（例如 Gmail 或 YouTube）的页面。</translation>
 <translation id="7239401402533584029">帮助您在网络上撰写任何内容，并提供一些额外的润色或创意灵感</translation>
 <translation id="7241763419756062043">选择您所需的搜索和浏览质量</translation>
 <translation id="7243092385765551741">要删除通行密钥吗？</translation>

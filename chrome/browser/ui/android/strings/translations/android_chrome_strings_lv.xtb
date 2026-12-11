@@ -942,6 +942,7 @@ Jūsu Google kontam vietnē <ph name="BEGIN_LINK" />myactivity.google.com<ph nam
 <translation id="4628972300801601502">360° stereoskopisks</translation>
 <translation id="4634124774493850572">Izmantot paroli</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 parole un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}zero{# paroles un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}one{# parole un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}other{# paroles un citi vienumi ir saglabāti tikai šajā ierīcē. Lai varētu izmantot šos vienumus citās ierīcēs, saglabājiet tos savā Google kontā.}}</translation>
+<translation id="4634967805680719927">Gemini un Chrome ir nepieciešama atļauja izmantot jūsu kameru.</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 uzlauzta parole}zero{# uzlauztu paroļu}one{# uzlauzta parole}other{# uzlauztas paroles}}</translation>
 <translation id="4641919525231168205">Doties uz nākamo lapu</translation>
 <translation id="4642472735733036929">Cenu izsekošana ir apturēta.</translation>
@@ -1044,6 +1045,7 @@ Jūsu Google kontam vietnē <ph name="BEGIN_LINK" />myactivity.google.com<ph nam
 <translation id="4996042648402406470">Iegūt</translation>
 <translation id="4996095658297597226">Vai izmantot ieteikto paroli?</translation>
 <translation id="4996275162531289114">Google visdrošākais pārlūkošanas veids</translation>
+<translation id="4999530514893182271">Mainīt profila attēlu</translation>
 <translation id="5007392906805964215">Pārskatīt</translation>
 <translation id="5010886807652684893">Vizuālais skats</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> vēlas izveidot savienojumu</translation>

@@ -544,6 +544,13 @@ Catatan: Kebijakan ini hanya mencegah penghapusan manual dari UI setelan situs. 
 <translation id="1392703142209771447">Ekspresi reguler untuk mencocokkan ID printer.</translation>
 <translation id="1393485621820363363">Mengaktifkan printer perangkat perusahaan</translation>
 <translation id="1395505489889158859">Aktifkan pengiriman nama pengguna dan nama file ke printer native</translation>
+<translation id="1395535539622745621">Nilai header, yang dapat berisi placeholder yang akan diisi secara dinamis oleh browser:
+
+* '${profile_id}': Diisi dengan ID unik dan stabil yang mewakili profil browser tertentu pada perangkat (seperti yang dihasilkan oleh Layanan ID Profil browser).
+
+* '${accept_language}': Berisi bahasa pilihan browser saat ini.
+
+* '${is_isolated_mode}': Diperluas menjadi 'true' jika permintaan berasal dari profil Mode Terisolasi perusahaan, atau 'false' jika tidak. Tersedia mulai versi 161.</translation>
 <translation id="1395988776118675626">Mengaktifkan fitur 'Ingat sandi' untuk Kerberos</translation>
 <translation id="1396119629372155901">Fitur ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes dinonaktifkan</translation>
 <translation id="1397855852561539316">URL saran penyedia penelusuran default</translation>
@@ -3072,6 +3079,17 @@ Jika kebijakan disetel ke Nonaktif atau tidak disetel, pengguna akan dapat mentr
       Jika kebijakan ini tidak disetel atau disetel ke benar (true), penampil PDF akan dapat menganotasi PDF.
 
       Jika kebijakan ini disetel ke salah (false), penampil PDF tidak akan dapat menganotasi PDF.</translation>
+<translation id="2768760584140302840">Kebijakan ini mengontrol apakah pengguna diizinkan menyimpan data penjelajahan yang sudah ada ke profil terkelola yang dibuat setelah akun terkelola login di area konten.
+
+Jika kebijakan ini tidak disetel atau disetel ke <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (nilai 1), pengguna dapat memilih apakah akan menyimpan data penjelajahan yang sudah ada ke profil terkelola. Kotak centang dalam dialog pembuatan profil akan terlihat dan tidak dicentang secara default.
+
+Jika kebijakan ini disetel ke <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (nilai 2), pengguna dapat memilih apakah akan menyimpan data penjelajahan yang sudah ada ke profil terkelola. Kotak centang dalam dialog pembuatan profil akan terlihat dan dicentang secara default. Opsi ini hanya diizinkan di perangkat terkelola dan hanya berlaku jika dikonfigurasi di tingkat perangkat. Mengonfigurasi opsi ini di tingkat pengguna untuk akun yang login tidak akan berpengaruh.
+
+Jika kebijakan ini disetel ke <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (nilai 3), pengguna tidak dapat menyimpan data penjelajahan yang sudah ada ke profil terkelola. Kotak centang dalam dialog pembuatan profil tidak akan terlihat.
+
+Jika data penjelajahan yang ada dipindahkan ke profil terkelola, berarti profil saat ini akan menjadi profil terkelola. Tidak ada profil baru yang akan dibuat.
+
+Dengan tidak memindahkan data penjelajahan yang ada ke profil terkelola, artinya profil bersih baru akan dibuat. Data penjelajahan yang sudah ada akan tetap berada di profil yang tidak dikelola, yang masih dapat diakses oleh pengguna melalui pemilih profil.</translation>
 <translation id="2769952903507981510">Mengonfigurasi nama domain yang dibutuhkan untuk hosting akses jarak jauh</translation>
 <translation id="2770376586681635746">Mengontrol apakah pengguna dapat menambahkan akun Kerberos.
 
@@ -5423,6 +5441,13 @@ Untuk mengetahui informasi selengkapnya tentang pola URL situs yang valid, lihat
 
 Jika kebijakan ini tidak disetel, nilai default global akan digunakan untuk semua situs, yang dikonfigurasi oleh kebijakan <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (Setelan deteksi tidak ada aktivitas default), jika disetel, atau oleh konfigurasi pribadi pengguna jika kebijakan tidak disetel.</translation>
 <translation id="4248277954659222481">Izinkan pemutaran otomatis media pada pola URL yang diizinkan</translation>
+<translation id="4248722430554973477">Jika kebijakan disetel ke Benar (True), <ph name="PRODUCT_NAME" /> akan selalu memeriksa apakah browser tersebut merupakan browser default saat memulai dan, jika memungkinkan, otomatis mendaftar sebagai browser default. Jika kebijakan disetel ke Salah (False), <ph name="PRODUCT_NAME" /> tidak lagi memeriksa apakah browser tersebut merupakan browser default dan menonaktifkan kontrol pengguna untuk opsi ini.
+
+      Jika kebijakan tidak disetel, <ph name="PRODUCT_NAME" /> akan mengizinkan pengguna mengontrol apakah browser merupakan default dan, jika tidak, apakah notifikasi pengguna seharusnya muncul.
+
+      Catatan: Untuk administrator <ph name="MS_WIN_NAME" />, mengaktifkan setelan ini hanya akan berfungsi pada mesin yang menjalankan Windows 7. Untuk versi setelahnya, Anda harus men-deploy file "asosiasi aplikasi default" yang menjadikan <ph name="PRODUCT_NAME" /> sebagai pengendali untuk protokol <ph name="HTTPS_PROTOCOL" /> dan <ph name="HTTP_PROTOCOL" /> (dan secara opsional, protokol <ph name="FTP_PROTOCOL" /> dan format file lainnya). Lihat Bantuan Chrome ( https://support.google.com/chrome?p=make_chrome_default_win ).
+
+      Di <ph name="ANDROID_NAME" />, <ph name="PRODUCT_NAME" /> tidak dapat otomatis mendaftar sebagai browser default. Jika kebijakan disetel ke Benar (True), <ph name="PRODUCT_NAME" /> tidak akan lagi menampilkan perintah otomatis untuk menjadikannya browser default setelah dijalankan pertama kali. Jika kebijakan ini disetel ke Salah (False), semua perintah untuk menjadikan <ph name="PRODUCT_NAME" /> sebagai browser default akan dinonaktifkan, termasuk saat pertama kali dijalankan, dan kontrol pengguna untuk opsi ini akan disembunyikan di setelan dan menu aplikasi. Untuk menetapkan browser default di perangkat terkelola, gunakan kebijakan aplikasi default dari solusi pengelolaan <ph name="ANDROID_NAME" /> Anda.</translation>
 <translation id="4250680216510889253">Tidak</translation>
 <translation id="4251370222792468420">Chrome mencoba mengupgrade beberapa jenis subresource konten campuran (HTTP di situs HTTPS) di iOS.
 Lihat https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md untuk mengetahui detailnya.
@@ -5702,6 +5727,23 @@ Jika Anda menyetel kebijakan, pengguna tidak dapat mengubahnya di <ph name="PROD
 <translation id="4447668084338250480">Perilaku Pengalihan Intranet</translation>
 <translation id="4449469846627734399">Menetapkan konfigurasi hari pergeseran puncak daya</translation>
 <translation id="4449545651113180484">Putar layar searah jarum jam sebesar 270 derajat</translation>
+<translation id="4451614606665615389">Mengonfigurasi daftar Domain Penyediaan (PvD) yang akan digunakan <ph name="PRODUCT_NAME" /> untuk mengambil konfigurasi proxy secara dinamis.
+
+Kebijakan ini memungkinkan penentuan daftar nama domain (opsional dengan port, misalnya "api.prod.securegateway.goog:443") yang mewakili Domain Penyediaan sebagaimana ditentukan dalam RFC 8801 ("Discovering Provisioning Domain Names and Data"). Untuk setiap PvD, browser me-resolve konfigurasi JSON yang sesuai dengan membuat permintaan HTTPS ke jalur endpoint yang sudah dikenal: "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd".
+
+Setiap entri dalam daftar ini menentukan:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: ID Domain Penyediaan sebagai nama domain (opsional dengan akhiran ":port"), tanpa skema URL (seperti "https://") atau jalur.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: Konfigurasi autentikasi opsional. Jika tidak dikonfigurasi atau disetel ke "none", tidak ada autentikasi yang dilakukan. Jika disetel ke "profile_bearer_token", browser akan mengambil token akses OAuth2 dengan cakupan yang diberikan untuk akun utama yang login dan melampirkannya di header "Authorization" sebagai token "Bearer".
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Daftar opsional header HTTP kustom yang akan disertakan saat membuat kueri endpoint PvD. Nilai dinamis dapat dimasukkan, seperti "profile_id" (yang mewakili ID unik dan stabil dari profil browser di perangkat, yang memungkinkan penargetan konfigurasi per profil), "accept_language" (yang mewakili bahasa pilihan browser), atau "is_isolated_mode" (tersedia mulai versi 161; diperluas menjadi "true" atau "false" bergantung pada apakah permintaan berasal dari profil Mode Terisolasi perusahaan).
+
+Konfigurasi yang diambil diuraikan sesuai dengan skema RFC 8801. Hanya aturan pemilihan rute dan proxy terkait dengan konfigurasi proxy dari payload JSON PvD yang diterapkan. Jika kebijakan ini tidak disetel, tidak ada Domain Penyediaan yang akan dibuat kueri atau digunakan untuk mengambil konfigurasi proxy.
+
+Kebijakan ini hanya dapat disetel di tingkat pengguna jika pengguna tersebut berafiliasi dengan browser, jika browser tidak dikelola, atau jika kebijakan <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> disetel ke 1 di tingkat perangkat. Pada perangkat Android (Profil Kerja atau perangkat Terkelola Sepenuhnya yang dikelola melalui EMM) dan iOS (dikelola MDM) yang dikelola platform, <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> dengan cakupan pengguna memerlukan afiliasi pengguna Pengelolaan Cloud Browser Chrome atau penyetelan <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> ke 1 di tingkat perangkat.
+
+Kebijakan ini berlaku untuk profil reguler dan profil Mode Terisolasi Enterprise, tetapi tidak berlaku untuk mode Samaran, profil tamu, atau Tab Khusus Ephemeral di Android, termasuk pada konfigurasi yang menggunakan autentikasi "profile_bearer_token". Untuk mencegah pengguna mengabaikan Domain Penyediaan yang telah dikonfigurasi, administrator dapat mengonfigurasi <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> untuk menonaktifkan mode Samaran (perlu diperhatikan bahwa hal ini tidak memblokir Tab Khusus Ephemeral di Android) dan <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> untuk menonaktifkan profil Tamu.</translation>
 <translation id="4452653762766030431">Mengontrol fitur Berbagi File Dalam Jaringan untuk ketersediaan Chrome OS</translation>
 <translation id="445270821089253489">Mengontrol jenis informasi perangkat dan pengguna yang dilaporkan.</translation>
 <translation id="4453913621209182880">Izinkan pencetakan hanya dengan grafis latar belakang</translation>
@@ -8461,6 +8503,7 @@ Jika disetel ke salah (false), pengajar tidak dapat mengakses fitur ini.</transl
 <translation id="6075316301208933536">Jika <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> disetel ke <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />, menyetel <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> akan menyesuaikan waktu berhenti pengisian daya baterai, berdasarkan persentase pengisian daya baterai. <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> harus setidaknya 5 persen di bawah <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />.
 
       Tidak menyetel kebijakan akan memberlakukan mode pengisian daya baterai <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />.</translation>
+<translation id="6075775203983932320">ID PvD Domain Penyediaan sebagai nama domain (opsional dengan ":port"), tanpa skema atau jalur URL. URL lengkap PvD adalah https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Jika kebijakan ini disetel ke Aktif, Safe Browsing akan memercayai domain yang Anda tentukan. Safe Browsing tidak akan memeriksa domain tersebut untuk menemukan resource berbahaya seperti phishing, malware, atau software yang tidak diinginkan. Layanan perlindungan download Safe Browsing (tidak didukung di iOS) tidak akan memeriksa file hasil download yang dihosting di domain ini. Layanan perlindungan sandi Safe Browsing tidak akan memeriksa penggunaan ulang sandi.
 
 Jika kebijakan ini tidak disetel, perlindungan Safe Browsing default akan berlaku untuk semua resource.
@@ -8798,6 +8841,13 @@ mengetahui detail tambahan.</translation>
 <translation id="626942726350419209">Izinkan situs mendownload beberapa file secara otomatis</translation>
 <translation id="6270615143812355589">Aktifkan input audio</translation>
 <translation id="6270791075656665237">Larang QUIC</translation>
+<translation id="627113547395002135">Mengonfigurasi jumlah memori yang dapat digunakan oleh satu instance <ph name="PRODUCT_NAME" /> sebelum tab mulai dihapus (artinya, memori yang digunakan oleh tab akan dibebaskan dan tab harus dimuat ulang saat dialihkan) untuk menghemat memori.
+
+      Jika kebijakan ini disetel, browser akan mulai menghapus tab untuk menghemat memori setelah melampaui batas. Namun, tidak ada jaminan bahwa browser selalu berjalan di bawah batas. Setiap nilai yang kurang dari 1024 akan dibulatkan ke 1024.
+
+      Jika kebijakan ini tidak disetel, browser hanya akan mulai mencoba menghemat memori setelah mendeteksi bahwa perangkatnya memiliki jumlah memori fisik yang rendah.
+
+      Di <ph name="LINUX_OS_NAME" />, penggunaan memori diukur sebagai total jejak memori pribadi di seluruh proses (yang cocok dengan Pengelola Tugas <ph name="PRODUCT_NAME" />). Di <ph name="MS_WIN_NAME" /> dan <ph name="MAC_OS_NAME" />, batas ini diukur sebagai jumlah ukuran set residen per proses.</translation>
 <translation id="6273015149273504999">
       Menentukan daftar aplikasi dan ekstensi yang diinstal otomatis di layar login, tanpa interaksi pengguna, dan yang tidak dapat di-uninstal atau dinonaktifkan oleh pengguna.
 

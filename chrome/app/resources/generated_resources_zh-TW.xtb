@@ -4957,6 +4957,7 @@
 <translation id="6430202563517028640">將連結加入閱讀清單</translation>
 <translation id="6430814529589430811">Base64-編碼 ASCII，單一憑證</translation>
 <translation id="6431347207794742960">「<ph name="PRODUCT_NAME" />」將為這部電腦的所有使用者設定自動更新。</translation>
+<translation id="6431556523611594411">分享已開啟的分頁</translation>
 <translation id="6431970976661940755">如要存取「<ph name="DEVICE" />」的分頁，請登入並同步歷史記錄。這樣一來，閱讀清單和其他資料也能同步到所有裝置。你隨時可以前往設定停止同步。Google 可能會根據你的歷史記錄，在 Google 搜尋和其他服務提供個人化體驗。</translation>
 <translation id="6434309073475700221">捨棄</translation>
 <translation id="6434755719322447931">混亂</translation>
@@ -5734,7 +5735,6 @@
 <translation id="7235873936132740888">網站可以在你點選特定類型的連結時處理特殊工作，例如在你的電子郵件用戶端建立新郵件，或在線上日曆中新增活動</translation>
 <translation id="7237454422623102448">系統設定</translation>
 <translation id="7237820815228048635">適用於 <ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">你可能需要重新整理部分 Google 應用程式的頁面，例如 Gmail 或 YouTube。</translation>
 <translation id="7239401402533584029">協助你撰寫任何網路內容，並稍加潤飾或提供創意靈感</translation>
 <translation id="7241763419756062043">選擇你的搜尋和瀏覽品質</translation>
 <translation id="7243092385765551741">要刪除密碼金鑰嗎？</translation>

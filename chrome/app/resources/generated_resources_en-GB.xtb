@@ -4974,6 +4974,7 @@ Check your passwords at any time in <ph name="GOOGLE_PASSWORD_MANAGER" />.</tran
 <translation id="6430202563517028640">Add link to reading list</translation>
 <translation id="6430814529589430811">Base64-encoded ASCII, single certificate</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> will set up automatic updates for all users of this computer.</translation>
+<translation id="6431556523611594411">Share open tabs</translation>
 <translation id="6431970976661940755">To get your tabs from <ph name="DEVICE" />, sign in and sync history. You'll also get your reading list and more on all of your devices. You can stop syncing at any time in Settings. Google may personalise Search and other services based on your history.</translation>
 <translation id="6434309073475700221">Discard</translation>
 <translation id="6434755719322447931">Chaotic</translation>
@@ -5749,7 +5750,6 @@ You have # more compromised passwords. Google Password Manager recommends checki
 <translation id="7235873936132740888">Sites can handle special tasks when you click on certain types of links, like creating a new message in your email client or adding new events to your online calendar</translation>
 <translation id="7237454422623102448">System settings</translation>
 <translation id="7237820815228048635">For <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">You may need to refresh the pages for some Google apps, like Gmail or YouTube.</translation>
 <translation id="7239401402533584029">Helps you write anything on the web with a little extra polish or creative inspiration</translation>
 <translation id="7241763419756062043">Choose your search and browsing quality</translation>
 <translation id="7243092385765551741">Delete passkey?</translation>

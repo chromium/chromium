@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Não é possível anular esta ação</translation>
 <translation id="2969979262385602596">Falha ao iniciar sessão. Tente nov. mais tarde.</translation>
 <translation id="2975761176769946178">É necessário um URL</translation>
+<translation id="2976021065742004496">Faça compras, planeie e pergunte o que quiser sobre qualquer coisa na sua página</translation>
 <translation id="297667759942911166">Colabore em grupos de separadores</translation>
 <translation id="2986080119218811913">Voltar ao <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Para usar o Gemini no Chrome, inicie sessão no Chrome com a sua Conta Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Proteção com tecnologia de IA em tempo real contra sites, transferências e extensões perigosas, com base no envio dos seus dados de navegação para a Google</translation>
 <translation id="4231395118547300571">Notificações da verificação de segurança ativadas</translation>
 <translation id="4232817129213135694">Configure chaves de acesso para este dispositivo</translation>
+<translation id="4235373062340853035">Pergunte sobre qualquer coisa na sua página</translation>
 <translation id="4237377247299956313">Toque em <ph name="BEGIN_BOLD" />App de navegador predefinida<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Guarde o número de viajante conhecido</translation>
 <translation id="4241893428331130998">Não existem palavras-passe nem chaves de acesso guardadas</translation>
@@ -1470,6 +1472,7 @@ A Entrega também tem de estar ativada na secção Geral das Definições e os s
 <translation id="5613297089029360427">Ordenar por mais recente</translation>
 <translation id="561349411957324076">Concluído</translation>
 <translation id="5614553682702429503">Guardar a palavra-passe?</translation>
+<translation id="5614666236296939157">Pesquisa automática</translation>
 <translation id="5617769621178348890">Abrir na app Files</translation>
 <translation id="5619871095170816857">Este cartão mostra o último separador aberto usado em todos os seus dispositivos sincronizados nas últimas 24 horas.</translation>
 <translation id="5624120631404540903">Gerir palavras-passe</translation>
@@ -1980,6 +1983,7 @@ Para continuar a partir do computador, mude para <ph name="OTHER_EMAIL" />. Tem 
 <translation id="7154417656353909837">Remover moradas</translation>
 <translation id="715826717368497238">Melhores em conjunto</translation>
 <translation id="7161230316646448869">Sincronize os seus marcadores, histórico e muito mais em todos os dispositivos</translation>
+<translation id="7164359352230417740">Compare e resuma em vários separadores</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">O site <ph name="SITE_DOMAIN" /> tem autorização para usar a sua câmara sempre que visitar este site</translation>
 <translation id="7173114856073700355">Abrir Definições</translation>
@@ -2336,6 +2340,7 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="8233237502828137700">Fechar promoção de faixa</translation>
 <translation id="823339794112333264">Ativar microfone</translation>
 <translation id="8244387390464017490">Person. pág. Novo separador</translation>
+<translation id="824542549449245880">Fechar Gemini</translation>
 <translation id="8250920743982581267">Docs</translation>
 <translation id="8258734532103758067">Exportei os meus dados</translation>
 <translation id="8258999165172757081">Adicionado</translation>

@@ -4950,6 +4950,7 @@ Egiaztatu pasahitzak <ph name="GOOGLE_PASSWORD_MANAGER" /> zerbitzuan.</translat
 <translation id="6430202563517028640">Gehitu esteka irakurketa-zerrendan</translation>
 <translation id="6430814529589430811">Base64 bidez kodetutako ASCII, ziurtagiri bakarra</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> programak eguneratze automatikoak ezarriko ditu ordenagailuaren erabiltzaile guztientzat.</translation>
+<translation id="6431556523611594411">Partekatu irekitako fitxak</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> gailuko fitxak lortzeko, hasi saioa eta sinkronizatu historia. Irakurketa-zerrenda eta bestelako datuak ere eskuratuko dituzu gailu guztietan. Sinkronizatzeari uzteko, joan ezarpenetara. Baliteke Google-k Bilaketa eta beste zerbitzu batzuk pertsonalizatzea zure historiaren arabera.</translation>
 <translation id="6434309073475700221">Baztertu</translation>
 <translation id="6434755719322447931">Kaotikoa</translation>
@@ -5724,7 +5725,6 @@ Arriskuan dauden # pasahitz gehiago dauzkazu. Google-ren Pasahitz-kudeatzailea z
 <translation id="7235873936132740888">Esteka mota jakin batzuk sakatzean, webguneek zeregin bereziak bete ditzakete; esaterako, posta-bezeroan mezuak sortu edo sareko egutegian gertaerak gehitu</translation>
 <translation id="7237454422623102448">Sistemaren ezarpenak</translation>
 <translation id="7237820815228048635">Webguneak: <ph name="EXAMPLE_DOMAIN_1" /> eta <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Baliteke Google-ren aplikazio batzuen orriak freskatu behar izatea, adibidez, Gmail-enak edo YouTube-renak.</translation>
 <translation id="7239401402533584029">Sarean nahi duzuna modu landuagoan edo originalagoan idazten laguntzen dizu.</translation>
 <translation id="7241763419756062043">Aukeratu bilaketen eta arakatzeko moduaren kalitatea</translation>
 <translation id="7243092385765551741">Sarbide-gakoa ezabatu nahi duzu?</translation>

@@ -182,12 +182,14 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1176471985365269981">Sites non autorisés à modifier les fichiers ni les dossiers sur votre appareil</translation>
 <translation id="1177548198167638471">Ne plus me demander</translation>
 <translation id="1177863135347784049">Personnalisé</translation>
+<translation id="1177936198506050342">Échec de la connexion (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Autorisé à lire et à modifier ce site</translation>
 <translation id="1178581264944972037">Suspendre</translation>
 <translation id="117916940443676133">Votre clé de sécurité n'est pas protégée par un code. Pour gérer vos données de connexion, commencez par créer un code.</translation>
 <translation id="1179400851034021914">L'IBAN n'est pas valide</translation>
 <translation id="118057123461613219">Économies considérables</translation>
 <translation id="1181037720776840403">Supprimer</translation>
+<translation id="1182836053331840193">Masqué. Trouvez des widgets dans "Personnaliser Chrome"</translation>
 <translation id="1184037892196730210">Impossible de caster l'écran</translation>
 <translation id="1187214683155615962">Alerte liée à un problème de performances</translation>
 <translation id="1187722533808055681">Sorties de veille</translation>
@@ -967,6 +969,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2051669996101374349">Utilisez HTTPS autant que possible et recevez un avertissement avant de charger des sites qui ne le prennent pas en charge. Vous ne pouvez pas modifier ce paramètre, car la Protection Avancée est activée.</translation>
 <translation id="2052353138844549871">L'utilisation de Gemini Enterprise avec un profil non géré est déconseillée</translation>
 <translation id="2052723746739622752">Retirer Gemini</translation>
+<translation id="2054657007637467767">Service indisponible. Réessayez plus tard.</translation>
 <translation id="2061366302742593739">Rien à afficher</translation>
 <translation id="2061589908388230480">Si Chromium trouve l'un de vos mots de passe du fait d'une violation de données publique, le Gestionnaire de mots de passe de Google peut vous proposer de le modifier pour vous si vous êtes connecté. <ph name="BEGIN_LINK" />En savoir plus sur la modification automatisée du mot de passe<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Supprimer les données lorsque vous fermez toutes les fenêtres. Les données sont traitées de la même manière que le site que vous consultez.</translation>
@@ -1933,6 +1936,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3109161228145689140">privé, anonyme, furtif, secret, sécurité, protection contre le suivi, cookies, effacer, cache, ouvrir une fenêtre de navigation privée</translation>
 <translation id="3109206895301430738">Groupes d'onglets enregistrés</translation>
 <translation id="3109724472072898302">Réduit</translation>
+<translation id="3111160012329776038">Personnalisez cette page</translation>
 <translation id="3112378005171663295">Réduire</translation>
 <translation id="3112532142993641404">Pour accéder à vos onglets sur vos autres appareils, connectez-vous et synchronisez votre historique. Vous pourrez aussi accéder à vos favoris et à d'autres données sur tous vos appareils. Vous pouvez arrêter la synchronisation à tout moment dans les paramètres. Google peut personnaliser la Recherche et d'autres services en fonction de votre historique.</translation>
 <translation id="311347022006935575">A ajouté cet onglet</translation>
@@ -2471,6 +2475,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3666196264870170605">Vidage de débogage des cartes d'interface réseau Wi-Fi Intel</translation>
 <translation id="3666971425390608309">Téléchargement suspendu : <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Utilisez vos groupes d'onglets sur votre <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Consultez vos recherches, vos projets et vos notes d'un simple coup d'œil.</translation>
 <translation id="3668703890943804691">Tâche arrêtée</translation>
 <translation id="3670113805793654926">Appareils de n'importe quel fournisseur</translation>
 <translation id="3670159164851218963">Historique du Mode IA</translation>
@@ -2890,6 +2895,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Paramètres enregistrés. Synchronisation démarrée.</translation>
+<translation id="4091346685368677743">Partager avec l'audio du système. Le son de cet appareil sera coupé pour éviter l'effet Larsen.</translation>
 <translation id="4092709865241032354">Pour aider le Gestionnaire de mots de passe de Google à enregistrer vos informations de connexion, ajoutez votre nom d'utilisateur pour ce site</translation>
 <translation id="4093955363990068916">Fichier local :</translation>
 <translation id="4095425503313512126">La navigation et la recherche sont plus rapides</translation>
@@ -4185,6 +4191,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="5541091577812545428">Le mot de passe n'a pas été modifié</translation>
 <translation id="5542132724887566711">Profil</translation>
 <translation id="5543983818738093899">Vérification de l'état en cours…</translation>
+<translation id="5544910982070988770">Votre journée en fiches</translation>
 <translation id="554517701842997186">Moteur de rendu</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Ajouter l'onglet à un groupe}one{Ajouter l'onglet à un groupe}other{Ajouter les onglets à un groupe}}</translation>
 <translation id="554535686826424776">Trouver des bons de réduction</translation>
@@ -4958,6 +4965,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6430202563517028640">Ajouter le lien à la liste de lecture</translation>
 <translation id="6430814529589430811">Certificat unique codé Base 64 ASCII</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> va configurer les mises à jour automatiques pour tous les utilisateurs de cet ordinateur.</translation>
+<translation id="6431556523611594411">Partager les onglets ouverts</translation>
 <translation id="6431970976661940755">Pour accéder à vos onglets sur <ph name="DEVICE" />, connectez-vous et synchronisez votre historique. Vous pourrez aussi accéder à votre liste de lecture et à d'autres données sur tous vos appareils. Vous pouvez arrêter la synchronisation à tout moment dans les paramètres. Google peut personnaliser la Recherche et d'autres services en fonction de votre historique.</translation>
 <translation id="6434309073475700221">Supprimer</translation>
 <translation id="6434755719322447931">Chaotique</translation>
@@ -5129,6 +5137,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6602937173026466876">Accéder à vos imprimantes</translation>
 <translation id="6603185457265641428">Choisir de synchroniser ou non l'historique</translation>
 <translation id="6605847144724004692">Aucune note d'utilisateurs reçue.</translation>
+<translation id="6607616419565585433">Identifiants non valides (refusés par le serveur).</translation>
 <translation id="6607831829715835317">Plus d'outi&amp;ls</translation>
 <translation id="6608725880745776452">Accédez à vos mots de passe et bien plus depuis <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Les données de connexion seront stockées sur l'appareil lorsque vous quitterez le mode navigation privée. Vous pourrez vous reconnecter à ce site Web avec votre appareil plus tard.</translation>
@@ -5485,6 +5494,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="697312151395002334">Autorisé à afficher des pop-ups et à utiliser des redirections</translation>
 <translation id="69739764870135975">Si Google est aussi votre moteur de recherche par défaut, vous obtiendrez des suggestions plus pertinentes en fonction du contexte</translation>
 <translation id="6975703659587052829">mise à jour de sécurité importante</translation>
+<translation id="6977072448896632778">Requête annulée.</translation>
 <translation id="6978121630131642226">Moteurs de recherche</translation>
 <translation id="6979041727349121225">Économiseur d'énergie</translation>
 <translation id="6979044105893951891">Lancer et quitter les sessions Invité gérées</translation>
@@ -5735,7 +5745,6 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7235873936132740888">Les sites peuvent traiter des tâches particulières lorsque vous cliquez sur certains types de liens (ils peuvent, par exemple, créer un e-mail via votre client de messagerie ou ajouter des événements dans votre agenda en ligne)</translation>
 <translation id="7237454422623102448">Réglages système</translation>
 <translation id="7237820815228048635">Pour <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Vous devrez peut-être actualiser les pages de certaines applis Google, comme Gmail ou YouTube.</translation>
 <translation id="7239401402533584029">Vous aide à rédiger des textes plus peaufinés et plus inspirés sur le Web</translation>
 <translation id="7241763419756062043">Choisissez la qualité de vos recherches et de votre navigation</translation>
 <translation id="7243092385765551741">Supprimer la clé d'accès ?</translation>
@@ -5986,6 +5995,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="749028671485790643">Personne <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Vérifier les mots de passe restants</translation>
 <translation id="7493355200491857618">Identifiants de contenu protégé refusés</translation>
+<translation id="7496914811650928195">Recherche et raccourcis</translation>
 <translation id="7497981768003291373">Aucun journal texte WebRTC n'a été créé récemment.</translation>
 <translation id="7502220299952823578">Ajouter à la liste "Toujours laisser ces sites actifs"</translation>
 <translation id="7502528909759062987">Suspendre la diffusion de l'onglet sur <ph name="DEVICE_NAME" /></translation>
@@ -6947,6 +6957,7 @@ Conservez votre fichier de clé en lieu sûr. Vous en aurez besoin lors de la cr
 <translation id="8564894539416715395">Page Nouvel onglet</translation>
 <translation id="8565021320663436446">Retirer <ph name="MEMBER_FULL_NAME" /> ?</translation>
 <translation id="8566916288687510520">Nouveau mot de passe reçu</translation>
+<translation id="8567071953506976243">Parcourir les widgets</translation>
 <translation id="8569682776816196752">Aucun emplacement de destination trouvé.</translation>
 <translation id="857026972772582291">Règles <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">4 dernières semaines</translation>

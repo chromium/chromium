@@ -4979,6 +4979,7 @@
 <translation id="6430202563517028640">읽기 목록에 링크 추가</translation>
 <translation id="6430814529589430811">Base64-인코딩 ASCII, 단일 인증서</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" />에서 이 컴퓨터의 모든 사용자에 대해 자동 업데이트를 설정합니다.</translation>
+<translation id="6431556523611594411">열린 탭 공유</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" />에서 탭을 가져오려면 로그인하고 방문 기록을 동기화하세요. 이렇게 하면 모든 기기에서 내 읽기 목록 등을 사용할 수 있습니다. 언제든지 설정에서 동기화를 중지할 수 있습니다. Google에서는 사용자의 방문 기록을 기반으로 Google 검색 및 기타 서비스를 맞춤설정할 수 있습니다</translation>
 <translation id="6434309073475700221">삭제</translation>
 <translation id="6434755719322447931">혼란</translation>
@@ -5756,7 +5757,6 @@
 <translation id="7235873936132740888">사이트는 사용자가 특정 유형의 링크를 클릭할 때 이메일 클라이언트에서 새 메일을 작성하거나 온라인 캘린더에 새 일정을 추가하는 등 특정 작업을 처리할 수 있습니다.</translation>
 <translation id="7237454422623102448">시스템 설정</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_2" />, <ph name="EXAMPLE_DOMAIN_1" /></translation>
-<translation id="7238677216545503547">Gmail이나 YouTube와 같은 일부 Google 앱의 페이지를 새로고침해야 할 수도 있습니다.</translation>
 <translation id="7239401402533584029">웹에서 글을 작성할 때 조금 더 세련되게 다듬거나 창의적인 영감을 더할 수 있습니다.</translation>
 <translation id="7241763419756062043">검색 및 탐색 품질 선택</translation>
 <translation id="7243092385765551741">패스키를 삭제하시겠습니까?</translation>

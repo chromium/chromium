@@ -409,6 +409,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="144518587530125858">No se ha podido cargar la ruta "<ph name="IMAGE_PATH" />" del tema.</translation>
 <translation id="1447895950459090752">Tarjeta de vista previa que se muestra al colocar el cursor sobre una pestaña</translation>
 <translation id="1450484535522155181">Abrir perfil de invitado</translation>
+<translation id="1450831951450934841">Más información sobre la navegación automática de Gemini Enterprise</translation>
 <translation id="1451375123200651445">Página web (un único archivo)</translation>
 <translation id="1451820830020478570">Accesos directos de Chrome</translation>
 <translation id="1452651021404174820">Selecciona un dispositivo</translation>
@@ -1144,6 +1145,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="2241634353105152135">Solo una vez</translation>
 <translation id="2242687258748107519">Información del archivo</translation>
 <translation id="2243452222143104807">Pestaña inactiva</translation>
+<translation id="2243830411213202683">El contenido de la página y las URLs que use Gemini Enterprise durante una tarea se compartirán con Google y podrán revisarse por motivos de seguridad.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" />-<ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Cambiar contraseñas automáticamente</translation>
 <translation id="2246549592927364792">¿Quieres obtener descripciones de imágenes de Google?</translation>
@@ -3355,6 +3357,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="4610022258080608778">Editar combinación de teclas de selección</translation>
 <translation id="4610493438923139095">No de confianza</translation>
 <translation id="4610637590575890427">¿Tal vez quieres ir a <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise usa la navegación automática en tus pestañas para completar las tareas que le pidas. <ph name="LINK_BEGIN" />Más información<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Arrastra y suelta archivos aquí</translation>
 <translation id="461613135510474570">Oración</translation>
 <translation id="4617001782309103936">Demasiado corto</translation>
@@ -3720,6 +3723,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="4994754230098574403">Se está configurando</translation>
 <translation id="4995676741161760215">Activado, extensión habilitada</translation>
 <translation id="4997086284911172121">Sin conexión a Internet.</translation>
+<translation id="4999850761179946438">Preguntar a Gemini sobre esta imagen</translation>
 <translation id="5001526427543320409">Cookies de terceros</translation>
 <translation id="5003993274120026347">Siguiente frase</translation>
 <translation id="5005498671520578047">Copiar contraseña</translation>
@@ -4962,6 +4966,7 @@ Exponente público (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bits):
 <translation id="6430202563517028640">Añadir enlace a la lista de lectura</translation>
 <translation id="6430814529589430811">ASCII codificado en Base64, certificado único</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> configurará actualizaciones automáticas para todos los usuarios de este ordenador.</translation>
+<translation id="6431556523611594411">Compartir pestañas abiertas</translation>
 <translation id="6431970976661940755">Para ver las pestañas de <ph name="DEVICE" />, inicia sesión y sincroniza tu historial. También tendrás tu lista de lectura y otra información en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Google puede personalizar la Búsqueda y otros servicios en función de tu historial.</translation>
 <translation id="6434309073475700221">Descartar</translation>
 <translation id="6434755719322447931">Caótico</translation>
@@ -5635,6 +5640,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7130680050151101667">No mostrar esta tarjeta</translation>
 <translation id="7131040479572660648">Leer tus datos en <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> y <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Añadir pá&amp;gina...</translation>
+<translation id="7133176876277573225">Gemini Enterprise puede ayudarte a navegar por sitios, rellenar formularios o hacer otras tareas que le pidas.</translation>
 <translation id="7134227297966612037">Preguntar sobre esta página</translation>
 <translation id="7134951043985383439">Se ha descargado un archivo peligroso</translation>
 <translation id="7135729336746831607">¿Activar Bluetooth?</translation>
@@ -5738,7 +5744,6 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7235873936132740888">Los sitios pueden realizar tareas especiales cuando haces clic en ciertos tipos de enlaces, como crear un mensaje nuevo en tu cliente de correo o añadir eventos nuevos a tu calendario online.</translation>
 <translation id="7237454422623102448">Ajustes del sistema</translation>
 <translation id="7237820815228048635">De <ph name="EXAMPLE_DOMAIN_1" /> y <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Es posible que tengas que actualizar las páginas de algunas aplicaciones de Google, como Gmail o YouTube.</translation>
 <translation id="7239401402533584029">Te ayuda a escribir cualquier cosa en la Web con un poco más de precisión o inspiración creativa</translation>
 <translation id="7241763419756062043">Elegir la calidad de búsqueda y navegación</translation>
 <translation id="7243092385765551741">¿Eliminar llave de acceso?</translation>
@@ -5809,6 +5814,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7312040805247765153">No se puede instalar la aplicación</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{No se ha podido establecer la fecha de 1 evento y no se muestra}other{No se ha podido establecer la fecha de # eventos y no se muestran}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise te enseña los pasos que sigue y te pide confirmación antes de realizar acciones delicadas. Puedes detenerlo o tomar el control en cualquier momento.</translation>
 <translation id="7314989823816739632">Romántico</translation>
 <translation id="7317342082064136423">Verifica tu cuenta</translation>
 <translation id="731827437403763009">Innovaciones de IA</translation>
@@ -6072,6 +6078,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7605594153474022051">La sincronización no funciona</translation>
 <translation id="7606802863538485839">Reproducir efectos</translation>
 <translation id="7607002721634913082">En pausa</translation>
+<translation id="7611951270190687683">Usa Gemini Enterprise con cuidado. Puede cometer errores y producir resultados inesperados.</translation>
 <translation id="7612050744024016345">Todas las extensiones</translation>
 <translation id="7612497353238585898">Sitio activo</translation>
 <translation id="7612989789287281429">Iniciando sesión…</translation>

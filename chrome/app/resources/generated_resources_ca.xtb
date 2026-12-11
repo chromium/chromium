@@ -4962,6 +4962,7 @@ Assegureu-vos que no es pugui accedir a informació sensible.</translation>
 <translation id="6430202563517028640">Afegeix l'enllaç a la llista de lectura</translation>
 <translation id="6430814529589430811">ASCII codificat en Base64, certificat únic</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> configurarà les actualitzacions automàtiques per a tots els usuaris d'aquest equip.</translation>
+<translation id="6431556523611594411">Comparteix les pestanyes obertes</translation>
 <translation id="6431970976661940755">Per accedir a les pestanyes <ph name="DEVICE" />, inicia la sessió i sincronitza l'historial. També obtindràs la llista de lectura i altres dades en tots els teus dispositius. Pots aturar la sincronització en qualsevol moment a la configuració. És possible que Google personalitzi la Cerca i altres serveis en funció del teu historial.</translation>
 <translation id="6434309073475700221">Descarta els canvis</translation>
 <translation id="6434755719322447931">Caòtic</translation>
@@ -5739,7 +5740,6 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7235873936132740888">Els llocs web poden gestionar tasques especials quan fas clic en certs tipus d'enllaços, com ara crear un missatge nou al teu client de correu electrònic o afegir esdeveniments nous al teu calendari en línia</translation>
 <translation id="7237454422623102448">Configuració del sistema</translation>
 <translation id="7237820815228048635">Per a <ph name="EXAMPLE_DOMAIN_1" /> i <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">És possible que hagis d'actualitzar les pàgines d'algunes aplicacions de Google, com ara Gmail o YouTube.</translation>
 <translation id="7239401402533584029">T'ajuda a escriure qualsevol cosa al web de manera una mica més polida o amb una mica més d'inspiració creativa</translation>
 <translation id="7241763419756062043">Tria la qualitat de cerca i navegació</translation>
 <translation id="7243092385765551741">Vols suprimir la clau d'accés?</translation>

@@ -858,6 +858,7 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="2413528052993050574">Este servidor não conseguiu provar que é o domínio <ph name="DOMAIN" />; o respetivo certificado de segurança poderá ser revogado. Isto pode ser o resultado de uma configuração incorreta ou de um invasor a intercetar a sua ligação.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Escuro</translation>
+<translation id="2425492359998362660">Não assinado</translation>
 <translation id="2429702686644080813">Inicie sessão para guardar o vídeo</translation>
 <translation id="2429716554270894715">Tecido (à prova de água)</translation>
 <translation id="2436186046335138073">Permitir que <ph name="HANDLER_HOSTNAME" /> abra todos os links <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="2679659833697380">As informações são guardadas no seu dispositivo</translation>
 <translation id="2683195745483370038">Outros resultados encontrados</translation>
 <translation id="2686919536310834199">Envie feedback sobre a funcionalidade Ajuda-me a escrever.</translation>
+<translation id="2687416458665007743">Saiba mais e faça a gestão nas definições</translation>
 <translation id="2687555958734450033">Tamanho otimizado</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Sim, continuar</translation>
@@ -1171,6 +1173,7 @@ Se não permitir, isto será bloqueado pelas suas definições de privacidade. I
 <translation id="2962073860865348475">12 x 18 pol.</translation>
 <translation id="2965779286557330949">Só mais alguns segundos…</translation>
 <translation id="2967098518029543669">guarde-a na sua Conta Google</translation>
+<translation id="2970246374182665350">Enquanto tiver sessão iniciada, o domínio <ph name="DOMAIN" /> pode confirmar o endereço <ph name="EMAIL" /> em sites compatíveis para que não tenha de verificar a sua caixa de entrada. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Repetir</translation>
 <translation id="2974468223369775963">Não foi possível guardar este IBAN na sua Conta Google. Em alternativa, foi guardado no Chrome neste dispositivo. O Chrome vai perguntar-lhe novamente da próxima vez que usar este IBAN.</translation>
 <translation id="297667759942911166">Colabore em grupos de separadores</translation>

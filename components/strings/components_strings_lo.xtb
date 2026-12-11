@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">ເຊີບເວີນີ້ບໍ່ສາມາດພິສູດໄດ້ວ່າ ມັນແມ່ນ <ph name="DOMAIN" />; ໃບຢັ້ງຢືນຄວາມປອດໄພຂອງມັນອາດຈະຖືກຖອນຄືນແລ້ວ. ອັນນີ້ອາດຈະເຮັດໃຫ້ເກີດມີການປັບຕັ້ງຄ່າຜິດ ຫຼືຜູ້ໂຈມຕີອາດຈະດັກເອົາການເຊື່ອມຕໍ່ຂອງທ່ານ.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">ມືດ</translation>
+<translation id="2425492359998362660">ບໍ່ໄດ້ເຊັນ</translation>
 <translation id="2429702686644080813">ເຂົ້າສູ່ລະບົບເພື່ອບັນທຶກວິດີໂອຂອງທ່ານ</translation>
 <translation id="2429716554270894715">ຜ້າ (ກັນນ້ຳ)</translation>
 <translation id="2436186046335138073">ອະນຸຍາດໃຫ້ <ph name="HANDLER_HOSTNAME" /> ເປີດທຸກລິ້ງ <ph name="PROTOCOL" /> ບໍ?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">ລະບົບຈະບັນທຶກຂໍ້ມູນຂອງທ່ານໄວ້ໃນອຸປະກອນຂອງທ່ານ</translation>
 <translation id="2683195745483370038">ພົບຜົນການຊອກຫາອື່ນໆ</translation>
 <translation id="2686919536310834199">ສົ່ງຄຳຕິຊົມສຳລັບການຊ່ວຍຂ້ອຍຂຽນ.</translation>
+<translation id="2687416458665007743">ສຶກສາເພີ່ມເຕີມ ແລະ ຈັດການໃນການຕັ້ງຄ່າ</translation>
 <translation id="2687555958734450033">ປັບໃຫ້ພໍດີ</translation>
 <translation id="2688186765492306706">500 x 760 ມມ</translation>
 <translation id="2688969097326701645">ຕົກລົງ, ສືບຕໍ່</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 ນິ້ວ</translation>
 <translation id="2965779286557330949">ອີກພຽງສອງສາມວິນາທີ...</translation>
 <translation id="2967098518029543669">ບັນທຶກໄວ້ໃນບັນຊີ Google ຂອງທ່ານ</translation>
+<translation id="2970246374182665350">ໃນລະຫວ່າງທີ່ທ່ານເຂົ້າສູ່ລະບົບ, <ph name="DOMAIN" /> ສາມາດຢືນຢັນ <ph name="EMAIL" /> ຢູ່ເວັບໄຊທີ່ຮອງຮັບໄດ້ເພື່ອໃຫ້ທ່ານບໍ່ຕ້ອງກວດສອບກ່ອງອີເມວຂອງທ່ານ. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">ເຮັດຄືນ</translation>
 <translation id="2974468223369775963">ບໍ່ສາມາດບັນທຶກ IBAN ນີ້ໃສ່ໃນບັນຊີ Google ຂອງທ່ານໄດ້. ແຕ່ບັນທຶກໃສ່ໃນ Chrome ຢູ່ອຸປະກອນນີ້ແທນ. Chrome ຈະຖາມທ່ານອີກຄັ້ງໃນເທື່ອຕໍ່ໄປທີ່ທ່ານໃຊ້ IBAN ນີ້.</translation>
 <translation id="297667759942911166">ຮ່ວມມືໃນກຸ່ມແຖບ</translation>

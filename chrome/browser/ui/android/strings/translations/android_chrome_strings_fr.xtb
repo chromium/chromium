@@ -942,6 +942,7 @@ Votre compte Google conserve peut-être d'autres contenus d'historique de naviga
 <translation id="4628972300801601502">Stéréoscopique à 360°</translation>
 <translation id="4634124774493850572">Utiliser le mot de passe</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 mot de passe et d'autres éléments ne sont enregistrés que sur cet appareil. Pour les utiliser sur vos autres appareils, enregistrez-les dans votre compte Google.}one{# mot de passe et d'autres éléments ne sont enregistrés que sur cet appareil. Pour les utiliser sur vos autres appareils, enregistrez-les dans votre compte Google.}other{# mots de passe et d'autres éléments ne sont enregistrés que sur cet appareil. Pour les utiliser sur vos autres appareils, enregistrez-les dans votre compte Google.}}</translation>
+<translation id="4634967805680719927">Gemini et Chrome ont besoin de votre autorisation pour utiliser votre appareil photo</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 mot de passe compromis}one{# mot de passe compromis}other{# mots de passe compromis}}</translation>
 <translation id="4641919525231168205">Accéder à la page suivante</translation>
 <translation id="4642472735733036929">Suivi des prix interrompu</translation>
@@ -1044,6 +1045,7 @@ Votre compte Google conserve peut-être d'autres contenus d'historique de naviga
 <translation id="4996042648402406470">Obtenir</translation>
 <translation id="4996095658297597226">Utiliser le mot de passe suggéré ?</translation>
 <translation id="4996275162531289114">L'expérience de navigation la plus sécurisée de Google</translation>
+<translation id="4999530514893182271">Changer la photo de profil</translation>
 <translation id="5007392906805964215">Afficher</translation>
 <translation id="5010886807652684893">Vue étendue</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> souhaite se connecter</translation>

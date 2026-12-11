@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Ekki er hægt að afturkalla þessa aðgerð</translation>
 <translation id="2969979262385602596">Innskráning mistókst. Reyndu aftur síðar.</translation>
 <translation id="2975761176769946178">Vefslóð er áskilin</translation>
+<translation id="2976021065742004496">Verslaðu, skipuleggðu og spyrðu um hvað sem er á síðunni þinni</translation>
 <translation id="297667759942911166">Notaðu flipahópa fyrir samvinnuna</translation>
 <translation id="2986080119218811913">Til baka í <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Skráðu þig inn í Chrome með Google-reikningnum þínum til að nota Gemini í Chrome</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Vörn í rauntíma, knúin af gervigreind, gegn hættulegum vefsvæðum, niðurhali og viðbótum sem byggir á vefskoðunargögnunum þínum sem eru send til Google</translation>
 <translation id="4231395118547300571">Kveikt er á tilkynningum fyrir öryggisathugun</translation>
 <translation id="4232817129213135694">Settu upp aðgangslykla fyrir þetta tæki</translation>
+<translation id="4235373062340853035">Spyrðu um hvað sem er á síðunni þinni</translation>
 <translation id="4237377247299956313">Ýttu á <ph name="BEGIN_BOLD" />Sjálfgefið vafraforrit<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Vista þekkt ferðalangsnúmer</translation>
 <translation id="4241893428331130998">Engin aðgangsorð eða aðgangslyklar eru vistaðir</translation>
@@ -1470,6 +1472,7 @@ Einnig þarf að vera kveikt á Handoff í hlutanum General í Settings og tæki
 <translation id="5613297089029360427">Raða eftir nýjasta</translation>
 <translation id="561349411957324076">Lokið</translation>
 <translation id="5614553682702429503">Vista aðgangsorð?</translation>
+<translation id="5614666236296939157">Sjálfvirk leit</translation>
 <translation id="5617769621178348890">Opna í forritinu Skrár</translation>
 <translation id="5619871095170816857">Þetta spjald sýnir opna flipann sem var notaður síðast í öllum samstilltum tækjum innan síðasta sólarhrings.</translation>
 <translation id="5624120631404540903">Stjórna aðgangsorðum</translation>
@@ -1980,6 +1983,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="7154417656353909837">Fjarlægja heimilisföng</translation>
 <translation id="715826717368497238">Betri saman</translation>
 <translation id="7161230316646448869">Samstilltu bókamerkin þín, ferilinn og fleira í öllum tækjum</translation>
+<translation id="7164359352230417740">Berðu saman og taktu saman á mörgum flipum</translation>
 <translation id="7165323152084385463">Bílnúmer</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> hefur leyfi til að nota myndavélina þína þegar þú skoðar þetta vefsvæði</translation>
 <translation id="7173114856073700355">Opna stillingar</translation>
@@ -2336,6 +2340,7 @@ Til að halda áfram í tölvunni skaltu skipta í <ph name="OTHER_EMAIL" />. Þ
 <translation id="8233237502828137700">Loka borðakynningu</translation>
 <translation id="823339794112333264">Kveikja á hljóðnema</translation>
 <translation id="8244387390464017490">Sérsníða síðu nýrra flipa</translation>
+<translation id="824542549449245880">Loka Gemini</translation>
 <translation id="8250920743982581267">Skjöl</translation>
 <translation id="8258734532103758067">Ég hef flutt gögnin mín út</translation>
 <translation id="8258999165172757081">Bætt við</translation>

@@ -4974,6 +4974,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6430202563517028640">Ychwanegu dolen at y rhestr ddarllen</translation>
 <translation id="6430814529589430811">ASCII sylfaen 64 wedi'i hencodio, tystysgrif sengl</translation>
 <translation id="6431347207794742960">Bydd <ph name="PRODUCT_NAME" /> yn sefydlu diweddariadau awtomatig ar gyfer holl ddefnyddwyr y cyfrifiadur hwn.</translation>
+<translation id="6431556523611594411">Rhannu tabiau agored</translation>
 <translation id="6431970976661940755">I gael eich tabiau o <ph name="DEVICE" />, mewngofnodwch a chysonwch hanes. Byddwch hefyd yn cael eich rhestr ddarllen a rhagor ar eich holl ddyfeisiau. Gallwch stopio cysoni unrhyw bryd yn y gosodiadau. Gall Google bersonoleiddio Search a gwasanaethau eraill yn seiliedig ar eich hanes.</translation>
 <translation id="6434309073475700221">Gwaredu</translation>
 <translation id="6434755719322447931">Anhrefnus</translation>
@@ -5756,7 +5757,6 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7235873936132740888">Gall gwefannau drin tasgau arbennig pan fyddwch yn clicio ar rai mathau o ddolenni, megis creu neges newydd yn eich cleient e-bost neu ychwanegu digwyddiadau newydd at eich calendr ar-lein.</translation>
 <translation id="7237454422623102448">Gosodiadau System</translation>
 <translation id="7237820815228048635">Ar gyfer <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Mae'n bosib y bydd angen i chi ail-lwytho'r tudalennau ar gyfer rhai apiau Google, megis Gmail neu YouTube.</translation>
 <translation id="7239401402533584029">Yn eich helpu i ysgrifennu unrhyw beth ar y we gydag ychydig mwy o sglein neu ysbrydoliaeth greadigol</translation>
 <translation id="7241763419756062043">Dewiswch eich ansawdd chwilio a phori</translation>
 <translation id="7243092385765551741">Dileu cod pas?</translation>

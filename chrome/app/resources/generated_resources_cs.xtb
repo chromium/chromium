@@ -4953,6 +4953,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="6430202563517028640">Přidat odkaz do seznamu četby</translation>
 <translation id="6430814529589430811">Soubor ASCII kódovaný Base64, jeden certifikát</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> nastaví automatické aktualizace pro všechny uživatele tohoto počítače.</translation>
+<translation id="6431556523611594411">Sdílet otevřené karty</translation>
 <translation id="6431970976661940755">Pokud chcete mít k dispozici karty ze zařízení <ph name="DEVICE" />, přihlaste se a synchronizujte historii. Navíc budete mít svůj seznam četby a další položky k dispozici na všech svých zařízeních. Synchronizaci můžete v nastavení kdykoli zastavit. Google může personalizovat Vyhledávání a další služby na základě vaší historie.</translation>
 <translation id="6434309073475700221">Zahodit</translation>
 <translation id="6434755719322447931">Chaotická</translation>
@@ -5732,7 +5733,6 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7235873936132740888">Weby mohou provádět speciální úlohy, když kliknete na určité typy odkazů, např. vytvořit novou zprávu v e-mailovém klientu nebo přidat novou událost do online kalendáře.</translation>
 <translation id="7237454422623102448">Nastavení systému</translation>
 <translation id="7237820815228048635">Pro <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Možná budete muset obnovit stránky některých aplikací Google, jako je Gmail nebo YouTube.</translation>
 <translation id="7239401402533584029">Pomůže vám psát na internetu lépe nebo kreativněji</translation>
 <translation id="7241763419756062043">Vyberte si kvalitu vyhledávání a procházení</translation>
 <translation id="7243092385765551741">Smazat přístupový klíč?</translation>

@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Сървърът не можа да докаже, че е <ph name="DOMAIN" />; възможно е сертификатът му за сигурност да е оттеглен. Това може да се дължи на неправилно конфигуриране или на прихващане на връзката ви от атакуващ.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Тъмно</translation>
+<translation id="2425492359998362660">Без подпис</translation>
 <translation id="2429702686644080813">Влезте в профила си, за да запазите видеоклипа си</translation>
 <translation id="2429716554270894715">Текстил (водоустойчив)</translation>
 <translation id="2436186046335138073">Да се разреши ли на <ph name="HANDLER_HOSTNAME" /> да отваря всички връзки от типа „<ph name="PROTOCOL" />“?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Информацията ви се запазва на устройството ви</translation>
 <translation id="2683195745483370038">Намерени са други резултати</translation>
 <translation id="2686919536310834199">Изпращане на отзиви за функцията за помощ при писане.</translation>
+<translation id="2687416458665007743">Научете повече и управлявайте в настройките</translation>
 <translation id="2687555958734450033">Напасване</translation>
 <translation id="2688186765492306706">500 x 760 мм</translation>
 <translation id="2688969097326701645">Да, продължаване</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 инча</translation>
 <translation id="2965779286557330949">Само още няколко секунди...</translation>
 <translation id="2967098518029543669">запазете я в профила си в Google</translation>
+<translation id="2970246374182665350">Докато сте влезли в профила си, <ph name="DOMAIN" /> може да потвърждава <ph name="EMAIL" /> в поддържаните сайтове, за да не се налага да проверявате входящата си поща. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Възстановяване</translation>
 <translation id="2974468223369775963">Този IBAN номер не бе запазен в профила ви в Google. Вместо това е запазен в Chrome на това устройство. Chrome ще ви попита отново следващия път, когато използвате този IBAN номер.</translation>
 <translation id="297667759942911166">Сътрудничество в групи раздели</translation>

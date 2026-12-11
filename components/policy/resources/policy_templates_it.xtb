@@ -3384,7 +3384,7 @@ Questa policy verrà rimossa in futuro.</translation>
 
       Quando questa policy non è impostata, l'UI dei controlli di riproduzione dei contenuti multimediali è disponibile per impostazione predefinita per le sessioni <ph name="PRODUCT_NAME" /> avviate da altri dispositivi sulla rete locale, tranne che per gli utenti aziendali su <ph name="PRODUCT_OS_NAME" />, dove è disattivata per impostazione predefinita.
 
-      Se la policy <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> è disattivata, il suo valore non ha alcun effetto perché l'intera funzionalità <ph name="PRODUCT_NAME" /> è disattivata.</translation>
+      Se la policy <ph name="ENABLE_MEDIA_ROUTER_POLICY_NAME" /> è disattivata, il valore di questa policy non ha alcun effetto perché l'intera funzionalità <ph name="PRODUCT_NAME" /> è disattivata.</translation>
 <translation id="299127280603727143">Un gruppo di policy relative alle impostazioni di accesso alla rete locale.  Visita la pagina https://developer.chrome.com/blog/local-network-access</translation>
 <translation id="2994453006332740426">Questa policy consente di stabilire se gli utenti possono installare app web tramite il browser.
 Se attivi questa policy o non la configuri, gli utenti possono installare le app web tramite il browser.
@@ -5287,7 +5287,7 @@ Se è impostata anche la policy <ph name="DOH_TEMPLATES_POLICY_NAME" />, viene p
 I domini devono essere indicati sotto forma di nome di dominio completo (FQDN) o come suffissi di dominio indicati utilizzando come prefisso il carattere jolly speciale "*".
 
 I domini con formato errato verranno ignorati.</translation>
-<translation id="4238444187386513363">Impostando la policy su All (0) (Tutti (0)) o lasciandola non configurata, gli utenti avranno la libertà di importare, rimuovere e modificare le impostazioni di attendibilità e i vincoli dei certificati CA importati personalmente tramite Certificate Manager. Gli utenti non possono modificare le impostazioni di attendibilità dei certificati integrati (Chrome Root Store). Impostando la policy su None (2) (Nessuna (2)), gli utenti possono visualizzare i certificati CA, ma non possono gestirli.
+<translation id="4238444187386513363">Impostando la policy su Tutti (0) o lasciandola non configurata, gli utenti potranno importare, rimuovere e modificare le impostazioni di attendibilità e i vincoli dei certificati CA importati personalmente tramite Certificate Manager. Gli utenti non possono modificare le impostazioni di attendibilità dei certificati integrati (Chrome Root Store). Impostando la policy su Nessuno (2), gli utenti possono visualizzare i certificati CA, ma non possono gestirli.
 
 L'opzione UserOnly (1) è deprecata e si comporta come Tutti (0).</translation>
 <translation id="4238777612788632629">Riavvia rapidamente se obsoleta</translation>
@@ -7385,7 +7385,7 @@ le scorciatoie basate sul tasto Ricerca saranno quelle predefinite.</translation
 
       Se questa policy non viene impostata o viene lasciata vuota, il messaggio predefinito della scadenza dell'aggiornamento automatico viene mostrato all'utente in entrambi i casi citati.
       Il messaggio della scadenza dell'aggiornamento automatico deve essere composto da testo normale, senza alcuna formattazione. Non sono consentiti markup.</translation>
-<translation id="5446194691429257819">Consenti agli utenti di gestire i certificati utente (deprecata)</translation>
+<translation id="5446194691429257819">Consenti agli utenti di gestire i certificati utente (deprecato)</translation>
 <translation id="544654037134815017">Questa policy controlla la visibilità delle schede visualizzate nella pagina Nuova scheda. Le schede indicano i punti di ingresso per iniziare i percorsi utente più comuni in base al comportamento di navigazione degli utenti.
 
       Se la policy è impostata su Attivata e se sono disponibili contenuti, la pagina Nuova scheda mostrerà le schede.

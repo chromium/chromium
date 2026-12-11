@@ -529,6 +529,13 @@ Remarque : Cette règle empêche uniquement la suppression manuelle depuis l'UI
 <translation id="1392703142209771447">Expression régulière correspondant à l'ID de l'imprimante.</translation>
 <translation id="1393485621820363363">Imprimantes d'appareils d'entreprise activées</translation>
 <translation id="1395505489889158859">Autorisez l'envoi du nom d'utilisateur et du nom de fichier aux imprimantes en natif</translation>
+<translation id="1395535539622745621">Valeur de l'en-tête, qui peut contenir des espaces réservés que le navigateur remplacera dynamiquement :
+
+* "${profile_id}" : remplacé par un identifiant unique et stable, représentant le profil spécifique du navigateur sur l'appareil (tel que généré par le service d'ID de profil du navigateur).
+
+* "${accept_language}" : remplacé par les langues préférées actuelles du navigateur.
+
+* "${is_isolated_mode}" : prend la valeur "true" si la requête provient d'un profil d'entreprise en mode isolé ou "false" dans le cas contraire. Disponible à partir de la version 161.</translation>
 <translation id="1395988776118675626">Activer la fonctionnalité "Mémoriser le mot de passe" pour Kerberos</translation>
 <translation id="1396119629372155901">Fonctionnalité ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes désactivée</translation>
 <translation id="1397855852561539316">URL de suggestions de recherche du moteur de recherche par défaut</translation>
@@ -2922,6 +2929,17 @@ Si cette règle est désactivée ou qu'elle n'est pas configurée, les utilisate
       Si cette règle n'est pas configurée, ou si elle est définie sur "True", la visionneuse de PDF peut annoter ces fichiers.
 
       Si cette règle est définie sur "False", la visionneuse de PDF ne peut pas annoter ces fichiers.</translation>
+<translation id="2768760584140302840">Cette règle détermine si l'utilisateur est autorisé à importer ses données de navigation existantes dans un profil géré, créé après la connexion d'un compte géré dans la zone de contenu.
+
+Si cette règle n'est pas configurée ou si elle est définie sur <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (valeur 1), l'utilisateur peut choisir d'importer ou non ses données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil est visible et décochée par défaut.
+
+Si cette règle est définie sur <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (valeur 2), l'utilisateur peut choisir d'importer ou non les données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil est visible et cochée par défaut. Cette option n'est autorisée que sur les appareils gérés et ne prend effet que lorsqu'elle est configurée au niveau de la machine. Configurer cette option au niveau de l'utilisateur pour le compte qui se connecte n'a aucun effet.
+
+Si cette règle est définie sur <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (valeur 3), l'utilisateur ne peut pas importer les données de navigation existantes dans le profil géré. La case à cocher dans la boîte de dialogue de création de profil n'est pas visible.
+
+Si les données de navigation existantes sont importées dans le profil géré, le profil actuel devient géré. Aucun autre profil n'est créé.
+
+Si les données de navigation existantes ne sont pas importées dans le profil géré, un profil vierge est créé. Les données de navigation existantes restent dans un profil non géré, auquel l'utilisateur peut toujours accéder par le biais du sélecteur de profil.</translation>
 <translation id="2769952903507981510">Configurer le nom de domaine requis pour les hôtes d'accès à distance</translation>
 <translation id="2770376586681635746">Détermine si les utilisateurs peuvent ajouter des comptes Kerberos.
 
@@ -5199,6 +5217,13 @@ Pour en savoir plus sur les formats d'URL de sites valides, veuillez consulter h
 
 Si cette règle n'est pas configurée, la valeur globale par défaut est utilisée pour tous les sites. Cette valeur est configurée par la règle <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (Paramètre de détection d'inactivité par défaut) si celle-ci est définie ou, à défaut, par la configuration personnelle de l'utilisateur.</translation>
 <translation id="4248277954659222481">Autoriser la lecture automatique des contenus multimédias pour les formats d'URL sur liste d'autorisation</translation>
+<translation id="4248722430554973477">Si cette règle est définie sur "True", <ph name="PRODUCT_NAME" /> vérifie toujours au démarrage s'il est le navigateur par défaut et, si possible, s'enregistre automatiquement. Si cette règle est définie sur "False", <ph name="PRODUCT_NAME" /> ne vérifie jamais s'il est le navigateur par défaut et désactive les commandes utilisateur concernant cette option.
+
+      Si cette règle n'est pas configurée, <ph name="PRODUCT_NAME" /> permet à l'utilisateur de définir s'il s'agit du navigateur par défaut et, si ce n'est pas le cas, si des notifications doivent s'afficher.
+
+      Remarque : Pour les administrateurs <ph name="MS_WIN_NAME" />, ce paramètre ne peut être activé que pour les ordinateurs sous Windows 7. Pour les versions ultérieures, vous devez déployer un fichier d'associations d'applications par défaut définissant <ph name="PRODUCT_NAME" /> comme le gestionnaire des protocoles <ph name="HTTPS_PROTOCOL" /> et <ph name="HTTP_PROTOCOL" /> (et éventuellement du protocole <ph name="FTP_PROTOCOL" /> ainsi que d'autres formats de fichiers). Consultez l'aide de Chrome (https://support.google.com/chrome?p=make_chrome_default_win).
+
+      Sous <ph name="ANDROID_NAME" />, <ph name="PRODUCT_NAME" /> ne peut pas se configurer automatiquement comme navigateur par défaut. Si cette règle est définie sur "True", elle empêche <ph name="PRODUCT_NAME" /> d'afficher automatiquement des invites pour en faire le navigateur par défaut après la première exécution. Si cette règle est définie sur "False", elle désactive toutes les invites à faire de <ph name="PRODUCT_NAME" /> le navigateur par défaut, y compris lors de la première exécution, et masque les commandes utilisateur pour cette option dans les paramètres et le menu de l'application. Pour définir le navigateur par défaut sur les appareils gérés, utilisez les règles d'application par défaut de votre solution de gestion <ph name="ANDROID_NAME" />.</translation>
 <translation id="4250680216510889253">Non</translation>
 <translation id="4251370222792468420">Chrome tente de mettre à niveau certains types de sous-ressources de contenu mixte (HTTP sur un site HTTPS) sur iOS.
 Pour en savoir plus, consultez la page https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md.
@@ -5478,6 +5503,23 @@ Si cette règle est configurée, les utilisateurs ne peuvent pas la modifier dan
 <translation id="4447668084338250480">Comportement de redirection vers un intranet</translation>
 <translation id="4449469846627734399">Définir la configuration quotidienne de l'alimentation alternée en heures pleines</translation>
 <translation id="4449545651113180484">Faire pivoter l'écran vers la droite de 270 degrés</translation>
+<translation id="4451614606665615389">Configure une liste de domaines de provisionnement (PvD) que <ph name="PRODUCT_NAME" /> utilisera pour récupérer dynamiquement les configurations de proxy.
+
+Cette règle permet de spécifier une liste de noms de domaine (éventuellement avec un port, par exemple "api.prod.securegateway.goog:443") représentant des domaines de provisionnement, comme défini dans le document RFC 8801 ("Discovering Provisioning Domain Names and Data"). Pour chaque PvD, le navigateur résout la configuration JSON correspondante en envoyant une requête HTTPS au chemin d'accès du point de terminaison connu : "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd".
+
+Chaque entrée de la liste spécifie :
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" /> : identifiant du domaine de provisionnement en tant que nom de domaine (éventuellement avec un suffixe ":port"), sans schéma d'URL (tel que "https://") ni chemin d'accès.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" /> : configuration d'authentification facultative. Si elle n'est pas configurée ou est définie sur "none", aucune authentification n'est effectuée. Lorsque cette valeur est définie sur "profile_bearer_token", le navigateur récupère un jeton d'accès OAuth2 avec le niveau d'accès fourni pour le compte principal connecté et l'ajoute à l'en-tête "Authorization" en tant que jeton de support.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" /> : liste facultative d'en-têtes HTTP personnalisés à inclure lorsque le point de terminaison PvD est interrogé. Des valeurs dynamiques peuvent être injectées, comme "profile_id" (qui représente un identifiant unique et stable du profil du navigateur sur l'appareil, permettant un ciblage par configuration de profil), "accept_language" (qui représente les langues préférées du navigateur) ou "is_isolated_mode" (disponible à partir de la version 161 ; prend la valeur "true" ou "false" selon que la requête provient ou non d'un profil d'entreprise en mode isolé).
+
+Les configurations récupérées sont analysées conformément au schéma du document RFC 8801. Seuls les règles de routage liées à la configuration du proxy et les proxys issus de la charge utile JSON du PvD sont appliqués. Si cette règle n'est pas configurée, aucun domaine de provisionnement n'est interrogé ni utilisé pour récupérer les configurations de proxy.
+
+Cette règle ne peut être définie au niveau de l'utilisateur que si celui-ci est affilié au navigateur, si le navigateur n'est pas géré ou si la règle <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> est définie sur 1 au niveau de la machine. Sur les appareils Android (profil professionnel ou appareils entièrement gérés via EMM) et iOS (administrés par MDM) gérés par la plate-forme, <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> au niveau de l'utilisateur nécessite soit l'affiliation de l'utilisateur à la gestion cloud du navigateur Chrome, soit la définition de <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> sur 1 au niveau de la machine.
+
+Cette règle s'applique aux profils standards et aux profils d'entreprise en mode isolé. Elle ne s'applique pas au mode navigation privée, aux profils invité ni aux onglets personnalisés éphémères sur Android, y compris pour les configurations utilisant l'authentification "profile_bearer_token". Afin d'empêcher les utilisateurs de contourner les domaines de provisionnement configurés, les administrateurs peuvent configurer <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> pour désactiver le mode navigation privée (notez que cela ne bloque pas les onglets personnalisés éphémères sur Android) et <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> pour désactiver les profils invité.</translation>
 <translation id="4452653762766030431">Vérifie la disponibilité de Partages de fichiers en réseau pour Chrome OS</translation>
 <translation id="445270821089253489">Contrôle le type d'informations figurant dans les rapports sur les utilisateurs et les appareils.</translation>
 <translation id="4453913621209182880">Autoriser l'impression uniquement avec des images de fond</translation>
@@ -8158,6 +8200,7 @@ Si la règle est définie sur "False", les enseignants ne peuvent pas accéder �
 <translation id="6075316301208933536">La règle "<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />" permet de personnaliser le pourcentage à partir duquel la recharge de la batterie doit s'arrêter (si la règle "<ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" />" est définie sur "<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />"). La valeur de la règle "<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" />" doit être inférieure d'au moins cinq points par rapport à celle de la règle "<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />".
 
       Si cette règle n'est pas configurée, le mode <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> de recharge de la batterie est alors appliqué.</translation>
+<translation id="6075775203983932320">ID PvD du domaine de provisionnement sous forme de nom de domaine (éventuellement avec ":port"), sans schéma d'URL ni chemin d'accès. L'URL complète du PvD sera : https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Si cette règle est activée, la fonctionnalité de navigation sécurisée juge fiables les domaines que vous avez spécifiés. Autrement dit, elle ne vérifie pas si des ressources présentent un danger (hameçonnage, logiciels malveillants ou indésirables, par exemple). La protection des téléchargements de la navigation sécurisée (non compatible avec iOS) ne vérifie pas les téléchargements hébergés sur ces domaines. De même, le service de protection par mot de passe ne vérifie pas si un mot de passe est réutilisé.
 
 Si cette règle n'est pas configurée, la navigation sécurisée applique sa protection par défaut à toutes les ressources.
@@ -8447,6 +8490,13 @@ Pour en savoir plus, consultez https://developer.chrome.com/blog/immutable-docum
 <translation id="626942726350419209">Autoriser les sites à télécharger automatiquement plusieurs fichiers</translation>
 <translation id="6270615143812355589">Activer l'entrée audio</translation>
 <translation id="6270791075656665237">Interdire le protocole QUIC</translation>
+<translation id="627113547395002135">Configure la quantité de mémoire qu'une seule instance de <ph name="PRODUCT_NAME" /> peut utiliser avant que des onglets ne commencent à être libérés (c'est-à-dire que la mémoire occupée par l'onglet est récupérée et que celui-ci doit être rechargé lorsque l'utilisateur y revient) afin d'économiser de la mémoire.
+
+      Si cette règle est configurée, le navigateur commence à libérer des onglets pour économiser de la mémoire une fois la limite dépassée. Il n'est cependant pas garanti que le navigateur fonctionne toujours en deçà de cette limite. Toute valeur inférieure à 1 024 sera arrondie à 1 024.
+
+      Si cette règle n'est pas configurée, le navigateur ne tente d'économiser de la mémoire que s'il détecte que la quantité de mémoire physique sur la machine est faible.
+
+      Sur <ph name="LINUX_OS_NAME" />, l'utilisation de la mémoire est mesurée comme l'espace mémoire privé total utilisé par les processus (correspondant au gestionnaire de tâches <ph name="PRODUCT_NAME" />). Sur <ph name="MS_WIN_NAME" /> et <ph name="MAC_OS_NAME" />, elle est mesurée comme la somme des tailles de la mémoire résidente par processus.</translation>
 <translation id="6273015149273504999">
       Définit la liste des applications et extensions qui sont installées silencieusement sur l'écran de connexion, sans aucune intervention de l'utilisateur, et que celui-ci ne peut pas désinstaller ni désactiver.
 

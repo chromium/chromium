@@ -3647,7 +3647,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="490375751687810070">Verticale</translation>
 <translation id="4906679076183257864">Ripristina impostazioni predefinite</translation>
 <translation id="4907129260985716018">Scegli quando questa estensione può leggere e modificare i tuoi dati dei siti</translation>
-<translation id="4908893273698037926">Fai clic su "Solo quando fai clic sull'estensione" per visualizzare tutte le opzioni relative alle autorizzazioni</translation>
+<translation id="4908893273698037926">Fai clic su "Solo quando fai clic sull'estensione" per visualizzare tutte le opzioni per le autorizzazioni</translation>
 <translation id="4912643508233590958">Riattivazioni</translation>
 <translation id="4913209098186576320">Questo file potrebbe essere pericoloso<ph name="LINE_BREAK" />Questo controllo sta richiedendo più tempo del solito…</translation>
 <translation id="4915961947098019832">Possono mostrare immagini</translation>
@@ -4963,6 +4963,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="6430202563517028640">Aggiungi link all'elenco di lettura</translation>
 <translation id="6430814529589430811">ASCII con codifica Base64, singolo certificato</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> imposterà gli aggiornamenti automatici per tutti gli utenti di questo computer.</translation>
+<translation id="6431556523611594411">Condividi schede aperte</translation>
 <translation id="6431970976661940755">Accedi e sincronizza la cronologia per recuperare le schede dal <ph name="DEVICE" />. Potrai anche accedere all'elenco di lettura e molto altro su tutti i tuoi dispositivi. Puoi interrompere la sincronizzazione in qualsiasi momento nelle impostazioni. Google potrebbe personalizzare la Ricerca e altri servizi in base alla tua cronologia.</translation>
 <translation id="6434309073475700221">Elimina</translation>
 <translation id="6434755719322447931">Caotico</translation>
@@ -5740,7 +5741,6 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7235873936132740888">I siti possono gestire attività speciali quando fai clic su determinati tipi di link, ad esempio la creazione di un nuovo messaggio nel tuo client di posta o l'aggiunta di nuovi eventi al tuo calendario online</translation>
 <translation id="7237454422623102448">Impostazioni di sistema</translation>
 <translation id="7237820815228048635">Per <ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Potresti dover aggiornare le pagine di alcune app Google, come Gmail o YouTube.</translation>
 <translation id="7239401402533584029">Ti aiuta a scrivere qualsiasi cosa sul web con un tocco di eleganza in più o con ispirazione creativa</translation>
 <translation id="7241763419756062043">Scegli la qualità di navigazione e ricerca</translation>
 <translation id="7243092385765551741">Vuoi eliminare la passkey?</translation>

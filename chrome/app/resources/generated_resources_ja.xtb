@@ -4967,6 +4967,7 @@
 <translation id="6430202563517028640">リーディング リストにリンクを追加</translation>
 <translation id="6430814529589430811">Base64 エンコード ASCII 形式の単一の証明書</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> は、このコンピュータのすべてのユーザーに対して自動更新を設定します。</translation>
+<translation id="6431556523611594411">開いているタブを共有する</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> のタブにアクセスできるようにするには、ログインして履歴を同期します。同期すると、リーディング リストなどもすべてのデバイスで使用できるようになります。同期は [設定] でいつでも停止できます。Google では、履歴に基づいて検索やその他のサービスをカスタマイズすることがあります。</translation>
 <translation id="6434309073475700221">破棄</translation>
 <translation id="6434755719322447931">無秩序</translation>
@@ -5745,7 +5746,6 @@
 <translation id="7235873936132740888">特定の種類のリンクをクリックしたときに、メール クライアントで新しいメールを作成したり、オンライン カレンダーに新しい予定を追加したりといったタスクをサイトで処理できるようにします</translation>
 <translation id="7237454422623102448">システム設定</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />、<ph name="EXAMPLE_DOMAIN_2" /></translation>
-<translation id="7238677216545503547">Gmail や YouTube などの一部の Google アプリでは、ページの更新が必要になる場合があります。</translation>
 <translation id="7239401402533584029">ウェブ上で文章を作成する際に、より洗練された表現やクリエイティブな表現が提案されます</translation>
 <translation id="7241763419756062043">検索とブラウジングの品質を選択する</translation>
 <translation id="7243092385765551741">パスキーを削除しますか？</translation>

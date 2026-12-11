@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Tindakan ini tidak dapat diurungkan</translation>
 <translation id="2969979262385602596">Gagal masuk. Coba lagi nanti.</translation>
 <translation id="2975761176769946178">URL wajib diisi</translation>
+<translation id="2976021065742004496">Belanja, buat rencana, dan tanyakan apa pun di halaman Anda</translation>
 <translation id="297667759942911166">Berkolaborasi dalam grup tab</translation>
 <translation id="2986080119218811913">Kembali ke <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Untuk menggunakan Gemini di Chrome, login ke Chrome dengan Akun Google Anda</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Perlindungan berteknologi AI secara real-time terhadap situs, download, dan ekstensi berbahaya yang didasarkan pada data penjelajahan yang dikirim ke Google</translation>
 <translation id="4231395118547300571">Notifikasi Pemeriksaan Keamanan diaktifkan</translation>
 <translation id="4232817129213135694">Siapkan kunci sandi untuk perangkat ini</translation>
+<translation id="4235373062340853035">Tanyakan tentang apa pun di halaman Anda</translation>
 <translation id="4237377247299956313">Ketuk <ph name="BEGIN_BOLD" />Aplikasi Browser Default<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Simpan Known Traveler Number</translation>
 <translation id="4241893428331130998">Tidak ada sandi atau kunci sandi tersimpan</translation>
@@ -1470,6 +1472,7 @@ Handoff juga harus diaktifkan pada bagian General di Settings, dan perangkat And
 <translation id="5613297089029360427">Urutkan menurut yang terbaru</translation>
 <translation id="561349411957324076">Selesai</translation>
 <translation id="5614553682702429503">Simpan sandi?</translation>
+<translation id="5614666236296939157">Penelusuran otomatis</translation>
 <translation id="5617769621178348890">Buka di Aplikasi Files</translation>
 <translation id="5619871095170816857">Kartu ini menampilkan tab terbuka yang terakhir digunakan di semua perangkat yang disinkronkan dalam 24 jam terakhir.</translation>
 <translation id="5624120631404540903">Kelola sandi</translation>
@@ -1980,6 +1983,7 @@ Untuk melanjutkan dari komputer, beralihlah ke <ph name="OTHER_EMAIL" />. Anda a
 <translation id="7154417656353909837">Hapus alamat</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Sinkronkan bookmark, histori, &amp; lainnya di semua perangkat</translation>
+<translation id="7164359352230417740">Bandingkan dan ringkas di beberapa tab</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> diizinkan menggunakan kamera Anda setiap kali Anda mengunjungi situs ini</translation>
 <translation id="7173114856073700355">Buka Setelan</translation>
@@ -2336,6 +2340,7 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="8233237502828137700">Tutup banner promo</translation>
 <translation id="823339794112333264">Aktifkan mikrofon</translation>
 <translation id="8244387390464017490">Sesuaikan halaman tab baru</translation>
+<translation id="824542549449245880">Tutup Gemini</translation>
 <translation id="8250920743982581267">Dokumen</translation>
 <translation id="8258734532103758067">Saya telah mengekspor data saya</translation>
 <translation id="8258999165172757081">Ditambahkan</translation>

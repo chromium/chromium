@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Denne handling kan ikke fortrydes</translation>
 <translation id="2969979262385602596">Login mislykkedes. Prøv igen senere.</translation>
 <translation id="2975761176769946178">En webadresse er påkrævet</translation>
+<translation id="2976021065742004496">Shop, planlæg, og stil spørgsmål om alt direkte på din side</translation>
 <translation id="297667759942911166">Samarbejd i fanegrupper</translation>
 <translation id="2986080119218811913">Tilbage til <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Hvis du vil bruge Gemini i Chrome, skal du logge ind i Chrome med din Google-konto</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">AI-baseret beskyttelse i realtid mod skadelige websites, downloads og udvidelser, der er baseret på dine browserdata, som sendes til Google</translation>
 <translation id="4231395118547300571">Notifikationer om Sikkerhedstjek er aktiveret</translation>
 <translation id="4232817129213135694">Konfigurer adgangsnøgler for denne enhed</translation>
+<translation id="4235373062340853035">Stil spørgsmål om alt direkte på din side</translation>
 <translation id="4237377247299956313">Tryk på <ph name="BEGIN_BOLD" />Standardapp til browsing<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Gem Known Traveler-nummer</translation>
 <translation id="4241893428331130998">Der er ingen gemte adgangskoder eller adgangsnøgler</translation>
@@ -1470,6 +1472,7 @@ Handoff skal være aktiveret i afsnittet Generelt i Indstillinger, og dine enhed
 <translation id="5613297089029360427">Sortér efter seneste</translation>
 <translation id="561349411957324076">Afsluttet</translation>
 <translation id="5614553682702429503">Vil du gemme adgangskoden?</translation>
+<translation id="5614666236296939157">Automatisk søgning</translation>
 <translation id="5617769621178348890">Åbn i appen Filer</translation>
 <translation id="5619871095170816857">Dette kort viser den åbne fane, du senest har brugt på alle dine synkroniserede enheder inden for de seneste 24 timer.</translation>
 <translation id="5624120631404540903">Administrer adgangskoder</translation>
@@ -1980,6 +1983,7 @@ Skift til <ph name="OTHER_EMAIL" /> for at fortsætte på din computer. Du får 
 <translation id="7154417656353909837">Fjern adresser</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Synkroniser dine adgangskoder, din historik og meget mere på alle enheder</translation>
+<translation id="7164359352230417740">Sammenlign og opsummer på tværs af flere faner</translation>
 <translation id="7165323152084385463">Stelnummer</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> har tilladelse til at bruge dit kamera, når du besøger dette website</translation>
 <translation id="7173114856073700355">Åbn Indstillinger</translation>
@@ -2336,6 +2340,7 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="8233237502828137700">Luk bannerpromovering</translation>
 <translation id="823339794112333264">Aktivér mikrofon</translation>
 <translation id="8244387390464017490">Tilpas siden Ny fane</translation>
+<translation id="824542549449245880">Luk Gemini</translation>
 <translation id="8250920743982581267">Dokumenter</translation>
 <translation id="8258734532103758067">Jeg har eksporteret mine data</translation>
 <translation id="8258999165172757081">Tilføjet</translation>

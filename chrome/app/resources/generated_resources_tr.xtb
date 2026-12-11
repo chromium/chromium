@@ -4959,6 +4959,7 @@ Hassas bilgileri vermediğinizden emin olun.</translation>
 <translation id="6430202563517028640">Bağlantıyı okuma listesine ekle</translation>
 <translation id="6430814529589430811">Base64 kodlu ASCII, tek sertifika</translation>
 <translation id="6431347207794742960"><ph name="PRODUCT_NAME" /> bu bilgisayarın tüm kullanıcıları için otomatik güncellemeleri ayarlar.</translation>
+<translation id="6431556523611594411">Açık sekmeleri paylaş</translation>
 <translation id="6431970976661940755"><ph name="DEVICE" /> cihazındaki sekmelerinize ulaşmak için oturum açıp geçmişi senkronize edin. Ayrıca, tüm cihazlarınızdaki okuma listenize ve diğer öğelere de erişebilirsiniz. Senkronizasyonu istediğiniz zaman ayarlardan durdurabilirsiniz. Google, geçmişinize dayalı olarak Arama'yı ve diğer hizmetleri kişiselleştirebilir.</translation>
 <translation id="6434309073475700221">Kapat</translation>
 <translation id="6434755719322447931">Kaotik</translation>
@@ -5734,7 +5735,6 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="7235873936132740888">Siteler, belirli türde bağlantıları tıkladığınızda e-posta istemcinizde yeni bir mesaj oluşturmak veya çevrimiçi takviminize yeni etkinlikler eklemek gibi özel görevler gerçekleştirebilir</translation>
 <translation id="7237454422623102448">Sistem Ayarları</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> için</translation>
-<translation id="7238677216545503547">Gmail veya YouTube gibi bazı Google uygulamalarının sayfalarını yenilemeniz gerekebilir.</translation>
 <translation id="7239401402533584029">Web'de yazdıklarınızı iyileştirmenize veya yaratıcı fikirler bulmanıza yardımcı olur</translation>
 <translation id="7241763419756062043">Arama ve tarama kalitenizi seçin</translation>
 <translation id="7243092385765551741">Geçiş anahtarı silinsin mi?</translation>

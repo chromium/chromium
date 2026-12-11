@@ -858,6 +858,7 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
 <translation id="2413528052993050574">Šis serveris nevarēja pierādīt, ka šī ir vietne <ph name="DOMAIN" />; tās drošības sertifikāts, iespējams, ir atsaukts. Iespējams, tas ir nepareizas konfigurācijas dēļ vai arī kāds ir ļaunprātīgi izmantojis jūsu savienojumu.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Tumšs</translation>
+<translation id="2425492359998362660">Neparakstīts</translation>
 <translation id="2429702686644080813">Pierakstieties, lai saglabātu videoklipu</translation>
 <translation id="2429716554270894715">Audums (ūdensdrošs)</translation>
 <translation id="2436186046335138073">Vai atļaut <ph name="HANDLER_HOSTNAME" /> atvērt visas <ph name="PROTOCOL" /> saites?</translation>
@@ -1021,6 +1022,7 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
 <translation id="2679659833697380">Jūsu informācija tiek saglabāta jūsu ierīcē.</translation>
 <translation id="2683195745483370038">Citi atrastie rezultāti</translation>
 <translation id="2686919536310834199">Sūtiet atsauksmes par funkciju “Palīdzība rakstīšanā”.</translation>
+<translation id="2687416458665007743">Uzziniet vairāk un pārvaldiet to iestatījumos.</translation>
 <translation id="2687555958734450033">Optimāla ietilpināšana</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Jā, turpināt</translation>
@@ -1171,6 +1173,7 @@ Pretējā gadījumā šī iespēja būtu liegta saskaņā ar jūsu konfidenciali
 <translation id="2962073860865348475">12 x 18 collas</translation>
 <translation id="2965779286557330949">Vēl tikai dažas sekundes…</translation>
 <translation id="2967098518029543669">saglabājiet to savā Google kontā</translation>
+<translation id="2970246374182665350">Kamēr esat pierakstījies, <ph name="DOMAIN" /> var apstiprināt e-pasta adresi <ph name="EMAIL" /> atbalstītās vietnēs, lai jums nebūtu jāpārbauda iesūtne. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Pāratsaukt</translation>
 <translation id="2974468223369775963">Šo IBAN nevarēja saglabāt jūsu Google kontā. Taču tas tika saglabāts pārlūkā Chrome šajā ierīcē. Pārlūkā Chrome vēlreiz tiks jautāts, kad nākamreiz izmantosiet šo IBAN.</translation>
 <translation id="297667759942911166">Sadarbība ciļņu grupās</translation>

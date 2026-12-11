@@ -858,6 +858,7 @@ Ef þú gerir það ekki loka persónuverndarstillingar þínar á þennan aðga
 <translation id="2413528052993050574">Þessi þjónn gat ekki sannað að hann væri <ph name="DOMAIN" />; öryggisvottorð hans gæti hafa verið afturkallað. Þetta kann að orsakast af vanstillingu eða tölvuþrjóti sem komist hefur inn í tenginguna.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Dökkt</translation>
+<translation id="2425492359998362660">Óundirritað</translation>
 <translation id="2429702686644080813">Skráðu þig inn til að vista vídeóið</translation>
 <translation id="2429716554270894715">Vefnaður (vatnsheldur)</translation>
 <translation id="2436186046335138073">Leyfa <ph name="HANDLER_HOSTNAME" /> að opna alla <ph name="PROTOCOL" />-tengla?</translation>
@@ -1021,6 +1022,7 @@ Ef þú gerir það ekki loka persónuverndarstillingar þínar á þennan aðga
 <translation id="2679659833697380">Upplýsingarnar þínar eru vistaðar í tækinu þínu</translation>
 <translation id="2683195745483370038">Aðrar niðurstöður fundust</translation>
 <translation id="2686919536310834199">Senda ábendingu um rithjálp.</translation>
+<translation id="2687416458665007743">Nánar og stjórnun í stillingum</translation>
 <translation id="2687555958734450033">Kjörstærð</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Já, halda áfram</translation>
@@ -1171,6 +1173,7 @@ Ef þú gerir það ekki loka persónuverndarstillingar þínar á þennan aðga
 <translation id="2962073860865348475">12 x 18 to.</translation>
 <translation id="2965779286557330949">Aðeins nokkrar sekúndur í viðbót...</translation>
 <translation id="2967098518029543669">vistaðu það á Google-reikningnum þínum</translation>
+<translation id="2970246374182665350">Þegar þú ert skráð(ur) inn getur <ph name="DOMAIN" /> staðfest <ph name="EMAIL" /> á studdum vefsvæðum svo að þú þurfir ekki að athuga pósthólfið þitt. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">Endurge&amp;ra</translation>
 <translation id="2974468223369775963">Ekki tókst að vista þetta IBAN-númer á Google-reikninginn þinn. Í staðinn var það vistað í Chrome í þessu tæki. Chrome mun spyrja þig aftur næst þegar þú notar þetta IBAN-númer.</translation>
 <translation id="297667759942911166">Notaðu flipahópa fyrir samvinnuna</translation>

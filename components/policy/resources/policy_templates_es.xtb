@@ -4518,6 +4518,11 @@ Esta política queda obsoleta a partir de la versión 144 de <ph name="PRODUCT_N
 <translation id="3762520180381586267">Si se habilita esta política, <ph name="PRODUCT_OS_NAME" /> activará un reinicio cuando los usuarios apaguen el dispositivo. <ph name="PRODUCT_OS_NAME" /> sustituirá todos los botones de apagado de la interfaz de usuario por botones de reinicio. Si un usuario apaga un dispositivo con el botón de encendido, no se reiniciará automáticamente aunque la política esté habilitada.
 
       Si se inhabilita esta política o no se le asigna ningún valor, <ph name="PRODUCT_OS_NAME" /> permitirá a los usuarios apagar el dispositivo.</translation>
+<translation id="3762607777646064718">Si se asigna el valor True a esta política, las extensiones instaladas por política de empresa usarán la API Enterprise Hardware Platform.
+
+      Si se le asigna el valor False o no se le asigna ningún valor, las extensiones no podrán usar esta API.
+
+      Nota: Esta política también se aplica a las extensiones de componentes.</translation>
 <translation id="376375951585423504">Inhabilitar la cuota persistente.</translation>
 <translation id="3765260570442823273">Duración del mensaje que advierte al usuario de que se cerrará la sesión porque se encuentra inactivo</translation>
 <translation id="3766695867369523703">Permitir la partición del almacenamiento de terceros de forma predeterminada.</translation>
@@ -11113,6 +11118,11 @@ Para obtener más información sobre la política <ph name="IEEM_SITELIST_POLICY
       Nota: Para controlar qué sitios web pueden ejecutar <ph name="FLASH_PLUGIN_NAME" />, consulta las políticas <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> y <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Cambiar el ahorro del modo Ahorro de memoria</translation>
 <translation id="7802903687499576891">Permitir almacenar WebSockets en la caché de páginas completas (se desconectan al guardarse en la caché).</translation>
+<translation id="7803746915083973120">Esta política impide que el navegador descarte cualquier URL que coincida con uno o varios de los patrones que se especifiquen (usando el formato de filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />).
+      Esto se aplica al descarte de la presión de memoria y del modo Alta eficiencia.
+      Se descargarán las páginas descartadas y se recuperarán todos sus recursos. Las pestañas asociadas a dichas páginas permanecerán en la barra de pestañas, pero, si las haces visibles, se volverán a cargar completamente.
+      En Android, el sistema operativo puede finalizar el proceso de una página con imagen coincidente cuando el dispositivo tiene poca memoria. Esta política impide que el navegador descarte las páginas con imagen coincidente y aumenta la prioridad de sus procesos en segundo plano. Los cambios que se realicen en esta política se aplicarán de inmediato al descarte de pestañas iniciado por el navegador. Sin embargo, en el caso de las pestañas que ya estén abiertas, los cambios en la prioridad del proceso en segundo plano no se aplicarán hasta que una pestaña se muestre, se navegue por ella o se vuelva a cargar, o bien hasta que el navegador se reinicie.
+      </translation>
 <translation id="7804859754080118507">Informa de eventos de conexión de red y de intensidad de señal en dispositivos registrados.
 
       Si se le asigna el valor false a esta política o no se le asigna ningún valor, no se enviará esta información.
