@@ -300,7 +300,7 @@ ResultType ResultTypeForInput(const AutocompleteInput& input) {
   }
 
   // Android Search Widget.
-  if (page_class == OEP::ANDROID_SHORTCUTS_WIDGET) {
+  if (omnibox::IsAndroidWidget(page_class)) {
     return ResultType::kRemoteNoURL;
   }
 

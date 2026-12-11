@@ -224,6 +224,25 @@ class ZeroSuggestProviderTest : public testing::Test,
     return input;
   }
 
+  void ExpectAllowZeroPrefixSuggestionsOnFocusOnly(
+      metrics::OmniboxEventProto::PageClassification page_class) {
+    AutocompleteInput input(u"", page_class, TestSchemeClassifier());
+    input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+    EXPECT_CALL(*client_, IsAuthenticated())
+        .WillRepeatedly(testing::Return(true));
+
+    // Offer ZPS when the user focuses the omnibox.
+    EXPECT_EQ(
+        std::make_pair(ZeroSuggestProvider::ResultType::kRemoteNoURL, true),
+        ZeroSuggestProvider::GetResultTypeAndEligibility(client_.get(), input));
+
+    // Don't offer ZPS when the user is typing.
+    input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_DEFAULT);
+    EXPECT_EQ(
+        std::make_pair(ZeroSuggestProvider::ResultType::kNone, false),
+        ZeroSuggestProvider::GetResultTypeAndEligibility(client_.get(), input));
+  }
+
   base::test::SingleThreadTaskEnvironment task_environment_;
   std::unique_ptr<base::test::ScopedFeatureList> scoped_feature_list_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
@@ -294,23 +313,14 @@ TEST_F(ZeroSuggestProviderTest, AllowZeroPrefixSuggestionsNTP) {
 }
 
 TEST_F(ZeroSuggestProviderTest, AllowZeroPrefixSuggestionsOnSearchActivity) {
-  AutocompleteInput input(u"",
-                          metrics::OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET,
-                          TestSchemeClassifier());
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
+  ExpectAllowZeroPrefixSuggestionsOnFocusOnly(
+      metrics::OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET);
+}
 
-  // Offer ZPS when the user focus the omnibox.
-  EXPECT_EQ(
-      std::make_pair(ZeroSuggestProvider::ResultType::kRemoteNoURL, true),
-      ZeroSuggestProvider::GetResultTypeAndEligibility(client_.get(), input));
-
-  // Don't offer ZPS when the user is typing.
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_DEFAULT);
-  EXPECT_EQ(
-      std::make_pair(ZeroSuggestProvider::ResultType::kNone, false),
-      ZeroSuggestProvider::GetResultTypeAndEligibility(client_.get(), input));
+TEST_F(ZeroSuggestProviderTest,
+       AllowZeroPrefixSuggestionsOnAndroidSearchWidget) {
+  ExpectAllowZeroPrefixSuggestionsOnFocusOnly(
+      metrics::OmniboxEventProto::ANDROID_SEARCH_WIDGET);
 }
 
 TEST_F(ZeroSuggestProviderTest, AllowZeroPrefixSuggestionsOnOmniboxEverywhere) {
