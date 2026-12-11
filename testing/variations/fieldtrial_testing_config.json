@@ -9383,6 +9383,25 @@
             ]
         }
     ],
+    "ExtensionDynamicScriptMonitoring": [
+        {
+            "platforms": [
+                "android_desktop",
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "ExtensionDynamicScriptMonitoring"
+                    ]
+                }
+            ]
+        }
+    ],
     "ExtensionGetDynamicRulesOffThread": [
         {
             "platforms": [
