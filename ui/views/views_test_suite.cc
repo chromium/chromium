@@ -78,7 +78,6 @@ void ViewsTestSuite::Shutdown() {
 #if defined(USE_AURA)
   DestroyEnv();
 #endif
-  ui::ResourceBundle::CleanupSharedInstance();
   base::TestSuite::Shutdown();
 }
 
