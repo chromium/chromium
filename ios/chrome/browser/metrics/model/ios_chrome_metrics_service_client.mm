@@ -818,6 +818,17 @@ bool IOSChromeMetricsServiceClient::ShouldStartUpFast() const {
   return IsFirstRun();
 }
 
+bool IOSChromeMetricsServiceClient::ShouldResetClientIdsOnClonedInstall() {
+  return metrics_state_manager_->ShouldResetClientIdsOnClonedInstall();
+}
+
+base::CallbackListSubscription
+IOSChromeMetricsServiceClient::AddOnClonedInstallDetectedCallback(
+    base::OnceClosure callback) {
+  return metrics_state_manager_->AddOnClonedInstallDetectedCallback(
+      std::move(callback));
+}
+
 void IOSChromeMetricsServiceClient::StartObservingBrowserList(
     BrowserList* browser_list) {
   browser_list_observations_.AddObservation(browser_list);

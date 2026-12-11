@@ -108,6 +108,9 @@ class IOSChromeMetricsServiceClient
   bool AreNotificationListenersEnabledOnAllProfiles() override;
   std::string GetUploadSigningKey() override;
   bool ShouldStartUpFast() const override;
+  bool ShouldResetClientIdsOnClonedInstall() override;
+  base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
+      base::OnceClosure callback) override;
 
   // ukm::HistoryDeleteObserver:
   void OnHistoryDeleted() override;
