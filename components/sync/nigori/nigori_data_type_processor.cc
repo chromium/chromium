@@ -53,7 +53,9 @@ void NigoriDataTypeProcessor::ConnectSync(std::unique_ptr<CommitQueue> worker) {
 
 void NigoriDataTypeProcessor::DisconnectSync() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  DCHECK(IsConnected());
+  if (!IsConnected()) {
+    return;
+  }
 
   DVLOG(1) << "Disconnecting sync for Encryption Keys";
   worker_.reset();

@@ -729,6 +729,21 @@ TEST_F(NigoriDataTypeProcessorTest,
   EXPECT_FALSE(processor()->IsConnectedForTest());
 }
 
+TEST_F(NigoriDataTypeProcessorTest, ShouldAllowRedundantDisconnectSync) {
+  SimulateModelReadyToSync(/*initial_sync_done=*/true, /*server_version=*/1);
+  SimulateConnectSync();
+  ASSERT_TRUE(processor()->IsConnectedForTest());
+
+  processor()->DisconnectSync();
+  ASSERT_FALSE(processor()->IsConnectedForTest());
+
+  // Calling DisconnectSync() when already disconnected (e.g. from
+  // DataTypeWorker destruction after a ModelError disconnected the processor)
+  // must be a safe no-op.
+  processor()->DisconnectSync();
+  EXPECT_FALSE(processor()->IsConnectedForTest());
+}
+
 TEST_F(NigoriDataTypeProcessorTest,
        ShouldCallErrorHandlerIfModelErrorBeforeSyncStarts) {
   processor()->ReportError(
