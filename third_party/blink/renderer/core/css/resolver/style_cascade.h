@@ -616,6 +616,12 @@ class CORE_EXPORT StyleCascade {
                         const CSSParserContext&,
                         FunctionContext*,
                         TokenSequence&);
+  bool ResolveRandomItemInto(CSSParserTokenStream&,
+                             const TreeScope*,
+                             CascadeResolver&,
+                             const CSSParserContext&,
+                             FunctionContext*,
+                             TokenSequence&);
 
   // Returns whatever var(`property_name`) would return (and triggers the same
   // side-effects). Useful for evaluating the left hand side of e.g.

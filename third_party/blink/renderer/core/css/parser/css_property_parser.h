@@ -66,6 +66,12 @@ class CORE_EXPORT CSSPropertyParser {
   static const CSSValue* ParseSingleValue(CSSPropertyID,
                                           CSSParserTokenStream&,
                                           const CSSParserContext*);
+  // Same, but uses the caller-supplied CSSParserLocalContext so counters
+  // such as the per-declaration random-value index thread through the parse.
+  static const CSSValue* ParseSingleValue(CSSPropertyID,
+                                          CSSParserTokenStream&,
+                                          const CSSParserContext*,
+                                          CSSParserLocalContext&);
 
   // Tries to parse an entire value consisting solely of a CSS-wide
   // keyword (and potentially !important). Returns nullptr on failure,

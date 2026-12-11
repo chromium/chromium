@@ -105,14 +105,22 @@ const CSSValue* CSSPropertyParser::ParseSingleValue(
     CSSPropertyID unresolved_property,
     CSSParserTokenStream& stream,
     const CSSParserContext* context) {
+  auto local_context = CSSParserLocalContext(
+      CSSPropertyName(unresolved_property), CSSPropertyID::kInvalid);
+  return ParseSingleValue(unresolved_property, stream, context, local_context);
+}
+
+const CSSValue* CSSPropertyParser::ParseSingleValue(
+    CSSPropertyID unresolved_property,
+    CSSParserTokenStream& stream,
+    const CSSParserContext* context,
+    CSSParserLocalContext& local_context) {
   DCHECK(context);
   stream.ConsumeWhitespace();
 
   const CSSValue* value =
       css_parsing_utils::ConsumeCSSWideKeyword(stream, *context);
   if (!value) {
-    auto local_context = CSSParserLocalContext(
-        CSSPropertyName(unresolved_property), CSSPropertyID::kInvalid);
     value = ParseLonghand(unresolved_property, *context, local_context, stream);
   }
   if (!value || !stream.AtEnd()) {

@@ -375,6 +375,76 @@ static bool ConsumeIdent(CSSParserTokenStream& stream,
   return stream.AtEnd();
 }
 
+// <random-item-args> = random-item( <declaration-value>,
+//                                   [ <declaration-value>? ]# )
+// https://drafts.csswg.org/css-values-5/#funcdef-random-item
+static bool ConsumeRandomItem(CSSParserTokenStream& stream,
+                              VariableDataFeatures& features,
+                              const CSSParserContext& context) {
+  CSSParserTokenStream::BlockGuard guard(stream);
+  stream.ConsumeWhitespace();
+
+  // First argument: <random-key> as a <declaration-value>, non-empty. A {}
+  // wrapper is allowed per the common free-form argument rules, same as the
+  // items below.
+  // https://drafts.csswg.org/css-values-5/#component-function-commas
+  if (stream.Peek().GetType() == kLeftBraceToken) {
+    CSSParserTokenStream::BlockGuard brace_guard(stream);
+    stream.ConsumeWhitespace();
+    wtf_size_t start_offset = stream.Offset();
+    if (!ConsumeUnparsedValue(stream, /*restricted_value=*/false,
+                              /*stop_type=*/kEOFToken, features, context) ||
+        stream.Offset() == start_offset || !stream.AtEnd()) {
+      return false;
+    }
+  } else {
+    wtf_size_t start_offset = stream.Offset();
+    if (!ConsumeUnparsedValue(stream, /*restricted_value=*/true,
+                              /*stop_type=*/kCommaToken, features, context) ||
+        stream.Offset() == start_offset) {
+      return false;
+    }
+  }
+  stream.ConsumeWhitespace();
+  if (stream.Peek().GetType() != kCommaToken) {
+    return false;
+  }
+  stream.ConsumeIncludingWhitespace();
+
+  // One or more items separated by commas; each item may be empty, and a
+  // comma-containing item is grouped with {}.
+  // https://drafts.csswg.org/css-values-5/#component-function-commas
+  while (true) {
+    if (stream.Peek().GetType() == kLeftBraceToken) {
+      {
+        CSSParserTokenStream::BlockGuard brace_guard(stream);
+        stream.ConsumeWhitespace();
+        if (!ConsumeUnparsedValue(stream, /*restricted_value=*/false,
+                                  /*stop_type=*/kEOFToken, features, context) ||
+            !stream.AtEnd()) {
+          return false;
+        }
+      }
+      stream.ConsumeWhitespace();
+    } else if (!ConsumeUnparsedValue(stream, /*restricted_value=*/true,
+                                     /*stop_type=*/kCommaToken, features,
+                                     context)) {
+      return false;
+    }
+    if (stream.AtEnd()) {
+      return true;
+    }
+    if (stream.Peek().GetType() != kCommaToken) {
+      return false;
+    }
+    stream.ConsumeIncludingWhitespace();
+    if (stream.AtEnd()) {
+      // Trailing comma: last item is empty.
+      return true;
+    }
+  }
+}
+
 static bool IsCustomFunction(const CSSParserToken& token) {
   return RuntimeEnabledFeatures::CSSFunctionsEnabled() &&
          css_parsing_utils::IsDashedFunctionName(token);
@@ -671,6 +741,21 @@ static bool ConsumeUnparsedValue(CSSParserTokenStream& stream,
           }
           features |= static_cast<VariableDataFeatures>(
               VariableDataFeature::kHasReferences);
+          if (value_end_offset) {
+            *value_end_offset = stream.Offset();
+          }
+          continue;
+        case CSSValueID::kRandomItem:
+          if (!RuntimeEnabledFeatures::CSSRandomItemFunctionEnabled()) {
+            break;
+          }
+          if (!ConsumeRandomItem(stream, features, context)) {
+            error = true;
+          }
+          features |= static_cast<VariableDataFeatures>(
+                          VariableDataFeature::kHasReferences) |
+                      static_cast<VariableDataFeatures>(
+                          VariableDataFeature::kHasRandomFunctions);
           if (value_end_offset) {
             *value_end_offset = stream.Offset();
           }

@@ -1780,7 +1780,6 @@ crbug.com/354751900 external/wpt/css/css-values/viewport-units-scrollbars-auto-v
 
 # Fails because expected value in some cases is based on randomized values,
 # and failure output will rely on those randomized values.
-crbug.com/537461414 external/wpt/css/css-values/random-item-computed.html [ Failure ]
 
 crbug.com/27659 external/wpt/css/css-ruby/block-ruby-001.html [ Failure ]
 crbug.com/27659 external/wpt/css/css-ruby/empty-ruby-base-container.html [ Failure ]

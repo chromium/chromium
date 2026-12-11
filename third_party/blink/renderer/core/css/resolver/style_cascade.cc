@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/css/css_font_selector.h"
 #include "third_party/blink/renderer/core/css/css_invalid_variable_value.h"
 #include "third_party/blink/renderer/core/css/css_markup.h"
+#include "third_party/blink/renderer/core/css/css_math_expression_node.h"
 #include "third_party/blink/renderer/core/css/css_math_function_value.h"
 #include "third_party/blink/renderer/core/css/css_numeric_literal_value.h"
 #include "third_party/blink/renderer/core/css/css_pending_substitution_value.h"
@@ -115,13 +116,6 @@ const CSSValue* ParseAsCSSWideKeyword(const CSSVariableData& data,
   stream.ConsumeWhitespace();
   CSSValue* value = css_parsing_utils::ConsumeCSSWideKeyword(stream, context);
   return stream.AtEnd() ? value : nullptr;
-}
-
-const CSSValue* Parse(const CSSProperty& property,
-                      CSSParserTokenStream& stream,
-                      const CSSParserContext* context) {
-  return CSSPropertyParser::ParseSingleValue(property.PropertyID(), stream,
-                                             context);
 }
 
 const CSSValue* ValueAt(const MatchResult& result,
@@ -1473,7 +1467,13 @@ const CSSValue* StyleCascade::ResolveVariableReference(
     // everything involving variable references twice.
     CSSParserTokenStream stream2(sequence.OriginalText(),
                                  sequence.GetAttrTaintedRanges());
-    if (const auto* parsed = Parse(property, stream2, context)) {
+    CSSPropertyName property_name = property.GetCSSPropertyName();
+    CSSParserLocalContext local_context(property_name, CSSPropertyID::kInvalid);
+    local_context.SetRandomValueCount(resolver.RandomValueCount());
+    const CSSValue* parsed = CSSPropertyParser::ParseSingleValue(
+        property.PropertyID(), stream2, context, local_context);
+    resolver.SetRandomValueCount(local_context.RandomValueCount());
+    if (parsed) {
       return parsed;
     }
   }
@@ -1742,6 +1742,11 @@ bool StyleCascade::ResolveTokensInto(CSSParserTokenStream& stream,
       CSSParserTokenStream::BlockGuard guard(stream);
       success &= ResolveIdentInto(stream, tree_scope, resolver, context,
                                   function_context, out);
+    } else if (token.FunctionId() == CSSValueID::kRandomItem &&
+               RuntimeEnabledFeatures::CSSRandomItemFunctionEnabled()) {
+      CSSParserTokenStream::BlockGuard guard(stream);
+      success &= ResolveRandomItemInto(stream, tree_scope, resolver, context,
+                                       function_context, out);
     } else if (token.GetType() == kFunctionToken &&
                CSSVariableParser::IsValidVariableName(token.Value()) &&
                RuntimeEnabledFeatures::CSSFunctionsEnabled()) {
@@ -3098,6 +3103,122 @@ bool StyleCascade::ResolveIdentInto(CSSParserTokenStream& stream,
       StringView(serialized_ident),
       /*is_attr_tainted=*/!resolved_args.GetAttrTaintedRanges()->empty(),
       resolved_args.IsAnimationTainted(), CSSVariableData::kMaxVariableBytes);
+}
+
+bool StyleCascade::ResolveRandomItemInto(CSSParserTokenStream& stream,
+                                         const TreeScope* tree_scope,
+                                         CascadeResolver& resolver,
+                                         const CSSParserContext& context,
+                                         FunctionContext* function_context,
+                                         TokenSequence& out) {
+  stream.ConsumeWhitespace();
+
+  // 1) Resolve the first argument (the <random-key> declaration-value) up to
+  // the first top-level comma. A {} wrapper is allowed, same as for items.
+  TokenSequence key_sequence;
+  if (stream.Peek().GetType() == kLeftBraceToken) {
+    CSSParserTokenStream::BlockGuard brace_guard(stream);
+    stream.ConsumeWhitespace();
+    if (!ResolveTokensInto(stream, tree_scope, resolver, context,
+                           function_context,
+                           /*stop_type=*/kEOFToken, key_sequence)) {
+      return false;
+    }
+  } else if (!ResolveTokensInto(stream, tree_scope, resolver, context,
+                                function_context,
+                                /*stop_type=*/kCommaToken, key_sequence)) {
+    return false;
+  }
+  stream.ConsumeWhitespace();
+  if (stream.Peek().GetType() != kCommaToken) {
+    return false;
+  }
+  stream.ConsumeIncludingWhitespace();
+
+  // 2) Parse the resolved first argument as <random-key>. Without a property
+  // context (e.g. inside @container style()) random-item() is IACVT, matching
+  // random()'s behavior so a random key cannot leak into non-element contexts.
+  const CSSProperty* current_property = resolver.CurrentProperty();
+  if (!current_property) {
+    return false;
+  }
+  CSSPropertyName current_property_name =
+      current_property->GetCSSPropertyName();
+  CSSParserLocalContext local_context =
+      GetCSSParserLocalContext(function_context, &current_property_name);
+  // Share the per-property random-value counter with random() so that
+  // auto / property-index-scoped random-item() and auto / property-index-
+  // scoped random() in the same declaration land in different buckets.
+  local_context.SetRandomValueCount(resolver.RandomValueCount());
+  CSSParserTokenStream key_stream(key_sequence.OriginalText());
+  key_stream.ConsumeWhitespace();
+  const RandomCacheKey* random_cache_key =
+      RandomCacheKey::Parse(key_stream, context, local_context);
+  key_stream.ConsumeWhitespace();
+  if (!random_cache_key || !key_stream.AtEnd()) {
+    return false;
+  }
+  resolver.SetRandomValueCount(local_context.RandomValueCount() + 1);
+  if (random_cache_key->IsElementScoped()) {
+    state_.StyleBuilder().SetHasElementDependentRandomFunctions();
+  }
+
+  // 3) Count the items (comma-separated, with {}-grouping and nested blocks
+  // transparent to the top-level comma count). An empty item is allowed and
+  // counts as one item.
+  auto savepoint = stream.Save();
+  wtf_size_t item_count = 1;
+  while (!stream.AtEnd()) {
+    stream.SkipUntilPeekedTypeIs<kCommaToken>();
+    if (stream.AtEnd()) {
+      break;
+    }
+    stream.ConsumeIncludingWhitespace();  // kCommaToken
+    ++item_count;
+  }
+  stream.Restore(savepoint);
+
+  // 4) Pick an item.
+  double base_value =
+      random_cache_key->ResolveBaseValue(state_.CssToLengthConversionData());
+  wtf_size_t index = static_cast<wtf_size_t>(
+      std::floor(base_value * static_cast<double>(item_count)));
+  if (index >= item_count) {
+    index = item_count - 1;
+  }
+
+  // 5) Advance past the first `index` items.
+  for (wtf_size_t i = 0; i < index; ++i) {
+    stream.SkipUntilPeekedTypeIs<kCommaToken>();
+    DCHECK_EQ(stream.Peek().GetType(), kCommaToken);
+    stream.ConsumeIncludingWhitespace();
+  }
+
+  // 6) Resolve the selected item into a temporary sequence so attr-taint and
+  // animation-taint from the key propagate to the whole substitution. A
+  // comma-containing item is wrapped in {}; strip the wrapper before
+  // resolution.
+  stream.ConsumeWhitespace();
+  TokenSequence item_sequence;
+  if (stream.Peek().GetType() == kLeftBraceToken) {
+    CSSParserTokenStream::BlockGuard brace_guard(stream);
+    stream.ConsumeWhitespace();
+    if (!ResolveTokensInto(stream, tree_scope, resolver, context,
+                           function_context,
+                           /*stop_type=*/kEOFToken, item_sequence)) {
+      return false;
+    }
+  } else if (!ResolveTokensInto(stream, tree_scope, resolver, context,
+                                function_context,
+                                /*stop_type=*/kCommaToken, item_sequence)) {
+    return false;
+  }
+  const bool is_attr_tainted = !key_sequence.GetAttrTaintedRanges()->empty() ||
+                               !item_sequence.GetAttrTaintedRanges()->empty();
+  const bool is_animation_tainted =
+      key_sequence.IsAnimationTainted() || item_sequence.IsAnimationTainted();
+  return out.Append(item_sequence.OriginalText(), is_attr_tainted,
+                    is_animation_tainted, CSSVariableData::kMaxVariableBytes);
 }
 
 CSSVariableData* StyleCascade::ResolveLikeVar(

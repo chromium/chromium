@@ -1232,6 +1232,11 @@ class CORE_EXPORT RandomCacheKey : public GarbageCollected<RandomCacheKey> {
   const CSSPrimitiveValue* GetFixed() const;
   bool IsElementScoped() const;
 
+  // Resolves to the [0, 1) base value this key represents: the clamped fixed
+  // value for `fixed <n>`, or the per-element cached value otherwise. Shared
+  // between random() and random-item().
+  double ResolveBaseValue(const CSSLengthResolver&) const;
+
   // For non-fixed values, returns a concatenated string of the identifier,
   // property name, and property value index (if present). For fixed values,
   // returns a null string.
