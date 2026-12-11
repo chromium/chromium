@@ -7,10 +7,21 @@
 
 #import <Foundation/Foundation.h>
 
+#import <cstdint>
+#import <optional>
+
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 
 extern const NSErrorDomain kRustUnzipperErrorDomain;
+
+// Error codes for `kRustUnzipperErrorDomain`.
+enum class RustUnzipperErrorCode : NSInteger {
+  kEmptyData = -1,
+  kOpenArchive = 1,
+  kReadFile = 2,
+  kLimitExceeded = 3,
+};
 
 // A struct to hold the result of the unzip operation.
 struct UnzipResultData {
@@ -24,12 +35,12 @@ struct UnzipResultData {
   NSError* error = nil;
 };
 
-/// Unzip `data` asynchronously. `callback` will be called with the results.
-/// If the unzipping was successful, `callback` will be called with an array of
-/// the unzipped data and a nil `NSError`. If the unzipping failed, `callback`
-/// will be called with a nil array and with a `NSError` describing the failure.
-/// Calling this again will cancel ongoing requests.
+// Unzips `data` asynchronously, invoking `callback` on the calling sequence.
+// When `max_bytes` is set (must be greater than 0), caps compressed archive
+// bytes, cumulative inflated bytes, and archive entry/file counts; pass
+// `std::nullopt` to disable limits.
 void UnzipData(NSData* data,
+               std::optional<uint64_t> max_bytes,
                base::OnceCallback<void(UnzipResultData)> callback);
 
 #endif  // IOS_CHROME_BROWSER_SHARED_MODEL_UTILS_RUST_UNZIPPER_H_

@@ -70,9 +70,21 @@ rust_static_library("zip_ffi_glue") {
   crate_root = "zip_ffi_glue.rs"
   sources = [ "zip_ffi_glue.rs" ]
   cxx_bindings = [ "zip_ffi_glue.rs" ]
-  visibility = [ ":utils" ]
+  visibility = [
+    ":utils",
+    ":zip_ffi_glue_unittests",
+  ]
+  deps = [ "//third_party/rust/zip/v8:lib" ]
+}
+
+rust_static_library("zip_ffi_glue_unittests") {
+  testonly = true
+  is_gtest_unittests = true
+  crate_root = "zip_ffi_glue_unittest.rs"
+  sources = [ "zip_ffi_glue_unittest.rs" ]
   deps = [
-    "//third_party/rust/anyhow/v1:lib",
+    ":zip_ffi_glue",
+    "//testing/rust_gtest_interop",
     "//third_party/rust/zip/v8:lib",
   ]
 }
@@ -86,6 +98,7 @@ source_set("unit_tests") {
   deps = [
     ":web_state_deferred_executor",
     ":web_state_keyboard_util",
+    ":zip_ffi_glue_unittests",
     "//base",
     "//base/test:test_support",
     "//ios/chrome/test:test_support",

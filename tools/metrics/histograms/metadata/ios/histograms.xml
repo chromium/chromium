@@ -2543,6 +2543,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.Download.PassKit.ExceededSizeLimit" units="MB"
+    expires_after="2027-09-01">
+  <owner>qpubert@google.com</owner>
+  <owner>fernandex@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <summary>
+    Records the known downloaded size in MiB of a PassKit download rejected by
+    PassKitTabHelper for exceeding the configured size limit. Recorded once when
+    the limit is triggered pre-start or during download progress/completion
+    updates. Archive extraction rejections (where .pkpasses inflation aborts
+    mid-stream before the full expanded size is known) are not recorded here and
+    are tracked under DownloadPassKitResult::kUnzipLimitExceeded.
+  </summary>
+</histogram>
+
 <histogram name="IOS.Download.Vcard.ExceededSizeLimit" units="MB"
     expires_after="2027-09-01">
   <owner>qpubert@google.com</owner>

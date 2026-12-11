@@ -481,6 +481,8 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Opened with the Media App on ChromeOS"/>
 </enum>
 
+<!-- LINT.IfChange(DownloadPassKitResult) -->
+
 <enum name="DownloadPassKitResult">
   <int value="0" label="Successful"/>
   <int value="1" label="Other Failure"/>
@@ -488,7 +490,11 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="Wrong MIME Type Failure"/>
   <int value="4" label="Parsing Failure"/>
   <int value="5" label="Partial Failure"/>
+  <int value="6" label="Download Size Limit Exceeded"/>
+  <int value="7" label="Unzip Limit Exceeded"/>
 </enum>
+
+<!-- LINT.ThenChange(//ios/chrome/browser/download/model/pass_kit_tab_helper.h:DownloadPassKitResult) -->
 
 <enum name="DownloadPathGenerationEvent">
   <int value="0" label="Use existing virtual path"/>
