@@ -47,32 +47,39 @@ bool HasUserPrefValue(const PrefService* pref_service,
   return pref_service->GetUserPrefValue(pref) != nullptr;
 }
 
+bool HasAuthError(syncer::SyncService* service) {
+  // Note that depending on the nature of the auth error, sync may become
+  // paused (for persistent auth errors) or in some other cases transient
+  // errors may be surfaced via GetSyncTokenStatusForDebugging() (e.g. 401
+  // HTTP status codes returned by the Sync server when the access token has
+  // expired).
+  return service->GetTransportState() ==
+             syncer::SyncService::TransportState::PAUSED ||
+         service->GetSyncTokenStatusForDebugging()
+                 .last_get_token_error.state() != GoogleServiceAuthError::NONE;
+}
+
 // Waits until local changes are committed or an auth error is encountered.
-class TestForAuthError : public CommittedAllNudgedChangesChecker {
- public:
-  static bool HasAuthError(syncer::SyncService* service) {
-    // Note that depending on the nature of the auth error, sync may become
-    // paused (for persistent auth errors) or in some other cases transient
-    // errors may be surfaced via GetSyncTokenStatusForDebugging() (e.g. 401
-    // HTTP status codes returned by the Sync server when the access token has
-    // expired).
-    return service->GetTransportState() ==
-               syncer::SyncService::TransportState::PAUSED ||
-           service->GetSyncTokenStatusForDebugging()
-                   .last_get_token_error.state() !=
-               GoogleServiceAuthError::NONE;
+[[nodiscard]] bool WaitForCommitOrAuthError(syncer::SyncServiceImpl* service) {
+  if (HasAuthError(service)) {
+    return true;
   }
 
-  explicit TestForAuthError(syncer::SyncServiceImpl* service)
-      : CommittedAllNudgedChangesChecker(service) {}
+  class Checker : public CommittedAllNudgedChangesChecker {
+   public:
+    explicit Checker(syncer::SyncServiceImpl* service)
+        : CommittedAllNudgedChangesChecker(service) {}
 
-  // StatusChangeChecker implementation.
-  bool IsExitConditionSatisfied(std::ostream* os) override {
-    *os << "Waiting for auth error";
-    return HasAuthError(service()) ||
-           CommittedAllNudgedChangesChecker::IsExitConditionSatisfied(os);
-  }
-};
+    // StatusChangeChecker implementation.
+    bool IsExitConditionSatisfied(std::ostream* os) override {
+      *os << "Waiting for auth error";
+      return HasAuthError(service()) ||
+             CommittedAllNudgedChangesChecker::IsExitConditionSatisfied(os);
+    }
+  };
+
+  return Checker(service).Wait();
+}
 
 class SyncAuthTestBase : public SyncTest {
  public:
@@ -116,8 +123,8 @@ class SyncAuthTestBase : public SyncTest {
     AddReadingListEntry();
 
     // Run until the entry is committed or an auth error is encountered.
-    EXPECT_TRUE(TestForAuthError(GetSyncService(0)).Wait());
-    return TestForAuthError::HasAuthError(GetSyncService(0));
+    EXPECT_TRUE(WaitForCommitOrAuthError(GetSyncService(0)));
+    return HasAuthError(GetSyncService(0));
   }
 
   void DisableTokenFetchRetries() {
