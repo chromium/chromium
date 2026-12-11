@@ -60,7 +60,6 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
     protected final SuggestionHost mSuggestionHost;
     private final ActionChipsProcessor mActionChipsProcessor;
     private final @Nullable OmniboxImageSupplier mImageSupplier;
-    private final int mDesiredFaviconWidthPx;
     private final int mDecorationImageSizePx;
     private final int mSuggestionSizePx;
     private final boolean mShouldShowRemoveButton;
@@ -74,8 +73,6 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
         mContext = uiContext.context;
         mSuggestionHost = uiContext.host;
         mImageSupplier = uiContext.imageSupplier;
-        mDesiredFaviconWidthPx =
-                uiContext.resourceProvider.getDimen(R.dimen.omnibox_suggestion_favicon_size);
         mDecorationImageSizePx =
                 uiContext.resourceProvider.getDimen(
                         R.dimen.omnibox_suggestion_decoration_image_size);
@@ -84,13 +81,6 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
         mActionChipsProcessor = new ActionChipsProcessor(uiContext.host, uiContext.actionDelegate);
 
         mShouldShowRemoveButton = OmniboxCapabilities.hasPrecisionPointerExperience(mContext);
-    }
-
-    /**
-     * @return The desired size of Omnibox suggestion favicon.
-     */
-    protected int getDesiredFaviconSize() {
-        return mDesiredFaviconWidthPx;
     }
 
     /**

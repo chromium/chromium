@@ -13,7 +13,6 @@ import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 
 import androidx.annotation.Px;
@@ -399,11 +398,6 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
             //    the native input receiver.
             mOmtOverlayView.updateOverlayVisualState();
         }
-    }
-
-    /** Get the Android View implementing suggestion list. */
-    public ViewGroup getViewGroup() {
-        return this;
     }
 
     /** Clean up resources and remove observers installed by this class. */

@@ -86,11 +86,6 @@ public class SpacingRecyclerViewItemDecoration extends ItemDecoration {
         return true;
     }
 
-    /** Returns the space between two consecutive elements. */
-    public int getElementSpace() {
-        return mElementSpace;
-    }
-
     /** Returns the space before the first element. */
     public int getLeadInSpace() {
         return mLeadInSpace;

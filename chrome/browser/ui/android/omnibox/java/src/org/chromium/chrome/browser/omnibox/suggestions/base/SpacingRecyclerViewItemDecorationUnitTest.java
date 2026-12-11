@@ -126,7 +126,6 @@ public class SpacingRecyclerViewItemDecorationUnitTest {
         assertEquals(ELEMENT_SPACE / 2, mOffsets.right);
         assertEquals(0, mOffsets.top);
         assertEquals(0, mOffsets.bottom);
-        assertEquals(ELEMENT_SPACE, mDecoration.getElementSpace());
     }
 
     @Test
@@ -137,7 +136,6 @@ public class SpacingRecyclerViewItemDecorationUnitTest {
         assertEquals(ELEMENT_SPACE, mOffsets.right);
         assertEquals(0, mOffsets.top);
         assertEquals(0, mOffsets.bottom);
-        assertEquals(2 * ELEMENT_SPACE, mDecoration.getElementSpace());
     }
 
     private static class TestRecyclerView extends RecyclerView {
