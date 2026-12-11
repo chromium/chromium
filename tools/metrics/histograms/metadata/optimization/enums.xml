@@ -589,6 +589,10 @@ chromium-metrics-reviews@google.com.
     The device does not have enough disk space to build caches for the on-device
     model.
   </int>
+  <int value="20" label="Metered network">
+    Required model assets are not downloaded, and downloads are blocked while
+    the network connection is metered.
+  </int>
 </enum>
 
 <!-- LINT.ThenChange(//components/optimization_guide/core/model_execution/on_device_capability.h:OnDeviceModelEligibilityReason) -->

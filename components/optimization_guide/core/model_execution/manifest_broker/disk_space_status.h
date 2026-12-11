@@ -50,6 +50,10 @@ inline constexpr bool IsFreeDiskSpaceTooLowForOnDeviceModelInstall(
 bool IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
     base::ByteSize free_disk_space_bytes);
 
+// TTL for disk space evaluation result.
+inline constexpr base::TimeDelta kDiskSpaceFreshnessThreshold =
+    base::Seconds(10);
+
 // Tracks the available free disk space, its freshness TTL, and pending
 // evaluation callbacks.
 class DiskSpaceStatus {

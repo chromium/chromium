@@ -49,6 +49,8 @@ std::ostream& operator<<(std::ostream& out,
       return out << "NoOnDeviceFeatureUsed";
     case OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches:
       return out << "InsufficientDiskSpaceForCaches";
+    case OnDeviceModelEligibilityReason::kMeteredNetwork:
+      return out << "MeteredNetwork";
   }
   return out;
 }
@@ -75,6 +77,7 @@ std::optional<mojom::ModelUnavailableReason> AvailabilityFromEligibilityReason(
     // Transient errors.
     case OnDeviceModelEligibilityReason::kInsufficientDiskSpace:
     case OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches:
+    case OnDeviceModelEligibilityReason::kMeteredNetwork:
       return mojom::ModelUnavailableReason::kTransientError;
     // Errors solved by request.
     case OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed:
@@ -117,6 +120,8 @@ NotSupportedDetailedReasonFromEligibilityReason(
     case OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches:
       return mojom::ModelNotSupportedDetailedReason::
           kInsufficientDiskSpaceForCaches;
+    case OnDeviceModelEligibilityReason::kMeteredNetwork:
+      return mojom::ModelNotSupportedDetailedReason::kMeteredNetwork;
     case OnDeviceModelEligibilityReason::kModelAdaptationNotAvailable:
       return mojom::ModelNotSupportedDetailedReason::
           kModelAdaptationNotAvailable;

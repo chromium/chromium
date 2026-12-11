@@ -18,6 +18,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
@@ -1107,6 +1108,71 @@ TEST_F(ManifestSolutionFactoryTest,
   EXPECT_EQ(
       can_create_future.Get<1>(),
       mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled);
+}
+
+TEST_F(ManifestSolutionFactoryTest, MeteredNetworkEligibilityReasonPrecedence) {
+  ManifestBuilder builder;
+  builder.Add("base_asset", OnDemandComponent("key_base", "1.0.0.0"));
+  builder.Add("adapt_asset", OnDemandComponent("key_adapt", "1.0.0.0"));
+  builder.Add(
+      "base_recipe",
+      BaseModelRecipe(
+          FileReference("base_asset", "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE, {},
+              100)));
+  builder.Add("adapt_recipe",
+              AdaptationRecipe("base_recipe",
+                               FileReference("adapt_asset", "weights.bin")));
+  builder.Add(
+      "test_solution",
+      SolutionRecipe("adapt_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "test"},
+              "test_solution");
+
+  base::expected<Manifest, Manifest::ParseError> manifest = Manifest::Create(
+      base::FilePath(), builder.Build(), DeviceCategory::kGpuHighTier);
+  ASSERT_TRUE(manifest.has_value());
+  UsageTracker usage_tracker(&fake_.local_state());
+  ModelBrokerImpl broker_impl(usage_tracker, base::DoNothing(),
+                              base::DoNothing());
+  on_device_model::ServiceClient service_client(fake_.launcher().LaunchFn());
+  OnDeviceModelAccessController access_controller(fake_.local_state());
+  PerformanceClassifier performance_classifier(&fake_.local_state(),
+                                               service_client.GetSafeRef());
+  ManifestSolutionFactory factory(*std::move(manifest), broker_impl,
+                                  usage_tracker, service_client,
+                                  access_controller, performance_classifier,
+                                  base::DoNothing(), base::DoNothing());
+
+  auto get_eligibility = [&]() {
+    return broker_impl.GetSolutionProvider(mojom::OnDeviceFeature::kTest)
+        .solution()
+        .error_or(OnDeviceModelEligibilityReason::kSuccess);
+  };
+
+  // `kMeteredNetwork` takes precedence over `kNoOnDeviceFeatureUsed` (lower
+  // precedence) when one required asset is `kNotDownloaded` and another is
+  // `kMeteredNetwork`.
+  factory.UpdateAssetState(
+      "base_asset",
+      base::unexpected(
+          ManifestSolutionFactory::AssetUnavailableReason::kNotDownloaded));
+  factory.UpdateAssetState(
+      "adapt_asset",
+      base::unexpected(
+          ManifestSolutionFactory::AssetUnavailableReason::kMeteredNetwork));
+  EXPECT_EQ(get_eligibility(), OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  // `kInsufficientDiskSpace` (higher precedence) takes precedence over
+  // `kMeteredNetwork`.
+  factory.UpdateAssetState(
+      "base_asset",
+      base::unexpected(ManifestSolutionFactory::AssetUnavailableReason::
+                           kInsufficientDiskSpace));
+  EXPECT_EQ(get_eligibility(),
+            OnDeviceModelEligibilityReason::kInsufficientDiskSpace);
 }
 
 }  // namespace optimization_guide

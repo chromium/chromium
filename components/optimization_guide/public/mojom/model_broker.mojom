@@ -97,6 +97,9 @@ enum ModelNotSupportedDetailedReason {
   // The device does not have enough disk space to build caches for the
   // on-device model.
   kInsufficientDiskSpaceForCaches = 10,
+  // Required model assets are not downloaded, and downloads are blocked while
+  // the network connection is metered.
+  kMeteredNetwork = 11,
 };
 
 // A consumer that needs to the current configs and models for some feature.

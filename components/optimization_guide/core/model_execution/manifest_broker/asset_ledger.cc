@@ -96,6 +96,11 @@ bool AssetLedger::ComponentContext::HasValidRequestedVersion() const {
          requested_version_ != kUninstallingVersion;
 }
 
+bool AssetLedger::ComponentContext::ShouldNotifyFactory() const {
+  return state_ != ComponentState::kRegistering &&
+         (state_ != ComponentState::kReady || install_dir_.has_value());
+}
+
 ManifestSolutionFactory::AssetState AssetLedger::ComponentContext::AsAssetState(
     const std::string& version) const {
   if (state_ == ComponentState::kReady && install_dir_.has_value() &&

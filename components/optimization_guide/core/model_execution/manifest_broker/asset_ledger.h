@@ -100,6 +100,9 @@ class AssetLedger {
     // Whether `requested_version_` holds a real version string rather than
     // being empty or holding the "uninstalling" cleanup sentinel.
     bool HasValidRequestedVersion() const;
+    // Whether the component is in a settled state where the factory should be
+    // notified of its current `AssetState`.
+    bool ShouldNotifyFactory() const;
     // Returns an AssetState for whether we have the target_version.
     ManifestSolutionFactory::AssetState AsAssetState(
         const std::string& target_version) const;

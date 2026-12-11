@@ -795,6 +795,7 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
   // Check that all assets are available.
   bool has_unavailable_asset = false;
   bool has_insufficient_disk_space_asset = false;
+  bool has_metered_network_asset = false;
   for (const auto& asset : *required_assets) {
     const AssetState& state = assets_.at(asset);
     if (state.has_value()) {
@@ -807,6 +808,9 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
     if (state.error() == AssetUnavailableReason::kInsufficientDiskSpace) {
       has_insufficient_disk_space_asset = true;
     }
+    if (state.error() == AssetUnavailableReason::kMeteredNetwork) {
+      has_metered_network_asset = true;
+    }
     has_unavailable_asset = true;
   }
 
@@ -814,6 +818,9 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
     if (has_insufficient_disk_space_asset) {
       return base::unexpected(
           OnDeviceModelEligibilityReason::kInsufficientDiskSpace);
+    }
+    if (has_metered_network_asset) {
+      return base::unexpected(OnDeviceModelEligibilityReason::kMeteredNetwork);
     }
     if (usage_tracker_->GetPriority(use_case_name) <
         UsageTracker::Priority::kBestEffort) {

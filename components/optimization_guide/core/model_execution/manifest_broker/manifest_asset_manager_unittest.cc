@@ -28,6 +28,7 @@
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/disk_space_status.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
@@ -3836,6 +3837,374 @@ TEST_F(ManifestAssetManagerTest,
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.ModelExecution.OnDeviceModelEvictableAssetsCount", 0);
   EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MeteredConnectionReportsUnavailableAndRecoversWhenUnmetered) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kBestEffort);
+  component_state_.SetConnectionMetered(true);
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+
+  // Toggling connection cost while initial disk space evaluation is still in
+  // flight must not prematurely notify the factory before registration.
+  component_state_.SetConnectionMetered(false);
+  component_state_.SetConnectionMetered(true);
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  auto& subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
+  {
+    CanCreateSessionFuture can_create_future;
+    subscriber.CanCreateSession({}, can_create_future.GetCallback());
+    EXPECT_EQ(can_create_future.Get<UnavailableReason>(),
+              mojom::ModelUnavailableReason::kTransientError);
+    EXPECT_EQ(can_create_future.Get<DetailedReason>(),
+              mojom::ModelNotSupportedDetailedReason::kMeteredNetwork);
+  }
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  // Requesting the use case while metered does not start a foreground download.
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  // Switching to unmetered starts the foreground download
+  // (`kModelToBeInstalled`), then installs the asset (`kSuccess`).
+  component_state_.SetConnectionMetered(false);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kModelToBeInstalled);
+  {
+    CanCreateSessionFuture pending_future;
+    subscriber.CanCreateSession({}, pending_future.GetCallback());
+    EXPECT_EQ(pending_future.Get<UnavailableReason>(),
+              mojom::ModelUnavailableReason::kPendingAssets);
+  }
+
+  MakeAssetInstallable(asset);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
+  subscriber.WaitForClient(client_future.GetCallback());
+  EXPECT_TRUE(client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+
+  // Switching back to a metered connection keeps an installed model available.
+  component_state_.SetConnectionMetered(true);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+  CanCreateSessionFuture ready_future;
+  subscriber.CanCreateSession({}, ready_future.GetCallback());
+  EXPECT_EQ(ready_future.Get<UnavailableReason>(), std::nullopt);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MidDownloadSwitchToMeteredRecoversWhenUnmetered) {
+  DummyAsset asset = DummyAsset::For("compose");
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kForegroundInstalling);
+  }
+
+  // Advance past the disk freshness TTL before switching to metered so eager
+  // factory notifications are exercised.
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+
+  // Switching to metered keeps the in-flight state until CUS reports
+  // completion.
+  component_state_.SetConnectionMetered(true);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kModelToBeInstalled);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kForegroundInstalling);
+  }
+
+  // Once the aborted download reports completion on metered, state reverts to
+  // `kNotInstalled` and eligibility transitions to `kMeteredNetwork`.
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kNotInstalled);
+  }
+
+  // Switching back to unmetered with stale disk space immediately updates
+  // eligibility to `kModelToBeInstalled` and resumes the foreground download.
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  component_state_.SetConnectionMetered(false);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kModelToBeInstalled);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+
+  MakeAssetInstallable(asset);
+  auto& subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
+  subscriber.WaitForClient(client_future.GetCallback());
+  EXPECT_TRUE(client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       UnusedUseCaseOnMeteredConnectionReportsMeteredNetwork) {
+  DummyAsset shared_asset = DummyAsset::For("compose");
+  DummyAsset unused_only_asset = DummyAsset::For("test");
+
+  // `compose` has been used (`kBestEffort`), while `prompt_api` (sharing
+  // `shared_asset`) and `test` (`unused_only_asset`) have never been used.
+  usage_tracker_.RaisePriority("compose", UsageTracker::Priority::kBestEffort);
+  component_state_.SetConnectionMetered(true);
+
+  ManifestBuilder builder;
+  builder.Add(shared_asset.asset_id,
+              OnDemandComponent(shared_asset.public_key, shared_asset.version));
+  builder.Add(unused_only_asset.asset_id,
+              OnDemandComponent(unused_only_asset.public_key,
+                                unused_only_asset.version));
+  builder.Add(
+      "shared_recipe",
+      BaseModelRecipe(
+          FileReference(shared_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_CPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_UNSPECIFIED, {}, 100)));
+  builder.Add(
+      "unused_recipe",
+      BaseModelRecipe(
+          FileReference(unused_only_asset.asset_id, "weights.bin"),
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_CPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_UNSPECIFIED, {}, 100)));
+  builder.Add(
+      "shared_solution",
+      SolutionRecipe("shared_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(
+      "unused_solution",
+      SolutionRecipe("unused_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "compose"},
+              "shared_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "prompt_api"},
+              "shared_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "test"},
+              "unused_solution");
+
+  auto manifest_component =
+      std::make_unique<ManifestComponentDirectory>(builder.Build());
+  manifest_component->Add("config.pb", proto::SolutionConfig());
+  component_state_.UpdateManifest(std::move(manifest_component));
+  Startup();
+
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(shared_asset.ToInstallTarget()));
+  EXPECT_FALSE(component_state_.IsRegistered(unused_only_asset.public_key));
+
+  // Used and unused features report `kMeteredNetwork` (`kTransientError`) on
+  // a metered connection when required assets are not installed.
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kPromptApi),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kTest),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  {
+    CanCreateSessionFuture prompt_future;
+    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kPromptApi)
+        .CanCreateSession({}, prompt_future.GetCallback());
+    EXPECT_EQ(prompt_future.Get<UnavailableReason>(),
+              mojom::ModelUnavailableReason::kTransientError);
+    EXPECT_EQ(prompt_future.Get<DetailedReason>(),
+              mojom::ModelNotSupportedDetailedReason::kMeteredNetwork);
+  }
+
+  // Explicitly requesting uninstall while metered still reports
+  // `kMeteredNetwork` (both while uninstalling and once uninstalled), then
+  // `kNoOnDeviceFeatureUsed` once unmetered.
+  manifest_broker_state_->SetUseCaseRequested("compose", false);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(component_state_.WasUninstallRequested(shared_asset.public_key));
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  // Switching to unmetered transitions unused and uninstalled features back to
+  // `kNoOnDeviceFeatureUsed` (`kPendingUsage`) without registering
+  // `unused_only_asset`.
+  component_state_.SetConnectionMetered(false);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kPromptApi),
+            OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kTest),
+            OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed);
+  EXPECT_FALSE(component_state_.IsRegistered(unused_only_asset.public_key));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    CanCreateSessionFuture prompt_future;
+    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kPromptApi)
+        .CanCreateSession({}, prompt_future.GetCallback());
+    CanCreateSessionFuture test_future;
+    model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kTest)
+        .CanCreateSession({}, test_future.GetCallback());
+    return prompt_future.Get<UnavailableReason>() ==
+               mojom::ModelUnavailableReason::kPendingUsage &&
+           test_future.Get<UnavailableReason>() ==
+               mojom::ModelUnavailableReason::kPendingUsage;
+  }));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       LowDiskSpaceOnMeteredConnectionReportsInsufficientDiskSpace) {
+  DummyAsset asset = DummyAsset::For("compose");
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kCompose) ==
+           OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed;
+  }));
+
+  // Drop free disk space below the on-demand threshold while metered; because
+  // low disk space blocks installation regardless of network, report
+  // `kInsufficientDiskSpace` rather than `kMeteredNetwork`.
+  task_environment_.FastForwardBy(kDiskSpaceFreshnessThreshold +
+                                  base::Seconds(1));
+  component_state_.SetFreeDiskSpace(base::GiB(1));
+  component_state_.SetConnectionMetered(true);
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return manifest_broker_state_->GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kCompose) ==
+           OnDeviceModelEligibilityReason::kInsufficientDiskSpace;
+  }));
+  EXPECT_FALSE(component_state_.IsRegistered(asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MultiAssetRecipeWithOneMissingAssetReportsMeteredNetwork) {
+  DummyAsset base_asset =
+      DummyAsset::For("base").WithAssetId("gemma4_component");
+  DummyAsset adapt_asset = DummyAsset::For("compose").WithVersion("12345");
+
+  // Only `base_asset` is installable initially; `adapt_asset` is missing.
+  MakeAssetInstallable(base_asset);
+
+  ManifestBuilder builder;
+  builder.Add(base_asset.asset_id,
+              OnDemandComponent(base_asset.public_key, base_asset.version));
+  builder.Add(adapt_asset.asset_id,
+              OnDemandComponent(adapt_asset.public_key, adapt_asset.version));
+  builder.Add("base_recipe",
+              BaseModelRecipe(
+                  FileReference(base_asset.asset_id, "weights.bin"),
+                  BaseModelRecipeArgs(
+                      proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+                      proto::BaseModelRecipe::PERFORMANCE_HINT_HIGHEST_QUALITY,
+                      {}, 100)));
+  builder.Add(
+      "adapt_recipe",
+      AdaptationRecipe("base_recipe", FileReference(adapt_asset.asset_id,
+                                                    "adaptation_weights.bin")));
+  builder.Add(
+      "base_solution",
+      SolutionRecipe("base_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(
+      "adapt_solution",
+      SolutionRecipe("adapt_recipe", FileReference("manifest", "config.pb")));
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "prompt_api"},
+              "base_solution");
+  builder.Add(DeviceUseCase{DeviceCategory::kGpuHighTier, "compose"},
+              "adapt_solution");
+
+  auto manifest_component =
+      std::make_unique<ManifestComponentDirectory>(builder.Build());
+  manifest_component->Add("config.pb", proto::SolutionConfig());
+  component_state_.UpdateManifest(std::move(manifest_component));
+
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested("prompt_api", true);
+  manifest_broker_state_->SetUseCaseRequested("compose", true);
+
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(base_asset.ToInstallTarget()));
+  EXPECT_TRUE(
+      component_state_.WaitForRegistration(adapt_asset.ToInstallTarget()));
+
+  auto& prompt_subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kPromptApi);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> prompt_client_future;
+  prompt_subscriber.WaitForClient(prompt_client_future.GetCallback());
+  EXPECT_TRUE(prompt_client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kPromptApi),
+            OnDeviceModelEligibilityReason::kSuccess);
+
+  // Switch to metered while `base_asset` is installed and `adapt_asset` is not.
+  component_state_.SimulateDownloadFailed(adapt_asset.public_key);
+  component_state_.SetConnectionMetered(true);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kPromptApi),
+            OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kMeteredNetwork);
+
+  // Once unmetered and `adapt_asset` becomes installable, `compose` succeeds.
+  component_state_.SetConnectionMetered(false);
+  component_state_.UpdateModelAdaptation(
+      adapt_asset.public_key,
+      std::make_unique<FakeAdaptationAsset>(FakeAdaptationAsset::Content{
+          .weight = 42,
+      }));
+  auto& compose_subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> compose_client_future;
+  compose_subscriber.WaitForClient(compose_client_future.GetCallback());
+  EXPECT_TRUE(compose_client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
 }
 
 }  // namespace

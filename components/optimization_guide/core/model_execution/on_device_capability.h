@@ -204,9 +204,12 @@ enum class OnDeviceModelEligibilityReason {
   // The device does not have enough disk space to build caches for the
   // on-device model.
   kInsufficientDiskSpaceForCaches = 19,
+  // Required model assets are not downloaded, and downloads are blocked while
+  // the network connection is metered.
+  kMeteredNetwork = 20,
 
   // Insert new values before this line.
-  kMaxValue = kInsufficientDiskSpaceForCaches,
+  kMaxValue = kMeteredNetwork,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OptimizationGuideOnDeviceModelEligibilityReason)
 

@@ -67,6 +67,7 @@ class ManifestSolutionFactory {
     kDownloading,
     kInsufficientDiskSpace,
     kFailed,
+    kMeteredNetwork,
   };
   struct AssetInfo {
     base::FilePath path;

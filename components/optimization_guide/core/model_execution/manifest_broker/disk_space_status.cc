@@ -18,13 +18,6 @@ namespace optimization_guide {
 BASE_FEATURE(kOnDeviceModelCachesDiskSpaceCheck,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-namespace {
-
-// TTL for disk space evaluation result.
-constexpr base::TimeDelta kDiskSpaceFreshnessThreshold = base::Seconds(10);
-
-}  // namespace
-
 bool IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(
     base::ByteSize free_disk_space_bytes) {
   if (!base::FeatureList::IsEnabled(kOnDeviceModelCachesDiskSpaceCheck)) {

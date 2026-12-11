@@ -286,6 +286,12 @@ class ManifestAssetManager : public UsageTracker::Observer,
   bool ShouldRegisterNewVersion(const ComponentContext& context) const;
   bool ShouldInstallOrRetain(const ComponentContext& context,
                              const proto::OnDemandComponent* component) const;
+  // Returns whether `context` is already retained at `target_version` or has
+  // enough free disk space to register and download on demand, ignoring usage
+  // priority and power state. Returns `false` if `component` is null.
+  bool CouldDownloadIgnoringUsage(
+      const ComponentContext& context,
+      const proto::OnDemandComponent* component) const;
   bool ShouldRequestForegroundDownload(const ComponentContext& context) const;
   bool AnyAssetIsUserBlockingAndNotReady() const;
   void MaybeStartForegroundDownload(const std::string& public_key,

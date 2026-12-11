@@ -862,6 +862,18 @@ bool ManifestAssetManager::ShouldInstallOrRetain(
 #endif
 }
 
+bool ManifestAssetManager::CouldDownloadIgnoringUsage(
+    const ComponentContext& context,
+    const proto::OnDemandComponent* component) const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!component) {
+    return false;
+  }
+  return (context.requested_version() == component->target_version() &&
+          ShouldRetain(context)) ||
+         disk_space_status_.IsSufficientForOnDemandInstall();
+}
+
 bool ManifestAssetManager::ShouldRequestForegroundDownload(
     const ComponentContext& context) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -1010,14 +1022,18 @@ void ManifestAssetManager::UpdateRegistrations() {
 
   std::vector<std::string> keys_to_save;
   for (auto& [public_key, context] : ledger_.GetMutableContexts()) {
-    if (context.state() == ComponentState::kRegistering ||
-        context.state() == ComponentState::kUninstalling) {
-      // Can't do anything right now during
-      // registering/uninstalling, wait for callbacks.
+    if (context.state() == ComponentState::kRegistering) {
+      // Can't do anything right now during registering, wait for callbacks.
       continue;
     }
     const proto::OnDemandComponent* component =
         factory_->manifest().GetAssetByPublicKey(public_key);
+    if (context.state() == ComponentState::kUninstalling) {
+      if (component) {
+        NotifyFactory(public_key, context);
+      }
+      continue;
+    }
     if (!ShouldInstallOrRetain(context, component)) {
       if (context.NeedsCleanup()) {
         context.SetUninstalling(RecordUninstallReason(context, component));
@@ -1057,8 +1073,7 @@ void ManifestAssetManager::UpdateRegistrations() {
       continue;
     }
 
-    if (context.state() == ComponentState::kReady &&
-        !context.install_dir().has_value()) {
+    if (!context.ShouldNotifyFactory()) {
       // Registration completed recently and we've observed that we have the
       // right version, but we are waiting for the path from the updater.
       continue;
@@ -1236,9 +1251,22 @@ void ManifestAssetManager::OnMeteredConnectionChanged() {
               "ManifestAssetManager::OnMeteredConnectionChanged",
               perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // `CrxUpdateService::OnConnectionCostChanged()` cancels/resumes active
+  // updates on cost changes; here we reset failure backoff, refresh factory
+  // eligibility, and start pending foreground downloads via
+  // `UpdateRegistrations()`.
   for (auto& [public_key, context] : ledger_.GetMutableContexts()) {
     context.retry_backoff().OnMeteredConnectionChanged(
         context.state() == ComponentState::kOnDemandDownloading);
+    const proto::OnDemandComponent* component =
+        factory_->manifest().GetAssetByPublicKey(public_key);
+    // Eagerly notify initialized components in settled states when disk space
+    // is stale so eligibility updates before async disk evaluation finishes.
+    if (!disk_space_status_.IsFresh() && component &&
+        factory_->IsAssetInitialized(context.asset_id()) &&
+        context.ShouldNotifyFactory()) {
+      NotifyFactory(public_key, context);
+    }
   }
   UpdateRegistrations();
 }
@@ -1256,11 +1284,15 @@ void ManifestAssetManager::NotifyFactory(const std::string& public_key,
   }
   ManifestSolutionFactory::AssetState state =
       context.AsAssetState(component->target_version());
-  if (!state.has_value() &&
-      context.requested_version() != component->target_version() &&
-      !disk_space_status_.IsSufficientForOnDemandInstall()) {
-    state = base::unexpected(ManifestSolutionFactory::AssetUnavailableReason::
-                                 kInsufficientDiskSpace);
+  if (!state.has_value()) {
+    if (!CouldDownloadIgnoringUsage(context, component)) {
+      state = base::unexpected(ManifestSolutionFactory::AssetUnavailableReason::
+                                   kInsufficientDiskSpace);
+    } else if (delegate_->IsConnectionMetered() &&
+               context.state() != ComponentState::kOnDemandDownloading) {
+      state = base::unexpected(
+          ManifestSolutionFactory::AssetUnavailableReason::kMeteredNetwork);
+    }
   }
   factory_->UpdateAssetState(context.asset_id(), state);
 }
