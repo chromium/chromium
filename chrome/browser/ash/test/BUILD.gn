@@ -22,11 +22,15 @@ static_library("test_support") {
     "web_kiosk_app_logged_in_browser_test_mixin.h",
   ]
 
+  public_deps = [ "//chrome/test/base:mixin_based_in_process_browser_test" ]
+
   deps = [
     "//ash/constants",
     "//base",
-    "//chrome/test:test_support",
+    "//chrome/browser/ash/login/users:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
+    "//chromeos/ash/components/network:test_support",
     "//chromeos/ash/components/policy/device_local_account",
     "//chromeos/ash/components/settings",
     "//chromeos/ash/components/settings:test_support",

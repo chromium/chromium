@@ -38,9 +38,10 @@ source_set("unit_tests") {
     "//base",
     "//chrome/browser/apps/almanac_api_client",
     "//chrome/browser/apps/almanac_api_client/proto",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/system",
     "//chromeos/constants",
+    "//content/test:test_support",
     "//testing/gtest",
     "//url",
   ]

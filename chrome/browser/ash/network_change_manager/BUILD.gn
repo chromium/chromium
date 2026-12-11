@@ -47,7 +47,7 @@ source_set("browser_tests") {
   sources = [ "network_change_manager_client_browsertest.cc" ]
 
   deps = [
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//chromeos/ash/components/dbus/shill",
     "//content/public/browser",
     "//content/test:test_support",

@@ -57,7 +57,8 @@ source_set("browser_tests") {
   deps = [
     ":locale",
     "//chrome/browser/profiles:profile",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//components/language/core/browser",
     "//components/prefs",
     "//content/test:test_support",
