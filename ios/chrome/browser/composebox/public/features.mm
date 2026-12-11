@@ -62,25 +62,6 @@ bool IsComposeboxAIMNudgeEnabled() {
   return base::FeatureList::IsEnabled(kComposeboxAIMNudge);
 }
 
-BASE_FEATURE(kComposeboxConditionalPlusButton,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-const char kComposeboxConditionalPlusButtonParam[] =
-    "ComposeboxConditionalPlusButtonParam";
-
-ComposeboxConditionalPlusButtonVariant
-GetComposeboxConditionalPlusButtonVariant() {
-  return static_cast<ComposeboxConditionalPlusButtonVariant>(
-      base::GetFieldTrialParamByFeatureAsInt(
-          kComposeboxConditionalPlusButton,
-          kComposeboxConditionalPlusButtonParam,
-          static_cast<int>(ComposeboxConditionalPlusButtonVariant::kDefault)));
-}
-
-bool IsComposeboxConditionalPlusButtonEnabled() {
-  return base::FeatureList::IsEnabled(kComposeboxConditionalPlusButton);
-}
-
 bool IsComposeboxDriveOptionEnabled() {
   return base::FeatureList::IsEnabled(
       omnibox::kComposeboxDriveContextMenuOption);

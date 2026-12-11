@@ -931,15 +931,6 @@ constexpr FeatureEntry::FeatureVariation kComposeboxDevToolsVariations[] = {
     {"Slow Load (1s)", kComposeboxDevToolsSlowLoad, nullptr},
     {"Slow Upload (3s)", kComposeboxDevToolsSlowUpload, nullptr}};
 
-constexpr FeatureEntry::FeatureParam
-    kComposeboxConditionalPlusButtonHidePreEdit[] = {
-        {kComposeboxConditionalPlusButtonParam, "1"}};
-
-constexpr FeatureEntry::FeatureVariation
-    kComposeboxConditionalPlusButtonVariations[] = {
-        {"(Hide Plus button in pre-edit)",
-         kComposeboxConditionalPlusButtonHidePreEdit, nullptr}};
-
 // Lets testers pick which attachments go to the Search results page.
 constexpr FeatureEntry::FeatureParam kDynamicAimFulfillmentSrpInputNone[] = {
     {"srp_input_mode", "none"}};
@@ -2319,13 +2310,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kComposeboxCloseButtonTopAlignName,
      flag_descriptions::kComposeboxCloseButtonTopAlignDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kComposeboxCloseButtonTopAlign)},
-    {"composebox-conditional-plus-button",
-     flag_descriptions::kComposeboxConditionalPlusButtonName,
-     flag_descriptions::kComposeboxConditionalPlusButtonDescription,
-     flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kComposeboxConditionalPlusButton,
-                                    kComposeboxConditionalPlusButtonVariations,
-                                    "ComposeboxConditionalPlusButton")},
     {"composebox-aim-nudge", flag_descriptions::kComposeboxAIMNudgeName,
      flag_descriptions::kComposeboxAIMNudgeDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kComposeboxAIMNudge)},

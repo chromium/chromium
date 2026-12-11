@@ -2164,11 +2164,6 @@
     "expiry_milestone": 149
   },
   {
-    "name": "composebox-conditional-plus-button",
-    "owners": [ "christianxu@google.com", "bling-search@google.com" ],
-    "expiry_milestone": 155
-  },
-  {
       "name": "composebox-connected-apps-setting",
       "owners": [ "erahmaoui@google.com", "bling-search@google.com" ],
       "expiry_milestone": 160

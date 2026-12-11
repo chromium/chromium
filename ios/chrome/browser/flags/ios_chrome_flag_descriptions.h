@@ -478,11 +478,6 @@ inline constexpr char kComposeboxCloseButtonTopAlignDescription[] =
     "compose box close button with the top edge of the input plate instead of "
     "centering.";
 
-inline constexpr char kComposeboxConditionalPlusButtonName[] =
-    "Composebox Conditional Plus Button";
-inline constexpr char kComposeboxConditionalPlusButtonDescription[] =
-    "When enabled, hides the plus button when typing a URL in compact mode.";
-
 inline constexpr char kComposeboxConnectedAppsSettingName[] =
     "Enable Composebox connected apps setting";
 inline constexpr char kComposeboxConnectedAppsSettingDescription[] =

@@ -1125,8 +1125,7 @@ TEST_F(ComposeboxInputPlateMediatorTest,
   EXPECT_FALSE([consumer_ showsControls:ComposeboxInputPlateControls::kPlus]);
 }
 
-// Tests that the plus button is visible in compact mode for pre-edit URL state
-// by default (when variant is not HideInPreEdit).
+// Tests that the plus button is visible in compact mode for pre-edit URL state.
 TEST_F(ComposeboxInputPlateMediatorTest,
        ShowPlusButtonInCompactModeForPreEdit) {
   SetAIMEligible(true);

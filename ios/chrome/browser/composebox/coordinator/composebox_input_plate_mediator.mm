@@ -2893,20 +2893,11 @@ lens::ImageEncodingOptions GetDefaultImageEncodingOptions() {
   // Hide the plus button is different from !allowsMultimodalActions. When the
   // plus button is hidden, the user can still use multimodal actions from other
   // sources such as drag and drop.
-  BOOL hidePlusButton = NO;
   BOOL isRegularSearch =
       _uiInputState.activeTool == ComposeboxMode::kRegularSearch;
-  if (IsComposeboxConditionalPlusButtonEnabled() && !self.isCobrowse &&
-      isRegularSearch && compactMode) {
-    BOOL isPreEditURL = !_userInputInProgress && _hasText;
-    BOOL isURLQuery = _userInputInProgress && _hasText && !_isSearchQuery;
-    hidePlusButton = isURLQuery;
-    if (GetComposeboxConditionalPlusButtonVariant() ==
-            ComposeboxConditionalPlusButtonVariant::kHideInPreEdit &&
-        isPreEditURL) {
-      hidePlusButton = YES;
-    }
-  }
+  BOOL isURLQuery = _userInputInProgress && _hasText && !_isSearchQuery;
+  BOOL hidePlusButton =
+      !self.isCobrowse && isRegularSearch && compactMode && isURLQuery;
 
   BOOL showLeadingImage =
       !self.isCobrowse &&
