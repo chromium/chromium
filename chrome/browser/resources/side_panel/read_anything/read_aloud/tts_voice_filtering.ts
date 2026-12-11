@@ -30,9 +30,10 @@ export function getFilteredVoiceList(possibleVoices: SpeechSynthesisVoice[]):
       ({name}) => !name.toLowerCase().includes('android'));
   // Filter out espeak voices if there exists a Google voice in the same
   // locale.
-  availableVoices = availableVoices.filter(
-      voice => !hasEspeakIdentifier(voice) ||
-          convertLangOrLocaleToExactVoicePackLocale(voice.lang) === undefined);
+  availableVoices = availableVoices.filter(voice => {
+    return !hasEspeakIdentifier(voice) ||
+        convertLangOrLocaleToExactVoicePackLocale(voice.lang) === undefined;
+  });
   // </if>
   // <if expr="not is_chromeos">
   // Group non-Google voices by language and select a default voice for each
@@ -52,11 +53,12 @@ export function getFilteredVoiceList(possibleVoices: SpeechSynthesisVoice[]):
             const defaultVoice = voices.find(voice => voice.default);
             return defaultVoice || voices[0];
           })
-          .filter(
-              systemVoice => AVAILABLE_GOOGLE_TTS_LOCALES.has(
-                                 systemVoice!.lang.toLowerCase()) ||
-                  convertLangOrLocaleToExactVoicePackLocale(
-                      systemVoice!.lang.toLowerCase()) === undefined);
+          .filter(systemVoice => {
+            return AVAILABLE_GOOGLE_TTS_LOCALES.has(
+                       systemVoice!.lang.toLowerCase()) ||
+                convertLangOrLocaleToExactVoicePackLocale(
+                    systemVoice!.lang.toLowerCase()) === undefined;
+          });
 
   // Keep all Google voices and one system voice per language.
   availableVoices = availableVoices.filter(

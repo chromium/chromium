@@ -342,9 +342,9 @@ export class WallpaperSearchElement extends WallpaperSearchElementBase {
             // languages.
             descriptors.groups.sort(
                 (a, b) => a.category.localeCompare(b.category));
-            descriptors.groups.forEach(
-                (group) => group.descriptorAs.sort(
-                    (a, b) => a.label.localeCompare(b.label)));
+            descriptors.groups.forEach((group) => {
+              group.descriptorAs.sort((a, b) => a.label.localeCompare(b.label));
+            });
             descriptors.descriptorB.sort(
                 (a, b) => a.label.localeCompare(b.label));
             descriptors.descriptorC.sort(

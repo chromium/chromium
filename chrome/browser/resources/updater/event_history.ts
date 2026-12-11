@@ -1387,22 +1387,22 @@ export class UpdaterProcessMap {
     const eventTime = isMergedHistoryEvent(event) ?
         event.startEvent.deviceUptime :
         event.deviceUptime;
-    const loadPolicyEvents = events.filter(
-        (e): e is MergedLoadPolicyEvent => isMergedHistoryEvent(e) &&
-            e.eventType === 'LOAD_POLICY' &&
-            e.endEvent.policySet !== undefined &&
-            e.startEvent.pid === process.startEvent.pid &&
-            e.startEvent.processToken === process.startEvent.processToken &&
-            e.startEvent.deviceUptime <= eventTime);
+    const loadPolicyEvents = events.filter((e): e is MergedLoadPolicyEvent => {
+      return isMergedHistoryEvent(e) && e.eventType === 'LOAD_POLICY' &&
+          e.endEvent.policySet !== undefined &&
+          e.startEvent.pid === process.startEvent.pid &&
+          e.startEvent.processToken === process.startEvent.processToken &&
+          e.startEvent.deviceUptime <= eventTime;
+    });
     if (loadPolicyEvents.length === 0) {
       return undefined;
     }
     return loadPolicyEvents
-        .reduce(
-            (prev, current) =>
-                prev.endEvent.deviceUptime > current.endEvent.deviceUptime ?
-                prev :
-                current)
+        .reduce((prev, current) => {
+          return prev.endEvent.deviceUptime > current.endEvent.deviceUptime ?
+              prev :
+              current;
+        })
         .endEvent.policySet;
   }
 

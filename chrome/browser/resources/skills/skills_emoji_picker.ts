@@ -161,9 +161,10 @@ export class SkillsEmojiPickerElement extends CrLitElement {
     const groups = new Map<string, Emoji[]>();
 
     for (const [category, emojis] of this.categoryMap_) {
-      const filtered = emojis.filter(
-          emoji => emoji.name.toLowerCase().includes(query) ||
-              emoji.shortcodes.some(s => s.toLowerCase().includes(query)));
+      const filtered = emojis.filter(emoji => {
+        return emoji.name.toLowerCase().includes(query) ||
+            emoji.shortcodes.some(s => s.toLowerCase().includes(query));
+      });
       if (filtered.length > 0) {
         groups.set(category, filtered);
       }

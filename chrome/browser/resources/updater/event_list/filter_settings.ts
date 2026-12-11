@@ -102,13 +102,11 @@ export function applyFilterSettings(
         return false;
       }
       const knownAppIdsByName = getKnownApps();
-      const matchesFilter =
-          Array.from(filterSettings.apps)
-              .some(
-                  filter => (knownAppIdsByName.has(filter) &&
-                             knownAppIdsByName.get(filter)!.includes(appId)) ||
-                      (!knownAppIdsByName.has(filter) &&
-                       appId === filter.toLowerCase()));
+      const matchesFilter = Array.from(filterSettings.apps).some(filter => {
+        return (knownAppIdsByName.has(filter) &&
+                knownAppIdsByName.get(filter)!.includes(appId)) ||
+            (!knownAppIdsByName.has(filter) && appId === filter.toLowerCase());
+      });
       if (!matchesFilter) {
         return false;
       }

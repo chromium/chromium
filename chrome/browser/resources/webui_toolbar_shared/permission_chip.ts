@@ -60,11 +60,13 @@ export class PermissionChipElement extends PermissionChipElementBase {
   protected accessor isFullyCollapsed_: boolean = true;
 
   private registrationTracker_ = new HelpBubbleRegistrationTracker(this, {
-    getOptions: () => ({
-      onHighlightChanged: (highlighted: boolean) => {
-        this.setAnchorHighlighted_(highlighted);
-      },
-    }),
+    getOptions: () => {
+      return {
+        onHighlightChanged: (highlighted: boolean) => {
+          this.setAnchorHighlighted_(highlighted);
+        },
+      };
+    },
     onReset:
         () => {
           this.setAnchorHighlighted_(false);

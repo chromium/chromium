@@ -183,10 +183,12 @@ export function computeVoiceDropdown(params: BuildVoiceDropdownGroupsParams):
   }
 
   const groups: VoiceDropdownGroup[] =
-      Object.entries(languageToVoices).map(([language, voices]) => ({
-                                             language,
-                                             voices,
-                                           }));
+      Object.entries(languageToVoices).map(([language, voices]) => {
+        return {
+          language,
+          voices,
+        };
+      });
 
   return {groups, hasSelectedVoice};
 }

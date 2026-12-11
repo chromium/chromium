@@ -229,10 +229,9 @@ export class PowerBookmarksDragManager {
 
   startObserving() {
     this.eventTracker_.removeAll();
-    this.eventTracker_.add(
-        this.delegate_, 'pointerdown',
-        (e: Event) => this.lastPointerWasTouch_ =
-            (e as PointerEvent).pointerType === 'touch');
+    this.eventTracker_.add(this.delegate_, 'pointerdown', (e: Event) => {
+      this.lastPointerWasTouch_ = (e as PointerEvent).pointerType === 'touch';
+    });
     this.eventTracker_.add(
         this.delegate_, 'dragstart',
         (e: Event) => this.onDragStart_(e as DragEvent));

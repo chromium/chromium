@@ -148,9 +148,10 @@ export class DataModelAdapter {
         displayName: 'Split',
       };
       node.children.forEach(
-          (childNode: Node, childIndex: number) =>
-              split.children.push(...this.buildTabNodes(
-                  childNode, `${split.path}.children[${childIndex}]`)),
+          (childNode: Node, childIndex: number) => {
+            split.children.push(...this.buildTabNodes(
+                childNode, `${split.path}.children[${childIndex}]`));
+          },
       );
       out.push(split);
       return out;
@@ -158,8 +159,10 @@ export class DataModelAdapter {
 
     // Other container types: PinnedCollection, UnPinnedCollection, etc.
     node.children.forEach(
-        (childNode: Node, childIndex: number) => out.push(...this.buildTabNodes(
-            childNode, `${basePath}.children[${childIndex}]`)),
+        (childNode: Node, childIndex: number) => {
+          out.push(...this.buildTabNodes(
+              childNode, `${basePath}.children[${childIndex}]`));
+        },
     );
     return out;
   }

@@ -122,11 +122,12 @@ export class UpdaterAppElement extends CrLitElement {
   }
 
   private async processHistoryFiles(files: File[]): Promise<string[]> {
-    const processJSONL = (jsonl: string): string[] =>
-        jsonl.trim()
-            .split('\n')
-            .map(line => line.trim())
-            .filter(line => line.length > 0);
+    const processJSONL = (jsonl: string): string[] => {
+      return jsonl.trim()
+          .split('\n')
+          .map(line => line.trim())
+          .filter(line => line.length > 0);
+    };
     const records = await Promise.all(files.map(async file => {
       if (/\.jsonl(\.old)?$/i.test(file.name)) {
         return processJSONL(await file.text());
@@ -197,26 +198,30 @@ export class UpdaterAppElement extends CrLitElement {
     const apps: AppStateDisplay[] = [];
     let policies: PolicySet|undefined = undefined;
     for (const scope of SCOPES) {
-      const latestPersistedData = sortedEventsWithDates.find(
-          (e): e is PersistedDataEvent => e.eventType === 'PERSISTED_DATA' &&
-              processMap.getUpdaterProcessForEvent(e)?.startEvent.scope ===
-                  scope);
+      const latestPersistedData =
+          sortedEventsWithDates.find((e): e is PersistedDataEvent => {
+            return e.eventType === 'PERSISTED_DATA' &&
+                processMap.getUpdaterProcessForEvent(e)?.startEvent.scope ===
+                scope;
+          });
       if (latestPersistedData) {
-        apps.push(...latestPersistedData.registeredApps.map(
-            app => ({
-              appId: app.appId,
-              version: app.version,
-              cohort: app.cohort || null,
-              scope,
-              displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
-            })));
+        apps.push(...latestPersistedData.registeredApps.map(app => {
+          return {
+            appId: app.appId,
+            version: app.version,
+            cohort: app.cohort || null,
+            scope,
+            displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
+          };
+        }));
       }
 
-      const latestLoadPolicy = sortedEventsWithDates.find(
-          (e): e is MergedLoadPolicyEvent => e.eventType === 'LOAD_POLICY' &&
-              isMergedHistoryEvent(e) &&
-              processMap.getUpdaterProcessForEvent(e)?.startEvent.scope ===
-                  scope);
+      const latestLoadPolicy =
+          sortedEventsWithDates.find((e): e is MergedLoadPolicyEvent => {
+            return e.eventType === 'LOAD_POLICY' && isMergedHistoryEvent(e) &&
+                processMap.getUpdaterProcessForEvent(e)?.startEvent.scope ===
+                scope;
+          });
       if (latestLoadPolicy) {
         policies = latestLoadPolicy.endEvent.policySet;
       }
@@ -275,18 +280,20 @@ export class UpdaterAppElement extends CrLitElement {
         await browserProxyFactory.getInstance().handler.getAppStates();
     const knownApps = getKnownAppNamesById();
 
-    const systemApps: AppStateDisplay[] = response.systemApps.map(
-        app => ({
-          ...app,
-          scope: 'SYSTEM',
-          displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
-        }));
-    const userApps: AppStateDisplay[] = response.userApps.map(
-        app => ({
-          ...app,
-          scope: 'USER',
-          displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
-        }));
+    const systemApps: AppStateDisplay[] = response.systemApps.map(app => {
+      return {
+        ...app,
+        scope: 'SYSTEM',
+        displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
+      };
+    });
+    const userApps: AppStateDisplay[] = response.userApps.map(app => {
+      return {
+        ...app,
+        scope: 'USER',
+        displayName: knownApps.get(app.appId.toLowerCase()) || app.appId,
+      };
+    });
     return [...systemApps, ...userApps];
   }
 }

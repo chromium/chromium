@@ -483,9 +483,10 @@ export class VoiceLanguageController {
       return;
     }
 
-    const naturalVoicesForLang = this.getAvailableVoices().filter(
-        voice => hasNaturalIdentifier(voice) &&
-            voice.lang.toLowerCase().startsWith(this.getCurrentLanguage()));
+    const naturalVoicesForLang = this.getAvailableVoices().filter(voice => {
+      return hasNaturalIdentifier(voice) &&
+          voice.lang.toLowerCase().startsWith(this.getCurrentLanguage());
+    });
     if (!naturalVoicesForLang.length || !naturalVoicesForLang[0]) {
       return;
     }
@@ -986,9 +987,9 @@ export class VoiceLanguageController {
         // </if>
       }
     });
-    this.model_.getEnabledLangs().forEach(
-        enabledLanguage => this.audioBrowserProxy_.onLanguagePrefChange(
-            enabledLanguage, true));
+    this.model_.getEnabledLangs().forEach(enabledLanguage => {
+      this.audioBrowserProxy_.onLanguagePrefChange(enabledLanguage, true);
+    });
   }
 
   private getAvailableVoicesForLang_(lang: string): SpeechSynthesisVoice[] {

@@ -180,16 +180,18 @@ export class AccentMenuElement extends AccentMenuElementBase implements
     sortLanguagesByDisplayName(availableLangs, this.localeToDisplayName);
 
     return availableLangs
-        .filter(
-            lang => isLanguageSearchMatch(
-                lang, this.languageSearchValue_, this.localeToDisplayName))
-        .map(lang => ({
-               readableLanguage: getDisplayName(lang, this.localeToDisplayName),
-               languageCode: lang,
-               notification:
-                   getNotificationFor(lang, this.currentNotifications_),
-               selected: lang.toLowerCase() === selectedLangLowerCase,
-             }));
+        .filter(lang => {
+          return isLanguageSearchMatch(
+              lang, this.languageSearchValue_, this.localeToDisplayName);
+        })
+        .map(lang => {
+          return {
+            readableLanguage: getDisplayName(lang, this.localeToDisplayName),
+            languageCode: lang,
+            notification: getNotificationFor(lang, this.currentNotifications_),
+            selected: lang.toLowerCase() === selectedLangLowerCase,
+          };
+        });
   }
 
   protected searchHasLanguages(): boolean {

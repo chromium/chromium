@@ -401,9 +401,10 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
     });
 
     // Add the separator to the first action or toggle item.
-    const firstActionOrToggle = this.options_.find(
-        item => item.itemType === SettingsItemType.TOGGLE ||
-            item.itemType === SettingsItemType.ACTION);
+    const firstActionOrToggle = this.options_.find(item => {
+      return item.itemType === SettingsItemType.TOGGLE ||
+          item.itemType === SettingsItemType.ACTION;
+    });
     if (firstActionOrToggle) {
       firstActionOrToggle.showSeparator = true;
     }

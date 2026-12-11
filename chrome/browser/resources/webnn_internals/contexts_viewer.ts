@@ -55,13 +55,14 @@ export class WebnnInternalsContextsViewerElement extends CrLitElement {
 
   private onUpdateExistingContexts_(
       contexts: WebNNContextIntrospectionDetails[]) {
-    this.contexts_ =
-        contexts.map(context => ({
-                       contextId: context.contextId.toString(),
-                       contextBackend: context.contextBackend,
-                       requestedDeviceType: context.requestedDeviceType,
-                       executionProviders: context.executionProviders,
-                     }));
+    this.contexts_ = contexts.map(context => {
+      return {
+        contextId: context.contextId.toString(),
+        contextBackend: context.contextBackend,
+        requestedDeviceType: context.requestedDeviceType,
+        executionProviders: context.executionProviders,
+      };
+    });
   }
 
   override disconnectedCallback() {

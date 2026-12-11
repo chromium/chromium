@@ -461,15 +461,16 @@ export class SkillsWebviewBridge {
 
   sendProvidedSkills(skills: Skill[]) {
     if (this.webview_.contentWindow && this.targetOrigin_) {
-      const payload: SkillPreview[] =
-          skills.map(skill => ({
-                       id: skill.id,
-                       name: skill.name,
-                       icon: skill.icon,
-                       imageUrl: skill.imageUrl ? skill.imageUrl : undefined,
-                       description: skill.description,
-                       category: skill.category ? skill.category : undefined,
-                     }));
+      const payload: SkillPreview[] = skills.map(skill => {
+        return {
+          id: skill.id,
+          name: skill.name,
+          icon: skill.icon,
+          imageUrl: skill.imageUrl ? skill.imageUrl : undefined,
+          description: skill.description,
+          category: skill.category ? skill.category : undefined,
+        };
+      });
 
       this.webview_.contentWindow.postMessage(
           {

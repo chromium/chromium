@@ -281,9 +281,10 @@ export class ContentController {
     this.contentBrowserProxy_.onNodeWillBeDeleted.addListener(
         this.onNodeWillBeDeleted.bind(this));
     this.contentBrowserProxy_.showEmpty.addListener(this.setEmpty.bind(this));
-    this.contentBrowserProxy_.onTranslationStateChanged.addListener(
-        () => this.setTranslationState_(
-            this.contentBrowserProxy_.getTranslationState()));
+    this.contentBrowserProxy_.onTranslationStateChanged.addListener(() => {
+      this.setTranslationState_(
+          this.contentBrowserProxy_.getTranslationState());
+    });
     // The browser may have signaled before this listener was registered.
     this.translationState_ = this.contentBrowserProxy_.getTranslationState();
   }

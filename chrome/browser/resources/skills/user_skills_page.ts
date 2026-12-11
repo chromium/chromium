@@ -114,9 +114,10 @@ export class UserSkillsPageElement extends CrLitElement {
       return allSkillsArray;
     }
 
-    return allSkillsArray.filter(
-        skill => skill.name.toLowerCase().includes(term) ||
-            skill.prompt.toLowerCase().includes(term));
+    return allSkillsArray.filter(skill => {
+      return skill.name.toLowerCase().includes(term) ||
+          skill.prompt.toLowerCase().includes(term);
+    });
   }
 
   protected shouldShowNoSearchResults_(): boolean {

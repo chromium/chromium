@@ -134,9 +134,10 @@ export class ProfilePickerAppElement extends ProfilePickerAppElementBase {
       }
       this.profileCreationInProgress = true;
       // TODO(crbug.com/40209493): Add createShortcut parameter.
-      this.initializeNewProfileThemeInfo_().then(
-          () => this.manageProfilesBrowserProxy_.continueWithoutAccount(
-              this.newProfileThemeInfo!.color));
+      this.initializeNewProfileThemeInfo_().then(() => {
+        this.manageProfilesBrowserProxy_.continueWithoutAccount(
+            this.newProfileThemeInfo!.color);
+      });
       return;
     }
 

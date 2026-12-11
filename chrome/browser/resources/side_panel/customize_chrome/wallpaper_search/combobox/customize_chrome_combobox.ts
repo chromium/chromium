@@ -240,10 +240,10 @@ export class CustomizeChromeComboboxElement extends CrLitElement {
     event.preventDefault();
     event.stopPropagation();
 
-    const selectableTarget =
-        event.composedPath().find(
-            target => target instanceof HTMLElement &&
-                target.matches(SELECTABLE_ITEMS_SELECTOR)) as HTMLElement;
+    const selectableTarget = event.composedPath().find(target => {
+      return target instanceof HTMLElement &&
+          target.matches(SELECTABLE_ITEMS_SELECTOR);
+    }) as HTMLElement;
     if (!selectableTarget) {
       return;
     }
@@ -263,10 +263,10 @@ export class CustomizeChromeComboboxElement extends CrLitElement {
   }
 
   private onDropdownPointerevent_(event: PointerEvent) {
-    const highlightableTarget =
-        event.composedPath().find(
-            target => target instanceof HTMLElement &&
-                target.matches(HIGHLIGHTABLE_ITEMS_SELECTOR)) as HTMLElement;
+    const highlightableTarget = event.composedPath().find(target => {
+      return target instanceof HTMLElement &&
+          target.matches(HIGHLIGHTABLE_ITEMS_SELECTOR);
+    }) as HTMLElement;
     if (!highlightableTarget ||
         this.highlightedElement_ === highlightableTarget) {
       return;

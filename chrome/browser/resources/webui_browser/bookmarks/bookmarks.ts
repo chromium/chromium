@@ -119,9 +119,10 @@ export class BookmarksElement extends CrLitElement implements
       const parentElement = shadowRoot.host as BookmarkTreeNodeElement;
       if (parentElement && parentElement.node.folder) {
         const folder = parentElement.node.folder;
-        const children = folder.children.filter(
-            child => (child.url?.id?.value || child.folder?.id?.value) !==
-                event.id.value);
+        const children = folder.children.filter(child => {
+          return (child.url?.id?.value || child.folder?.id?.value) !==
+              event.id.value;
+        });
         parentElement.node = {
           folder: {
             ...folder,

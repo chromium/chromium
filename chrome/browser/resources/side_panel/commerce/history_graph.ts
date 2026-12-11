@@ -206,27 +206,28 @@ export class ShoppingInsightsHistoryGraphElement extends CrLitElement {
             'transform', `translate(0,${graphHeightPx - graphMarginBottomPx})`)
         .call(xAxis)
         .call(g => g.select('.domain').classed(CssClass.AXIS, true))
-        .call(
-            g => g.selectAll('text')
-                     .classed(CssClass.TICK, true)
-                     .attr('aria-hidden', 'true'));
+        .call(g => {
+          g.selectAll('text')
+              .classed(CssClass.TICK, true)
+              .attr('aria-hidden', 'true');
+        });
 
     // Add the Y axis.
     svg.append('g')
         .attr('transform', `translate(${graphMarginLeftPx},0)`)
         .call(yAxis)
         .call(g => g.select('.domain').remove())
-        .call(
-            g => g.selectAll('.tick line')
-                     .clone()
-                     .attr(
-                         'x2',
-                         graphWidthPx - graphMarginLeftPx - graphMarginRightPx)
-                     .classed(CssClass.DIVIDER, true))
-        .call(
-            g => g.selectAll('text')
-                     .classed(CssClass.TICK, true)
-                     .attr('aria-hidden', 'true'));
+        .call(g => {
+          g.selectAll('.tick line')
+              .clone()
+              .attr('x2', graphWidthPx - graphMarginLeftPx - graphMarginRightPx)
+              .classed(CssClass.DIVIDER, true);
+        })
+        .call(g => {
+          g.selectAll('text')
+              .classed(CssClass.TICK, true)
+              .attr('aria-hidden', 'true');
+        });
 
     // Add the line.
     svg.append('path')
@@ -459,19 +460,21 @@ export class ShoppingInsightsHistoryGraphElement extends CrLitElement {
       tooltip: d3.Selection<SVGTextElement, unknown, null, undefined>,
       index: number, pointX: number, pointY: number, graphWidth: number) {
     tooltip.join('text').call(
-        (text: d3.Selection<SVGTextElement, unknown, null, undefined>) =>
-            text.selectAll('tspan')
-                .data(`${this.getTooltipText_(index)}`.split(/\n/))
-                .join('tspan')
-                .classed(CssClass.TOOLTIP_TEXT, true)
-                .style(
-                    'font-weight',
-                    (d: string) =>
-                        d.includes(loadTimeData.getString('yesterday')) ?
+        (text: d3.Selection<SVGTextElement, unknown, null, undefined>) => {
+          text.selectAll('tspan')
+              .data(`${this.getTooltipText_(index)}`.split(/\n/))
+              .join('tspan')
+              .classed(CssClass.TOOLTIP_TEXT, true)
+              .style(
+                  'font-weight',
+                  (d: string) => {
+                    return d.includes(loadTimeData.getString('yesterday')) ?
                         LABEL_FONT_WEIGHT_BOLD :
-                        LABEL_FONT_WEIGHT)
-                .style('dominant-baseline', 'middle')
-                .text((d: string) => d));
+                        LABEL_FONT_WEIGHT;
+                  })
+              .style('dominant-baseline', 'middle')
+              .text((d: string) => d);
+        });
 
     const tooltipNode = tooltip.node();
     assert(tooltipNode);

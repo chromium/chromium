@@ -78,9 +78,10 @@ export class SplitTabsButtonElement extends SplitTabsButtonElementBase {
     // browser process code that decided to invoke this method to show a menu
     // rather than to split the tab.
     this.showMenuListenerHandle_ =
-        this.browserProxy_.addShowSplitTabsActionMenuListener(
-            () => this.showActionMenuAndPreventOverflow(
-                ContextMenuType.kSplitTabsAction, MenuSourceType.kNone));
+        this.browserProxy_.addShowSplitTabsActionMenuListener(() => {
+          this.showActionMenuAndPreventOverflow(
+              ContextMenuType.kSplitTabsAction, MenuSourceType.kNone);
+        });
   }
 
   override disconnectedCallback() {

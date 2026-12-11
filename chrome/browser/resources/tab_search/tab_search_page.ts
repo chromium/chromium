@@ -330,9 +330,10 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
 
     this.apiProxy_.handler.getProfileData().then(({profileData}) => {
       this.metricsReporter.measure('TabListDataReceived')
-          .then(
-              e => this.metricsReporter.umaReportTime(
-                  'Tabs.TabSearch.WebUI.TabListDataReceived2', e))
+          .then(e => {
+            this.metricsReporter.umaReportTime(
+                'Tabs.TabSearch.WebUI.TabListDataReceived2', e);
+          })
           .then(() => this.metricsReporter.clearMark('TabListDataReceived'))
           // Ignore silently if mark 'TabListDataReceived' is missing.
           .catch(() => {});
@@ -417,9 +418,10 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
     }
 
     this.metricsReporter.measure('TabUpdated')
-        .then(
-            e => this.metricsReporter.umaReportTime(
-                'Tabs.TabSearch.Mojo.TabUpdated', e))
+        .then(e => {
+          this.metricsReporter.umaReportTime(
+              'Tabs.TabSearch.Mojo.TabUpdated', e);
+        })
         .then(() => this.metricsReporter.clearMark('TabUpdated'))
         // Ignore silently if mark 'TabUpdated' is missing.
         .catch(() => {});
@@ -735,9 +737,10 @@ export class TabSearchPageElement extends TabSearchSearchFieldBase {
         profileData.recentlyClosedTabs.filter(tab => !tab.splitId);
 
     this.recentlyClosedTabs_ = [
-      ...recentlyClosedTabsFiltered.map(
-          tab => this.tabData_(
-              tab, false, TabItemType.RECENTLY_CLOSED_TAB, this.tabGroupsMap_)),
+      ...recentlyClosedTabsFiltered.map(tab => {
+        return this.tabData_(
+            tab, false, TabItemType.RECENTLY_CLOSED_TAB, this.tabGroupsMap_);
+      }),
       ...recentlyClosedSplitViews,
     ];
 

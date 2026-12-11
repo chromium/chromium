@@ -226,17 +226,19 @@ export class LineFocusController implements MoveModeDelegate {
 
   // MoveModeDelegate methods.
   notifyMoveWithContentPositionChange(): void {
-    this.listeners_.forEach(
-        l => l.onLineFocusContentPositionChange(
-            this.model_.getTop(), this.model_.getWindowHeight(),
-            this.model_.getFocalPoint()));
+    this.listeners_.forEach(l => {
+      l.onLineFocusContentPositionChange(
+          this.model_.getTop(), this.model_.getWindowHeight(),
+          this.model_.getFocalPoint());
+    });
   }
 
   notifyMoveWithVisualPositionChange(): void {
-    this.listeners_.forEach(
-        l => l.onLineFocusVisualPositionChange(
-            this.model_.getTop(), this.model_.getWindowHeight(),
-            this.model_.getFocalPoint()));
+    this.listeners_.forEach(l => {
+      l.onLineFocusVisualPositionChange(
+          this.model_.getTop(), this.model_.getWindowHeight(),
+          this.model_.getFocalPoint());
+    });
   }
 
   notifyScroll(scrollDiff: number, instant?: boolean): void {

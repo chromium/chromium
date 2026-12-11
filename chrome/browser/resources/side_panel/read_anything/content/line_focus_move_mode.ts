@@ -291,9 +291,10 @@ export abstract class LineFocusMoveMode {
     const scrollDiff = this.scroller_.scrollTop - this.boundsScrollTop_;
     if (scrollDiff !== 0) {
       // Create new rects so previously returned rects are not mutated.
-      this.model_.setTextBounds(this.model_.getTextBounds().map(
-          rect => new DOMRect(
-              rect.x, rect.y - scrollDiff, rect.width, rect.height)));
+      this.model_.setTextBounds(this.model_.getTextBounds().map(rect => {
+        return new DOMRect(
+            rect.x, rect.y - scrollDiff, rect.width, rect.height);
+      }));
       this.boundsScrollTop_ = this.scroller_.scrollTop;
     }
     return scrollDiff;

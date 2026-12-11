@@ -61,12 +61,12 @@ export class EnterprisePolicyTableElement extends CrLitElement {
       return true;
     }
 
-    const hasNonDefault = (policies: {[key: string]: PolicyData}) =>
-        Object.values(policies).some(policy => {
-          const sources = Object.keys(policy.valuesBySource);
-          return sources.length !== 1 ||
-              sources[0]!.toLowerCase() !== 'default';
-        });
+    const hasNonDefault = (policies: {[key: string]: PolicyData}) => {
+      return Object.values(policies).some(policy => {
+        const sources = Object.keys(policy.valuesBySource);
+        return sources.length !== 1 || sources[0]!.toLowerCase() !== 'default';
+      });
+    };
 
     if (hasNonDefault(this.policies.policiesByName)) {
       return false;
@@ -119,13 +119,14 @@ export class EnterprisePolicyTableElement extends CrLitElement {
               .map(([_, value]) => value);
       return nonDefaultValues.some(v => !deepEqual(v, nonDefaultValues[0]));
     };
-    return Object.entries(policiesByName).map(([name, policy]) => ({
-                                                name,
-                                                policy,
-                                                isExpanded: false,
-                                                hasConflict:
-                                                    hasConflict(policy),
-                                              }));
+    return Object.entries(policiesByName).map(([name, policy]) => {
+      return {
+        name,
+        policy,
+        isExpanded: false,
+        hasConflict: hasConflict(policy),
+      };
+    });
   }
 
   private getAppLabel(appId: string): string {

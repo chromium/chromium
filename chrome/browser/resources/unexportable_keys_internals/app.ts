@@ -96,9 +96,10 @@ export class UnexportableKeysInternalsAppElement extends CrLitElement {
   // only matches keys without a tag, so that a single click can't delete the
   // keys of all channels and user data directories.
   protected getMatchingKeys_(): UnexportableKeyInfo[] {
-    return this.unexportableKeysInfo_.filter(
-        item => this.tagPrefix_ ? item.keyTag.startsWith(this.tagPrefix_) :
-                                  !item.keyTag);
+    return this.unexportableKeysInfo_.filter(item => {
+      return this.tagPrefix_ ? item.keyTag.startsWith(this.tagPrefix_) :
+                               !item.keyTag;
+    });
   }
 
   protected async onDeleteMatchingKeysClick_() {

@@ -47,9 +47,10 @@ export function editingDisabledByPolicy(bookmarks: BookmarksTreeNode[]) {
     return true;
   }
   const managedNodeId = loadTimeData.getString('managedBookmarksFolderId');
-  return bookmarks.some(
-      bookmark => bookmark.unmodifiable || bookmark.id === managedNodeId ||
-          bookmark.parentId === managedNodeId);
+  return bookmarks.some(bookmark => {
+    return bookmark.unmodifiable || bookmark.id === managedNodeId ||
+        bookmark.parentId === managedNodeId;
+  });
 }
 
 // Return an array that includes folder and all its descendants.
@@ -379,10 +380,10 @@ export class PowerBookmarksService {
       searchSpace =
           searchSpace.concat(getFolderDescendants(bookmark, excludeFolder));
     });
-    return searchSpace.filter(
-        (bookmark: BookmarksTreeNode) =>
-            this.bookmarkMatchesSearchQueryAndLabels(
-                bookmark, labels, searchQuery));
+    return searchSpace.filter((bookmark: BookmarksTreeNode) => {
+      return this.bookmarkMatchesSearchQueryAndLabels(
+          bookmark, labels, searchQuery);
+    });
   }
 
   private nodeMatchesContentFilters_(

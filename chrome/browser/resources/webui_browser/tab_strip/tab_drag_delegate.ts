@@ -106,9 +106,9 @@ export class TabDragDelegate {
 
   private findTabElement_(e: MouseEvent): TabElement|null {
     const path = e.composedPath();
-    return path.find(
-               el => el instanceof Element &&
-                   el.localName === 'webui-browser-tab') as TabElement |
+    return path.find(el => {
+      return el instanceof Element && el.localName === 'webui-browser-tab';
+    }) as TabElement |
         null;
   }
 

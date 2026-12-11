@@ -86,11 +86,13 @@ export class FontMenuElement extends FontMenuElementBase implements
   }
 
   private setFontOptions_(fontList: string[]) {
-    this.options_ = fontList.map(font => ({
-                                   title: this.getFontItemLabel_(font),
-                                   data: font,
-                                   style: `font-family:${font}`,
-                                 }));
+    this.options_ = fontList.map(font => {
+      return {
+        title: this.getFontItemLabel_(font),
+        data: font,
+        style: `font-family:${font}`,
+      };
+    });
   }
 
   private getFontItemLabel_(font: string): string {

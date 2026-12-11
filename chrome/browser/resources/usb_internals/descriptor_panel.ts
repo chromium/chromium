@@ -1326,9 +1326,10 @@ export class DescriptorPanel {
         formatter: formatByte,
         extraTreeItemFormatter:
             (rawData: Uint8Array, offset: number, item: CrTreeItemElement,
-             _fieldLabel: string) =>
-                this.renderMsOs20DescriptorVendorSpecific_(
-                    rawData, offset - MS_OS_20_VENDOR_CODE_ITEM_OFFSET, item),
+             _fieldLabel: string) => {
+              this.renderMsOs20DescriptorVendorSpecific_(
+                  rawData, offset - MS_OS_20_VENDOR_CODE_ITEM_OFFSET, item);
+            },
       },
       {
         label: 'Alternate Enumeration Code: ',
@@ -1336,9 +1337,10 @@ export class DescriptorPanel {
         formatter: formatByte,
         extraTreeItemFormatter:
             (rawData: Uint8Array, offset: number, item: CrTreeItemElement,
-             _fieldLabel: string) =>
-                this.renderMsOs20DescriptorSetAltEnum_(
-                    rawData, offset - MS_OS_20_ALT_ENUM_CODE_ITEM_OFFSET, item),
+             _fieldLabel: string) => {
+              this.renderMsOs20DescriptorSetAltEnum_(
+                  rawData, offset - MS_OS_20_ALT_ENUM_CODE_ITEM_OFFSET, item);
+            },
       },
     ];
 
@@ -1903,10 +1905,11 @@ export class DescriptorPanel {
         formatter: formatUnknown,
         extraTreeItemFormatter:
             (rawData: Uint8Array, offset: number, item: CrTreeItemElement,
-             fieldLabel: string) =>
-                this.renderFeatureRegistryPropertyDataItem_(
-                    rawData, offset, item, fieldLabel,
-                    featureRegistryPropertyDataType, propertyNameLength),
+             fieldLabel: string) => {
+              this.renderFeatureRegistryPropertyDataItem_(
+                  rawData, offset, item, fieldLabel,
+                  featureRegistryPropertyDataType, propertyNameLength);
+            },
       },
     ];
 
@@ -1928,10 +1931,11 @@ export class DescriptorPanel {
           formatter: formatUnknown,
           extraTreeItemFormatter:
               (rawData: Uint8Array, offset: number, item: CrTreeItemElement,
-               fieldLabel: string) =>
-                  this.renderFeatureRegistryPropertyDataItem_(
-                      rawData, offset, item, fieldLabel,
-                      featureRegistryPropertyDataType, propertyDataLength),
+               fieldLabel: string) => {
+                this.renderFeatureRegistryPropertyDataItem_(
+                    rawData, offset, item, fieldLabel,
+                    featureRegistryPropertyDataType, propertyDataLength);
+              },
         },
       ];
       offset = renderRawDataTree(

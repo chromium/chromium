@@ -165,14 +165,15 @@ export class TextMenuElement extends TextMenuElementBase implements
 
   private computeFontOptions_() {
     const fonts = this.visualBrowserProxy_.getSupportedFonts();
-    this.fontOptions_ = fonts.map(
-        font => ({
-          title: this.areFontsLoaded ?
-              font :
-              `${font}\u00A0${this.i18n('readingModeFontLoadingText')}`,
-          data: font,
-          style: `font-family:${font}`,
-        }));
+    this.fontOptions_ = fonts.map(font => {
+      return {
+        title: this.areFontsLoaded ?
+            font :
+            `${font}\u00A0${this.i18n('readingModeFontLoadingText')}`,
+        data: font,
+        style: `font-family:${font}`,
+      };
+    });
   }
 }
 

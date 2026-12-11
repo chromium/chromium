@@ -190,14 +190,16 @@ export class LanguageMenuElement extends LanguageMenuElementBase implements
     return availableLangs
         .filter(
             lang => this.isLanguageSearchMatch(lang, this.languageSearchValue_))
-        .map(lang => ({
-               readableLanguage: this.getDisplayName(lang),
-               checked: this.enabledLangs.includes(lang),
-               languageCode: lang,
-               notification: this.getNotificationFor(lang),
-               disabled: this.enabledLangs.includes(lang) &&
-                   (lang.toLowerCase() === selectedLangLowerCase),
-             }));
+        .map(lang => {
+          return {
+            readableLanguage: this.getDisplayName(lang),
+            checked: this.enabledLangs.includes(lang),
+            languageCode: lang,
+            notification: this.getNotificationFor(lang),
+            disabled: this.enabledLangs.includes(lang) &&
+                (lang.toLowerCase() === selectedLangLowerCase),
+          };
+        });
   }
 
   // Check whether the search term matches the readable lang (e.g.

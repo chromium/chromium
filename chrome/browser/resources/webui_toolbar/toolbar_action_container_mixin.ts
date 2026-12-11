@@ -414,8 +414,10 @@ export const ToolbarActionContainerMixin =
             // Sort missing states by their original index to preserve order
             // during insertion
             missingOldStates.sort(
-                (a, b) => this.keyedStates.findIndex(s => s.key === a.key) -
-                    this.keyedStates.findIndex(s => s.key === b.key),
+                (a, b) => {
+                  return this.keyedStates.findIndex(s => s.key === a.key) -
+                      this.keyedStates.findIndex(s => s.key === b.key);
+                },
             );
 
             // Insert them back with `exiting` set to true.

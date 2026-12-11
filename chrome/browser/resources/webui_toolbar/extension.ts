@@ -69,19 +69,20 @@ export class ExtensionElement extends ExtensionElementBase {
   // pinned-by-default IPH to the inner button instead.
   private pinnedByDefaultIphTracker_ = new HelpBubbleRegistrationTracker(this, {
     getAnchor: () => this.$.button,
-    getOptions: () => ({
-      secondaryId: this.getSecondaryElementId(),
-      onHelpBubbleShown:
-          () => {
-            this.hasHelpBubble = true;
-          },
-      // Another anchor registered on `this` (ToolbarActionMixin) may still have
-      // an open help bubble.
-      onHelpBubbleHidden:
-          () => {
-            this.hasHelpBubble = this.isHelpBubbleShowing();
-          },
-    }),
+    getOptions:
+        () => {
+          return {
+            secondaryId: this.getSecondaryElementId(),
+            onHelpBubbleShown: () => {
+              this.hasHelpBubble = true;
+            },
+            // Another anchor registered on `this` (ToolbarActionMixin) may
+            // still have an open help bubble.
+            onHelpBubbleHidden: () => {
+              this.hasHelpBubble = this.isHelpBubbleShowing();
+            },
+          };
+        },
     onReset:
         () => {
           this.hasHelpBubble = this.isHelpBubbleShowing();
