@@ -762,10 +762,11 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
               tab, tab, actor::ActorKeyedService::Get(profile));
     }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    if (agents::AgentServiceFactory::GetForProfile(profile)) {
+    if (agents::AgentService* agent_service =
+            agents::AgentServiceFactory::GetForProfile(profile)) {
       agent_tab_controller_ =
-          GetUserDataFactory().CreateInstance<agents::AgentTabController>(tab,
-                                                                          tab);
+          GetUserDataFactory().CreateInstance<agents::AgentTabController>(
+              tab, tab, *agent_service);
     }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     if (glic::GetGlicProviderSpec(profile).SupportsFeature(

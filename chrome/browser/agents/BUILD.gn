@@ -79,9 +79,12 @@ source_set("tab_controller") {
     "agent_tab_controller.h",
   ]
 
-  public_deps = [ "//ui/base/unowned_user_data" ]
-
-  deps = [ "//components/tabs:public" ]
+  public_deps = [
+    ":agents",
+    "//base",
+    "//components/tabs:public",
+    "//ui/base/unowned_user_data",
+  ]
 }
 
 if (!is_android) {

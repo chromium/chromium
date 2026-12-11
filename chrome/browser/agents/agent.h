@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/time/time.h"
 #include "components/tabs/public/tab_interface.h"
@@ -18,6 +19,23 @@
 #include "url/origin.h"
 
 namespace agents {
+
+// Computed profile-wide UI state for a tab aggregated across all active tasks
+// (returned by `AgentService::GetTabActivityState()`).
+enum class TabActivityState {
+  // No active agent activity on the tab.
+  kIdle,
+  // An active agent task is reading or viewing the tab.
+  kReading,
+  // An active agent task is actively actuating the tab.
+  kWorking,
+  // An active agent task has write access to the tab, and the user has
+  // temporarily taken over control.
+  kPausedByUser,
+  // An active agent task has write access to the tab, and the agent paused
+  // actuation on it.
+  kPausedByAgent,
+};
 
 // Represents a single agent, backed by an extension.
 struct Agent {
@@ -61,6 +79,14 @@ struct Agent {
     // conversation can have at most one active task; stopping it clears its
     // task-scoped permissions.
     struct Task {
+      // Agent-reported per-tab activity override set via
+      // `AgentService::SetTabStates()`.
+      enum class TabState {
+        kReading,
+        kWorking,
+        kPaused,
+      };
+
       Task();
       Task(const Task&);
       Task& operator=(const Task&);
@@ -73,6 +99,8 @@ struct Agent {
       std::u16string title;
       std::u16string description;
       Permissions permissions;
+      // Per-tab activity overrides set via `AgentService::SetTabStates()`.
+      base::flat_map<tabs::TabHandle, TabState> tab_states;
     };
 
     Conversation();

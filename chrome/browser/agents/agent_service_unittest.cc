@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -117,9 +118,10 @@ class AgentServiceTest : public testing::Test {
 
   extensions::ExtensionId LoadAgentWithConversations(
       AgentService* service,
-      std::vector<std::string> conversation_ids) {
+      std::vector<std::string> conversation_ids,
+      const std::string& name = "Test Agent") {
     scoped_refptr<const extensions::Extension> extension =
-        extensions::ExtensionBuilder("Test Agent")
+        extensions::ExtensionBuilder(name)
             .SetManifestKey("agent", base::DictValue())
             .Build();
     LoadExtension(extension);
@@ -133,6 +135,16 @@ class AgentServiceTest : public testing::Test {
     EXPECT_TRUE(
         service->SetConversations(extension->id(), std::move(conversations)));
     return extension->id();
+  }
+
+  static Agent::Conversation::Task MakeTask(
+      base::flat_set<tabs::TabHandle> write_tabs,
+      base::flat_set<tabs::TabHandle> read_tabs = {}) {
+    Agent::Conversation::Task task;
+    task.title = u"Task";
+    task.permissions.allowed_write_tabs = std::move(write_tabs);
+    task.permissions.allowed_read_tabs = std::move(read_tabs);
+    return task;
   }
 
   void WaitForPendingIconLoads() {
@@ -1583,6 +1595,295 @@ TEST_F(AgentServiceOriginGatingTest,
   EXPECT_FALSE(CheckNavigationAllowed(service, tabs::TabHandle(1),
                                       GURL("about:blank"),
                                       GURL("https://example.com/")));
+}
+
+TEST_F(AgentServiceTest, SetTabStatesValidationAndAtomicity) {
+  using Activity = Agent::Conversation::Task::TabState;
+  using State = TabActivityState;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  auto set_states = [&](base::flat_map<tabs::TabHandle, Activity> states) {
+    return service->SetTabStates(id, "c1", std::move(states));
+  };
+  auto state = [&](tabs::TabHandle tab) {
+    return service->GetTabActivityState(tab);
+  };
+
+  const tabs::TabHandle write_tab(10);
+  const tabs::TabHandle read_tab(20);
+  const tabs::TabHandle unrelated_tab(30);
+
+  EXPECT_EQ(State::kIdle, state(tabs::TabHandle::Null()));
+  EXPECT_EQ(State::kIdle, state(write_tab));
+
+  // Unknown agent, unknown conversation, and missing active task (even with an
+  // empty map) all fail.
+  EXPECT_FALSE(service->SetTabStates("unknown", "c1", {}));
+  EXPECT_FALSE(service->SetTabStates(id, "missing", {}));
+  EXPECT_FALSE(set_states({}));
+  EXPECT_FALSE(set_states({{read_tab, Activity::kReading}}));
+  EXPECT_FALSE(set_states({{write_tab, Activity::kWorking}}));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // StartTask clears any pre-populated `tab_states` on the incoming Task;
+  // write tabs default to kWorking and read-only tabs stay kIdle.
+  Agent::Conversation::Task task = MakeTask({write_tab}, {read_tab});
+  task.tab_states = {{tabs::TabHandle::Null(), Activity::kReading},
+                     {write_tab, Activity::kPaused},
+                     {read_tab, Activity::kReading}};
+  ASSERT_TRUE(service->StartTask(id, "c1", std::move(task)));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(State::kWorking, state(write_tab));
+  EXPECT_EQ(State::kIdle, state(read_tab));
+
+  // Null handles, unpermitted reading, read-only working/paused, and mixed
+  // batches fail atomically without mutating state or notifying observers.
+  EXPECT_FALSE(set_states({{tabs::TabHandle::Null(), Activity::kReading}}));
+  EXPECT_FALSE(set_states({{unrelated_tab, Activity::kReading}}));
+  EXPECT_FALSE(set_states(
+      {{write_tab, Activity::kPaused}, {read_tab, Activity::kWorking}}));
+  EXPECT_FALSE(set_states({{read_tab, Activity::kPaused}}));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(State::kWorking, state(write_tab));
+  EXPECT_EQ(State::kIdle, state(read_tab));
+}
+
+TEST_F(AgentServiceTest, SetTabStatesOverridesAndUserPause) {
+  using Activity = Agent::Conversation::Task::TabState;
+  using State = TabActivityState;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  auto set_states = [&](base::flat_map<tabs::TabHandle, Activity> states) {
+    return service->SetTabStates(id, "c1", std::move(states));
+  };
+  auto state = [&](tabs::TabHandle tab) {
+    return service->GetTabActivityState(tab);
+  };
+
+  const tabs::TabHandle write1(10);
+  const tabs::TabHandle write2(20);
+  const tabs::TabHandle read_tab(30);
+
+  // Pause and resume fail on idle tabs.
+  EXPECT_FALSE(service->PauseTabActuation(write1));
+  EXPECT_FALSE(service->ResumeTabActuation(write1));
+
+  ASSERT_TRUE(
+      service->StartTask(id, "c1", MakeTask({write1, write2}, {read_tab})));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // Explicit overrides apply per tab while omitted write tabs keep defaulting
+  // to kWorking; repeating identical overrides does not re-notify.
+  ASSERT_TRUE(set_states(
+      {{write2, Activity::kPaused}, {read_tab, Activity::kReading}}));
+  EXPECT_EQ(1, observer.change_count());
+  EXPECT_EQ(State::kWorking, state(write1));
+  EXPECT_EQ(State::kPausedByAgent, state(write2));
+  EXPECT_EQ(State::kReading, state(read_tab));
+
+  ASSERT_TRUE(set_states(
+      {{write2, Activity::kPaused}, {read_tab, Activity::kReading}}));
+  EXPECT_EQ(1, observer.change_count());
+
+  // Write-permitted tabs may also report kReading; passing {} resets overrides
+  // to permission defaults (write -> kWorking, read -> kIdle).
+  ASSERT_TRUE(set_states({{write1, Activity::kReading}}));
+  EXPECT_EQ(State::kReading, state(write1));
+  EXPECT_EQ(State::kWorking, state(write2));
+  EXPECT_EQ(State::kIdle, state(read_tab));
+  EXPECT_FALSE(service->PauseTabActuation(write1));
+
+  ASSERT_TRUE(set_states({}));
+  EXPECT_EQ(State::kWorking, state(write1));
+  EXPECT_EQ(State::kWorking, state(write2));
+  EXPECT_EQ(State::kIdle, state(read_tab));
+
+  // User pause rejects kPausedByAgent, accepts kWorking (notifying once;
+  // repeating is a no-op), stays kPausedByUser across SetTabStates updates,
+  // and reveals the current override on resume (notifying once; repeating is a
+  // no-op).
+  ASSERT_TRUE(set_states({{write2, Activity::kPaused}}));
+  const int count_before_pause = observer.change_count();
+  EXPECT_FALSE(service->PauseTabActuation(write2));
+  EXPECT_EQ(count_before_pause, observer.change_count());
+
+  ASSERT_TRUE(service->PauseTabActuation(write1));
+  EXPECT_EQ(count_before_pause + 1, observer.change_count());
+  EXPECT_EQ(State::kPausedByUser, state(write1));
+  EXPECT_FALSE(service->PauseTabActuation(write1));
+  EXPECT_EQ(count_before_pause + 1, observer.change_count());
+
+  ASSERT_TRUE(set_states({{write1, Activity::kReading}}));
+  EXPECT_EQ(State::kPausedByUser, state(write1));
+  ASSERT_TRUE(set_states({{write1, Activity::kPaused}}));
+  EXPECT_EQ(State::kPausedByUser, state(write1));
+
+  const int count_before_resume = observer.change_count();
+  ASSERT_TRUE(service->ResumeTabActuation(write1));
+  EXPECT_EQ(count_before_resume + 1, observer.change_count());
+  EXPECT_EQ(State::kPausedByAgent, state(write1));
+  EXPECT_FALSE(service->ResumeTabActuation(write1));
+  EXPECT_EQ(count_before_resume + 1, observer.change_count());
+}
+
+TEST_F(AgentServiceTest, TabStatesPruningAcrossPermissionsAndTaskLifecycle) {
+  using Activity = Agent::Conversation::Task::TabState;
+  using State = TabActivityState;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+  auto set_states = [&](base::flat_map<tabs::TabHandle, Activity> states) {
+    return service->SetTabStates(id, "c1", std::move(states));
+  };
+  auto state = [&](tabs::TabHandle tab) {
+    return service->GetTabActivityState(tab);
+  };
+
+  const tabs::TabHandle tab1(10);
+  const tabs::TabHandle tab2(20);
+  const tabs::TabHandle tab3(30);
+  ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab1, tab2})));
+  ASSERT_TRUE(service->PauseTabActuation(tab1));
+  ASSERT_TRUE(
+      set_states({{tab1, Activity::kPaused}, {tab2, Activity::kReading}}));
+  EXPECT_EQ(State::kPausedByUser, state(tab1));
+  EXPECT_EQ(State::kReading, state(tab2));
+
+  // Downgrading tab1 and tab2 to read-only prunes tab1's kPaused + user pause
+  // (to kIdle), preserves tab2's kReading, and newly added write tab3 defaults
+  // to kWorking. Re-adding tab1 to allowed_write_tabs starts cleanly in
+  // kWorking rather than stale kPausedByUser.
+  Agent::Conversation::Permissions updated;
+  updated.allowed_read_tabs = {tab1, tab2};
+  updated.allowed_write_tabs = {tab3};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated));
+  EXPECT_EQ(State::kIdle, state(tab1));
+  EXPECT_EQ(State::kReading, state(tab2));
+  EXPECT_EQ(State::kWorking, state(tab3));
+  const base::flat_map<tabs::TabHandle, Activity> expected_after_update = {
+      {tab2, Activity::kReading}};
+  EXPECT_EQ(expected_after_update,
+            service->GetAgent(id)->conversations[0].active_task->tab_states);
+
+  updated.allowed_write_tabs = {tab1, tab3};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated));
+  EXPECT_EQ(State::kWorking, state(tab1));
+
+  // SetConversations preserves active_task overrides when incoming active_task
+  // is unset, and prunes unpermitted tab_states when an active_task is passed.
+  Agent::Conversation c1_renamed;
+  c1_renamed.id = "c1";
+  c1_renamed.title = u"Renamed";
+  ASSERT_TRUE(service->SetConversations(id, {c1_renamed}));
+  EXPECT_EQ(State::kReading, state(tab2));
+  EXPECT_EQ(State::kWorking, state(tab3));
+
+  Agent::Conversation c1_with_task;
+  c1_with_task.id = "c1";
+  c1_with_task.active_task = MakeTask({tab3}, {tab2});
+  c1_with_task.active_task->tab_states = {{tab1, Activity::kReading},
+                                          {tab2, Activity::kPaused},
+                                          {tab3, Activity::kPaused}};
+  ASSERT_TRUE(service->SetConversations(id, {c1_with_task}));
+  EXPECT_EQ(State::kIdle, state(tab1));
+  EXPECT_EQ(State::kIdle, state(tab2));
+  EXPECT_EQ(State::kPausedByAgent, state(tab3));
+  const base::flat_map<tabs::TabHandle, Activity> expected_after_set = {
+      {tab3, Activity::kPaused}};
+  EXPECT_EQ(expected_after_set,
+            service->GetAgent(id)->conversations[0].active_task->tab_states);
+
+  // StopTask clears all task states (including kReading) and user pauses.
+  ASSERT_TRUE(
+      set_states({{tab2, Activity::kReading}, {tab3, Activity::kWorking}}));
+  ASSERT_TRUE(service->PauseTabActuation(tab3));
+  ASSERT_TRUE(service->StopTask(id, "c1"));
+  EXPECT_EQ(State::kIdle, state(tab2));
+  EXPECT_EQ(State::kIdle, state(tab3));
+
+  // Removing a conversation via SetConversations prunes user pause so
+  // re-adding it and starting a task begins in kWorking.
+  ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab3})));
+  ASSERT_TRUE(service->PauseTabActuation(tab3));
+  EXPECT_EQ(State::kPausedByUser, state(tab3));
+  ASSERT_TRUE(service->SetConversations(id, {}));
+  EXPECT_EQ(State::kIdle, state(tab3));
+
+  Agent::Conversation c1_restored;
+  c1_restored.id = "c1";
+  ASSERT_TRUE(service->SetConversations(id, {c1_restored}));
+  ASSERT_TRUE(service->StartTask(id, "c1", MakeTask({tab3})));
+  EXPECT_EQ(State::kWorking, state(tab3));
+
+  // Unloading the agent extension prunes user pause.
+  ASSERT_TRUE(service->PauseTabActuation(tab3));
+  EXPECT_EQ(State::kPausedByUser, state(tab3));
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionRegistry::Get(&profile_)
+          ->enabled_extensions()
+          .GetByID(id);
+  ASSERT_TRUE(extension);
+  UnloadExtension(extension);
+  EXPECT_EQ(State::kIdle, state(tab3));
+}
+
+TEST_F(AgentServiceTest, TabActivityStatePrecedenceAcrossAgents) {
+  using Activity = Agent::Conversation::Task::TabState;
+  using State = TabActivityState;
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id_a =
+      LoadAgentWithConversations(service, {"c1", "c1_second"}, "Agent A");
+  const extensions::ExtensionId id_b =
+      LoadAgentWithConversations(service, {"c2"}, "Agent B");
+  ASSERT_NE(id_a, id_b);
+
+  const tabs::TabHandle tab(42);
+
+  // Precedence ladder: kPausedByAgent < kReading < kWorking < kPausedByUser
+  // across both multiple conversations of one agent and multiple agents.
+  ASSERT_TRUE(service->StartTask(id_b, "c2", MakeTask({tab})));
+  ASSERT_TRUE(service->SetTabStates(id_b, "c2", {{tab, Activity::kPaused}}));
+  EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->StartTask(id_a, "c1", MakeTask({}, {tab})));
+  ASSERT_TRUE(service->SetTabStates(id_a, "c1", {{tab, Activity::kReading}}));
+  EXPECT_EQ(State::kReading, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->StartTask(id_a, "c1_second", MakeTask({tab})));
+  EXPECT_EQ(State::kWorking, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->PauseTabActuation(tab));
+  EXPECT_EQ(State::kPausedByUser, service->GetTabActivityState(tab));
+
+  // Tab-scoped user pause persists while Agent B retains write access even
+  // after Agent A stops its write task, revealing the next-highest active
+  // state on resume.
+  ASSERT_TRUE(service->StopTask(id_a, "c1_second"));
+  EXPECT_EQ(State::kPausedByUser, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->ResumeTabActuation(tab));
+  EXPECT_EQ(State::kReading, service->GetTabActivityState(tab));
+
+  ASSERT_TRUE(service->StopTask(id_a, "c1"));
+  EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
 }
 
 }  // namespace

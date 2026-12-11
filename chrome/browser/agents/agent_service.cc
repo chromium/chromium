@@ -12,6 +12,7 @@
 
 #include "base/check.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/containers/map_util.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -22,6 +23,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
+#include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/origin_gating/origin_gating_service_factory.h"
@@ -88,6 +90,44 @@ Agent CreateAgent(const extensions::Extension& extension) {
     agent.website_url = extensions::OptionsPageInfo::GetOptionsPage(&extension);
   }
   return agent;
+}
+
+// Higher values take precedence when aggregating states across active tasks.
+int TabActivityStatePriority(TabActivityState state) {
+  switch (state) {
+    case TabActivityState::kIdle:
+      return 0;
+    case TabActivityState::kPausedByAgent:
+      return 1;
+    case TabActivityState::kReading:
+      return 2;
+    case TabActivityState::kWorking:
+      return 3;
+    case TabActivityState::kPausedByUser:
+      return 4;
+  }
+}
+
+bool IsTabActivityPermitted(const Agent::Conversation::Permissions& permissions,
+                            tabs::TabHandle tab,
+                            Agent::Conversation::Task::TabState state) {
+  if (tab == tabs::TabHandle::Null()) {
+    return false;
+  }
+  switch (state) {
+    case Agent::Conversation::Task::TabState::kReading:
+      return permissions.allowed_read_tabs.contains(tab) ||
+             permissions.allowed_write_tabs.contains(tab);
+    case Agent::Conversation::Task::TabState::kWorking:
+    case Agent::Conversation::Task::TabState::kPaused:
+      return permissions.allowed_write_tabs.contains(tab);
+  }
+}
+
+void PruneTaskTabStates(Agent::Conversation::Task& task) {
+  base::EraseIf(task.tab_states, [&](const auto& entry) {
+    return !IsTabActivityPermitted(task.permissions, entry.first, entry.second);
+  });
 }
 
 }  // namespace
@@ -180,6 +220,9 @@ bool AgentService::SetConversations(
         it->second->active_task) {
       conversation.active_task = it->second->active_task;
     }
+    if (conversation.active_task) {
+      PruneTaskTabStates(*conversation.active_task);
+    }
     if (conversation.status != Agent::Conversation::Status::kFinished) {
       conversation.unseen = false;
       continue;
@@ -194,6 +237,7 @@ bool AgentService::SetConversations(
   }
   if (agent->conversations != conversations) {
     agent->conversations = std::move(conversations);
+    PrunePausedActuationTabs();
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
@@ -272,6 +316,7 @@ bool AgentService::StartTask(const extensions::ExtensionId& extension_id,
   if (!conversation || conversation->active_task) {
     return false;
   }
+  task.tab_states.clear();
   conversation->active_task = std::move(task);
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
@@ -288,6 +333,8 @@ bool AgentService::UpdateTaskPermissions(
   }
   if (conversation->active_task->permissions != permissions) {
     conversation->active_task->permissions = std::move(permissions);
+    PruneTaskTabStates(*conversation->active_task);
+    PrunePausedActuationTabs();
     observers_.Notify(&Observer::OnAgentsChanged);
   }
   return true;
@@ -301,6 +348,92 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
     return false;
   }
   conversation->active_task.reset();
+  PrunePausedActuationTabs();
+  observers_.Notify(&Observer::OnAgentsChanged);
+  return true;
+}
+
+bool AgentService::SetTabStates(
+    const extensions::ExtensionId& extension_id,
+    std::string_view conversation_id,
+    base::flat_map<tabs::TabHandle, Agent::Conversation::Task::TabState>
+        tab_states) {
+  Agent::Conversation* conversation =
+      GetMutableConversation(extension_id, conversation_id);
+  if (!conversation || !conversation->active_task) {
+    return false;
+  }
+  for (const auto& [tab, state] : tab_states) {
+    if (!IsTabActivityPermitted(conversation->active_task->permissions, tab,
+                                state)) {
+      return false;
+    }
+  }
+  if (conversation->active_task->tab_states != tab_states) {
+    conversation->active_task->tab_states = std::move(tab_states);
+    observers_.Notify(&Observer::OnAgentsChanged);
+  }
+  return true;
+}
+
+TabActivityState AgentService::GetTabActivityState(tabs::TabHandle tab) const {
+  if (tab == tabs::TabHandle::Null()) {
+    return TabActivityState::kIdle;
+  }
+  // User takeover is tab-scoped across all agents and remains active until the
+  // user resumes or no active task retains write access to `tab`.
+  if (paused_actuation_tabs_.contains(tab)) {
+    return TabActivityState::kPausedByUser;
+  }
+  TabActivityState result = TabActivityState::kIdle;
+  auto consider = [&](TabActivityState candidate) {
+    if (TabActivityStatePriority(candidate) >
+        TabActivityStatePriority(result)) {
+      result = candidate;
+    }
+  };
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (!conversation.active_task) {
+        continue;
+      }
+      const Agent::Conversation::Task& task = *conversation.active_task;
+      if (const Agent::Conversation::Task::TabState* state =
+              base::FindOrNull(task.tab_states, tab);
+          state && IsTabActivityPermitted(task.permissions, tab, *state)) {
+        switch (*state) {
+          case Agent::Conversation::Task::TabState::kReading:
+            consider(TabActivityState::kReading);
+            break;
+          case Agent::Conversation::Task::TabState::kWorking:
+            consider(TabActivityState::kWorking);
+            break;
+          case Agent::Conversation::Task::TabState::kPaused:
+            consider(TabActivityState::kPausedByAgent);
+            break;
+        }
+      } else if (task.permissions.allowed_write_tabs.contains(tab)) {
+        consider(TabActivityState::kWorking);
+      }
+    }
+  }
+  return result;
+}
+
+bool AgentService::PauseTabActuation(tabs::TabHandle tab) {
+  if (GetTabActivityState(tab) != TabActivityState::kWorking) {
+    return false;
+  }
+  paused_actuation_tabs_.insert(tab);
+  observers_.Notify(&Observer::OnAgentsChanged);
+  return true;
+}
+
+bool AgentService::ResumeTabActuation(tabs::TabHandle tab) {
+  if (GetTabActivityState(tab) != TabActivityState::kPausedByUser) {
+    return false;
+  }
+  paused_actuation_tabs_.erase(tab);
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
 }
@@ -426,6 +559,7 @@ void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
           agent.extension_id, CreatePermissionsManager(agent.extension_id));
     }
   }
+  PrunePausedActuationTabs();
   observers_.Notify(&Observer::OnAgentsChanged);
 }
 
@@ -525,6 +659,12 @@ origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
   return origin_gating::Decision::kNoDecision;
 }
 
+void AgentService::PrunePausedActuationTabs() {
+  base::EraseIf(paused_actuation_tabs_, [this](tabs::TabHandle tab) {
+    return !IsTabInAnyActiveTaskWriteSet(tab);
+  });
+}
+
 void AgentService::Shutdown() {
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
@@ -532,6 +672,7 @@ void AgentService::Shutdown() {
   // Destroying the managers drops their pending `RequestAccess()` replies. The
   // managers go first because their conversation lookup reads `agents_`.
   permissions_managers_.clear();
+  paused_actuation_tabs_.clear();
   agents_.clear();
 }
 
@@ -558,6 +699,7 @@ void AgentService::OnExtensionUnloaded(
         return agent.extension_id == extension->id();
       }) > 0) {
     permissions_managers_.erase(extension->id());
+    PrunePausedActuationTabs();
     observers_.Notify(&Observer::OnAgentsChanged);
   }
 }

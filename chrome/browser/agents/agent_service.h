@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
@@ -147,18 +148,20 @@ class AgentService : public KeyedService,
   bool MarkConversationsSeen(const extensions::ExtensionId& extension_id);
 
   // Sets the active task on the conversation identified by `conversation_id`
-  // for the agent backed by `extension_id`, and notifies observers. Returns
-  // false without changing state if there is no such agent or conversation, or
-  // if the conversation already has an active task.
+  // for the agent backed by `extension_id`, and notifies observers. Any
+  // pre-populated `tab_states` on `task` are cleared. Returns false without
+  // changing state if there is no such agent or conversation, or if the
+  // conversation already has an active task.
   bool StartTask(const extensions::ExtensionId& extension_id,
                  std::string_view conversation_id,
                  Agent::Conversation::Task task);
 
   // Replaces the permissions of the active task on the conversation identified
-  // by `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers if the permissions changed. The task's title and description stay
-  // unchanged. Returns false if there is no such agent or conversation, or if
-  // the conversation has no active task.
+  // by `conversation_id` for the agent backed by `extension_id`, prunes any
+  // `tab_states` entries no longer permitted by the new permissions, and
+  // notifies observers if the permissions changed. The task's title and
+  // description stay unchanged. Returns false if there is no such agent or
+  // conversation, or if the conversation has no active task.
   bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
                              std::string_view conversation_id,
                              Agent::Conversation::Permissions permissions);
@@ -169,6 +172,41 @@ class AgentService : public KeyedService,
   // the conversation has no active task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id);
+
+  // Replaces the explicit per-tab activity overrides on the active task of the
+  // conversation identified by `conversation_id` for the agent backed by
+  // `extension_id`, and notifies observers if they changed. `kWorking` and
+  // `kPaused` entries require `allowed_write_tabs`; `kReading` entries require
+  // `allowed_read_tabs` or `allowed_write_tabs`. Omitted `allowed_write_tabs`
+  // default to `TabActivityState::kWorking`; omitted `allowed_read_tabs` stay
+  // `TabActivityState::kIdle`. Passing an empty map resets overrides to those
+  // defaults. Returns false without changing state if there is no such agent,
+  // conversation, or active task, or if any entry has a null handle or lacks
+  // the required permission.
+  bool SetTabStates(
+      const extensions::ExtensionId& extension_id,
+      std::string_view conversation_id,
+      base::flat_map<tabs::TabHandle, Agent::Conversation::Task::TabState>
+          tab_states);
+
+  // Returns the current activity state for `tab` across all agents' active
+  // tasks, ordered by precedence: `kPausedByUser` > `kWorking` > `kReading` >
+  // `kPausedByAgent` > `kIdle`.
+  TabActivityState GetTabActivityState(tabs::TabHandle tab) const;
+
+  // Pauses agent actuation on `tab` while an active task has write access to
+  // it, and notifies observers. Pause state is tab-scoped across all agents and
+  // persists across `SetTabStates()` updates until `ResumeTabActuation()` is
+  // called or no active task retains write access to `tab`. Returns false
+  // without changing state if `tab` is not currently in
+  // `TabActivityState::kWorking`.
+  bool PauseTabActuation(tabs::TabHandle tab);
+
+  // Resumes agent actuation on a tab previously paused via
+  // `PauseTabActuation()`, and notifies observers. Returns false without
+  // changing state if `tab` is not currently in
+  // `TabActivityState::kPausedByUser`.
+  bool ResumeTabActuation(tabs::TabHandle tab);
 
   // Replaces the shortcuts for the agent backed by `extension_id`, and notifies
   // observers if they changed. Returns false if there is no such agent.
@@ -239,6 +277,9 @@ class AgentService : public KeyedService,
   origin_gating::Decision EvaluateTaskAllowedOrigins(
       origin_gating::GatingDecisionContext* context,
       const origin_gating::GateableEvent& event) const;
+  // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
+  // active task's `allowed_write_tabs`.
+  void PrunePausedActuationTabs();
 
   // KeyedService:
   void Shutdown() override;
@@ -276,6 +317,10 @@ class AgentService : public KeyedService,
   // TODO(b/590118107): Move the checker and Delegate to a task-scoped class.
   std::unique_ptr<origin_gating::OriginGatingRegistration>
       origin_gating_registration_;
+  // Tabs in an active task's `allowed_write_tabs` that the user has
+  // temporarily taken over. Tab-scoped across all agents and pruned only when
+  // no active task holds write access to the tab.
+  base::flat_set<tabs::TabHandle> paused_actuation_tabs_;
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
