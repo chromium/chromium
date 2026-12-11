@@ -852,6 +852,94 @@ TEST_F(D3D12VideoEncodeH264DelegateTest,
                                    std::make_pair(gfx::Size(3840, 2160), 30u)));
 }
 
+// The disable_d3d12_h264_l1t3_encoding workaround drops L1T3 from the H.264
+// profiles and keeps L1T1 and L1T2.
+TEST_F(D3D12VideoEncodeH264DelegateTest,
+       SupportedProfilesDropL1T3WithWorkaround) {
+  EnableFeature(kD3D12VideoEncodeAcceleratorL1T3);
+
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_PROFILE_LEVEL, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* profile_level =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_PROFILE_LEVEL*>(data);
+        profile_level->IsSupported = *profile_level->Profile.pH264Profile ==
+                                     D3D12_VIDEO_ENCODER_PROFILE_H264_HIGH;
+        *profile_level->MinSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_1;
+        *profile_level->MaxSupportedLevel.pH264LevelSetting =
+            D3D12_VIDEO_ENCODER_LEVELS_H264_42;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_INPUT_FORMAT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* input_format =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_INPUT_FORMAT*>(data);
+        input_format->IsSupported = input_format->Format == DXGI_FORMAT_NV12;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(
+              D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<
+            D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION_RATIOS_COUNT*>(
+            data)
+            ->ResolutionRatiosCount = 1;
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_OUTPUT_RESOLUTION, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        auto* output_resolution =
+            static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_OUTPUT_RESOLUTION*>(
+                data);
+        output_resolution->IsSupported = true;
+        output_resolution->MinResolutionSupported = {1280, 720};
+        output_resolution->MaxResolutionSupported = {3840, 2160};
+        return S_OK;
+      });
+  ON_CALL(
+      *video_device3_.Get(),
+      CheckFeatureSupport(D3D12_FEATURE_VIDEO_ENCODER_RATE_CONTROL_MODE, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_RATE_CONTROL_MODE*>(data)
+            ->IsSupported = true;
+        return S_OK;
+      });
+  ON_CALL(*video_device3_.Get(),
+          CheckFeatureSupport(D3D12_FEATURE_VIDEO_PROCESS_SUPPORT, _, _))
+      .WillByDefault([](D3D12_FEATURE_VIDEO, void* data, UINT) {
+        static_cast<D3D12_FEATURE_DATA_VIDEO_PROCESS_SUPPORT*>(data)
+            ->SupportFlags = D3D12_VIDEO_PROCESS_SUPPORT_FLAG_SUPPORTED;
+        return S_OK;
+      });
+
+  auto supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu::GpuDriverBugWorkarounds{},
+      {D3D12_VIDEO_ENCODER_CODEC_H264});
+  ASSERT_FALSE(supported_profiles.empty());
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_THAT(supported_profile.scalability_modes,
+                testing::ElementsAre(SVCScalabilityMode::kL1T1,
+                                     SVCScalabilityMode::kL1T2,
+                                     SVCScalabilityMode::kL1T3));
+  }
+
+  gpu::GpuDriverBugWorkarounds gpu_workarounds;
+  gpu_workarounds.disable_d3d12_h264_l1t3_encoding = true;
+  supported_profiles = D3D12VideoEncodeDelegate::GetSupportedProfiles(
+      video_device3_.Get(), gpu_workarounds, {D3D12_VIDEO_ENCODER_CODEC_H264});
+  ASSERT_FALSE(supported_profiles.empty());
+  for (const auto& supported_profile : supported_profiles) {
+    EXPECT_THAT(supported_profile.scalability_modes,
+                testing::ElementsAre(SVCScalabilityMode::kL1T1,
+                                     SVCScalabilityMode::kL1T2));
+  }
+}
+
 TEST_F(D3D12VideoEncodeH264DelegateTest,
        SupportedProfilesUse300FpsCapForLevel6x) {
   // H.264 Level 6.2 has MaxMBPS = 16,711,680 (4,278,190,080 samples/sec) and

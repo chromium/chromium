@@ -414,7 +414,9 @@ D3D12VideoEncodeDelegate::GetSupportedProfiles(
         !(codec == D3D12_VIDEO_ENCODER_CODEC_AV1 &&
           gpu_workarounds.disable_d3d12_av1_multi_ref_encoding) &&
         !(codec == D3D12_VIDEO_ENCODER_CODEC_HEVC &&
-          gpu_workarounds.disable_d3d12_hevc_l1t3_encoding)) {
+          gpu_workarounds.disable_d3d12_hevc_l1t3_encoding) &&
+        !(codec == D3D12_VIDEO_ENCODER_CODEC_H264 &&
+          gpu_workarounds.disable_d3d12_h264_l1t3_encoding)) {
       supported_profile.scalability_modes.push_back(SVCScalabilityMode::kL1T3);
     }
     supported_profile.is_software_codec = false;

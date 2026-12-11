@@ -3484,6 +3484,19 @@
       "features": [
         "disable_d3d12_hevc_l1t3_encoding"
       ]
+    },
+    {
+      "id": 519,
+      "cr_bugs": [40275246],
+      "description": "D3D12 H.264 hardware encoding mis-predicts the last T2 of each L1T3 group on Intel GPUs.",
+      "os": {
+        "type": "win"
+      },
+      "vendor_id": "0x8086",
+      "multi_gpu_category": "active",
+      "features": [
+        "disable_d3d12_h264_l1t3_encoding"
+      ]
     }
   ]
 }
