@@ -10,6 +10,10 @@ specific_include_rules = {
     # This is required to create the SiteDataCacheServiceFactory when a profile
     # is created. This file isn't part of the PerformanceManager public API and
     # its include should be explicitly allowed.
-    "+chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h"
+    "+chrome/browser/performance_manager/persistence/site_data/site_data_cache_service_factory.h",
+
+    # The browser sets the getter of the Screen AI library provider when it
+    # builds the keyed service factories.
+    "+components/accessibility/screen_ai/screen_ai_library_provider.h",
   ],
 }

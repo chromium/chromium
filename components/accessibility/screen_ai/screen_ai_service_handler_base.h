@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_
-#define CHROME_BROWSER_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_
+#ifndef COMPONENTS_ACCESSIBILITY_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_
+#define COMPONENTS_ACCESSIBILITY_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_
 
 #include <stdint.h>
 
@@ -20,7 +20,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/process/process_handle.h"
 #include "base/time/time.h"
-#include "chrome/browser/screen_ai/resource_monitor.h"
+#include "components/accessibility/screen_ai/resource_monitor.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -200,4 +200,4 @@ class ComponentFiles {
 
 }  // namespace screen_ai
 
-#endif  // CHROME_BROWSER_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_
+#endif  // COMPONENTS_ACCESSIBILITY_SCREEN_AI_SCREEN_AI_SERVICE_HANDLER_BASE_H_

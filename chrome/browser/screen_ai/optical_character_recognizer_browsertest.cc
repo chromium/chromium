@@ -63,7 +63,7 @@ constexpr base::TimeDelta kServiceIdleCheckingDelay = base::Seconds(3);
 #if ENABLE_SCREEN_AI_LIBRARY_BROWSERTESTS && !BUILDFLAG(USE_FAKE_SCREEN_AI)
 // LINT.IfChange(kResourceMeasurementInterval)
 constexpr base::TimeDelta kResourceMeasurementInterval = base::Seconds(1);
-// LINT.ThenChange(//chrome/browser/screen_ai/resource_monitor.cc:kSampleInterval)
+// LINT.ThenChange(//components/accessibility/screen_ai/resource_monitor.cc:kSampleInterval)
 #endif
 
 using ::testing::ElementsAre;

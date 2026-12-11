@@ -1,0 +1,18 @@
+# The code here can load a library before the sandbox is set up. So the owners
+# of this directory review every new rule that allows to include from it.
+new_usages_require_review = True
+
+include_rules = [
+  "+components/keyed_service/core",
+  "+components/performance_manager/public",
+  "+content/public/common",
+  "+mojo/public",
+  "+services/screen_ai/public",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+net/base",
+    "+services/network/test",
+  ],
+}

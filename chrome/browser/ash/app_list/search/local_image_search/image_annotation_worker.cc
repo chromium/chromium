@@ -192,7 +192,7 @@ bool IsPathExcluded(const base::FilePath& path,
 base::TimeDelta SuggestedWaitTimeBeforeReAttempt(uint32_t reattempt_number) {
   return base::Minutes(reattempt_number * reattempt_number);
 }
-// LINT.ThenChange(//chrome/browser/screen_ai/screen_ai_service_handler_base.cc:SuggestedWaitTimeBeforeReAttempt)
+// LINT.ThenChange(//components/accessibility/screen_ai/screen_ai_service_handler_base.cc:SuggestedWaitTimeBeforeReAttempt)
 
 }  // namespace
 

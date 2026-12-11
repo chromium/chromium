@@ -2,8 +2,8 @@ include_rules = [
   "+chrome/browser/browser_process.h",
   "+chromeos/ash/components/dbus/dlcservice",
   "+chrome/browser/profiles",
+  "+components/accessibility/screen_ai",
   "+components/prefs",
   "+components/component_updater",
-  "+components/performance_manager",
   "+content/public/browser",
 ]

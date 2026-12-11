@@ -14,7 +14,7 @@
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
-#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 
 namespace content {
 class BrowserContext;

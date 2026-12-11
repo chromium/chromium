@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_SCREEN_AI_RESOURCE_MONITOR_H_
-#define CHROME_BROWSER_SCREEN_AI_RESOURCE_MONITOR_H_
+#ifndef COMPONENTS_ACCESSIBILITY_SCREEN_AI_RESOURCE_MONITOR_H_
+#define COMPONENTS_ACCESSIBILITY_SCREEN_AI_RESOURCE_MONITOR_H_
 
 #include <memory>
 
@@ -54,4 +54,4 @@ class ResourceMonitor : public resource_attribution::QueryResultObserver {
 
 }  // namespace screen_ai
 
-#endif  // CHROME_BROWSER_SCREEN_AI_RESOURCE_MONITOR_H_
+#endif  // COMPONENTS_ACCESSIBILITY_SCREEN_AI_RESOURCE_MONITOR_H_

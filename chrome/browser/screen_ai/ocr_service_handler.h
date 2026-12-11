@@ -12,7 +12,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/screen_ai/screen_ai_service_handler_base.h"
+#include "components/accessibility/screen_ai/screen_ai_service_handler_base.h"
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"

@@ -5,8 +5,8 @@
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
-#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 

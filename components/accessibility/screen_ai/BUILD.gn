@@ -1,0 +1,85 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//services/screen_ai/buildflags/features.gni")
+
+assert(enable_screen_ai_service)
+
+# The base class of the Screen AI service handlers.
+source_set("screen_ai") {
+  # The base class can load the Screen AI library before the sandbox is set
+  # up, so only the service handlers can depend on this target. They export
+  # it to their callers, which can then include its headers too. What stops
+  # other code from creating a handler is the protected constructor of the
+  # base class, and that it needs `:library_provider`, which is not exported.
+  visibility = [
+    ":unit_tests",
+    "//chrome/browser/screen_ai:main_content_extraction_service_handler",
+    "//chrome/browser/screen_ai:ocr_service_handler",
+  ]
+
+  sources = [
+    "resource_monitor.cc",
+    "resource_monitor.h",
+    "screen_ai_service_handler_base.cc",
+    "screen_ai_service_handler_base.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/keyed_service/core",
+    "//components/performance_manager",
+    "//mojo/public/cpp/bindings",
+    "//services/screen_ai/public/mojom:factory",
+  ]
+
+  deps = [
+    ":library_provider",
+    "//content/public/browser",
+    "//services/screen_ai/public/cpp:utilities",
+  ]
+}
+
+# The interface that gives the library to the service handlers, and the
+# function that sets who provides it. The provider decides which library the
+# service loads, so only the service handlers and the code that provides the
+# library can use this target.
+source_set("library_provider") {
+  visibility = [
+    ":screen_ai",
+    ":unit_tests",
+    "//chrome/browser/profiles:profiles_extra_parts_impl",
+    "//chrome/browser/screen_ai:main_content_extraction_service_handler",
+    "//chrome/browser/screen_ai:ocr_service_handler",
+    "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
+    "//chrome/browser/screen_ai:unit_tests",
+  ]
+
+  sources = [
+    "screen_ai_library_provider.cc",
+    "screen_ai_library_provider.h",
+  ]
+
+  public_deps = [ "//base" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "screen_ai_library_provider_unittest.cc",
+    "screen_ai_service_handler_unittest.cc",
+  ]
+
+  deps = [
+    ":library_provider",
+    ":screen_ai",
+    "//base",
+    "//base/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//net",
+    "//services/network:test_support",
+    "//services/screen_ai/public/mojom:factory",
+    "//testing/gtest",
+  ]
+}

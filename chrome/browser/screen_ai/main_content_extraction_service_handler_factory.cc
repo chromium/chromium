@@ -9,7 +9,7 @@
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
-#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "content/public/browser/browser_context.h"
 

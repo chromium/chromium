@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/screen_ai_library_provider.h"
+#include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 
 #include "base/check.h"
 #include "base/check_is_test.h"

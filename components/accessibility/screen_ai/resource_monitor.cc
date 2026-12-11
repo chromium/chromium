@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/resource_monitor.h"
+#include "components/accessibility/screen_ai/resource_monitor.h"
 
 #include <algorithm>
 

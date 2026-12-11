@@ -1012,6 +1012,10 @@ test("components_unittests") {
     }
   }
 
+  if (enable_screen_ai_service) {
+    deps += [ "//components/accessibility/screen_ai:unit_tests" ]
+  }
+
   # The following unit tests cause build failures due to the absence of
   # supported APIs on tvOS.
   if (is_ios && target_platform == "tvos") {
