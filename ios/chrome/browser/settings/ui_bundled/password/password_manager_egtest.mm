@@ -3324,9 +3324,13 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
 
   [GetInteractionForPasswordEntry(@"example.com") performAction:grey_tap()];
 
-  // Check that view switches to editing on empty note tap.
+  // Check that view switches to editing on empty note tap. The switch can land
+  // after EarlGrey considers the app idle, so wait for the editing state
+  // instead of asserting it immediately.
   [[EarlGrey selectElementWithMatcher:PasswordDetailNote()]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:EditDoneButton()];
   [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
       assertWithMatcher:grey_notVisible()];
   [[EarlGrey selectElementWithMatcher:PasswordDetailNote()]
@@ -3334,7 +3338,11 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   [[EarlGrey selectElementWithMatcher:EditDoneButton()]
       performAction:grey_tap()];
 
-  // Check that view remains in non-editing state on non-empty note tap.
+  // Check that view remains in non-editing state on non-empty note tap. Wait
+  // for the non-editing state first so that the tap below isn't handled while
+  // the view is still in editing mode.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:NavigationBarEditButton()];
   [[EarlGrey selectElementWithMatcher:PasswordDetailNote()]
       performAction:grey_tap()];
   [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
