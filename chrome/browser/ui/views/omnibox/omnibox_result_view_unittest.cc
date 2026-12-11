@@ -94,6 +94,7 @@ class OmniboxResultViewTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
+    result_view_ = nullptr;
     widget_.reset();
     ChromeViewsTestBase::TearDown();
     display::Screen::SetScreenInstance(nullptr);
@@ -127,8 +128,8 @@ class OmniboxResultViewTest : public ChromeViewsTestBase {
  private:
   std::unique_ptr<OmniboxController> omnibox_controller_;
   std::unique_ptr<TestOmniboxPopupViewViews> popup_view_;
-  raw_ptr<OmniboxResultView, DanglingUntriaged> result_view_;
   std::unique_ptr<views::Widget> widget_;
+  raw_ptr<OmniboxResultView> result_view_ = nullptr;
 
   std::unique_ptr<display::test::TestScreen> test_screen_;
 };
