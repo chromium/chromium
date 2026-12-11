@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/functional/callback.h"
+#include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/autofill/payments/payments_churned_users_controller_android.h"
 #include "components/autofill/content/browser/content_autofill_client.h"
@@ -29,6 +30,10 @@ ChromePaymentsAutofillClientAndroid::ChromePaymentsAutofillClientAndroid(
 
 ChromePaymentsAutofillClientAndroid::~ChromePaymentsAutofillClientAndroid() =
     default;
+
+void ChromePaymentsAutofillClientAndroid::CloseTouchToFillProgress() {
+  GetTouchToFillPaymentMethodController()->CloseProgressScreen();
+}
 
 void ChromePaymentsAutofillClientAndroid::ShowPaymentsChurnedUsersUI(
     AccountInfo account_info,

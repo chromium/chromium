@@ -36,6 +36,7 @@ class ChromePaymentsAutofillClientAndroid
   ~ChromePaymentsAutofillClientAndroid() override;
 
   // PaymentsAutofillClient:
+  void CloseTouchToFillProgress() final;
   void ShowPaymentsChurnedUsersUI(
       AccountInfo account_info,
       base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback) final;

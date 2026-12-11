@@ -68,6 +68,8 @@ const SaveAndFillManager* PaymentsAutofillClient::GetSaveAndFillManager()
 void PaymentsAutofillClient::ShowWalletReminderNotice(
     LegalMessageLines legal_message_lines) {}
 
+void PaymentsAutofillClient::CloseTouchToFillProgress() {}
+
 WalletReminderNoticeManager*
 PaymentsAutofillClient::GetWalletReminderNoticeManager() {
   return nullptr;

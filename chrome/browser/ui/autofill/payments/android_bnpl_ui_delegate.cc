@@ -15,7 +15,6 @@
 #include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_ui_type.h"
-#include "components/grit/components_scaled_resources.h"
 
 namespace autofill::payments {
 
@@ -101,8 +100,8 @@ void AndroidBnplUiDelegate::ShowProgressUi(
 }
 
 void AndroidBnplUiDelegate::CloseProgressUi(
-    bool credit_card_fetched_successfully) {
-  client_->HideTouchToFillPaymentMethod();
+    bool /*credit_card_fetched_successfully*/) {
+  client_->CloseTouchToFillProgress();
 }
 
 void AndroidBnplUiDelegate::ShowAutofillErrorUi(

@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "chrome/browser/touch_to_fill/autofill/android/mock_touch_to_fill_payment_method_controller.h"
 #include "chrome/browser/ui/android/autofill/autofill_wallet_reminder_notice_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android_test_api.h"
@@ -66,6 +67,18 @@ TEST_F(ChromePaymentsAutofillClientAndroidTest, ShowWalletReminderNotice) {
   legal_message_lines.push_back(TestLegalMessageLine("Test Legal Message"));
   chrome_payments_client_android()->ShowWalletReminderNotice(
       std::move(legal_message_lines));
+}
+
+TEST_F(ChromePaymentsAutofillClientAndroidTest, CloseTouchToFillProgress) {
+  auto mock_controller =
+      std::make_unique<MockTouchToFillPaymentMethodController>();
+  EXPECT_CALL(*mock_controller, CloseProgressScreen());
+
+  chrome_payments_client_android()
+      ->SetTouchToFillPaymentMethodControllerForTesting(
+          std::move(mock_controller));
+
+  chrome_payments_client_android()->CloseTouchToFillProgress();
 }
 
 }  // namespace autofill::payments

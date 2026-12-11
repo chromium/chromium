@@ -11,6 +11,7 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/i18n/language_tag.h"
 #include "base/test/mock_callback.h"
 #include "chrome/browser/touch_to_fill/autofill/android/touch_to_fill_payment_method_delegate_android_impl.h"
@@ -51,6 +52,7 @@ using ::testing::ElementsAreArray;
 using ::testing::Field;
 using ::testing::FieldsAre;
 using ::testing::Matcher;
+using ::testing::Mock;
 using ::testing::Ref;
 using ::testing::Return;
 
@@ -321,6 +323,21 @@ class TouchToFillPaymentMethodControllerImplTest
     EXPECT_TRUE(payment_method_controller()
                     .keyboard_suppressor_for_test()
                     .is_suppressing());
+  }
+
+  void ForwardDelegateBnplCallbacks() {
+    ON_CALL(ttf_delegate(), SetCancelCallback)
+        .WillByDefault([this](base::OnceClosure cancel_callback) {
+          ttf_delegate()
+              .TouchToFillPaymentMethodDelegateAndroidImpl::SetCancelCallback(
+                  std::move(cancel_callback));
+        });
+    ON_CALL(ttf_delegate(), OnDismissed)
+        .WillByDefault([this](bool dismissed_by_user, bool should_reshow) {
+          ttf_delegate()
+              .TouchToFillPaymentMethodDelegateAndroidImpl::OnDismissed(
+                  dismissed_by_user, should_reshow);
+        });
   }
 
  private:
@@ -921,6 +938,121 @@ TEST_F(TouchToFillPaymentMethodControllerImplTest, SetVisibleShowsSheet) {
   OnAfterAskForValuesToFill();
 
   payment_method_controller().SetVisible(true);
+}
+
+TEST_F(TouchToFillPaymentMethodControllerImplTest,
+       HideHelperTriggersCancelCallbackWhenSheetIsVisible) {
+  ForwardDelegateBnplCallbacks();
+  EXPECT_CALL(*mock_view_, ShowProgressScreen(&payment_method_controller()))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
+    payment_method_controller().OnDismissed(nullptr,
+                                            /*dismissed_by_user=*/false,
+                                            /*should_reshow=*/false);
+  });
+
+  base::MockOnceClosure cancel_callback;
+  EXPECT_CALL(cancel_callback, Run());
+
+  OnBeforeAskForValuesToFill();
+  payment_method_controller().ShowPaymentMethods(
+      std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
+  payment_method_controller().ShowProgressScreen(/*view=*/nullptr,
+                                                 cancel_callback.Get());
+  OnAfterAskForValuesToFill();
+
+  EXPECT_CALL(ttf_delegate(), IsShowingTouchToFill).WillOnce(Return(true));
+  // Simulate backgrounding Chrome while the TouchToFill sheet is visible.
+  web_contents()->WasHidden();
+}
+
+TEST_F(TouchToFillPaymentMethodControllerImplTest,
+       HideHelperDoesNotCancelOrHideWhenHiddenViaSetVisibleFalse) {
+  ForwardDelegateBnplCallbacks();
+  MockTouchToFillPaymentMethodViewImpl* raw_view = mock_view_.get();
+  EXPECT_CALL(*raw_view, ShowProgressScreen(&payment_method_controller()))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*raw_view, SetVisible(false));
+  EXPECT_CALL(*raw_view, Hide()).Times(0);
+
+  base::MockOnceClosure cancel_callback;
+  EXPECT_CALL(cancel_callback, Run()).Times(0);
+
+  OnBeforeAskForValuesToFill();
+  payment_method_controller().ShowPaymentMethods(
+      std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
+  payment_method_controller().ShowProgressScreen(/*view=*/nullptr,
+                                                 cancel_callback.Get());
+  OnAfterAskForValuesToFill();
+
+  // Hide the sheet temporarily (e.g. while an Ephemeral Tab is open) and then
+  // background Chrome (e.g. switching to a 2FA app).
+  payment_method_controller().SetVisible(false);
+  web_contents()->WasHidden();
+
+  // Verify Hide() and cancel_callback were not invoked during WasHidden(),
+  // before TearDown() destroys WebContents (which is allowed to call Hide()).
+  Mock::VerifyAndClearExpectations(raw_view);
+  Mock::VerifyAndClearExpectations(&cancel_callback);
+}
+
+TEST_F(TouchToFillPaymentMethodControllerImplTest,
+       ShowProgressScreenAfterSetVisibleFalseReenablesHideHelper) {
+  ForwardDelegateBnplCallbacks();
+  EXPECT_CALL(*mock_view_, ShowProgressScreen(&payment_method_controller()))
+      .WillRepeatedly(Return(true));
+  EXPECT_CALL(*mock_view_, SetVisible(false));
+  EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
+    payment_method_controller().OnDismissed(nullptr,
+                                            /*dismissed_by_user=*/false,
+                                            /*should_reshow=*/false);
+  });
+
+  base::MockOnceClosure cancel_callback;
+  EXPECT_CALL(cancel_callback, Run());
+
+  OnBeforeAskForValuesToFill();
+  payment_method_controller().ShowPaymentMethods(
+      std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
+  payment_method_controller().ShowProgressScreen(/*view=*/nullptr,
+                                                 base::DoNothing());
+  OnAfterAskForValuesToFill();
+
+  // Hide via SetVisible(false) for Ephemeral Tab, then re-show progress screen
+  // after Ephemeral Tab finishes.
+  payment_method_controller().SetVisible(false);
+  payment_method_controller().ShowProgressScreen(/*view=*/nullptr,
+                                                 cancel_callback.Get());
+
+  EXPECT_CALL(ttf_delegate(), IsShowingTouchToFill).WillOnce(Return(true));
+  // Now that the sheet is visible again, backgrounding Chrome should hide and
+  // cancel the flow.
+  web_contents()->WasHidden();
+}
+
+TEST_F(TouchToFillPaymentMethodControllerImplTest,
+       CloseProgressScreenClearsCancelCallbackAndHidesSheet) {
+  ForwardDelegateBnplCallbacks();
+  EXPECT_CALL(*mock_view_, ShowProgressScreen(&payment_method_controller()))
+      .WillOnce(Return(true));
+  EXPECT_CALL(*mock_view_, Hide()).WillOnce([this] {
+    payment_method_controller().OnDismissed(nullptr,
+                                            /*dismissed_by_user=*/false,
+                                            /*should_reshow=*/false);
+  });
+
+  base::MockOnceClosure cancel_callback;
+  EXPECT_CALL(cancel_callback, Run()).Times(0);
+
+  OnBeforeAskForValuesToFill();
+  payment_method_controller().ShowPaymentMethods(
+      std::move(mock_view_), ttf_delegate().GetWeakPointer(), suggestions_);
+  payment_method_controller().ShowProgressScreen(/*view=*/nullptr,
+                                                 cancel_callback.Get());
+  OnAfterAskForValuesToFill();
+
+  EXPECT_CALL(ttf_delegate(), IsShowingTouchToFill).WillOnce(Return(true));
+  payment_method_controller().CloseProgressScreen();
 }
 
 }  // namespace

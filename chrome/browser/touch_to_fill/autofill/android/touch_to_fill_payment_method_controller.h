@@ -111,6 +111,10 @@ class TouchToFillPaymentMethodController
       std::unique_ptr<TouchToFillPaymentMethodView> view,
       base::OnceClosure cancel_callback) = 0;
 
+  // Closes the progress screen upon normal flow completion without invoking
+  // the BNPL cancel callback.
+  virtual void CloseProgressScreen() = 0;
+
   // Shows the Touch To Fill BNPL issuer selection screen.
   // `bnpl_issuer_contexts` provides a read-only list of BNPL issuer contexts
   // to be shown. `app_locale` provides the application's current language and

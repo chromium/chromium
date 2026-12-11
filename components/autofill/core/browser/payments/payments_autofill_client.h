@@ -716,6 +716,11 @@ class PaymentsAutofillClient : public RiskDataLoader {
   // not be used on those platforms.
   virtual bool ShowTouchToFillProgress(base::OnceClosure cancel_callback) = 0;
 
+  // Closes the Touch To Fill BNPL progress screen upon flow completion without
+  // invoking `cancel_callback`. Should be called only on Android if the feature
+  // is supported by the platform.
+  virtual void CloseTouchToFillProgress();
+
   // Shows the Touch To Fill surface with BNPL issuer information, if possible,
   // returning `true` on success. `bnpl_issuer_contexts` provides a read-only
   // list of BNPL issuer contexts to be shown. `app_locale` provides the

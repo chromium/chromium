@@ -569,17 +569,16 @@ void TouchToFillPaymentMethodDelegateAndroidImpl::
 void TouchToFillPaymentMethodDelegateAndroidImpl::OnDismissed(
     bool dismissed_by_user,
     bool should_reshow) {
-  if (dismissed_by_user && bnpl_callbacks_.cancel_callback) {
-    std::move(bnpl_callbacks_.cancel_callback).Run();
-  } else {
-    bnpl_callbacks_.cancel_callback.Reset();
-  }
-
   if (IsShowingTouchToFill()) {
     ttf_payment_method_state_ =
         should_reshow ? TouchToFillState::kShownAndShouldBeShownAgain
                       : TouchToFillState::kShownAndShouldNotBeShownAgain;
     dismissed_by_user_ = dismissed_by_user;
+  }
+
+  if (base::OnceClosure cancel_callback =
+          std::move(bnpl_callbacks_.cancel_callback)) {
+    std::move(cancel_callback).Run();
   }
 }
 

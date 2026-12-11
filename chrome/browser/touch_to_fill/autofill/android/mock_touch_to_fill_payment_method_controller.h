@@ -139,6 +139,7 @@ class MockTouchToFillPaymentMethodController
               (),
               (override));
 
+  MOCK_METHOD(void, CloseProgressScreen, (), (override));
   MOCK_METHOD(void, Hide, (), (override));
   MOCK_METHOD(void, SetVisible, (bool visible), (override));
   MOCK_METHOD(content::WebContents*, GetWebContents, (), (override));

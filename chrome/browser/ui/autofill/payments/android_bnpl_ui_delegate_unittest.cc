@@ -44,6 +44,7 @@ class MockPaymentsAutofillClient : public TestPaymentsAutofillClient {
               ShowTouchToFillProgress,
               (base::OnceClosure cancel_callback),
               (override));
+  MOCK_METHOD(void, CloseTouchToFillProgress, (), (override));
   MOCK_METHOD(bool,
               ShowTouchToFillError,
               (const AutofillErrorDialogContext& context),
@@ -111,18 +112,18 @@ TEST_F(AndroidBnplUiDelegateTest, ShowProgressUi) {
                             /*cancel_callback=*/base::DoNothing());
 }
 
-// Tests that CloseProgressUi calls the client's HideTouchToFillPaymentMethod
+// Tests that CloseProgressUi calls the client's CloseTouchToFillProgress
 // when the credit card is fetched successfully.
 TEST_F(AndroidBnplUiDelegateTest, CloseProgressUi_FormFilledSuccessfully) {
-  EXPECT_CALL(payments_autofill_client(), HideTouchToFillPaymentMethod());
+  EXPECT_CALL(payments_autofill_client(), CloseTouchToFillProgress());
 
   delegate_->CloseProgressUi(/*credit_card_fetched_successfully=*/true);
 }
 
-// Tests that CloseProgressUi calls the client's HideTouchToFillPaymentMethod
+// Tests that CloseProgressUi calls the client's CloseTouchToFillProgress
 // when the credit card is not fetched successfully.
 TEST_F(AndroidBnplUiDelegateTest, CloseProgressUi_FormNotFilledSuccessfully) {
-  EXPECT_CALL(payments_autofill_client(), HideTouchToFillPaymentMethod());
+  EXPECT_CALL(payments_autofill_client(), CloseTouchToFillProgress());
 
   delegate_->CloseProgressUi(/*credit_card_fetched_successfully=*/false);
 }

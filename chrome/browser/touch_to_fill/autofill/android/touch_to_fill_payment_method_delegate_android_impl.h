@@ -205,7 +205,8 @@ class TouchToFillPaymentMethodDelegateAndroidImpl
     // This callback is set when the issuer ToS screen is shown, and it runs
     // when the user accepts the ToS.
     base::OnceClosure accept_tos_callback;
-    // This callback runs when the user dismisses the bottom sheet. It is set
+    // This callback runs when the bottom sheet is dismissed (by the user or
+    // programmatically, unless cleared upon flow completion). It is set
     // for multiple screens, including the Issuer Selection, Terms of Service,
     // and Progress screens.
     base::OnceClosure cancel_callback;

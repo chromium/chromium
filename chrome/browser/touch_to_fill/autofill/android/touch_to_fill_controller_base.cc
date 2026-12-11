@@ -73,8 +73,9 @@ bool TouchToFillControllerBase::InitHideHelper(
       .hide_on_web_contents_lost_focus = false};
 
   AutofillPopupHideHelper::HidingCallback hide_callback =
-      base::IgnoreArgs<SuggestionHidingReason>(base::BindRepeating(
-          &TouchToFillControllerBase::Hide, base::Unretained(this)));
+      base::IgnoreArgs<SuggestionHidingReason>(
+          base::BindRepeating(&TouchToFillControllerBase::OnHideHelperTriggered,
+                              base::Unretained(this)));
 
   // TODO(crbug.com/521318493): Should we hide TTF in the face of a PiP?
   AutofillPopupHideHelper::PictureInPictureDetectionCallback
@@ -93,6 +94,10 @@ bool TouchToFillControllerBase::IsActiveWebContents() {
   }
   TabModel* tab_model = TabModelList::GetTabModelForWebContents(wc);
   return tab_model && tab_model->GetActiveWebContents() == wc;
+}
+
+void TouchToFillControllerBase::OnHideHelperTriggered() {
+  Hide();
 }
 
 }  // namespace autofill

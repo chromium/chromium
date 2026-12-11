@@ -81,6 +81,7 @@ class TouchToFillPaymentMethodControllerImpl
       base::OnceClosure cancel_callback) override;
   bool ShowProgressScreen(std::unique_ptr<TouchToFillPaymentMethodView> view,
                           base::OnceClosure cancel_callback) override;
+  void CloseProgressScreen() override;
   bool ShowBnplIssuers(
       base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
       const base::i18n::LanguageTag& app_locale,
@@ -133,6 +134,9 @@ class TouchToFillPaymentMethodControllerImpl
   }
 
  private:
+  // TouchToFillControllerBase:
+  void OnHideHelperTriggered() override;
+
   content::WebContents* web_contents();
 
   // Observes creation of ContentAutofillDrivers to inject a
@@ -151,6 +155,10 @@ class TouchToFillPaymentMethodControllerImpl
   // AutofillManager::Observer::On{Before,After}AskForValuesToFill() events if
   // TTF may be shown.
   TouchToFillKeyboardSuppressor keyboard_suppressor_;
+  // Tracks whether the bottom sheet is currently visible. False while
+  // temporarily hidden via `SetVisible(false)` (e.g. during an Ephemeral Tab
+  // BNPL flow) or after dismissal.
+  bool is_visible_ = false;
 };
 
 }  // namespace autofill

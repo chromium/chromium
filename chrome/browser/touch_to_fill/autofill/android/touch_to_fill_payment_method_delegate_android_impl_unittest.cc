@@ -670,12 +670,19 @@ TEST_P(TouchToFillPaymentMethodDelegateAndroidImplPaymentMethodUnitTest,
 }
 
 TEST_P(TouchToFillPaymentMethodDelegateAndroidImplPaymentMethodUnitTest,
-       OnDismissedDoesNotRunCancelCallbackWhenDismissedBySystem) {
+       OnDismissedRunsCancelCallbackWhenDismissedBySystem) {
   TryToShowTouchToFill(/*expected_success=*/true);
   base::MockCallback<base::OnceClosure> mock_cancel_callback;
   touch_to_fill_delegate_->SetCancelCallback(mock_cancel_callback.Get());
 
-  EXPECT_CALL(mock_cancel_callback, Run()).Times(0);
+  EXPECT_CALL(mock_cancel_callback, Run()).WillOnce([&] {
+    // Delegate state must already reflect dismissal before the external
+    // cancel callback runs.
+    EXPECT_FALSE(touch_to_fill_delegate_->IsShowingTouchToFill());
+  });
+  touch_to_fill_delegate_->OnDismissed(/*dismissed_by_user=*/false,
+                                       /*should_reshow=*/false);
+  // A repeated dismissal must be a safe no-op.
   touch_to_fill_delegate_->OnDismissed(/*dismissed_by_user=*/false,
                                        /*should_reshow=*/false);
 }

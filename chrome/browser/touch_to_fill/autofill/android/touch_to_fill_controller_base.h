@@ -37,6 +37,10 @@ class TouchToFillControllerBase {
   bool InitHideHelper(TouchToFillPaymentMethodDelegate& delegate);
   bool IsActiveWebContents();
 
+  // Invoked when `hide_helper_` requests hiding the surface. Defaults to
+  // calling `Hide()`.
+  virtual void OnHideHelperTriggered();
+
   std::unique_ptr<AutofillPopupHideHelper> hide_helper_;
 };
 

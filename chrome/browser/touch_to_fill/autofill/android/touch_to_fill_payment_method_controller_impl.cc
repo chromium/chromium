@@ -127,6 +127,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowPaymentMethods(
 
   view_ = std::move(view);
   delegate_ = std::move(delegate);
+  is_visible_ = true;
   return true;
 }
 
@@ -154,6 +155,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowIbans(
 
   view_ = std::move(view);
   delegate_ = std::move(delegate);
+  is_visible_ = true;
   return true;
 }
 
@@ -186,6 +188,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowAffiliatedLoyaltyCards(
 
   view_ = std::move(view);
   delegate_ = std::move(delegate);
+  is_visible_ = true;
   return true;
 }
 
@@ -209,6 +212,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowAllLoyaltyCards(
 
   view_ = std::move(view);
   delegate_ = std::move(delegate);
+  is_visible_ = true;
   return true;
 }
 
@@ -248,11 +252,19 @@ bool TouchToFillPaymentMethodControllerImpl::ShowProgressScreen(
     return false;
   }
 
+  is_visible_ = true;
   if (delegate_) {
     delegate_->SetCancelCallback(std::move(cancel_callback));
   }
 
   return true;
+}
+
+void TouchToFillPaymentMethodControllerImpl::CloseProgressScreen() {
+  if (delegate_) {
+    delegate_->SetCancelCallback(base::NullCallback());
+  }
+  Hide();
 }
 
 bool TouchToFillPaymentMethodControllerImpl::ShowBnplIssuers(
@@ -264,6 +276,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowBnplIssuers(
     ResetJavaObject();
     return false;
   }
+  is_visible_ = true;
   if (delegate_) {
     delegate_->SetCancelCallback(std::move(cancel_callback));
     delegate_->SetSelectedIssuerCallback(std::move(selected_issuer_callback));
@@ -289,6 +302,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowErrorScreen(
     return false;
   }
 
+  is_visible_ = true;
   return true;
 }
 
@@ -306,6 +320,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowBnplIssuerTos(
     return false;
   }
 
+  is_visible_ = true;
   if (delegate_) {
     delegate_->SetCancelCallback(std::move(cancel_callback));
     delegate_->SetBnplTosAcceptCallback(std::move(accept_callback));
@@ -316,6 +331,7 @@ bool TouchToFillPaymentMethodControllerImpl::ShowBnplIssuerTos(
 
 void TouchToFillPaymentMethodControllerImpl::SetVisible(bool visible) {
   if (view_) {
+    is_visible_ = visible;
     view_->SetVisible(visible);
   }
 }
@@ -328,6 +344,19 @@ void TouchToFillPaymentMethodControllerImpl::Hide() {
   if (view_) {
     view_->Hide();
   }
+}
+
+void TouchToFillPaymentMethodControllerImpl::OnHideHelperTriggered() {
+  // While the sheet is temporarily hidden via SetVisible(false) (e.g. while
+  // AndroidPaymentsWindowManager owns the BNPL Ephemeral Tab), intentionally
+  // ignore hide-helper events unless the WebContents is being destroyed. This
+  // prevents backgrounding Chrome (e.g. for 2FA) or child-frame events from
+  // cancelling BnplManager while leaving the Ephemeral Tab open.
+  if (!is_visible_ && driver_factory_observation_.IsObserving() &&
+      web_contents() && !web_contents()->IsBeingDestroyed()) {
+    return;
+  }
+  Hide();
 }
 
 void TouchToFillPaymentMethodControllerImpl::
@@ -348,6 +377,7 @@ void TouchToFillPaymentMethodControllerImpl::OnContentAutofillDriverCreated(
 void TouchToFillPaymentMethodControllerImpl::OnDismissed(JNIEnv* env,
                                                          bool dismissed_by_user,
                                                          bool should_reshow) {
+  is_visible_ = false;
   if (delegate_) {
     delegate_->OnDismissed(dismissed_by_user, should_reshow);
   }
