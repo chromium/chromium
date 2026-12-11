@@ -476,6 +476,16 @@ INSTANTIATE_TEST_SUITE_P(
         ServeTestCase("path/to/resource.js",
                       "text/javascript",
                       "this is $i18n{foo}",
+                      "this is $i18n{foo}"),
+        // MIME type is application/font-woff2 regardless of case or host OS
+        // MIME DB, and string replacement does not run on font bytes.
+        ServeTestCase("path/to/font.woff2",
+                      "application/font-woff2",
+                      "this is $i18n{foo}",
+                      "this is $i18n{foo}"),
+        ServeTestCase("path/to/FONT.WOFF2",
+                      "application/font-woff2",
+                      "this is $i18n{foo}",
                       "this is $i18n{foo}")));
 
 // Request various byte ranges which may or may not be valid.

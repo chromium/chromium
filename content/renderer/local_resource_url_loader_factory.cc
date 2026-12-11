@@ -13,6 +13,7 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
@@ -73,8 +74,15 @@ std::string GetWebUIResourcePath(const GURL& url) {
 // Returns the mime type of the given URL. If the mime type cannot be
 // determined, returns "text/html".
 std::string GetMimeType(const GURL& url) {
+  const std::string filename = url.ExtractFileName();
+  // Match `WebUIDataSourceImpl::GetMimeType()` deterministically, since `net`'s
+  // built-in MIME table omits `.woff2` and platform MIME DBs vary.
+  if (base::EndsWith(filename, ".woff2",
+                     base::CompareCase::INSENSITIVE_ASCII)) {
+    return "application/font-woff2";
+  }
   std::string mime_type;
-  if (net::GetMimeTypeFromFile(base::FilePath::FromASCII(url.ExtractFileName()),
+  if (net::GetMimeTypeFromFile(base::FilePath::FromASCII(filename),
                                &mime_type)) {
     return mime_type;
   }
