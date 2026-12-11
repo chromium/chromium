@@ -981,6 +981,21 @@ public class AnchoredPopupWindow implements OnTouchListener, RectProvider.Observ
         }
     }
 
+    /** Returns whether the popup may cover its anchor vertically, for testing. */
+    public boolean isVerticalOverlapAnchorForTesting() {
+        return mVerticalOverlapAnchor;
+    }
+
+    /** Returns the side of the anchor the popup prefers, for testing. */
+    public @HorizontalOrientation int getPreferredHorizontalOrientationForTesting() {
+        return mPreferredHorizontalOrientation;
+    }
+
+    /** Returns whether the popup takes the touches outside it, for testing. */
+    public boolean isTouchModalForTesting() {
+        return mPopupWindow.isTouchModal();
+    }
+
     /** Returns the soft input mode of the underlying popup window for testing. */
     public int getSoftInputModeForTesting() {
         return mPopupWindow.getSoftInputMode();

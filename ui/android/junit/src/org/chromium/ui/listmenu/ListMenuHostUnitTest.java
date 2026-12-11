@@ -19,6 +19,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.view.ContextThemeWrapper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
@@ -37,6 +38,7 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.ui.R;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.widget.AnchoredPopupWindow;
+import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 
 /** Unit test for {@link ListMenuHost}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -200,6 +202,38 @@ public class ListMenuHostUnitTest {
                 "Popup menu should have content view from ViewBuilder with non-Activity context",
                 mSpyPopupMenu.getContentView());
         dismissMenu(button);
+    }
+
+    @Test
+    public void testSetMenuPlacement() {
+        View anchorView = new View(mActivity);
+        ((ViewGroup) mActivity.findViewById(android.R.id.content)).addView(anchorView);
+        ListMenuHost host = new ListMenuHost(anchorView, /* attrs= */ null);
+        host.setDelegate(mMenuDelegate, /* overrideOnClickListener= */ true);
+
+        // By default, the menu covers the anchor, opens towards the side with more space, and lets
+        // touches outside it through.
+        host.showMenu();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(mSpyPopupMenu.isVerticalOverlapAnchorForTesting());
+        assertEquals(
+                HorizontalOrientation.MAX_AVAILABLE_SPACE,
+                mSpyPopupMenu.getPreferredHorizontalOrientationForTesting());
+        assertFalse(mSpyPopupMenu.isTouchModalForTesting());
+        host.dismiss();
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        host.setMenuVerticalOverlapAnchor(false);
+        host.setMenuHorizontalOrientation(HorizontalOrientation.LAYOUT_DIRECTION);
+        host.setMenuTouchModal(true);
+        host.showMenu();
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertFalse(mSpyPopupMenu.isVerticalOverlapAnchorForTesting());
+        assertEquals(
+                HorizontalOrientation.LAYOUT_DIRECTION,
+                mSpyPopupMenu.getPreferredHorizontalOrientationForTesting());
+        assertTrue(mSpyPopupMenu.isTouchModalForTesting());
+        host.dismiss();
     }
 
     @Test

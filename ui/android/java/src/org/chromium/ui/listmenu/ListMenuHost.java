@@ -30,6 +30,7 @@ import org.chromium.ui.hierarchicalmenu.FlyoutController.FlyoutHandler;
 import org.chromium.ui.hierarchicalmenu.HierarchicalMenuController;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.widget.AnchoredPopupWindow;
+import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 import org.chromium.ui.widget.FlyoutPopupSpecCalculator;
 import org.chromium.ui.widget.RectProvider;
 
@@ -70,12 +71,15 @@ public class ListMenuHost
     private static ListMenuHost.@Nullable PopupMenuHelper sPopupMenuHelperForTesting;
 
     private final View mView;
-    private final boolean mMenuVerticalOverlapAnchor;
+    private boolean mMenuVerticalOverlapAnchor;
     private final boolean mMenuHorizontalOverlapAnchor;
     private final OnClickListener mHostClickListener = (view) -> showMenu();
 
     private int mMenuMaxWidth;
     private int mMenuMaxHeight;
+    private @HorizontalOrientation int mMenuHorizontalOrientation =
+            HorizontalOrientation.MAX_AVAILABLE_SPACE;
+    private boolean mMenuTouchModal;
 
     // Nullable for lazy initialization.
     private @MonotonicNonNull HierarchicalMenuController<AnchoredPopupWindow>
@@ -225,6 +229,38 @@ public class ListMenuHost
     }
 
     /**
+     * Sets whether the popup menu may cover the anchor vertically, which otherwise comes from the
+     * {@code menuVerticalOverlapAnchor} attribute and defaults to {@code true}. With {@code false},
+     * the menu opens next to the anchor instead, below or above it: on the side the menu fits on,
+     * or with more space if it fits on both. Useful for an anchor that isn't inflated from a
+     * layout.
+     *
+     * @param overlap Whether the menu may cover the anchor vertically.
+     */
+    public void setMenuVerticalOverlapAnchor(boolean overlap) {
+        mMenuVerticalOverlapAnchor = overlap;
+    }
+
+    /**
+     * Sets which side of the anchor the popup menu opens towards. Defaults to {@link
+     * HorizontalOrientation#MAX_AVAILABLE_SPACE}. E.g. with {@link
+     * HorizontalOrientation#LAYOUT_DIRECTION}, the menu starts at the anchor's start and extends
+     * towards its end, while it fits.
+     */
+    public void setMenuHorizontalOrientation(@HorizontalOrientation int orientation) {
+        mMenuHorizontalOrientation = orientation;
+    }
+
+    /**
+     * Sets whether the popup menu takes the touches outside it, which then only dismiss it, rather
+     * than letting them through to the views below. Defaults to {@code false}. With {@code true},
+     * tapping the anchor while the menu is showing dismisses the menu rather than showing it again.
+     */
+    public void setMenuTouchModal(boolean touchModal) {
+        mMenuTouchModal = touchModal;
+    }
+
+    /**
      * Set the max height of the popup menu.
      *
      * @param maxHeight The max height of the popup.
@@ -271,6 +307,8 @@ public class ListMenuHost
                         .setDismissOnScreenSizeChange(true)
                         .setVerticalOverlapAnchor(mMenuVerticalOverlapAnchor)
                         .setHorizontalOverlapAnchor(mMenuHorizontalOverlapAnchor)
+                        .setPreferredHorizontalOrientation(mMenuHorizontalOrientation)
+                        .setTouchModal(mMenuTouchModal)
                         .setMaxWidth(mMenuMaxWidth)
                         .setMaxHeight(mMenuMaxHeight)
                         .setFocusable(true)

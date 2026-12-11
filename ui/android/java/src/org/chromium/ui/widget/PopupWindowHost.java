@@ -56,6 +56,9 @@ interface PopupWindowHost {
     /** See {@link PopupWindow#setTouchModal(boolean)}. */
     void setTouchModal(boolean touchModal);
 
+    /** See {@link PopupWindow#isTouchModal()}. */
+    boolean isTouchModal();
+
     /** See {@link PopupWindow#setInputMethodMode(int)}. */
     void setInputMethodMode(int mode);
 
