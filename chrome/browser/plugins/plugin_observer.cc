@@ -67,8 +67,7 @@ void PluginObserver::OpenPDF(const GURL& url) {
   }
 
   content::Referrer referrer;
-  if (!CanOpenPdfUrl(render_frame_host, url,
-                     web_contents()->GetLastCommittedURL(), &referrer)) {
+  if (!CanOpenPdfUrl(render_frame_host, url, &referrer)) {
     return;
   }
 

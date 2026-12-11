@@ -8,10 +8,11 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/referrer.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 bool CanOpenPdfUrl(content::RenderFrameHost& render_frame_host,
                    const GURL& url,
-                   const GURL& last_committed_url,
                    content::Referrer* referrer) {
   if (!render_frame_host.IsActive()) {
     return false;
@@ -22,8 +23,14 @@ bool CanOpenPdfUrl(content::RenderFrameHost& render_frame_host,
     return false;
   }
 
+  // Clear the referrer URL for opaque origins (e.g., sandboxed frames) because
+  // Referrer::SanitizeForRequest() only inspects the URL scheme, not origin
+  // opaqueness.
+  const GURL referrer_url = render_frame_host.GetLastCommittedOrigin().opaque()
+                                ? GURL()
+                                : render_frame_host.GetLastCommittedURL();
   *referrer = content::Referrer::SanitizeForRequest(
-      url, content::Referrer(last_committed_url,
+      url, content::Referrer(referrer_url,
                              network::mojom::ReferrerPolicy::kDefault));
   return true;
 }
