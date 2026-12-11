@@ -3848,6 +3848,66 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_EQ(1, recorder.TakeDismissCount());
 }
 
+// Escape aimed at the host or surface window dismisses and consumes the event;
+// Escape aimed at an unrelated window dismisses without swallowing the event.
+// Also verifies uncanceled Escape destroys an OOPIF unbounded surface window.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       EscapeKeyRoutingAndUnrelatedWindow) {
+  EXPECT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("a.com", "/title1.html")));
+  Shell* other_shell = CreateBrowser();
+  ASSERT_TRUE(other_shell);
+  aura::Window* other_window = other_shell->window();
+  ASSERT_TRUE(other_window);
+
+  ShowUnboundedElement(primary_main_frame_host());
+  WaitForFrameReady();
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  ASSERT_TRUE(window->GetNativeWindow());
+  {
+    ScopedDismissRecorder recorder(window, GetActiveHost());
+
+    // Escape in an unrelated window dismisses the surface without consuming
+    // the event so the other window still receives it.
+    EXPECT_FALSE(DispatchKeyPress(other_window, ui::VKEY_ESCAPE, ui::EF_NONE));
+    EXPECT_EQ(1, recorder.TakeDismissCount());
+
+    // Escape in the surface's host window or on the surface window itself
+    // dismisses and consumes the event.
+    EXPECT_TRUE(
+        DispatchKeyPress(shell()->window(), ui::VKEY_ESCAPE, ui::EF_NONE));
+    EXPECT_EQ(1, recorder.TakeDismissCount());
+    EXPECT_TRUE(DispatchKeyPress(window->GetNativeWindow(), ui::VKEY_ESCAPE,
+                                 ui::EF_NONE));
+    EXPECT_EQ(1, recorder.TakeDismissCount());
+  }
+
+  // Verify real uncanceled Escape destroys an OOPIF unbounded surface.
+  RenderFrameHost* iframe = AddUnboundedIframe(
+      primary_main_frame_host(),
+      embedded_test_server()->GetURL("b.com", "/title1.html"));
+  ASSERT_TRUE(iframe);
+  ASSERT_TRUE(iframe->IsCrossProcessSubframe());
+  WaitForHitTestData(iframe);
+
+  ShowUnboundedElement(iframe);
+  WaitForFrameReady();
+  MainThreadFrameObserver(iframe->GetRenderWidgetHost()).Wait();
+
+  UnboundedSurfaceWindow* oopif_window = GetActiveWindow();
+  ASSERT_TRUE(oopif_window);
+  ASSERT_TRUE(oopif_window->GetNativeWindow());
+  auto tracker = CreateDestructionTracker(*oopif_window);
+
+  EXPECT_TRUE(DispatchKeyPress(oopif_window->GetNativeWindow(), ui::VKEY_ESCAPE,
+                               ui::EF_NONE));
+  WaitForDestruction(std::move(tracker));
+  EXPECT_EQ(false, EvalJs(iframe,
+                          "document.getElementById('target').matches("
+                          "':unbounded')"));
+}
+
 // Deactivating the window that hosts the owner view, or a cancel-mode event
 // (e.g. the system starting a drag or showing a menu), dismisses the surface.
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,

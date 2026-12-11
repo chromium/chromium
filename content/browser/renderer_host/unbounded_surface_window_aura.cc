@@ -481,11 +481,18 @@ void UnboundedSurfaceWindowAura::OnKeyEvent(ui::KeyEvent* event) {
   auto* target = static_cast<aura::Window*>(event->target());
   if (event->type() == ui::EventType::kKeyPressed &&
       event->key_code() == ui::VKEY_ESCAPE) {
-    // Only consume Escape in the window that hosts the surface, so that
-    // Escape still reaches unrelated windows (e.g. another browser window).
-    bool in_root_window = root_window_ && root_window_->Contains(target);
+    // Only consume Escape in the top-level window that hosts the surface (or
+    // in the surface's own window / transient descendants), so that Escape
+    // still reaches unrelated windows (including other browser windows sharing
+    // the same root window on ChromeOS).
+    aura::Window* parent_native_view =
+        parent_view_ ? parent_view_->GetNativeView() : nullptr;
+    aura::Window* host_window =
+        parent_native_view ? parent_native_view->GetToplevelWindow() : nullptr;
+    bool in_host_or_surface =
+        (host_window && host_window->Contains(target)) || IsInOwnerView(target);
     Dismiss();
-    if (in_root_window) {
+    if (in_host_or_surface) {
       event->SetHandled();
     }
     return;
