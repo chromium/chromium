@@ -8425,6 +8425,23 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Android.WebView.ConsumedVariationsId" enum="Boolean"
+    expires_after="2027-12-01">
+  <owner>ashleynewson@chromium.org</owner>
+  <owner>src/android_webview/OWNERS</owner>
+  <summary>
+    Records whether an externally supplied Variations ID was accepted by
+    AwMetricsServiceClient via the WebView Synthetic Trials API. Emitted when
+    pre-startup IDs are drained from AndroidX (true, deduplicated in the
+    pre-startup buffer so repeated IDs log once per unique ID) or on each
+    post-startup call (false, not deduplicated so every post-startup call logs
+    including repeats of pre-startup IDs). Note that true only indicates the ID
+    was received before pre-startup flushing and does not necessarily mean it
+    activated any synthetic trial (for example, the apply_at_startup parameter
+    may be disabled or the ID may not be in ExternalExperimentAllowlist).
+  </summary>
+</histogram>
+
 <histogram name="Android.WebView.ContentRestriction.ApiCallMatchesDiskCache"
     enum="BooleanMatched" expires_after="2027-04-01">
   <owner>vshenvi@google.com</owner>

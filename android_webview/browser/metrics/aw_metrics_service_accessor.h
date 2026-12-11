@@ -6,6 +6,7 @@
 #define ANDROID_WEBVIEW_BROWSER_METRICS_AW_METRICS_SERVICE_ACCESSOR_H_
 
 #include <optional>
+#include <vector>
 
 #include "components/metrics/metrics_service.h"
 #include "components/metrics/metrics_service_accessor.h"
@@ -26,13 +27,20 @@ class AwMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class AwMetricsServiceAccessorTest;
 
   // Registers or clears the Prefetch-controlled external experiment ID using
-  // `kNextLog` annotation mode. Preserves externally managed trials registered
-  // by other callers via `kDoNotOverrideExistingIds`, unregistering only the
-  // previously active Prefetch ID when replaced or cleared. Must be called from
-  // the UI thread because `AwMetricsServiceClient::GetInstance()` is bound to
-  // the UI thread.
+  // `kNextLog` annotation mode. Avoids overwriting shared studies via
+  // `kDoNotOverrideExistingIds` and explicitly avoids unregistering any
+  // pre-startup Synthetic Trials API ID. Must be called from the UI thread
+  // because `AwMetricsServiceClient::GetInstance()` is bound to the UI thread.
   static void RegisterPrefetchExternalExperiment(
       std::optional<int> experiment_id);
+
+  // Registers externally controlled pre-startup experiment IDs additively for
+  // the rest of the session using `kCurrentLog` annotation mode, gated by
+  // `kWebViewSyntheticTrialsApi` and its `apply_at_startup` param. Tracks
+  // registered IDs so Prefetch updates never unregister them. Must be called
+  // from the UI thread.
+  static void RegisterPreStartupExternalExperiments(
+      const std::vector<int>& experiment_ids);
 
   static void ClearAllExternalExperimentsForTesting();
 };

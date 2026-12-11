@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.pm.ApplicationInfo;
 
 import androidx.annotation.GuardedBy;
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
@@ -16,17 +17,23 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.AwBrowserProcess;
 import org.chromium.android_webview.ManifestMetadataUtil;
+import org.chromium.android_webview.common.AwFeatureMap;
+import org.chromium.android_webview.common.AwFeatures;
 import org.chromium.base.ApkInfo;
+import org.chromium.base.CollectionUtil;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.StrictModeContext;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.variations.SyntheticTrialAnnotationMode;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Determines user consent and app opt-out for metrics. See aw_metrics_service_client.h for more
@@ -42,6 +49,9 @@ public class AwMetricsServiceClient {
 
     @GuardedBy("sLock")
     private static final List<SyntheticTrial> sPendingSyntheticTrials = new ArrayList<>();
+
+    @GuardedBy("sLock")
+    private static final Set<Integer> sPendingPreStartupVariationsIds = new HashSet<>();
 
     @GuardedBy("sLock")
     private static boolean sIsMetricsServiceInitialized;
@@ -172,9 +182,38 @@ public class AwMetricsServiceClient {
         }
     }
 
+    /**
+     * Queues an externally controlled Variations ID to be registered during native metrics
+     * initialization for the rest of the session.
+     *
+     * <p>While {@link AwFeatures#WEBVIEW_SYNTHETIC_TRIALS_API} is enabled, IDs passed before
+     * startup freezes and flushes them are consumed and recorded to {@code
+     * Android.WebView.ConsumedVariationsId}, while actual application to {@code
+     * SyntheticTrialRegistry} requires the {@code apply_at_startup} feature parameter to be
+     * enabled. Calls after pre-startup IDs are frozen and flushed are ignored. Can be called from
+     * any thread.
+     */
+    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    public static void addPreStartupVariationsId(int id) {
+        boolean consumed;
+        synchronized (sLock) {
+            if (!sIsMetricsServiceInitialized) {
+                sPendingPreStartupVariationsIds.add(id);
+                consumed = true;
+            } else {
+                consumed = false;
+            }
+        }
+        RecordHistogram.recordBooleanHistogram("Android.WebView.ConsumedVariationsId", consumed);
+    }
+
     /** Called by native during RegisterSyntheticTrials() to drain any pre-native trials. */
     @CalledByNative
     private static void flushPendingSyntheticTrials() {
+        boolean syntheticTrialsApiEnabled =
+                AwFeatureMap.isEnabled(AwFeatures.WEBVIEW_SYNTHETIC_TRIALS_API);
+
+        int[] preStartupIds;
         synchronized (sLock) {
             sIsMetricsServiceInitialized = true;
             for (SyntheticTrial trial : sPendingSyntheticTrials) {
@@ -183,6 +222,13 @@ public class AwMetricsServiceClient {
                                 trial.mTrialName, trial.mGroupName, trial.mAnnotationMode);
             }
             sPendingSyntheticTrials.clear();
+
+            preStartupIds =
+                    CollectionUtil.integerCollectionToIntArray(sPendingPreStartupVariationsIds);
+            sPendingPreStartupVariationsIds.clear();
+        }
+        if (syntheticTrialsApiEnabled && preStartupIds.length > 0) {
+            AwMetricsServiceClientJni.get().registerPreStartupExternalExperiments(preStartupIds);
         }
     }
 
@@ -201,5 +247,8 @@ public class AwMetricsServiceClient {
                 @JniType("std::string") String trialName,
                 @JniType("std::string") String groupName,
                 @SyntheticTrialAnnotationMode int annotationMode);
+
+        void registerPreStartupExternalExperiments(
+                @JniType("std::vector<int32_t>") int[] experimentIds);
     }
 }

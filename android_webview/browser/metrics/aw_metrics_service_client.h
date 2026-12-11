@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "android_webview/browser/lifecycle/webview_app_state_observer.h"
 #include "base/functional/callback_forward.h"
@@ -175,6 +176,11 @@ class AwMetricsServiceClient
   // Flushes any synthetic field trials that were queued in Java before native
   // metrics initialization.
   void FlushPendingSyntheticTrialsFromJava();
+
+  // Registers externally controlled pre-startup experiment IDs additively for
+  // the current session.
+  void RegisterPreStartupExternalExperiments(
+      const std::vector<int>& experiment_ids);
 
   // EnabledStateProvider:
   bool IsConsentGiven() const override;

@@ -1709,6 +1709,11 @@ public final class ProductionSupportedFlagList {
                 "Synchronously deletes rejected and colliding popup WebContents in"
                         + " AddNewContents() instead of posting DeleteSoon()."),
         Flag.baseFeature(
+                AwFeatures.WEBVIEW_SYNTHETIC_TRIALS_API,
+                "Enables the WebView Synthetic Trials API. While enabled, pre-startup Variations"
+                        + " IDs are consumed from AndroidX, though they are only applied if the"
+                        + " apply_at_startup parameter is also enabled."),
+        Flag.baseFeature(
                 AwFeatures.WEBVIEW_TEST_NONEMBEDDED_LOW_ENTROPY_SOURCE,
                 "No-op experiment to verify WebView uses low entropy source provided by the"
                         + " nonembedded WebView services work."),

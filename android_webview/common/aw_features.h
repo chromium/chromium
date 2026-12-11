@@ -130,6 +130,8 @@ BASE_DECLARE_FEATURE(kWebViewSubFrameCreatedDoNotUpdateClientMap);
 BASE_DECLARE_FEATURE(kWebViewSubframeImportance);
 BASE_DECLARE_FEATURE(kWebViewSurfaceControlPresentationTimestamps);
 BASE_DECLARE_FEATURE(kWebViewSynchronouslyDeleteRejectedPopups);
+BASE_DECLARE_FEATURE(kWebViewSyntheticTrialsApi);
+extern const base::FeatureParam<bool> kWebViewSyntheticTrialsApiApplyAtStartup;
 BASE_DECLARE_FEATURE(kWebViewTestFeature);
 BASE_DECLARE_FEATURE(kWebViewTestNonembeddedLowEntropySource);
 BASE_DECLARE_FEATURE(kWebViewUnreducedProductVersion);

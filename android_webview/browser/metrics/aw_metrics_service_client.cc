@@ -69,6 +69,7 @@
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwMetricsServiceClient_jni.h"
@@ -485,6 +486,13 @@ void AwMetricsServiceClient::FlushPendingSyntheticTrialsFromJava() {
   Java_AwMetricsServiceClient_flushPendingSyntheticTrials(env);
 }
 
+void AwMetricsServiceClient::RegisterPreStartupExternalExperiments(
+    const std::vector<int>& experiment_ids) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  AwMetricsServiceAccessor::RegisterPreStartupExternalExperiments(
+      experiment_ids);
+}
+
 bool AwMetricsServiceClient::IsReadyToStart() const {
   return metrics_service_ && set_consent_finished_;
 }
@@ -890,6 +898,13 @@ static void JNI_AwMetricsServiceClient_RegisterSyntheticFieldTrial(
   AwMetricsServiceClient::GetInstance()->RegisterSyntheticFieldTrial(
       trial_name, group_name,
       static_cast<variations::SyntheticTrialAnnotationMode>(annotation_mode));
+}
+
+// static
+static void JNI_AwMetricsServiceClient_RegisterPreStartupExternalExperiments(
+    const std::vector<int32_t>& experiment_ids) {
+  AwMetricsServiceClient::GetInstance()->RegisterPreStartupExternalExperiments(
+      experiment_ids);
 }
 
 }  // namespace android_webview

@@ -534,6 +534,20 @@ BASE_FEATURE(kWebViewSurfaceControlPresentationTimestamps,
 BASE_FEATURE(kWebViewSynchronouslyDeleteRejectedPopups,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Kill-switch for the WebView Synthetic Trials API. While enabled,
+// pre-startup Variations IDs are consumed from AndroidX (and recorded to
+// `Android.WebView.ConsumedVariationsId`), though they are only actually
+// applied to the `SyntheticTrialRegistry` if
+// `kWebViewSyntheticTrialsApiApplyAtStartup` is also enabled.
+BASE_FEATURE(kWebViewSyntheticTrialsApi, base::FEATURE_ENABLED_BY_DEFAULT);
+// Controls whether pre-startup Variations IDs consumed via the WebView
+// Synthetic Trials API are applied to `SyntheticTrialRegistry` at startup.
+// Disabled by default and intentionally not exposed in
+// `ProductionSupportedFlagList` so consuming IDs can roll out safely before
+// enabling application via Finch.
+const base::FeatureParam<bool> kWebViewSyntheticTrialsApiApplyAtStartup{
+    &kWebViewSyntheticTrialsApi, "apply_at_startup", false};
+
 // A Feature used for WebView variations tests. Not used in production. Please
 // do not clean up this stale feature: we intentionally keep this feature flag
 // around for testing purposes.
