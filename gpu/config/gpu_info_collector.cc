@@ -266,6 +266,8 @@ void GetDawnTogglesForWebGPU(
   // Disallows usage of SPIR-V by default for security (we only ensure that WGSL
   // is secure).
   force_enabled_toggles->push_back("disallow_spirv");
+  // Keep Dawn's OpenGL/OpenGLES context current only during Dawn calls.
+  force_enabled_toggles->push_back("gl_make_current_during_use_only");
   // Allows usage of unsafe WebGPU features when `--enable-unsafe-webgpu` is
   // specified.
   if (enable_unsafe_webgpu) {
