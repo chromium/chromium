@@ -278,6 +278,7 @@ if (enable_extensions_core) {
 
     inputs = [
       "glic/extension/manifest.json",
+      "glic/extension/tab_picker.html",
       "network_speech_synthesis/mv3/audio.html",
       "network_speech_synthesis/mv3/audio.js",
       "network_speech_synthesis/mv3/service_worker.js",
@@ -285,7 +286,9 @@ if (enable_extensions_core) {
       "network_speech_synthesis/tts_extension.js",
       "reading_mode_gdocs_helper/content.js",
       "reading_mode_gdocs_helper/gdocs_script.js",
+      "$root_gen_dir/chrome/browser/resources/glic/extension/tab_picker_bundled/tab_picker.rollup.js",
       "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/background.js",
+      "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/color_scheme.js",
       "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/gemini_origins.js",
       "$root_gen_dir/chrome/browser/resources/glic/extension/tsc/glic_context_uploader.js",
     ]
@@ -308,7 +311,10 @@ if (enable_extensions_core) {
 
     # Some resources within component_extension_resources.grd are generated at
     # build time so we include them as explicit dependencies here
-    deps = [ "//chrome/browser/resources/glic/extension:build_ts" ]
+    deps = [
+      "//chrome/browser/resources/glic/extension:build_ts",
+      "//chrome/browser/resources/glic/extension:bundle_tab_picker",
+    ]
 
     if (is_chromeos) {
       inputs += [

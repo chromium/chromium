@@ -384,6 +384,7 @@
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "chrome/common/extensions/glic_tab_picker_features.h"
 #include "extensions/browser/cws_info_service.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/switches.h"
@@ -3598,6 +3599,18 @@ const FeatureEntry::FeatureParam kGlicWarmingDelay300s[] = {
 const FeatureEntry::FeatureVariation kGlicWarmingVariations[] = {
     {"with 20s delay", kGlicWarmingDelay20s, nullptr},
     {"with 300s delay", kGlicWarmingDelay300s, nullptr}};
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+const FeatureEntry::FeatureParam kApiGlicPrivateTabSharingModalParams[] = {
+    {"tab_picker_mode", extensions::kGlicTabPickerModeModal}};
+const FeatureEntry::FeatureParam kApiGlicPrivateTabSharingIframeParams[] = {
+    {"tab_picker_mode", extensions::kGlicTabPickerModeIframe}};
+
+const FeatureEntry::FeatureVariation kApiGlicPrivateTabSharingVariations[] = {
+    {"Native modal", kApiGlicPrivateTabSharingModalParams, nullptr},
+    {"Unbounded extension submenu", kApiGlicPrivateTabSharingIframeParams,
+     nullptr}};
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 // The durations match the arms of the
 // GlicActorPageStabilityAndTypeToolObservationStartDelay study.
@@ -10581,6 +10594,15 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_WITH_PARAMS_VALUE_TYPE(features::kGlicWarming,
                                     kGlicWarmingVariations,
                                     "GlicWarming")},
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+    {"glic-private-tab-sharing", flag_descriptions::kGlicPrivateTabSharingName,
+     flag_descriptions::kGlicPrivateTabSharingDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(
+         extensions_features::kApiGlicPrivateTabSharing,
+         kApiGlicPrivateTabSharingVariations,
+         "GlicPrivateTabSharing")},
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     {"glic-capture-region", flag_descriptions::kGlicCaptureRegionName,
      flag_descriptions::kGlicCaptureRegionDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kGlicCaptureRegion)},

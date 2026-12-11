@@ -2,11 +2,15 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//tools/polymer/css_to_wrapper.gni")
 import("//tools/typescript/ts_library.gni")
+import("//tools/typescript/webui_ts_library.gni")
+import("//ui/webui/resources/tools/bundle_js.gni")
 
 ts_library("build_ts") {
   in_files = [
     "background.ts",
+    "color_scheme.ts",
     "gemini_origins.ts",
     "glic_context_uploader.ts",
   ]
@@ -25,4 +29,69 @@ ts_library("build_ts") {
   out_dir = "$target_gen_dir/tsc"
 
   tsconfig_base = "//tools/typescript/tsconfig_base.json"
+}
+
+css_to_wrapper("build_tab_picker_css") {
+  in_files = [ "tab_picker_app.css" ]
+  minify = true
+}
+
+copy("copy_tab_picker_ts") {
+  sources = [
+    "gemini_origins.ts",
+    "tab_picker.ts",
+    "tab_picker_app.html.ts",
+    "tab_picker_app.ts",
+  ]
+  outputs = [ "$target_gen_dir/tab_picker_tsc_input/{{source_file_part}}" ]
+}
+
+copy("copy_tab_picker_css") {
+  deps = [ ":build_tab_picker_css" ]
+  sources = [ "$target_gen_dir/tab_picker_app.css.ts" ]
+  outputs = [ "$target_gen_dir/tab_picker_tsc_input/{{source_file_part}}" ]
+}
+
+webui_ts_library("build_tab_picker_ts") {
+  root_dir = "$target_gen_dir/tab_picker_tsc_input"
+  out_dir = "$target_gen_dir/tab_picker_tsc"
+  in_files = [
+    "gemini_origins.ts",
+    "tab_picker.ts",
+    "tab_picker_app.ts",
+    "tab_picker_app.html.ts",
+    "tab_picker_app.css.ts",
+  ]
+  composite = true
+  tsconfig_base = "//tools/typescript/tsconfig_base_lit.json"
+  deps = [
+    "//third_party/lit/v3_0:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
+    "//ui/webui/resources/js:build_ts",
+  ]
+  extra_deps = [
+    ":copy_tab_picker_css",
+    ":copy_tab_picker_ts",
+  ]
+  definitions = [
+    "//chrome/browser/resources/glic/extension/glic_private.d.ts",
+    "//tools/typescript/definitions/chrome_event.d.ts",
+    "//tools/typescript/definitions/pending.d.ts",
+    "//tools/typescript/definitions/runtime.d.ts",
+    "//tools/typescript/definitions/tabs.d.ts",
+  ]
+}
+
+bundle_js("bundle_tab_picker") {
+  host = "chrome-extension://admccjkmockfdflocgggjfgdacdodkdf"
+  input = rebase_path("$target_gen_dir/tab_picker_tsc", root_build_dir)
+  js_module_in_files = [ "tab_picker.js" ]
+  out_folder = "$target_gen_dir/tab_picker_bundled"
+  excludes = []
+  deps = [
+    ":build_tab_picker_ts",
+    "//third_party/lit/v3_0:build_min_js",
+    "//ui/webui/resources/cr_elements:build_ts",
+    "//ui/webui/resources/js:build_ts",
+  ]
 }

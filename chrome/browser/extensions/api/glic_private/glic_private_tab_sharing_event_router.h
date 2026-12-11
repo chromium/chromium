@@ -23,6 +23,7 @@
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
+#include "extensions/browser/event_router.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
 class SkBitmap;
@@ -43,7 +44,8 @@ namespace extensions {
 // (`glicPrivate.onPinnedTabsChanged` / `glicPrivate.onTabFaviconChanged`),
 // strictly tagged with each session's
 // `document_id`.
-class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
+class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
+                                         public EventRouter::Observer {
  public:
   explicit GlicPrivateTabSharingEventRouter(content::BrowserContext* context);
   ~GlicPrivateTabSharingEventRouter() override;
@@ -59,8 +61,19 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
   // KeyedService:
   void Shutdown() override;
 
+  // EventRouter::Observer:
+  void OnListenerAdded(const EventListenerInfo& details) override;
+  void OnListenerRemoved(const EventListenerInfo& details) override;
+
   void ObserveDocumentSession(const std::string& document_id,
                               glic::GlicWebDocumentSession& session);
+
+  // Marks `document_id`'s session as actively showing a GPCE `tab_picker.html`
+  // popover so `GlicPinCandidateProvider` and `PageContextEligibilityHelper`
+  // changes broadcast `glicPrivate.onPinCandidatesChanged`.
+  void MarkSessionIframePickerActive(const std::string& document_id);
+
+  bool HasCandidateObserverForTesting() const;
 
   // BrowserContextKeyedAPI:
   static BrowserContextKeyedAPIFactory<GlicPrivateTabSharingEventRouter>*
@@ -80,9 +93,9 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
   class AndroidTabWebContentsInitObserver;
 #endif
 
-  struct PinnedTabEligibilityTracker {
-    PinnedTabEligibilityTracker();
-    ~PinnedTabEligibilityTracker();
+  struct TabEligibilityTracker {
+    TabEligibilityTracker();
+    ~TabEligibilityTracker();
 
     base::WeakPtr<content::WebContents> observed_contents;
     std::optional<bool> last_was_eligible;
@@ -95,14 +108,17 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
     std::unique_ptr<AndroidTabWebContentsInitObserver> android_init_observer;
 #endif
   };
+
   struct ObservedSession {
     ObservedSession();
     ~ObservedSession();
 
     base::WeakPtr<glic::GlicWebDocumentSession> session;
+    bool iframe_picker_active = false;
     base::CallbackListSubscription instance_subscription;
     base::CallbackListSubscription pinned_tabs_subscription;
     base::CallbackListSubscription pinned_tab_data_subscription;
+    base::CallbackListSubscription pin_candidates_subscription;
     base::flat_map<tabs::TabHandle, std::unique_ptr<PinnedTabFaviconSubscriber>>
         favicon_subscribers;
   };
@@ -132,10 +148,9 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
       tabs::TabHandle tab_handle,
       mojo::PendingReceiver<glic::mojom::TabFaviconHandler> receiver);
   void SyncPinnedTabEligibilityTrackers();
-  void RegisterEligibilitySubscriptionForTab(
-      tabs::TabHandle handle,
-      tabs::TabInterface* tab,
-      PinnedTabEligibilityTracker& tracker);
+  void RegisterEligibilitySubscriptionForTab(tabs::TabHandle handle,
+                                             tabs::TabInterface* tab,
+                                             TabEligibilityTracker& tracker);
   void OnTrackedPinnedTabEligibilityChanged(tabs::TabHandle handle);
   void MaybeBroadcastEligibilityChange(tabs::TabHandle handle);
   void BroadcastPinnedTabsRefreshForTab(tabs::TabHandle handle);
@@ -154,12 +169,21 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI {
       const std::string& document_id,
       tabs::TabHandle tab_handle,
       std::optional<std::vector<uint8_t>> png_bytes);
+  void DispatchPinCandidatesChanged(const std::string& document_id);
+
+  void SyncCandidateObservers();
+  void OnSessionPinCandidatesChanged(const std::string& document_id);
+  void PostPinCandidatesBroadcast();
+  void FlushPinCandidatesBroadcast();
 
   const raw_ptr<content::BrowserContext> browser_context_;
   bool is_shut_down_ = false;
+  bool candidate_broadcast_posted_ = false;
   base::flat_map<std::string, std::unique_ptr<ObservedSession>> sessions_;
-  base::flat_map<tabs::TabHandle, std::unique_ptr<PinnedTabEligibilityTracker>>
+  base::flat_map<tabs::TabHandle, std::unique_ptr<TabEligibilityTracker>>
       pinned_tab_trackers_;
+  base::flat_map<tabs::TabHandle, std::unique_ptr<TabEligibilityTracker>>
+      candidate_tab_trackers_;
   base::RepeatingCallback<
       void(const std::string&, tabs::TabHandle, const SkBitmap&)>
       on_favicon_updated_for_testing_;

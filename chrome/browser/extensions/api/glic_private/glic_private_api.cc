@@ -16,6 +16,7 @@
 #include "base/base64.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/values.h"
@@ -45,6 +46,8 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/extension_constants.h"
+#include "chrome/common/extensions/glic_tab_picker_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_tasks/public/account_utils.h"
 #include "components/endpoint_fetcher/endpoint_fetcher.h"
@@ -65,6 +68,7 @@
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
+#include "third_party/blink/public/common/features.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
@@ -202,6 +206,12 @@ GlicPrivateApiStatusCodeHistogramValue ConvertStatusCodeToHistogramValue(
     case extensions::api::glic_private::ErrorCode::kTabNotPinned:
     case extensions::api::glic_private::ErrorCode::kTabNotEligible:
     case extensions::api::glic_private::ErrorCode::kTabEligibilityUnknown:
+    case extensions::api::glic_private::ErrorCode::kLocalTabPickerModalDisabled:
+    case extensions::api::glic_private::ErrorCode::
+        kLocalTabPickerIframeDisabled:
+    case extensions::api::glic_private::ErrorCode::
+        kLocalInvalidTabPickerSubframe:
+    case extensions::api::glic_private::ErrorCode::kLocalServiceWorkerRequired:
       NOTREACHED();
   }
 }
@@ -223,6 +233,15 @@ api::glic_private::ProfileReadyState ConvertProfileReadyState(
       return api::glic_private::ProfileReadyState::kLocationMismatch;
     case glic::mojom::ProfileReadyState::kIneligibleAccount:
       return api::glic_private::ProfileReadyState::kIneligibleAccount;
+  }
+}
+
+api::glic_private::TabPickerMode ConvertTabPickerMode(GlicTabPickerMode mode) {
+  switch (mode) {
+    case GlicTabPickerMode::kModal:
+      return api::glic_private::TabPickerMode::kModal;
+    case GlicTabPickerMode::kIframe:
+      return api::glic_private::TabPickerMode::kIframe;
   }
 }
 
@@ -252,6 +271,10 @@ api::glic_private::ProfileState CreateProfileState(
       glic_service && glic_service->enabling().GetUserEnabledActuationOnWeb();
 
   state.tab_sharing_allowed = false;
+  // Always populate `tab_picker_mode` with the safe `"modal"` default even when
+  // `!tab_sharing_allowed` so callers on builds supporting this field do not
+  // need to branch on unset values.
+  state.tab_picker_mode = api::glic_private::TabPickerMode::kModal;
 
   if (!glic::GetGlicProviderSpec(profile).SupportsFeature(
           glic::GlicFeature::kGooglePageInvocation)) {
@@ -265,6 +288,19 @@ api::glic_private::ProfileState CreateProfileState(
           extensions_features::kApiGlicPrivateTabSharing) &&
       enablement.IsEnabledAndConsented() &&
       state.ready_state == api::glic_private::ProfileReadyState::kReady;
+  if (state.tab_sharing_allowed) {
+    const GlicTabPickerMode configured_mode =
+        kGlicTabSharingPickerModeParam.Get();
+    if (configured_mode == GlicTabPickerMode::kIframe &&
+        !base::FeatureList::IsEnabled(blink::features::kUnboundedElement)) {
+      LOG(WARNING) << "Glic tab_picker_mode=iframe requires "
+                      "blink::features::kUnboundedElement; disabling "
+                      "tabSharingAllowed.";
+      state.tab_sharing_allowed = false;
+    } else {
+      state.tab_picker_mode = ConvertTabPickerMode(configured_mode);
+    }
+  }
 
   switch (invocation_source) {
     case api::glic_private::InvocationSource::kUniversalCart:
@@ -508,12 +544,27 @@ bool IsValidContextUploadUrl(const GURL& url) {
 GlicPrivateFunction::GlicPrivateFunction() = default;
 GlicPrivateFunction::~GlicPrivateFunction() = default;
 
+bool GlicPrivateFunction::AllowsTabPickerSubframe() const {
+  return false;
+}
+
 bool GlicPrivateFunction::PreRunValidation(std::string* error) {
   if (!ExtensionFunction::PreRunValidation(error)) {
     return false;
   }
   if (!IsApiGlicPrivateEnabled()) {
     *error = "glicPrivate API is not enabled.";
+    return false;
+  }
+  // Reject frame callers from the Glic component extension unless the function
+  // explicitly opts into `tab_picker.html` subframe calls. (Legacy
+  // `glic_private_apitest` runs non-Glic test extension pages, whereas
+  // `GlicPrivateTabSharingFeatureFunction` enforces SW-only for all
+  // extensions.)
+  if (!AllowsTabPickerSubframe() && render_frame_host() != nullptr &&
+      extension_id() == extension_misc::kGlicExtensionId) {
+    *error = extensions::api::glic_private::ToString(
+        extensions::api::glic_private::ErrorCode::kLocalServiceWorkerRequired);
     return false;
   }
   return true;
@@ -1022,6 +1073,11 @@ bool GlicPrivateTabSharingFeatureFunction::PreRunValidation(
   if (!base::FeatureList::IsEnabled(
           extensions_features::kApiGlicPrivateTabSharing)) {
     *error = "glicPrivate tab sharing is not enabled.";
+    return false;
+  }
+  if (!AllowsTabPickerSubframe() && render_frame_host() != nullptr) {
+    *error = extensions::api::glic_private::ToString(
+        extensions::api::glic_private::ErrorCode::kLocalServiceWorkerRequired);
     return false;
   }
   return true;

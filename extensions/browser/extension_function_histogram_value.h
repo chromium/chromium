@@ -2081,6 +2081,9 @@ enum HistogramValue {
   GLICPRIVATE_UNPINTABS = 2016,
   GLICPRIVATE_UNPINALLTABS = 2017,
   GLICPRIVATE_GETCONTEXTFROMTAB = 2018,
+  GLICPRIVATE_GETEMBEDDERDOCUMENTID = 2019,
+  GLICPRIVATE_GETPINCANDIDATES = 2020,
+  GLICPRIVATE_PINTABS = 2021,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

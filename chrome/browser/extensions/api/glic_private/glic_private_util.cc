@@ -15,6 +15,7 @@
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/common/extensions/extension_constants.h"
 #include "components/contextual_tasks/public/account_utils.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -25,11 +26,17 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/constants.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/manifest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/tab_android.h"
@@ -165,6 +172,39 @@ GetExistingValidatedGeminiWebSession(Profile* profile,
   }
 
   return session;
+}
+
+bool IsValidGlicTabPickerSubframe(Profile* profile,
+                                  content::RenderFrameHost* rfh) {
+  if (!profile || profile->IsOffTheRecord() || profile->ShutdownStarted() ||
+      !rfh || !rfh->IsActive() || !rfh->IsRenderFrameLive() ||
+      Profile::FromBrowserContext(rfh->GetBrowserContext()) != profile) {
+    return false;
+  }
+
+  const ExtensionRegistry* registry = ExtensionRegistry::Get(profile);
+  const Extension* extension = registry
+                                   ? registry->enabled_extensions().GetByID(
+                                         extension_misc::kGlicExtensionId)
+                                   : nullptr;
+  if (!extension || !Manifest::IsComponentLocation(extension->location())) {
+    return false;
+  }
+
+  const GURL& url = rfh->GetLastCommittedURL();
+  const url::Origin& origin = rfh->GetLastCommittedOrigin();
+  if (!url.SchemeIs(kExtensionScheme) ||
+      url.host() != extension_misc::kGlicExtensionId ||
+      url.path() != "/tab_picker.html" || origin.scheme() != kExtensionScheme ||
+      origin.host() != extension_misc::kGlicExtensionId) {
+    return false;
+  }
+
+  content::RenderFrameHost* parent_rfh = rfh->GetParent();
+  return parent_rfh && parent_rfh == rfh->GetParentOrOuterDocument() &&
+         parent_rfh == rfh->GetOutermostMainFrame() &&
+         parent_rfh->IsInPrimaryMainFrame() &&
+         glic::IsGeminiOrigin(parent_rfh->GetLastCommittedOrigin());
 }
 
 api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab) {

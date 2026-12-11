@@ -8,13 +8,21 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/i18n/case_conversion.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
 #include "chrome/browser/glic/browser_ui/tab_picker_modal/glic_sharing_manager_tab_picker_model.h"
@@ -25,25 +33,186 @@
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/extensions/api/glic_private.h"
+#include "chrome/common/extensions/glic_tab_picker_features.h"
+#include "chrome/common/url_constants.h"
+#include "chrome/grit/generated_resources.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_api.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "components/sessions/core/session_id.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/url_formatter/elide_url.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_ui.h"
+#include "content/public/common/url_constants.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
+#include "extensions/common/extension_features.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace extensions {
 
 using api::glic_private::ErrorCode;
+
+namespace {
+
+constexpr int kDefaultMaxPinCandidates = 256;
+constexpr int kMaxAllowedPinCandidates = 256;
+
+GURL GetCandidateDisplayUrl(tabs::TabInterface* tab) {
+  if (!tab) {
+    return GURL();
+  }
+  if (content::WebContents* contents = tab->GetContents()) {
+    const GURL& committed_url = contents->GetLastCommittedURL();
+    if (committed_url.is_valid() && !committed_url.is_empty()) {
+      return committed_url;
+    }
+  }
+  return GURL(url::kAboutBlankURL);
+}
+
+bool ShouldExcludeCandidateUrl(const GURL& url) {
+  if (!url.is_valid() || url.is_empty() || url.IsAboutBlank()) {
+    return true;
+  }
+  if (url.SchemeIs(content::kChromeUIScheme)) {
+    return !glic::IsContextHubTopicUrl(url);
+  }
+  if (url.SchemeIs(chrome::kChromeNativeScheme)) {
+    return true;
+  }
+  return false;
+}
+
+std::string FormatCandidateDomain(const GURL& url) {
+  if (url.SchemeIsFile()) {
+    return "file://";
+  }
+  std::string domain =
+      base::UTF16ToUTF8(url_formatter::FormatUrlForSecurityDisplay(
+          url, url_formatter::SchemeDisplay::OMIT_HTTP_AND_HTTPS));
+  if (domain.empty() && url.has_host()) {
+    domain = std::string(url.host());
+  }
+  return domain;
+}
+
+std::string GetExplicitCandidateTitle(tabs::TabInterface* tab,
+                                      const GURL& url,
+                                      const std::string& fallback_domain) {
+  std::string utf8_title;
+  if (content::WebContents* contents = tab ? tab->GetContents() : nullptr) {
+    if (content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
+        rfh && rfh->GetWebUI() &&
+        !rfh->GetWebUI()->GetOverriddenTitle().empty()) {
+      utf8_title = base::UTF16ToUTF8(rfh->GetWebUI()->GetOverriddenTitle());
+    } else if (content::NavigationEntry* entry =
+                   contents->GetController().GetLastCommittedEntry()) {
+      utf8_title = base::UTF16ToUTF8(entry->GetTitle());
+    }
+  }
+  base::TrimWhitespaceASCII(utf8_title, base::TRIM_ALL, &utf8_title);
+  if (!utf8_title.empty()) {
+    return utf8_title;
+  }
+  if (url.SchemeIsFile()) {
+    std::string filename = url.ExtractFileName();
+    if (!filename.empty()) {
+      return filename;
+    }
+  }
+  return fallback_domain;
+}
+
+bool IsEligibleTabPickerCandidate(
+    Profile* profile,
+    const base::flat_set<tabs::TabHandle>& excluded_tabs,
+    tabs::TabInterface* tab) {
+  if (!profile || !tab || tab->GetProfile() != profile) {
+    return false;
+  }
+  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
+  if (!browser ||
+      browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+      browser->IsDeleteScheduled()) {
+    return false;
+  }
+  content::WebContents* contents = tab->GetContents();
+  if (!contents || contents->IsBeingDestroyed()) {
+    return false;
+  }
+  if (excluded_tabs.contains(tab->GetHandle())) {
+    return false;
+  }
+  if (!glic::IsTabEligibleForGlicContextSharing(tab)) {
+    return false;
+  }
+  if (ShouldExcludeCandidateUrl(GetCandidateDisplayUrl(tab))) {
+    return false;
+  }
+  return true;
+}
+
+base::expected<std::pair<std::string, glic::GlicWebDocumentSession*>,
+               std::string>
+EnsureValidatedTabPickerSubframeSession(
+    Profile* profile,
+    content::RenderFrameHost* sender_rfh,
+    std::optional<std::string_view> expected_document_id) {
+  if (!profile || profile->IsOffTheRecord() || profile->ShutdownStarted()) {
+    return base::unexpected(
+        api::glic_private::ToString(ErrorCode::kLocalGlicNotEnabled));
+  }
+  if (!base::FeatureList::IsEnabled(blink::features::kUnboundedElement) ||
+      !IsGlicTabPickerIframeModeEnabled()) {
+    return base::unexpected(
+        api::glic_private::ToString(ErrorCode::kLocalTabPickerIframeDisabled));
+  }
+  if (!IsValidGlicTabPickerSubframe(profile, sender_rfh)) {
+    return base::unexpected(
+        api::glic_private::ToString(ErrorCode::kLocalInvalidTabPickerSubframe));
+  }
+
+  content::RenderFrameHost* parent_rfh = sender_rfh->GetParent();
+  ExtensionApiFrameIdMap::DocumentId parent_doc_id =
+      ExtensionApiFrameIdMap::GetDocumentId(parent_rfh);
+  if (!parent_doc_id) {
+    return base::unexpected(
+        api::glic_private::ToString(ErrorCode::kLocalInvalidDocumentId));
+  }
+  std::string parent_doc_id_str = parent_doc_id.ToString();
+  if (expected_document_id.has_value() &&
+      *expected_document_id != parent_doc_id_str) {
+    return base::unexpected(
+        api::glic_private::ToString(ErrorCode::kLocalInvalidDocumentId));
+  }
+
+  auto session = EnsureValidatedGeminiWebSession(profile, parent_doc_id_str);
+  if (!session.has_value()) {
+    return base::unexpected(session.error());
+  }
+
+  return std::make_pair(std::move(parent_doc_id_str), *session);
+}
+
+}  // namespace
 
 GlicPrivateOpenPinnedTabPickerFunction::
     GlicPrivateOpenPinnedTabPickerFunction() = default;
@@ -55,6 +224,11 @@ GlicPrivateOpenPinnedTabPickerFunction::Run() {
   std::optional<api::glic_private::OpenPinnedTabPicker::Params> params =
       api::glic_private::OpenPinnedTabPicker::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
+
+  if (kGlicTabSharingPickerModeParam.Get() != GlicTabPickerMode::kModal) {
+    return RespondNow(Error(
+        api::glic_private::ToString(ErrorCode::kLocalTabPickerModalDisabled)));
+  }
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
   auto validated_rfh =
@@ -114,8 +288,276 @@ GlicPrivateOpenPinnedTabPickerFunction::Run() {
   return RespondNow(NoArguments());
 }
 
+GlicPrivateGetEmbedderDocumentIdFunction::
+    GlicPrivateGetEmbedderDocumentIdFunction() = default;
+GlicPrivateGetEmbedderDocumentIdFunction::
+    ~GlicPrivateGetEmbedderDocumentIdFunction() = default;
+
+bool GlicPrivateGetEmbedderDocumentIdFunction::AllowsTabPickerSubframe() const {
+  return true;
+}
+
+ExtensionFunction::ResponseAction
+GlicPrivateGetEmbedderDocumentIdFunction::Run() {
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated = EnsureValidatedTabPickerSubframeSession(
+      profile, render_frame_host(), /*expected_document_id=*/std::nullopt);
+  if (!validated.has_value()) {
+    return RespondNow(Error(validated.error()));
+  }
+  return RespondNow(
+      ArgumentList(api::glic_private::GetEmbedderDocumentId::Results::Create(
+          validated->first)));
+}
+
+GlicPrivateGetPinCandidatesFunction::GlicPrivateGetPinCandidatesFunction() =
+    default;
+GlicPrivateGetPinCandidatesFunction::~GlicPrivateGetPinCandidatesFunction() =
+    default;
+
+bool GlicPrivateGetPinCandidatesFunction::AllowsTabPickerSubframe() const {
+  return true;
+}
+
+ExtensionFunction::ResponseAction GlicPrivateGetPinCandidatesFunction::Run() {
+  std::optional<api::glic_private::GetPinCandidates::Params> params =
+      api::glic_private::GetPinCandidates::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated = EnsureValidatedTabPickerSubframeSession(
+      profile, render_frame_host(), params->document_id);
+  if (!validated.has_value()) {
+    return RespondNow(Error(validated.error()));
+  }
+
+  glic::GlicWebDocumentSession* session = validated->second;
+  tabs::TabInterface* host_tab = session->tab();
+  glic::GlicSharingManager* sharing_manager = session->sharing_manager();
+  if (!host_tab || !sharing_manager || !session->IsAttached()) {
+    return RespondNow(
+        Error(api::glic_private::ToString(ErrorCode::kLocalNoActiveTab)));
+  }
+  if (GlicPrivateTabSharingEventRouter* event_router =
+          GlicPrivateTabSharingEventRouter::Get(profile)) {
+    event_router->MarkSessionIframePickerActive(validated->first);
+  }
+
+  base::flat_set<tabs::TabHandle> excluded_tabs(
+      session->GetInstanceWebTabHandles());
+  excluded_tabs.insert(host_tab->GetHandle());
+
+  const std::vector<raw_ptr<tabs::TabInterface>> pinned_tabs =
+      sharing_manager->GetPinnedTabs();
+  size_t eligible_pinned = 0;
+  for (tabs::TabInterface* pinned_tab : pinned_tabs) {
+    if (pinned_tab && glic::IsTabEligibleForGlicContextSharing(pinned_tab)) {
+      ++eligible_pinned;
+    }
+  }
+  const int32_t non_surface_pinned_count =
+      static_cast<int32_t>(pinned_tabs.size() > eligible_pinned
+                               ? pinned_tabs.size() - eligible_pinned
+                               : 0);
+  const int32_t max_selectable_tabs = std::max<int32_t>(
+      0, static_cast<int32_t>(sharing_manager->GetMaxPinnedTabs()) -
+             non_surface_pinned_count);
+
+  size_t max_candidates = kDefaultMaxPinCandidates;
+  std::u16string lowered_query;
+  if (params->options) {
+    if (params->options->max_candidates.has_value()) {
+      max_candidates = static_cast<size_t>(std::clamp(
+          *params->options->max_candidates, 1, kMaxAllowedPinCandidates));
+    }
+    if (params->options->query.has_value()) {
+      std::u16string trimmed_query;
+      base::TrimWhitespace(base::UTF8ToUTF16(*params->options->query),
+                           base::TRIM_ALL, &trimmed_query);
+      lowered_query = base::i18n::ToLower(trimmed_query);
+    }
+  }
+
+  BrowserWindowInterface* current_browser =
+      host_tab->GetBrowserWindowInterface();
+  std::vector<BrowserWindowInterface*> ordered_browsers;
+  ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
+      [&](BrowserWindowInterface* browser) {
+        if (!browser || browser->GetProfile() != profile ||
+            browser->GetType() != BrowserWindowInterface::Type::TYPE_NORMAL ||
+            browser->IsDeleteScheduled()) {
+          return true;
+        }
+        ordered_browsers.push_back(browser);
+        return true;
+      });
+  if (!current_browser && !ordered_browsers.empty()) {
+    current_browser = ordered_browsers.front();
+  }
+  if (current_browser) {
+    auto it = std::ranges::find(ordered_browsers, current_browser);
+    if (it != ordered_browsers.end() && it != ordered_browsers.begin()) {
+      std::rotate(ordered_browsers.begin(), it, it + 1);
+    }
+  }
+
+  api::glic_private::PinCandidatesSnapshot snapshot;
+  snapshot.max_selectable_tabs = max_selectable_tabs;
+
+  size_t emitted_count = 0;
+  for (BrowserWindowInterface* browser : ordered_browsers) {
+    if (emitted_count >= max_candidates) {
+      break;
+    }
+    TabListInterface* tab_list = TabListInterface::From(browser);
+    if (!tab_list) {
+      continue;
+    }
+
+    api::glic_private::PinCandidateWindow window_group;
+    window_group.window_id = base::NumberToString(browser->GetSessionID().id());
+    window_group.is_current_window = (browser == current_browser);
+
+    for (tabs::TabInterface* tab : tab_list->GetAllTabs()) {
+      if (emitted_count >= max_candidates) {
+        break;
+      }
+      if (!IsEligibleTabPickerCandidate(profile, excluded_tabs, tab)) {
+        continue;
+      }
+
+      const tabs::TabHandle handle = tab->GetHandle();
+      const GURL display_url = GetCandidateDisplayUrl(tab);
+      std::string domain = FormatCandidateDomain(display_url);
+      std::string title = GetExplicitCandidateTitle(tab, display_url, domain);
+
+      if (!lowered_query.empty() &&
+          !base::i18n::ToLower(base::UTF8ToUTF16(title))
+               .contains(lowered_query) &&
+          !base::i18n::ToLower(base::UTF8ToUTF16(domain))
+               .contains(lowered_query)) {
+        continue;
+      }
+
+      api::glic_private::PinCandidateTab item;
+      item.tab_id = base::NumberToString(handle.raw_value());
+      item.title = std::move(title);
+      item.domain = std::move(domain);
+      item.is_pinned = sharing_manager->IsTabPinned(handle);
+      if (std::optional<std::vector<uint8_t>> png_bytes =
+              EncodeTabFaviconAsPng(tab);
+          png_bytes.has_value() && !png_bytes->empty()) {
+        item.favicon_data_url = base::StrCat(
+            {"data:image/png;base64,", base::Base64Encode(*png_bytes)});
+      }
+      window_group.tabs.push_back(std::move(item));
+      ++emitted_count;
+    }
+
+    if (!window_group.tabs.empty()) {
+      window_group.window_label = l10n_util::GetStringUTF8(
+          window_group.is_current_window
+              ? IDS_GLIC_TAB_PICKER_CURRENT_WINDOW_HEADING
+              : IDS_GLIC_TAB_PICKER_OTHER_WINDOWS_HEADING);
+      snapshot.windows.push_back(std::move(window_group));
+    }
+  }
+
+  return RespondNow(ArgumentList(
+      api::glic_private::GetPinCandidates::Results::Create(snapshot)));
+}
+
+GlicPrivatePinTabsFunction::GlicPrivatePinTabsFunction() = default;
+GlicPrivatePinTabsFunction::~GlicPrivatePinTabsFunction() = default;
+
+bool GlicPrivatePinTabsFunction::AllowsTabPickerSubframe() const {
+  return true;
+}
+
+ExtensionFunction::ResponseAction GlicPrivatePinTabsFunction::Run() {
+  std::optional<api::glic_private::PinTabs::Params> params =
+      api::glic_private::PinTabs::Params::Create(args());
+  EXTENSION_FUNCTION_VALIDATE(params);
+
+  Profile* profile = Profile::FromBrowserContext(browser_context());
+  auto validated = EnsureValidatedTabPickerSubframeSession(
+      profile, render_frame_host(), params->document_id);
+  if (!validated.has_value()) {
+    return RespondNow(Error(validated.error()));
+  }
+
+  glic::GlicWebDocumentSession* session = validated->second;
+  tabs::TabInterface* host_tab = session->tab();
+  glic::GlicSharingManager* sharing_manager = session->sharing_manager();
+  if (!host_tab || !sharing_manager || !session->IsAttached()) {
+    return RespondNow(
+        Error(api::glic_private::ToString(ErrorCode::kLocalNoActiveTab)));
+  }
+  // Match `openPinnedTabPicker`: reject hidden/inactive tabs while allowing
+  // `Visibility::OCCLUDED` (IOv2 in `tab_picker.html` guards against occlusion,
+  // and headless/Xvfb windows may report `OCCLUDED`).
+  if (!host_tab->IsActivated() || !host_tab->GetContents() ||
+      host_tab->GetContents()->GetVisibility() == content::Visibility::HIDDEN) {
+    return RespondNow(
+        Error(api::glic_private::ToString(ErrorCode::kLocalNoActiveTab)));
+  }
+  if (!user_gesture() || !render_frame_host()->HasTransientUserActivation()) {
+    return RespondNow(Error(
+        api::glic_private::ToString(ErrorCode::kLocalMissingUserGesture)));
+  }
+
+  base::flat_set<tabs::TabHandle> excluded_tabs(
+      session->GetInstanceWebTabHandles());
+  excluded_tabs.insert(host_tab->GetHandle());
+
+  const size_t max_pinned =
+      static_cast<size_t>(std::max(0, sharing_manager->GetMaxPinnedTabs()));
+  const size_t current_pinned = sharing_manager->GetPinnedTabs().size();
+
+  bool all_valid = true;
+  base::flat_set<tabs::TabHandle> seen_handles;
+  std::vector<tabs::TabHandle> handles_to_pin;
+  handles_to_pin.reserve(std::min(params->tab_ids.size(), max_pinned));
+
+  for (const std::string& tab_id_str : params->tab_ids) {
+    std::optional<tabs::TabHandle> parsed =
+        ParseTabHandleFromString(tab_id_str);
+    if (!parsed.has_value()) {
+      all_valid = false;
+      continue;
+    }
+    tabs::TabInterface* tab = parsed->Get();
+    if (!IsEligibleTabPickerCandidate(profile, excluded_tabs, tab)) {
+      all_valid = false;
+      continue;
+    }
+    if (sharing_manager->IsTabPinned(*parsed) ||
+        !seen_handles.insert(*parsed).second) {
+      continue;
+    }
+    if (current_pinned + handles_to_pin.size() >= max_pinned) {
+      all_valid = false;
+      continue;
+    }
+    handles_to_pin.push_back(*parsed);
+  }
+
+  const bool pinned_all =
+      handles_to_pin.empty()
+          ? all_valid
+          : (sharing_manager->PinTabs(
+                 handles_to_pin, glic::GlicPinTrigger::kCandidatesToggle) &&
+             all_valid);
+  return RespondNow(
+      ArgumentList(api::glic_private::PinTabs::Results::Create(pinned_all)));
+}
+
 GlicPrivateGetPinnedTabsFunction::GlicPrivateGetPinnedTabsFunction() = default;
 GlicPrivateGetPinnedTabsFunction::~GlicPrivateGetPinnedTabsFunction() = default;
+
+bool GlicPrivateGetPinnedTabsFunction::AllowsTabPickerSubframe() const {
+  return true;
+}
 
 ExtensionFunction::ResponseAction GlicPrivateGetPinnedTabsFunction::Run() {
   std::optional<api::glic_private::GetPinnedTabs::Params> params =
@@ -123,19 +565,31 @@ ExtensionFunction::ResponseAction GlicPrivateGetPinnedTabsFunction::Run() {
   EXTENSION_FUNCTION_VALIDATE(params);
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  auto session =
-      GetExistingValidatedGeminiWebSession(profile, params->document_id);
-  if (!session.has_value()) {
-    return RespondNow(Error(session.error()));
+  glic::GlicWebDocumentSession* resolved_session = nullptr;
+  if (render_frame_host() != nullptr) {
+    auto validated = EnsureValidatedTabPickerSubframeSession(
+        profile, render_frame_host(), params->document_id);
+    if (!validated.has_value()) {
+      return RespondNow(Error(validated.error()));
+    }
+    resolved_session = validated->second;
+  } else {
+    auto session =
+        GetExistingValidatedGeminiWebSession(profile, params->document_id);
+    if (!session.has_value()) {
+      return RespondNow(Error(session.error()));
+    }
+    resolved_session = *session;
   }
 
   std::vector<api::glic_private::TabData> tabs;
-  if (!*session) {
+  if (!resolved_session) {
     return RespondNow(
         ArgumentList(api::glic_private::GetPinnedTabs::Results::Create(tabs)));
   }
 
-  glic::GlicSharingManager* sharing_manager = (*session)->sharing_manager();
+  glic::GlicSharingManager* sharing_manager =
+      resolved_session->sharing_manager();
   if (!sharing_manager) {
     return RespondNow(Error("Sharing manager unavailable."));
   }
@@ -206,18 +660,35 @@ ExtensionFunction::ResponseAction GlicPrivateGetTabFaviconByIdFunction::Run() {
 GlicPrivateUnpinTabsFunction::GlicPrivateUnpinTabsFunction() = default;
 GlicPrivateUnpinTabsFunction::~GlicPrivateUnpinTabsFunction() = default;
 
+bool GlicPrivateUnpinTabsFunction::AllowsTabPickerSubframe() const {
+  return true;
+}
+
 ExtensionFunction::ResponseAction GlicPrivateUnpinTabsFunction::Run() {
   std::optional<api::glic_private::UnpinTabs::Params> params =
       api::glic_private::UnpinTabs::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  auto session = EnsureValidatedGeminiWebSession(profile, params->document_id);
-  if (!session.has_value()) {
-    return RespondNow(Error(session.error()));
+  glic::GlicWebDocumentSession* resolved_session = nullptr;
+  if (render_frame_host() != nullptr) {
+    auto validated = EnsureValidatedTabPickerSubframeSession(
+        profile, render_frame_host(), params->document_id);
+    if (!validated.has_value()) {
+      return RespondNow(Error(validated.error()));
+    }
+    resolved_session = validated->second;
+  } else {
+    auto session =
+        EnsureValidatedGeminiWebSession(profile, params->document_id);
+    if (!session.has_value()) {
+      return RespondNow(Error(session.error()));
+    }
+    resolved_session = *session;
   }
 
-  glic::GlicSharingManager* sharing_manager = (*session)->sharing_manager();
+  glic::GlicSharingManager* sharing_manager =
+      resolved_session->sharing_manager();
   if (!sharing_manager) {
     return RespondNow(Error("Sharing manager unavailable."));
   }

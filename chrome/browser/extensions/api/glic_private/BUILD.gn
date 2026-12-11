@@ -8,6 +8,24 @@ import("//third_party/protobuf/proto_library.gni")
 assert(enable_extensions_core,
        "Cannot depend on extensions because enable_extensions_core=false.")
 
+source_set("glic_extension_strings") {
+  sources = [
+    "glic_extension_strings.cc",
+    "glic_extension_strings.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    "//base:i18n",
+    "//chrome:strings",
+    "//chrome/browser:browser_process",
+    "//chrome/browser:global_features",
+    "//components/application_locale_storage",
+    "//ui/base",
+  ]
+}
+
 source_set("glic_private") {
   sources = [
     "glic_private_api.cc",
@@ -24,6 +42,7 @@ source_set("glic_private") {
   public_deps = [
     "//base",
     "//chrome/browser/glic",
+    "//chrome/browser/glic/common",
     "//chrome/common/extensions/api",
     "//components/signin/public/identity_manager",
     "//components/tabs:public",
@@ -35,6 +54,8 @@ source_set("glic_private") {
   ]
 
   deps = [
+    "//base:i18n",
+    "//chrome:strings",
     "//chrome/browser:browser_process",
     "//chrome/browser/contextual_tasks",
     "//chrome/browser/extensions",
@@ -49,6 +70,8 @@ source_set("glic_private") {
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/tabs:page_context_eligibility_helper",
     "//chrome/browser/ui/webui:webui_util",
+    "//chrome/common:constants",
+    "//chrome/common/extensions",
     "//components/contextual_tasks/public",
     "//components/endpoint_fetcher",
     "//components/favicon/content",
@@ -56,8 +79,11 @@ source_set("glic_private") {
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/prefs",
+    "//components/sessions",
     "//components/signin/public/base",
+    "//components/url_formatter",
     "//components/variations",
+    "//content/public/common",
     "//extensions/common",
     "//mojo/public/cpp/base:protobuf_support",
     "//skia",

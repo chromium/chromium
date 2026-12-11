@@ -65,6 +65,7 @@ ts_library("build_ts") {
     "//chrome/browser/resources/feedback:build_ts",
     "//chrome/browser/resources/feedback/report_unsafe_site:build_ts",
     "//chrome/browser/resources/glic:build_ts",
+    "//chrome/browser/resources/glic/extension:build_tab_picker_ts",
     "//chrome/browser/resources/glic/selection_overlay:build_ts",
     "//chrome/browser/resources/glic/tab_picker:build_ts",
     "//chrome/browser/resources/guest_view_shared:build_ts",
@@ -314,9 +315,10 @@ minify_js("build_min_js") {
   visibility = [
     ":build_grdp",
 
-    # Expose target to //components/neterror only, which needs to include the
-    # Lit bundle in its own bundle unlike WebUIs that exclude it and therefore
-    # don't need to depend on this target.
+    # Expose target to targets that include the Lit bundle in their own bundle
+    # unlike WebUIs that exclude it and therefore don't need to depend on this
+    # target.
+    "//chrome/browser/resources/glic/extension:bundle_tab_picker",
     "//components/neterror/resources:bundle_js_internal",
   ]
   if (enable_webui_generate_code_cache) {

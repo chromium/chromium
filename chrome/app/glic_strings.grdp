@@ -987,4 +987,13 @@
   <message name="IDS_SETTINGS_GEIC_WEB_ACTUATION_TOGGLE_CONSIDER_2" desc="Second point in the 'things to consider' column of the Gemini Enterprise 'let Chrome browse for you' disclosure.">
     Use Gemini Enterprise carefully. It can make mistakes and produce unexpected results.
   </message>
+  <message name="IDS_GLIC_TAB_PICKER_SHARE_TABS_LABEL" desc="Label for the trigger button in the Gemini in Chrome extension tab picker submenu that opens the list of open browser tabs to share with Gemini.">
+    Share open tabs
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_SHARED_TABS_COUNT_LABEL" desc="Accessible label for the numeric badge next to the 'Share open tabs' button indicating how many browser tabs are currently shared with Gemini.">
+    Shared tabs: <ph name="COUNT">$1<ex>3</ex></ph>
+  </message>
+  <message name="IDS_GLIC_TAB_PICKER_MAX_TABS_LIMIT_HINT" desc="Accessible hint announced for disabled unpinned tab rows in the Gemini in Chrome tab picker submenu once the maximum number of shared tabs has been reached.">
+    Maximum number of shared tabs reached
+  </message>
 </grit-part>

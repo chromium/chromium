@@ -13,7 +13,11 @@ export const GEMINI_WEB_ORIGINS: ReadonlySet<string> = new Set<string>([
   'https://gemini-preprod.corp.google.com',
   'https://gemini-staging.corp.google.com',
 ]);
-// LINT.ThenChange(//chrome/browser/glic/host/guest_util.cc:GeminiWebOrigins)
+// LINT.ThenChange(
+//   //chrome/browser/glic/host/guest_util.cc:GeminiWebOrigins,
+//   //chrome/browser/resources/glic/extension/manifest.json:GeminiWebOrigins,
+//   //chrome/browser/resources/glic/extension/tab_picker.html:GeminiWebOrigins,
+// )
 
 export function isGeminiWebOrigin(origin: string): boolean {
   return GEMINI_WEB_ORIGINS.has(origin);

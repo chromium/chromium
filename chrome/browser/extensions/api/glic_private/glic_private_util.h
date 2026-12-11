@@ -53,6 +53,11 @@ base::expected<glic::GlicWebDocumentSession*, std::string>
 GetExistingValidatedGeminiWebSession(Profile* profile,
                                      const std::string& document_id);
 
+// Validates that `rfh` is an active, live GPCE `/tab_picker.html` subframe
+// belonging to the component Glic extension in `profile` whose direct parent is
+// the outermost primary main frame.
+bool IsValidGlicTabPickerSubframe(Profile* profile,
+                                  content::RenderFrameHost* rfh);
 // Builds a privacy-minimized `TabData` (`tabId` + optional `title`, omitting
 // URL, domain, and favicon URL) for `tab`.
 api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab);

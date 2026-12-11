@@ -10858,6 +10858,7 @@ from previous Chrome versions.
   <int value="-1246125067" label="SearchInSettings:enabled"/>
   <int value="-1245855621" label="TabFaviconChipsToCoins:disabled"/>
   <int value="-1245617305" label="NewProfilePicker:enabled"/>
+  <int value="-1245014153" label="ApiGlicPrivateTabSharing:disabled"/>
   <int value="-1244982309" label="HistoryPageRefresh:enabled"/>
   <int value="-1244772303" label="NtpRealboxMatchOmniboxTheme:enabled"/>
   <int value="-1244267485" label="TabbedBrowserUseNewLayout:disabled"/>
@@ -21813,6 +21814,7 @@ from previous Chrome versions.
   <int value="1965526499"
       label="CrOSLateBootAudioAPNoiseCancellation:disabled"/>
   <int value="1965534355" label="conversions-debug-mode"/>
+  <int value="1965840004" label="ApiGlicPrivateTabSharing:enabled"/>
   <int value="1965976546" label="NewOverviewAnimations:disabled"/>
   <int value="1966006631" label="GlicPanelSetPositionOnDrag:disabled"/>
   <int value="1966730288" label="disable-threaded-compositing"/>

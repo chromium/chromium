@@ -5940,6 +5940,14 @@
     "expiry_milestone": 170
   },
   {
+    "name": "glic-private-tab-sharing",
+    "owners": [
+      "bryantchandler@chromium.org",
+      "//chrome/browser/glic/OWNERS"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "glic-report-script-tool-rejections",
     "owners": [
       "mek@chromium.org",

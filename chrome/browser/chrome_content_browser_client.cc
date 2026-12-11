@@ -110,6 +110,8 @@
 #include "chrome/browser/glic/host/glic_url_loader_throttle.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_request_headers.h"
 #include "chrome/browser/headless/headless_mode_util.h"
 #include "chrome/browser/hid/chrome_hid_delegate.h"
@@ -693,6 +695,8 @@
 #include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"
 #include "chrome/browser/extensions/chrome_extension_cookies.h"
 #include "chrome/browser/extensions/extension_util.h"
+#include "chrome/common/extensions/extension_constants.h"
+#include "chrome/common/extensions/glic_tab_picker_features.h"
 #include "chrome/common/extensions/webui_origin_access.h"
 #include "extensions/browser/api/web_request/web_request_api.h"
 #include "extensions/browser/extension_config_map.h"
@@ -708,6 +712,7 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
+#include "extensions/common/manifest.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/mojom/api_permission_id.mojom.h"
 #include "extensions/common/mojom/context_type.mojom.h"
@@ -4601,11 +4606,75 @@ bool ChromeContentBrowserClient::IsPopupBypassAllowed(
   return false;
 }
 
+namespace {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+bool IsGlicComponentExtensionUnboundedAllowed(
+    content::BrowserContext* browser_context) {
+  if (!browser_context || browser_context->IsOffTheRecord() ||
+      browser_context->ShutdownStarted() ||
+      !base::FeatureList::IsEnabled(blink::features::kUnboundedElement) ||
+      !extensions::IsGlicTabPickerIframeModeEnabled()) {
+    return false;
+  }
+  // Gate UnboundedElement strictly on static/structural invariants that cannot
+  // desync from `ChromeContentRendererClient::IsUnboundedElementAllowed()`
+  // mid-session (volatile Glic consent/readiness/account checks are enforced
+  // gracefully on the `glicPrivate.tabSharing.*` API boundary so revoking
+  // consent never triggers `ReportBadMessage()` in the extension renderer).
+  Profile* profile = Profile::FromBrowserContext(browser_context);
+  if (!profile || !glic::GetGlicProviderSpec(profile).SupportsFeature(
+                      glic::GlicFeature::kGooglePageInvocation)) {
+    return false;
+  }
+  const extensions::ExtensionRegistry* registry =
+      extensions::ExtensionRegistry::Get(browser_context);
+  const extensions::Extension* extension =
+      registry ? registry->enabled_extensions().GetByID(
+                     extension_misc::kGlicExtensionId)
+               : nullptr;
+  return extension &&
+         extensions::Manifest::IsComponentLocation(extension->location());
+}
+
+bool IsGlicTabPickerUnboundedSubframe(
+    content::RenderFrameHost* render_frame_host) {
+  if (!render_frame_host || !render_frame_host->IsActive() ||
+      !render_frame_host->IsRenderFrameLive() ||
+      !render_frame_host->GetParent() ||
+      !IsGlicComponentExtensionUnboundedAllowed(
+          render_frame_host->GetBrowserContext())) {
+    return false;
+  }
+  content::RenderFrameHost* parent = render_frame_host->GetParent();
+  content::RenderFrameHost* outermost =
+      render_frame_host->GetOutermostMainFrame();
+  if (!parent || parent != render_frame_host->GetParentOrOuterDocument() ||
+      parent != outermost || !outermost->IsInPrimaryMainFrame() ||
+      !glic::IsGeminiOrigin(outermost->GetLastCommittedOrigin())) {
+    return false;
+  }
+  const GURL& url = render_frame_host->GetLastCommittedURL();
+  const url::Origin& origin = render_frame_host->GetLastCommittedOrigin();
+  return url.SchemeIs(extensions::kExtensionScheme) &&
+         url.host() == extension_misc::kGlicExtensionId &&
+         url.path() == "/tab_picker.html" &&
+         origin.scheme() == extensions::kExtensionScheme &&
+         origin.host() == extension_misc::kGlicExtensionId;
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+}  // namespace
+
 bool ChromeContentBrowserClient::IsUnboundedElementAllowed(
     content::RenderFrameHost* render_frame_host) {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  if (!render_frame_host) {
+    return false;
+  }
   const url::Origin& origin = render_frame_host->GetLastCommittedOrigin();
   if (origin.scheme() == extensions::kExtensionScheme) {
+    if (origin.host() == extension_misc::kGlicExtensionId) {
+      return IsGlicTabPickerUnboundedSubframe(render_frame_host);
+    }
     auto* config_map =
         extensions::ExtensionConfigMapFactory::GetForBrowserContext(
             render_frame_host->GetBrowserContext());
@@ -4618,11 +4687,19 @@ bool ChromeContentBrowserClient::IsUnboundedElementAllowed(
 bool ChromeContentBrowserClient::IsUnboundedElementEscapingAllowed(
     content::RenderFrameHost* subframe,
     content::RenderFrameHost* outermost_main_frame) {
-  return IsUnboundedElementAllowed(subframe) && outermost_main_frame &&
-         google_util::IsGoogleDomainUrl(
-             outermost_main_frame->GetLastCommittedOrigin().GetURL(),
-             google_util::ALLOW_SUBDOMAIN,
-             google_util::ALLOW_NON_STANDARD_PORTS);
+  if (!IsUnboundedElementAllowed(subframe) || !outermost_main_frame) {
+    return false;
+  }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  const url::Origin& subframe_origin = subframe->GetLastCommittedOrigin();
+  if (subframe_origin.scheme() == extensions::kExtensionScheme &&
+      subframe_origin.host() == extension_misc::kGlicExtensionId) {
+    return outermost_main_frame == subframe->GetOutermostMainFrame();
+  }
+#endif
+  return google_util::IsGoogleDomainUrl(
+      outermost_main_frame->GetLastCommittedOrigin().GetURL(),
+      google_util::ALLOW_SUBDOMAIN, google_util::ALLOW_NON_STANDARD_PORTS);
 }
 
 bool ChromeContentBrowserClient::IsUnboundedElementAllowedForSubframesOf(

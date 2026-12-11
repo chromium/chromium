@@ -44,6 +44,57 @@ class GlicPrivateOpenPinnedTabPickerFunction
   ResponseAction Run() override;
 };
 
+class GlicPrivateGetEmbedderDocumentIdFunction
+    : public GlicPrivateTabSharingFeatureFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("glicPrivate.getEmbedderDocumentId",
+                             GLICPRIVATE_GETEMBEDDERDOCUMENTID)
+
+  GlicPrivateGetEmbedderDocumentIdFunction();
+  GlicPrivateGetEmbedderDocumentIdFunction(
+      const GlicPrivateGetEmbedderDocumentIdFunction&) = delete;
+  GlicPrivateGetEmbedderDocumentIdFunction& operator=(
+      const GlicPrivateGetEmbedderDocumentIdFunction&) = delete;
+
+ protected:
+  ~GlicPrivateGetEmbedderDocumentIdFunction() override;
+  bool AllowsTabPickerSubframe() const override;
+  ResponseAction Run() override;
+};
+
+class GlicPrivateGetPinCandidatesFunction
+    : public GlicPrivateTabSharingFeatureFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("glicPrivate.getPinCandidates",
+                             GLICPRIVATE_GETPINCANDIDATES)
+
+  GlicPrivateGetPinCandidatesFunction();
+  GlicPrivateGetPinCandidatesFunction(
+      const GlicPrivateGetPinCandidatesFunction&) = delete;
+  GlicPrivateGetPinCandidatesFunction& operator=(
+      const GlicPrivateGetPinCandidatesFunction&) = delete;
+
+ protected:
+  ~GlicPrivateGetPinCandidatesFunction() override;
+  bool AllowsTabPickerSubframe() const override;
+  ResponseAction Run() override;
+};
+
+class GlicPrivatePinTabsFunction : public GlicPrivateTabSharingFeatureFunction {
+ public:
+  DECLARE_EXTENSION_FUNCTION("glicPrivate.pinTabs", GLICPRIVATE_PINTABS)
+
+  GlicPrivatePinTabsFunction();
+  GlicPrivatePinTabsFunction(const GlicPrivatePinTabsFunction&) = delete;
+  GlicPrivatePinTabsFunction& operator=(const GlicPrivatePinTabsFunction&) =
+      delete;
+
+ protected:
+  ~GlicPrivatePinTabsFunction() override;
+  bool AllowsTabPickerSubframe() const override;
+  ResponseAction Run() override;
+};
+
 class GlicPrivateGetPinnedTabsFunction
     : public GlicPrivateTabSharingFeatureFunction {
  public:
@@ -58,6 +109,7 @@ class GlicPrivateGetPinnedTabsFunction
 
  protected:
   ~GlicPrivateGetPinnedTabsFunction() override;
+  bool AllowsTabPickerSubframe() const override;
   ResponseAction Run() override;
 };
 
@@ -90,6 +142,7 @@ class GlicPrivateUnpinTabsFunction
 
  protected:
   ~GlicPrivateUnpinTabsFunction() override;
+  bool AllowsTabPickerSubframe() const override;
   ResponseAction Run() override;
 };
 

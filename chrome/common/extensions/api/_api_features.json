@@ -95,6 +95,15 @@
   "glicPrivate.openPinnedTabPicker": {
     "feature_flag": "ApiGlicPrivateTabSharing"
   },
+  "glicPrivate.getEmbedderDocumentId": {
+    "feature_flag": "ApiGlicPrivateTabSharing"
+  },
+  "glicPrivate.getPinCandidates": {
+    "feature_flag": "ApiGlicPrivateTabSharing"
+  },
+  "glicPrivate.pinTabs": {
+    "feature_flag": "ApiGlicPrivateTabSharing"
+  },
   "glicPrivate.getPinnedTabs": {
     "feature_flag": "ApiGlicPrivateTabSharing"
   },
@@ -114,6 +123,9 @@
     "feature_flag": "ApiGlicPrivateTabSharing"
   },
   "glicPrivate.onTabFaviconChanged": {
+    "feature_flag": "ApiGlicPrivateTabSharing"
+  },
+  "glicPrivate.onPinCandidatesChanged": {
     "feature_flag": "ApiGlicPrivateTabSharing"
   },
   "app": {

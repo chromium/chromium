@@ -47,7 +47,9 @@
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
@@ -127,7 +129,28 @@ TEST_F(GlicPrivateApiGeminiEnterpriseTest,
     ASSERT_TRUE(state);
     EXPECT_EQ(state->FindBool("invocationSourceEnabled"), false);
     EXPECT_EQ(state->FindBool("tabSharingAllowed"), false);
+    EXPECT_EQ(state->FindStr("tabPickerMode"), "modal");
   }
+}
+
+TEST_F(GlicPrivateApiGeminiEnterpriseTest,
+       GetStateReportsModalEvenWhenIframeModeAndUnboundedEnabled) {
+  base::test::ScopedFeatureList iframe_features;
+  iframe_features.InitWithFeaturesAndParameters(
+      {{extensions_features::kApiGlicPrivateTabSharing,
+        {{"tab_picker_mode", "iframe"}}},
+       {blink::features::kUnboundedElement, {}}},
+      {});
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      NavigateAndGetDocumentId(GURL("https://gemini.google.com/app"));
+  std::optional<base::DictValue> state = RunFunctionAndReturnDictionary(
+      base::MakeRefCounted<GlicPrivateGetStateFunction>(),
+      base::StringPrintf(R"(["%s"])", document_id.c_str()));
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->FindBool("tabSharingAllowed"), false);
+  EXPECT_EQ(state->FindStr("tabPickerMode"), "modal");
 }
 
 TEST_F(GlicPrivateApiGeminiEnterpriseTest,
@@ -270,6 +293,105 @@ TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
   EXPECT_EQ(response_error, "http-error");
 }
 
+struct TabPickerModeTestCase {
+  std::string test_name;
+  bool enable_tab_sharing;
+  bool enable_unbounded;
+  std::optional<std::string> param_value;
+  bool bypass_enablement;
+  bool expected_tab_sharing_allowed;
+  std::string expected_mode;
+};
+
+class GlicPrivateApiTabPickerModeTest
+    : public ExtensionApiUnittest,
+      public testing::WithParamInterface<TabPickerModeTestCase> {
+ public:
+  GlicPrivateApiTabPickerModeTest() {
+    const TabPickerModeTestCase& tc = GetParam();
+    std::vector<base::test::FeatureRefAndParams> enabled = {
+        {extensions_features::kApiGlicPrivate, {}},
+    };
+    std::vector<base::test::FeatureRef> disabled;
+    if (tc.enable_tab_sharing) {
+      base::FieldTrialParams params;
+      if (tc.param_value.has_value()) {
+        params["tab_picker_mode"] = *tc.param_value;
+      }
+      enabled.emplace_back(extensions_features::kApiGlicPrivateTabSharing,
+                           std::move(params));
+    } else {
+      disabled.push_back(extensions_features::kApiGlicPrivateTabSharing);
+    }
+    if (tc.enable_unbounded) {
+      enabled.emplace_back(blink::features::kUnboundedElement,
+                           base::FieldTrialParams{});
+    } else {
+      disabled.push_back(blink::features::kUnboundedElement);
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
+  }
+
+ protected:
+  std::string NavigateAndGetDocumentId(const GURL& url) {
+    web_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile(), /*instance=*/nullptr);
+    content::WebContentsTester::For(web_contents_.get())
+        ->NavigateAndCommit(url);
+    return ExtensionApiFrameIdMap::GetDocumentId(
+               web_contents_->GetPrimaryMainFrame())
+        .ToString();
+  }
+
+  void TearDown() override {
+    web_contents_.reset();
+    ExtensionApiUnittest::TearDown();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<content::WebContents> web_contents_;
+};
+
+TEST_P(GlicPrivateApiTabPickerModeTest,
+       GetStatePopulatesTabPickerModeFromFeatureParam) {
+  const TabPickerModeTestCase& tc = GetParam();
+  std::optional<glic::GlicEnabling::ScopedBypassEnablementChecksForTesting>
+      bypass_enablement_checks;
+  if (tc.bypass_enablement) {
+    bypass_enablement_checks.emplace();
+  }
+  const std::string document_id =
+      NavigateAndGetDocumentId(GURL("https://gemini.google.com/app"));
+
+  std::optional<base::DictValue> state = RunFunctionAndReturnDictionary(
+      base::MakeRefCounted<GlicPrivateGetStateFunction>(),
+      base::StringPrintf(R"(["%s"])", document_id.c_str()));
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->FindBool("tabSharingAllowed"),
+            tc.expected_tab_sharing_allowed);
+  EXPECT_EQ(state->FindStr("tabPickerMode"), tc.expected_mode);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    GlicPrivateApiTabPickerModeTest,
+    testing::Values(
+        TabPickerModeTestCase{"DefaultModal", true, true, std::nullopt, true,
+                              true, "modal"},
+        TabPickerModeTestCase{"IframeMode", true, true, "iframe", true, true,
+                              "iframe"},
+        TabPickerModeTestCase{"IframeWithoutUnboundedDisablesTabSharing", true,
+                              false, "iframe", true, false, "modal"},
+        TabPickerModeTestCase{"TabSharingFeatureDisabledFallsBackToModal",
+                              false, true, std::nullopt, true, false, "modal"},
+        TabPickerModeTestCase{"NotEnabledAndConsentedFallsBackToModal", true,
+                              true, "iframe", false, false, "modal"},
+        TabPickerModeTestCase{"InvalidModeFallsBackToModal", true, true,
+                              "unknown-mode", true, true, "modal"}),
+    [](const testing::TestParamInfo<TabPickerModeTestCase>& info) {
+      return info.param.test_name;
+    });
 }  // namespace
 
 class GlicPrivateTabSharingEventRouterTest : public ExtensionApiUnittest {};

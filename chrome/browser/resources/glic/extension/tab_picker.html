@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html dir="$i18n{textdirection}" lang="$i18n{language}">
+<head>
+  <meta charset="utf-8">
+  <!-- LINT.IfChange(GeminiWebOrigins) -->
+  <meta name="responsive-embedded-sizing"
+      content="allow-origins=https://gemini.google.com https://gemini.corp.google.com https://gemini-autopush.corp.google.com https://gemini-preprod.corp.google.com https://gemini-staging.corp.google.com">
+  <!-- LINT.ThenChange(//chrome/browser/resources/glic/extension/gemini_origins.ts:GeminiWebOrigins) -->
+  <title>$i18n{tabPickerShareTabsLabel}</title>
+  <meta name="glic-shared-tabs-count-label"
+      content="$i18n{tabPickerSharedTabsCountLabel}">
+  <script type="module" src="color_scheme.js"></script>
+  <style>
+    html {
+      color-scheme: light;
+    }
+
+    html[dark-mode] {
+      color-scheme: dark;
+    }
+
+    html,
+    body {
+      background: transparent;
+      height: max-content;
+      margin: 0;
+      overflow: clip;
+      padding: 0;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <glic-tab-picker-app></glic-tab-picker-app>
+  <script type="module" src="tab_picker.js"></script>
+</body>
+</html>

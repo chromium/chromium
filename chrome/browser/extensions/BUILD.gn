@@ -550,6 +550,7 @@ source_set("extensions") {
     "//chrome/browser/enterprise/isolated_mode",
     "//chrome/browser/extensions:external_loader",
     "//chrome/browser/extensions/api:api_registration",
+    "//chrome/browser/extensions/api/glic_private:glic_extension_strings",
     "//chrome/browser/favicon",
     "//chrome/browser/gcm",
     "//chrome/browser/google",
@@ -3400,6 +3401,13 @@ source_set("interactive_ui_tests") {
       "api/extension_action/browser_action_interactive_uitest.cc",
       "api/extension_action/extension_action_api_interactive_uitest.cc",
       "api/extension_action/page_action_interactive_uitest.cc",
+
+      # Runs in interactive_ui_tests because UnboundedSurfaceWindowAura
+      # light-dismisses on OS window activation loss under parallel
+      # browser_tests.
+      "api/glic_private/glic_extension_tab_picker_browsertest.cc",
+      "api/glic_private/glic_private_api_test_base.cc",
+      "api/glic_private/glic_private_api_test_base.h",
       "api/messaging/incognito_connectability_interactive_uitest.cc",
       "api/notifications/notifications_interactive_apitest.cc",
       "api/omnibox/omnibox_api_interactive_uitest.cc",
@@ -3429,16 +3437,27 @@ source_set("interactive_ui_tests") {
       "//chrome/browser/apps/app_service",
       "//chrome/browser/apps/platform_apps:browser_test_support",
       "//chrome/browser/devtools:test_support",
+      "//chrome/browser/extensions/api/glic_private",
+      "//chrome/browser/glic",
+      "//chrome/browser/glic/browser_ui",
+      "//chrome/browser/glic/browser_ui:glow",
+      "//chrome/browser/glic/test_support",
       "//chrome/browser/infobars",
       "//chrome/browser/notifications:test_support",
       "//chrome/browser/omnibox",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/search_engines",
+      "//chrome/browser/signin:identity_test_support",
+      "//chrome/browser/signin:test_support",
+      "//chrome/browser/tab_list",
       "//chrome/browser/ui:browser_tabstrip",
       "//chrome/browser/ui:ui_features",
       "//chrome/browser/ui:view_ids",
+      "//chrome/browser/ui/browser_active_state_manager",
+      "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/browser_window:create_browser_window",
       "//chrome/browser/ui/extensions:test_support",
+      "//chrome/browser/ui/tabs:page_context_eligibility_helper",
       "//chrome/browser/ui/views/extensions:extensions_toolbar_desktop",
       "//chrome/browser/ui/views/infobars",
       "//chrome/test/base:browser_test_waiters",
@@ -3450,6 +3469,10 @@ source_set("interactive_ui_tests") {
       "//components/feed:feature_list",
       "//components/infobars/content",
       "//components/infobars/core",
+      "//components/signin/public/base:test_support",
+      "//components/signin/public/identity_manager:test_support",
+      "//components/sync:test_support",
+      "//components/tabs:public",
       "//components/zoom:test_support",
       "//content/public/browser",
       "//content/test:test_support",
@@ -3460,6 +3483,7 @@ source_set("interactive_ui_tests") {
       "//extensions/common",
       "//extensions/common:test_support",
       "//net:test_support",
+      "//services/network:test_support",
       "//ui/base:ozone_buildflags",
       "//ui/base:test_support",
       "//ui/base/accelerators/global_accelerator_listener",
@@ -3474,6 +3498,8 @@ source_set("interactive_ui_tests") {
         "//chrome/browser/ui/download",
         "//chrome/browser/ui/download:download_display",
       ]
+    } else {
+      deps += [ "//chromeos/constants" ]
     }
 
     if (use_ozone) {

@@ -22,6 +22,8 @@ declare namespace chrome {
       INELIGIBLE_ACCOUNT = 'ineligible-account',
     }
 
+    export type TabPickerMode = 'modal'|'iframe';
+
     export interface ProfileState {
       isEnabled: boolean;
       isEnabledAndConsented: boolean;
@@ -32,6 +34,7 @@ declare namespace chrome {
       userEnableActuationOnWeb: boolean;
       invocationSourceEnabled: boolean;
       tabSharingAllowed: boolean;
+      tabPickerMode?: TabPickerMode;
     }
 
     export enum InvocationSource {
@@ -97,6 +100,10 @@ declare namespace chrome {
       TAB_NOT_PINNED = 'tab-not-pinned',
       TAB_NOT_ELIGIBLE = 'tab-not-eligible',
       TAB_ELIGIBILITY_UNKNOWN = 'tab-eligibility-unknown',
+      LOCAL_TAB_PICKER_MODAL_DISABLED = 'local-tab-picker-modal-disabled',
+      LOCAL_TAB_PICKER_IFRAME_DISABLED = 'local-tab-picker-iframe-disabled',
+      LOCAL_INVALID_TAB_PICKER_SUBFRAME = 'local-invalid-tab-picker-subframe',
+      LOCAL_SERVICE_WORKER_REQUIRED = 'local-service-worker-required',
     }
 
     export function getState(documentId: string, params?: GetStateParams):
@@ -151,6 +158,31 @@ declare namespace chrome {
       annotatedPageData?: AnnotatedPageData;
     }
 
+    export interface GetPinCandidatesOptions {
+      maxCandidates?: number;
+      query?: string;
+    }
+
+    export interface PinCandidateTab {
+      tabId: string;
+      title: string;
+      domain: string;
+      faviconDataUrl?: string;
+      isPinned: boolean;
+    }
+
+    export interface PinCandidateWindow {
+      windowId: string;
+      windowLabel: string;
+      isCurrentWindow: boolean;
+      tabs: PinCandidateTab[];
+    }
+
+    export interface PinCandidatesSnapshot {
+      windows: PinCandidateWindow[];
+      maxSelectableTabs: number;
+    }
+
     export interface TabSharingEvent<T> {
       addListener(callback: T): void;
       removeListener(callback: T): void;
@@ -158,6 +190,15 @@ declare namespace chrome {
     }
 
     export function openPinnedTabPicker(documentId: string): Promise<void>;
+
+    export function getEmbedderDocumentId(): Promise<string>;
+
+    export function getPinCandidates(
+        documentId: string,
+        options?: GetPinCandidatesOptions): Promise<PinCandidatesSnapshot>;
+
+    export function pinTabs(documentId: string, tabIds: string[]):
+        Promise<boolean>;
 
     export function getPinnedTabs(documentId: string): Promise<TabData[]>;
 
@@ -180,5 +221,8 @@ declare namespace chrome {
 
     export const onTabFaviconChanged: TabSharingEvent<
         (documentId: string, tabId: string, favicon?: ArrayBuffer) => void>;
+
+    export const onPinCandidatesChanged:
+        TabSharingEvent<(documentId: string) => void>;
   }
 }

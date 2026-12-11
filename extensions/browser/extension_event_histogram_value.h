@@ -611,6 +611,7 @@ enum HistogramValue {
   AGENT_ON_FLYOUT_ACTION = 586,
   GLIC_PRIVATE_ON_PINNED_TABS_CHANGED = 587,
   GLIC_PRIVATE_ON_TAB_FAVICON_CHANGED = 588,
+  GLIC_PRIVATE_ON_PIN_CANDIDATES_CHANGED = 589,
   // Last entry: Add new entries above, then run:
   // tools/metrics/histograms/update_extension_histograms.py
   ENUM_BOUNDARY

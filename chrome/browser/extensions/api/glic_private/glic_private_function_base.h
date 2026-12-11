@@ -20,6 +20,12 @@ class GlicPrivateFunction : public ExtensionFunction {
  protected:
   ~GlicPrivateFunction() override;
 
+  // Whether this function may be invoked from the Glic component extension's
+  // `tab_picker.html` subframe. Defaults to `false` so existing and future
+  // `glicPrivate` functions fail closed to service-worker-only execution unless
+  // explicitly opted in.
+  virtual bool AllowsTabPickerSubframe() const;
+
   // ExtensionFunction:
   bool PreRunValidation(std::string* error) override;
 };

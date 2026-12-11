@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/chrome_component_extension_resource_manager.h"
 
 #include <map>
+#include <utility>
 
 #include "base/check.h"
 #include "base/containers/span.h"
@@ -14,6 +15,7 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
+#include "chrome/browser/extensions/api/glic_private/glic_extension_strings.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/extensions/extension_constants.h"
@@ -54,8 +56,6 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_PDF)
-#include <utility>
-
 #include "chrome/browser/pdf/pdf_extension_util.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
@@ -113,21 +113,28 @@ class ChromeComponentExtensionResourceManager::Data {
 ChromeComponentExtensionResourceManager::Data::Data() {
   static const webui::ResourcePath kExtraComponentExtensionResources[] = {
 #if BUILDFLAG(IS_CHROMEOS)
-    {"web_store/webstore_icon_128.png", IDR_WEBSTORE_APP_ICON_128},
-    {"web_store/webstore_icon_16.png", IDR_WEBSTORE_APP_ICON_16},
+      {"web_store/webstore_icon_128.png", IDR_WEBSTORE_APP_ICON_128},
+      {"web_store/webstore_icon_16.png", IDR_WEBSTORE_APP_ICON_16},
 #else
-    {"web_store/webstore_icon_128.png", IDR_WEBSTORE_ICON},
-    {"web_store/webstore_icon_16.png", IDR_WEBSTORE_ICON_16},
+      {"web_store/webstore_icon_128.png", IDR_WEBSTORE_ICON},
+      {"web_store/webstore_icon_16.png", IDR_WEBSTORE_ICON_16},
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-    {"chrome_app/chrome_app_icon_32.png", IDR_CHROME_APP_ICON_32},
-    {"chrome_app/chrome_app_icon_192.png", IDR_CHROME_APP_ICON_192},
+      {"chrome_app/chrome_app_icon_32.png", IDR_CHROME_APP_ICON_32},
+      {"chrome_app/chrome_app_icon_192.png", IDR_CHROME_APP_ICON_192},
 #endif  // BUILDFLAG(IS_CHROMEOS)
   };
 
   AddComponentResourceEntries(kComponentExtensionResources);
   AddComponentResourceEntries(kExtraComponentExtensionResources);
+  if (ui::ResourceBundle::HasSharedInstance()) {
+    base::DictValue glic_dict = GetGlicExtensionStrings();
+    ui::TemplateReplacements glic_replacements;
+    ui::TemplateReplacementsFromDictionaryValue(glic_dict, &glic_replacements);
+    template_replacements_[extension_misc::kGlicExtensionId] =
+        std::move(glic_replacements);
+  }
   if (base::FeatureList::IsEnabled(
           omnibox::kAimEligibilityComponentExtension)) {
     AddComponentResourceEntries(kAimEligibilityExtensionResources);
@@ -288,8 +295,9 @@ ChromeComponentExtensionResourceManager::GetTemplateReplacementsForExtension(
 void ChromeComponentExtensionResourceManager::LazyInitData() const {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
 
-  if (!data_)
+  if (!data_) {
     data_ = std::make_unique<Data>();
+  }
 }
 
 }  // namespace extensions
