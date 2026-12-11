@@ -1412,7 +1412,7 @@ targets.bundle(
         ),
         "interactive_ui_tests": targets.mixin(
             swarming = targets.swarming(
-                shards = 4,
+                shards = 5,
             ),
         ),
     },
