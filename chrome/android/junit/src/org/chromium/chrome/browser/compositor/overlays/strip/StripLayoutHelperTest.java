@@ -5869,6 +5869,7 @@ public class StripLayoutHelperTest {
 
     @Test
     public void testHandleGroupTitleClick_Collapse() {
+        mUserActionTester = new UserActionTester();
         // Initialize with 4 tabs. Group first three tabs.
         initializeTest(/* tabIndex= */ 3, /* numTabs= */ 4);
         resizeStrip(STRIP_WIDTH);
@@ -5879,13 +5880,16 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.onClick(
                 TIMESTAMP, views[0], MotionEventUtils.MOTION_EVENT_BUTTON_NONE, 0);
 
-        // Verify the proper event was sent to the TabModel.
+        // Verify the proper event was sent to the TabModel and user action was recorded.
         verify(mModel)
                 .setTabGroupCollapsed(TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ true);
+        assertEquals(1, mUserActionTester.getActionCount("Android.TabStrip.TabGroupCollapsed"));
+        assertEquals(0, mUserActionTester.getActionCount("Android.TabStrip.TabGroupExpanded"));
     }
 
     @Test
     public void testHandleGroupTitleClick_Expand() {
+        mUserActionTester = new UserActionTester();
         // Initialize with 4 tabs. Group first three tabs.
         initializeTest(/* tabIndex= */ 3, /* numTabs= */ 4);
         resizeStrip(STRIP_WIDTH);
@@ -5898,10 +5902,12 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.onClick(
                 TIMESTAMP, views[0], MotionEventUtils.MOTION_EVENT_BUTTON_NONE, 0);
 
-        // Verify the proper event was sent to the TabModel.
+        // Verify the proper event was sent to the TabModel and user action was recorded.
         verify(mModel)
                 .setTabGroupCollapsed(
                         TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ true);
+        assertEquals(1, mUserActionTester.getActionCount("Android.TabStrip.TabGroupExpanded"));
+        assertEquals(0, mUserActionTester.getActionCount("Android.TabStrip.TabGroupCollapsed"));
     }
 
     @Test

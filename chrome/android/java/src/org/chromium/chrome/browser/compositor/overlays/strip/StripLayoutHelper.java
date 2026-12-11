@@ -3850,7 +3850,13 @@ public class StripLayoutHelper
         boolean isCollapsed = mModel.getTabGroupCollapsed(tabGroupId);
         assert isCollapsed == groupTitle.isCollapsed();
 
-        mModel.setTabGroupCollapsed(tabGroupId, !isCollapsed, /* animate= */ true);
+        boolean newCollapsedState = !isCollapsed;
+        if (newCollapsedState) {
+            RecordUserAction.record("Android.TabStrip.TabGroupCollapsed");
+        } else {
+            RecordUserAction.record("Android.TabStrip.TabGroupExpanded");
+        }
+        mModel.setTabGroupCollapsed(tabGroupId, newCollapsedState, /* animate= */ true);
     }
 
     @Nullable Long takeLastNtbInteractionTimeMs() {

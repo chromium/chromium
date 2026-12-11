@@ -4604,6 +4604,24 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Android.TabStrip.TabGroupCollapsed">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <description>
+    User clicked a tab group title on the horizontal tablet tab strip to
+    collapse the tab group. Not recorded for automatic state changes.
+  </description>
+</action>
+
+<action name="Android.TabStrip.TabGroupExpanded">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-large-form-factors@google.com</owner>
+  <description>
+    User clicked a tab group title on the horizontal tablet tab strip to expand
+    the tab group. Not recorded for automatic state changes.
+  </description>
+</action>
+
 <action name="Android.TabStripMenu.ChangeWindowName">
   <owner>aishwaryarj@google.com</owner>
   <description>
