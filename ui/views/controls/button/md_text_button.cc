@@ -228,11 +228,14 @@ gfx::Insets MdTextButton::CalculateDefaultPadding() const {
       label()->GetTextContext(), style::STYLE_PRIMARY, label()->font_list());
 
   int label_height = label()->GetPreferredSize({}).height();
-  CHECK_GE(target_height, label_height, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595195087): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GE(target_height, label_height);
   int top_padding = (target_height - label_height) / 2;
   int bottom_padding = (target_height - label_height + 1) / 2;
-  CHECK_EQ(target_height, label_height + top_padding + bottom_padding,
-           base::NotFatalUntil::M163);
+  // TODO(crbug.com/595195087): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(target_height, label_height + top_padding + bottom_padding);
 
   // TODO(estade): can we get rid of the platform style border hoopla if
   // we apply the MD treatment to all buttons, even GTK buttons?
