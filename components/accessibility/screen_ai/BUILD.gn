@@ -53,7 +53,9 @@ source_set("library_provider") {
     "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
     "//chrome/browser/screen_ai:unit_tests",
     "//components/accessibility/main_content_extraction",
+    "//components/accessibility/main_content_extraction:unit_tests",
     "//components/accessibility/ocr",
+    "//components/accessibility/ocr:unit_tests",
   ]
 
   sources = [

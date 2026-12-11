@@ -28,3 +28,20 @@ source_set("main_content_extraction") {
     "//ui/accessibility:ax_base",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "main_content_extraction_service_handler_factory_unittest.cc" ]
+
+  deps = [
+    ":main_content_extraction",
+    "//base",
+    "//base/test:test_support",
+    "//components/accessibility/screen_ai:library_provider",
+    "//components/keyed_service/content",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/accessibility:ax_features_mojo",
+  ]
+}

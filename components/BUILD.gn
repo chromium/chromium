@@ -1013,7 +1013,11 @@ test("components_unittests") {
   }
 
   if (enable_screen_ai_service) {
-    deps += [ "//components/accessibility/screen_ai:unit_tests" ]
+    deps += [
+      "//components/accessibility/main_content_extraction:unit_tests",
+      "//components/accessibility/ocr:unit_tests",
+      "//components/accessibility/screen_ai:unit_tests",
+    ]
   }
 
   # The following unit tests cause build failures due to the absence of

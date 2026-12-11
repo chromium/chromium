@@ -5,3 +5,9 @@ include_rules = [
   "+services/screen_ai/public",
   "+ui/accessibility",
 ]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+content/public/test",
+  ],
+}
