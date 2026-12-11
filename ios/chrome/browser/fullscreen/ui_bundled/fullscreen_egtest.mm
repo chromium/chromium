@@ -1025,11 +1025,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 // input or cause the layout viewport (window.innerHeight) to shrink by the
 // keyboard height (regression test for crbug.com/573722083).
 - (void)testFixedBottomElementWithFocusedInput {
-  // TODO(crbug.com/514648248): Re-enable this test on iPad.
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(@"Disabled for iPad (crbug.com/514648248).");
-  }
-
   _responses["/focus-repro"] =
       "<!DOCTYPE html>"
       "<html>"
