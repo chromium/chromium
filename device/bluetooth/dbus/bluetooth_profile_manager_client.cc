@@ -7,6 +7,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/values_equivalent.h"
 #include "base/time/time.h"
 #include "dbus/bus.h"
 #include "dbus/message.h"
@@ -16,12 +17,54 @@
 
 namespace bluez {
 
+namespace {
+
+template <typename T>
+std::unique_ptr<T> CloneOption(const std::unique_ptr<T>& option) {
+  return option ? std::make_unique<T>(*option) : nullptr;
+}
+
+}  // namespace
+
 const char BluetoothProfileManagerClient::kNoResponseError[] =
     "org.chromium.Error.NoResponse";
 
 BluetoothProfileManagerClient::Options::Options() = default;
 
 BluetoothProfileManagerClient::Options::~Options() = default;
+
+std::unique_ptr<BluetoothProfileManagerClient::Options>
+BluetoothProfileManagerClient::Options::Clone() const {
+  auto clone = std::make_unique<Options>();
+  clone->name = CloneOption(name);
+  clone->service = CloneOption(service);
+  clone->role = role;
+  clone->channel = CloneOption(channel);
+  clone->psm = CloneOption(psm);
+  clone->require_authentication = CloneOption(require_authentication);
+  clone->require_authorization = CloneOption(require_authorization);
+  clone->auto_connect = CloneOption(auto_connect);
+  clone->service_record = CloneOption(service_record);
+  clone->version = CloneOption(version);
+  clone->features = CloneOption(features);
+  return clone;
+}
+
+bool BluetoothProfileManagerClient::Options::operator==(
+    const Options& other) const {
+  return base::ValuesEquivalent(name, other.name) &&
+         base::ValuesEquivalent(service, other.service) && role == other.role &&
+         base::ValuesEquivalent(channel, other.channel) &&
+         base::ValuesEquivalent(psm, other.psm) &&
+         base::ValuesEquivalent(require_authentication,
+                                other.require_authentication) &&
+         base::ValuesEquivalent(require_authorization,
+                                other.require_authorization) &&
+         base::ValuesEquivalent(auto_connect, other.auto_connect) &&
+         base::ValuesEquivalent(service_record, other.service_record) &&
+         base::ValuesEquivalent(version, other.version) &&
+         base::ValuesEquivalent(features, other.features);
+}
 
 // The BluetoothProfileManagerClient implementation used in production.
 class BluetoothProfileManagerClientImpl : public BluetoothProfileManagerClient {

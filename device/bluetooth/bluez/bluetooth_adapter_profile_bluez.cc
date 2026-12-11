@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/strings/string_util.h"
+#include "base/task/bind_post_task.h"
 #include "dbus/bus.h"
 #include "dbus/object_path.h"
 #include "device/bluetooth/bluez/bluetooth_adapter_bluez.h"
@@ -28,7 +29,7 @@ void BluetoothAdapterProfileBlueZ::Register(
     ProfileRegisteredCallback success_callback,
     bluez::BluetoothProfileManagerClient::ErrorCallback error_callback) {
   std::unique_ptr<BluetoothAdapterProfileBlueZ> profile(
-      new BluetoothAdapterProfileBlueZ(uuid));
+      new BluetoothAdapterProfileBlueZ(uuid, options));
 
   DVLOG(1) << "Registering profile: " << profile->object_path().value();
   const dbus::ObjectPath& object_path = profile->object_path();
@@ -37,12 +38,16 @@ void BluetoothAdapterProfileBlueZ::Register(
       ->RegisterProfile(
           object_path, uuid.canonical_value(), options,
           base::BindOnce(std::move(success_callback), std::move(profile)),
-          std::move(error_callback));
+          // The success callback owns the failed provider until the D-Bus
+          // client returns. Defer errors so a retry cannot reuse its object
+          // path before that provider is destroyed.
+          base::BindPostTaskToCurrentDefault(std::move(error_callback)));
 }
 
 BluetoothAdapterProfileBlueZ::BluetoothAdapterProfileBlueZ(
-    const device::BluetoothUUID& uuid)
-    : uuid_(uuid) {
+    const device::BluetoothUUID& uuid,
+    const BluetoothProfileManagerClient::Options& options)
+    : uuid_(uuid), options_(options.Clone()) {
   std::string uuid_path;
   base::ReplaceChars(uuid.canonical_value(), ":-", "_", &uuid_path);
   object_path_ =

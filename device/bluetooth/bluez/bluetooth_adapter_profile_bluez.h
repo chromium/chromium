@@ -61,6 +61,12 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterProfileBlueZ
   // Returns the UUID of the profile
   const device::BluetoothUUID& uuid() const { return *uuid_; }
 
+  // Whether the profile was registered with exactly these options.
+  bool MatchesOptions(
+      const BluetoothProfileManagerClient::Options& options) const {
+    return *options_ == options;
+  }
+
   // Add a delegate for a device associated with this profile.
   // An empty |device_path| indicates a local listening service.
   // Returns true if the delegate was set, and false if the |device_path|
@@ -77,7 +83,9 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterProfileBlueZ
   size_t DelegateCount() const { return delegates_.size(); }
 
  private:
-  BluetoothAdapterProfileBlueZ(const device::BluetoothUUID& uuid);
+  BluetoothAdapterProfileBlueZ(
+      const device::BluetoothUUID& uuid,
+      const BluetoothProfileManagerClient::Options& options);
 
   // bluez::BluetoothProfileServiceProvider::Delegate:
   void Released() override;
@@ -103,6 +111,8 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterProfileBlueZ
   // The UUID that this profile represents.
   const raw_ref<const device::BluetoothUUID, AcrossTasksDanglingUntriaged>
       uuid_;
+
+  const std::unique_ptr<BluetoothProfileManagerClient::Options> options_;
 
   // Registered dbus object path for this profile.
   dbus::ObjectPath object_path_;

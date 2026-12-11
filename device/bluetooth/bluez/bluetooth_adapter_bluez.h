@@ -319,6 +319,11 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterBlueZ final
   using RegisterProfileCompletionPair =
       std::pair<base::OnceClosure, ErrorCompletionCallback>;
 
+  struct PendingProfileRegistration {
+    std::unique_ptr<BluetoothProfileManagerClient::Options> options;
+    std::vector<RegisterProfileCompletionPair> callbacks;
+  };
+
   explicit BluetoothAdapterBlueZ();
   ~BluetoothAdapterBlueZ() override;
 
@@ -590,10 +595,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterBlueZ final
       released_profiles_;
 
   // Queue of delegates waiting for a profile to register.
-  std::map<
-      device::BluetoothUUID,
-      raw_ptr<std::vector<RegisterProfileCompletionPair>, DanglingUntriaged>>
-      profile_queues_;
+  std::map<device::BluetoothUUID, PendingProfileRegistration> profile_queues_;
 
   // List of GATT services that are owned by this adapter.
   std::map<dbus::ObjectPath, std::unique_ptr<BluetoothLocalGattServiceBlueZ>>

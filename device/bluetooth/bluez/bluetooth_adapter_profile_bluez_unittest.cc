@@ -5,13 +5,18 @@
 #include "device/bluetooth/bluez/bluetooth_adapter_profile_bluez.h"
 
 #include <memory>
+#include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "device/bluetooth/bluetooth_adapter.h"
 #include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/bluetooth/bluez/bluetooth_adapter_bluez.h"
@@ -29,6 +34,42 @@ using device::BluetoothAdapter;
 using device::BluetoothUUID;
 
 namespace bluez {
+
+namespace {
+
+// Retains the success callback while reporting a synchronous failure, as the
+// production D-Bus client can do. That callback owns the failed provider.
+class TestProfileManagerClient : public FakeBluetoothProfileManagerClient {
+ public:
+  void FailNextRegistration() {
+    fail_next_registration_ = true;
+    error_callback_returned_ = false;
+  }
+
+  bool error_callback_returned() const { return error_callback_returned_; }
+
+  void RegisterProfile(const dbus::ObjectPath& profile_path,
+                       const std::string& uuid,
+                       const Options& options,
+                       base::OnceClosure callback,
+                       ErrorCallback error_callback) override {
+    if (std::exchange(fail_next_registration_, false)) {
+      std::move(error_callback)
+          .Run("org.bluez.Error.Failed", "Forced registration failure");
+      error_callback_returned_ = true;
+      return;
+    }
+    FakeBluetoothProfileManagerClient::RegisterProfile(
+        profile_path, uuid, options, std::move(callback),
+        std::move(error_callback));
+  }
+
+ private:
+  bool fail_next_registration_ = false;
+  bool error_callback_returned_ = false;
+};
+
+}  // namespace
 
 class BluetoothAdapterProfileBlueZTest : public testing::Test {
  public:
@@ -57,7 +98,7 @@ class BluetoothAdapterProfileBlueZTest : public testing::Test {
     dbus_setter->SetBluetoothDeviceClient(
         std::make_unique<bluez::FakeBluetoothDeviceClient>());
     dbus_setter->SetBluetoothProfileManagerClient(
-        std::make_unique<bluez::FakeBluetoothProfileManagerClient>());
+        std::make_unique<TestProfileManagerClient>());
 
     // Grab a pointer to the adapter.
     base::RunLoop run_loop;
@@ -152,6 +193,73 @@ class BluetoothAdapterProfileBlueZTest : public testing::Test {
   }
 
  protected:
+  enum class RegistrationState { kPending, kRegistered };
+
+  void ExpectIncompatibleOptionsRejected(RegistrationState state) {
+    BluetoothProfileManagerClient::Options first_options;
+    first_options.require_authentication = std::make_unique<bool>(false);
+    BluetoothProfileManagerClient::Options second_options;
+    second_options.require_authentication = std::make_unique<bool>(true);
+    ExpectProfileSharing(state, first_options, second_options,
+                         /*expect_shared=*/false);
+  }
+
+  void ExpectProfileSharing(
+      RegistrationState state,
+      const BluetoothProfileManagerClient::Options& first_options,
+      const BluetoothProfileManagerClient::Options& second_options,
+      bool expect_shared,
+      base::OnceClosure before_second_request = {}) {
+    BluetoothUUID uuid(bluez::FakeBluetoothProfileManagerClient::kRfcommUuid);
+    auto* adapter = static_cast<BluetoothAdapterBlueZ*>(adapter_.get());
+
+    base::test::TestFuture<BluetoothAdapterProfileBlueZ*> first_registration;
+    adapter->UseProfile(
+        uuid, fake_delegate_paired_.device_path_, first_options,
+        &fake_delegate_paired_, first_registration.GetCallback(),
+        base::BindLambdaForTesting([&](const std::string& error) {
+          ADD_FAILURE() << error;
+          first_registration.SetValue(nullptr);
+        }));
+    if (state == RegistrationState::kRegistered) {
+      ASSERT_TRUE(first_registration.Get());
+    }
+    if (before_second_request) {
+      std::move(before_second_request).Run();
+    }
+
+    base::test::TestFuture<bool> second_registration;
+    std::string second_error;
+    adapter->UseProfile(
+        uuid, fake_delegate_autopair_.device_path_, second_options,
+        &fake_delegate_autopair_,
+        base::BindLambdaForTesting([&](BluetoothAdapterProfileBlueZ*) {
+          second_registration.SetValue(true);
+        }),
+        base::BindLambdaForTesting([&](const std::string& error) {
+          second_error = error;
+          second_registration.SetValue(false);
+        }));
+
+    auto* profile = first_registration.Get();
+    ASSERT_TRUE(profile);
+    const bool second_registered = second_registration.Get();
+    EXPECT_EQ(second_registered, expect_shared);
+    if (!second_registered) {
+      EXPECT_EQ(second_error, "Incompatible profile options");
+    }
+
+    if (second_registered) {
+      profile->RemoveDelegate(fake_delegate_autopair_.device_path_,
+                              base::DoNothing());
+    }
+    adapter->ReleaseProfile(fake_delegate_paired_.device_path_, profile);
+    base::RunLoop cleanup;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, cleanup.QuitClosure());
+    cleanup.Run();
+  }
+
   base::test::TaskEnvironment task_environment_;
 
   scoped_refptr<BluetoothAdapter> adapter_;
@@ -358,6 +466,204 @@ TEST_F(BluetoothAdapterProfileBlueZTest, SimultaneousRegister) {
                           profile_user_ptr_);
 
   base::RunLoop().RunUntilIdle();
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest,
+       RejectsIncompatibleOptionsAfterRegistration) {
+  ExpectIncompatibleOptionsRejected(RegistrationState::kRegistered);
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest,
+       RejectsIncompatibleOptionsDuringRegistration) {
+  ExpectIncompatibleOptionsRejected(RegistrationState::kPending);
+}
+
+namespace {
+
+using ProfileOptions = BluetoothProfileManagerClient::Options;
+
+std::unique_ptr<ProfileOptions> CreateProfileOptions() {
+  auto options = std::make_unique<ProfileOptions>();
+  options->name = std::make_unique<std::string>("Profile");
+  options->service = std::make_unique<std::string>(
+      FakeBluetoothProfileManagerClient::kRfcommUuid);
+  options->role = BluetoothProfileManagerClient::CLIENT;
+  options->channel = std::make_unique<uint16_t>(7);
+  options->psm = std::make_unique<uint16_t>(9);
+  options->require_authentication = std::make_unique<bool>(false);
+  options->require_authorization = std::make_unique<bool>(false);
+  options->auto_connect = std::make_unique<bool>(false);
+  options->service_record = std::make_unique<std::string>("<record/>");
+  options->version = std::make_unique<uint16_t>(1);
+  options->features = std::make_unique<uint16_t>(1);
+  return options;
+}
+
+struct ProfileOptionCase {
+  const char* name;
+  void (*change)(ProfileOptions& options);
+};
+
+constexpr ProfileOptionCase kProfileOptionCases[] = {
+    {"Name",
+     [](ProfileOptions& o) {
+       o.name = std::make_unique<std::string>("Other profile");
+     }},
+    {"Service",
+     [](ProfileOptions& o) {
+       o.service = std::make_unique<std::string>(
+           FakeBluetoothProfileManagerClient::kL2capUuid);
+     }},
+    {"Role",
+     [](ProfileOptions& o) { o.role = BluetoothProfileManagerClient::SERVER; }},
+    {"Channel",
+     [](ProfileOptions& o) { o.channel = std::make_unique<uint16_t>(8); }},
+    {"Psm", [](ProfileOptions& o) { o.psm = std::make_unique<uint16_t>(11); }},
+    {"Authentication",
+     [](ProfileOptions& o) {
+       o.require_authentication = std::make_unique<bool>(true);
+     }},
+    {"Authorization",
+     [](ProfileOptions& o) {
+       o.require_authorization = std::make_unique<bool>(true);
+     }},
+    {"AutoConnect",
+     [](ProfileOptions& o) { o.auto_connect = std::make_unique<bool>(true); }},
+    {"ServiceRecord",
+     [](ProfileOptions& o) {
+       o.service_record = std::make_unique<std::string>("<record></record>");
+     }},
+    {"Version",
+     [](ProfileOptions& o) { o.version = std::make_unique<uint16_t>(2); }},
+    {"Features",
+     [](ProfileOptions& o) { o.features = std::make_unique<uint16_t>(2); }},
+};
+
+}  // namespace
+
+// Each parameter changes one option in the second request. Both registration
+// phases must reject it without disturbing the first request.
+class BluetoothProfileOptionsTest
+    : public BluetoothAdapterProfileBlueZTest,
+      public testing::WithParamInterface<ProfileOptionCase> {};
+
+TEST_P(BluetoothProfileOptionsTest, RejectsDifferentOption) {
+  for (RegistrationState state :
+       {RegistrationState::kPending, RegistrationState::kRegistered}) {
+    SCOPED_TRACE(state == RegistrationState::kPending ? "pending"
+                                                      : "registered");
+    auto first = CreateProfileOptions();
+    auto second = CreateProfileOptions();
+    GetParam().change(*second);
+    ExpectProfileSharing(state, *first, *second, /*expect_shared=*/false);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    BluetoothProfileOptionsTest,
+    testing::ValuesIn(kProfileOptionCases),
+    [](const testing::TestParamInfo<ProfileOptionCase>& info) {
+      return info.param.name;
+    });
+
+TEST_F(BluetoothAdapterProfileBlueZTest, SharesEqualOptionValues) {
+  for (RegistrationState state :
+       {RegistrationState::kPending, RegistrationState::kRegistered}) {
+    SCOPED_TRACE(state == RegistrationState::kPending ? "pending"
+                                                      : "registered");
+    auto first = CreateProfileOptions();
+    auto second = CreateProfileOptions();
+    ExpectProfileSharing(state, *first, *second, /*expect_shared=*/true);
+  }
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest, DistinguishesAbsentAndFalseOptions) {
+  for (RegistrationState state :
+       {RegistrationState::kPending, RegistrationState::kRegistered}) {
+    SCOPED_TRACE(state == RegistrationState::kPending ? "pending"
+                                                      : "registered");
+    ProfileOptions first;
+    ProfileOptions second;
+    second.require_authentication = std::make_unique<bool>(false);
+    ExpectProfileSharing(state, first, second, /*expect_shared=*/false);
+  }
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest, RetainsOriginalOptionValues) {
+  for (RegistrationState state :
+       {RegistrationState::kPending, RegistrationState::kRegistered}) {
+    SCOPED_TRACE(state == RegistrationState::kPending ? "pending"
+                                                      : "registered");
+    ProfileOptions first;
+    first.require_authentication = std::make_unique<bool>(false);
+    ProfileOptions second;
+    second.require_authentication = std::make_unique<bool>(true);
+    ExpectProfileSharing(state, first, second, /*expect_shared=*/false,
+                         base::BindLambdaForTesting(
+                             [&] { *first.require_authentication = true; }));
+  }
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest,
+       RetryAfterSynchronousRegistrationError) {
+  BluetoothUUID uuid(FakeBluetoothProfileManagerClient::kRfcommUuid);
+  auto* adapter = static_cast<BluetoothAdapterBlueZ*>(adapter_.get());
+  auto* manager = static_cast<TestProfileManagerClient*>(
+      BluezDBusManager::Get()->GetBluetoothProfileManagerClient());
+  ProfileOptions first;
+  ProfileOptions second;
+  second.require_authentication = std::make_unique<bool>(false);
+  manager->FailNextRegistration();
+  bool error_received = false;
+  base::test::TestFuture<BluetoothAdapterProfileBlueZ*> registered;
+  adapter->UseProfile(
+      uuid, fake_delegate_paired_.device_path_, first, &fake_delegate_paired_,
+      registered.GetCallback(),
+      base::BindLambdaForTesting([&](const std::string& error) {
+        error_received = true;
+        EXPECT_EQ(error, "Forced registration failure");
+        EXPECT_TRUE(manager->error_callback_returned());
+        adapter->UseProfile(
+            uuid, fake_delegate_paired_.device_path_, second,
+            &fake_delegate_paired_, registered.GetCallback(),
+            base::BindLambdaForTesting([&](const std::string& retry_error) {
+              ADD_FAILURE() << retry_error;
+              registered.SetValue(nullptr);
+            }));
+      }));
+  auto* profile = registered.Get();
+  ASSERT_TRUE(profile);
+  EXPECT_TRUE(error_received);
+  EXPECT_TRUE(manager->GetProfileServiceProvider(uuid.canonical_value()));
+  adapter->ReleaseProfile(fake_delegate_paired_.device_path_, profile);
+  base::RunLoop cleanup;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, cleanup.QuitClosure());
+  cleanup.Run();
+}
+
+TEST_F(BluetoothAdapterProfileBlueZTest, RetryFromRegistrationError) {
+  BluetoothUUID uuid(FakeBluetoothProfileManagerClient::kUnregisterableUuid);
+  auto* adapter = static_cast<BluetoothAdapterBlueZ*>(adapter_.get());
+  ProfileOptions first;
+  ProfileOptions second;
+  second.require_authentication = std::make_unique<bool>(false);
+  base::test::TestFuture<std::string> retry_error;
+  adapter->UseProfile(
+      uuid, fake_delegate_paired_.device_path_, first, &fake_delegate_paired_,
+      base::BindLambdaForTesting(
+          [](BluetoothAdapterProfileBlueZ*) { ADD_FAILURE(); }),
+      base::BindLambdaForTesting([&](const std::string& error) {
+        EXPECT_EQ(error, "Can't register this UUID");
+        adapter->UseProfile(
+            uuid, fake_delegate_paired_.device_path_, second,
+            &fake_delegate_paired_,
+            base::BindLambdaForTesting(
+                [](BluetoothAdapterProfileBlueZ*) { ADD_FAILURE(); }),
+            retry_error.GetCallback<const std::string&>());
+      }));
+  EXPECT_EQ(retry_error.Get(), "Can't register this UUID");
 }
 
 TEST_F(BluetoothAdapterProfileBlueZTest, SimultaneousRegisterFail) {

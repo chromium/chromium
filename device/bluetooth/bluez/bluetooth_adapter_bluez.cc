@@ -255,8 +255,6 @@ void BluetoothAdapterBlueZ::Shutdown() {
     delete it.second;
   released_profiles_.clear();
 
-  for (auto& it : profile_queues_)
-    delete it.second;
   profile_queues_.clear();
 
   // This may call unregister on advertisements that have already been
@@ -1441,31 +1439,47 @@ void BluetoothAdapterBlueZ::UseProfile(
     return;
   }
 
-  if (profiles_.find(uuid) != profiles_.end()) {
-    // TODO(jamuraa) check that the options are the same and error when they are
-    // not.
+  constexpr char kIncompatibleOptions[] = "Incompatible profile options";
+  auto profile = profiles_.find(uuid);
+  if (profile != profiles_.end()) {
+    if (!profile->second->MatchesOptions(options)) {
+      std::move(error_callback).Run(kIncompatibleOptions);
+      return;
+    }
     SetProfileDelegate(uuid, device_path, delegate, std::move(success_callback),
                        std::move(error_callback));
     return;
   }
 
-  if (profile_queues_.find(uuid) == profile_queues_.end()) {
+  auto pending = profile_queues_.find(uuid);
+  const bool should_register = pending == profile_queues_.end();
+  if (should_register) {
+    pending = profile_queues_
+                  .emplace(uuid,
+                           PendingProfileRegistration{
+                               .options = options.Clone(), .callbacks = {}})
+                  .first;
+  } else if (*pending->second.options != options) {
+    std::move(error_callback).Run(kIncompatibleOptions);
+    return;
+  }
+
+  auto split_error_callback =
+      base::SplitOnceCallback(std::move(error_callback));
+  pending->second.callbacks.emplace_back(
+      base::BindOnce(&BluetoothAdapterBlueZ::SetProfileDelegate, this, uuid,
+                     device_path, delegate, std::move(success_callback),
+                     std::move(split_error_callback.first)),
+      std::move(split_error_callback.second));
+
+  // Install the pending request before registration, which may fail inline.
+  if (should_register) {
     BluetoothAdapterProfileBlueZ::Register(
         uuid, options,
         base::BindOnce(&BluetoothAdapterBlueZ::OnRegisterProfile, this, uuid),
         base::BindOnce(&BluetoothAdapterBlueZ::OnRegisterProfileError, this,
                        uuid));
-
-    profile_queues_[uuid] = new std::vector<RegisterProfileCompletionPair>();
   }
-
-  auto split_error_callback =
-      base::SplitOnceCallback(std::move(error_callback));
-  profile_queues_[uuid]->push_back(std::make_pair(
-      base::BindOnce(&BluetoothAdapterBlueZ::SetProfileDelegate, this, uuid,
-                     device_path, delegate, std::move(success_callback),
-                     std::move(split_error_callback.first)),
-      std::move(split_error_callback.second)));
 }
 
 void BluetoothAdapterBlueZ::ReleaseProfile(
@@ -1722,13 +1736,14 @@ void BluetoothAdapterBlueZ::OnRegisterProfile(
     std::unique_ptr<BluetoothAdapterProfileBlueZ> profile) {
   profiles_[uuid] = profile.release();
 
-  if (profile_queues_.find(uuid) == profile_queues_.end())
+  auto pending = profile_queues_.extract(uuid);
+  if (pending.empty()) {
     return;
+  }
 
-  for (auto& it : *profile_queues_[uuid])
-    std::move(it.first).Run();
-  delete profile_queues_[uuid];
-  profile_queues_.erase(uuid);
+  for (auto& callbacks : pending.mapped().callbacks) {
+    std::move(callbacks.first).Run();
+  }
 }
 
 void BluetoothAdapterBlueZ::SetProfileDelegate(
@@ -1757,14 +1772,14 @@ void BluetoothAdapterBlueZ::OnRegisterProfileError(
   BLUETOOTH_LOG(ERROR) << object_path_.value()
                        << ": Failed to register profile: " << error_name << ": "
                        << error_message;
-  if (profile_queues_.find(uuid) == profile_queues_.end())
+  auto pending = profile_queues_.extract(uuid);
+  if (pending.empty()) {
     return;
+  }
 
-  for (auto& it : *profile_queues_[uuid])
-    std::move(it.second).Run(error_message);
-
-  delete profile_queues_[uuid];
-  profile_queues_.erase(uuid);
+  for (auto& callbacks : pending.mapped().callbacks) {
+    std::move(callbacks.second).Run(error_message);
+  }
 }
 
 void BluetoothAdapterBlueZ::OnSetDiscoverable(base::OnceClosure callback,

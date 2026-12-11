@@ -33,6 +33,12 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothProfileManagerClient
     Options();
     ~Options();
 
+    // Copies all supplied options without retaining any caller-owned storage.
+    std::unique_ptr<Options> Clone() const;
+
+    // Both the presence and value of optional fields must match.
+    bool operator==(const Options& other) const;
+
     // Human readable name for the profile.
     std::unique_ptr<std::string> name;
 
