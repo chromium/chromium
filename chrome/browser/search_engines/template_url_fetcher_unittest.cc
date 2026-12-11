@@ -8,6 +8,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,9 +26,13 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "net/cookies/site_for_cookies.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace {
 
@@ -91,6 +96,10 @@ class TemplateURLFetcherTest : public testing::Test {
   void StartDownload(const std::u16string& keyword,
                      const std::string& osdd_file_name,
                      bool check_that_file_exists);
+  void StartDownload(const std::u16string& keyword,
+                     const std::string& osdd_file_name,
+                     const url::Origin& initiator,
+                     bool check_that_file_exists);
 
   // Handles an incoming request.
   bool HandleRequest(content::URLLoaderInterceptor::RequestParams* params) {
@@ -98,6 +107,7 @@ class TemplateURLFetcherTest : public testing::Test {
     CHECK(GetTestFilePath(params->url_request.url.ExtractFileName(), &path));
     content::URLLoaderInterceptor::WriteResponse(path, params->client.get());
     EXPECT_EQ(params->request_id, kRequestID);
+    last_resource_request_ = params->url_request;
     return true;
   }
 
@@ -109,6 +119,9 @@ class TemplateURLFetcherTest : public testing::Test {
     return template_url_fetcher_.get();
   }
   int requests_completed() const { return requests_completed_; }
+  const std::optional<network::ResourceRequest>& last_resource_request() const {
+    return last_resource_request_;
+  }
 
  private:
   content::BrowserTaskEnvironment
@@ -119,6 +132,9 @@ class TemplateURLFetcherTest : public testing::Test {
 
   // How many TemplateURKFetcher::RequestDelegate requests have completed.
   int requests_completed_;
+
+  // The most recent request seen by `url_loader_interceptor_`.
+  std::optional<network::ResourceRequest> last_resource_request_;
 
   // Is the code in WaitForDownloadToFinish in a message loop waiting for a
   // callback to finish?
@@ -143,6 +159,14 @@ void TemplateURLFetcherTest::RequestCompletedCallback() {
 void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
                                            const std::string& osdd_file_name,
                                            bool check_that_file_exists) {
+  StartDownload(keyword, osdd_file_name, url::Origin::Create(GURL()),
+                check_that_file_exists);
+}
+
+void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
+                                           const std::string& osdd_file_name,
+                                           const url::Origin& initiator,
+                                           bool check_that_file_exists) {
   if (check_that_file_exists) {
     base::FilePath osdd_full_path;
     ASSERT_TRUE(GetTestFilePath(osdd_file_name, &osdd_full_path));
@@ -156,7 +180,7 @@ void TemplateURLFetcherTest::StartDownload(const std::u16string& keyword,
 
   TestingProfile* profile = test_util_.profile();
   template_url_fetcher_->ScheduleDownload(
-      keyword, osdd_url, favicon_url, url::Origin::Create(GURL()),
+      keyword, osdd_url, favicon_url, initiator,
       profile->GetDefaultStoragePartition()
           ->GetURLLoaderFactoryForBrowserProcess()
           .get(),
@@ -191,6 +215,28 @@ TEST_F(TemplateURLFetcherTest, BasicAutodetectedTest) {
       t_url->url_ref().DisplayURL(test_util()->model()->search_terms_data()));
   EXPECT_EQ(u"Simple Search", t_url->short_name());
   EXPECT_TRUE(t_url->safe_for_autoreplace());
+}
+
+// Verifies that OSDD fetches restrict credentials to same-origin requests.
+TEST_F(TemplateURLFetcherTest, FetchesWithSameOriginCredentials) {
+  std::u16string keyword(u"test");
+
+  test_util()->ChangeModelToLoadState();
+  ASSERT_FALSE(test_util()->model()->GetTemplateURLForKeyword(keyword));
+
+  const url::Origin initiator =
+      url::Origin::Create(GURL("https://initiator.example"));
+  std::string osdd_file_name("simple_open_search.xml");
+  StartDownload(keyword, osdd_file_name, initiator, true);
+  WaitForDownloadToFinish();
+  EXPECT_EQ(1, requests_completed());
+
+  ASSERT_TRUE(last_resource_request().has_value());
+  EXPECT_EQ(network::mojom::CredentialsMode::kSameOrigin,
+            last_resource_request()->credentials_mode);
+  EXPECT_EQ(initiator, last_resource_request()->request_initiator);
+  EXPECT_TRUE(last_resource_request()->site_for_cookies.IsEquivalent(
+      net::SiteForCookies::FromOrigin(initiator)));
 }
 
 // This test is similar to the BasicAutodetectedTest except the xml file

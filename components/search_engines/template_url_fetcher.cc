@@ -139,6 +139,11 @@ TemplateURLFetcher::RequestDelegate::RequestDelegate(
   resource_request->destination = network::mojom::RequestDestination::kEmpty;
   resource_request->site_for_cookies =
       net::SiteForCookies::FromOrigin(initiator);
+  // Restrict credentials to same-origin OSDD fetches (some sites require
+  // authentication to serve their OSDD) so cross-origin fetches and redirects
+  // neither send credentials nor save cookies.
+  resource_request->credentials_mode =
+      network::mojom::CredentialsMode::kSameOrigin;
   simple_url_loader_ = network::SimpleURLLoader::Create(
       std::move(resource_request), kTrafficAnnotation);
   simple_url_loader_->SetAllowHttpErrorResults(true);

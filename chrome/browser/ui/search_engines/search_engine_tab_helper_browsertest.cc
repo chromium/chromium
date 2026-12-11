@@ -4,15 +4,20 @@
 
 #include "chrome/browser/ui/search_engines/search_engine_tab_helper.h"
 
+#include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/synchronization/lock.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/thread_annotations.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_fetcher_factory.h"
@@ -45,9 +50,11 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "url/gurl.h"
 
@@ -160,6 +167,211 @@ IN_PROC_BROWSER_TEST_F(SearchEngineTabHelperBrowserTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
   // No new search engines should be added.
   EXPECT_EQ(template_urls, url_service->GetTemplateURLs());
+}
+
+// Serves an HTTPS page at "/" that declares an OpenSearch description document
+// (OSDD) URL, serves the OSDD at `kOsddPath` with a Set-Cookie header, serves a
+// cross-origin redirect at `kOsddRedirectPath`, and records Cookie headers
+// received on OSDD requests.
+//
+// `SetOsddUrl()` and `GetOsddCookieHeaders()` are called on the main test
+// thread while `HandlePageRequest()`, `HandleOsddRequest()`,
+// `HandleOsddRedirectRequest()`, and `MonitorRequest()` run on
+// `https_server_`'s IO thread. Shared state (`osdd_url_` and
+// `osdd_cookie_headers_`) is guarded by `lock_`, and `https_server_` is
+// declared last so its IO thread shuts down before any guarded members are
+// destroyed.
+class SearchEngineTabHelperOsddFetchBrowserTest : public InProcessBrowserTest {
+ public:
+  SearchEngineTabHelperOsddFetchBrowserTest()
+      : https_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
+  ~SearchEngineTabHelperOsddFetchBrowserTest() override = default;
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &SearchEngineTabHelperOsddFetchBrowserTest::HandlePageRequest,
+        base::Unretained(this)));
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &SearchEngineTabHelperOsddFetchBrowserTest::HandleOsddRequest,
+        base::Unretained(this)));
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &SearchEngineTabHelperOsddFetchBrowserTest::HandleOsddRedirectRequest,
+        base::Unretained(this)));
+    https_server_.RegisterRequestMonitor(base::BindRepeating(
+        &SearchEngineTabHelperOsddFetchBrowserTest::MonitorRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(https_server_.Start());
+  }
+
+ protected:
+  static constexpr char kOsddPath[] = "/osdd/keyword.xml";
+  static constexpr char kOsddRedirectPath[] = "/osdd/redirect";
+
+  net::EmbeddedTestServer& https_server() { return https_server_; }
+
+  void SetOsddUrl(const GURL& osdd_url) {
+    base::AutoLock auto_lock(lock_);
+    osdd_url_ = osdd_url.spec();
+  }
+
+  // Returns the Cookie header values seen on requests for `kOsddPath`, with an
+  // empty string recorded for requests that carried no Cookie header.
+  std::vector<std::string> GetOsddCookieHeaders() const {
+    base::AutoLock auto_lock(lock_);
+    return osdd_cookie_headers_;
+  }
+
+  void WaitForOsddFetch(Profile* profile) {
+    TemplateURLFetcher* fetcher =
+        TemplateURLFetcherFactory::GetForProfile(profile);
+    ASSERT_TRUE(fetcher);
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !GetOsddCookieHeaders().empty(); }));
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return fetcher->requests_count() == 0; }));
+  }
+
+ private:
+  std::unique_ptr<HttpResponse> HandlePageRequest(const HttpRequest& request) {
+    if (request.GetURL().GetPath() != "/") {
+      return nullptr;
+    }
+    std::string osdd_url;
+    {
+      base::AutoLock auto_lock(lock_);
+      osdd_url = osdd_url_;
+    }
+    return HandleRequest("/", osdd_url, request);
+  }
+
+  std::unique_ptr<HttpResponse> HandleOsddRequest(const HttpRequest& request) {
+    if (request.GetURL().GetPath() != kOsddPath) {
+      return nullptr;
+    }
+    auto response = std::make_unique<BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("application/opensearchdescription+xml");
+    response->AddCustomHeader(
+        "Set-Cookie", "osdd-response-cookie=1; Path=/; SameSite=None; Secure");
+    response->set_content(
+        "<?xml version=\"1.0\"?>"
+        "<OpenSearchDescription xmlns=\"http://a9.com/-/spec/opensearch/1.1/\">"
+        "<ShortName>Example Search</ShortName>"
+        "<Url type=\"text/html\" "
+        "template=\"http://example.com/{searchTerms}\"/>"
+        "</OpenSearchDescription>");
+    return response;
+  }
+
+  std::unique_ptr<HttpResponse> HandleOsddRedirectRequest(
+      const HttpRequest& request) {
+    if (request.GetURL().GetPath() != kOsddRedirectPath) {
+      return nullptr;
+    }
+    auto response = std::make_unique<BasicHttpResponse>();
+    response->set_code(net::HTTP_FOUND);
+    response->AddCustomHeader(
+        "Location", https_server_.GetURL("sub.a.test", kOsddPath).spec());
+    return response;
+  }
+
+  // Called on the embedded test server's IO thread.
+  void MonitorRequest(const HttpRequest& request) {
+    if (request.GetURL().GetPath() != kOsddPath) {
+      return;
+    }
+    base::AutoLock auto_lock(lock_);
+    auto cookie_it = request.headers.find("Cookie");
+    osdd_cookie_headers_.push_back(
+        cookie_it == request.headers.end() ? std::string() : cookie_it->second);
+  }
+
+  mutable base::Lock lock_;
+  std::string osdd_url_ GUARDED_BY(lock_);
+  std::vector<std::string> osdd_cookie_headers_ GUARDED_BY(lock_);
+  // Declared last so the server IO thread stops before members accessed by
+  // callbacks are destroyed.
+  net::EmbeddedTestServer https_server_;
+};
+
+// Verifies that same-origin OSDD fetches include cookies (some sites require
+// authentication to serve their OSDD).
+IN_PROC_BROWSER_TEST_F(SearchEngineTabHelperOsddFetchBrowserTest,
+                       SameOriginFetchIncludesCookies) {
+  Profile* profile = browser()->GetProfile();
+  TemplateURLService* url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(url_service);
+  EXPECT_TRUE(VerifyTemplateURLServiceLoad(url_service));
+
+  const GURL page_url = https_server().GetURL("a.test", "/");
+  SetOsddUrl(https_server().GetURL("a.test", kOsddPath));
+  ASSERT_TRUE(
+      content::SetCookie(profile, page_url, "user=1; SameSite=None; Secure"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  WaitForOsddFetch(profile);
+
+  ASSERT_EQ(1u, GetOsddCookieHeaders().size());
+  EXPECT_EQ("user=1", GetOsddCookieHeaders()[0]);
+  EXPECT_THAT(content::GetCookies(profile, page_url),
+              testing::HasSubstr("osdd-response-cookie=1"));
+}
+
+// Verifies that cross-origin OSDD fetches (including same-site, cross-origin
+// fetches not affected by third-party cookie blocking) neither send cookies nor
+// persist Set-Cookie headers from the response.
+IN_PROC_BROWSER_TEST_F(SearchEngineTabHelperOsddFetchBrowserTest,
+                       CrossOriginFetchOmitsCookies) {
+  Profile* profile = browser()->GetProfile();
+  TemplateURLService* url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(url_service);
+  EXPECT_TRUE(VerifyTemplateURLServiceLoad(url_service));
+
+  const GURL page_url = https_server().GetURL("a.test", "/");
+  const GURL cross_origin_url = https_server().GetURL("sub.a.test", "/");
+  SetOsddUrl(https_server().GetURL("sub.a.test", kOsddPath));
+  ASSERT_TRUE(content::SetCookie(profile, cross_origin_url,
+                                 "victim=1; SameSite=None; Secure"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  WaitForOsddFetch(profile);
+
+  for (const std::string& cookie_header : GetOsddCookieHeaders()) {
+    EXPECT_EQ(std::string(), cookie_header);
+  }
+  EXPECT_EQ("victim=1", content::GetCookies(profile, cross_origin_url));
+}
+
+// Verifies that a same-origin OSDD fetch redirected to a cross-origin URL
+// (including same-site, cross-origin) neither sends cookies nor persists
+// Set-Cookie headers from the response.
+IN_PROC_BROWSER_TEST_F(SearchEngineTabHelperOsddFetchBrowserTest,
+                       CrossOriginRedirectOmitsCookies) {
+  Profile* profile = browser()->GetProfile();
+  TemplateURLService* url_service =
+      TemplateURLServiceFactory::GetForProfile(profile);
+  ASSERT_TRUE(url_service);
+  EXPECT_TRUE(VerifyTemplateURLServiceLoad(url_service));
+
+  const GURL page_url = https_server().GetURL("a.test", "/");
+  const GURL cross_origin_url = https_server().GetURL("sub.a.test", "/");
+  SetOsddUrl(https_server().GetURL("a.test", kOsddRedirectPath));
+  ASSERT_TRUE(
+      content::SetCookie(profile, page_url, "user=1; SameSite=None; Secure"));
+  ASSERT_TRUE(content::SetCookie(profile, cross_origin_url,
+                                 "victim=1; SameSite=None; Secure"));
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  WaitForOsddFetch(profile);
+
+  for (const std::string& cookie_header : GetOsddCookieHeaders()) {
+    EXPECT_EQ(std::string(), cookie_header);
+  }
+  EXPECT_EQ("victim=1", content::GetCookies(profile, cross_origin_url));
 }
 
 class SearchEngineTabHelperOsddSecurityBrowserTest
