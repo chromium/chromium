@@ -27,9 +27,12 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup.MarginLayoutParams;
 import android.view.ViewStub;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -103,6 +106,7 @@ import org.chromium.chrome.browser.glic.GlicKeyedService;
 import org.chromium.chrome.browser.glic.GlicKeyedServiceFactory;
 import org.chromium.chrome.browser.hub.HubExitNavigationHelper;
 import org.chromium.chrome.browser.hub.HubManager;
+import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.keyboard_accessory.ManualFillingComponent;
 import org.chromium.chrome.browser.keyboard_accessory.ManualFillingComponentSupplier;
 import org.chromium.chrome.browser.layouts.CompositorModelChangeProcessor;
@@ -225,10 +229,12 @@ import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.insets.InsetObserver;
+import org.chromium.ui.listmenu.ListMenuHost;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.ui.util.TokenHolder;
+import org.chromium.ui.widget.AnchoredPopupWindow;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -1327,6 +1333,46 @@ public class ToolbarManagerUnitTest {
 
         View desktopButton = mActivityController.get().findViewById(R.id.tab_switcher_button);
         assertNull(Shadows.shadowOf(desktopButton).getOnLongClickListener());
+    }
+
+    @Test
+    public void testTabSwitcherLongTapMenu_passesLongTapMenuExtra() {
+        when(mTabModelSelector.getModel(true)).thenReturn(mTabModel);
+        IncognitoUtils.setEnabledForTesting(true);
+        IncognitoUtils.setShouldOpenIncognitoAsWindowForTesting(false);
+
+        AnchoredPopupWindow[] popupHolder = new AnchoredPopupWindow[1];
+        ListMenuHost.setMenuChangedListenerForTesting(
+                popup -> {
+                    popupHolder[0] = popup;
+                    return popup;
+                });
+
+        View tabSwitcherButton = mActivityController.get().findViewById(R.id.tab_switcher_button);
+        assertTrue(tabSwitcherButton.performLongClick());
+
+        AnchoredPopupWindow popup = popupHolder[0];
+        assertNotNull(popup);
+        ListView listView = popup.getContentView().findViewById(R.id.menu_list);
+        ListAdapter adapter = listView.getAdapter();
+        int newTabIndex = -1;
+        for (int i = 0; i < adapter.getCount(); i++) {
+            if (adapter.getItemId(i) == R.id.new_tab_menu_id) {
+                newTabIndex = i;
+                break;
+            }
+        }
+        assertTrue("Expected new_tab_menu_id item in long-tap menu", newTabIndex >= 0);
+        assertTrue(adapter.getView(newTabIndex, null, listView).performClick());
+        popup.dismiss();
+
+        ArgumentCaptor<Bundle> menuItemDataCaptor = ArgumentCaptor.forClass(Bundle.class);
+        verify(mAppMenuDelegate)
+                .onOptionsItemSelected(eq(R.id.new_tab_menu_id), menuItemDataCaptor.capture());
+        Bundle menuItemData = menuItemDataCaptor.getValue();
+        assertNotNull(menuItemData);
+        assertTrue(
+                menuItemData.getBoolean(ToolbarManager.FROM_TAB_SWITCHER_LONG_TAP_MENU_BUNDLE_KEY));
     }
 
     @Test

@@ -17,6 +17,8 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.view.View.OnLongClickListener;
+import android.widget.ListAdapter;
+import android.widget.ListView;
 
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
@@ -153,6 +155,29 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
         mCoordinator.displayMenu(mContext, mAnchorView, modelList, mOnItemClickedCallback);
         assertNotNull(mCoordinator.getContentView());
         assertTrue(mAnchorView.getHost().isMenuShowing());
+    }
+
+    @Test
+    public void testRecordUserActions_NewWindowAndNewIncognitoWindow() {
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            OnLongClickListener listener =
+                    TabSwitcherActionMenuCoordinator.createOnLongClickListener(
+                            mCoordinator, mProfile, mOnItemClickedCallback);
+
+            showMenuAndClickItem(listener, R.id.new_window_menu_id);
+            assertEquals(1, userActionTester.getActionCount("MobileMenuNewWindow.LongTapMenu"));
+            assertEquals(
+                    0, userActionTester.getActionCount("MobileMenuNewIncognitoWindow.LongTapMenu"));
+            verify(mOnItemClickedCallback).onResult(R.id.new_window_menu_id);
+
+            showMenuAndClickItem(listener, R.id.new_incognito_window_menu_id);
+            assertEquals(
+                    1, userActionTester.getActionCount("MobileMenuNewIncognitoWindow.LongTapMenu"));
+            verify(mOnItemClickedCallback).onResult(R.id.new_incognito_window_menu_id);
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test
@@ -455,5 +480,20 @@ public class TabSwitcherActionMenuCoordinatorUnitTest {
 
     private static int getMenuItemId(ModelList items, int index) {
         return items.get(index).model.get(ListMenuItemProperties.MENU_ITEM_ID);
+    }
+
+    private void showMenuAndClickItem(OnLongClickListener listener, int menuItemId) {
+        assertTrue(listener.onLongClick(mAnchorView));
+        ListView menuList = mCoordinator.getContentView().findViewById(R.id.menu_list);
+        assertNotNull(menuList);
+
+        ListAdapter adapter = menuList.getAdapter();
+        for (int i = 0; i < adapter.getCount(); i++) {
+            if (adapter.getItemId(i) == menuItemId) {
+                assertTrue(adapter.getView(i, null, menuList).performClick());
+                return;
+            }
+        }
+        throw new AssertionError("Menu item not found: " + menuItemId);
     }
 }

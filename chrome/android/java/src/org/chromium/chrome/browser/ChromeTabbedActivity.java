@@ -4642,7 +4642,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             RecordUserAction.record("MobileMenuNewTab");
             RecordUserAction.record("MobileNewTabOpened");
             reportNewTabShortcutUsed(false);
-            if (fromMenu) RecordUserAction.record("MobileMenuNewTab.AppMenu");
+            if (isFromAppMenu(fromMenu, menuItemData)) {
+                RecordUserAction.record("MobileMenuNewTab.AppMenu");
+            }
             TabCreatorUtil.launchNtp(getTabCreator(/* incognito= */ false));
 
             mLocaleManager.showSearchEnginePromoIfNeeded(this, getOriginalProfile(), null);
@@ -4659,7 +4661,9 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 RecordUserAction.record("MobileMenuNewIncognitoTab");
                 RecordUserAction.record("MobileNewTabOpened");
                 reportNewTabShortcutUsed(true);
-                if (fromMenu) RecordUserAction.record("MobileMenuNewIncognitoTab.AppMenu");
+                if (isFromAppMenu(fromMenu, menuItemData)) {
+                    RecordUserAction.record("MobileMenuNewIncognitoTab.AppMenu");
+                }
                 TabCreatorUtil.launchNtp(getTabCreator(/* incognito= */ true));
                 Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
                 tracker.notifyEvent(EventConstants.APP_MENU_NEW_INCOGNITO_TAB_CLICKED);
@@ -5162,6 +5166,13 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
             return super.onMenuOrKeyboardAction(id, fromMenu, menuItemData, triggeringMotion);
         }
         return true;
+    }
+
+    private static boolean isFromAppMenu(boolean fromMenu, @Nullable Bundle menuItemData) {
+        return fromMenu
+                && (menuItemData == null
+                        || !menuItemData.getBoolean(
+                                ToolbarManager.FROM_TAB_SWITCHER_LONG_TAP_MENU_BUNDLE_KEY));
     }
 
     private static int getTabIndexForSelectTabAction(int id) {
@@ -6090,6 +6101,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     public void setTabModelSelectorForTesting(TabModelSelectorBase tabModelSelector) {
         mTabModelSelector = tabModelSelector;
+    }
+
+    public void setLocaleManagerForTesting(LocaleManager localeManager) {
+        mLocaleManager = localeManager;
     }
 
     public @Nullable OnBackInvokedCallback getMoveTaskToBackCallbackForTesting() {

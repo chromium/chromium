@@ -16,6 +16,7 @@ import android.content.res.Configuration;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.transition.ChangeBounds;
@@ -325,6 +326,13 @@ public class ToolbarManager
                 MenuButtonDelegate,
                 TabObscuringHandler.Observer,
                 FuseboxControls {
+    /**
+     * Bundle key indicating that a menu action originated from the tab switcher button's long-tap
+     * menu rather than the app menu.
+     */
+    public static final String FROM_TAB_SWITCHER_LONG_TAP_MENU_BUNDLE_KEY =
+            "FromTabSwitcherLongTapMenu";
+
     private final LocationBarEmbedderUiOverrides mLocationBarEmbedderUiOverrides =
             new LocationBarEmbedderUiOverrides().setIsMainBrowserOmnibox();
     private final IncognitoStateProvider mIncognitoStateProvider;
@@ -4290,7 +4298,11 @@ public class ToolbarManager
         }
         assert openGridTabSwitcherHandler != null;
         return TabSwitcherActionMenuCoordinator.createOnLongClickListener(
-                menuItemId -> mAppMenuDelegate.onOptionsItemSelected(menuItemId, null),
+                menuItemId -> {
+                    Bundle menuItemData = new Bundle();
+                    menuItemData.putBoolean(FROM_TAB_SWITCHER_LONG_TAP_MENU_BUNDLE_KEY, true);
+                    mAppMenuDelegate.onOptionsItemSelected(menuItemId, menuItemData);
+                },
                 profile,
                 mTabModelSelectorSupplier,
                 (tabModel, currentTabGroupId) -> {

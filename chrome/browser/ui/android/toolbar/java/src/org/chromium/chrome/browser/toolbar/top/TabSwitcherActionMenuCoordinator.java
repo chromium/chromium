@@ -140,6 +140,10 @@ public class TabSwitcherActionMenuCoordinator {
             RecordUserAction.record("MobileMenuAddToGroup.LongTapMenu");
         } else if (id == R.id.add_tab_to_new_group_menu_id) {
             RecordUserAction.record("MobileMenuAddToNewGroup.LongTapMenu");
+        } else if (id == R.id.new_window_menu_id) {
+            RecordUserAction.record("MobileMenuNewWindow.LongTapMenu");
+        } else if (id == R.id.new_incognito_window_menu_id) {
+            RecordUserAction.record("MobileMenuNewIncognitoWindow.LongTapMenu");
         }
     }
 
