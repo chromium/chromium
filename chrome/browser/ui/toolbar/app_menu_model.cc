@@ -1520,6 +1520,13 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_OTHER_DEVICE_TAB);
       break;
+    case IDC_OTHER_DEVICE_TABS_SYNC_HISTORY:
+      if (!uma_action_recorded_) {
+        base::UmaHistogramMediumTimes(
+            "WrenchMenu.TimeToAction.OtherDeviceTabsSyncHistory", delta);
+      }
+      LogMenuAction(MENU_ACTION_OTHER_DEVICE_TABS_SYNC_HISTORY);
+      break;
     case IDC_FIND:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.Find", delta);

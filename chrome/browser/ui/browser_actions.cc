@@ -163,6 +163,7 @@
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
+#include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
@@ -3709,6 +3710,26 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               bwi))
           .SetActionId(kActionRecentTabsSeeDeviceTabs)
           .Build());
+
+  if (base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu)) {
+    root_action_item_->AddChild(
+        ChromeMenuAction(
+            base::BindRepeating(
+                [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                   actions::ActionInvocationContext context) {
+                  remote_tabs_menu_util::
+                      EnableHistorySyncFromOtherDeviceTabsMenu(
+                          bwi->GetProfile());
+                },
+                bwi),
+            kActionOtherDeviceTabsSyncHistory,
+            IDS_OTHER_DEVICE_TABS_SYNC_HISTORY,
+            IDS_OTHER_DEVICE_TABS_SYNC_HISTORY,
+            features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
+                                              : kSyncRefreshOldIcon,
+            /*is_pinnable=*/false)
+            .Build());
+  }
 
   root_action_item_->AddChild(
       actions::ActionItem::Builder(

@@ -25,6 +25,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -54,13 +55,18 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
+#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/engine/data_type_activation_response.h"
 #include "components/sync/model/data_type_activation_request.h"
 #include "components/sync/model/data_type_controller_delegate.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_sessions/session_sync_service.h"
@@ -188,8 +194,12 @@ class ActionAppMenuBrowserTest : public InProcessBrowserTest {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(browser()->GetProfile());
     if (!identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-      signin::MakePrimaryAccountAvailable(identity_manager, "test@gmail.com",
-                                          signin::ConsentLevel::kSignin);
+      AccountInfo account_info = signin::MakePrimaryAccountAvailable(
+          identity_manager, "test@gmail.com", signin::ConsentLevel::kSignin);
+      // The history sync opt-in flow needs extended account info.
+      signin::UpdateAccountInfoForAccount(
+          identity_manager,
+          signin::WithGeneratedUserInfo(account_info, "Test"));
     }
   }
 
@@ -638,6 +648,11 @@ class ActionAppMenuWithOtherDeviceTabsBrowserTest
 
   std::unique_ptr<syncer::DataTypeProcessor> StartSessionSync() {
     SignIn();
+    syncer::SyncUserSettings* user_settings =
+        SyncServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetUserSettings();
+    user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
+    user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
     syncer::DataTypeActivationRequest activation_request;
@@ -992,6 +1007,56 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
                          ->GetMenuItemByID(kActionOtherDeviceTabsSubmenu));
   menu_control->CloseMenu();
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsSubmenuLocalHistorySyncOff) {
+  SignIn();
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  const std::u16string expected_header = l10n_util::GetStringUTF16(
+      IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE);
+  const std::u16string expected_action =
+      l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_SYNC_HISTORY);
+
+  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  ASSERT_EQ(2u, submenu->GetMenuItems().size());
+
+  views::MenuItemView* header_item = submenu->GetMenuItemAt(0);
+  EXPECT_EQ(expected_header, header_item->title());
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, header_item->GetType());
+  EXPECT_FALSE(header_item->GetEnabled());
+
+  views::MenuItemView* sync_history_item = submenu->GetMenuItemAt(1);
+  EXPECT_EQ(expected_action, sync_history_item->title());
+  EXPECT_TRUE(sync_history_item->GetEnabled());
+  EXPECT_FALSE(sync_history_item->GetIcon().IsEmpty());
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  action_menu->ExecuteCommand(sync_history_item->GetCommand(), 0);
+  menu_control->CloseMenu();
+
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction", MENU_ACTION_OTHER_DEVICE_TABS_SYNC_HISTORY, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.OtherDeviceTabsSyncHistory", 1);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signin_FromOtherDeviceTabsMenu"));
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsSubmenuFlagOff) {

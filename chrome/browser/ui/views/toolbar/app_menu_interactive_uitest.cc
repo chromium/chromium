@@ -28,11 +28,13 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
+#include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -60,10 +62,13 @@
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
+#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/engine/commit_and_get_updates_types.h"
 #include "components/sync/engine/data_type_activation_response.h"
 #include "components/sync/model/data_type_activation_request.h"
@@ -72,6 +77,8 @@
 #include "components/sync/protocol/entity_data.h"
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/sync/test/mock_commit_queue.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
@@ -695,11 +702,24 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   AppMenuOtherDeviceTabsInteractiveTest()
       : AppMenuOtherDeviceTabsInteractiveTest(/*glow_up=*/false) {}
 
+  void SignIn() {
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+    AccountInfo account_info = signin::MakePrimaryAccountAvailable(
+        identity_manager, "test@gmail.com", signin::ConsentLevel::kSignin);
+    // The history sync opt-in flow needs extended account info.
+    signin::UpdateAccountInfoForAccount(
+        identity_manager, signin::WithGeneratedUserInfo(account_info, "Test"));
+  }
+
   // Signs in and starts session sync so foreign sessions can be injected.
   void SignInAndStartSessionSync() {
-    signin::MakePrimaryAccountAvailable(
-        IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
-        "test@gmail.com", signin::ConsentLevel::kSignin);
+    SignIn();
+    syncer::SyncUserSettings* user_settings =
+        SyncServiceFactory::GetForProfile(browser()->GetProfile())
+            ->GetUserSettings();
+    user_settings->SetSelectedType(syncer::UserSelectableType::kTabs, true);
+    user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
     sync_sessions::SessionSyncService* session_sync_service =
         SessionSyncServiceFactory::GetForProfile(browser()->GetProfile());
     syncer::DataTypeActivationRequest activation_request;
@@ -832,6 +852,26 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
         }));
   }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  // Opens the submenu with local history sync off, screenshots it, and opens
+  // the history sync opt-in dialog.
+  auto ShowSubmenuLocalHistorySyncOffAndActivate() {
+    return Steps(
+        MoveMouseTo(kToolbarAppMenuButtonElementId),
+        PressButton(kToolbarAppMenuButtonElementId),
+        SelectMenuItem(AppMenuModel::kOtherDeviceTabsMenuItem, kMouse),
+        NameMenuItemWithTitle(
+            kSyncHistoryRow,
+            l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_SYNC_HISTORY)),
+        SetOnIncompatibleAction(OnIncompatibleAction::kIgnoreAndContinue,
+                                kSkipPixelTestsReason),
+        ScreenshotSurface(kSyncHistoryRow, "other_device_tabs_menu",
+                          kLocalHistorySyncOffBaselineCl),
+        SelectMenuItem(kSyncHistoryRow),
+        WaitForShow(SigninViewController::kHistorySyncOptinViewId));
+  }
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
   // From the open submenu, opens the last tab of the laptop's flyout after
   // taking a screenshot of the flyout.
   auto OpenFlyoutTab() {
@@ -870,6 +910,10 @@ class AppMenuOtherDeviceTabsInteractiveTest : public InteractiveBrowserTest {
   static constexpr char kEmptyStateRow[] = "empty_state_row";
   static constexpr char kFlyoutRow[] = "flyout_row";
   static constexpr char kFlyoutTab[] = "flyout_tab";
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  static constexpr char kSyncHistoryRow[] = "sync_history_row";
+  static constexpr char kLocalHistorySyncOffBaselineCl[] = "8815561";
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   static constexpr char16_t kLastTab[] = u"Tab 11";
   static constexpr char kSkipPixelTestsReason[] =
       "Should only run in pixel_tests.";
@@ -996,6 +1040,14 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsInteractiveTest,
   RunTestSequence(ShowAppMenuSignedOutAndScreenshot());
 }
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsInteractiveTest,
+                       ShowSubmenuLocalHistorySyncOff) {
+  SignIn();
+  RunTestSequence(ShowSubmenuLocalHistorySyncOffAndActivate());
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
 // Like inline tabs, a Ctrl/Cmd-clicked flyout tab opens without closing the
 // menu. Replays what the menu does on such a click, as synthetic modifier
 // clicks are unreliable on Mac and lose the modifier on ChromeOS.
@@ -1058,6 +1110,13 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
                        HidesMenuItemWhenSignedOut) {
   RunTestSequence(ShowAppMenuSignedOutAndScreenshot());
 }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsGlowUpInteractiveTest,
+                       ShowSubmenuLocalHistorySyncOff) {
+  SignIn();
+  RunTestSequence(ShowSubmenuLocalHistorySyncOffAndActivate());
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Separate fixture name so this non-pixel test is not matched by
 // `AppMenuOtherDeviceTabs*.*` in pixel_tests.filter.

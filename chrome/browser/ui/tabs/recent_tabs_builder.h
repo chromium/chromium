@@ -120,10 +120,11 @@ class RecentTabsBuilder {
   static std::vector<RecentTabItem> BuildRemoteEntries(Profile* profile);
 
   // Builds the items (`kHeader` device titles, `kTab` rows, `kMoreTabs`
-  // submenus for the tabs beyond the per-device cap, and `kDivider` separators
-  // between devices) for the "Other device tabs" submenu, ordered by recency.
-  // Returns an empty vector if `profile` is ineligible or has no foreign
-  // sessions.
+  // submenus for the tabs beyond the per-device cap, `kDivider` separators
+  // between devices, or a `kHeader` + `kCommand` prompt when history or tab
+  // sync is disabled) for the "Other device tabs" submenu, ordered by recency.
+  // Returns an empty vector if `profile` is ineligible, or when syncing with
+  // no foreign sessions.
   static std::vector<RecentTabItem> BuildOtherDeviceTabs(Profile* profile);
 };
 

@@ -14283,6 +14283,9 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_OTHER_DEVICE_TABS_NO_OPEN_TABS" desc="Non-interactive header shown in place of open tabs under a device section in the 'Other device tabs' sub-menu of the wrench menu when that device has no open tabs.">
         No open tabs on <ph name="DEVICE_NAME">$1<ex>iPad Air</ex></ph>
       </message>
+      <message name="IDS_OTHER_DEVICE_TABS_SYNC_HISTORY" desc="Actionable menu item in the 'Other device tabs' sub-menu of the wrench menu prompting a signed-in user with history sync disabled to enable history sync.">
+        Sync history to see other device tabs
+      </message>
       <message name="IDS_DEFAULT_DOWNLOAD_FILENAME" desc="Default name for downloaded files when we have no idea what they could be.">
         download
       </message>

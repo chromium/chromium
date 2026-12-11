@@ -14,6 +14,7 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/session_sync_service_factory.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
@@ -76,6 +77,16 @@ void OtherDeviceTabsSubMenuModel::Build() {
         // Non-interactive device name header.
         AddTitle(item.title());
         break;
+      case RecentTabItem::Type::kCommand:
+        // History sync opt-in prompt.
+        CHECK(item.action_id() == kActionOtherDeviceTabsSyncHistory);
+        AddItemWithIcon(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, item.title(),
+                        item.icon());
+        SetExecuteCallbackAt(
+            GetItemCount() - 1,
+            base::BindRepeating(&OtherDeviceTabsSubMenuModel::SyncHistory,
+                                base::Unretained(this)));
+        break;
       case RecentTabItem::Type::kTab:
         add_tab(*this, item);
         break;
@@ -104,6 +115,12 @@ void OtherDeviceTabsSubMenuModel::OnForeignSessionUpdated() {
   if (ui::MenuModelDelegate* delegate = menu_model_delegate()) {
     delegate->OnMenuStructureChanged();
   }
+}
+
+void OtherDeviceTabsSubMenuModel::SyncHistory(int event_flags) {
+  log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY);
+  remote_tabs_menu_util::EnableHistorySyncFromOtherDeviceTabsMenu(
+      browser_->GetProfile());
 }
 
 void OtherDeviceTabsSubMenuModel::OpenTab(const std::string& session_tag,

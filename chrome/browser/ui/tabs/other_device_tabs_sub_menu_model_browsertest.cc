@@ -49,6 +49,9 @@
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/client_tag_hash.h"
 #include "components/sync/base/data_type.h"
@@ -204,9 +207,13 @@ class OtherDeviceTabsSubMenuModelTest : public InProcessBrowserTest {
   }
 
   void SignIn() {
-    signin::MakePrimaryAccountAvailable(
-        IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
-        "test@gmail.com", signin::ConsentLevel::kSignin);
+    signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(browser()->GetProfile());
+    AccountInfo account_info = signin::MakePrimaryAccountAvailable(
+        identity_manager, "test@gmail.com", signin::ConsentLevel::kSignin);
+    // The history sync opt-in flow needs extended account info.
+    signin::UpdateAccountInfoForAccount(
+        identity_manager, signin::WithGeneratedUserInfo(account_info, "Test"));
   }
 
   void SetTabSyncSelected(bool selected) {
@@ -215,11 +222,18 @@ class OtherDeviceTabsSubMenuModelTest : public InProcessBrowserTest {
         ->SetSelectedType(syncer::UserSelectableType::kTabs, selected);
   }
 
-  // Signs in, turns tab sync on and starts session sync: the preconditions
-  // for the submenu to list devices.
+  void SetHistorySyncSelected(bool selected) {
+    SyncServiceFactory::GetForProfile(browser()->GetProfile())
+        ->GetUserSettings()
+        ->SetSelectedType(syncer::UserSelectableType::kHistory, selected);
+  }
+
+  // Signs in, turns history and tab sync on and starts session sync: the
+  // preconditions for the submenu to list devices.
   void SetUpSignedInWithTabSync() {
     SignIn();
     SetTabSyncSelected(true);
+    SetHistorySyncSelected(true);
     StartSessionSync();
   }
 
@@ -453,6 +467,35 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   EXPECT_EQ(0u, CreateModel()->GetItemCount());
 }
 
+IN_PROC_BROWSER_TEST_F(
+    OtherDeviceTabsSubMenuModelTest,
+    AppMenuRowHiddenWhenSyncingUserDisablesTabOrHistorySync) {
+  signin::MakePrimaryAccountAvailable(
+      IdentityManagerFactory::GetForProfile(browser()->GetProfile()),
+      "test@gmail.com", signin::ConsentLevel::kSync);
+  StartSessionSync();
+  RegisterDevices({1});
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+
+  syncer::SyncUserSettings* user_settings =
+      SyncServiceFactory::GetForProfile(browser()->GetProfile())
+          ->GetUserSettings();
+  user_settings->SetSelectedTypes(/*sync_everything=*/false,
+                                  {syncer::UserSelectableType::kHistory});
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  user_settings->SetSelectedTypes(/*sync_everything=*/false,
+                                  {syncer::UserSelectableType::kTabs});
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+
+  user_settings->SetSelectedTypes(
+      /*sync_everything=*/true, user_settings->GetRegisteredSelectableTypes());
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(2u, CreateModel()->GetItemCount());
+}
+
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, EmptyWhenNotEligible) {
   SetUpSignedInWithTabSync();
   RegisterDevices({3});
@@ -467,16 +510,23 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, EmptyWhenNotEligible) {
   ASSERT_EQ(4u, CreateModel()->GetItemCount());
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
 
-  // User-disabled tab or history sync keeps the top-level row eligible.
-  syncer::SyncUserSettings* user_settings =
-      SyncServiceFactory::GetForProfile(browser()->GetProfile())
-          ->GetUserSettings();
+  // User-disabled tab or history sync keeps the top-level row eligible, and on
+  // DICE platforms shows the history sync prompt inside the submenu.
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  constexpr size_t kTypeOffItemCount = 2u;
+#else
+  constexpr size_t kTypeOffItemCount = 4u;
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   SetTabSyncSelected(false);
-  user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, false);
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
-  EXPECT_EQ(4u, CreateModel()->GetItemCount());
+  EXPECT_EQ(kTypeOffItemCount, CreateModel()->GetItemCount());
   SetTabSyncSelected(true);
-  user_settings->SetSelectedType(syncer::UserSelectableType::kHistory, true);
+  ASSERT_EQ(4u, CreateModel()->GetItemCount());
+
+  SetHistorySyncSelected(false);
+  EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/true));
+  EXPECT_EQ(kTypeOffItemCount, CreateModel()->GetItemCount());
+  SetHistorySyncSelected(true);
   ASSERT_EQ(4u, CreateModel()->GetItemCount());
 
   // Equivalent of the SyncDisabled enterprise policy.
@@ -484,6 +534,41 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest, EmptyWhenNotEligible) {
   EXPECT_EQ(0u, CreateModel()->GetItemCount());
   EXPECT_TRUE(VerifyAppMenuRowVisible(browser(), /*expected_visible=*/false));
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       SyncHistoryStartsOptInAndLogsMetrics) {
+  SignIn();
+
+  std::unique_ptr<AppMenuModel> app_menu_model = CreateAppMenuModel(browser());
+  const std::optional<size_t> index = app_menu_model->GetIndexOfCommandId(
+      AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(index.has_value());
+  ui::MenuModel* submenu = app_menu_model->GetSubmenuModelAt(index.value());
+  ASSERT_NE(nullptr, submenu);
+
+  ASSERT_THAT(LabelsInRange(*submenu, 0, submenu->GetItemCount()),
+              ElementsAre(l10n_util::GetStringUTF16(
+                              IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE),
+                          l10n_util::GetStringUTF16(
+                              IDS_OTHER_DEVICE_TABS_SYNC_HISTORY)));
+  VerifyModel(*submenu, {{ui::MenuModel::TYPE_TITLE, false},
+                         {ui::MenuModel::TYPE_COMMAND, true}});
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, submenu->GetCommandIdAt(1));
+  EXPECT_FALSE(submenu->GetIconAt(1).IsEmpty());
+
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  submenu->ActivatedAt(1);
+
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction", MENU_ACTION_OTHER_DEVICE_TABS_SYNC_HISTORY, 1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.OtherDeviceTabsSyncHistory", 1);
+  EXPECT_EQ(1, user_action_tester.GetActionCount(
+                   "Signin_Signin_FromOtherDeviceTabsMenu"));
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class OtherDeviceTabsSubMenuModelPolicyTest
     : public OtherDeviceTabsSubMenuModelTest {

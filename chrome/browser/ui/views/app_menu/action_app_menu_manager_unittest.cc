@@ -1417,4 +1417,41 @@ TEST_F(ActionAppMenuManagerTest, OtherDeviceTabsSubmenuHiddenWhenSyncPaused) {
             nullptr);
 }
 
+TEST_F(ActionAppMenuManagerTest,
+       OtherDeviceTabsSubmenuHiddenWhenSyncingUserDisablesTabOrHistorySync) {
+  base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
+  SignIn(signin::ConsentLevel::kSync);
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile_.get()));
+  ASSERT_NE(sync_service, nullptr);
+  sync_service->SetSignedIn(signin::ConsentLevel::kSync);
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+
+  auto rebuild_and_find = [&]() {
+    root->ResetActionList();
+    menu_manager.CreateMenuHierarchy();
+    actions::ActionItem* your_chrome_section = GetYourChromeSection(root);
+    EXPECT_NE(your_chrome_section, nullptr);
+    return FindBaseAction(your_chrome_section, kActionOtherDeviceTabsSubmenu);
+  };
+
+  EXPECT_NE(rebuild_and_find(), nullptr);
+
+  sync_service->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, {syncer::UserSelectableType::kHistory});
+  EXPECT_EQ(rebuild_and_find(), nullptr);
+
+  sync_service->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/false, {syncer::UserSelectableType::kTabs});
+  EXPECT_EQ(rebuild_and_find(), nullptr);
+
+  sync_service->GetUserSettings()->SetSelectedTypes(
+      /*sync_everything=*/true, syncer::UserSelectableTypeSet::All());
+  EXPECT_NE(rebuild_and_find(), nullptr);
+}
+
 }  // namespace

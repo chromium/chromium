@@ -1426,6 +1426,7 @@ chromium-metrics-reviews@google.com.
   <int value="128" label="Offers and loyalty cards"/>
   <int value="129" label="Search in settings"/>
   <int value="130" label="Show passkey unlock"/>
+  <int value="131" label="Other device tabs sync history"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toolbar/app_menu_model.h:AppMenuAction) -->

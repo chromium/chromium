@@ -50,6 +50,9 @@ class OtherDeviceTabsSubMenuModel : public ui::SimpleMenuModel,
   // Rebuilds the menu and notifies the delegate when foreign sessions change.
   void OnForeignSessionUpdated();
 
+  // Opens the history sync opt-in flow from the prompt item.
+  void SyncHistory(int event_flags);
+
   void OpenTab(const std::string& session_tag,
                SessionID tab_id,
                int event_flags);

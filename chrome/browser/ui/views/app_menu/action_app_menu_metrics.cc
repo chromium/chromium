@@ -261,6 +261,10 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
     case kActionOpenOtherDeviceTab:
       RecordAction(MENU_ACTION_OTHER_DEVICE_TAB, "OpenOtherDeviceTab");
       break;
+    case kActionOtherDeviceTabsSyncHistory:
+      RecordAction(MENU_ACTION_OTHER_DEVICE_TABS_SYNC_HISTORY,
+                   "OtherDeviceTabsSyncHistory");
+      break;
     case kActionRecentTabsSeeDeviceTabs:
       RecordAction(MENU_ACTION_RECENT_TABS_SEE_DEVICE_TABS, "SeeDeviceTabs");
       break;

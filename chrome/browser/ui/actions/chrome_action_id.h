@@ -220,6 +220,7 @@
     IDC_RECENT_TABS_SEE_DEVICE_TABS) \
   E(kActionOpenRecentTab, IDC_OPEN_RECENT_TAB) \
   E(kActionOpenOtherDeviceTab, IDC_OPEN_OTHER_DEVICE_TAB) \
+  E(kActionOtherDeviceTabsSyncHistory, IDC_OTHER_DEVICE_TABS_SYNC_HISTORY) \
   E(kActionIndigo) \
   E(kActionAnchoredContextualCue) \
   E(kActionMultistepFilter) \

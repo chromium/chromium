@@ -2018,6 +2018,7 @@ features through Chrome Labs. -->
     <variant name=".OpenInPwaWindow"/>
     <variant name=".OpenOtherDeviceTab"/>
     <variant name=".OpenRecentTab"/>
+    <variant name=".OtherDeviceTabsSyncHistory"/>
     <variant name=".PasswordManager"/>
     <variant name=".Paste"/>
     <variant name=".Print"/>

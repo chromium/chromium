@@ -546,10 +546,25 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildRemoteEntries(
 std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
     Profile* profile) {
   std::vector<RecentTabItem> items;
-  // Re-check eligibility in case profile state changed after menu creation, or
-  // when called outside the app menu.
-  if (!remote_tabs_menu_util::ShouldShowOtherDeviceTabsMenuItem(profile)) {
-    return items;
+  switch (remote_tabs_menu_util::GetOtherDeviceTabsMenuState(profile)) {
+    case remote_tabs_menu_util::OtherDeviceTabsMenuState::kHidden:
+      return items;
+    case remote_tabs_menu_util::OtherDeviceTabsMenuState::kHistorySyncOff: {
+      items.emplace_back(RecentTabItem::Type::kHeader,
+                         l10n_util::GetStringUTF16(
+                             IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE));
+      RecentTabItem sync_history(
+          RecentTabItem::Type::kCommand,
+          l10n_util::GetStringUTF16(IDS_OTHER_DEVICE_TABS_SYNC_HISTORY));
+      sync_history.set_action_id(kActionOtherDeviceTabsSyncHistory);
+      sync_history.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
+                                              ? vector_icons::kSyncIcon
+                                              : kSyncRefreshOldIcon));
+      items.push_back(std::move(sync_history));
+      return items;
+    }
+    case remote_tabs_menu_util::OtherDeviceTabsMenuState::kShowingTabs:
+      break;
   }
 
   sync_sessions::SessionSyncService* session_sync_service =

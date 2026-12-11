@@ -14,6 +14,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -24,12 +25,16 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_utils.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_model.h"
@@ -102,41 +107,67 @@ bool ShouldShowTabsFromOtherDevices(Profile* profile) {
   return true;
 }
 
-bool ShouldShowOtherDeviceTabsMenuItem(Profile* profile) {
+OtherDeviceTabsMenuState GetOtherDeviceTabsMenuState(Profile* profile) {
   // Off-the-record profiles do not sync tabs.
   if (!profile || profile->IsOffTheRecord() ||
       !base::FeatureList::IsEnabled(syncer::kCrossDeviceTabsInAppMenu)) {
-    return false;
+    return OtherDeviceTabsMenuState::kHidden;
   }
 
   // Cross-device tabs are part of browsing history.
   if (profile->GetPrefs()->GetBoolean(prefs::kSavingBrowserHistoryDisabled)) {
-    return false;
+    return OtherDeviceTabsMenuState::kHidden;
   }
 
-  switch (signin::GetSignedInState(
-      IdentityManagerFactory::GetForProfile(profile))) {
+  const signin::SignedInState signed_in_state =
+      signin::GetSignedInState(IdentityManagerFactory::GetForProfile(profile));
+  switch (signed_in_state) {
     case signin::SignedInState::kSignedOut:
     case signin::SignedInState::kWebOnlySignedIn:
     case signin::SignedInState::kSignInPending:
     case signin::SignedInState::kSyncPaused:
       // Hide when no primary account is signed in to Chrome, sign-in is
       // pending, or sync is paused.
-      return false;
+      return OtherDeviceTabsMenuState::kHidden;
     case signin::SignedInState::kSignedIn:
     case signin::SignedInState::kSyncing:
       break;
   }
 
+  syncer::SyncService* sync_service =
+      SyncServiceFactory::GetForProfile(profile);
   // Respect enterprise policies disabling sync or tabs/history sync.
   if (!syncer::IsSyncingUserSelectableTypesAllowedByPolicy(
-          SyncServiceFactory::GetForProfile(profile),
-          {syncer::UserSelectableType::kTabs,
-           syncer::UserSelectableType::kHistory})) {
-    return false;
+          sync_service, {syncer::UserSelectableType::kTabs,
+                         syncer::UserSelectableType::kHistory})) {
+    return OtherDeviceTabsMenuState::kHidden;
   }
 
-  return true;
+  if (!sync_service->GetUserSettings()->GetSelectedTypes().HasAll(
+          {syncer::UserSelectableType::kHistory,
+           syncer::UserSelectableType::kTabs})) {
+    if (signed_in_state == signin::SignedInState::kSyncing) {
+      return OtherDeviceTabsMenuState::kHidden;
+    }
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+    return OtherDeviceTabsMenuState::kHistorySyncOff;
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+  }
+
+  return OtherDeviceTabsMenuState::kShowingTabs;
+}
+
+bool ShouldShowOtherDeviceTabsMenuItem(Profile* profile) {
+  return GetOtherDeviceTabsMenuState(profile) !=
+         OtherDeviceTabsMenuState::kHidden;
+}
+
+void EnableHistorySyncFromOtherDeviceTabsMenu(Profile* profile) {
+  signin_ui_util::EnableHistorySyncFromSingleAccountPromo(
+      profile,
+      IdentityManagerFactory::GetForProfile(profile)->GetPrimaryAccountInfo(
+          signin::ConsentLevel::kSignin),
+      signin_metrics::AccessPoint::kOtherDeviceTabsMenu);
 }
 
 ui::ImageModel GetDeviceFormFactorIcon(

@@ -347,6 +347,7 @@ if (!is_android) {
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel:side_panel_views_dependent",
       "//chrome/browser/ui/signin",
+      "//chrome/browser/ui/tabs:tab_model",
       "//chrome/browser/ui/tabs/organizer",
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/toolbar/cast",
