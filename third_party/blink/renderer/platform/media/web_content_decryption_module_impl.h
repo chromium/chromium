@@ -11,41 +11,36 @@
 #include <memory>
 #include <string>
 
-#include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/pass_key.h"
 #include "media/base/cdm_config.h"
-#include "media/base/cdm_factory.h"
+#include "media/base/content_decryption_module.h"
 #include "media/base/key_systems.h"
 #include "third_party/blink/public/platform/web_content_decryption_module.h"
 #include "third_party/blink/renderer/platform/platform_export.h"
 
 namespace media {
 class CdmContextRef;
-class CdmFactory;
 struct CdmConfig;
 }  // namespace media
 
 namespace blink {
 
 class CdmSessionAdapter;
-class WebSecurityOrigin;
-
-using WebCdmCreatedCB =
-    base::OnceCallback<void(std::unique_ptr<WebContentDecryptionModule> cdm,
-                            media::CreateCdmStatus status)>;
+class WebEncryptedMediaClientImpl;
 
 class PLATFORM_EXPORT WebContentDecryptionModuleImpl
     : public WebContentDecryptionModule {
  public:
-  static void Create(media::CdmFactory* cdm_factory,
-                     media::KeySystems* key_systems,
-                     const WebSecurityOrigin& security_origin,
-                     const media::CdmConfig& cdm_config,
-                     WebCdmCreatedCB web_cdm_created_cb);
+  // Wraps an already created |cdm| for tests.
+  static std::unique_ptr<WebContentDecryptionModuleImpl> CreateForTesting(
+      scoped_refptr<media::ContentDecryptionModule> cdm,
+      const media::CdmConfig& cdm_config,
+      media::KeySystems* key_systems);
 
   // Takes reference to |adapter|.
-  WebContentDecryptionModuleImpl(base::PassKey<CdmSessionAdapter>,
+  WebContentDecryptionModuleImpl(base::PassKey<WebEncryptedMediaClientImpl,
+                                               WebContentDecryptionModuleImpl>,
                                  scoped_refptr<CdmSessionAdapter> adapter,
                                  media::KeySystems* key_systems);
   WebContentDecryptionModuleImpl(const WebContentDecryptionModuleImpl&) =

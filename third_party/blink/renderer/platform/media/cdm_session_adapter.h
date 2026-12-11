@@ -16,15 +16,11 @@
 #include "media/base/cdm_config.h"
 #include "media/base/cdm_factory.h"
 #include "media/base/content_decryption_module.h"
-#include "media/base/key_systems.h"
-#include "third_party/blink/public/platform/web_content_decryption_module_session.h"
 #include "third_party/blink/renderer/platform/allow_discouraged_type.h"
-#include "third_party/blink/renderer/platform/media/web_content_decryption_module_impl.h"
 #include "third_party/blink/renderer/platform/wtf/ref_counted.h"
 
 namespace base {
 class Time;
-class TimeTicks;
 }  // namespace base
 
 namespace media {
@@ -42,15 +38,17 @@ class WebContentDecryptionModuleSessionImpl;
 // to this class as long as they need the CDM instance.
 class CdmSessionAdapter : public RefCounted<CdmSessionAdapter> {
  public:
-  explicit CdmSessionAdapter(media::KeySystems* key_systems);
+  explicit CdmSessionAdapter(const media::CdmConfig& cdm_config);
   CdmSessionAdapter(const CdmSessionAdapter&) = delete;
   CdmSessionAdapter& operator=(const CdmSessionAdapter&) = delete;
 
-  // Creates the CDM for |cdm_config| using |cdm_factory| and returns the result
-  // via |result|.
+  // Asks |cdm_factory| to create the CDM, with its session events routed to
+  // this adapter. The caller must pass the created CDM to SetCdm().
   void CreateCdm(media::CdmFactory* cdm_factory,
-                 const media::CdmConfig& cdm_config,
-                 WebCdmCreatedCB web_cdm_created_cb);
+                 media::CdmCreatedCB cdm_created_cb);
+
+  // Sets the CDM that all other methods forward to.
+  void SetCdm(scoped_refptr<media::ContentDecryptionModule> cdm);
 
   // Provides a server certificate to be used to encrypt messages to the
   // license server.
@@ -61,11 +59,6 @@ class CdmSessionAdapter : public RefCounted<CdmSessionAdapter> {
   // requirement.
   void GetStatusForPolicy(media::HdcpVersion min_hdcp_version,
                           std::unique_ptr<media::KeyStatusCdmPromise> promise);
-
-  // Creates a new session and adds it to the internal map. RemoveSession()
-  // must be called when destroying it, if RegisterSession() was called.
-  std::unique_ptr<WebContentDecryptionModuleSessionImpl> CreateSession(
-      WebEncryptedMediaSessionType session_type);
 
   // Adds a session to the internal map. Called once the session is successfully
   // initialized. Returns true if the session was registered, false if there is
@@ -128,12 +121,6 @@ class CdmSessionAdapter : public RefCounted<CdmSessionAdapter> {
 
   ~CdmSessionAdapter();
 
-  // Callback for CreateCdm().
-  void OnCdmCreated(const media::CdmConfig& cdm_config,
-                    base::TimeTicks start_time,
-                    const scoped_refptr<media::ContentDecryptionModule>& cdm,
-                    media::CreateCdmStatus status);
-
   // Callbacks for firing session events.
   void OnSessionMessage(const std::string& session_id,
                         media::CdmMessageType message_type,
@@ -150,9 +137,6 @@ class CdmSessionAdapter : public RefCounted<CdmSessionAdapter> {
   WebContentDecryptionModuleSessionImpl* GetSession(
       const std::string& session_id);
 
-  // Non-owned
-  raw_ptr<media::KeySystems> key_systems_;
-
   scoped_refptr<media::ContentDecryptionModule> cdm_;
 
   SessionMap sessions_ ALLOW_DISCOURAGED_TYPE(
@@ -163,12 +147,6 @@ class CdmSessionAdapter : public RefCounted<CdmSessionAdapter> {
 
   // media::CdmConfig used in creation of cdm_.
   media::CdmConfig cdm_config_;
-
-  // A unique ID to trace CdmSessionAdapter::CreateCdm() call and the matching
-  // OnCdmCreated() call.
-  uint32_t trace_id_;
-
-  WebCdmCreatedCB web_cdm_created_cb_;
 
   // NOTE: Weak pointers must be invalidated before all other member variables.
   base::WeakPtrFactory<CdmSessionAdapter> weak_ptr_factory_{this};

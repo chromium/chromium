@@ -69,7 +69,6 @@
 #include "third_party/blink/public/platform/web_media_player.h"
 #include "third_party/blink/public/platform/web_media_player_encrypted_media_client.h"
 #include "third_party/blink/public/platform/web_media_player_source.h"
-#include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/platform/web_surface_layer_bridge.h"
 #include "third_party/blink/public/platform/web_url_response.h"
 #include "third_party/blink/public/web/web_local_frame.h"
@@ -940,34 +939,16 @@ class WebMediaPlayerImplTest
     wmpi_->NotifyDownloading(is_downloading);
   }
 
-  void OnCdmCreated(base::RepeatingClosure quit_closure,
-                    std::unique_ptr<WebContentDecryptionModule> cdm,
-                    media::CreateCdmStatus status) {
-    LOG_IF(ERROR, status != media::CreateCdmStatus::kSuccess)
-        << "status = " << static_cast<int>(status);
-    EXPECT_TRUE(cdm);
-    web_cdm_ = std::move(cdm);
-    quit_closure.Run();
-  }
-
   void CreateCdm() {
-    // Must use a supported key system on a secure context.
     media::CdmConfig cdm_config = {media::kClearKeyKeySystem, false, false,
                                    false};
-    auto test_origin =
-        WebSecurityOrigin::CreateFromString(WebString("https://test.origin"));
 
     if (!key_systems_) {
       key_systems_ =
           std::make_unique<media::KeySystemsImpl>(base::NullCallback());
     }
-    base::RunLoop run_loop;
-    WebContentDecryptionModuleImpl::Create(
-        &mock_cdm_factory_, key_systems_.get(), test_origin, cdm_config,
-        blink::BindOnce(&WebMediaPlayerImplTest::OnCdmCreated, Unretained(this),
-                        run_loop.QuitClosure()));
-    run_loop.Run();
-    EXPECT_TRUE(web_cdm_);
+    web_cdm_ = WebContentDecryptionModuleImpl::CreateForTesting(
+        mock_cdm_, cdm_config, key_systems_.get());
   }
 
   void SetCdm() {
@@ -1017,7 +998,6 @@ class WebMediaPlayerImplTest
   // Used to create the media::MockCdm to test encrypted playback.
   scoped_refptr<media::MockCdm> mock_cdm_ =
       base::MakeRefCounted<media::MockCdm>();
-  media::MockCdmFactory mock_cdm_factory_{mock_cdm_};
   std::unique_ptr<WebContentDecryptionModule> web_cdm_;
   media::MockCdmContext mock_cdm_context_;
 

@@ -8,11 +8,17 @@
 #include <unordered_map>
 #include <utility>
 
+#include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/trace_event/trace_event.h"
+#include "base/trace_event/trace_id_helper.h"
+#include "base/types/pass_key.h"
+#include "media/base/content_decryption_module.h"
 #include "media/base/key_systems.h"
 #include "media/base/media_permission.h"
 #include "third_party/blink/public/platform/web_content_decryption_module_result.h"
@@ -20,9 +26,12 @@
 #include "third_party/blink/public/platform/web_media_key_system_configuration.h"
 #include "third_party/blink/public/platform/web_security_origin.h"
 #include "third_party/blink/public/platform/web_string.h"
+#include "third_party/blink/renderer/platform/media/cdm_session_adapter.h"
+#include "third_party/blink/renderer/platform/media/create_cdm_uma_helper.h"
 #include "third_party/blink/renderer/platform/media/web_content_decryption_module_access_impl.h"
 #include "third_party/blink/renderer/platform/media/web_content_decryption_module_impl.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/perfetto/include/perfetto/tracing/track.h"
 
 namespace blink {
 
@@ -31,6 +40,8 @@ namespace {
 // Used to name UMAs in Reporter.
 const char kKeySystemSupportUMAPrefix[] =
     "Media.EME.RequestMediaKeySystemAccess.";
+
+const char kCreateCdmTraceName[] = "WebEncryptedMediaClientImpl::CreateCdm";
 
 std::string ConvertCreateCdmStatusToString(media::CreateCdmStatus status) {
   switch (status) {
@@ -98,8 +109,7 @@ std::string ConvertCreateCdmStatusToString(media::CreateCdmStatus status) {
   }
 }
 
-// A helper function to complete WebContentDecryptionModuleResult. Used
-// to convert WebContentDecryptionModuleResult to a callback.
+// A helper function to complete WebContentDecryptionModuleResult.
 void CompleteWebContentDecryptionModuleResult(
     std::unique_ptr<WebContentDecryptionModuleResult> result,
     std::unique_ptr<WebContentDecryptionModule> cdm,
@@ -279,9 +289,55 @@ void WebEncryptedMediaClientImpl::CreateCdm(
     const WebSecurityOrigin& security_origin,
     const media::CdmConfig& cdm_config,
     std::unique_ptr<WebContentDecryptionModuleResult> result) {
-  WebContentDecryptionModuleImpl::Create(
-      cdm_factory_, key_systems_, security_origin, cdm_config,
-      BindOnce(&CompleteWebContentDecryptionModuleResult, std::move(result)));
+  DCHECK(!security_origin.IsNull());
+
+  const auto key_system = cdm_config.key_system;
+  DCHECK(!key_system.empty());
+
+  auto key_system_uma_prefix = GetUMAPrefixForCdm(cdm_config);
+
+  // TODO(ddorwin): Guard against this in supported types check and remove this.
+  // Chromium only supports ASCII key systems.
+  if (!base::IsStringASCII(key_system)) {
+    NOTREACHED();
+  }
+
+  // TODO(ddorwin): This should be a DCHECK.
+  if (!key_systems_->IsSupportedKeySystem(key_system)) {
+    DVLOG(1) << __func__ << "Keysystem '" << key_system
+             << "' is not supported.";
+    ReportCreateCdmStatusUMA(key_system_uma_prefix, false,
+                             media::CreateCdmStatus::kUnsupportedKeySystem);
+    CompleteWebContentDecryptionModuleResult(
+        std::move(result), nullptr,
+        media::CreateCdmStatus::kUnsupportedKeySystem);
+    return;
+  }
+
+  // If opaque security origin, don't try to create the CDM.
+  if (security_origin.IsOpaque() || security_origin.ToString() == "null") {
+    ReportCreateCdmStatusUMA(key_system_uma_prefix, false,
+                             media::CreateCdmStatus::kNotAllowedOnUniqueOrigin);
+    CompleteWebContentDecryptionModuleResult(
+        std::move(result), nullptr,
+        media::CreateCdmStatus::kNotAllowedOnUniqueOrigin);
+    return;
+  }
+
+  // Ended in OnCdmCreated(). The slice stays open if this client is destroyed
+  // before the CDM is created.
+  const uint64_t trace_id = base::trace_event::GetNextGlobalTraceId();
+  TRACE_EVENT_BEGIN("media", kCreateCdmTraceName,
+                    perfetto::NamedTrack(kCreateCdmTraceName, trace_id));
+
+  // The pending callback keeps `adapter` alive. It does nothing if this client
+  // is destroyed with its frame before the CDM is created.
+  auto adapter = base::MakeRefCounted<CdmSessionAdapter>(cdm_config);
+  adapter->CreateCdm(
+      cdm_factory_,
+      blink::BindOnce(&WebEncryptedMediaClientImpl::OnCdmCreated,
+                      weak_factory_.GetWeakPtr(), adapter, trace_id,
+                      base::TimeTicks::Now(), std::move(result)));
 }
 
 void WebEncryptedMediaClientImpl::SelectConfig(
@@ -335,6 +391,39 @@ void WebEncryptedMediaClientImpl::OnConfigSelected(
   request.RequestSucceeded(WebContentDecryptionModuleAccessImpl::Create(
       origin, *accumulated_configuration, request.KeySystem(), *cdm_config,
       weak_factory_.GetWeakPtr()));
+}
+
+void WebEncryptedMediaClientImpl::OnCdmCreated(
+    scoped_refptr<CdmSessionAdapter> adapter,
+    uint64_t trace_id,
+    base::TimeTicks start_time,
+    std::unique_ptr<WebContentDecryptionModuleResult> result,
+    const scoped_refptr<media::ContentDecryptionModule>& cdm,
+    media::CreateCdmStatus status) {
+  DVLOG(1) << __func__ << ": "
+           << (cdm ? "success" : "failure (" + base::ToString(status) + ")");
+
+  TRACE_EVENT_END("media", perfetto::NamedTrack(kCreateCdmTraceName, trace_id),
+                  "success", cdm != nullptr, "status", status);
+
+  const std::string& key_system_uma_prefix = adapter->GetKeySystemUMAPrefix();
+  ReportCreateCdmStatusUMA(key_system_uma_prefix, cdm != nullptr, status);
+
+  std::unique_ptr<WebContentDecryptionModuleImpl> web_cdm;
+  if (cdm) {
+    // Only report time for successful CDM creation.
+    ReportCreateCdmTimeUMA(key_system_uma_prefix,
+                           base::TimeTicks::Now() - start_time);
+
+    adapter->SetCdm(cdm);
+    web_cdm = std::make_unique<WebContentDecryptionModuleImpl>(
+        base::PassKey<WebEncryptedMediaClientImpl>(), std::move(adapter),
+        key_systems_);
+  }
+
+  // This may run script that detaches the frame and destroys `this`.
+  CompleteWebContentDecryptionModuleResult(std::move(result),
+                                           std::move(web_cdm), status);
 }
 
 WebEncryptedMediaClientImpl::Reporter* WebEncryptedMediaClientImpl::GetReporter(
