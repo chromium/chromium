@@ -3200,10 +3200,7 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
-    public void onInputStateChange_canvasDisablesTabs_whenFlagEnabled() {
-        FeatureOverrides.overrideFlag(OmniboxFeatureList.OMNIBOX_DISABLE_TABS_FOR_CANVAS, true);
-        recreateMediator();
-
+    public void onInputStateChange_canvasDisablesTabs() {
         mInput.setRequestType(AutocompleteRequestType.CANVAS);
         mMediator.onPlusButtonClicked();
 
@@ -3243,23 +3240,7 @@ public class FuseboxMediatorUnitTest {
     }
 
     @Test
-    public void onInputStateChange_canvasDoesNotDisableTabs_whenFlagDisabled() {
-        FeatureOverrides.overrideFlag(OmniboxFeatureList.OMNIBOX_DISABLE_TABS_FOR_CANVAS, false);
-        recreateMediator();
-
-        mInput.setRequestType(AutocompleteRequestType.CANVAS);
-        mMediator.onPlusButtonClicked();
-
-        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_CURRENT_TAB_ENABLED));
-        assertTrue(mModel.get(FuseboxProperties.POPUP_ATTACH_TAB_PICKER_ENABLED));
-        assertTrue(mModel.get(FuseboxProperties.POPUP_RECENT_TABS_ENABLED));
-    }
-
-    @Test
-    public void onInputStateChange_tabsDisableCanvas_whenFlagEnabled() {
-        FeatureOverrides.overrideFlag(OmniboxFeatureList.OMNIBOX_DISABLE_TABS_FOR_CANVAS, true);
-        recreateMediator();
-
+    public void onInputStateChange_tabsDisableCanvas() {
         FuseboxAttachment attachment =
                 addAttachment("Tab Title", "token", FuseboxAttachmentType.ATTACHMENT_TAB);
         mMediator.onPlusButtonClicked();
@@ -3268,17 +3249,6 @@ public class FuseboxMediatorUnitTest {
 
         mMediator.onPlusButtonClicked();
         mAttachments.remove(attachment, /* isFailure= */ false);
-        mMediator.onPlusButtonClicked();
-
-        assertTrue(isToolEnabled(ToolMode.TOOL_MODE_CANVAS));
-    }
-
-    @Test
-    public void onInputStateChange_tabsDoNotDisableCanvas_whenFlagDisabled() {
-        FeatureOverrides.overrideFlag(OmniboxFeatureList.OMNIBOX_DISABLE_TABS_FOR_CANVAS, false);
-        recreateMediator();
-
-        addAttachment("Tab Title", "token", FuseboxAttachmentType.ATTACHMENT_TAB);
         mMediator.onPlusButtonClicked();
 
         assertTrue(isToolEnabled(ToolMode.TOOL_MODE_CANVAS));

@@ -177,7 +177,6 @@ BASE_DECLARE_FEATURE(kOmniboxMultimodalInput);
 BASE_DECLARE_FEATURE(kOmniboxDebounceKeyboardVisibility);
 BASE_DECLARE_FEATURE(kOmniboxUrlBarAimNaturalTextIme);
 BASE_DECLARE_FEATURE(kOmniboxSkipRedundantLocationBarUpdates);
-BASE_DECLARE_FEATURE(kOmniboxDisableTabsForCanvas);
 BASE_DECLARE_FEATURE(kOmniboxAimOpenInNewTab);
 
 // Enables contextual suggestions about the current page in the mobile omnibox:

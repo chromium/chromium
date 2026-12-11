@@ -6919,11 +6919,6 @@ const FeatureEntry kFeatureEntries[] = {
      kOsAndroid,
      FEATURE_VALUE_TYPE(chrome::android::kOmniboxFuseboxUserEdTabPickerHeader)},
 
-    {"omnibox-disable-tabs-for-canvas",
-     flag_descriptions::kOmniboxDisableTabsForCanvasName,
-     flag_descriptions::kOmniboxDisableTabsForCanvasDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kOmniboxDisableTabsForCanvas)},
-
     {"omnibox-aim-open-in-new-tab",
      flag_descriptions::kOmniboxAimOpenInNewTabName,
      flag_descriptions::kOmniboxAimOpenInNewTabDescription, kOsAndroid,

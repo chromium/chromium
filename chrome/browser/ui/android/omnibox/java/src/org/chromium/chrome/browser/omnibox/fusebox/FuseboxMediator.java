@@ -1726,7 +1726,6 @@ class FuseboxMediator implements BackPressHandler {
     }
 
     private void updateModelForPopupInputState(@Nullable InputState inputState) {
-        boolean disableTabsForCanvas = OmniboxFeatures.sOmniboxDisableTabsForCanvas.isEnabled();
         boolean isCanvasActive =
                 mInput != null && mInput.getRequestType() == AutocompleteRequestType.CANVAS;
         boolean hasAttachedTabs = mModelList != null && !mModelList.getAttachedTabIds().isEmpty();
@@ -1735,7 +1734,7 @@ class FuseboxMediator implements BackPressHandler {
         // TODO(https://crbug.com/480976526): Control visibility as well.
         boolean tabsEnabled =
                 hasTabModelSelector
-                        && !(disableTabsForCanvas && isCanvasActive)
+                        && !isCanvasActive
                         && (inputState == null
                                 || !inputState.disabledInputTypes.contains(
                                         InputType.INPUT_TYPE_BROWSER_TAB));
@@ -1800,9 +1799,7 @@ class FuseboxMediator implements BackPressHandler {
                                         == mInput.getRequestType();
                 boolean enabled =
                         inputState.isToolEnabled(toolMode)
-                                && (!disableTabsForCanvas
-                                        || !hasAttachedTabs
-                                        || toolMode != ToolMode.TOOL_MODE_CANVAS);
+                                && (!hasAttachedTabs || toolMode != ToolMode.TOOL_MODE_CANVAS);
 
                 PopupButtonData buttonData =
                         new PopupButtonData.Builder()

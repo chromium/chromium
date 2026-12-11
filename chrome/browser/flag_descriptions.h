@@ -3651,12 +3651,6 @@ inline constexpr char kOmniboxFuseboxUserEdTabPickerHeaderName[] =
 inline constexpr char kOmniboxFuseboxUserEdTabPickerHeaderDescription[] =
     "Updates the Tab Picker toolbar header copy when no tabs are selected.";
 
-inline constexpr char kOmniboxDisableTabsForCanvasName[] =
-    "Omnibox Disable Tabs For Canvas";
-inline constexpr char kOmniboxDisableTabsForCanvasDescription[] =
-    "Disables tab attachments when Canvas is active and disables Canvas tool "
-    "when tabs are attached.";
-
 inline constexpr char kOmniboxAimOpenInNewTabName[] =
     "Omnibox AI Mode Open In New Tab";
 inline constexpr char kOmniboxAimOpenInNewTabDescription[] =

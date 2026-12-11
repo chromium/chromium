@@ -209,10 +209,6 @@ BASE_FEATURE(kOmniboxFuseboxUserEdModelSubtitles, DISABLED);
 // Enables the Fusebox guided tour and NTP promo card.
 BASE_FEATURE(kOmniboxFuseboxUserEdGuidedTour, DISABLED);
 
-// Disables tab attachments for Canvas requests and disables Canvas if tabs are
-// attached.
-BASE_FEATURE(kOmniboxDisableTabsForCanvas, ENABLED);
-
 // When enabled, AIM queries submitted from the Omnibox while on a web page open
 // in a new tab instead of navigating away from the current page.
 BASE_FEATURE(kOmniboxAimOpenInNewTab, DISABLED);
@@ -757,7 +753,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxSearchPrefetchOnImeActionKeyDown,
       &kOmniboxAimImageDownscaling,
       &kOmniboxDebounceKeyboardVisibility,
-      &kOmniboxDisableTabsForCanvas,
       &kOmniboxAimOpenInNewTab,
       &kMobileContextualSuggestions,
       &kSuppressStatusIconDuringHttpNavigation,
