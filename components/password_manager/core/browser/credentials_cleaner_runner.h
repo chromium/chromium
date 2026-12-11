@@ -44,6 +44,11 @@ class CredentialsCleanerRunner : public CredentialsCleaner::Observer,
   // CredentialsCleaner::Observer:
   void CleaningCompleted() override;
 
+  // KeyedService:
+  // Drops all pending cleaning tasks. Cleaners hold references to password
+  // stores, so they must not outlive the first phase of profile shutdown.
+  void Shutdown() override;
+
   base::WeakPtr<CredentialsCleanerRunner> GetWeakPtr();
 
  private:

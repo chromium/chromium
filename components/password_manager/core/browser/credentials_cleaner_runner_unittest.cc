@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/memory/weak_ptr.h"
 #include "components/password_manager/core/browser/credentials_cleaner.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -22,6 +23,13 @@ class MockCredentialsCleaner : public CredentialsCleaner {
   ~MockCredentialsCleaner() override = default;
   MOCK_METHOD0(NeedsCleaning, bool());
   MOCK_METHOD1(StartCleaning, void(Observer* observer));
+
+  base::WeakPtr<MockCredentialsCleaner> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::WeakPtrFactory<MockCredentialsCleaner> weak_ptr_factory_{this};
 };
 
 class CredentialsCleanerRunnerTest : public ::testing::Test {
@@ -117,6 +125,27 @@ TEST_F(CredentialsCleanerRunnerTest, CanBeCalledAgainBeforeFinished) {
   cleaning_tasks_runner->CleaningCompleted();  // cleaner2
 
   EXPECT_FALSE(cleaning_tasks_runner->HasPendingTasks());
+}
+
+TEST_F(CredentialsCleanerRunnerTest, ShutdownDropsPendingTasks) {
+  auto* cleaning_tasks_runner = GetRunner();
+  base::WeakPtr<CredentialsCleanerRunner> weak_runner =
+      cleaning_tasks_runner->GetWeakPtr();
+
+  auto cleaner = std::make_unique<MockCredentialsCleaner>();
+  base::WeakPtr<MockCredentialsCleaner> weak_cleaner = cleaner->GetWeakPtr();
+  EXPECT_CALL(*cleaner, NeedsCleaning).WillOnce(::testing::Return(true));
+  EXPECT_CALL(*cleaner, StartCleaning).Times(0);
+  cleaning_tasks_runner->MaybeAddCleaningTask(std::move(cleaner));
+  ASSERT_TRUE(cleaning_tasks_runner->HasPendingTasks());
+
+  cleaning_tasks_runner->Shutdown();
+
+  EXPECT_FALSE(weak_runner);
+  EXPECT_FALSE(weak_cleaner);
+  EXPECT_FALSE(cleaning_tasks_runner->HasPendingTasks());
+  // Calling StartCleaning() after shutdown has nothing to run.
+  cleaning_tasks_runner->StartCleaning();
 }
 
 }  // namespace password_manager

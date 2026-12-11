@@ -37,6 +37,12 @@ void CredentialsCleanerRunner::CleaningCompleted() {
   StartCleaningTask();
 }
 
+void CredentialsCleanerRunner::Shutdown() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  cleaning_in_progress_ = false;
+  cleaning_tasks_queue_ = {};
+}
+
 void CredentialsCleanerRunner::StartCleaningTask() {
   cleaning_in_progress_ = HasPendingTasks();
   if (!cleaning_in_progress_) {
