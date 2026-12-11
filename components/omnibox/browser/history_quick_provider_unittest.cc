@@ -907,6 +907,70 @@ TEST_F(HistoryQuickProviderTest, DoTrimHttpsScheme) {
   EXPECT_EQ(u"facebook.com", match.contents);
 }
 
+// HQP matches the input against the URL with escapes like "%3A" unescaped, so
+// the contents are highlighted where it matched. https://crbug.com/544560852
+TEST_F(HistoryQuickProviderTest, ContentsClassWithPercentEscapes) {
+  const std::string url =
+      "https://github.com/search?q=org%3AAnyDSL+vectorize&type=code";
+  constexpr int kMatch =
+      ACMatchClassification::MATCH | ACMatchClassification::URL;
+  constexpr int kUrl = ACMatchClassification::URL;
+
+  // In the contents, "q" is at offset 18, "org" at 20, "%3A" at 23 and
+  // "AnyDSL" at 26.
+  const struct {
+    std::u16string input;
+    ACMatchClassifications contents_class;
+  } kTestCases[] = {
+      // "A" and "Any" match the start of "AnyDSL", not the "A" in "%3A".
+      {u"q=org A",
+       {{0, kUrl},
+        {18, kMatch},
+        {19, kUrl},
+        {20, kMatch},
+        {23, kUrl},
+        {26, kMatch},
+        {27, kUrl}}},
+      {u"q=org Any",
+       {{0, kUrl},
+        {18, kMatch},
+        {19, kUrl},
+        {20, kMatch},
+        {23, kUrl},
+        {26, kMatch},
+        {29, kUrl}}},
+      // A prefix match can span an escape.
+      {u"github.com/search?q=org:any", {{0, kMatch}, {29, kUrl}}},
+      // An input with a '%' may be typing an escape, so it can still match one.
+      {u"org%3AAny",
+       {{0, kUrl}, {20, kMatch}, {23, kUrl}, {24, kMatch}, {29, kUrl}}},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.input);
+    AutocompleteInput input(test_case.input, metrics::OmniboxEventProto::OTHER,
+                            TestSchemeClassifier());
+    provider().Start(input, false);
+    AutocompleteMatch match =
+        QuickMatchToACMatch(BuildScoredHistoryMatch(url, test_case.input), 100);
+    ASSERT_EQ(u"github.com/search?q=org%3AAnyDSL+vectorize&type=code",
+              match.contents);
+    EXPECT_EQ(test_case.contents_class, match.contents_class);
+  }
+
+  // A trailing space doesn't extend the prefix match into "%3A". Only the end
+  // is checked, since platforms split "github.com" into words differently.
+  const std::u16string text = u"github.com/search?q=org ";
+  AutocompleteInput input(text, metrics::OmniboxEventProto::OTHER,
+                          TestSchemeClassifier());
+  provider().Start(input, false);
+  AutocompleteMatch match =
+      QuickMatchToACMatch(BuildScoredHistoryMatch(url, text), 100);
+  const ACMatchClassifications& classes = match.contents_class;
+  ASSERT_GE(classes.size(), 2u);
+  EXPECT_EQ(ACMatchClassification(20, kMatch), classes[classes.size() - 2]);
+  EXPECT_EQ(ACMatchClassification(23, kUrl), classes.back());
+}
+
 TEST_F(HistoryQuickProviderTest, CorrectAutocompleteWithTrailingSlash) {
   AutocompleteInput input(u"cr/", metrics::OmniboxEventProto::OTHER,
                           TestSchemeClassifier());

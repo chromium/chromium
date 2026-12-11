@@ -7,6 +7,8 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -17,6 +19,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_offset_string_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/memory_usage_estimator.h"
 #include "base/trace_event/trace_event.h"
@@ -30,6 +33,7 @@
 #include "components/omnibox/browser/autocomplete_scoring_signals_annotator.h"
 #include "components/omnibox/browser/history_url_provider.h"
 #include "components/omnibox/browser/in_memory_url_index.h"
+#include "components/omnibox/browser/in_memory_url_index_types.h"
 #include "components/omnibox/browser/keyword_provider.h"
 #include "components/omnibox/browser/match_compare.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
@@ -50,6 +54,33 @@
 
 namespace {
 constexpr int kAndroidHubMaxMatches = 5;
+
+// Finds `input` in the URL `contents`. HQP matches the input against the URL
+// with escapes like "%3A" unescaped (see omnibox::CleanUpUrlForMatching()), so
+// `contents` is unescaped the same way before matching, and the match offsets
+// are mapped back to `contents`. An input with a '%' is matched against
+// `contents` as is, since it may be typing an escape.
+TermMatches FindUrlTermMatches(std::u16string_view input,
+                               std::u16string_view contents) {
+  if (input.find(u'%') != std::u16string_view::npos ||
+      contents.find(u'%') == std::u16string_view::npos) {
+    return FindTermMatches(input, contents);
+  }
+  const std::string contents_utf8 = base::UTF16ToUTF8(contents);
+  base::OffsetAdjuster::Adjustments adjustments;
+  const std::u16string unescaped =
+      base::UnescapeAndDecodeUTF8URLComponentWithAdjustments(
+          contents_utf8,
+          base::UnescapeRule::SPACES | base::UnescapeRule::PATH_SEPARATORS |
+              base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS,
+          &adjustments);
+  TermMatches matches = FindTermMatches(input, unescaped);
+  // Map the offsets back to `contents_utf8`, then to `contents`.
+  std::vector<size_t> offsets = OffsetsFromTermMatches(matches);
+  base::OffsetAdjuster::UnadjustOffsets(adjustments, &offsets);
+  base::UTF8ToUTF16AndAdjustOffsets(contents_utf8, &offsets);
+  return ReplaceOffsetsInTermMatches(matches, offsets);
+}
 }  // namespace
 
 bool HistoryQuickProvider::disabled_ = false;
@@ -300,7 +331,7 @@ AutocompleteMatch HistoryQuickProvider::QuickMatchToACMatch(
             history_match.match_in_subdomain),
         base::UnescapeRule::SPACES, nullptr, nullptr, nullptr);
     auto contents_terms =
-        FindTermMatches(autocomplete_input_.text(), match.contents);
+        FindUrlTermMatches(autocomplete_input_.text(), match.contents);
     match.contents_class = ClassifyTermMatches(
         contents_terms, match.contents.size(),
         ACMatchClassification::MATCH | ACMatchClassification::URL,
