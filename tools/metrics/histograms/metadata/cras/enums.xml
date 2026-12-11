@@ -960,17 +960,6 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="CRAS_HFP_BATTERY_INDICATOR_ALL"/>
 </enum>
 
-<enum name="CrasHfpCodec">
-  <summary>
-    List of codec ids used for SCO audio, in Bluetooth Hands-free profile. This
-    list should be aligned with CRAS:
-    https://chromium.googlesource.com/chromiumos/third_party/adhd/+/main/cras/src/server/cras_hfp_slc.h
-  </summary>
-  <int value="0" label="HFP_CODEC_UNUSED"/>
-  <int value="1" label="HFP_CODEC_ID_CVSD"/>
-  <int value="2" label="HFP_CODEC_ID_MSBC"/>
-</enum>
-
 <enum name="CrasHfpMicSuperResolutionStatus">
   <summary>
     List of status types of Super Resolution for the bluetooth microphone audio.

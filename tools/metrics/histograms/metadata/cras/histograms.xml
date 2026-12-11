@@ -775,16 +775,6 @@ This collects each top-level device metric type. For example,
   </summary>
 </histogram>
 
-<histogram name="Cras.HfpWidebandSpeechSupported" enum="BooleanSupported"
-    expires_after="2023-03-26">
-  <owner>hychao@chromium.org</owner>
-  <owner>chromeos-audio@google.com</owner>
-  <summary>
-    For each single connection of bluetooth HFP audio device record whether it
-    supports wideband-speech feature or not.
-  </summary>
-</histogram>
-
 <histogram name="Cras.HighestDeviceDelayInput" units="units"
     expires_after="2024-09-22">
   <owner>yuhsuan@chromium.org</owner>
@@ -870,16 +860,6 @@ This collects each top-level device metric type. For example,
     <variant name=".10s" summary="10"/>
     <variant name=".30s" summary="30"/>
   </token>
-</histogram>
-
-<histogram name="Cras.kHfpWidebandSpeechSelectedCodec" enum="CrasHfpCodec"
-    expires_after="2022-12-01">
-  <owner>hychao@chromium.org</owner>
-  <owner>chromeos-audio@google.com</owner>
-  <summary>
-    For each single connection of bluetooth HFP record the result of codec
-    negotiation, if supported.
-  </summary>
 </histogram>
 
 <histogram name="Cras.MissedCallbackFirstTimeInput" units="seconds"
