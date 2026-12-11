@@ -31,6 +31,7 @@
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -184,9 +185,8 @@ ActionButtonContainerView::ActionButtonContainerView() {
           // We use the `action_button_row_` layer to parent the action buttons'
           // shadows. This is to ensure the action button shadows are correctly
           // updated when `action_button_row_` bounds are updated.
-          .SetPaintToLayer()
+          .SetPaintToLayer(ui::LAYER_NOT_DRAWN)
           .Build());
-  action_button_row_->layer()->SetFillsBoundsOpaquely(false);
 }
 
 ActionButtonContainerView::~ActionButtonContainerView() = default;
