@@ -40,6 +40,7 @@ BrowserNativeWidgetAura::~BrowserNativeWidgetAura() = default;
 void BrowserNativeWidgetAura::OnHostClosed() {
   browser_widget_ = nullptr;
   browser_view_ = nullptr;
+  browser_desktop_window_tree_host_ = nullptr;
   aura::client::SetVisibilityClient(GetNativeView()->GetRootWindow(), nullptr);
   DesktopNativeWidgetAura::OnHostClosed();
 }

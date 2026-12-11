@@ -72,8 +72,7 @@ class BrowserNativeWidgetAura : public views::DesktopNativeWidgetAura,
   raw_ptr<BrowserWidget> browser_widget_;
 
   // Owned by the RootWindow.
-  raw_ptr<BrowserDesktopWindowTreeHost, AcrossTasksDanglingUntriaged>
-      browser_desktop_window_tree_host_;
+  raw_ptr<BrowserDesktopWindowTreeHost> browser_desktop_window_tree_host_;
 
   std::unique_ptr<wm::VisibilityController> visibility_controller_;
 };
