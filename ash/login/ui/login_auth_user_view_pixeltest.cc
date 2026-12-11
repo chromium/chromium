@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <optional>
+#include <utility>
 
 #include "ash/login/login_screen_controller.h"
 #include "ash/login/mock_login_screen_client.h"
@@ -18,9 +19,11 @@
 #include "ash/test/pixel/ash_pixel_differ.h"
 #include "ash/test/pixel/ash_pixel_test_helper.h"
 #include "ash/test/pixel/ash_pixel_test_init_params.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "components/account_id/account_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/event_utils.h"
 #include "ui/views/controls/textfield/textfield.h"
@@ -319,6 +322,39 @@ TEST_P(LoginAuthUserViewPixelTest,
       GenerateScreenshotName("PinOnlyFilled"),
       /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 0 : 0,
       view_));
+}
+
+// Verifies the challenge-response (smart card) auth view in its initial and
+// failure states.
+TEST_P(LoginAuthUserViewPixelTest, ChallengeResponse) {
+  LoginAuthUserView::TestApi auth_test(view_);
+  auto client = std::make_unique<MockLoginScreenClient>();
+
+  SetUserCount(1);
+  SetAuthMethods(LoginAuthUserView::AUTH_CHALLENGE_RESPONSE);
+  ExpectModeVisibility(LoginAuthUserView::InputFieldMode::kNone);
+  ASSERT_TRUE(auth_test.challenge_response_button());
+  ASSERT_TRUE(auth_test.challenge_response_label());
+
+  views::test::RunScheduledLayout(container_);
+  EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+      GenerateScreenshotName("ChallengeResponseInitial"),
+      /*revision_number=*/0, view_));
+
+  EXPECT_CALL(*client, AuthenticateUserWithChallengeResponse_(_, _))
+      .WillOnce([](const AccountId& /*account_id*/,
+                   base::OnceCallback<void(bool)>& callback) {
+        std::move(callback).Run(false);
+      });
+  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
+                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
+  views::test::ButtonTestApi(auth_test.challenge_response_button())
+      .NotifyClick(event);
+
+  views::test::RunScheduledLayout(container_);
+  EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+      GenerateScreenshotName("ChallengeResponseFailure"),
+      /*revision_number=*/0, view_));
 }
 
 }  // namespace ash
