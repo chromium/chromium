@@ -10410,7 +10410,7 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_300s_20261027",
+                    "name": "Enabled_300s",
                     "params": {
                         "glic-warming-delay-ms": "300000"
                     },
