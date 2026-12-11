@@ -1159,7 +1159,7 @@
       "--enable-features=SystemCursorSizeSupported",
       "--disable-headless-mode"
     ],
-    "expires": "Dec 1, 2026"
+    "expires": "Dec 1, 2027"
   },
   {
     "prefix": "event-timing-navigation-events",
