@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
@@ -30,7 +31,8 @@ import org.chromium.url.JUnitTestGURLs;
 /** Unit tests for {@link SearchProviderInfoDelegate}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SearchProviderInfoDelegateUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TemplateUrlService mTemplateUrlService;
 

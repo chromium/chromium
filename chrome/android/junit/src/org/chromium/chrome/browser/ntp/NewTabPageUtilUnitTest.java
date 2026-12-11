@@ -26,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.FeatureOverrides;
@@ -49,7 +50,8 @@ import org.chromium.components.browser_ui.widget.displaystyle.VerticalDisplaySty
  */
 @RunWith(BaseRobolectricTestRunner.class)
 public class NewTabPageUtilUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private static final String PADDING_STYLE_PARAM = "padding_style";
 
