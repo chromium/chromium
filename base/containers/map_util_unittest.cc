@@ -7,11 +7,22 @@
 
 #include "base/containers/map_util.h"
 
+#include <compare>
+#include <functional>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/transparent_hash.h"
+#include "base/containers/unique_ptr_adapters.h"
+#include "base/memory/raw_ptr.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -319,6 +330,95 @@ TEST(MapUtilTest, GetOrCreateInferKeyType) {
 
   EXPECT_EQ(GetOrCreate(pair_mapping, {4, "baz"}, [] { return "qux"; }), "qux");
 }
+
+TEST(MapUtilTest, EraseKey) {
+  std::map<std::string, int, std::less<>> map{{"alpha", 1}, {"beta", 2}};
+  std::string_view sv = "alpha";
+  EXPECT_EQ(EraseKey(map, sv), 1u);
+  EXPECT_EQ(EraseKey(map, sv), 0u);
+  EXPECT_THAT(map, testing::ElementsAre(testing::Pair("beta", 2)));
+
+  std::unordered_map<std::string, int, TransparentHashAs<std::string_view>,
+                     TransparentEqualAs<std::string_view>>
+      unordered_map{{"alpha", 1}, {"beta", 2}};
+  EXPECT_EQ(EraseKey(unordered_map, sv), 1u);
+  EXPECT_EQ(EraseKey(unordered_map, sv), 0u);
+  EXPECT_THAT(unordered_map, testing::ElementsAre(testing::Pair("beta", 2)));
+
+  std::unordered_set<std::string, TransparentHashAs<std::string_view>,
+                     TransparentEqualAs<std::string_view>>
+      unordered_set{"alpha", "beta"};
+  EXPECT_EQ(EraseKey(unordered_set, sv), 1u);
+  EXPECT_EQ(EraseKey(unordered_set, sv), 0u);
+  EXPECT_THAT(unordered_set, testing::ElementsAre("beta"));
+
+  std::set<std::unique_ptr<int>, UniquePtrComparator> set;
+  auto owned1 = std::make_unique<int>(42);
+  auto owned2 = std::make_unique<int>(99);
+  int* ptr1 = owned1.get();
+  int* ptr2 = owned2.get();
+  set.insert(std::move(owned1));
+  set.insert(std::move(owned2));
+  EXPECT_EQ(EraseKey(set, ptr1), 1u);
+  EXPECT_EQ(EraseKey(set, ptr1), 0u);
+  EXPECT_EQ(set.size(), 1u);
+  EXPECT_TRUE(set.contains(ptr2));
+
+  // Heterogeneous erase of `raw_ptr<int>` map keys. Use `const int*` so the
+  // lookup key is not implicitly convertible to `raw_ptr<int>`, ensuring
+  // heterogeneous lookup is actually exercised.
+  auto val_a = std::make_unique<int>(1);
+  auto val_b = std::make_unique<int>(2);
+  const int* ptr_a = val_a.get();
+  std::map<raw_ptr<int>, int> raw_ptr_map{{val_a.get(), 10}, {val_b.get(), 20}};
+  EXPECT_EQ(EraseKey(raw_ptr_map, ptr_a), 1u);
+  EXPECT_EQ(EraseKey(raw_ptr_map, ptr_a), 0u);
+  EXPECT_THAT(raw_ptr_map,
+              testing::ElementsAre(testing::Pair(val_b.get(), 20)));
+
+  std::unordered_map<raw_ptr<int>, int> raw_ptr_unordered_map{
+      {val_a.get(), 10}, {val_b.get(), 20}};
+  EXPECT_EQ(EraseKey(raw_ptr_unordered_map, ptr_a), 1u);
+  EXPECT_EQ(EraseKey(raw_ptr_unordered_map, ptr_a), 0u);
+  EXPECT_THAT(raw_ptr_unordered_map,
+              testing::ElementsAre(testing::Pair(val_b.get(), 20)));
+
+  // Braced-init-list key type inference via default
+  // `Key = Container::key_type`.
+  std::map<std::pair<int, std::string>, int> pair_map{{{3, "foo"}, 7}};
+  EXPECT_EQ(EraseKey(pair_map, {3, "foo"}), 1u);
+  EXPECT_EQ(EraseKey(pair_map, {3, "foo"}), 0u);
+  EXPECT_TRUE(pair_map.empty());
+}
+
+template <typename Container, typename Key>
+concept CanEraseKey = requires(Container& container, const Key& key) {
+  EraseKey(container, key);
+};
+
+struct NonDefaultConstructible {
+  explicit NonDefaultConstructible(int v) : value(v) {}
+  auto operator<=>(const NonDefaultConstructible&) const = default;
+  int value;
+};
+
+static_assert(
+    CanEraseKey<std::map<std::string, int, std::less<>>, std::string_view>);
+static_assert(CanEraseKey<std::map<int, NonDefaultConstructible>, int>);
+static_assert(
+    CanEraseKey<std::set<NonDefaultConstructible>, NonDefaultConstructible>);
+static_assert(CanEraseKey<std::map<int, NonMovableValue>, int>);
+static_assert(
+    CanEraseKey<std::set<std::unique_ptr<int>, UniquePtrComparator>, int*>);
+static_assert(CanEraseKey<std::map<raw_ptr<int>, int>, const int*>);
+static_assert(CanEraseKey<std::unordered_map<raw_ptr<int>, int>, const int*>);
+static_assert(!CanEraseKey<std::multimap<int, int>, int>);
+static_assert(!CanEraseKey<std::multiset<int>, int>);
+static_assert(!CanEraseKey<std::unordered_multimap<int, int>, int>);
+static_assert(!CanEraseKey<std::unordered_multiset<int>, int>);
+static_assert(!CanEraseKey<const std::map<int, int>, int>);
+static_assert(!CanEraseKey<const std::set<int>, int>);
+static_assert(!CanEraseKey<std::string, char>);
 
 }  // namespace
 

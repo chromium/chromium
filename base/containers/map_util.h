@@ -5,6 +5,8 @@
 #ifndef BASE_CONTAINERS_MAP_UTIL_H_
 #define BASE_CONTAINERS_MAP_UTIL_H_
 
+#include <stddef.h>
+
 #include <concepts>
 #include <memory>
 #include <tuple>
@@ -123,6 +125,45 @@ internal::MappedType<Map>& GetOrCreate(Map& map, Key&& key) {
                           std::forward_as_tuple());
   }
   return it->second;
+}
+
+// Erases the element matching `key` from a unique-key associative container,
+// returning the number of elements removed (0 or 1).
+//
+// Useful for standard associative containers with transparent
+// comparators/hashers:
+// - `std::map`
+// - `std::set`
+// - `std::unordered_map`
+// - `std::unordered_set`
+//
+// Unlike `container.erase(key)`, this performs a heterogeneous lookup without
+// constructing a temporary `key_type`. For example, given a
+// `std::set<std::unique_ptr<T>, ...>` container, `container.erase(t)` wouldn't
+// work today because it would require building a new `std::unique_ptr` to
+// remove it.
+//
+// Prefer `container.erase(key)` directly when the container already supports
+// heterogeneous erase (such as `base::flat_map` or `absl::flat_hash_map`).
+//
+// TODO(crbug.com/501142609): Remove once libc++ implements C++23 P2077R3:
+// https://github.com/llvm/llvm-project/issues/105165.
+template <typename Container, typename Key = Container::key_type>
+  requires requires(Container& container,
+                    typename Container::value_type&& value) {
+    // Reject multi-key containers (whose `insert()` returns `iterator` instead
+    // of `std::pair<iterator, bool>`), where `find()` + `erase()` would
+    // silently erase only one matching element.
+    {
+      container.insert(std::move(value))
+    } -> std::same_as<std::pair<typename Container::iterator, bool>>;
+  }
+constexpr size_t EraseKey(Container& container, const Key& key) {
+  if (auto it = container.find(key); it != container.end()) {
+    container.erase(it);
+    return 1;
+  }
+  return 0;
 }
 
 }  // namespace base
