@@ -1024,14 +1024,18 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
         const bool chro_menu_search_enabled =
             base::FeatureList::IsEnabled(features::kChroMenuSearch);
         if (!chro_menu_search_enabled) {
-          section.AddSubmenu(kActionFindAndEditSubmenu,
-                             [](AppMenuBuilder& sub) {
-                               sub.AddAction(kActionFind)
-                                   .AddDivider()
-                                   .AddAction(actions::kActionCut)
-                                   .AddAction(actions::kActionCopy)
-                                   .AddAction(actions::kActionPaste);
-                             });
+          section.AddSubmenu(
+              kActionFindAndEditSubmenu,
+              [](AppMenuBuilder& sub) {
+                sub.AddAction(kActionFind)
+                    .AddDivider()
+                    .AddAction(actions::kActionCut,
+                               {.element_id = AppMenuModel::kCutMenuItem})
+                    .AddAction(actions::kActionCopy)
+                    .AddAction(actions::kActionPaste,
+                               {.element_id = AppMenuModel::kPasteMenuItem});
+              },
+              {.element_id = AppMenuModel::kFindAndEditMenuItem});
         }
 
         const int save_and_share_string_id =
@@ -1135,9 +1139,11 @@ void ActionAppMenuManager::AddToolsAndActionsActions(
               if (chro_menu_search_enabled) {
                 sub.AddAction(kActionFind)
                     .AddDivider()
-                    .AddAction(actions::kActionCut)
+                    .AddAction(actions::kActionCut,
+                               {.element_id = AppMenuModel::kCutMenuItem})
                     .AddAction(actions::kActionCopy)
-                    .AddAction(actions::kActionPaste)
+                    .AddAction(actions::kActionPaste,
+                               {.element_id = AppMenuModel::kPasteMenuItem})
                     .AddDivider()
                     .AddHeader(IDS_APP_MENU_MORE_TOOLS_HEADER);
               }
@@ -1474,13 +1480,18 @@ void ActionAppMenuManager::AddWebAppActions(actions::ActionItem* root) {
                  .item_height = AppMenuActionItem::ItemHeight::kExpanded})
             .AddDivider(ui::MenuSeparatorType::SPACING_SEPARATOR)
             .AddAction(kActionPrint)
-            .AddSubmenu(kActionFindAndEditSubmenu, [](AppMenuBuilder& sub) {
-              sub.AddAction(kActionFind)
-                  .AddDivider()
-                  .AddAction(actions::kActionCut)
-                  .AddAction(actions::kActionCopy)
-                  .AddAction(actions::kActionPaste);
-            });
+            .AddSubmenu(
+                kActionFindAndEditSubmenu,
+                [](AppMenuBuilder& sub) {
+                  sub.AddAction(kActionFind)
+                      .AddDivider()
+                      .AddAction(actions::kActionCut,
+                                 {.element_id = AppMenuModel::kCutMenuItem})
+                      .AddAction(actions::kActionCopy)
+                      .AddAction(actions::kActionPaste,
+                                 {.element_id = AppMenuModel::kPasteMenuItem});
+                },
+                {.element_id = AppMenuModel::kFindAndEditMenuItem});
 
         if (media_router::MediaRouterEnabled(
                 browser_window_interface_->GetProfile())) {
