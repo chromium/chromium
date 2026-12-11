@@ -13,6 +13,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ui/views/ttc/test/fake_ttc_view_delegate.h"
+#include "chrome/browser/ui/views/ttc/ttc_overflow_menu_model.h"
 #include "chrome/browser/ui/views/voice/waveform_mode.h"
 #include "chrome/browser/ui/views/voice/waveform_view.h"
 #include "chrome/grit/generated_resources.h"
@@ -25,8 +26,10 @@
 #include "ui/events/event.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/controls/button/button_controller.h"
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/view.h"
@@ -165,17 +168,24 @@ TEST_F(TtcVoicePlateTest, MuteButtonTogglesMicMuted) {
   EXPECT_EQ(delegate_.toggle_mic_muted_count(), 1);
 }
 
-TEST_F(TtcVoicePlateTest, CloseButtonEndsSession) {
+TEST_F(TtcVoicePlateTest, MoreButtonOpensTtcMenu) {
   auto voice_plate = CreateVoicePlate();
   voice_plate->Show();
-  auto* close_button = GetView<views::ImageButton>(
-      *voice_plate, TtcVoicePlate::kCloseButtonElementId);
-  ASSERT_NE(close_button, nullptr);
+  auto* more_button = GetView<views::ImageButton>(
+      *voice_plate, TtcVoicePlate::kMoreButtonElementId);
+  ASSERT_NE(more_button, nullptr);
+  const std::u16string more_options =
+      l10n_util::GetStringUTF16(IDS_TTC_VOICE_PLATE_MORE_OPTIONS);
+  EXPECT_EQ(more_button->GetAccessibleName(), more_options);
+  EXPECT_EQ(more_button->GetTooltipText(), more_options);
 
-  ui::MouseEvent click_event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), base::TimeTicks::Now(), 0, 0);
-  views::test::ButtonTestApi(close_button).NotifyClick(click_event);
-  EXPECT_EQ(delegate_.end_session_count(), 1);
+  more_button->button_controller()->NotifyClick();
+  EXPECT_NE(GetView<views::MenuItemView>(
+                *voice_plate, TtcOverflowMenuModel::kCloseItemElementId),
+            nullptr);
+  EXPECT_NE(GetView<views::MenuItemView>(
+                *voice_plate, TtcOverflowMenuModel::kPinItemElementId),
+            nullptr);
 }
 
 TEST_F(TtcVoicePlateTest, AccessibleTitleRoleAndStatusName) {

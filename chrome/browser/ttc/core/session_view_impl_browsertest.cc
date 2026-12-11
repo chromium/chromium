@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -38,6 +39,7 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_interactive_browser_test_base.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -46,7 +48,9 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_view.h"
+#include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
 #include "chrome/browser/ui/views/ttc/ttc_confirmation_view.h"
+#include "chrome/browser/ui/views/ttc/ttc_overflow_menu_model.h"
 #include "chrome/browser/ui/views/ttc/ttc_voice_plate.h"
 #include "chrome/browser/ui/views/voice/waveform_mode.h"
 #include "chrome/browser/ui/views/voice/waveform_view.h"
@@ -166,6 +170,10 @@ class SessionViewImplBrowserTest : public TtcInteractiveBrowserTestBase {
     return GetPlateBounds().y() >= min_top;
   }
 
+  PinnedToolbarActionsModel& pinned_actions() {
+    return CHECK_DEREF(PinnedToolbarActionsModel::Get(profile()));
+  }
+
   int chime_count_ = 0;
   base::AutoReset<base::RepeatingClosure> chime_override_ =
       SetHotlAttentionChimeCallbackForTesting(
@@ -208,7 +216,8 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, EndSessionTearsDownUI) {
     StartSession(),
     WaitForShow(TtcVoicePlate::kViewElementId),
 
-    PressButton(TtcVoicePlate::kCloseButtonElementId),
+    PressButton(TtcVoicePlate::kMoreButtonElementId),
+    SelectMenuItem(TtcOverflowMenuModel::kCloseItemElementId),
 
     WaitForHide(TtcVoicePlate::kViewElementId),
     CheckHasSession(false)
@@ -905,6 +914,29 @@ IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, MuteButtonFollowsMicMuted) {
                       l10n_util::GetStringUTF16(IDS_TTC_VOICE_PLATE_MUTE)),
     CheckViewProperty(TtcVoicePlate::kWaveformElementId,
                       &voice::WaveformView::mode, voice::WaveformMode::kLive)
+  );
+  // clang-format on
+}
+
+IN_PROC_BROWSER_TEST_F(SessionViewImplBrowserTest, MenuPinsToolbarButton) {
+  // clang-format off
+  RunTestSequence(
+    Do([this]() {
+      pinned_actions().UpdatePinnedState(kActionTtcToolbar, false);
+    }),
+    StartSession(),
+    WaitForShow(TtcVoicePlate::kViewElementId),
+    PressButton(TtcVoicePlate::kMoreButtonElementId),
+
+    SelectMenuItem(TtcOverflowMenuModel::kPinItemElementId),
+    CheckResult([this]() {
+      return pinned_actions().Contains(kActionTtcToolbar);
+    }, true),
+
+    SelectMenuItem(TtcOverflowMenuModel::kPinItemElementId),
+    CheckResult([this]() {
+      return pinned_actions().Contains(kActionTtcToolbar);
+    }, false)
   );
   // clang-format on
 }

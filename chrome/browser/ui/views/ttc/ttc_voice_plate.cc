@@ -11,12 +11,13 @@
 #include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/ttc/ttc_overflow_menu_model.h"
 #include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
 #include "chrome/browser/ui/views/voice/mute_button.h"
+#include "chrome/browser/ui/views/voice/overflow_menu_button.h"
 #include "chrome/browser/ui/views/voice/waveform_mode.h"
 #include "chrome/browser/ui/views/voice/waveform_view.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -28,6 +29,7 @@
 #include "ui/views/controls/button/image_button.h"
 #include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/highlight_path_generator.h"
+#include "ui/views/controls/menu/menu_types.h"
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/flex_layout_types.h"
 #include "ui/views/view.h"
@@ -36,6 +38,7 @@
 namespace ttc {
 
 using voice::MuteButton;
+using voice::OverflowMenuButton;
 using voice::WaveformMode;
 using voice::WaveformView;
 
@@ -74,7 +77,7 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcVoicePlate, kWaveformElementId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcVoicePlate, kMuteButtonElementId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcVoicePlate,
                                       kSaveDebugTraceButtonElementId);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcVoicePlate, kCloseButtonElementId);
+DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(TtcVoicePlate, kMoreButtonElementId);
 
 TtcVoicePlate::TtcVoicePlate(views::View* anchor_view,
                              TtcViewDelegate& delegate)
@@ -138,28 +141,17 @@ TtcVoicePlate::TtcVoicePlate(views::View* anchor_view,
                                    kSaveDebugTraceButtonElementId);
   }
 
-  views::ImageButton* close_button =
-      contents->AddChildView(views::CreateVectorImageButtonWithNativeTheme(
-          base::BindRepeating(&TtcViewDelegate::EndSessionAsync,
-                              base::Unretained(&delegate)),
-          features::IsRoundedIconsEnabled()
-              ? vector_icons::kCloseIcon
-              : vector_icons::kCloseChromeRefreshOldIcon,
-          lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_ICON_SIZE),
-          ui::kColorSysOnSurface, ui::kColorIconDisabled,
-          ui::kColorSysOnSurface));
-  close_button->SetBorder(views::CreateEmptyBorder(
-      lp->GetInsetsMetric(views::InsetsMetric::INSETS_VECTOR_IMAGE_BUTTON)));
-  views::InstallCircleHighlightPathGenerator(close_button);
-  close_button->SetAccessibleName(l10n_util::GetStringUTF16(IDS_ACCNAME_CLOSE));
-  close_button->SetTooltipText(l10n_util::GetStringUTF16(IDS_CLOSE));
-  close_button->SetProperty(
+  OverflowMenuButton* const more_button =
+      contents->AddChildView(std::make_unique<OverflowMenuButton>(
+          std::make_unique<TtcOverflowMenuModel>(delegate),
+          l10n_util::GetStringUTF16(IDS_TTC_VOICE_PLATE_MORE_OPTIONS),
+          views::MenuAnchorPosition::kTopLeft));
+  more_button->SetProperty(
       views::kMarginsKey,
       gfx::Insets::TLBR(
           0, lp->GetDistanceMetric(DISTANCE_TOAST_BUBBLE_BETWEEN_CHILD_SPACING),
           0, 0));
-  close_button->SetProperty(views::kElementIdentifierKey,
-                            kCloseButtonElementId);
+  more_button->SetProperty(views::kElementIdentifierKey, kMoreButtonElementId);
 
   SetAccessibleTitle(l10n_util::GetStringUTF16(IDS_TTC_ENTRYPOINT_LABEL));
   // The plate is recreated each time it moves to another window. An alert
