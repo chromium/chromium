@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -64,7 +65,8 @@ public class BrowserCommandDelegateUnitTest {
         protected void removeDialogView(@Nullable PropertyModel model) {}
     }
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private MenuOrKeyboardActionController mController;
     @Mock private TabModelSelector mTabModelSelector;
@@ -83,14 +85,9 @@ public class BrowserCommandDelegateUnitTest {
 
     @Before
     public void setUp() {
-        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
-        when(mController.onMenuOrKeyboardAction(anyInt(), anyBoolean())).thenReturn(true);
-
         IncognitoUtilsJni.setInstanceForTesting(mIncognitoUtilsJniMock);
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(true);
         FeedbackPolicyManager.setInstanceForTesting(mFeedbackPolicyManager);
-        when(mFeedbackPolicyManager.isUserFeedbackAllowed()).thenReturn(true);
 
         mModalDialogManager = new ModalDialogManager(new NoOpPresenter(), ModalDialogType.APP);
         mModalDialogManager.registerPresenter(new NoOpPresenter(), ModalDialogType.TAB);
@@ -117,8 +114,19 @@ public class BrowserCommandDelegateUnitTest {
                         mController);
     }
 
+    private void stubCurrentTabModelWithProfile() {
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+    }
+
+    private void stubControllerAcceptsActions() {
+        when(mController.onMenuOrKeyboardAction(anyInt(), anyBoolean())).thenReturn(true);
+    }
+
     @Test
     public void testHubMode_EnablesWindowCommands_DisablesActiveTabCommands() {
+        stubCurrentTabModelWithProfile();
+        stubControllerAcceptsActions();
         mIsCurrentTabVisible = false;
 
         // One representative command per category is tested below:
@@ -142,6 +150,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testCustomTab_DisablesTabbedCommands_EnablesSingleTabCommands() {
+        stubCurrentTabModelWithProfile();
         // One representative command per category is tested below:
         // 1. Tabbed-window command (disabled in Custom Tabs / PWAs).
         assertFalse(mCustomTabDelegate.isCommandEnabled(ChromeCommandIds.NEW_TAB));
@@ -156,17 +165,21 @@ public class BrowserCommandDelegateUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
     public void testNewTab_RoutesBasedOnIncognitoStateAndPolicy() {
+        stubCurrentTabModelWithProfile();
+        stubControllerAcceptsActions();
+
         when(mTabModel.isIncognito()).thenReturn(false);
         doReturn(false).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.NEW_TAB));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.new_tab_menu_id), eq(false));
 
-        when(mTabModel.isIncognito()).thenReturn(true);
+        // Forced incognito takes precedence even when the current tab model is not incognito.
+        doReturn(true).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.NEW_TAB));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.new_incognito_tab_menu_id), eq(false));
 
-        when(mTabModel.isIncognito()).thenReturn(false);
-        doReturn(true).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
+        doReturn(false).when(mIncognitoUtilsJniMock).getIncognitoModeForced(any());
+        when(mTabModel.isIncognito()).thenReturn(true);
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.NEW_TAB));
         verify(mController, times(2))
                 .onMenuOrKeyboardAction(eq(R.id.new_incognito_tab_menu_id), eq(false));
@@ -175,6 +188,9 @@ public class BrowserCommandDelegateUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INCOGNITO_MODE_FORCED_ANDROID)
     public void testNewWindow_RespectsMultiInstanceAndIncognitoForced() {
+        stubCurrentTabModelWithProfile();
+        stubControllerAcceptsActions();
+
         MultiWindowUtils.setMultiInstanceApi31EnabledForTesting(false);
         assertFalse(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.NEW_WINDOW));
 
@@ -191,6 +207,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testFeedback_RespectsPolicy() {
+        stubControllerAcceptsActions();
         when(mFeedbackPolicyManager.isUserFeedbackAllowed()).thenReturn(true);
         assertTrue(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FEEDBACK));
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FEEDBACK));
@@ -224,6 +241,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testTabModalDialog_BlocksMenuFindAndPrint_KeepsOtherCommands() {
+        stubCurrentTabModelWithProfile();
         mModalDialogManager.showDialog(mDialogModel, ModalDialogType.TAB);
         for (int blockedCommand :
                 new int[] {
@@ -250,6 +268,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testFocusPaneCommands() {
+        stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FOCUS_NEXT_PANE));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.switch_keyboard_focus_row), eq(false));
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FOCUS_PREVIOUS_PANE));
@@ -274,6 +293,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testFullscreen_DisablesTopChromeCommands_KeepsTabAndPageCommands() {
+        stubCurrentTabModelWithProfile();
         mIsFullscreen = true;
 
         // One representative command per fullscreen-disabled category:
@@ -298,6 +318,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testToggleVerticalTabsCollapse() {
+        stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.TOGGLE_VERTICAL_TABS_COLLAPSE));
         verify(mController)
                 .onMenuOrKeyboardAction(eq(R.id.toggle_vertical_tabs_collapse), eq(false));
@@ -312,6 +333,7 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testDuplicateTab() {
+        stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.DUPLICATE_TAB));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.duplicate_tab_menu_id), eq(false));
 
@@ -323,6 +345,7 @@ public class BrowserCommandDelegateUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testFullscreen_EnabledWhenFeatureOnAndTabVisible() {
+        stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.isCommandEnabled(ChromeCommandIds.FULLSCREEN));
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FULLSCREEN));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.fullscreen_button), eq(false));
@@ -342,6 +365,8 @@ public class BrowserCommandDelegateUnitTest {
 
     @Test
     public void testFindCommands() {
+        stubCurrentTabModelWithProfile();
+        stubControllerAcceptsActions();
         assertTrue(mTabbedDelegate.executeCommand(ChromeCommandIds.FIND));
         verify(mController).onMenuOrKeyboardAction(eq(R.id.find_in_page_id), eq(false));
 
