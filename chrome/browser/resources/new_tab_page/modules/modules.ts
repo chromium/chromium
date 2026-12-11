@@ -132,6 +132,8 @@ export class ModulesElement extends ModulesElementBase {
 
   private maxColumnCount_: number =
       loadTimeData.getInteger('modulesMaxColumnCount');
+  private readonly modulesLoadTimeout_: number =
+      loadTimeData.getInteger('modulesLoadTimeout');
   private availableWidth_: number = 0;
   private containerMaxWidth_: number = 0;
   private eventTracker_: EventTracker = new EventTracker();
@@ -142,6 +144,9 @@ export class ModulesElement extends ModulesElementBase {
   private availableModulesIds_: Set<string>|null = null;
   private moduleLoadPromise_: Promise<void>|null = null;
   private widgetPlatformState_: WidgetPlatformState|null = null;
+  private attemptedWidgetModuleIds_: Set<string> = new Set();
+  private loadingWidgetModuleIds_: Set<string> = new Set();
+  private initialWidgetPlatformLoadComplete_: boolean = false;
   // TODO(crbug.com/385174675): Remove |modulesReloadable_| flag when safe.
   // Otherwise, when Microsoft modules are enabled ToT, the current
   // behavior gated by |modulesReloadable_| should become the default module
@@ -257,6 +262,8 @@ export class ModulesElement extends ModulesElementBase {
     }
     this.removeWidgetPlatformStateListener_?.();
     this.removeWidgetPlatformStateListener_ = null;
+    this.initialWidgetPlatformLoadComplete_ = false;
+    this.attemptedWidgetModuleIds_.clear();
 
     this.eventTracker_.removeAll();
   }
@@ -336,30 +343,116 @@ export class ModulesElement extends ModulesElementBase {
     this.disabledModules_ = {all: false, ids: [...disabledIds]};
 
     if (this.moduleInstances_.length > 0) {
-      const layoutById = new Map(
-          state.layout.map((item, index) => [item.moduleId, {item, index}]));
-      let spansChanged = false;
-      for (const instance of this.moduleInstances_) {
-        const size = layoutById.get(instance.descriptor.id)?.item.size;
-        if (size &&
-            (instance.colSpan !== size.colSpan ||
-             instance.rowSpan !== size.rowSpan)) {
-          instance.colSpan = size.colSpan;
-          instance.rowSpan = size.rowSpan;
-          spansChanged = true;
-        }
-      }
-      const sorted = [...this.moduleInstances_].sort(
-          (a, b) => (layoutById.get(a.descriptor.id)?.index ?? Infinity) -
-              (layoutById.get(b.descriptor.id)?.index ?? Infinity));
-      const orderChanged =
-          sorted.some((instance, i) => instance !== this.moduleInstances_[i]);
-      if (orderChanged || spansChanged) {
+      const {sorted, changed} = this.applyWidgetPlatformLayoutToInstances_(
+          this.moduleInstances_, state);
+      if (changed) {
         this.moduleInstances_ = sorted;
       }
     }
-    // TODO(b/584874558): Dynamically load modules enabled after initial NTP
-    // load.
+    if (this.initialWidgetPlatformLoadComplete_ && this.isConnected) {
+      void this.loadNewlyEnabledWidgetModules_(state);
+    }
+  }
+
+  private applyWidgetPlatformLayoutToInstances_(
+      instances: ModuleInstance[], state: WidgetPlatformState):
+      {sorted: ModuleInstance[], changed: boolean} {
+    if (instances.length === 0) {
+      return {sorted: instances, changed: false};
+    }
+    const layoutById = new Map(
+        state.layout.map((item, index) => [item.moduleId, {item, index}]));
+    let spansChanged = false;
+    for (const instance of instances) {
+      const size = layoutById.get(instance.descriptor.id)?.item.size;
+      if (size &&
+          (instance.colSpan !== size.colSpan ||
+           instance.rowSpan !== size.rowSpan)) {
+        instance.colSpan = size.colSpan;
+        instance.rowSpan = size.rowSpan;
+        spansChanged = true;
+      }
+    }
+    const sorted = [...instances].sort(
+        (a, b) => (layoutById.get(a.descriptor.id)?.index ?? Infinity) -
+            (layoutById.get(b.descriptor.id)?.index ?? Infinity));
+    const orderChanged =
+        sorted.some((instance, i) => instance !== instances[i]);
+    return {sorted, changed: orderChanged || spansChanged};
+  }
+
+  private async loadNewlyEnabledWidgetModules_(state: WidgetPlatformState):
+      Promise<void> {
+    const loadedIds =
+        new Set(this.moduleInstances_.map(instance => instance.descriptor.id));
+    const idsToLoad: string[] = [];
+    const seenIds = new Set<string>();
+    for (const item of state.layout) {
+      const id = item.moduleId;
+      if (item.enabled && !loadedIds.has(id) &&
+          !this.attemptedWidgetModuleIds_.has(id) &&
+          !this.loadingWidgetModuleIds_.has(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        idsToLoad.push(id);
+      }
+    }
+    if (idsToLoad.length === 0) {
+      return;
+    }
+
+    for (const id of idsToLoad) {
+      this.attemptedWidgetModuleIds_.add(id);
+      this.loadingWidgetModuleIds_.add(id);
+    }
+
+    let loadedModules: Array<Module|null>;
+    try {
+      loadedModules = await Promise.all(idsToLoad.map(
+          id => ModuleRegistry.getInstance().initializeModuleById(
+              id, this.modulesLoadTimeout_)));
+    } finally {
+      for (const id of idsToLoad) {
+        this.loadingWidgetModuleIds_.delete(id);
+      }
+    }
+
+    if (!this.isConnected || !this.widgetPlatformState_) {
+      return;
+    }
+
+    const latestState = this.widgetPlatformState_;
+    const currentLoadedIds =
+        new Set(this.moduleInstances_.map(instance => instance.descriptor.id));
+
+    const newModuleInstances: ModuleInstance[] = [];
+    const newlyLoadedIds: string[] = [];
+    for (let i = 0; i < idsToLoad.length; i++) {
+      const id = idsToLoad[i]!;
+      const loadedModule = loadedModules[i];
+      if (currentLoadedIds.has(id) || !loadedModule) {
+        continue;
+      }
+      const instances = createModuleInstances(loadedModule);
+      if (instances.length === 0) {
+        continue;
+      }
+      newModuleInstances.push(...instances);
+      newlyLoadedIds.push(id);
+      currentLoadedIds.add(id);
+    }
+
+    if (newModuleInstances.length > 0) {
+      const {sorted} = this.applyWidgetPlatformLayoutToInstances_(
+          [...this.moduleInstances_, ...newModuleInstances], latestState);
+      this.moduleInstances_ = sorted;
+      this.pageHandler_.onModulesLoadedWithData(newlyLoadedIds);
+      const visibleInstances = this.moduleInstances_.filter(
+          instance => !this.moduleDisabled_(instance));
+      recordSmallCount(
+          'NewTabPage.Modules.ReloadedModulesCount', visibleInstances.length);
+      this.recordModuleLoadedWithModules_(
+          /*onNtpLoad=*/ false, visibleInstances);
+    }
   }
 
   /**
@@ -372,14 +465,20 @@ export class ModulesElement extends ModulesElementBase {
     let modules: Module[];
     let modulesEligibleForRemoval: string[] = [];
     if (this.widgetPlatformEnabled_) {
-      const [modulesIdNamesResponse, , loadedModules] = await Promise.all([
-        this.pageHandler_.getModulesIdNames(),
-        WidgetPlatformProxy.getInstance().getState(),
-        ModuleRegistry.getInstance().initializeWidgetPlatformModules(
-            loadTimeData.getInteger('modulesLoadTimeout')),
-      ]);
+      const [modulesIdNamesResponse, initialState, loadedModules] =
+          await Promise.all([
+            this.pageHandler_.getModulesIdNames(),
+            WidgetPlatformProxy.getInstance().getState(),
+            ModuleRegistry.getInstance().initializeWidgetPlatformModules(
+                this.modulesLoadTimeout_),
+          ]);
       modulesIdNames = modulesIdNamesResponse.data;
       this.availableModulesIds_ = new Set(modulesIdNames.map(m => m.id));
+      for (const item of initialState.layout) {
+        if (item.enabled) {
+          this.attemptedWidgetModuleIds_.add(item.moduleId);
+        }
+      }
       modules = loadedModules;
     } else {
       const [modulesIdNamesResponse, modulesEligibleForRemovalResponse] =
@@ -390,7 +489,7 @@ export class ModulesElement extends ModulesElementBase {
       modulesIdNames = modulesIdNamesResponse.data;
       modules = await ModuleRegistry.getInstance().initializeModulesHavingIds(
           modulesIdNames.map((m: ModuleIdName) => m.id),
-          loadTimeData.getInteger('modulesLoadTimeout'));
+          this.modulesLoadTimeout_);
 
       // We only want to remove modules that are both eligible for auto removal
       // and will currently load on the NTP. Otherwise, we postpone the auto
@@ -413,8 +512,11 @@ export class ModulesElement extends ModulesElementBase {
 
       this.handleModulesAutoRemoval_(modulesEligibleForRemoval);
     }
-    if (this.widgetPlatformEnabled_ && this.widgetPlatformState_) {
-      this.applyWidgetPlatformState_(this.widgetPlatformState_);
+    if (this.widgetPlatformEnabled_ && this.isConnected) {
+      this.initialWidgetPlatformLoadComplete_ = true;
+      if (this.widgetPlatformState_) {
+        this.applyWidgetPlatformState_(this.widgetPlatformState_);
+      }
     }
     this.recordInitialLoadMetrics_(modules, modulesIdNames);
     this.dispatchEvent(new CustomEvent<number|null>(
@@ -437,9 +539,11 @@ export class ModulesElement extends ModulesElementBase {
     this.recordModuleLoadedWithModules_(/*onNtpLoad=*/ true);
   }
 
-  private recordModuleLoadedWithModules_(onNtpLoad: boolean) {
-    const moduleDescriptorIds = [...new Set(
-        this.moduleInstances_.map(instance => instance.descriptor.id))];
+  private recordModuleLoadedWithModules_(
+      onNtpLoad: boolean,
+      moduleInstances: ModuleInstance[] = this.moduleInstances_) {
+    const moduleDescriptorIds =
+        [...new Set(moduleInstances.map(instance => instance.descriptor.id))];
 
     const histogramBase = onNtpLoad ? 'NewTabPage.Modules.LoadedWith' :
                                       'NewTabPage.Modules.ReloadedWith';
@@ -538,7 +642,7 @@ export class ModulesElement extends ModulesElementBase {
     while (newlyEnabledModuleIds.length > 0) {
       const moduleId = newlyEnabledModuleIds.shift()!;
       const module = await ModuleRegistry.getInstance().initializeModuleById(
-          moduleId, loadTimeData.getInteger('modulesLoadTimeout'));
+          moduleId, this.modulesLoadTimeout_);
       if (module) {
         newModuleInstances.push(...createModuleInstances(module));
       }
