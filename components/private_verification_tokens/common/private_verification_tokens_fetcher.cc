@@ -76,6 +76,7 @@ constexpr net::NetworkTrafficAnnotationTag kProxyTrafficAnnotation =
         "Serialized token request, key id, version, and target issuer "
         "host and path headers."
       destination: GOOGLE_OWNED_SERVICE
+      api_service_name: "pvtproxy.googleapis.com"
       internal {
         contacts {
           email: "private-verification-tokens-chrome-team@google.com"
