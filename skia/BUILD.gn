@@ -234,6 +234,10 @@ config("skia_library_config") {
       "SK_DEFAULT_FONT_CACHE_COUNT_LIMIT=256",
     ]
   }
+
+  if (is_chromeos) {
+    defines += [ "SK_LEGACY_FLUSH_FAILURE" ]
+  }
 }
 
 # Split out into separate target so that path_bridge can depend on the public
