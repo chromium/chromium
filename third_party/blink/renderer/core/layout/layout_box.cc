@@ -770,6 +770,13 @@ void LayoutBox::StyleDidChange(StyleDifference diff,
   }
 
   if (diff.NeedsFullLayout()) {
+    // Absolute/fixed changes update style in place. SetNeedsLayout() returns
+    // early if already dirty and jumps to ContainingBox(), skipping boxes
+    // between relayout boundaries, so we need to invalidate the parent chain.
+    if (Parent() && new_style.HasOutOfFlowPosition() &&
+        old_style->GetPosition() != new_style.GetPosition()) {
+      MarkParentForSpannerOrOutOfFlowPositionedChange();
+    }
     if (IsValidColumnSpannerInTree(*old_style) !=
         IsValidColumnSpannerInTree(new_style)) {
       MarkParentForSpannerOrOutOfFlowPositionedChange();
