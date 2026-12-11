@@ -393,10 +393,9 @@ class AppMenu implements OnKeyListener {
                     mVisibilityDelegate.appMenuDismissed();
                     mVisibilityDelegate.onMenuVisibilityChanged(false);
 
-                    if (mHierarchicalMenuController.getFlyoutController() == null) {
-                        return;
+                    if (mHierarchicalMenuController.getFlyoutController() != null) {
+                        mHierarchicalMenuController.destroyFlyoutController();
                     }
-                    mHierarchicalMenuController.destroyFlyoutController();
 
                     mAdapter = null;
                     mListView = null;

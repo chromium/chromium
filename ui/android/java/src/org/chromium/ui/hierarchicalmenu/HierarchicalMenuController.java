@@ -184,8 +184,9 @@ public class HierarchicalMenuController<T> {
     /** Dismiss all popups including the main window and destroy the {@link FlyoutController}. */
     public void destroyFlyoutController() {
         if (mFlyoutController != null) {
-            mFlyoutController.destroy();
+            FlyoutController<T> flyoutController = mFlyoutController;
             mFlyoutController = null;
+            flyoutController.destroy();
         }
         mBackRunnableStack.clear();
         mBackPressChangedSupplier.set(false);

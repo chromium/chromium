@@ -6,6 +6,9 @@ package org.chromium.ui.hierarchicalmenu;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -40,6 +43,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -356,6 +360,95 @@ public class FlyoutControllerUnitTest {
         mFlyoutController.exitFlyoutWithoutDelay(1, List.of(mSubmenuLevel0));
 
         Assert.assertEquals("There should be 1 popup.", 1, mFlyoutController.getNumberOfPopups());
+    }
+
+    @Test
+    public void destroy_handlesReEntrantDismissCollapsingPopups() {
+        Object mainPopup = mFlyoutController.getMainPopup();
+        Object[] flyouts = openTwoFlyoutsWithReEntrantDismiss();
+
+        mFlyoutController.destroy();
+
+        InOrder order = inOrder(mFlyoutHandler);
+        order.verify(mFlyoutHandler).dismissPopup(flyouts[1]);
+        order.verify(mFlyoutHandler).dismissPopup(flyouts[0]);
+        order.verify(mFlyoutHandler).dismissPopup(mainPopup);
+        verify(mFlyoutHandler, never()).setWindowFocus(any(), /* hasFocus= */ eq(true));
+        Assert.assertFalse(mSubmenuLevel0.model.get(HierarchicalMenuTestUtils.IS_EXPANDED));
+        Assert.assertFalse(mSubmenuLevel1.model.get(HierarchicalMenuTestUtils.IS_EXPANDED));
+        Assert.assertEquals(
+                "All popups should be cleared.", 0, mFlyoutController.getNumberOfPopups());
+    }
+
+    @Test
+    public void removeFlyoutWindows_handlesReEntrantDismissCollapsingPopups() {
+        Object mainPopup = mFlyoutController.getMainPopup();
+        Object[] flyouts = openTwoFlyoutsWithReEntrantDismiss();
+
+        mFlyoutController.exitFlyoutWithoutDelay(/* clearFromIndex= */ 1, List.of(mSubmenuLevel0));
+
+        InOrder order = inOrder(mFlyoutHandler);
+        order.verify(mFlyoutHandler).dismissPopup(flyouts[1]);
+        order.verify(mFlyoutHandler).dismissPopup(flyouts[0]);
+        order.verify(mFlyoutHandler).setWindowFocus(mainPopup, /* hasFocus= */ true);
+        Assert.assertEquals(
+                "Only the main popup should remain.", 1, mFlyoutController.getNumberOfPopups());
+    }
+
+    @Test
+    public void destroyFlyoutController_clearsReferenceBeforeDestroy() {
+        Object mainPopup = new Object();
+        mHierarchicalMenuController.setupFlyoutController(
+                mFlyoutHandler,
+                mainPopup,
+                /* scrollListenerAttacher= */ listener -> {},
+                /* drillDownOverrideValue= */ false);
+
+        doAnswer(
+                        invocation -> {
+                            Assert.assertNull(mHierarchicalMenuController.getFlyoutController());
+                            mHierarchicalMenuController.destroyFlyoutController();
+                            return null;
+                        })
+                .when(mFlyoutHandler)
+                .dismissPopup(mainPopup);
+
+        mHierarchicalMenuController.destroyFlyoutController();
+
+        verify(mFlyoutHandler).dismissPopup(mainPopup);
+        Assert.assertNull(mHierarchicalMenuController.getFlyoutController());
+    }
+
+    /**
+     * Opens two nested flyouts and stubs dismissing the deepest flyout to synchronously trigger
+     * level-1 dismissal (collapsing mPopups to length 1 mid-loop).
+     */
+    private Object[] openTwoFlyoutsWithReEntrantDismiss() {
+        Object flyout1 = new Object();
+        Object flyout2 = new Object();
+        List<Runnable> dismissRunnables = new ArrayList<>();
+        when(mFlyoutHandler.createAndShowFlyoutPopup(any(), any(), any(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            dismissRunnables.add(invocation.getArgument(2));
+                            return dismissRunnables.size() == 1 ? flyout1 : flyout2;
+                        });
+
+        triggerHoverEnter(mSubmenuLevel0, /* level= */ 0, List.of(mSubmenuLevel0));
+        waitForUiDelay();
+        triggerHoverEnter(mSubmenuLevel1, /* level= */ 1, List.of(mSubmenuLevel0, mSubmenuLevel1));
+        waitForUiDelay();
+        Assert.assertEquals("There should be 3 popups.", 3, mFlyoutController.getNumberOfPopups());
+
+        clearInvocations((Object) mFlyoutHandler);
+        doAnswer(
+                        invocation -> {
+                            dismissRunnables.get(0).run();
+                            return null;
+                        })
+                .when(mFlyoutHandler)
+                .dismissPopup(flyout2);
+        return new Object[] {flyout1, flyout2};
     }
 
     private void triggerHoverEnter(ListItem item, int level, List<ListItem> path) {
