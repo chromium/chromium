@@ -456,7 +456,8 @@ chromium-metrics-reviews@google.com.
     sent.
   </int>
   <int value="1" label="Model error">
-    Model Execution Service failed or returned an unparseable response.
+    Model Execution Service failed (other than a filtered error) or returned an
+    unparseable response.
   </int>
   <int value="2" label="No suggestion">
     Model Execution Service succeeded but returned no suggestions.
@@ -466,6 +467,11 @@ chromium-metrics-reviews@google.com.
   </int>
   <int value="4" label="Cancelled">
     The request was cancelled or replaced before completing.
+  </int>
+  <int value="5" label="Filtered">
+    Model Execution Service returned a filtered error, e.g. because every recent
+    page matched the server-side blocklist or another server filter applied.
+    Recorded instead of Model error.
   </int>
 </enum>
 

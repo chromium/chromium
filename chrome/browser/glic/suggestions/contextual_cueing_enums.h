@@ -87,7 +87,8 @@ enum class RecentPagesSuggestionsResult {
   kNoSuggestion = 2,
   kSuggestionReturned = 3,
   kCancelled = 4,
-  kMaxValue = kCancelled,
+  kFiltered = 5,
+  kMaxValue = kFiltered,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/contextual_cueing/enums.xml:RecentPagesSuggestionsResult)
 

@@ -1255,6 +1255,42 @@ IN_PROC_BROWSER_TEST_F(ZeroStateSuggestionsRecentPagesBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ZeroStateSuggestionsRecentPagesBrowserTest,
+                       FilteredErrorRecordsFilteredResult) {
+  base::HistogramTester histogram_tester;
+  AddSyncedVisit("https://www.history1.com/article", u"History 1",
+                 base::Time::Now() - base::Minutes(1));
+  EXPECT_CALL(
+      *mock_opt_guide(),
+      ExecuteModel(
+          optimization_guide::ModelBasedCapabilityKey::kZeroStateSuggestions, _,
+          _, _))
+      .WillOnce([](optimization_guide::ModelBasedCapabilityKey feature,
+                   const google::protobuf::MessageLite& request_metadata,
+                   const optimization_guide::ModelExecutionOptions& options,
+                   optimization_guide::
+                       OptimizationGuideModelExecutionResultCallback callback) {
+        std::move(callback).Run(
+            optimization_guide::OptimizationGuideModelExecutionResult(
+                base::unexpected(
+                    optimization_guide::OptimizationGuideModelExecutionError::
+                        FromModelExecutionError(
+                            optimization_guide::
+                                OptimizationGuideModelExecutionError::
+                                    ModelExecutionError::kFiltered)),
+                nullptr),
+            nullptr);
+      });
+
+  base::test::TestFuture<std::vector<std::string>> future;
+  GetSuggestionsForActiveTab(future.GetCallback());
+
+  EXPECT_TRUE(future.Get().empty());
+  histogram_tester.ExpectUniqueSample(
+      "ContextualCueing.GlicSuggestions.RecentPages.Result",
+      RecentPagesSuggestionsResult::kFiltered, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ZeroStateSuggestionsRecentPagesBrowserTest,
                        ReplacedRequestRecordsCancelled) {
   base::HistogramTester histogram_tester;
   AddSyncedVisit("https://www.history1.com/article", u"History 1",

@@ -16,6 +16,7 @@
 #include "chrome/browser/glic/suggestions/recent_pages_collector.h"
 #include "chrome/browser/glic/suggestions/zero_state_suggestions_page_data.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
+#include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
@@ -250,7 +251,14 @@ void ZeroStateSuggestionsRequest::OnModelExecutionResponse(
                            static_cast<int>(result.response.error().error())));
 
     if (is_recent_pages_request_) {
-      RecordRecentPagesResult(RecentPagesSuggestionsResult::kModelError);
+      // The server returns a filtered error when it blocks the request, e.g.
+      // when every recent page matches the server-side blocklist.
+      RecordRecentPagesResult(
+          result.response.error().error() ==
+                  optimization_guide::OptimizationGuideModelExecutionError::
+                      ModelExecutionError::kFiltered
+              ? RecentPagesSuggestionsResult::kFiltered
+              : RecentPagesSuggestionsResult::kModelError);
     }
     pending_callbacks_.Notify(std::vector<std::string>({}));
     CacheFocusedTabSuggestions({});
