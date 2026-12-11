@@ -14,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/notimplemented.h"
 #include "content/browser/renderer_host/popup_menu_helper_ios.h"
+#include "content/browser/renderer_host/render_view_host_factory.h"
 #include "content/browser/renderer_host/render_widget_host_view_ios.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/context_menu_params.h"
@@ -229,6 +230,17 @@ void WebContentsViewIOS::CreateView(gfx::NativeView context) {}
 
 RenderWidgetHostViewBase* WebContentsViewIOS::CreateViewForWidget(
     RenderWidgetHost* render_widget_host) {
+  if (render_widget_host->GetView()) {
+    // During testing, the view will already be set up in most cases to the
+    // test view, so we don't want to clobber it with a real one. To verify that
+    // this actually is happening (and somebody isn't accidentally creating the
+    // view twice), we check for the RVH Factory, which will be set when we're
+    // making special ones (which go along with the special views).
+    CHECK(RenderViewHostFactory::has_factory());
+    return static_cast<RenderWidgetHostViewBase*>(
+        render_widget_host->GetView());
+  }
+
   RenderWidgetHostViewIOS* view =
       g_create_render_widget_host_view
           ? g_create_render_widget_host_view(render_widget_host)
