@@ -957,6 +957,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="TabGroups.BottomStrip.ShownTabCount" units="tabs"
+    expires_after="2027-12-09">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Android-only. Records the number of tabs in the active tab group when the
+    bottom tab group strip transitions from hidden to visible. This includes
+    startup/restore, selecting a grouped tab when the strip was hidden, merging
+    or undoing closure into a group, and re-showing after Hub closes, toolbar
+    swipe ends, or omnibox focus clears. Not recorded when switching tabs or
+    groups while the strip is already visible.
+  </summary>
+</histogram>
+
 <histogram name="TabGroups.CloseAllArchivedTabGroups.TabGroupCount"
     units="groups" expires_after="2027-09-21">
   <owner>wylieb@google.com</owner>

@@ -475,6 +475,7 @@ public class TabGroupUiMediator implements BackPressHandler {
     private void showTabStrip(Tab tab) {
         if (Objects.equals(mCurrentTabGroupId, tab.getTabGroupId())) return;
 
+        boolean wasHidden = mCurrentTabGroupId == null;
         hideTabGridDialog();
         updateTabGroupIdForShareByTab(tab);
         assert tab.getTabGroupId() != null;
@@ -490,6 +491,10 @@ public class TabGroupUiMediator implements BackPressHandler {
                     return Math.max(0, getCurrentModel().getIndexOfTabInGroup(currentTab));
                 });
         mVisibilityController.setBottomControlsVisible(true);
+        if (wasHidden) {
+            RecordHistogram.recordCount1000Histogram(
+                    "TabGroups.BottomStrip.ShownTabCount", listOfTabs.size());
+        }
     }
 
     private void postUpdateInitialScrollIndex(Supplier<Integer> indexSupplier) {

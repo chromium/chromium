@@ -1305,4 +1305,56 @@ public class TabGroupUiMediatorUnitTest {
                         BrandedColorScheme.APP_DEFAULT);
         assertEquals(mTintList2, mModel.get(TabGroupUiProperties.TINT));
     }
+
+    @Test
+    public void testBottomStripShownTabCount_recordsOnShowAndSkipsWhileVisible() {
+        initAndAssertProperties(mTab1);
+
+        // 1. Hidden -> visible transition records once with the group's tab count.
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher("TabGroups.BottomStrip.ShownTabCount", 2);
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab2);
+        mTabModelObserverArgumentCaptor
+                .getValue()
+                .didSelectTab(mTab2, TabSelectionType.FROM_USER, TAB1_ID);
+        watcher.assertExpected();
+
+        // 2. Direct selection of another tab within the same group emits 0 additional records.
+        watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("TabGroups.BottomStrip.ShownTabCount")
+                        .build();
+        when(mTabModelSelector.getCurrentTab()).thenReturn(mTab3);
+        mTabModelObserverArgumentCaptor
+                .getValue()
+                .didSelectTab(mTab3, TabSelectionType.FROM_USER, TAB2_ID);
+        watcher.assertExpected();
+
+        // 3. Switching directly to a different tab group while already visible emits 0 records.
+        Tab tab4 = prepareTab(TAB4_ID);
+        List<Tab> group3 = List.of(tab4);
+        when(tab4.getTabGroupId()).thenReturn(TAB3_GROUP_ID);
+        when(mTabModel.getTabsInGroup(TAB3_GROUP_ID)).thenReturn(group3);
+        doReturn(true).when(mTabModel).isTabInTabGroup(tab4);
+        watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("TabGroups.BottomStrip.ShownTabCount")
+                        .build();
+        when(mTabModelSelector.getCurrentTab()).thenReturn(tab4);
+        mTabModelObserverArgumentCaptor
+                .getValue()
+                .didSelectTab(tab4, TabSelectionType.FROM_USER, TAB3_ID);
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testBottomStripShownTabCount_recordsOnReshowAfterHide() {
+        initAndAssertProperties(mTab2);
+
+        mLayoutStateObserverCaptor.getValue().onStartedShowing(LayoutType.HUB);
+        HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher("TabGroups.BottomStrip.ShownTabCount", 2);
+        mLayoutStateObserverCaptor.getValue().onFinishedHiding(LayoutType.HUB);
+        watcher.assertExpected();
+    }
 }
