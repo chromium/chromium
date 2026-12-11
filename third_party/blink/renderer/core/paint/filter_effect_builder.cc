@@ -314,6 +314,9 @@ FilterEffect* FilterEffectBuilder::BuildFilterEffect(
             To<BoxReflectFilterOperation>(filter_operation);
         effect = MakeGarbageCollected<FEBoxReflect>(
             parent_filter, box_reflect_operation->Reflection());
+        if (box_reflect_operation->Reflection().OriginTainted()) {
+          effect->SetOriginTainted();
+        }
         break;
       }
       case FilterOperation::OperationType::kConvolveMatrix: {
@@ -500,6 +503,9 @@ CompositorFilterOperations FilterEffectBuilder::BuildFilterOperations(
             To<BoxReflectFilterOperation>(*op).Reflection();
         filters.AppendReferenceFilter(
             paint_filter_builder::BuildBoxReflectFilter(reflection, nullptr));
+        if (reflection.OriginTainted()) {
+          filters.SetOriginTainted();
+        }
         break;
       }
     }
