@@ -1,0 +1,61 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module tabs_from_other_devices.mojom;
+
+import "url/mojom/url.mojom";
+
+// Form factor of a remote target device for Send Tab to Self.
+enum DeviceFormFactor {
+  kUnknown,
+  kDesktop,
+  kPhone,
+  kTablet,
+};
+
+// Information about a remote device that can receive a sent tab.
+struct TargetDevice {
+  // Unique Sync cache GUID identifying the target device.
+  string cache_guid;
+  // User-visible, disambiguated display name.
+  string name;
+  // Device form factor used for selecting the device icon.
+  DeviceFormFactor form_factor;
+  // Localized recency label (e.g. "Active now", "Active 5 mins ago").
+  string last_active_time_display;
+};
+
+// Active tab in the browser window hosting the side panel.
+struct ActiveTabInfo {
+  string title;
+  url.mojom.Url url;
+  // True when the URL is valid HTTP/HTTPS and STTS has at least one target.
+  bool can_send;
+};
+
+// Snapshot of Send Tab to Self state for the side panel.
+struct SendTabToSelfState {
+  // Null when there is no active tab (e.g. during window teardown).
+  ActiveTabInfo? active_tab;
+  // Sorted target devices, or empty when STTS is unavailable.
+  array<TargetDevice> target_devices;
+};
+
+// Bootstraps Send Tab to Self communication between the "Tabs from other
+// devices" side panel WebUI (renderer) and the browser process. Implemented in
+// the browser process, called by the side panel WebUI, and scoped 1:1 to a
+// `TabsFromOtherDevicesSidePanelUI` instance.
+interface PageHandlerFactory {
+  // Binds `handler` to a browser-side `PageHandler` for the side panel WebUI.
+  CreatePageHandler(pending_receiver<PageHandler> handler);
+};
+
+// Handles Send Tab to Self queries from the "Tabs from other devices" side
+// panel WebUI. Implemented in the browser process, called by the side panel
+// WebUI renderer, and scoped 1:1 to a `TabsFromOtherDevicesSidePanelUI`
+// instance.
+interface PageHandler {
+  // Returns the current Send Tab to Self state (active tab and target devices).
+  GetSendTabToSelfState() => (SendTabToSelfState state);
+};

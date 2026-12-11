@@ -2,11 +2,24 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//mojo/public/tools/bindings/mojom.gni")
+
 assert(!is_android)
 
+mojom("mojo_bindings") {
+  sources = [ "tabs_from_other_devices.mojom" ]
+  webui_module_path = "/"
+  public_deps = [ "//url/mojom:url_mojom_gurl" ]
+}
+
 source_set("tabs_from_other_devices") {
-  public = [ "tabs_from_other_devices_side_panel_ui.h" ]
+  public = [
+    "tabs_from_other_devices_page_handler.h",
+    "tabs_from_other_devices_side_panel_ui.h",
+  ]
   public_deps = [
+    ":mojo_bindings",
+    "//base",
     "//chrome/browser/ui/webui/top_chrome",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
@@ -15,7 +28,10 @@ source_set("tabs_from_other_devices") {
 }
 
 source_set("impl") {
-  sources = [ "tabs_from_other_devices_side_panel_ui.cc" ]
+  sources = [
+    "tabs_from_other_devices_page_handler.cc",
+    "tabs_from_other_devices_side_panel_ui.cc",
+  ]
   public_deps = [ ":tabs_from_other_devices" ]
   deps = [
     "//chrome/app:command_ids",
@@ -24,16 +40,53 @@ source_set("impl") {
     "//chrome/browser/resources/side_panel/tabs_from_other_devices:resources",
     "//chrome/browser/sessions",
     "//chrome/browser/sync",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/views/side_panel",
     "//chrome/browser/ui/webui:favicon_source",
     "//chrome/browser/ui/webui:theme_source",
+    "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/cr_components/history",
     "//chrome/browser/ui/webui/history",
     "//chrome/common",
     "//components/favicon_base",
+    "//components/send_tab_to_self",
     "//components/sessions",
     "//components/strings:components_strings",
+    "//components/sync_device_info",
     "//components/sync_sessions",
+    "//components/tabs:public",
     "//ui/webui",
+    "//url",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "tabs_from_other_devices_page_handler_unittest.cc" ]
+  deps = [
+    ":impl",
+    ":mojo_bindings",
+    ":tabs_from_other_devices",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/sync",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/webui:webui_util",
+    "//chrome/test:test_support",
+    "//chrome/test/base:chrome_render_view_host_test_harness",
+    "//components/keyed_service/core",
+    "//components/send_tab_to_self",
+    "//components/send_tab_to_self:test_support",
+    "//components/sync_device_info",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//url",
   ]
 }

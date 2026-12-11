@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/webui/cr_components/history/history_util.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/history/foreign_session_handler.h"
+#include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_page_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
@@ -115,4 +116,19 @@ void TabsFromOtherDevicesSidePanelUI::CreateForeignSessionPageHandler(
                     profile, windows.begin(), windows.end(), base::DoNothing());
               }),
           this);
+}
+
+void TabsFromOtherDevicesSidePanelUI::BindInterface(
+    mojo::PendingReceiver<tabs_from_other_devices::mojom::PageHandlerFactory>
+        pending_receiver) {
+  page_factory_receiver_.reset();
+  page_factory_receiver_.Bind(std::move(pending_receiver));
+}
+
+void TabsFromOtherDevicesSidePanelUI::CreatePageHandler(
+    mojo::PendingReceiver<tabs_from_other_devices::mojom::PageHandler>
+        receiver) {
+  page_handler_ = std::make_unique<TabsFromOtherDevicesPageHandler>(
+      std::move(receiver), Profile::FromWebUI(web_ui()),
+      web_ui()->GetWebContents());
 }
