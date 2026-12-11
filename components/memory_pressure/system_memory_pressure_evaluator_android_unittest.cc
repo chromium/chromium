@@ -5,6 +5,7 @@
 #include "components/memory_pressure/system_memory_pressure_evaluator_android.h"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 
 #include "base/byte_size.h"
@@ -22,7 +23,7 @@ constexpr auto kModerate = base::MEMORY_PRESSURE_LEVEL_MODERATE;
 constexpr auto kCritical = base::MEMORY_PRESSURE_LEVEL_CRITICAL;
 
 constexpr SystemMemoryPressureEvaluatorAndroid::Thresholds kTestThresholds{
-    .moderate = {base::MiB(300), 20, base::MiB(450)},
+    .moderate = {base::MiB(300), 25, base::MiB(450)},
     .critical = {base::MiB(200), 15, base::MiB(300)},
     .hysteresis = {base::MiB(50), 5, base::MiB(50)},
 };
@@ -79,14 +80,14 @@ TEST_F(SystemMemoryPressureEvaluatorAndroidTest, FileCacheRecoveryHysteresis) {
 TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
        SwapPressureTriggersWithHysteresis) {
   TestEvaluator eval;
-  // MODERATE at 20%, CRITICAL at 15%; holds CRITICAL through 20%, MODERATE
-  // through 25%, clears at 26%.
-  EXPECT_EQ(kModerate, eval.Evaluate(800, 200, 1000));
+  // MODERATE at 25%, CRITICAL at 15%; holds CRITICAL through 20%, MODERATE
+  // through 30%, clears at 31%.
+  EXPECT_EQ(kModerate, eval.Evaluate(800, 250, 1000));
   EXPECT_EQ(kCritical, eval.Evaluate(800, 150, 1000));
   EXPECT_EQ(kCritical, eval.Evaluate(800, 200, 1000));
   EXPECT_EQ(kModerate, eval.Evaluate(800, 210, 1000));
-  EXPECT_EQ(kModerate, eval.Evaluate(800, 250, 1000));
-  EXPECT_EQ(kNone, eval.Evaluate(800, 260, 1000));
+  EXPECT_EQ(kModerate, eval.Evaluate(800, 300, 1000));
+  EXPECT_EQ(kNone, eval.Evaluate(800, 310, 1000));
 }
 
 TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
@@ -117,10 +118,77 @@ TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
   // High swap override (99%) + 5% hysteresis caps at 99% so 100% recovers.
   auto high_swap = kTestThresholds;
   high_swap.moderate.swap_free_pct = 99;
-  high_swap.critical.swap_free_pct = 98;
+  high_swap.critical.swap_free_pct = 93;
   TestEvaluator high_eval(high_swap);
-  EXPECT_EQ(kCritical, high_eval.Evaluate(800, 980, 1000));
+  EXPECT_EQ(kCritical, high_eval.Evaluate(800, 930, 1000));
+  EXPECT_EQ(kModerate, high_eval.Evaluate(800, 990, 1000));
   EXPECT_EQ(kNone, high_eval.Evaluate(800, 1000, 1000));
+}
+
+TEST_F(SystemMemoryPressureEvaluatorAndroidTest,
+       ComputeThresholdsRespectsInvariantsAndLmkdHeadroom) {
+  using Thresholds = SystemMemoryPressureEvaluatorAndroid::Thresholds;
+  auto thresholds = [](base::ByteSize total_ram,
+                       std::optional<unsigned int> lmkd_swap_free_low_pct,
+                       std::optional<base::ByteSize> lmkd_filecache_min) {
+    const Thresholds t =
+        SystemMemoryPressureEvaluatorAndroid::ComputeThresholds(
+            total_ram, lmkd_swap_free_low_pct, lmkd_filecache_min);
+    EXPECT_TRUE(t.critical.swap_free_pct.has_value());
+    EXPECT_TRUE(t.moderate.swap_free_pct.has_value());
+    if (t.critical.swap_free_pct && t.moderate.swap_free_pct) {
+      EXPECT_GT(t.critical.swap_free_pct.value(), 0);
+      EXPECT_LT(t.critical.swap_free_pct.value(),
+                t.moderate.swap_free_pct.value());
+      EXPECT_LT(t.moderate.swap_free_pct.value(), 100);
+    }
+    EXPECT_GT(t.critical.file_cache_bytes, base::ByteSize(0));
+    EXPECT_LT(t.critical.file_cache_bytes, t.moderate.file_cache_bytes);
+    // Verify the evaluator's constructor CHECK invariants accept `t`.
+    TestEvaluator eval(t);
+    return t;
+  };
+
+  // Unset properties fall back to valid defaults.
+  thresholds(base::GiB(4), std::nullopt, std::nullopt);
+
+  // Mid-range lmkd swap triggers before lmkd kills and scales monotonically.
+  const Thresholds low_swap = thresholds(base::GiB(4), 15, std::nullopt);
+  const Thresholds high_swap = thresholds(base::GiB(4), 25, std::nullopt);
+  EXPECT_GT(low_swap.critical.swap_free_pct.value(), 15);
+  EXPECT_GT(high_swap.critical.swap_free_pct.value(), 25);
+  EXPECT_GT(high_swap.critical.swap_free_pct.value(),
+            low_swap.critical.swap_free_pct.value());
+
+  // Larger RAM scales file cache monotonically and caps on high-RAM devices.
+  const Thresholds ram_4g =
+      thresholds(base::GiB(4), std::nullopt, std::nullopt);
+  const Thresholds ram_8g =
+      thresholds(base::GiB(8), std::nullopt, std::nullopt);
+  const Thresholds ram_16g =
+      thresholds(base::GiB(16), std::nullopt, std::nullopt);
+  const Thresholds ram_64g =
+      thresholds(base::GiB(64), std::nullopt, std::nullopt);
+  EXPECT_GT(ram_8g.moderate.file_cache_bytes, ram_4g.moderate.file_cache_bytes);
+  EXPECT_EQ(ram_16g.moderate.file_cache_bytes,
+            ram_64g.moderate.file_cache_bytes);
+
+  // High lmkd filecache_min overrides the 4 GiB default with headroom.
+  const Thresholds unset_fc =
+      thresholds(base::GiB(4), std::nullopt, std::nullopt);
+  const Thresholds lmkd_fc =
+      thresholds(base::GiB(4), std::nullopt, base::MiB(200));
+  EXPECT_GT(lmkd_fc.moderate.file_cache_bytes, base::MiB(200));
+  EXPECT_GT(lmkd_fc.moderate.file_cache_bytes,
+            unset_fc.moderate.file_cache_bytes);
+
+  // Extreme and overflowing property values saturate safely.
+  for (unsigned int extreme_swap :
+       {0u, static_cast<unsigned int>(std::numeric_limits<int>::max()) - 2,
+        std::numeric_limits<unsigned int>::max()}) {
+    thresholds(base::GiB(4), extreme_swap, base::ByteSize(0));
+    thresholds(base::GiB(4), extreme_swap, base::ByteSize::Max());
+  }
 }
 
 }  // namespace

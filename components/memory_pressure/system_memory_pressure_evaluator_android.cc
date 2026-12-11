@@ -6,11 +6,15 @@
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/check_op.h"
 #include "base/numerics/clamped_math.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/cstring_view.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/system/sys_info.h"
 #include "components/memory_pressure/memory_pressure_voter.h"
 
 namespace memory_pressure {
@@ -23,6 +27,20 @@ BASE_FEATURE(kAndroidMemoryPressureEvaluator,
 }  // namespace features
 
 namespace {
+
+std::optional<unsigned int> ReadSystemPropertyUint(base::cstring_view name) {
+  if (auto parsed =
+          base::SysInfo::GetAndroidSystemProperty<std::optional<unsigned int>>(
+              name, [](std::string_view value) -> std::optional<unsigned int> {
+                unsigned int result = 0;
+                return base::StringToUint(value, &result)
+                           ? std::make_optional(result)
+                           : std::nullopt;
+              })) {
+    return *parsed;
+  }
+  return std::nullopt;
+}
 
 // Ratio between moderate and critical thresholds. Critical thresholds are
 // derived by dividing moderate thresholds by 1.5 (two-thirds of moderate) so
@@ -107,11 +125,54 @@ SystemMemoryPressureEvaluatorAndroid::MemoryLevels::FromMemorySample(
 }
 
 // static
+SystemMemoryPressureEvaluatorAndroid::Thresholds
+SystemMemoryPressureEvaluatorAndroid::ComputeThresholds(
+    base::ByteSize total_physical_memory,
+    std::optional<unsigned int> lmkd_swap_free_low_pct,
+    std::optional<base::ByteSize> lmkd_filecache_min) {
+  Thresholds t = kDefaultThresholds;
+
+  // File cache: max(5% MemTotal, 2x ro.lmk.filecache_min_kb) in [300, 600] MiB
+  // for moderate.
+  const base::ByteSize lmkd_fc = lmkd_filecache_min.value_or(base::ByteSize());
+  // Guard `* 2` against ByteSize's CheckedNumeric int64_t overflow.
+  const base::ByteSize lmkd_target = lmkd_fc >= base::ByteSize::Max() / 2
+                                         ? base::ByteSize::Max()
+                                         : lmkd_fc * 2;
+  t.moderate.file_cache_bytes =
+      std::clamp(std::max(total_physical_memory * 0.05, lmkd_target),
+                 base::MiB(300), base::MiB(600));
+  t.critical.file_cache_bytes =
+      t.moderate.file_cache_bytes / kModerateToCriticalRatio;
+
+  // Swap: lmkd + 5% in [15%, 30%] for critical, scaled up by
+  // kModerateToCriticalRatio for moderate. The 15% critical floor keeps the
+  // moderate-critical gap (>= 7%) strictly larger than swap hysteresis (5%) so
+  // critical pressure does not hold past the moderate threshold during
+  // recovery.
+  if (lmkd_swap_free_low_pct) {
+    const int base_pct = base::saturated_cast<int>(*lmkd_swap_free_low_pct);
+    const int critical_pct =
+        std::clamp<int>(base::ClampAdd<int>(base_pct, 5), 15, 30);
+    t.critical.swap_free_pct = critical_pct;
+    t.moderate.swap_free_pct =
+        static_cast<int>(critical_pct * kModerateToCriticalRatio);
+  }
+
+  return t;
+}
+
+// static
 std::unique_ptr<SystemMemoryPressureEvaluatorAndroid>
 SystemMemoryPressureEvaluatorAndroid::CreateWithDefaults(
     std::unique_ptr<MemoryPressureVoter> voter) {
   return std::make_unique<SystemMemoryPressureEvaluatorAndroid>(
-      kDefaultThresholds, std::move(voter));
+      ComputeThresholds(
+          base::SysInfo::AmountOfTotalPhysicalMemory(),
+          ReadSystemPropertyUint("ro.lmk.swap_free_low_percentage"),
+          ReadSystemPropertyUint("ro.lmk.filecache_min_kb")
+              .transform(&base::KiB<unsigned int>)),
+      std::move(voter));
 }
 
 SystemMemoryPressureEvaluatorAndroid::SystemMemoryPressureEvaluatorAndroid(
@@ -119,14 +180,17 @@ SystemMemoryPressureEvaluatorAndroid::SystemMemoryPressureEvaluatorAndroid(
     std::unique_ptr<MemoryPressureVoter> voter)
     : AvailableMemoryMonitorEvaluator(std::move(voter)),
       thresholds_(thresholds) {
-  DCHECK_LE(thresholds_.critical.available_bytes,
-            thresholds_.moderate.available_bytes);
-  DCHECK_LE(thresholds_.critical.file_cache_bytes,
-            thresholds_.moderate.file_cache_bytes);
-  if (thresholds_.critical.swap_free_pct &&
-      thresholds_.moderate.swap_free_pct) {
-    DCHECK_LE(*thresholds_.critical.swap_free_pct,
-              *thresholds_.moderate.swap_free_pct);
+  // Verify critical recovery stays below moderate entry so critical pressure
+  // does not hold past the moderate threshold during recovery.
+  const MemoryLevels critical_recovery =
+      ApplyHysteresis(thresholds_.critical, thresholds_.hysteresis);
+  CHECK_LT(critical_recovery.available_bytes,
+           thresholds_.moderate.available_bytes);
+  CHECK_LT(critical_recovery.file_cache_bytes,
+           thresholds_.moderate.file_cache_bytes);
+  if (critical_recovery.swap_free_pct && thresholds_.moderate.swap_free_pct) {
+    CHECK_LT(*critical_recovery.swap_free_pct,
+             *thresholds_.moderate.swap_free_pct);
   }
 }
 

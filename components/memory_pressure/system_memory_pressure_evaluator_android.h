@@ -64,7 +64,16 @@ class SystemMemoryPressureEvaluatorAndroid
     MemoryLevels hysteresis;
   };
 
-  // Creates an evaluator configured with default thresholds.
+  // Builds Thresholds from total physical memory and lmkd's
+  // `ro.lmk.swap_free_low_percentage` and `ro.lmk.filecache_min_kb` properties
+  // (or fallback defaults when unset).
+  static Thresholds ComputeThresholds(
+      base::ByteSize total_physical_memory,
+      std::optional<unsigned int> lmkd_swap_free_low_pct,
+      std::optional<base::ByteSize> lmkd_filecache_min);
+
+  // Creates an evaluator configured from system properties and total physical
+  // memory.
   static std::unique_ptr<SystemMemoryPressureEvaluatorAndroid>
   CreateWithDefaults(std::unique_ptr<MemoryPressureVoter> voter);
 
