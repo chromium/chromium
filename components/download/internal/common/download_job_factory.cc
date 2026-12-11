@@ -14,6 +14,7 @@
 #include "components/download/public/common/download_features.h"
 #include "components/download/public/common/download_item.h"
 #include "net/http/http_connection_info.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 
 namespace download {
 
@@ -57,6 +58,16 @@ bool IsParallelizableDownload(const DownloadCreateInfo& create_info,
   // A Service Worker fetch handler produces one response from one invocation;
   // its loader cannot be re-driven for parallel range slices.
   if (create_info.fetched_via_service_worker) {
+    return false;
+  }
+
+  // Parallel range requests are only supported for standard navigational
+  // downloads with CredentialsMode::kInclude, not non-navigation requests or
+  // requests whose credentials mode is not kInclude.
+  if (create_info.fetch_request_mode !=
+          network::mojom::RequestMode::kNavigate ||
+      create_info.credentials_mode !=
+          network::mojom::CredentialsMode::kInclude) {
     return false;
   }
 
