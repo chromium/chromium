@@ -467,8 +467,16 @@ DispatchEventResult MouseEvent::DispatchEvent(EventDispatcher& dispatcher) {
 
   DispatchEventResult dispatch_result = dispatcher.Dispatch();
 
-  if (!is_click || detail() != 2)
+  // Re-check `isTrusted()` after `dispatcher.Dispatch()`: post-dispatch
+  // synchronous events (such as `input`, `change`, or `DOMActivate`) run after
+  // `eventPhase` resets to `kNone`, allowing script to re-initialize this event
+  // via `initUIEvent()` or `initMouseEvent()` (which clears `isTrusted()`) and
+  // mutate `view()` / `detail()`.
+  if (!is_click || detail() != 2 ||
+      (RuntimeEnabledFeatures::RequireTrustedClickForDoubleClickEnabled() &&
+       !isTrusted())) {
     return dispatch_result;
+  }
 
   // Special case: If it's a double click event, we also send the dblclick
   // event. This is not part of the DOM specs, but is used for compatibility

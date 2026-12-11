@@ -6137,6 +6137,13 @@
       status: "stable",
     },
     {
+      // Killswitch for skipping synthesized dblclick when the click event
+      // became untrusted during dispatch (e.g., via initUIEvent/initMouseEvent).
+      // crbug.com/596018532
+      name: "RequireTrustedClickForDoubleClick",
+      status: "stable",
+    },
+    {
       // Kill switch for https://crbug.com/575023846. Divides ResizeObserver's
       // CSS-pixel sizes by the zoom in float instead of truncating the result
       // to LayoutUnit (1/64px) precision.
