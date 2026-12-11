@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.ntp;
 
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
-
 import android.content.Context;
 import android.graphics.Color;
 
@@ -27,12 +25,11 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.feed.v2.FeedV2TestHelper;
 import org.chromium.chrome.browser.feed.v2.TestFeedServer;
 import org.chromium.chrome.browser.firstrun.FirstRunUtils;
-import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.RecyclerViewTestUtils;
 import org.chromium.net.NetworkChangeNotifier;
@@ -55,7 +52,7 @@ public class NewTabPageColorWithFeedV2Test {
 
     @Before
     public void setUp() throws Exception {
-        mActivityTestRule.startOnBlankPage();
+        WebPageStation blankPage = mActivityTestRule.startOnBlankPage();
 
         // Allow rendering external items without the external renderer.
 
@@ -69,12 +66,7 @@ public class NewTabPageColorWithFeedV2Test {
 
         mFeedServer = new TestFeedServer();
 
-        mActivityTestRule.loadUrl(getOriginalNativeNtpUrl());
-        Tab tab = mActivityTestRule.getActivityTab();
-        NewTabPageTestUtils.waitForNtpLoaded(tab);
-
-        Assert.assertTrue(tab.getNativePage() instanceof NewTabPage);
-        mNtp = (NewTabPage) tab.getNativePage();
+        mNtp = blankPage.loadNativeNtp().nativePageElement.value();
     }
 
     @After

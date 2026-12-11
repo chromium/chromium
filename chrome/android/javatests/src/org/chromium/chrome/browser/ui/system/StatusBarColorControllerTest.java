@@ -10,7 +10,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
-import static org.chromium.chrome.browser.url_constants.UrlConstantResolver.getOriginalNativeNtpUrl;
 
 import android.content.res.Resources;
 import android.graphics.Color;
@@ -54,7 +53,6 @@ import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.EdgeToEdgeTestUtils;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.chrome.test.util.browser.ThemeTestUtils;
 import org.chromium.components.browser_ui.styles.ChromeColors;
@@ -162,8 +160,7 @@ public class StatusBarColorControllerTest {
         final @ColorInt int expectedColor =
                 ChromeSemanticColorUtils.getHomeSurfaceBackgroundColor(activity);
 
-        mActivityTestRule.loadUrlInNewTab(getOriginalNativeNtpUrl(), false);
-        NewTabPageTestUtils.waitForNtpLoaded(activity.getActivityTab());
+        mPage.openNativeNtpInNewTabFast();
 
         // Scroll the toolbar up and let it pinned on top.
         scrollUpToolbarUntilPinnedAtTop(activity);

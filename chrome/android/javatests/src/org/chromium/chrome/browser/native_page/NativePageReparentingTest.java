@@ -30,8 +30,10 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
-import org.chromium.chrome.test.ChromeTabbedActivityTestRule;
-import org.chromium.chrome.test.util.NewTabPageTestUtils;
+import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
 
@@ -46,22 +48,20 @@ import org.chromium.ui.base.DeviceFormFactor;
 @Restriction(DeviceFormFactor.PHONE_OR_TABLET)
 public class NativePageReparentingTest {
     @Rule
-    public ChromeTabbedActivityTestRule mActivityTestRule = new ChromeTabbedActivityTestRule();
+    public FreshCtaTransitTestRule mActivityTestRule =
+            ChromeTransitTestRules.freshChromeTabbedActivityRule();
 
     @Test
     @MediumTest
     @Feature({"Reparenting", "NewTabPage"})
     public void testNtpReparentingPreservesTabAndRecreatesNativePage() throws Exception {
-        mActivityTestRule.startMainActivityOnBlankPage();
+        WebPageStation blankPage = mActivityTestRule.startOnBlankPage();
         ChromeTabbedActivity initialActivity = mActivityTestRule.getActivity();
 
-        Tab ntpTab =
-                mActivityTestRule.loadUrlInNewTab(UrlConstants.NTP_URL, /* incognito= */ false);
+        RegularNewTabPageStation ntp = blankPage.openNativeNtpInNewTabFast();
+        Tab ntpTab = ntp.getTab();
         int tabId = ntpTab.getId();
-
-        NewTabPageTestUtils.waitForNtpLoaded(ntpTab);
-        NewTabPage initialNtp = (NewTabPage) ntpTab.getNativePage();
-        Assert.assertNotNull(initialNtp);
+        NewTabPage initialNtp = ntp.nativePageElement.value();
 
         triggerReparentingAndRecreateActivity(initialActivity);
 
@@ -110,7 +110,7 @@ public class NativePageReparentingTest {
     @MediumTest
     @Feature({"Reparenting", "BackgroundTabs"})
     public void testBackgroundNtpFrozenOnReparenting() throws Exception {
-        mActivityTestRule.startMainActivityOnBlankPage();
+        mActivityTestRule.startOnBlankPage();
         ChromeTabbedActivity initialActivity = mActivityTestRule.getActivity();
 
         // Open background NTP tab.
@@ -195,6 +195,6 @@ public class NativePageReparentingTest {
                                             + " true.",
                                     cta.recreatingForTabletModeChangeForTesting());
                         });
-        mActivityTestRule.setActivity(newActivity);
+        mActivityTestRule.getActivityTestRule().setActivity(newActivity);
     }
 }
