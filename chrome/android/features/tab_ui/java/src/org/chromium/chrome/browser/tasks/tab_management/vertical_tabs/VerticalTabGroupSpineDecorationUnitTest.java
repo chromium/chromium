@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.tasks.tab_management.vertical_tabs;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -43,6 +45,10 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabGroupItem;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabItem;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -51,6 +57,8 @@ import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
+
+import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link VerticalTabGroupSpineDecoration}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -103,6 +111,7 @@ public class VerticalTabGroupSpineDecorationUnitTest {
                         /* dataProvider= */ null);
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Test
     public void testDidChangeTabGroupColor_InvalidatesRecyclerView() {
         TabGroupId groupId = TabGroupId.generateNew();
@@ -115,6 +124,63 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         captor.getValue().didChangeTabGroupColor(groupId, 0);
 
         verify(mInvalidationTrigger).run();
+    }
+
+    @Test
+    public void testOnItemUpdated_Color_InvalidatesRecyclerView() {
+        TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+        VerticalTabGroupSpineDecoration spineDecoration = createSpine(dataProvider);
+
+        captureDataObserver(dataProvider)
+                .onItemUpdated(
+                        new TabGroupItem(
+                                new Token(1L, 2L),
+                                /* isSelected= */ false,
+                                /* isCollapsed= */ false),
+                        PayloadType.COLOR);
+
+        verify(mInvalidationTrigger).run();
+        spineDecoration.destroy();
+    }
+
+    @Test
+    public void testOnItemUpdated_IgnoresNonGroupAndOtherPayloads() {
+        TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+        VerticalTabGroupSpineDecoration spineDecoration = createSpine(dataProvider);
+        TabListDataObserver observer = captureDataObserver(dataProvider);
+
+        TabItem tabItem =
+                new TabItem(
+                        /* tabId= */ 1,
+                        /* isSelected= */ false,
+                        /* isPinned= */ false,
+                        /* isMultiSelected= */ false);
+        TabGroupItem groupItem =
+                new TabGroupItem(
+                        new Token(1L, 2L), /* isSelected= */ false, /* isCollapsed= */ true);
+        observer.onItemUpdated(tabItem, PayloadType.COLOR);
+        observer.onItemUpdated(tabItem, PayloadType.COLLAPSED);
+        observer.onItemUpdated(groupItem, PayloadType.TITLE);
+        observer.onItemUpdated(groupItem, PayloadType.GROUP_MEMBERSHIP);
+
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        verify(mInvalidationTrigger, never()).run();
+        spineDecoration.destroy();
+    }
+
+    @Test
+    public void testDestroy_RemovesProviderObserverWithoutTabGroupObserver() {
+        clearInvocations(mTabModelSelector, mTabModel);
+        TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+        VerticalTabGroupSpineDecoration spineDecoration = createSpine(dataProvider);
+        TabListDataObserver observer = captureDataObserver(dataProvider);
+        verify(mTabModelSelector, never()).getCurrentTabModelSupplier();
+        verify(mTabModel, never()).addTabGroupObserver(any());
+
+        spineDecoration.destroy();
+
+        verify(dataProvider).removeObserver(observer);
+        verify(mTabModel, never()).removeTabGroupObserver(any());
     }
 
     @Test
@@ -193,25 +259,64 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         assertEquals(expectedBottom, rectCaptor.getValue().bottom, 0.01f);
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Test
     public void testOnDraw_WithGroupExpanding_ConnectsToSibling() {
-        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(/* isCollapsing= */ false);
+        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
+                /* isCollapsing= */ false, /* useProvider= */ false);
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    @Test
+    public void testOnDraw_WithGroupCollapsing_ConnectsToSibling() {
+        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
+                /* isCollapsing= */ true, /* useProvider= */ false);
     }
 
     @Test
-    public void testOnDraw_WithGroupCollapsing_ConnectsToSibling() {
-        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(/* isCollapsing= */ true);
+    public void testOnItemUpdated_Collapsed_ExpandingConnectsToSibling() {
+        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
+                /* isCollapsing= */ false, /* useProvider= */ true);
     }
 
-    private void testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(boolean isCollapsing) {
-        Token groupId = new Token(1L, 2L);
-        when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
-                .thenReturn(0);
+    @Test
+    public void testOnItemUpdated_Collapsed_CollapsingConnectsToSibling() {
+        testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
+                /* isCollapsing= */ true, /* useProvider= */ true);
+    }
 
-        // Capture TabGroupObserver
-        ArgumentCaptor<TabGroupObserver> captor = ArgumentCaptor.forClass(TabGroupObserver.class);
-        verify(mTabModel).addTabGroupObserver(captor.capture());
-        TabGroupObserver observer = captor.getValue();
+    private void testOnDraw_WithGroupExpandingOrCollapsing_ConnectsToSibling(
+            boolean isCollapsing, boolean useProvider) {
+        Token groupId = new Token(1L, 2L);
+        Runnable trigger;
+        VerticalTabGroupSpineDecoration spineDecoration;
+        if (useProvider) {
+            TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+            spineDecoration = createSpine(dataProvider);
+            TabListDataObserver observer = captureDataObserver(dataProvider);
+            trigger =
+                    () ->
+                            observer.onItemUpdated(
+                                    new TabGroupItem(
+                                            groupId,
+                                            /* isSelected= */ false,
+                                            /* isCollapsed= */ isCollapsing),
+                                    PayloadType.COLLAPSED);
+        } else {
+            when(mTabModel.getTabGroupColorWithFallback(TabGroupId.fromRawToken(groupId)))
+                    .thenReturn(0);
+
+            // Capture TabGroupObserver
+            ArgumentCaptor<TabGroupObserver> captor =
+                    ArgumentCaptor.forClass(TabGroupObserver.class);
+            verify(mTabModel).addTabGroupObserver(captor.capture());
+            TabGroupObserver observer = captor.getValue();
+            trigger =
+                    () ->
+                            observer.didChangeTabGroupCollapsed(
+                                    TabGroupId.fromRawToken(groupId), isCollapsing, true);
+            spineDecoration = mSpineDecoration;
+        }
 
         addGroupHeaderModel(groupId, /* isCollapsed= */ false);
         addTabModel(groupId);
@@ -231,9 +336,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         setUpChild(nextTop, /* bottom= */ 400, nextTranslationY, /* childIndex= */ 2);
 
         // Trigger expand
-        observer.didChangeTabGroupCollapsed(TabGroupId.fromRawToken(groupId), isCollapsing, true);
+        trigger.run();
 
-        mSpineDecoration.onDraw(mCanvas, mParent, mState);
+        spineDecoration.onDraw(mCanvas, mParent, mState);
 
         ArgumentCaptor<android.graphics.RectF> rectCaptor =
                 ArgumentCaptor.forClass(android.graphics.RectF.class);
@@ -243,6 +348,9 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         float expectedBottom = nextTop + nextTranslationY - mMarginBottom;
         assertEquals(expectedTop, rectCaptor.getValue().top, 0.01f);
         assertEquals(expectedBottom, rectCaptor.getValue().bottom, 0.01f);
+        if (useProvider) {
+            spineDecoration.destroy();
+        }
     }
 
     @Test
@@ -512,6 +620,22 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         verify(mTabModelSelector, never()).getCurrentModel();
         verify(mTabModel, never()).getTabCountForGroup(any());
         spineDecoration.destroy();
+    }
+
+    private VerticalTabGroupSpineDecoration createSpine(TabListDataProvider dataProvider) {
+        return new VerticalTabGroupSpineDecoration(
+                mParent.getContext(),
+                mInvalidationTrigger,
+                mModel,
+                mTabModelSelector,
+                dataProvider);
+    }
+
+    private TabListDataObserver captureDataObserver(TabListDataProvider dataProvider) {
+        ArgumentCaptor<TabListDataObserver> captor =
+                ArgumentCaptor.forClass(TabListDataObserver.class);
+        verify(dataProvider).addObserver(captor.capture());
+        return captor.getValue();
     }
 
     private PropertyModel addGroupHeaderModel(Token groupId, boolean isCollapsed) {

@@ -25,7 +25,11 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabListItemAnimator;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabGroupItem;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataObserver.PayloadType;
 import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListItem;
 import org.chromium.chrome.browser.ui.vertical_tabs.VerticalTabUtils;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.tab_groups.TabGroupColorId;
@@ -50,8 +54,10 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
     private static final long EXPAND_DURATION_MS = TabListItemAnimator.DEFAULT_MOVE_DURATION;
 
     private final TabListModel mModel;
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private final TabModelSelector mTabModelSelector;
-    private final Callback<TabModel> mCurrentTabModelObserver;
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
+    private final Callback<TabModel> mCurrentTabModelObserver = this::onCurrentTabModelChanged;
     private final Runnable mInvalidationTrigger;
     private final Set<Token> mDrawnGroups = new HashSet<>();
     private final Set<Token> mCollapsingOrExpandingGroupIds = new HashSet<>();
@@ -66,8 +72,25 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
     private final GroupInfo mCurrentGroupInfo = new GroupInfo();
     private final @Nullable TabListDataProvider mDataProvider;
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private @Nullable TabModel mCurrentTabModel;
 
+    private final TabListDataObserver mTabListDataObserver =
+            new TabListDataObserver() {
+                @Override
+                public void onItemUpdated(TabListItem item, @PayloadType int payload) {
+                    if (!(item instanceof TabGroupItem groupItem)) return;
+                    if (payload == PayloadType.COLOR) {
+                        mInvalidationTrigger.run();
+                    } else if (payload == PayloadType.COLLAPSED) {
+                        onGroupCollapsedChanged(
+                                TabGroupId.fromRawToken(groupItem.getTabGroupId()),
+                                groupItem.isCollapsed());
+                    }
+                }
+            };
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private final TabGroupObserver mTabGroupObserver =
             new TabGroupObserver() {
                 @Override
@@ -79,15 +102,7 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
                 @Override
                 public void didChangeTabGroupCollapsed(
                         TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {
-                    long durationMs = isCollapsed ? COLLAPSE_DURATION_MS : EXPAND_DURATION_MS;
-
-                    mCollapsingOrExpandingGroupIds.add(tabGroupId.getToken());
-                    mHandler.postDelayed(
-                            () -> {
-                                mCollapsingOrExpandingGroupIds.remove(tabGroupId.getToken());
-                                mInvalidationTrigger.run();
-                            },
-                            durationMs);
+                    onGroupCollapsedChanged(tabGroupId, isCollapsed);
                 }
             };
 
@@ -121,11 +136,13 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
                                 ? R.dimen.vertical_tab_item_margin_bottom_tablet
                                 : R.dimen.vertical_tab_item_margin_bottom);
 
-        // TODO(crbug.com/562590772): Observe TabListDataObserver instead of TabGroupObserver.
-        mCurrentTabModelObserver = this::onCurrentTabModelChanged;
-        mTabModelSelector
-                .getCurrentTabModelSupplier()
-                .addSyncObserverAndCallIfNonNull(mCurrentTabModelObserver);
+        if (mDataProvider != null) {
+            mDataProvider.addObserver(mTabListDataObserver);
+        } else {
+            mTabModelSelector
+                    .getCurrentTabModelSupplier()
+                    .addSyncObserverAndCallIfNonNull(mCurrentTabModelObserver);
+        }
     }
 
     @Override
@@ -183,10 +200,14 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
 
     public void destroy() {
         mHandler.removeCallbacksAndMessages(null);
-        mTabModelSelector.getCurrentTabModelSupplier().removeObserver(mCurrentTabModelObserver);
-        if (mCurrentTabModel != null) {
-            mCurrentTabModel.removeTabGroupObserver(mTabGroupObserver);
-            mCurrentTabModel = null;
+        if (mDataProvider != null) {
+            mDataProvider.removeObserver(mTabListDataObserver);
+        } else {
+            mTabModelSelector.getCurrentTabModelSupplier().removeObserver(mCurrentTabModelObserver);
+            if (mCurrentTabModel != null) {
+                mCurrentTabModel.removeTabGroupObserver(mTabGroupObserver);
+                mCurrentTabModel = null;
+            }
         }
     }
 
@@ -196,6 +217,19 @@ class VerticalTabGroupSpineDecoration extends RecyclerView.ItemDecoration {
         c.drawRoundRect(mRectF, mSpineRadius, mSpineRadius, mPaint);
     }
 
+    private void onGroupCollapsedChanged(TabGroupId tabGroupId, boolean isCollapsed) {
+        long durationMs = isCollapsed ? COLLAPSE_DURATION_MS : EXPAND_DURATION_MS;
+        Token groupId = tabGroupId.getToken();
+        mCollapsingOrExpandingGroupIds.add(groupId);
+        mHandler.postDelayed(
+                () -> {
+                    mCollapsingOrExpandingGroupIds.remove(groupId);
+                    mInvalidationTrigger.run();
+                },
+                durationMs);
+    }
+
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private void onCurrentTabModelChanged(@Nullable TabModel tabModel) {
         if (mCurrentTabModel != null) {
             mCurrentTabModel.removeTabGroupObserver(mTabGroupObserver);
