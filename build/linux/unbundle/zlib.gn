@@ -26,22 +26,6 @@ source_set("zlib") {
   public_configs = [ ":system_zlib" ]
 }
 
-shim_headers("minizip_shim") {
-  root_path = "contrib"
-  headers = [
-    "minizip/crypt.h",
-    "minizip/ioapi.h",
-    "minizip/iowin32.h",
-    "minizip/unzip.h",
-    "minizip/zip.h",
-  ]
-}
-
-source_set("minizip") {
-  deps = [ ":minizip_shim" ]
-  libs = [ "minizip" ]
-}
-
 static_library("zip") {
   sources = [
     "google/zip.cc",

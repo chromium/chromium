@@ -377,22 +377,6 @@ component("zlib") {
   ]
 }
 
-if (build_with_chromium) {
-  # Forwarding target for //third_party/minizip. Standalone projects that use
-  # the chromium/src/third_party/zlib mirror don't check out minizip.
-  # TODO(crbug.com/538009030): Remove once mediapipe and tflite_support include
-  # third_party/minizip/src/ and depend on //third_party/minizip.
-  source_set("minizip") {
-    sources = [
-      "contrib/minizip/ioapi.h",
-      "contrib/minizip/iowin32.h",
-      "contrib/minizip/unzip.h",
-      "contrib/minizip/zip.h",
-    ]
-    public_deps = [ "//third_party/minizip" ]
-  }
-}
-
 executable("zlib_bench") {
   include_dirs = [ "." ]
 

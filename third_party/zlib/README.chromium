@@ -23,8 +23,7 @@ Local Modifications:
  - Only source code from the http://zlib.net distribution used to build the zlib
    library is present. Many other files have been omitted. Only *.c and *.h
    files from the upstream root directory and examples/zpipe.c were imported.
-   Upstream's contrib/minizip is in //third_party/minizip, except for the
-   forwarding headers in contrib/minizip/.
+   Upstream's contrib/minizip is in //third_party/minizip.
  - The files named '*simd*' are original x86/Arm/RISC-V specific optimizations.
  - The contents of the google directory are original Chromium-specific
    additions.
