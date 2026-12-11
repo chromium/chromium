@@ -87,7 +87,8 @@ class ChromeContextMenuItem {
         Item.ASK_GEMINI,
         Item.ASK_GEMINI_IMAGE,
         Item.ASK_GOOGLE_ABOUT_PAGE,
-        Item.ASK_GOOGLE_ABOUT_IMAGE
+        Item.ASK_GOOGLE_ABOUT_IMAGE,
+        Item.OPEN_IN_SPLIT_VIEW
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface Item {
@@ -157,8 +158,9 @@ class ChromeContextMenuItem {
         int ASK_GEMINI_IMAGE = 52;
         int ASK_GOOGLE_ABOUT_PAGE = 53;
         int ASK_GOOGLE_ABOUT_IMAGE = 54;
+        int OPEN_IN_SPLIT_VIEW = 55;
         // ALWAYS UPDATE!
-        int NUM_ENTRIES = 55;
+        int NUM_ENTRIES = 56;
     }
 
     /** Mapping from {@link Item} to the ID found in the ids.xml. */
@@ -218,6 +220,7 @@ class ChromeContextMenuItem {
         R.id.contextmenu_ask_gemini_image, // Item.ASK_GEMINI_IMAGE
         R.id.contextmenu_ask_google_about_page, // Item.ASK_GOOGLE_ABOUT_PAGE
         R.id.contextmenu_ask_google_about_image, // Item.ASK_GOOGLE_ABOUT_IMAGE
+        R.id.contextmenu_open_in_split_view, // Item.OPEN_IN_SPLIT_VIEW
     };
 
     /** Mapping from {@link Item} to the ID of the string that describes the action of the item. */
@@ -277,6 +280,7 @@ class ChromeContextMenuItem {
         R.string.glic_button_entrypoint_ask_gemini_label, // Item.ASK_GEMINI_IMAGE
         R.string.contextual_search_open_lens_action_label, // Item.ASK_GOOGLE_ABOUT_PAGE
         R.string.contextmenu_ask_google_about_image, // Item.ASK_GOOGLE_ABOUT_IMAGE
+        R.string.contextmenu_open_in_split_view, // Item.OPEN_IN_SPLIT_VIEW
     };
 
     /**

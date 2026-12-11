@@ -11,7 +11,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import androidx.test.filters.MediumTest;
+import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -23,7 +25,9 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.contextmenu.ContextMenuCoordinator;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
@@ -35,8 +39,11 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.content_public.browser.LoadUrlParams;
+
+import java.util.concurrent.TimeoutException;
 
 /**
  * Instrumentation tests for {@link SplitViewFactory} and {@link
@@ -47,7 +54,15 @@ import org.chromium.content_public.browser.LoadUrlParams;
 @EnableFeatures(ChromeFeatureList.ENABLE_ANDROID_SPLIT_VIEW)
 @Batch(Batch.PER_CLASS)
 public class SplitViewWebContentsContextMenuCoordinatorTest {
-    private static final String TEST_PATH = "/chrome/test/data/android/ok.txt";
+    private static final String TEST_PAGE_PATH =
+            "/chrome/test/data/android/contextmenu/context_menu_test.html";
+    private static final String TEST_LINK_PATH =
+            "/chrome/test/data/android/contextmenu/test_link.html";
+    private static final String TEST_LINK_ID = "testLink";
+    // LINT.IfChange(PageScaleFactor)
+    private static final float PAGE_SCALE_FACTOR = 1.0f;
+
+    // LINT.ThenChange(//chrome/test/data/android/contextmenu/context_menu_test.html:PageScaleFactor)
 
     @Rule
     public final AutoResetCtaTransitTestRule mActivityTestRule =
@@ -56,21 +71,22 @@ public class SplitViewWebContentsContextMenuCoordinatorTest {
     private ChromeTabbedActivity mActivity;
     private WebPageStation mInitialPageStation;
     private TabModel mTabModel;
+    private ContextMenuCoordinator mMenuCoordinator;
 
     @Before
     public void setUp() {
-        mInitialPageStation = mActivityTestRule.startOnBlankPage();
+        mInitialPageStation = mActivityTestRule.startOnTestServerUrl(TEST_PAGE_PATH);
+        mActivityTestRule.assertWaitForPageScaleFactorMatch(PAGE_SCALE_FACTOR);
         mActivity = mActivityTestRule.getActivity();
         mTabModel = mActivity.getTabModelSelector().getModel(/* incognito= */ false);
     }
 
-    @Test
-    @MediumTest
-    @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SPLIT_VIEW)
-    public void testCreateWebContentsContextMenuCoordinator_FeatureDisabled() {
-        assertNull(
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> SplitViewFactory.createWebContentsContextMenuCoordinator(mActivity)));
+    @After
+    public void tearDown() {
+        if (mMenuCoordinator != null) {
+            ThreadUtils.runOnUiThreadBlocking(mMenuCoordinator::dismiss);
+            mMenuCoordinator = null;
+        }
     }
 
     @Test
@@ -116,21 +132,20 @@ public class SplitViewWebContentsContextMenuCoordinatorTest {
 
     @Test
     @MediumTest
-    public void testOpenInSplitView_CreatesSplit() {
+    public void testOpenInSplitView_CreatesSplit() throws TimeoutException {
         // Setup.
-        String testUrl = mActivityTestRule.getTestServer().getURL(TEST_PATH);
         Tab sourceTab = mInitialPageStation.getTab();
+        String expectedUrl = mActivityTestRule.getTestServer().getURL(TEST_LINK_PATH);
 
-        // Act: create coordinator via factory and open URL in Split View.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    SplitViewWebContentsContextMenuCoordinator coordinator =
-                            SplitViewFactory.createWebContentsContextMenuCoordinator(mActivity);
-                    assertNotNull(coordinator);
-                    coordinator.openInSplitView(sourceTab, mTabModel, new LoadUrlParams(testUrl));
-                });
+        // Act: long-press a link and select "Open link in split view".
+        ContextMenuUtils.selectContextMenuItem(
+                InstrumentationRegistry.getInstrumentation(),
+                mActivity,
+                sourceTab,
+                TEST_LINK_ID,
+                R.id.contextmenu_open_in_split_view);
 
-        // Verify: sourceTab is paired with a new tab navigated to the requested URL.
+        // Verify: sourceTab is paired with a new tab navigated to the link URL.
         SplitTabId splitId = ThreadUtils.runOnUiThreadBlocking(sourceTab::getSplitTabId);
         assertNotNull(splitId);
         SplitTabData splitData =
@@ -140,7 +155,18 @@ public class SplitViewWebContentsContextMenuCoordinatorTest {
         assertEquals(sourceTab, splitData.tabs.get(0));
         Tab newTab = splitData.tabs.get(1);
         CriteriaHelper.pollUiThread(
-                () -> testUrl.equals(newTab.getUrl().getSpec()),
+                () -> expectedUrl.equals(newTab.getUrl().getSpec()),
                 "New split tab did not navigate to the requested URL.");
+    }
+
+    @Test
+    @MediumTest
+    @DisableFeatures(ChromeFeatureList.ENABLE_ANDROID_SPLIT_VIEW)
+    @RequiresRestart("TabContextMenuItemDelegate initializes SplitViewCoordinator at Tab init.")
+    public void testOpenInSplitView_FeatureDisabled_ContextMenuItemHidden()
+            throws TimeoutException {
+        mMenuCoordinator =
+                ContextMenuUtils.openContextMenu(mInitialPageStation.getTab(), TEST_LINK_ID);
+        assertNull(mMenuCoordinator.findItem(R.id.contextmenu_open_in_split_view));
     }
 }

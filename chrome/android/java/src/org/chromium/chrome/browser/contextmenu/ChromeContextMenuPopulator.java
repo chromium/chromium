@@ -284,6 +284,7 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             Action.ASK_GOOGLE_ABOUT_PAGE,
             Action.ASK_GOOGLE_ABOUT_IMAGE,
             Action.SEARCH_TAB_WITH_GOOGLE_LENS,
+            Action.OPEN_IN_SPLIT_VIEW,
         })
         @Retention(RetentionPolicy.SOURCE)
         public @interface Action {
@@ -351,7 +352,8 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
             int ASK_GOOGLE_ABOUT_PAGE = 61;
             int ASK_GOOGLE_ABOUT_IMAGE = 62;
             int SEARCH_TAB_WITH_GOOGLE_LENS = 63;
-            int NUM_ENTRIES = 64;
+            int OPEN_IN_SPLIT_VIEW = 64;
+            int NUM_ENTRIES = 65;
         }
 
         // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:ContextMenuOptionAndroid)
@@ -724,6 +726,9 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                             && mItemDelegate.isIncognitoSupported()
                             && MultiWindowUtils.isLinkNavigationToIncognitoWindowSupported()) {
                         linkGroup.add(createListItem(Item.OPEN_IN_INCOGNITO_WINDOW));
+                    }
+                    if (mItemDelegate.supportsOpenInSplitView()) {
+                        linkGroup.add(createListItem(Item.OPEN_IN_SPLIT_VIEW));
                     }
                 } else if (mMode == ContextMenuMode.THIN_WEB_VIEW) {
                     if (mItemDelegate.supportsOpenInNewTab()) {
@@ -1536,6 +1541,12 @@ public class ChromeContextMenuPopulator implements ContextMenuPopulator {
                     mParams.getReferrer(),
                     mItemDelegate.isIncognito(),
                     /* preferNew= */ true,
+                    mParams.takeAdditionalNavigationParams());
+        } else if (itemId == R.id.contextmenu_open_in_split_view) {
+            recordContextMenuSelection(ContextMenuUma.Action.OPEN_IN_SPLIT_VIEW);
+            mItemDelegate.onOpenInSplitView(
+                    mParams.getUrl(),
+                    mParams.getReferrer(),
                     mParams.takeAdditionalNavigationParams());
         } else if (itemId == R.id.contextmenu_open_in_ephemeral_tab) {
             recordContextMenuSelection(ContextMenuUma.Action.OPEN_IN_EPHEMERAL_TAB);

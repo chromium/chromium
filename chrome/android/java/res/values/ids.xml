@@ -123,6 +123,7 @@ found in the LICENSE file.
     <item type="id" name="contextmenu_open_in_new_tab_in_group" />
     <item type="id" name="contextmenu_open_in_new_window" />
     <item type="id" name="contextmenu_open_in_other_window" />
+    <item type="id" name="contextmenu_open_in_split_view" />
     <item type="id" name="contextmenu_read_later" />
     <item type="id" name="contextmenu_save_link_as" />
     <item type="id" name="contextmenu_share_link" />

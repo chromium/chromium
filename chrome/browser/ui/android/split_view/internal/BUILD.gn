@@ -39,6 +39,7 @@ robolectric_library("junit") {
 
 android_library("javatests") {
   testonly = true
+  resources_package = "org.chromium.chrome.browser.ui.android.split_view"
   sources = [
     "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewControllerTest.java",
     "java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewWebContentsContextMenuCoordinatorTest.java",
@@ -47,6 +48,7 @@ android_library("javatests") {
     ":java",
     "//base:base_java",
     "//base:base_java_test_support",
+    "//chrome/android:chrome_app_java_resources",
     "//chrome/android:chrome_java",
     "//chrome/browser/flags:java",
     "//chrome/browser/tab:java",
@@ -57,8 +59,10 @@ android_library("javatests") {
     "//components/split_tabs:split_tabs_java",
     "//content/public/android:content_java",
     "//net/android:net_java_test_support",
+    "//third_party/androidx:androidx_test_monitor_java",
     "//third_party/androidx:androidx_test_runner_java",
     "//third_party/junit",
+    "//ui/android:ui_no_recycler_view_java",
     "//url:gurl_java",
   ]
 }

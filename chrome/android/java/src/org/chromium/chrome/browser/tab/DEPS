@@ -119,6 +119,8 @@ specific_include_rules = {
     "+chrome/android/java/src/org/chromium/chrome/browser/offlinepages/OfflinePageUtils.java",
     "+chrome/browser/tabmodel/android/java/src/org/chromium/chrome/browser/tabmodel/TabGroupFeatureUtils.java",
     "+chrome/browser/contextual_tasks/android/java/src/org/chromium/chrome/browser/contextual_tasks/ContextualTasksUtils.java",
+    "+chrome/browser/ui/android/split_view/internal/java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewFactory.java",
+    "+chrome/browser/ui/android/split_view/java/src/org/chromium/chrome/browser/ui/android/split_view/SplitViewWebContentsContextMenuCoordinator.java",
   ],
   'TabImpl\\.java': [
     "+chrome/browser/history/java",

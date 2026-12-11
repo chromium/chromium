@@ -1561,6 +1561,7 @@ chromium-metrics-reviews@google.com.
   <int value="61" label="Ask Google about this page"/>
   <int value="62" label="Ask Google about this image"/>
   <int value="63" label="Search tab with Google Lens"/>
+  <int value="64" label="Open link in split view"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/contextmenu/ChromeContextMenuPopulator.java:ContextMenuUma.Action) -->

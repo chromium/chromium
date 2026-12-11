@@ -3024,6 +3024,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_CONTEXTMENU_OPEN_IN_NEW_WINDOW" desc="Context sensitive menu item to open the selected link in a new window. [CHAR_LIMIT=30]">
         Open in new window
       </message>
+      <message name="IDS_CONTEXTMENU_OPEN_IN_SPLIT_VIEW" desc="Context sensitive menu item to open the selected link in Split View alongside the current tab. [CHAR_LIMIT=30]">
+        Open link in split view
+      </message>
       <message name="IDS_CONTEXTMENU_OPEN_ALL_PLURAL" desc="Context sensitive menu item to open all bookmarks. [ICU Syntax]">
         {NUM_BOOKMARKS, plural,
           =1 {Open bookmark}

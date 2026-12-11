@@ -220,6 +220,7 @@ android_library("chrome_test_java_helper") {
     "//chrome/browser/ui/android/quickactionsearchwidget:java",
     "//chrome/browser/ui/android/searchactivityutils:java",
     "//chrome/browser/ui/android/signin:java",
+    "//chrome/browser/ui/android/split_view:enabled_fn_java",
     "//chrome/browser/ui/android/tabstrip:enums_java",
     "//chrome/browser/ui/android/theme:java",
     "//chrome/browser/ui/android/toolbar:java",
@@ -1608,6 +1609,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.tab") {
 
   deps = [
     ":chrome_test_java_helper",
+    "//components/split_tabs:split_tabs_java",
     "//components/tabs/public/android:java",
     "//ui/accessibility:ui_accessibility_test_support_java",
   ]

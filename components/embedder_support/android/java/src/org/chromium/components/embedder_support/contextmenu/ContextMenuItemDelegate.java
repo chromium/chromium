@@ -259,6 +259,11 @@ public interface ContextMenuItemDelegate {
         return false;
     }
 
+    /** Returns whether opening a link in Split View is supported. */
+    default boolean supportsOpenInSplitView() {
+        return false;
+    }
+
     /**
      * Called when the {@code url} should be opened in a new page with the same incognito state as
      * the current page.
@@ -330,6 +335,23 @@ public interface ContextMenuItemDelegate {
      * @param url The URL to open.
      */
     default void openInIncognitoWindow(GURL url) {}
+
+    /**
+     * Called when the {@code url} should be opened in Split View alongside the current tab.
+     *
+     * @param url The URL to open.
+     * @param referrer The referrer to use when opening the URL.
+     * @param additionalNavigationParams Additional information that needs to be passed to the
+     *     navigation request.
+     */
+    default void onOpenInSplitView(
+            GURL url,
+            @Nullable Referrer referrer,
+            @Nullable AdditionalNavigationParams additionalNavigationParams) {
+        if (additionalNavigationParams != null) {
+            additionalNavigationParams.destroy();
+        }
+    }
 
     /**
      * @return Whether adding a link to the reading list is supported.

@@ -43,6 +43,8 @@ import org.chromium.chrome.browser.printing.PrintingDelegate;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.reader_mode.ReaderModeManager;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
+import org.chromium.chrome.browser.ui.android.split_view.SplitViewFactory;
+import org.chromium.chrome.browser.ui.android.split_view.SplitViewWebContentsContextMenuCoordinator;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.embedder_support.contextmenu.ContextMenuItemDelegate;
@@ -73,6 +75,7 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
     private final Supplier<SnackbarManager> mSnackbarManagerSupplier;
     private final Supplier<@Nullable BottomSheetController> mBottomSheetControllerSupplier;
     private final @Nullable PrintingDelegate mPrintingDelegate;
+    private final @Nullable SplitViewWebContentsContextMenuCoordinator mSplitViewCoordinator;
 
     /** Builds a {@link TabContextMenuItemDelegate} instance. */
     public TabContextMenuItemDelegate(
@@ -94,6 +97,10 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
         mSnackbarManagerSupplier = snackbarManagerSupplier;
         mBottomSheetControllerSupplier = bottomSheetControllerSupplier;
         mPrintingDelegate = printingDelegate;
+        mSplitViewCoordinator =
+                activityType == ActivityType.TABBED
+                        ? SplitViewFactory.createWebContentsContextMenuCoordinator(activity)
+                        : null;
     }
 
     @Override
@@ -107,6 +114,12 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
     @Override
     public boolean supportsOpenInEphemeralTab() {
         return mActivityType == ActivityType.TABBED || mActivityType == ActivityType.CUSTOM_TAB;
+    }
+
+    @Override
+    public boolean supportsOpenInSplitView() {
+        return mSplitViewCoordinator != null
+                && mSplitViewCoordinator.shouldShowOpenInSplitView(mTab);
     }
 
     @Override
@@ -439,6 +452,24 @@ public class TabContextMenuItemDelegate implements ContextMenuItemDelegate {
                 TabLaunchType.FROM_LONGPRESS_FOREGROUND,
                 mTab,
                 true);
+    }
+
+    @Override
+    public void onOpenInSplitView(
+            GURL url,
+            @Nullable Referrer referrer,
+            @Nullable AdditionalNavigationParams additionalNavigationParams) {
+        if (mSplitViewCoordinator == null) {
+            if (additionalNavigationParams != null) {
+                additionalNavigationParams.destroy();
+            }
+            return;
+        }
+        LoadUrlParams loadUrlParams = new LoadUrlParams(url.getSpec());
+        loadUrlParams.setReferrer(referrer);
+        loadUrlParams.setAdditionalNavigationParams(additionalNavigationParams);
+        mSplitViewCoordinator.openInSplitView(
+                mTab, mTabModelSelector.getModel(isIncognito()), loadUrlParams);
     }
 
     @Override

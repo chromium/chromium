@@ -3829,6 +3829,19 @@ public class ChromeContextMenuPopulatorTest {
 
     @Test
     @SmallTest
+    public void testOnItemSelected_openInSplitView() {
+        ContextMenuParams params = getHttpLinkParams();
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        mPopulator.onItemSelected(R.id.contextmenu_open_in_split_view);
+        verify(mItemDelegate)
+                .onOpenInSplitView(
+                        params.getUrl(),
+                        params.getReferrer(),
+                        params.takeAdditionalNavigationParams());
+    }
+
+    @Test
+    @SmallTest
     public void testOnItemSelected_openInEphemeralTab() {
         ContextMenuParams params = getHttpLinkParams();
         initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
@@ -5187,5 +5200,22 @@ public class ChromeContextMenuPopulatorTest {
         verify(mDataProtectionBridgeMock, never())
                 .verifyCopyTextIsAllowedByPolicy(any(), any(), any());
         verify(mItemDelegate, never()).onSaveToClipboard(any(), anyInt());
+    }
+
+    @Test
+    @SmallTest
+    @UiThreadTest
+    public void testOpenInSplitView_shownOnlyWhenSupported() {
+        setAllMandatoryFlowsComplete();
+        ContextMenuParams params = getHttpLinkParams();
+        when(mItemDelegate.supportsOpenInSplitView()).thenReturn(false);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        assertNull(
+                findItemWithId(mPopulator.buildContextMenu(), R.id.contextmenu_open_in_split_view));
+
+        when(mItemDelegate.supportsOpenInSplitView()).thenReturn(true);
+        initializePopulator(ChromeContextMenuPopulator.ContextMenuMode.NORMAL, params);
+        assertNotNull(
+                findItemWithId(mPopulator.buildContextMenu(), R.id.contextmenu_open_in_split_view));
     }
 }
