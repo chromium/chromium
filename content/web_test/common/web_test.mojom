@@ -389,6 +389,13 @@ interface WebTestControlHost {
 
   // Resets the clipboard read tracking state on the mock clipboard host.
   ResetClipboardReadTracking();
+
+  // Registers an expected user activation notification on the
+  // RenderWidgetHost for `frame_token` before test harnesses (e.g.
+  // EventSender, TextInputController) inject synthetic input directly into the
+  // renderer, bypassing browser-side input routing.
+  AddExpectedUserActivationNotification(
+      blink.mojom.LocalFrameToken frame_token);
 };
 
 // Web test messages sent from the renderer process to the browser.

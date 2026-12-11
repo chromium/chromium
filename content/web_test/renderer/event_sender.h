@@ -212,6 +212,12 @@ class EventSender {
       const blink::WebInputEvent& event,
       bool async = false);
 
+  // EventSender injects synthetic input directly into the renderer widget,
+  // bypassing RenderWidgetHostImpl. Inform the browser process before
+  // dispatching events that can trigger user activation so that
+  // TrustedUserActivationTriggers verification accepts the activation.
+  void MaybeAddExpectedUserActivation(const blink::WebInputEvent& event);
+
   void SendGesturesForMouseWheelEvent(
       const blink::WebMouseWheelEvent wheel_event);
 

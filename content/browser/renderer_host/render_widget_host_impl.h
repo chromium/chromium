@@ -977,6 +977,11 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // `AddExpectedUserActivationNotification()`.
   bool RemoveExpectedUserActivationNotificationIfAvailable();
 
+  // Adds an expected user activation notification for tests that inject
+  // synthetic input directly into the renderer, bypassing browser-side input
+  // routing (e.g., `EventSender` in web tests).
+  void AddExpectedUserActivationNotificationForTesting();
+
   const mojo::AssociatedRemote<blink::mojom::FrameWidget>&
   GetAssociatedFrameWidget();
 
@@ -1445,6 +1450,7 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // are included there, this is incompatible with the web exposed user
   // activation state here.
   void AddExpectedUserActivationNotification(const blink::WebInputEvent& event);
+  void AddExpectedUserActivationNotificationInternal();
 
   // Clears `expected_user_activation_notifications_`. This is called after
   // navigations.

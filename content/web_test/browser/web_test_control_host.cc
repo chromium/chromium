@@ -49,6 +49,7 @@
 #include "content/browser/renderer_host/frame_tree.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
+#include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/screen_orientation/screen_orientation_provider.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
@@ -1858,6 +1859,19 @@ void WebTestControlHost::ResetClipboardReadTracking() {
       WebTestContentBrowserClient::Get()->GetMockClipboardHost();
   if (mock) {
     mock->ResetReadTracking();
+  }
+}
+
+void WebTestControlHost::AddExpectedUserActivationNotification(
+    const blink::LocalFrameToken& frame_token) {
+  const ChildProcessId render_process_id(receiver_bindings_.current_context());
+  auto* rfh =
+      RenderFrameHostImpl::FromFrameToken(render_process_id, frame_token);
+  if (!rfh) {
+    return;
+  }
+  if (auto* rwh = rfh->GetRenderWidgetHost()) {
+    rwh->AddExpectedUserActivationNotificationForTesting();
   }
 }
 

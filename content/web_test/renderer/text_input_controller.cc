@@ -4,11 +4,14 @@
 
 #include "content/web_test/renderer/text_input_controller.h"
 
+#include "base/feature_list.h"
+#include "content/public/renderer/render_frame.h"
 #include "content/web_test/renderer/web_frame_test_proxy.h"
 #include "gin/arguments.h"
 #include "gin/object_template_builder.h"
 #include "gin/public/wrappable_pointer_tags.h"
 #include "gin/wrappable.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/platform/scheduler/web_agent_group_scheduler.h"
@@ -411,6 +414,27 @@ std::vector<int> TextInputController::FirstRectForCharacterRange(
 void TextInputController::SetComposition(const std::string& text,
                                          int replacement_range_start,
                                          int replacement_range_end) {
+  if (base::FeatureList::IsEnabled(
+          blink::features::kTrustedUserActivationTriggers)) {
+    // Notify browser of expected activation before the synthetic keydown below.
+    blink::WebLocalFrame* target_frame = nullptr;
+    if (view() && !view()->GetPagePopup()) {
+      target_frame = view()->FocusedFrame();
+    }
+    if (!target_frame && view() && view()->MainFrame() &&
+        view()->MainFrame()->IsWebLocalFrame()) {
+      target_frame = view()->MainFrame()->ToWebLocalFrame();
+    }
+    if (target_frame) {
+      if (auto* frame_proxy = static_cast<WebFrameTestProxy*>(
+              RenderFrame::FromWebFrame(target_frame))) {
+        frame_proxy->GetWebTestControlHostRemote()
+            ->AddExpectedUserActivationNotification(
+                target_frame->GetLocalFrameToken());
+      }
+    }
+  }
+
   // Sends a keydown event with key code = 0xE5 to emulate input method
   // behavior.
   blink::WebKeyboardEvent key_down(blink::WebInputEvent::Type::kRawKeyDown,

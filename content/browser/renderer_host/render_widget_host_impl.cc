@@ -5223,25 +5223,36 @@ bool RenderWidgetHostImpl::ExpectedUserActivationNotificationQueue::
 
 void RenderWidgetHostImpl::AddExpectedUserActivationNotification(
     const blink::WebInputEvent& event) {
-  if (base::FeatureList::IsEnabled(
-          blink::features::kTrustedUserActivationTriggers) &&
-      (event.GetType() == blink::WebInputEvent::Type::kMouseDown ||
-       event.GetType() == blink::WebInputEvent::Type::kKeyDown ||
-       event.GetType() == blink::WebInputEvent::Type::kRawKeyDown ||
-       event.GetType() == blink::WebInputEvent::Type::kTouchStart)) {
-    // For a page popup, we redirect the call to the popup creator's host widget
-    // because any user interaction on the popup activates the renderer that
-    // created the popup (vs the "internal" renderer for the popup).
-    if (popup_creator_frame_id_.has_value()) {
-      if (auto* creator_rfh =
-              RenderFrameHostImpl::FromID(*popup_creator_frame_id_)) {
-        creator_rfh->GetRenderWidgetHost()
-            ->AddExpectedUserActivationNotification(event);
-      }
-      return;
-    }
-    expected_user_activation_notifications_.Add();
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseDown ||
+      event.GetType() == blink::WebInputEvent::Type::kKeyDown ||
+      event.GetType() == blink::WebInputEvent::Type::kRawKeyDown ||
+      event.GetType() == blink::WebInputEvent::Type::kTouchStart) {
+    AddExpectedUserActivationNotificationInternal();
   }
+}
+
+void RenderWidgetHostImpl::AddExpectedUserActivationNotificationForTesting() {
+  AddExpectedUserActivationNotificationInternal();
+}
+
+void RenderWidgetHostImpl::AddExpectedUserActivationNotificationInternal() {
+  if (!base::FeatureList::IsEnabled(
+          blink::features::kTrustedUserActivationTriggers)) {
+    return;
+  }
+  // For a page popup, we redirect the call to the popup creator's host widget
+  // because any user interaction on the popup activates the renderer that
+  // created the popup (vs the "internal" renderer for the popup).
+  if (popup_creator_frame_id_.has_value()) {
+    if (auto* creator_rfh =
+            RenderFrameHostImpl::FromID(*popup_creator_frame_id_)) {
+      if (auto* creator_rwh = creator_rfh->GetRenderWidgetHost()) {
+        creator_rwh->AddExpectedUserActivationNotificationInternal();
+      }
+    }
+    return;
+  }
+  expected_user_activation_notifications_.Add();
 }
 
 void RenderWidgetHostImpl::ClearExpectedUserActivationNotifications() {

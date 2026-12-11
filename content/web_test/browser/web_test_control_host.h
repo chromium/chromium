@@ -289,6 +289,8 @@ class WebTestControlHost
   void DisableAutoResize(const gfx::Size& new_size) override;
   void GetClipboardReadState(GetClipboardReadStateCallback callback) override;
   void ResetClipboardReadTracking() override;
+  void AddExpectedUserActivationNotification(
+      const blink::LocalFrameToken& frame_token) override;
   void SetIsXrOverlaySetup() override;
   void SetLCPPNavigationHint(
       blink::mojom::LCPCriticalPathPredictorNavigationTimeHintPtr hint)
