@@ -100,10 +100,53 @@ ScrollJankV4Result ScrollJankV4Decider::DecideJankForFrameWithScrollUpdates(
 
   auto [vsync_interval, vsync_interval_type] =
       [&]() -> std::pair<base::TimeDelta, VsyncIntervalType> {
-    if (prev_frame_data_.has_value() &&
-        prev_frame_data_->deadline_derived_interval.has_value()) {
-      return {*prev_frame_data_->deadline_derived_interval,
-              VsyncIntervalType::kPreviousDeadlineDerived};
+    static constexpr std::optional<base::TimeDelta> kNoInterval = std::nullopt;
+    const std::optional<base::TimeDelta>& prev_interval =
+        prev_frame_data_.has_value()
+            ? prev_frame_data_->deadline_derived_interval
+            : kNoInterval;
+    const std::optional<base::TimeDelta>& cur_interval =
+        args.deadline_derived_interval;
+    if (cur_interval.has_value()) {
+      if (prev_interval.has_value()) {
+        // Take the larger of the previous and current frames' deadline-derived
+        // VSync intervals (`viz::BeginFrameArgs::deadline_derived_interval`,
+        // denoted `DDI(V)` for VSync `V`). Consider two consecutive frames F2
+        // and F3 whose production started at VSyncs V2 and V3 across a refresh
+        // rate change:
+        //
+        //   * Refresh rate decrease:
+        //
+        //       ... [V1]  N ms [V2] 2N ms [V3] 2N ms [V4] ...
+        //
+        //     V2's frame timelines may not yet reflect the slower refresh rate
+        //     (so DDI(V2) = N ms while DDI(V3) = 2N ms); evaluating F3 against
+        //     DDI(V2) alone would falsely flag a missed VSync across the 2N ms
+        //     gap between V2 and V3.
+        //
+        //   * Refresh rate increase:
+        //
+        //       ... [V1] 2N ms [V2] 2N ms [V3]  N ms [V4] ...
+        //
+        //     DDI(V2) = 2N ms while DDI(V3) = N ms; evaluating F3 against
+        //     DDI(V3) alone would falsely flag a missed VSync across the final
+        //     2N ms gap between V2 and V3.
+        //
+        // Taking max(DDI(V2), DDI(V3)) = 2N ms handles both cases.
+        if (*prev_interval > *cur_interval) {
+          return {*prev_interval,
+                  VsyncIntervalType::kBothDeadlineDerivedPreviousGreater};
+        }
+        if (*cur_interval > *prev_interval) {
+          return {*cur_interval,
+                  VsyncIntervalType::kBothDeadlineDerivedCurrentGreater};
+        }
+        return {*prev_interval, VsyncIntervalType::kBothDeadlineDerivedEqual};
+      }
+      return {*cur_interval, VsyncIntervalType::kCurrentDeadlineDerived};
+    }
+    if (prev_interval.has_value()) {
+      return {*prev_interval, VsyncIntervalType::kPreviousDeadlineDerived};
     }
     return {args.interval, VsyncIntervalType::kCurrentOsProvided};
   }();

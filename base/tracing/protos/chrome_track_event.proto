@@ -1205,13 +1205,36 @@ message EventLatency {
     enum VsyncIntervalType {
       VSYNC_INTERVAL_TYPE_UNSPECIFIED = 0;
       // VSync interval that the OS provided to Chrome for the current frame (or
-      // most recently before the current frame).
+      // most recently before the current frame), used because neither the
+      // previous frame nor the current frame had a deadline-derived VSync
+      // interval.
       CURRENT_OS_PROVIDED = 1;
       // VSync interval which Chrome derived from possible deadlines for the
-      // previous frame.
+      // previous frame, used because only the previous frame had a
+      // deadline-derived VSync interval (but the current frame did not, which
+      // is very unlikely in practice). In Chrome M154-M160, the previous
+      // frame's deadline-derived interval was always used regardless of the
+      // current frame's interval.
       PREVIOUS_DEADLINE_DERIVED = 2;
+      // VSync interval which Chrome derived from possible deadlines for the
+      // current frame, used because only the current frame had a
+      // deadline-derived VSync interval (e.g. the first frame in a scroll).
+      CURRENT_DEADLINE_DERIVED = 3;
+      // VSync interval which Chrome derived from possible deadlines for both
+      // the previous and current frames, which were equal.
+      BOTH_DEADLINE_DERIVED_EQUAL = 4;
+      // VSync interval which Chrome derived from possible deadlines for the
+      // previous frame, used because both the previous and current frames had a
+      // deadline-derived VSync interval and the previous frame's was strictly
+      // greater (e.g. a refresh rate increase).
+      BOTH_DEADLINE_DERIVED_PREVIOUS_GREATER = 5;
+      // VSync interval which Chrome derived from possible deadlines for the
+      // current frame, used because both the previous and current frames had a
+      // deadline-derived VSync interval and the current frame's was strictly
+      // greater (e.g. a refresh rate decrease).
+      BOTH_DEADLINE_DERIVED_CURRENT_GREATER = 6;
     }
-    // LINT.ThenChange(//cc/metrics/scroll_jank_v4_result.h:ScrollJankV4Result.VsyncIntervalType)
+    // LINT.ThenChange(//cc/metrics/scroll_jank_v4_result.h:VsyncIntervalType)
     optional VsyncIntervalType vsync_interval_type = 15;
   }
 
