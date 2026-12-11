@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_VIDEO_RVFC_VIDEO_FRAME_CALLBACK_REQUESTER_IMPL_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_VIDEO_RVFC_VIDEO_FRAME_CALLBACK_REQUESTER_IMPL_H_
 
+#include "base/feature_list.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/html/media/video_frame_callback_requester.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
@@ -15,6 +16,13 @@
 #include "third_party/blink/renderer/platform/supplementable.h"
 
 namespace blink {
+
+// Kill switch for coarsening the requestVideoFrameCallback() `captureTime` and,
+// for MediaStreams, `mediaTime` with the dedicated media `TimeClamper` instead
+// of Performance's `TimeClamper`. When disabled, both use the same clamper as
+// `performance.now()`.
+MODULES_EXPORT BASE_DECLARE_FEATURE(
+    kVideoFrameCallbackDedicatedMediaTimestampClamper);
 
 class HTMLVideoElement;
 
@@ -62,7 +70,11 @@ class MODULES_EXPORT VideoFrameCallbackRequesterImpl final
   friend class VideoFrameCallbackRequesterImplTest;
 
   // Utility functions to limit the clock resolution of fields, for security
-  // reasons.
+  // reasons. `GetClampedTimeInMillis()` and `GetClampedTimeInSeconds()` use the
+  // same clamper as `performance.now()`; use them only for trusted clock
+  // readings (e.g. presentation or receive times). For a timestamp a page or
+  // remote peer can control, such as a frame capture time or a MediaStream
+  // media time, use the dedicated media clamper instead.
   static double GetClampedTimeInMillis(base::TimeDelta time,
                                        bool cross_origin_isolated_capability);
   static double GetClampedTimeInSeconds(base::TimeDelta time,

@@ -8,6 +8,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_video_frame_callback_metadata.h"
@@ -17,6 +18,7 @@
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
 #include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/modules/mediastream/media_timestamp_clamper.h"
 #include "third_party/blink/renderer/modules/video_rvfc/video_frame_request_callback_collection.h"
 #include "third_party/blink/renderer/modules/xr/xr_frame_provider.h"
 #include "third_party/blink/renderer/modules/xr/xr_session.h"
@@ -25,6 +27,12 @@
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
 namespace blink {
+
+// Frame capture times and MediaStream media times must not share clamping
+// state with `performance.now()`, so they use the dedicated media clamper, like
+// media timestamps elsewhere.
+BASE_FEATURE(kVideoFrameCallbackDedicatedMediaTimestampClamper,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 // Returns whether or not a video's frame rate is close to the browser's frame
@@ -236,14 +244,24 @@ void VideoFrameCallbackRequesterImpl::ExecuteVideoFrameCallbacks(
 
   // For files and MSE, `media_time` comes from the media itself, and pages
   // use it to identify frames, so it stays exact. For MediaStreams, it can be
-  // derived from a local clock, so it is clamped like the other timestamps.
+  // derived from a local clock, so it is clamped, using the dedicated media
+  // clamper like `captureTime`.
   const bool is_media_stream = GetSupplementable()->GetLoadType() ==
                                WebMediaPlayer::kLoadTypeMediaStream;
-  metadata->setMediaTime(
-      is_media_stream
-          ? GetClampedTimeInSeconds(frame_metadata->media_time,
-                                    cross_origin_isolated_capability_)
-          : frame_metadata->media_time.InSecondsF());
+  double media_time_seconds;
+  if (!is_media_stream) {
+    media_time_seconds = frame_metadata->media_time.InSecondsF();
+  } else if (base::FeatureList::IsEnabled(
+                 kVideoFrameCallbackDedicatedMediaTimestampClamper)) {
+    media_time_seconds =
+        ClampMediaTimeResolutionAsTimeDelta(frame_metadata->media_time,
+                                            cross_origin_isolated_capability_)
+            .InSecondsF();
+  } else {
+    media_time_seconds = GetClampedTimeInSeconds(
+        frame_metadata->media_time, cross_origin_isolated_capability_);
+  }
+  metadata->setMediaTime(media_time_seconds);
 
   if (frame_metadata->metadata.processing_time) {
     metadata->setProcessingDuration(GetCoarseClampedTimeInSeconds(
@@ -251,10 +269,23 @@ void VideoFrameCallbackRequesterImpl::ExecuteVideoFrameCallbacks(
   }
 
   if (frame_metadata->metadata.capture_begin_time) {
-    metadata->setCaptureTime(GetClampedTimeInMillis(
-        time_converter.MonotonicTimeToZeroBasedDocumentTime(
-            *frame_metadata->metadata.capture_begin_time),
-        cross_origin_isolated_capability_));
+    const base::TimeTicks capture_begin_time =
+        *frame_metadata->metadata.capture_begin_time;
+    double capture_time_ms;
+    if (base::FeatureList::IsEnabled(
+            kVideoFrameCallbackDedicatedMediaTimestampClamper)) {
+      capture_time_ms =
+          MediaMonotonicTimeToRelativeTimeDelta(
+              time_converter.ReferenceMonotonicTime(), capture_begin_time,
+              cross_origin_isolated_capability_)
+              .InMillisecondsF();
+    } else {
+      capture_time_ms = GetClampedTimeInMillis(
+          time_converter.MonotonicTimeToZeroBasedDocumentTime(
+              capture_begin_time),
+          cross_origin_isolated_capability_);
+    }
+    metadata->setCaptureTime(capture_time_ms);
   }
 
   if (frame_metadata->metadata.receive_time) {
