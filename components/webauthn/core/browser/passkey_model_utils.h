@@ -152,6 +152,18 @@ bool DecryptWebauthnCredentialSpecificsData(
     const sync_pb::WebauthnCredentialSpecifics& in,
     sync_pb::WebauthnCredentialSpecifics_Encrypted* out);
 
+// Attempts to decrypt `in` into `out` (which must be non-null) using a matching
+// key from `trusted_vault_keys` (assumed to be ordered from oldest to newest).
+// If `in.has_key_version()` is `true` and `in.key_version() > 0`, only keys
+// matching `in.key_version()` are tried; otherwise keys are tried from newest
+// to oldest until decryption succeeds.
+bool DecryptWebauthnCredentialSpecificsData(
+    base::span<const trusted_vault::TrustedVaultKeyAndVersion>
+        trusted_vault_keys,
+    base::span<const uint8_t> device_authorization_key,
+    const sync_pb::WebauthnCredentialSpecifics& in,
+    sync_pb::WebauthnCredentialSpecifics_Encrypted* out);
+
 // Attempts to encrypt data from a `WebauthnCredentialSpecifics_Encrypted`
 // entity and writes it to the `encrypted_data` field of `out`, which must be
 // non-null. `trusted_vault_key` must be the security domain secret of the

@@ -125,7 +125,8 @@ CreatePasskeyAndAttestationObject(
 // Utility function to create an assertion object from the provided parameters.
 // TODO(crbug.com/460485333): Merge this code with PerformPasskeyAssertion.
 std::optional<PasskeyJavaScriptFeature::AssertionData> CreateAssertionObject(
-    const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key,
+    base::span<const trusted_vault::TrustedVaultKeyAndVersion>
+        trusted_vault_keys,
     base::span<const uint8_t> device_authorization_key,
     const sync_pb::WebauthnCredentialSpecifics& passkey,
     std::string client_data_json,
@@ -135,7 +136,7 @@ std::optional<PasskeyJavaScriptFeature::AssertionData> CreateAssertionObject(
   // Fetch secrets from passkey if possible.
   sync_pb::WebauthnCredentialSpecifics_Encrypted credential_secrets;
   if (!passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-          trusted_vault_key.key, device_authorization_key, passkey,
+          trusted_vault_keys, device_authorization_key, passkey,
           &credential_secrets)) {
     return std::nullopt;
   }
@@ -1154,20 +1155,18 @@ void PasskeyTabHelper::CompletePasskeyCreation(
     return;
   }
 
-  // `hw_protected` security domain currently supports a single secret.
-  // TODO(crbug.com/588274186): Support multiple keys and pick the one with the
-  // highest version instead of checking `size() != 1` and taking index `0`.
   const std::string& passkey_request_id = params.RequestId();
-  if (trusted_vault_keys.size() != 1) {
+  if (trusted_vault_keys.empty()) {
     DeferToRendererForFrame(web_frame, passkey_request_id, params.Type());
     return;
   }
 
-  // Create passkey and attestation object.
+  // Create passkey and attestation object using the newest key (highest
+  // version).
   passkey_model_utils::ExtensionInputData extension_input_data =
       params.ExtensionInputForCreation();
   auto [passkey, attestation_data] = CreatePasskeyAndAttestationObject(
-      trusted_vault_keys[0],
+      trusted_vault_keys.back(),
       passkey_model_utils::FindLatestDeviceAuthorizationKey(
           device_authorization_keys),
       std::move(client_data_json), params.RpId(), params.UserEntity(),
@@ -1295,12 +1294,8 @@ void PasskeyTabHelper::CompletePasskeyAssertion(
     return;
   }
 
-  // `hw_protected` security domain currently supports a single secret.
-  // TODO(crbug.com/588274186): Support multiple keys (matching
-  // `passkey.key_version()` or trying keys until decryption succeeds) instead
-  // of checking `size() != 1` and taking index `0`.
   const std::string& passkey_request_id = params.RequestId();
-  if (trusted_vault_keys.size() != 1) {
+  if (trusted_vault_keys.empty()) {
     DeferToRendererForFrame(web_frame, passkey_request_id, params.Type());
     return;
   }
@@ -1323,7 +1318,7 @@ void PasskeyTabHelper::CompletePasskeyAssertion(
   passkey_model_utils::ExtensionInputData extension_input_data =
       params.ExtensionInputForCredential(ToByteVector(credential_id));
   std::optional<PasskeyJavaScriptFeature::AssertionData> assertion_data =
-      CreateAssertionObject(trusted_vault_keys[0], device_authorization_key,
+      CreateAssertionObject(trusted_vault_keys, device_authorization_key,
                             passkey, std::move(client_data_json), params.RpId(),
                             extension_input_data, did_complete_uv);
 

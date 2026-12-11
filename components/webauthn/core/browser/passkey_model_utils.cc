@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -391,6 +392,30 @@ bool DecryptWebauthnCredentialSpecificsData(
       return false;
   }
   NOTREACHED();
+}
+
+bool DecryptWebauthnCredentialSpecificsData(
+    base::span<const trusted_vault::TrustedVaultKeyAndVersion>
+        trusted_vault_keys,
+    base::span<const uint8_t> device_authorization_key,
+    const sync_pb::WebauthnCredentialSpecifics& in,
+    sync_pb::WebauthnCredentialSpecifics_Encrypted* out) {
+  // Security domain key epochs are strictly positive (>= 1). Older iOS Chrome
+  // builds hardcoded `key_version` to `0`, so treat unset or non-positive
+  // `key_version` as unknown and fall back to trial decryption.
+  const bool has_valid_key_version =
+      in.has_key_version() && in.key_version() > 0;
+  for (const trusted_vault::TrustedVaultKeyAndVersion& key_with_version :
+       std::views::reverse(trusted_vault_keys)) {
+    if (has_valid_key_version && key_with_version.version != in.key_version()) {
+      continue;
+    }
+    if (DecryptWebauthnCredentialSpecificsData(
+            key_with_version.key, device_authorization_key, in, out)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 bool EncryptWebauthnCredentialSpecificsData(

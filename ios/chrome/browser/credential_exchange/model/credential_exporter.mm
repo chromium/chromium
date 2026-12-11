@@ -4,12 +4,10 @@
 
 #import "ios/chrome/browser/credential_exchange/model/credential_exporter.h"
 
-#import <optional>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
-#import "base/containers/adapters.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/time/time.h"
 #import "components/password_manager/core/browser/ui/credential_ui_entry.h"
@@ -118,30 +116,29 @@
       [NSMutableArray arrayWithCapacity:passkeys.size()];
 
   for (const sync_pb::WebauthnCredentialSpecifics& passkey : passkeys) {
-    std::optional<sync_pb::WebauthnCredentialSpecifics_Encrypted> decrypted =
-        [self decryptEncryptedDataForPasskey:passkey
-                       usingTrustedVaultKeys:trustedVaultKeys];
-
-    if (!decrypted.has_value()) {
+    sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
+    // TODO(crbug.com/405036154): Pass the device authorization key.
+    if (!webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
+            trustedVaultKeys, /*device_authorization_key=*/{}, passkey,
+            &decrypted)) {
       continue;
     }
 
-    NSData* privateKey = [NSData dataWithBytes:decrypted->private_key().data()
-                                        length:decrypted->private_key().size()];
+    NSData* privateKey = [NSData dataWithBytes:decrypted.private_key().data()
+                                        length:decrypted.private_key().size()];
     NSData* hmacSecret = nil;
     NSData* largeBlob = nil;
     NSNumber* largeBlobUncompressedSize = nil;
     if (base::FeatureList::IsEnabled(kCredentialExchangeFidoExtensions)) {
-      if (decrypted->has_hmac_secret() && !decrypted->hmac_secret().empty()) {
-        hmacSecret = [NSData dataWithBytes:decrypted->hmac_secret().data()
-                                    length:decrypted->hmac_secret().size()];
+      if (decrypted.has_hmac_secret() && !decrypted.hmac_secret().empty()) {
+        hmacSecret = [NSData dataWithBytes:decrypted.hmac_secret().data()
+                                    length:decrypted.hmac_secret().size()];
       }
-      if (decrypted->has_large_blob() && !decrypted->large_blob().empty() &&
-          decrypted->has_large_blob_uncompressed_size()) {
-        largeBlob = [NSData dataWithBytes:decrypted->large_blob().data()
-                                   length:decrypted->large_blob().size()];
-        largeBlobUncompressedSize =
-            @(decrypted->large_blob_uncompressed_size());
+      if (decrypted.has_large_blob() && !decrypted.large_blob().empty() &&
+          decrypted.has_large_blob_uncompressed_size()) {
+        largeBlob = [NSData dataWithBytes:decrypted.large_blob().data()
+                                   length:decrypted.large_blob().size()];
+        largeBlobUncompressedSize = @(decrypted.large_blob_uncompressed_size());
       }
     }
 
@@ -177,31 +174,6 @@
     [exportedPasskeys addObject:exportedPasskey];
   }
   return exportedPasskeys;
-}
-
-// Attempts to decrypt the encrypted data for a given `passkey` with
-// `trustedVaultKeys`.
-- (std::optional<sync_pb::WebauthnCredentialSpecifics_Encrypted>)
-    decryptEncryptedDataForPasskey:
-        (const sync_pb::WebauthnCredentialSpecifics&)passkey
-             usingTrustedVaultKeys:
-                 (const std::vector<trusted_vault::TrustedVaultKeyAndVersion>&)
-                     trustedVaultKeys {
-  for (const trusted_vault::TrustedVaultKeyAndVersion& trustedVaultKey :
-       base::Reversed(trustedVaultKeys)) {
-    if (passkey.has_key_version() &&
-        trustedVaultKey.version != passkey.key_version()) {
-      continue;
-    }
-    sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
-    // TODO(crbug.com/405036154): Pass the device authorization key.
-    if (webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-            trustedVaultKey.key, /*device_authorization_key=*/{}, passkey,
-            &decrypted)) {
-      return decrypted;
-    }
-  }
-  return std::nullopt;
 }
 
 #pragma mark - CredentialExportManagerDelegate

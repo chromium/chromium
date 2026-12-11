@@ -243,12 +243,13 @@ class PasskeyTabHelperTest : public PlatformTest {
   // Creates and adds a valid passkey to the model with an encrypted EC private
   // key, suitable for testing cryptographic assertions.
   sync_pb::WebauthnCredentialSpecifics AddValidPasskey(
-      std::string_view rp_id = kRpId) {
+      std::string_view rp_id = kRpId,
+      const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key =
+          trusted_vault::TrustedVaultKeyAndVersion(std::vector<uint8_t>(32u, 0),
+                                                   /*version=*/0)) {
     auto [specifics, public_key_spki_der] =
         passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
-            rp_id, {{1, 2, 3}, "test_user", "Test User"},
-            trusted_vault::TrustedVaultKeyAndVersion(
-                std::vector<uint8_t>(32u, 0), /*version=*/0),
+            rp_id, {{1, 2, 3}, "test_user", "Test User"}, trusted_vault_key,
             /*device_authorization_key=*/std::nullopt,
             /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
     passkey_model_->CreatePasskey(specifics);
@@ -2294,6 +2295,125 @@ TEST_F(PasskeyTabHelperTest, TrustedVaultKeyVersionIsStoredOnPasskeyCreation) {
                                   PasskeyModel::ShadowedCredentials::kInclude);
   ASSERT_EQ(passkeys.size(), 1u);
   EXPECT_EQ(passkeys[0].key_version(), 7);
+}
+
+// Tests that passkey creation picks the highest-version trusted vault key
+// (`back()`) when multiple keys are returned.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyCreationWithMultipleTrustedVaultKeysUsesHighestVersion) {
+  const std::vector<uint8_t> older_key(32u, 1);
+  const std::vector<uint8_t> newest_key(32u, 2);
+  client_->SetTrustedVaultKeys({
+      trusted_vault::TrustedVaultKeyAndVersion(older_key, /*version=*/5),
+      trusted_vault::TrustedVaultKeyAndVersion(newest_key, /*version=*/7),
+  });
+
+  HandleCreateRequestAndStartCreation();
+
+  EXPECT_NE(GetLastJavaScriptCall().find(kResolveAttestationRequestJsCall),
+            std::u16string::npos);
+  const std::vector<sync_pb::WebauthnCredentialSpecifics> passkeys =
+      passkey_model_->GetPasskeys(PasskeyModel::AnyRp(),
+                                  PasskeyModel::ShadowedCredentials::kInclude);
+  ASSERT_EQ(passkeys.size(), 1u);
+  EXPECT_EQ(passkeys[0].key_version(), 7);
+  sync_pb::WebauthnCredentialSpecifics_Encrypted decrypted;
+  EXPECT_TRUE(passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
+      newest_key, /*device_authorization_key=*/{}, passkeys[0], &decrypted));
+}
+
+// Tests that passkey creation defers to the renderer when no trusted vault
+// keys are returned.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyCreationWithEmptyTrustedVaultKeysDefersToRenderer) {
+  client_->SetTrustedVaultKeys({});
+
+  HandleCreateRequestAndStartCreation();
+
+  EXPECT_TRUE(client_->DidFetchTrustedVaultKeys());
+  EXPECT_FALSE(client_->DidShowPasskeyCreationInfobar());
+  EXPECT_FALSE(client_->DidOnPasskeyCreated());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+  EXPECT_TRUE(passkey_model_->IsEmpty());
+}
+
+// Tests that passkey assertion selects the matching `key_version` when
+// multiple trusted vault keys are returned.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyAssertionWithMultipleKeysMatchesKeyVersion) {
+  const trusted_vault::TrustedVaultKeyAndVersion key_v2(
+      std::vector<uint8_t>(32u, 2), /*version=*/2);
+  const std::vector<uint8_t> wrong_key(32u, 9);
+  sync_pb::WebauthnCredentialSpecifics passkey = AddValidPasskey(kRpId, key_v2);
+  client_->SetTrustedVaultKeys({
+      trusted_vault::TrustedVaultKeyAndVersion(wrong_key, /*version=*/1),
+      key_v2,
+      trusted_vault::TrustedVaultKeyAndVersion(wrong_key, /*version=*/3),
+  });
+
+  HandleGetRequestAndStartAssertion(passkey.credential_id());
+
+  EXPECT_NE(GetLastJavaScriptCall().find(kResolveAssertionRequestJsCall),
+            std::u16string::npos);
+}
+
+// Tests that passkey assertion defers to the renderer instead of trial
+// decrypting mismatched key versions when `key_version` is present.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyAssertionWithMismatchedKeyVersionDefersToRenderer) {
+  const std::vector<uint8_t> key_v1(32u, 1);
+  const std::vector<uint8_t> wrong_key(32u, 9);
+  sync_pb::WebauthnCredentialSpecifics passkey = AddValidPasskey(
+      kRpId, trusted_vault::TrustedVaultKeyAndVersion(key_v1, /*version=*/2));
+  client_->SetTrustedVaultKeys({
+      trusted_vault::TrustedVaultKeyAndVersion(key_v1, /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(wrong_key, /*version=*/2),
+  });
+
+  HandleGetRequestAndStartAssertion(passkey.credential_id());
+
+  EXPECT_TRUE(client_->DidFetchTrustedVaultKeys());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
+}
+
+// Tests that passkey assertion falls back to trial decryption across multiple
+// keys when `key_version` is unset.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyAssertionWithoutKeyVersionFallsBackWithMultipleKeys) {
+  const trusted_vault::TrustedVaultKeyAndVersion key_v1(
+      std::vector<uint8_t>(32u, 1), /*version=*/1);
+  const trusted_vault::TrustedVaultKeyAndVersion wrong_key(
+      std::vector<uint8_t>(32u, 9), /*version=*/2);
+  auto [passkey, public_key_spki_der] =
+      passkey_model_utils::GeneratePasskeyAndEncryptSecrets(
+          kRpId, {{1, 2, 3}, "test_user", "Test User"}, key_v1,
+          /*device_authorization_key=*/std::nullopt,
+          /*extension_input_data=*/{}, /*extension_output_data=*/nullptr);
+  passkey.clear_key_version();
+  passkey_model_->CreatePasskey(passkey);
+
+  client_->SetTrustedVaultKeys({key_v1, wrong_key});
+
+  HandleGetRequestAndStartAssertion(passkey.credential_id());
+
+  EXPECT_NE(GetLastJavaScriptCall().find(kResolveAssertionRequestJsCall),
+            std::u16string::npos);
+}
+
+// Tests that passkey assertion defers to the renderer when no trusted vault
+// keys are returned.
+TEST_F(PasskeyTabHelperTest,
+       PasskeyAssertionWithEmptyTrustedVaultKeysDefersToRenderer) {
+  sync_pb::WebauthnCredentialSpecifics passkey = AddValidPasskey();
+  client_->SetTrustedVaultKeys({});
+
+  HandleGetRequestAndStartAssertion(passkey.credential_id());
+
+  EXPECT_TRUE(client_->DidFetchTrustedVaultKeys());
+  EXPECT_NE(GetLastJavaScriptCall().find(kDeferToRendererJsCall),
+            std::u16string::npos);
 }
 
 // Test fixture with `kDeviceAuthorizationPasskeyDecryption` and

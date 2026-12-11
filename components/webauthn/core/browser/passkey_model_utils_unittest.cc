@@ -757,5 +757,157 @@ TEST(PasskeyModelUtilsTest, ShouldFindDeviceAuthorizationKeyWithVersion) {
   EXPECT_EQ(base::as_string_view(*found), "key_v5");
 }
 
+TEST(PasskeyModelUtilsTest,
+     DecryptWebauthnCredentialSpecificsDataWithKeys_MatchesKeyVersion) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+  passkey.set_key_version(2);
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                               /*version=*/2),
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/3),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+  EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
+}
+
+TEST(PasskeyModelUtilsTest,
+     DecryptWebauthnCredentialSpecificsDataWithKeys_MismatchedKeyVersionFails) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+  passkey.set_key_version(2);
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                               /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/2),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+}
+
+TEST(PasskeyModelUtilsTest,
+     DecryptWebauthnCredentialSpecificsDataWithKeys_FallsBackWhenVersionUnset) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+  ASSERT_FALSE(passkey.has_key_version());
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                               /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/2),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+  EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
+}
+
+TEST(PasskeyModelUtilsTest,
+     DecryptWebauthnCredentialSpecificsDataWithKeys_FallsBackWhenVersionZero) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+  passkey.set_key_version(0);
+  ASSERT_TRUE(passkey.has_key_version());
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(kTestKeyAndVersion.key,
+                                               /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/2),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+  EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
+}
+
+TEST(
+    PasskeyModelUtilsTest,
+    DecryptWebauthnCredentialSpecificsDataWithKeys_FallbackFailsWhenNoKeyMatches) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+  ASSERT_FALSE(passkey.has_key_version());
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/1),
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/2),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+}
+
+TEST(PasskeyModelUtilsTest,
+     DecryptWebauthnCredentialSpecificsDataWithKeys_EmptyKeysFails) {
+  sync_pb::WebauthnCredentialSpecifics passkey;
+  ASSERT_TRUE(EncryptWebauthnCredentialSpecificsData(
+      kTestKeyAndVersion.key, /*device_authorization_key=*/std::nullopt,
+      CreateTestSecrets(), &passkey));
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys;
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+}
+
+TEST_F(
+    PasskeyModelUtilsDeviceAuthorizationTest,
+    DecryptWebauthnCredentialSpecificsDataWithKeys_ForwardsDeviceAuthorizationKey) {
+  sync_pb::WebauthnCredentialSpecifics passkey =
+      CreatePasskeyWithSecurityDomainEncrypted(kTestSecurityDomainEncrypted);
+  passkey.set_key_version(kTestKeyAndVersion.version);
+
+  const std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys = {
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/kTestKeyAndVersion.version - 1),
+      kTestKeyAndVersion,
+      trusted_vault::TrustedVaultKeyAndVersion(
+          std::vector<uint8_t>(kWrongKey.begin(), kWrongKey.end()),
+          /*version=*/kTestKeyAndVersion.version + 1),
+  };
+
+  sync_pb::WebauthnCredentialSpecifics_Encrypted out;
+  EXPECT_FALSE(DecryptWebauthnCredentialSpecificsData(
+      keys, /*device_authorization_key=*/{}, passkey, &out));
+  EXPECT_TRUE(DecryptWebauthnCredentialSpecificsData(
+      keys, kTestDeviceAuthorizationKey, passkey, &out));
+  EXPECT_THAT(out, EqualsProto(CreateTestSecrets()));
+}
+
 }  // namespace
 }  // namespace webauthn::passkey_model_utils

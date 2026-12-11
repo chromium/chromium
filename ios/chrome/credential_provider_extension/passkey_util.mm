@@ -7,7 +7,6 @@
 #import <vector>
 
 #import "base/apple/foundation_util.h"
-#import "base/containers/adapters.h"
 #import "base/containers/span.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
@@ -173,22 +172,15 @@ DecryptCredentialSecrets(
         credential.trustedVaultKeyVersion.intValue);
   }
 
-  for (const trusted_vault::TrustedVaultKeyAndVersion& trusted_vault_key :
-       base::Reversed(trusted_vault_keys)) {
-    if (credential_specifics.has_key_version() &&
-        trusted_vault_key.version != credential_specifics.key_version()) {
-      continue;
-    }
-    sync_pb::WebauthnCredentialSpecifics_Encrypted credential_secrets;
-    // TODO(crbug.com/405036154): Pass the device authorization key.
-    if (webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
-            trusted_vault_key.key, /*device_authorization_key=*/{},
-            credential_specifics, &credential_secrets)) {
-      return credential_secrets;
-    }
+  sync_pb::WebauthnCredentialSpecifics_Encrypted credential_secrets;
+  // TODO(crbug.com/405036154): Pass the device authorization key.
+  if (!webauthn::passkey_model_utils::DecryptWebauthnCredentialSpecificsData(
+          trusted_vault_keys, /*device_authorization_key=*/{},
+          credential_specifics, &credential_secrets)) {
+    return std::nullopt;
   }
 
-  return std::nullopt;
+  return credential_secrets;
 }
 
 PasskeyCreationOutput PerformPasskeyCreation(
