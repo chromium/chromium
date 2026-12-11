@@ -15027,20 +15027,25 @@ void RenderFrameHostImpl::UpdatePermissionsForNavigation(
   // citadel process lock checks, so this origin should to be safe to add.
   url::Origin origin_to_commit = request->GetOriginToCommit().value();
 
-  // Navigations that leave the SiteInstance unassigned (e.g., about:blank with
-  // no initiator, or other empty document schemes) commit in a process that
-  // isn't locked to a site. Such navigations must commit an opaque origin with
-  // no precursor (i.e., not inherited from the initiator), so that adding it
-  // below doesn't let the unlocked process claim to host origins derived from
-  // another site.
-  CHECK(GetSiteInstance()->HasSite() ||
-            !origin_to_commit.GetTupleOrPrecursorTupleIfOpaque().IsValid(),
+  // Unassigned SiteInstance navigations (e.g., about:blank with no initiator,
+  // or empty document schemes) and navigations in unused processes (including
+  // empty guest SiteInstances) must commit an opaque origin with no precursor.
+  // Skip AddCommittedOrigin() for unused processes: such origins aren't needed
+  // for access checks, and unused processes should have no committed origins.
+  const bool has_precursor =
+      origin_to_commit.GetTupleOrPrecursorTupleIfOpaque().IsValid();
+  CHECK(GetSiteInstance()->HasSite() || !has_precursor,
         base::NotFatalUntil::M162)
       << "Unexpected origin with precursor in an unassigned SiteInstance: "
       << origin_to_commit;
+  CHECK(!GetProcess()->IsUnused() || !has_precursor, base::NotFatalUntil::M162)
+      << "Unexpected origin with precursor in an unused process: "
+      << origin_to_commit;
 
-  ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
-      GetProcess()->GetDeprecatedID(), origin_to_commit);
+  if (!GetProcess()->IsUnused()) {
+    ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
+        GetProcess()->GetDeprecatedID(), origin_to_commit);
+  }
 }
 
 mojo::AssociatedRemote<mojom::NavigationClient>
@@ -17412,20 +17417,25 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
     // Note that `params.origin` is safe to add since it's already been
     // validated in ValidateDidCommitParams() above prior to getting here.
     if (is_synchronous_about_blank_commit) {
-      // Navigations that leave the SiteInstance unassigned (e.g., about:blank
-      // with no initiator, or other empty document schemes) commit in a process
-      // that isn't locked to a site. Such navigations must commit an opaque
-      // origin with no precursor (i.e., not inherited from the initiator), so
-      // that adding it below doesn't let the unlocked process claim to host
-      // origins derived from another site.
-      CHECK(GetSiteInstance()->HasSite() ||
-                !params->origin.GetTupleOrPrecursorTupleIfOpaque().IsValid(),
+      // As in UpdatePermissionsForNavigation(), unassigned SiteInstances and
+      // unused processes (including empty guest SiteInstances) must commit an
+      // opaque origin with no precursor, and unused processes skip
+      // AddCommittedOrigin().
+      const bool has_precursor =
+          params->origin.GetTupleOrPrecursorTupleIfOpaque().IsValid();
+      CHECK(GetSiteInstance()->HasSite() || !has_precursor,
             base::NotFatalUntil::M162)
           << "Unexpected origin with precursor in an unassigned SiteInstance: "
           << params->origin;
+      CHECK(!GetProcess()->IsUnused() || !has_precursor,
+            base::NotFatalUntil::M162)
+          << "Unexpected origin with precursor in an unused process: "
+          << params->origin;
 
-      ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
-          GetProcess()->GetDeprecatedID(), params->origin);
+      if (!GetProcess()->IsUnused()) {
+        ChildProcessSecurityPolicyImpl::GetInstance()->AddCommittedOrigin(
+            GetProcess()->GetDeprecatedID(), params->origin);
+      }
     }
   }
 

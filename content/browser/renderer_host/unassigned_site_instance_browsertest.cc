@@ -12,6 +12,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/common/content_navigation_policy.h"
@@ -181,6 +182,18 @@ class UnassignedSiteInstanceBrowserTest
   // that is served using HTTP.
   const GURL& regular_http_url() const { return regular_http_url_; }
 
+  void ExpectNoCommittedOrigins(RenderFrameHost* rfh) {
+    // Without full site isolation (e.g., Android), used processes may already
+    // have committed origins from other sites. Still check unused processes to
+    // keep test coverage, as they should never have committed origins.
+    if (!AreAllSitesIsolatedForTesting() && !rfh->GetProcess()->IsUnused()) {
+      return;
+    }
+    EXPECT_EQ(0u, ChildProcessSecurityPolicyImpl::GetInstance()
+                      ->GetCommittedOriginCountForTesting(
+                          rfh->GetProcess()->GetID()));
+  }
+
  private:
   net::EmbeddedTestServer https_server_;
   content::ContentMockCertVerifier mock_cert_verifier_;
@@ -254,6 +267,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
     // navigations, not reusing the previous SiteInstance.
     EXPECT_FALSE(unassigned_si->HasSite());
     EXPECT_FALSE(unassigned_si->IsRelatedSiteInstance(initial_si.get()));
+    ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
   }
 }
 
@@ -266,6 +280,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> unassigned_si =
       unassigned_url_rfh->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
+  ExpectNoCommittedOrigins(unassigned_url_rfh);
 
   // Do a renderer-initiated navigation to an assigned url. We reuse the
   // unassigned SiteInstance and set its site.
@@ -283,6 +298,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> unassigned_si =
       web_contents()->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 
   // Do a browser-initiated navigation to an assigned url. We reuse the
   // unassigned SiteInstance and set its site.
@@ -324,6 +340,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
       web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin();
   EXPECT_TRUE(committed_origin.opaque());
   EXPECT_FALSE(committed_origin.GetTupleOrPrecursorTupleIfOpaque().IsValid());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 }
 
 IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
@@ -346,6 +363,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
       web_contents()->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
   EXPECT_FALSE(unassigned_si->IsRelatedSiteInstance(initial_si.get()));
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 }
 
 // Verify that a browser-initiated navigation to an embedder-defined empty
@@ -393,6 +411,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   // with the initiator, which legitimately hosts the initiator's origin.
   if (AreAllSitesIsolatedForTesting()) {
     EXPECT_NE(initial_process_id, rfh->GetProcess()->GetID());
+    ExpectNoCommittedOrigins(rfh);
     EXPECT_FALSE(ChildProcessSecurityPolicyImpl::GetInstance()->CanAccessOrigin(
         rfh->GetProcess()->GetID(), initiator_origin.DeriveNewOpaqueOrigin(),
         ChildProcessSecurityPolicyImpl::AccessType::kHostsOrigin));
@@ -408,6 +427,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> unassigned_si =
       unassigned_url_rfh->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
+  ExpectNoCommittedOrigins(unassigned_url_rfh);
 
   // Do a renderer-initiated navigation to an assigned url. We reuse the
   // unassigned SiteInstance and set its site, because the process is unused.
@@ -425,6 +445,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> unassigned_si =
       web_contents()->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 
   // Do a browser-initiated navigation to an assigned url. We reuse the
   // unassigned SiteInstance and set its site.
@@ -556,6 +577,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
       popup_web_contents->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(post_navigation_si->HasSite());
   EXPECT_TRUE(post_navigation_si->IsRelatedSiteInstance(original_si.get()));
+  ExpectNoCommittedOrigins(popup_web_contents->GetPrimaryMainFrame());
 }
 
 IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
@@ -591,6 +613,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
       popup_web_contents->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(post_navigation_si->HasSite());
   EXPECT_FALSE(post_navigation_si->IsRelatedSiteInstance(original_si.get()));
+  ExpectNoCommittedOrigins(popup_web_contents->GetPrimaryMainFrame());
 }
 
 IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
@@ -612,6 +635,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   // change that in the future.
   EXPECT_FALSE(unassigned_si->HasSite());
   EXPECT_FALSE(unassigned_si->IsRelatedSiteInstance(initial_si.get()));
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 }
 
 IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
@@ -621,6 +645,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> unassigned_si =
       web_contents()->GetPrimaryMainFrame()->GetSiteInstance();
   EXPECT_FALSE(unassigned_si->HasSite());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 
   // Do a browser-initiated navigation to a crossOriginIsolated assigned url. We
   // should not reuse the unassigned SiteInstance currently, because we have no
@@ -653,6 +678,51 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
       original_rfh->child_at(0)->current_frame_host()->GetSiteInstance();
   EXPECT_TRUE(iframe_si->HasSite());
   EXPECT_EQ(iframe_si, original_si);
+}
+
+IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
+                       InIframe_InitialAboutBlankInUnassignedSiteInstance) {
+  EXPECT_TRUE(NavigateToURL(shell(), unassigned_url()));
+  RenderFrameHostImpl* rfh = web_contents()->GetPrimaryMainFrame();
+  EXPECT_FALSE(rfh->GetSiteInstance()->HasSite());
+  EXPECT_TRUE(rfh->GetProcess()->IsUnused());
+  ExpectNoCommittedOrigins(rfh);
+
+  // Although a browser-initiated about:blank does not run script on its own,
+  // script can still execute in it (e.g., via DevTools or embedder JS
+  // injection) under its precursor-less opaque origin. Adding an about:blank
+  // iframe exercises the synchronous about:blank commit path while the
+  // SiteInstance remains unassigned.
+  TestNavigationObserver observer(web_contents());
+  ASSERT_TRUE(ExecJs(rfh, JsReplace(R"(
+    const frame = document.createElement('iframe');
+    frame.src = $1;
+    document.body.appendChild(frame);
+  )",
+                                    unassigned_url())));
+  observer.Wait();
+  EXPECT_EQ(unassigned_url(),
+            rfh->child_at(0)->current_frame_host()->GetLastCommittedURL());
+
+  EXPECT_EQ(rfh->GetSiteInstance(),
+            rfh->child_at(0)->current_frame_host()->GetSiteInstance());
+  EXPECT_FALSE(rfh->GetSiteInstance()->HasSite());
+  EXPECT_TRUE(rfh->GetProcess()->IsUnused());
+  ExpectNoCommittedOrigins(rfh);
+
+  // Verify that triggering a ChildProcessSecurityPolicy check (such as
+  // VerifyInitiatorOrigin() during a renderer-initiated navigation from the
+  // main frame) does not kill the renderer even though the process has no
+  // committed origins.
+  TestNavigationObserver child_nav_observer(web_contents());
+  ASSERT_TRUE(
+      ExecJs(rfh, JsReplace("frames[0].location.href = $1;", regular_url())));
+  child_nav_observer.Wait();
+  EXPECT_TRUE(child_nav_observer.last_navigation_succeeded());
+  EXPECT_EQ(regular_url(),
+            rfh->child_at(0)->current_frame_host()->GetLastCommittedURL());
+  EXPECT_TRUE(rfh->IsRenderFrameLive());
+  EXPECT_TRUE(ExecJs(rfh, "true;"));
 }
 
 IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
@@ -840,6 +910,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   EXPECT_EQ(GURL(),
             new_instance->GetSecurityPrincipal().GetDeprecatedSiteURL());
   EXPECT_TRUE(new_instance->HasProcess());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
 
   // Because embedder_defined_unassigned_url does not set a site URL, it should
   // not lock the new process either, so that it can be used for subsequent
@@ -870,6 +941,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   scoped_refptr<SiteInstanceImpl> instance1(
       web_contents()->GetPrimaryMainFrame()->GetSiteInstance());
   EXPECT_FALSE(instance1->HasSite());
+  ExpectNoCommittedOrigins(web_contents()->GetPrimaryMainFrame());
   int initial_nav_entry_id =
       web_contents()->GetController().GetLastCommittedEntry()->GetUniqueID();
 
@@ -1018,6 +1090,7 @@ IN_PROC_BROWSER_TEST_P(UnassignedSiteInstanceBrowserTest,
   auto process1_lock = process1->GetProcessLock();
   EXPECT_FALSE(process1_lock.is_invalid());
   EXPECT_TRUE(process1_lock.AllowsAnySite());
+  ExpectNoCommittedOrigins(web_contents->GetPrimaryMainFrame());
 
   // Now wait for second navigation to finish and ensure it also succeeds.
   ASSERT_TRUE(regular_manager.WaitForNavigationFinished());
