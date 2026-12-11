@@ -76,6 +76,8 @@
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host_interactive_uitest_mac.h"
+#include "ui/base/mojom/menu_source_type.mojom-shared.h"
 #endif
 
 namespace {
@@ -1127,6 +1129,34 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
   EXPECT_TRUE(WaitForInputValue(base::UTF16ToUTF8(permanent_text)));
   EXPECT_EQ(0, starts.count());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+
+// Right-clicking an unfocused omnibox in macOS fullscreen hands the deferred
+// context menu request to the Full WebUI host, which must check top-level
+// activation rather than the non-activatable overlay widget.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       FullscreenRightClickContextMenu) {
+  NavigateTo("/title1.html");
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return location_bar()->IsFullWebUiOmniboxReady(); }));
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+  ASSERT_NO_FATAL_FAILURE(BlurToWebContents());
+  ASSERT_FALSE(edit_model()->has_focus());
+
+  omnibox_test_mac::ScopedNativeMenuObserver menu_observer;
+  omnibox_view()->ShowContextMenu(
+      omnibox_view()->GetBoundsInScreen().CenterPoint(),
+      ui::mojom::MenuSourceType::kMouse);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return menu_observer.menu_show_count() > 0; }));
+  EXPECT_GT(menu_observer.last_item_count(), 0);
+  EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
+  EXPECT_TRUE(edit_model()->has_focus());
+  ASSERT_TRUE(web_view());
+  EXPECT_TRUE(web_view()->popup_presented_for_testing());
 
   ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
 }
