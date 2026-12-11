@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -15,7 +16,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -45,6 +48,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.Spy;
+import org.mockito.invocation.Invocation;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.shadows.ShadowLooper;
@@ -99,6 +103,7 @@ import org.chromium.url.JUnitTestGURLs;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({
@@ -274,6 +279,100 @@ public class BookmarkBarMediatorTest {
         ListItem l2ListItem = submenuItems.get(0);
         assertEquals(ListItemType.MENU_ITEM, l2ListItem.type);
         assertEquals("L2", l2ListItem.model.get(ListMenuItemProperties.TITLE));
+    }
+
+    @Test
+    public void testBuildMenuModelListForFolder_buildsSubmenusLazily() {
+        // F1 -> (L1, F2 -> (L2, F3 -> (L3, L4)))
+        BookmarkId f1 =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "F1");
+        mBookmarkModel.addBookmark(f1, /* index= */ 0, "L1", JUnitTestGURLs.URL_1);
+        BookmarkId f2 = mBookmarkModel.addFolder(f1, /* index= */ 1, "F2");
+        mBookmarkModel.addBookmark(f2, /* index= */ 0, "L2", JUnitTestGURLs.URL_2);
+        BookmarkId f3 = mBookmarkModel.addFolder(f2, /* index= */ 1, "F3");
+        mBookmarkModel.addBookmark(f3, /* index= */ 0, "L3", JUnitTestGURLs.URL_3);
+        mBookmarkModel.addBookmark(f3, /* index= */ 1, "L4", JUnitTestGURLs.URL_1);
+        // Let the posted profile observer create the image fetcher.
+        RobolectricUtil.runAllBackgroundAndUi();
+        clearInvocations(mFaviconHelperJni);
+
+        // Opening F1 only fetches favicons for its direct leaf child.
+        ModelList modelList = mMediator.buildMenuModelListForFolder(mBookmarkModel, f1);
+        assertEquals(1, countFaviconFetches());
+
+        // Opening F2's submenu fetches favicons for L2 only.
+        clearInvocations(mFaviconHelperJni);
+        Supplier<List<ListItem>> f2Submenu =
+                modelList.get(1).model.get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER);
+        List<ListItem> f2Items = f2Submenu.get();
+        assertEquals(2, f2Items.size());
+        assertEquals(1, countFaviconFetches());
+
+        // Reopening returns the same items without fetching again.
+        clearInvocations(mFaviconHelperJni);
+        assertSame(f2Items, f2Submenu.get());
+        assertEquals(0, countFaviconFetches());
+
+        // F3 is built only when its own submenu opens.
+        List<ListItem> f3Items =
+                f2Items.get(1).model.get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER).get();
+        assertEquals(2, f3Items.size());
+        assertEquals(2, countFaviconFetches());
+    }
+
+    @Test
+    public void testBuildMenuModelListForFolder_deletedSubfolderShowsEmptySubmenu() {
+        BookmarkId f1 =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "F1");
+        BookmarkId f2 = mBookmarkModel.addFolder(f1, /* index= */ 0, "F2");
+        mBookmarkModel.addBookmark(f2, /* index= */ 0, "L1", JUnitTestGURLs.URL_1);
+        FakeBookmarkModel model = spy(mBookmarkModel);
+        ModelList modelList = mMediator.buildMenuModelListForFolder(model, f1);
+
+        // F2 is deleted (e.g. by sync) while F1's popup is still open. Native GetChildIds
+        // dereferences the node without a null check, so it must not be called for F2.
+        mBookmarkModel.deleteBookmark(f2);
+        List<ListItem> f2Items =
+                modelList.get(0).model.get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER).get();
+
+        verify(model, never()).getChildIds(f2);
+        assertEquals(1, f2Items.size());
+        assertEquals(
+                mActivity.getString(R.string.bookmarks_bar_empty_message),
+                f2Items.get(0).model.get(ListMenuItemProperties.TITLE));
+    }
+
+    @Test
+    public void testBuildMenuModelListForFolder_skipsSubmenuAfterDestroyOrProfileSwap() {
+        BookmarkId f1 =
+                mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), /* index= */ 0, "F1");
+        BookmarkId f2 = mBookmarkModel.addFolder(f1, /* index= */ 0, "F2");
+        mBookmarkModel.addFolder(f2, /* index= */ 0, "F3");
+        FakeBookmarkModel model = spy(mBookmarkModel);
+        Supplier<List<ListItem>> submenuBeforeSwap =
+                mMediator
+                        .buildMenuModelListForFolder(model, f1)
+                        .get(0)
+                        .model
+                        .get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER);
+
+        // Swapping profiles invalidates the captured submenu provider.
+        mProfileSupplier.set(mock(Profile.class));
+        assertTrue(submenuBeforeSwap.get().isEmpty());
+        verify(model, never()).getChildIds(f2);
+
+        // Destroying the mediator also suppresses late submenu opens and avoids reallocating
+        // mFolderIconBitmap for nested child folders.
+        Supplier<List<ListItem>> submenuBeforeDestroy =
+                mMediator
+                        .buildMenuModelListForFolder(model, f1)
+                        .get(0)
+                        .model
+                        .get(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER);
+        mMediator.destroy();
+        assertTrue(submenuBeforeDestroy.get().isEmpty());
+        verify(model, never()).getChildIds(f2);
+        assertNull(mMediator.getFolderIconBitmapForTesting());
     }
 
     @Test
@@ -1624,5 +1723,13 @@ public class BookmarkBarMediatorTest {
         when(releaseEvent.getActionButton()).thenReturn(MotionEvent.BUTTON_TERTIARY);
         when(releaseEvent.getMetaState()).thenReturn(metaState);
         return listener.onGenericMotion(new View(mActivity), releaseEvent);
+    }
+
+    private int countFaviconFetches() {
+        int count = 0;
+        for (Invocation invocation : mockingDetails(mFaviconHelperJni).getInvocations()) {
+            if (invocation.getMethod().getName().endsWith("FaviconImageForURL")) count++;
+        }
+        return count;
     }
 }

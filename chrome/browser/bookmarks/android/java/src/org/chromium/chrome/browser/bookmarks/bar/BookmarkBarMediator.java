@@ -444,8 +444,8 @@ class BookmarkBarMediator
             if (anchorView == null) return;
             runIfStillRelevantAfterFinishLoadingBookmarkModel(
                     (profileAfterLoading, model) -> {
-                        // Build the entire model list for this folder. The grandchildren are
-                        // stored in SUBMENU_PROVIDER.
+                        // Build the direct children of this folder. Each child folder builds its
+                        // own children when its submenu opens (see SUBMENU_PROVIDER).
                         ModelList menuModel = buildMenuModelListForFolder(model, item.getId());
                         BookmarkBarUtils.recordClick(BookmarkBarClickType.BOOKMARK_BAR_FOLDER);
                         BookmarkBarUtils.recordClickModifier(
@@ -903,9 +903,9 @@ class BookmarkBarMediator
         return (holder != null) ? holder.itemView : null;
     }
 
-    // Recursive method that builds the entire model list for a clicked bookmark in the bookmarks
-    // bar. The size of the returned model list will just be the number of the direct children
-    // because each folder's SUBMENU_PROVIDER contains the children list as a separate model list.
+    // Builds the menu model list for a clicked folder in the bookmarks bar. Only the direct
+    // children are built here; each child folder builds its own children the first time its
+    // submenu opens (see SUBMENU_PROVIDER in #createListItemForBookmarkFolder).
     ModelList buildMenuModelListForFolder(BookmarkModel bookmarkModel, BookmarkId folderId) {
         List<BookmarkId> childIds = bookmarkModel.getChildIds(folderId);
         return buildMenuModelListFromIds(bookmarkModel, childIds);
@@ -921,11 +921,7 @@ class BookmarkBarMediator
             BookmarkItem childBookmarkItem = bookmarkModel.getBookmarkById(childId);
             if (childBookmarkItem == null) continue;
             if (childBookmarkItem.isFolder()) {
-                modelList.add(
-                        createListItemForBookmarkFolder(
-                                childBookmarkItem,
-                                buildMenuModelListForFolder(
-                                        bookmarkModel, childBookmarkItem.getId())));
+                modelList.add(createListItemForBookmarkFolder(bookmarkModel, childBookmarkItem));
             } else {
                 modelList.add(createListItemForBookmarkLeaf(childBookmarkItem));
             }
@@ -979,11 +975,9 @@ class BookmarkBarMediator
     // Folders do not have urls.
     @SuppressLint("ClickableViewAccessibility")
     private ListItem createListItemForBookmarkFolder(
-            BookmarkItem bookmarkItem, ModelList children) {
+            BookmarkModel bookmarkModel, BookmarkItem bookmarkItem) {
 
         if (mFolderIconBitmap == null) {
-            BookmarkModel bookmarkModel =
-                    BookmarkModel.getForProfile(assertNonNull(mProfileSupplier.get()));
             Drawable folderIcon =
                     BookmarkViewUtils.getFolderIcon(
                             mActivity,
@@ -994,19 +988,38 @@ class BookmarkBarMediator
             mFolderIconBitmap = drawableToBitmap(folderIcon);
         }
 
-        // Convert ModelList to ArrayList.
-        List<ListItem> childrenList = new ArrayList<>();
-        for (ListItem item : children) {
-            childrenList.add(item);
-        }
-        if (childrenList.isEmpty()) {
-            childrenList.add(createEmptyFolderListItem());
-        }
+        final Profile profile = mProfileSupplier.get();
+        final boolean isIncognito = profile != null && profile.isOffTheRecord();
+
+        // Build the children (and fetch their favicons) only when the submenu first opens, so
+        // opening a folder costs O(direct children) instead of O(entire subtree).
+        LazyOneshotSupplier<List<ListItem>> childrenSupplier =
+                LazyOneshotSupplier.fromSupplier(
+                        () -> {
+                            // Ignore late submenu opens after mediator teardown or a profile swap.
+                            if (mCallbackController == null
+                                    || !Objects.equals(profile, mProfileSupplier.get())) {
+                                return List.of();
+                            }
+                            List<ListItem> childrenList = new ArrayList<>();
+                            // The folder may have been deleted (e.g. by sync) or the model torn
+                            // down while the parent popup stayed open.
+                            if (bookmarkModel.isBookmarkModelLoaded()
+                                    && bookmarkModel.doesBookmarkExist(bookmarkItem.getId())) {
+                                for (ListItem item :
+                                        buildMenuModelListForFolder(
+                                                bookmarkModel, bookmarkItem.getId())) {
+                                    childrenList.add(item);
+                                }
+                            }
+                            if (childrenList.isEmpty()) {
+                                childrenList.add(createEmptyFolderListItem());
+                            }
+                            return childrenList;
+                        });
 
         View.OnClickListener clickListener = (v) -> handlePopupItemClick(bookmarkItem);
 
-        final Profile profile = mProfileSupplier.get();
-        final boolean isIncognito = profile != null && profile.isOffTheRecord();
         final PropertyModel model =
                 createBasePopupMenuItemBuilder(ListMenuSubmenuItemProperties.ALL_KEYS, bookmarkItem)
                         .with(
@@ -1014,7 +1027,9 @@ class BookmarkBarMediator
                                 mActivity.getString(
                                         R.string.bookmark_bar_folder_content_description,
                                         bookmarkItem.getTitle()))
-                        .with(ListMenuSubmenuItemProperties.SUBMENU_PROVIDER, () -> childrenList)
+                        .with(
+                                ListMenuSubmenuItemProperties.SUBMENU_PROVIDER,
+                                () -> assertNonNull(childrenSupplier.get()))
                         .with(ListMenuItemProperties.START_ICON_BITMAP, mFolderIconBitmap)
                         .with(ListMenuItemProperties.CLICK_LISTENER, clickListener)
                         .with(
