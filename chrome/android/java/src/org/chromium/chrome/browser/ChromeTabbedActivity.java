@@ -5118,6 +5118,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             .newIntentBuilder()
                             .setPageUrl(new GURL(UrlConstantResolver.getOriginalNtpUrl()))
                             .setIncognito(mTabModelSelector.isIncognitoSelected())
+                            .setProfile(mTabModelSelector.getCurrentModel().getProfile())
                             .setResolutionType(ResolutionType.OPEN_IN_CHROME)
                             .build());
             RecordUserAction.record("MobileMenuTabSearch");

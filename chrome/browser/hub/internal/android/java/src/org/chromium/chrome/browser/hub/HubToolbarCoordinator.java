@@ -15,6 +15,7 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButton;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
@@ -52,6 +53,7 @@ public class HubToolbarCoordinator {
      * @param menuButtonCoordinator Root component for the app menu.
      * @param tracker Used to record user engagement events.
      * @param searchActivityClient A client for the search activity, used to launch search.
+     * @param profileProvider Provides the regular and off-the-record profiles for this window.
      * @param hubColorMixer Mixes the Hub Overview Color.
      * @param userEducationHelper Used to show IPHs.
      * @param isHubAnimatingSupplier Supplies whether a hub layout animation is running.
@@ -67,6 +69,7 @@ public class HubToolbarCoordinator {
             MenuButtonCoordinator menuButtonCoordinator,
             Tracker tracker,
             SearchActivityClient searchActivityClient,
+            ProfileProvider profileProvider,
             HubColorMixer hubColorMixer,
             UserEducationHelper userEducationHelper,
             NonNullObservableSupplier<Boolean> isHubAnimatingSupplier,
@@ -97,6 +100,7 @@ public class HubToolbarCoordinator {
                         paneManager,
                         tracker,
                         searchActivityClient,
+                        profileProvider,
                         exitHubRunnable,
                         paneTransitionProgressSupplier);
 

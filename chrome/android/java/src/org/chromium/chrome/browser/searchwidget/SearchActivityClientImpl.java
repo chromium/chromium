@@ -21,6 +21,8 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
@@ -60,6 +62,7 @@ public class SearchActivityClientImpl implements SearchActivityClient {
         private @SearchType int mSearchType;
         private @AutocompleteRequestType int mRequestType;
         private boolean mMayLaunchChildActivities;
+        private @Nullable Profile mProfile;
 
         IntentBuilderImpl(Context context, int origin) {
             mOrigin = origin;
@@ -115,6 +118,12 @@ public class SearchActivityClientImpl implements SearchActivityClient {
         }
 
         @Override
+        public IntentBuilder setProfile(@Nullable Profile profile) {
+            mProfile = profile;
+            return this;
+        }
+
+        @Override
         public IntentBuilder setResolutionType(@ResolutionType int resolutionType) {
             mIntent.putExtra(SearchActivityExtras.EXTRA_RESOLUTION_TYPE, resolutionType);
             return this;
@@ -155,6 +164,12 @@ public class SearchActivityClientImpl implements SearchActivityClient {
             // the child's result. Only sessions that may launch child activities opt out of it.
             if (noHistory) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY);
+            }
+            // Stamp the profile token on the copied intent rather than in setProfile() so the
+            // builder remains reusable (addProfileToIntent() asserts intent.getIdentifier() ==
+            // null).
+            if (mProfile != null) {
+                ProfileTokenUtils.addProfileToIntent(mProfile, intent);
             }
             IntentUtils.addTrustedIntentExtras(intent);
             return intent;

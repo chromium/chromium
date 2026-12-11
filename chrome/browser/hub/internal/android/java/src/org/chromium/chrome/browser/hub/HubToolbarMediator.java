@@ -38,6 +38,8 @@ import org.chromium.base.supplier.NullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.hub.HubToolbarProperties.PaneButtonLookup;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.ui.actions.button.DelegateButtonData;
 import org.chromium.chrome.browser.ui.actions.button.DisplayButtonData;
 import org.chromium.chrome.browser.ui.actions.button.FullButtonData;
@@ -132,6 +134,7 @@ public class HubToolbarMediator {
     private final PaneManager mPaneManager;
     private final Tracker mTracker;
     private final SearchActivityClient mSearchActivityClient;
+    private final ProfileProvider mProfileProvider;
     // The order of entries in this map are the order the buttons should appear to the user. A null
     // value should not be shown to the user.
     private final ArrayList<Pair<Integer, @Nullable DisplayButtonData>>
@@ -179,6 +182,7 @@ public class HubToolbarMediator {
             PaneManager paneManager,
             Tracker tracker,
             SearchActivityClient searchActivityClient,
+            ProfileProvider profileProvider,
             Runnable exitHubRunnable,
             NullableObservableSupplier<PaneTransitionProgress> paneTransitionProgressSupplier) {
         mContext = context;
@@ -186,6 +190,7 @@ public class HubToolbarMediator {
         mPaneManager = paneManager;
         mTracker = tracker;
         mSearchActivityClient = searchActivityClient;
+        mProfileProvider = profileProvider;
         mPaneTransitionProgressSupplier = paneTransitionProgressSupplier;
 
         for (@PaneId int paneId : paneManager.getPaneOrderController().getPaneOrder()) {
@@ -450,11 +455,17 @@ public class HubToolbarMediator {
         // toggling panes. This logic filters out clicks unless the pane is hub search eligible.
         if (shouldOmitFocusedPaneForHubSearch(focusedPaneId)) return false;
 
+        boolean isIncognito = isIncognitoPane(focusedPaneId);
+        Profile profile =
+                isIncognito
+                        ? mProfileProvider.getOffTheRecordProfile(/* createIfNeeded= */ true)
+                        : mProfileProvider.getOriginalProfile();
         mSearchActivityClient.requestOmniboxForResult(
                 mSearchActivityClient
                         .newIntentBuilder()
                         .setPageUrl(new GURL(getOriginalNtpUrl()))
-                        .setIncognito(isIncognitoPane(focusedPaneId))
+                        .setIncognito(isIncognito)
+                        .setProfile(profile)
                         .setResolutionType(ResolutionType.OPEN_IN_CHROME)
                         .build());
         recordHubSearchEntrypointHistogram(

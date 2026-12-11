@@ -36,6 +36,10 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileResolver;
+import org.chromium.chrome.browser.profiles.ProfileResolverJni;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
@@ -59,6 +63,8 @@ public class SearchActivityClientImplUnitTest {
 
     public @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
     private @Mock ResourceRequestBody.Natives mResourceRequestBodyJni;
+    private @Mock ProfileResolver.Natives mProfileResolverJni;
+    private @Mock Profile mProfile;
 
     private final Activity mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
     private final SearchActivityClientImpl mClient =
@@ -500,5 +506,22 @@ public class SearchActivityClientImplUnitTest {
         assertNull(
                 mClient.getOmniboxResult(
                         mClient.getClientUniqueRequestCode(), Activity.RESULT_CANCELED, intent));
+    }
+
+    @Test
+    public void intentBuilder_withProfile() {
+        ProfileResolverJni.setInstanceForTesting(mProfileResolverJni);
+        doAnswer(i -> new byte[] {1, 2, 3})
+                .when(mProfileResolverJni)
+                .tokenizeProfileToBytes(mProfile);
+
+        var builder = mClient.newIntentBuilder();
+        assertFalse(ProfileTokenUtils.hasProfileToken(builder.build()));
+
+        builder.setProfile(mProfile);
+        assertTrue(ProfileTokenUtils.hasProfileToken(builder.build()));
+        assertTrue(ProfileTokenUtils.hasProfileToken(builder.build()));
+
+        assertFalse(ProfileTokenUtils.hasProfileToken(builder.setProfile(null).build()));
     }
 }

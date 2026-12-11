@@ -66,6 +66,8 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.hub.HubToolbarMediator.HubSearchEntrypoint;
 import org.chromium.chrome.browser.hub.HubToolbarProperties.PaneButtonLookup;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.ui.actions.button.DisplayButtonData;
 import org.chromium.chrome.browser.ui.actions.button.FullButtonData;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
@@ -105,6 +107,9 @@ public class HubToolbarMediatorUnitTest {
     @Mock private PropertyObserver<PropertyKey> mPropertyObserver;
     @Mock private Tracker mTracker;
     @Mock private SearchActivityClient mSearchActivityClient;
+    @Mock private ProfileProvider mProfileProvider;
+    @Mock private Profile mRegularProfile;
+    @Mock private Profile mIncognitoProfile;
     @Mock private IntentBuilder mIntentBuilder;
     @Mock private Intent mIntent;
     @Mock private Runnable mExitHubRunnable;
@@ -646,10 +651,12 @@ public class HubToolbarMediatorUnitTest {
         assertFalse(mModel.get(SEARCH_BOX_VISIBLE));
         assertTrue(mediator.openSearch(/* fromKeyboardShortcut= */ true));
         verify(mIntentBuilder).setIncognito(false);
+        verify(mIntentBuilder).setProfile(mRegularProfile);
 
         mFocusedPaneSupplier.set(mIncognitoTabSwitcherPane);
         assertTrue(mediator.openSearch(/* fromKeyboardShortcut= */ true));
         verify(mIntentBuilder).setIncognito(true);
+        verify(mIntentBuilder).setProfile(mIncognitoProfile);
 
         // Pending Incognito Reauth blocks shortcut.
         mIncognitoHubSearchEnabledStateSupplier.set(false);
@@ -1280,6 +1287,7 @@ public class HubToolbarMediatorUnitTest {
                 mPaneManager,
                 mTracker,
                 mSearchActivityClient,
+                mProfileProvider,
                 mExitHubRunnable,
                 mPaneTransitionProgressSupplier);
     }
@@ -1295,9 +1303,12 @@ public class HubToolbarMediatorUnitTest {
     }
 
     private void mockSearchActivityClient() {
+        doReturn(mRegularProfile).when(mProfileProvider).getOriginalProfile();
+        doReturn(mIncognitoProfile).when(mProfileProvider).getOffTheRecordProfile(true);
         doReturn(mIntentBuilder).when(mSearchActivityClient).newIntentBuilder();
         doReturn(mIntentBuilder).when(mIntentBuilder).setPageUrl(any());
         doReturn(mIntentBuilder).when(mIntentBuilder).setIncognito(anyBoolean());
+        doReturn(mIntentBuilder).when(mIntentBuilder).setProfile(any());
         doReturn(mIntentBuilder).when(mIntentBuilder).setResolutionType(anyInt());
         doReturn(mIntent).when(mIntentBuilder).build();
     }

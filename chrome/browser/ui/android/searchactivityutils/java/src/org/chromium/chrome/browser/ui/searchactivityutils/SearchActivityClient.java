@@ -10,6 +10,7 @@ import android.content.Intent;
 import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.ResolutionType;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.SearchType;
 import org.chromium.components.omnibox.AutocompleteRequestType;
@@ -63,6 +64,15 @@ public interface SearchActivityClient {
          * @return The IntentBuilder instance for method chaining.
          */
         IntentBuilder setIncognito(boolean isIncognito);
+
+        /**
+         * Sets the {@link Profile} associated with the search request. When set, the profile's
+         * token is attached to the built intent so SearchActivity binds to that profile.
+         *
+         * @param profile The {@link Profile} to bind the search session to, or null to omit.
+         * @return The IntentBuilder instance for method chaining.
+         */
+        IntentBuilder setProfile(@Nullable Profile profile);
 
         /**
          * Sets the resolution type for the intent. The default resolution type is

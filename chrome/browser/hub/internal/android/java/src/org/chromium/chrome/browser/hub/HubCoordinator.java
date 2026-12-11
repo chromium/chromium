@@ -163,6 +163,7 @@ public class HubCoordinator implements PaneHubController, BackPressHandler, Pane
                         menuButtonCoordinator,
                         tracker,
                         searchActivityClient,
+                        profileProvider,
                         hubColorMixer,
                         userEducationHelper,
                         hubLayoutController.getIsAnimatingSupplier(),

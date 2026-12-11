@@ -42,6 +42,7 @@ import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRule;
 import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.R;
+import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.toolbar.menu_button.MenuButtonCoordinator;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
 import org.chromium.chrome.browser.user_education.UserEducationHelper;
@@ -85,6 +86,7 @@ public class HubToolbarCoordinatorUnitTest {
     @Mock private MenuButtonCoordinator mMenuButtonCoordinator;
     @Mock private Tracker mTracker;
     @Mock private SearchActivityClient mSearchActivityClient;
+    @Mock private ProfileProvider mProfileProvider;
     @Mock private HubColorMixer mHubColorMixer;
     @Mock private UserEducationHelper mUserEducationHelper;
     @Mock private Runnable mExitHubRunnable;
@@ -119,6 +121,7 @@ public class HubToolbarCoordinatorUnitTest {
                         mMenuButtonCoordinator,
                         mTracker,
                         mSearchActivityClient,
+                        mProfileProvider,
                         mHubColorMixer,
                         mUserEducationHelper,
                         mIsAnimatingSupplier,
