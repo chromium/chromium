@@ -50,6 +50,7 @@ const SANDBOX = 'agent-sandbox';
 
 describe('AclManager', () => {
   let browsingContextStorage: BrowsingContextStorage;
+  let emitEvent: sinon.SinonStub;
   let aclManager: AclManager;
 
   beforeEach(() => {
@@ -81,7 +82,9 @@ describe('AclManager', () => {
       isTopLevelContext: () => false,
     } as unknown as BrowsingContextImpl);
 
-    aclManager = new AclManager(browsingContextStorage, sinon.stub());
+    // Records `goog:session.changed` events.
+    emitEvent = sinon.stub();
+    aclManager = new AclManager(browsingContextStorage, emitEvent);
   });
 
   it('always allows commands when disabled', () => {
@@ -475,6 +478,38 @@ describe('AclManager', () => {
         );
       }
     });
+
+    it('refuses the request if its navigable closes before the request settles', async () => {
+      // Holds the embedder's decision until the navigable closes.
+      let resolveRequest!: (decision: {approved: true}) => void;
+      requestAccess.returns(
+        new Promise<{approved: true}>((resolve) => {
+          resolveRequest = resolve;
+        }),
+      );
+      const pending = aclManager.requestAccess({
+        grants: [
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+        ],
+      });
+
+      // Simulate closing TOP_LEVEL_CONTEXT_1 before the embedder approves.
+      browsingContextStorage.deleteContextById(TOP_LEVEL_CONTEXT_1);
+      resolveRequest({approved: true});
+
+      let error: unknown;
+      try {
+        await pending;
+      } catch (err) {
+        error = err;
+      }
+      // A grant added after the close would outlive its navigable.
+      assert.instanceOf(error, UnsupportedOperationException);
+    });
   });
 
   describe('revokeAccess', () => {
@@ -525,6 +560,104 @@ describe('AclManager', () => {
       await aclManager.requestAccess(request);
 
       aclManager.revokeAccess({grants: [grants[0].grant]});
+      assert.isTrue(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_1,
+        ),
+      );
+    });
+  });
+
+  describe('closed navigables', () => {
+    it('removes the grants of a closed navigable and emits `goog:session.changed`', async () => {
+      aclManager.enable();
+      // One grant per scope: no navigable, the closing tab, another tab.
+      const {
+        grants: [overviewGrant, , otherTabGrant],
+      } = await aclManager.requestAccess({
+        grants: [
+          {commands: ['browsingContext.getTree'], events: []},
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_2,
+          },
+        ],
+      });
+      // A `read`-level grant goes too: closing lowers access to `none`.
+      await aclManager.requestAccess({
+        grants: [
+          {
+            commands: [],
+            events: [ChromiumBidi.Log.EventNames.LogEntryAdded],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+        ],
+      });
+
+      // Simulate closing TOP_LEVEL_CONTEXT_1.
+      browsingContextStorage.deleteContextById(TOP_LEVEL_CONTEXT_1);
+
+      // The event lists all remaining grants.
+      sinon.assert.calledOnceWithExactly(emitEvent, {
+        type: 'event',
+        method: ChromiumBidi.GoogSession.EventNames.Changed,
+        params: {
+          grants: [overviewGrant, otherTabGrant],
+          reason: 'The browsing context was closed.',
+        },
+      });
+      // Other grants keep their access.
+      assert.isTrue(aclManager.isCommandAllowed('browsingContext.getTree'));
+      assert.isTrue(
+        aclManager.isCommandAllowed(
+          'browsingContext.navigate',
+          TOP_LEVEL_CONTEXT_2,
+        ),
+      );
+
+      // Each closed navigable with grants gets its own event.
+      emitEvent.resetHistory();
+      browsingContextStorage.deleteContextById(TOP_LEVEL_CONTEXT_2);
+      sinon.assert.calledOnceWithExactly(emitEvent, {
+        type: 'event',
+        method: ChromiumBidi.GoogSession.EventNames.Changed,
+        params: {
+          grants: [overviewGrant],
+          reason: 'The browsing context was closed.',
+        },
+      });
+    });
+
+    it('does not emit `goog:session.changed` for navigables without grants', async () => {
+      aclManager.enable();
+      await aclManager.requestAccess({
+        grants: [
+          {
+            commands: ['browsingContext.navigate'],
+            events: [],
+            context: TOP_LEVEL_CONTEXT_1,
+          },
+        ],
+      });
+
+      // Child navigables never hold grants, and TOP_LEVEL_CONTEXT_2 has none.
+      for (const context of [
+        GRANDCHILD_CONTEXT,
+        CHILD_CONTEXT,
+        TOP_LEVEL_CONTEXT_2,
+      ]) {
+        browsingContextStorage.deleteContextById(context);
+      }
+
+      sinon.assert.notCalled(emitEvent);
+      // Closing an iframe keeps the grants of its tab.
       assert.isTrue(
         aclManager.isCommandAllowed(
           'browsingContext.navigate',

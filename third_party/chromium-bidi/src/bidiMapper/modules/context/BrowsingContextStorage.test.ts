@@ -17,8 +17,15 @@
 
 import {describe, it, beforeEach} from 'node:test';
 import {assert} from 'chai';
+import sinon from 'sinon';
 
-import {BrowsingContextStorage} from './BrowsingContextStorage.js';
+import type {BrowsingContextImpl} from './BrowsingContextImpl.js';
+import {
+  BrowsingContextStorage,
+  BrowsingContextStorageEvents,
+} from './BrowsingContextStorage.js';
+
+const CONTEXT_ID = 'context-id';
 
 describe('BrowsingContextStorage', () => {
   let browsingContextStorage: BrowsingContextStorage;
@@ -30,6 +37,32 @@ describe('BrowsingContextStorage', () => {
   it('initial state', () => {
     assert.isEmpty(browsingContextStorage.getAllContexts());
     assert.isEmpty(browsingContextStorage.getTopLevelContexts());
+  });
+
+  it('emits `deleted` once per tracked context, from both delete methods', () => {
+    // Records `deleted` events.
+    const onDeleted = sinon.stub();
+    browsingContextStorage.on(BrowsingContextStorageEvents.Deleted, onDeleted);
+    // The storage reads only `id` when adding and deleting.
+    const context = {id: CONTEXT_ID} as unknown as BrowsingContextImpl;
+    browsingContextStorage.addContext(context);
+
+    browsingContextStorage.deleteContextById(CONTEXT_ID);
+
+    sinon.assert.calledOnceWithExactly(onDeleted, {
+      browsingContextId: CONTEXT_ID,
+    });
+    // An untracked ID changes nothing, so it emits nothing.
+    browsingContextStorage.deleteContextById(CONTEXT_ID);
+    sinon.assert.calledOnce(onDeleted);
+
+    // Every deletion path must notify, including `deleteContext`.
+    browsingContextStorage.addContext(context);
+    browsingContextStorage.deleteContext(context);
+    sinon.assert.calledTwice(onDeleted);
+    sinon.assert.alwaysCalledWithExactly(onDeleted, {
+      browsingContextId: CONTEXT_ID,
+    });
   });
 
   describe('find top-level context ID', () => {

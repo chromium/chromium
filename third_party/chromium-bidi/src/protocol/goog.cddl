@@ -229,7 +229,8 @@ goog_session.RevokeAccessParameters = {
 }
 
 ; Emitted whenever the browser changes the access grants of a restricted
-; session (e.g. when the user revokes access).
+; session (e.g. when the user revokes access or a top-level navigable is
+; closed).
 ; * `grants` is the full list of the session's grants, active and suspended.
 ; * Always delivered to restricted sessions without `session.subscribe` and
 ;   not controlled by the ACL.

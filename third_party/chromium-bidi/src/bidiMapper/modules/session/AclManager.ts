@@ -23,7 +23,10 @@ import {
   type BrowsingContext,
 } from '../../../protocol/protocol.js';
 import {uuidv4} from '../../../utils/uuid.js';
-import type {BrowsingContextStorage} from '../context/BrowsingContextStorage.js';
+import {
+  BrowsingContextStorageEvents,
+  type BrowsingContextStorage,
+} from '../context/BrowsingContextStorage.js';
 
 /**
  * Access of a restricted session to a top-level navigable, as the embedder
@@ -86,6 +89,8 @@ export interface AclHandler {
    * `restrictedMode`, or during `session.new` for a restricted session).
    * Invoking the listener removes the grants that need more than the new level
    * of their navigable, and emits `goog:session.changed` if grants changed.
+   * The mapper removes the grants of closed navigables itself, so the embedder
+   * does not need to report them.
    */
   setOnAccessChanged?: (listener: OnAccessChangedListener) => void;
 }
@@ -299,7 +304,8 @@ export const SUPPORTED_ACL_EVENTS: ReadonlySet<string> = new Set<string>([
 /**
  * Manages the access grants of a restricted session, and checks whether
  * commands are allowed and events can be delivered: a command or an event needs
- * at least one active grant that contains it.
+ * at least one active grant that contains it. Removes the grants of a closed
+ * navigable, and emits `goog:session.changed` if it had grants.
  *
  * The embedder's `AclHandler` approves the requested grants and lowers the
  * access of navigables (e.g. when the user revokes access). It sees only
@@ -314,7 +320,6 @@ export class AclManager {
   readonly #emitEvent: (event: ChromiumBidi.Event) => void;
   readonly #aclHandler: AclHandler;
   #enabled = false;
-  // TODO(crbug.com/586802864): Remove the grants of closed navigables.
   readonly #grants = new Map<GoogSession.GrantId, GoogSession.AccessGrant>();
   // Tracks navigable access levels updated via `#handleAccessChanged` while
   // `requestAccess` calls are awaiting the embedder.
@@ -330,6 +335,17 @@ export class AclManager {
     this.#browsingContextStorage = browsingContextStorage;
     this.#emitEvent = emitEvent;
     this.#aclHandler = aclHandler;
+    // The storage deletes a context only after it is destroyed, e.g. closed.
+    browsingContextStorage.on(
+      BrowsingContextStorageEvents.Deleted,
+      ({browsingContextId}) => {
+        // A closed navigable has no access left.
+        this.#handleAccessChanged(
+          {[browsingContextId]: 'none'},
+          'The browsing context was closed.',
+        );
+      },
+    );
   }
 
   /**
@@ -423,9 +439,10 @@ export class AclManager {
   }
 
   /**
-   * Applies an embedder-initiated access change: removes the grants that need
-   * more than the new level of their navigable, and reports the remaining
-   * grants with `goog:session.changed` if at least one grant was removed.
+   * Applies an access change from the embedder, or `none` for a closed
+   * navigable: removes the grants that need more than the new level of their
+   * navigable, and reports the remaining grants with `goog:session.changed` if
+   * at least one grant was removed.
    */
   #handleAccessChanged: OnAccessChangedListener = (navigables, reason) => {
     // Embedder input is not validated by the type system at runtime.

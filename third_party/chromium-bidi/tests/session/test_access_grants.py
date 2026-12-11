@@ -347,3 +347,82 @@ async def test_access_grants_acl_handler_notify_access_changed(
     response = await read_JSON_message(mapper)
     assert response["type"] == "success"
     assert response["id"] == cmd_id
+
+
+@pytest.mark.asyncio
+async def test_access_grants_closed_context_sends_session_changed(
+    create_mapper, read_messages
+):
+    # ChromeDriver drops Mapper messages without `goog:channel`, so use an
+    # in-tab Mapper. The primary session stays unrestricted, as `create_mapper`
+    # needs CDP.
+    mapper = await create_mapper(custom_capabilities=RESTRICTED_SESSION)
+    # `create` opens the tab to close, and `getTree` backs `read_messages`.
+    [null_context_grant] = (
+        await request_access(
+            mapper,
+            {
+                "grants": [
+                    {
+                        "commands": [
+                            "browsingContext.create",
+                            "browsingContext.getTree",
+                        ],
+                        "events": [],
+                    }
+                ]
+            },
+        )
+    )["grants"]
+    new_context_id = (
+        await execute_command(
+            mapper, {"method": "browsingContext.create", "params": {"type": "tab"}}
+        )
+    )["context"]
+    # The tab's own grant lets it close and lets its `contextDestroyed` through.
+    await request_access(
+        mapper,
+        {
+            "grants": [
+                {
+                    "commands": ["browsingContext.close"],
+                    "events": ["browsingContext.contextDestroyed"],
+                    "context": new_context_id,
+                }
+            ]
+        },
+    )
+    # Lets the test see `contextDestroyed` arrive before the ACL change.
+    await subscribe(mapper, ["browsingContext.contextDestroyed"])
+
+    # Sends without waiting, as `execute_command` drops the events before the
+    # result.
+    command_id = await send_JSON_command(
+        mapper,
+        {"method": "browsingContext.close", "params": {"context": new_context_id}},
+    )
+
+    # In arrival order, and with nothing else: the tab's event passes the ACL
+    # first, then its grants go.
+    messages = await read_messages(
+        3, connection=mapper, check_no_other_messages=True, sort=False
+    )
+    assert messages == [
+        AnyExtending(
+            {
+                "type": "event",
+                "method": "browsingContext.contextDestroyed",
+                "params": {"context": new_context_id},
+            }
+        ),
+        # Only the grant without a navigable is left.
+        {
+            "type": "event",
+            "method": "goog:session.changed",
+            "params": {
+                "grants": [null_context_grant],
+                "reason": "The browsing context was closed.",
+            },
+        },
+        AnyExtending({"id": command_id, "type": "success"}),
+    ]

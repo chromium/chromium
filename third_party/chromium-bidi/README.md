@@ -75,8 +75,10 @@ The event `goog:cdp.<CDP Event Name>` contains a CDP event.
 per the proposal
 [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi).
 
-- A restricted session starts without access grants. Only
+- A restricted session starts without access grants.
   `goog:session.requestAccess` and `goog:session.revokeAccess` change them.
+  BiDi Mapper removes grants when the embedder lowers access or a top-level
+  navigable closes (see Event `goog:session.changed`).
 - A restricted session cannot use `acceptInsecureCerts: true`,
   `unhandledPromptBehavior`, `'goog:prerenderingDisabled': true`, or
   `'goog:disableNetworkDurableMessages': true`. Requesting them in
@@ -135,16 +137,21 @@ In a standard (non-restricted) session, both commands fail with
 
 ### Event `goog:session.changed`
 
-Reserved for changes of the grants by the browser (for example when the user
-revokes access), per the proposal
+Sent when the browser changes the grants of a restricted session, per the
+proposal
 [WICG/agentic-webdriver-bidi](https://github.com/WICG/agentic-webdriver-bidi).
-BiDi Mapper does not emit it yet.
 
 - Parameters contain all `grants` of the session and an optional `reason`
   string from the browser.
 - Always delivered to restricted sessions without `session.subscribe` and
   regardless of the grants. Subscribing to `goog:session.changed` via
   `session.subscribe` fails with `invalid argument`.
+- Sent when the embedder lowers the access of a navigable and grants are
+  removed, with the `reason` from the embedder.
+- Sent when a top-level navigable with grants closes, after its
+  `browsingContext.contextDestroyed`, with
+  `reason: "The browsing context was closed."`. Closing removes the grants of
+  the navigable and fails its pending `goog:session.requestAccess` calls.
 
 ### Field `goog:channel`
 

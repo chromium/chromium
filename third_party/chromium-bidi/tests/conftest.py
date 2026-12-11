@@ -486,8 +486,9 @@ def url_permanent_redirect(local_server_http):
 @pytest.fixture
 def read_messages(websocket, read_all_messages):
     """
-    Reads the specified number of messages from the WebSocket, returning them in
-    a consistent order.
+    Reads the specified number of messages from the WebSocket, or from
+    `connection` (e.g. an in-tab Mapper) if given, returning them in a
+    consistent order.
 
     Messages not matching the provided filter are ignored.
 
@@ -506,18 +507,22 @@ def read_messages(websocket, read_all_messages):
         check_no_other_messages: bool = False,
         known_values: dict[str, str] | None = None,
         sort=True,
+        connection=websocket,
     ):
         messages = []
         for _ in range(message_count):
             # Get the next message matching the filter.
             while True:
-                message = await read_JSON_message(websocket)
+                message = await read_JSON_message(connection)
                 if filter_lambda(message):
                     break
             messages.append(message)
 
         if check_no_other_messages:
-            messages = messages + await read_all_messages(filter_lambda=filter_lambda)
+            # Checks the connection that the messages came from.
+            messages = messages + await read_all_messages(
+                filter_lambda=filter_lambda, connection=connection
+            )
 
         if sort:
             messages.sort(
@@ -547,25 +552,29 @@ def read_messages(websocket, read_all_messages):
 @pytest.fixture
 def read_all_messages(websocket):
 
-    async def read_all_messages(filter_lambda: Callable[[dict], bool] = lambda _: True):
+    async def read_all_messages(
+        filter_lambda: Callable[[dict], bool] = lambda _: True,
+        # Lets tests check other connections, e.g. an in-tab Mapper.
+        connection=websocket,
+    ):
         messages = []
         """ Walk through all the browsing contexts and evaluate an async script"""
         command_id = await send_JSON_command(
-            websocket, {"method": "browsingContext.getTree", "params": {}}
+            connection, {"method": "browsingContext.getTree", "params": {}}
         )
-        message = await read_JSON_message(websocket)
+        message = await read_JSON_message(connection)
         while message != AnyExtending({"id": command_id}):
             if filter_lambda(message):
                 # Unexpected message. Add to the result list.
                 messages.append(message)
-            message = await read_JSON_message(websocket)
+            message = await read_JSON_message(connection)
         else:
             assert message == AnyExtending({"type": "success", "id": command_id}), (
                 "Unexpected command failure"
             )
             for context in message["result"]["contexts"]:
                 command_id = await send_JSON_command(
-                    websocket,
+                    connection,
                     {
                         "method": "script.evaluate",
                         "params": {
@@ -575,13 +584,13 @@ def read_all_messages(websocket):
                         },
                     },
                 )
-                message = await read_JSON_message(websocket)
+                message = await read_JSON_message(connection)
                 while message != AnyExtending({"id": command_id}):
                     # Ignore both success and failure command result.
                     if filter_lambda(message):
                         # Unexpected message. Add to the result list.
                         messages.append(message)
-                    message = await read_JSON_message(websocket)
+                    message = await read_JSON_message(connection)
         return messages
 
     return read_all_messages

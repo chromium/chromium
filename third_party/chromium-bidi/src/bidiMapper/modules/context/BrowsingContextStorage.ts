@@ -24,24 +24,29 @@ import {EventEmitter} from '../../../utils/EventEmitter.js';
 
 import type {BrowsingContextImpl} from './BrowsingContextImpl.js';
 
-const enum BrowsingContextStorageEvents {
+export const enum BrowsingContextStorageEvents {
   Added = 'added',
+  Deleted = 'deleted',
 }
 
 interface BrowsingContextStorageEvent extends Record<string | symbol, unknown> {
   [BrowsingContextStorageEvents.Added]: {browsingContext: BrowsingContextImpl};
+  // Only the ID: the deleted context is already disposed.
+  [BrowsingContextStorageEvents.Deleted]: {
+    browsingContextId: BrowsingContext.BrowsingContext;
+  };
 }
 
-/** Container class for browsing contexts. */
-export class BrowsingContextStorage {
+/**
+ * Container class for browsing contexts. Emits events, so per-context state
+ * (e.g. access grants) can follow added and deleted contexts.
+ */
+export class BrowsingContextStorage extends EventEmitter<BrowsingContextStorageEvent> {
   /** Map from context ID to context implementation. */
   readonly #contexts = new Map<
     BrowsingContext.BrowsingContext,
     BrowsingContextImpl
   >();
-  /** Event emitter for browsing context storage eventsis not expected to be exposed to
-   * the outside world. */
-  readonly #eventEmitter = new EventEmitter<BrowsingContextStorageEvent>();
 
   /** Gets all top-level contexts, i.e. those with no parent. */
   getTopLevelContexts(): BrowsingContextImpl[] {
@@ -55,20 +60,29 @@ export class BrowsingContextStorage {
     return Array.from(this.#contexts.values());
   }
 
-  /** Deletes the context with the given ID. */
+  /**
+   * Deletes the context with the given ID, and emits `deleted` if the context
+   * was tracked.
+   */
   deleteContextById(id: BrowsingContext.BrowsingContext): void {
-    this.#contexts.delete(id);
+    // Unknown IDs change nothing, so there is nothing to report.
+    if (!this.#contexts.delete(id)) {
+      return;
+    }
+    // Lets owners of per-context state, e.g. access grants, drop it.
+    this.emit(BrowsingContextStorageEvents.Deleted, {browsingContextId: id});
   }
 
   /** Deletes the given context. */
   deleteContext(context: BrowsingContextImpl): void {
-    this.#contexts.delete(context.id);
+    // Reuses `deleteContextById`, so both paths emit `deleted`.
+    this.deleteContextById(context.id);
   }
 
   /** Tracks the given context. */
   addContext(context: BrowsingContextImpl): void {
     this.#contexts.set(context.id, context);
-    this.#eventEmitter.emit(BrowsingContextStorageEvents.Added, {
+    this.emit(BrowsingContextStorageEvents.Added, {
       browsingContext: context,
     });
   }
@@ -86,11 +100,11 @@ export class BrowsingContextStorage {
     return new Promise((resolve) => {
       const listener = (event: {browsingContext: BrowsingContextImpl}) => {
         if (event.browsingContext.id === browsingContextId) {
-          this.#eventEmitter.off(BrowsingContextStorageEvents.Added, listener);
+          this.off(BrowsingContextStorageEvents.Added, listener);
           resolve(event.browsingContext);
         }
       };
-      this.#eventEmitter.on(BrowsingContextStorageEvents.Added, listener);
+      this.on(BrowsingContextStorageEvents.Added, listener);
     });
   }
 
