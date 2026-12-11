@@ -174,9 +174,9 @@ class DynamicIIDsMultImpl : public internal::WrlRuntimeClass<Interface...> {
 
 // Macros that makes it easier to call the `IDispatchImpl` constructor.
 #define IID_MAP_ENTRY_USER(interface) \
-  { __uuidof(interface##User), __uuidof(interface) }
+  {__uuidof(interface##User), __uuidof(interface)}
 #define IID_MAP_ENTRY_SYSTEM(interface) \
-  { __uuidof(interface##System), __uuidof(interface) }
+  {__uuidof(interface##System), __uuidof(interface)}
 #define IID_MAPS_USERSYSTEM(interface) \
   {IID_MAP_ENTRY_USER(interface)}, {   \
     IID_MAP_ENTRY_SYSTEM(interface)    \
@@ -236,6 +236,26 @@ std::optional<std::wstring> AddCurrentUserAllowedAce(
 // session 0 by using WTS APIs to find the active session.
 // Returns std::nullopt if no active session or explorer process is found.
 std::optional<base::win::AccessToken> GetLoggedOnUserToken();
+
+// Returns true if `token` has exactly medium integrity, isn't an AppContainer
+// token, and isn't in session 0. The token may still have Administrators
+// enabled, for example a full administrator token lowered to medium.
+bool IsInteractiveMediumToken(const base::win::AccessToken& token);
+
+// Returns true if the token of the current process satisfies
+// `IsInteractiveMediumToken()`.
+bool IsCurrentProcessInteractiveMedium();
+
+namespace internal {
+
+// The predicate of `IsInteractiveMediumToken()`, applied to the values read
+// from a token. `MAXDWORD` denotes a session or integrity level that could not
+// be read. Exposed for testing.
+bool IsInteractiveMedium(DWORD session_id,
+                         DWORD integrity_level,
+                         bool is_app_container);
+
+}  // namespace internal
 
 // Returns the registry path `Software\{CompanyName}\Update\Clients\{app_id}`.
 std::wstring GetAppClientsKey(const std::string& app_id);

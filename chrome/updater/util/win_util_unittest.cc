@@ -594,6 +594,67 @@ TEST(WinUtil, GetTextForSystemError) {
       L"0x80040200");
 }
 
+// Covers each branch of the predicate, independently of the token of the bot.
+TEST(WinUtil, IsInteractiveMedium) {
+  constexpr DWORD kSession = 1;
+  EXPECT_TRUE(internal::IsInteractiveMedium(
+      kSession, SECURITY_MANDATORY_MEDIUM_RID, /*is_app_container=*/false));
+
+  // Session 0, or a session that could not be read.
+  EXPECT_FALSE(internal::IsInteractiveMedium(0, SECURITY_MANDATORY_MEDIUM_RID,
+                                             /*is_app_container=*/false));
+  EXPECT_FALSE(internal::IsInteractiveMedium(
+      MAXDWORD, SECURITY_MANDATORY_MEDIUM_RID, /*is_app_container=*/false));
+
+  // Any integrity level other than exactly medium, or one that could not be
+  // read.
+  constexpr DWORD kOtherIntegrityLevels[] = {
+      SECURITY_MANDATORY_UNTRUSTED_RID,   SECURITY_MANDATORY_LOW_RID,
+      SECURITY_MANDATORY_MEDIUM_PLUS_RID, SECURITY_MANDATORY_HIGH_RID,
+      SECURITY_MANDATORY_SYSTEM_RID,      MAXDWORD};
+  for (const DWORD integrity_level : kOtherIntegrityLevels) {
+    EXPECT_FALSE(internal::IsInteractiveMedium(kSession, integrity_level,
+                                               /*is_app_container=*/false))
+        << integrity_level;
+  }
+
+  // An AppContainer token, even at medium integrity.
+  EXPECT_FALSE(internal::IsInteractiveMedium(
+      kSession, SECURITY_MANDATORY_MEDIUM_RID, /*is_app_container=*/true));
+}
+
+// Lowers a copy of the token of this process through the integrity levels it
+// can reach, and checks that only medium integrity outside session 0 is
+// accepted.
+TEST(WinUtil, IsInteractiveMediumToken) {
+  const std::optional<base::win::AccessToken> process_token =
+      base::win::AccessToken::FromCurrentProcess(/*impersonation=*/false,
+                                                 TOKEN_DUPLICATE);
+  ASSERT_TRUE(process_token);
+  std::optional<base::win::AccessToken> token =
+      process_token->DuplicatePrimary(TOKEN_QUERY | TOKEN_ADJUST_DEFAULT);
+  ASSERT_TRUE(token);
+
+  const bool is_interactive = token->SessionId() != 0;
+  const DWORD integrity_level = token->IntegrityLevel();
+  ASSERT_NE(integrity_level, MAXDWORD);
+
+  if (integrity_level > SECURITY_MANDATORY_MEDIUM_RID) {
+    EXPECT_FALSE(IsInteractiveMediumToken(*token));
+    EXPECT_FALSE(IsCurrentProcessInteractiveMedium());
+    ASSERT_TRUE(token->SetIntegrityLevel(SECURITY_MANDATORY_MEDIUM_RID));
+  }
+  if (integrity_level >= SECURITY_MANDATORY_MEDIUM_RID) {
+    EXPECT_EQ(IsInteractiveMediumToken(*token), is_interactive);
+  }
+  if (integrity_level == SECURITY_MANDATORY_MEDIUM_RID) {
+    EXPECT_EQ(IsCurrentProcessInteractiveMedium(), is_interactive);
+  }
+
+  ASSERT_TRUE(token->SetIntegrityLevel(SECURITY_MANDATORY_LOW_RID));
+  EXPECT_FALSE(IsInteractiveMediumToken(*token));
+}
+
 TEST(WinUtil, GetLoggedOnUserToken) {
   if (!::IsUserAnAdmin() || !IsUACOn()) {
     return;

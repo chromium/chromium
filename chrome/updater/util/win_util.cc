@@ -1728,6 +1728,28 @@ std::optional<base::win::AccessToken> GetLoggedOnUserToken() {
       TOKEN_IMPERSONATE | TOKEN_ASSIGN_PRIMARY | TOKEN_DUPLICATE);
 }
 
+namespace internal {
+
+bool IsInteractiveMedium(DWORD session_id,
+                         DWORD integrity_level,
+                         bool is_app_container) {
+  return session_id != 0 && session_id != MAXDWORD &&
+         integrity_level == SECURITY_MANDATORY_MEDIUM_RID && !is_app_container;
+}
+
+}  // namespace internal
+
+bool IsInteractiveMediumToken(const base::win::AccessToken& token) {
+  return internal::IsInteractiveMedium(
+      token.SessionId(), token.IntegrityLevel(), token.IsAppContainer());
+}
+
+bool IsCurrentProcessInteractiveMedium() {
+  const std::optional<base::win::AccessToken> token =
+      base::win::AccessToken::FromCurrentProcess();
+  return token && IsInteractiveMediumToken(*token);
+}
+
 void DismissAppStartingCursor() {
   if (base::win::IsUser32AndGdi32Available()) {
     // Informs Windows that the process has completed startup. Calling

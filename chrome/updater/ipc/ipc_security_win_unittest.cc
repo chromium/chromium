@@ -11,10 +11,13 @@
 #include "base/process/process.h"
 #include "base/process/process_handle.h"
 #include "base/win/access_token.h"
+#include "base/win/security_descriptor.h"
+#include "base/win/sid.h"
 #include "chrome/updater/updater_scope.h"
 #include "components/named_mojo_ipc_server/connection_info.h"
 #include "components/named_mojo_ipc_server/endpoint_options.h"
 #include "mojo/public/c/system/invitation.h"
+#include "mojo/public/cpp/platform/named_platform_channel.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace updater {
@@ -66,6 +69,38 @@ TEST(IpcSecurityWinTest, ProtectedEndpointClassifiesCallers) {
   const named_mojo_ipc_server::EndpointOptions options =
       CreateProtectedServerEndpointOptions(UpdaterScope::kSystem,
                                            kTestServerName);
+  EXPECT_TRUE(options.send_invitation_flags_callback);
+  EXPECT_TRUE(options.include_peer_process_info);
+}
+
+// Any authenticated user may connect to the protected endpoint, but may not
+// create an instance of the pipe (`FILE_CREATE_PIPE_INSTANCE`, 0x4).
+TEST(IpcSecurityWinTest, ProtectedEndpointAdmitsAuthenticatedUsers) {
+  const named_mojo_ipc_server::EndpointOptions options =
+      CreateProtectedServerEndpointOptions(UpdaterScope::kSystem,
+                                           kTestServerName);
+  EXPECT_EQ(options.security_descriptor,
+            L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019B;;;AU)");
+  EXPECT_TRUE(
+      base::win::SecurityDescriptor::FromSddl(options.security_descriptor));
+}
+
+// With a client SID, the protected endpoint admits the holders of that SID in
+// place of all authenticated users, with the same rights.
+TEST(IpcSecurityWinTest, ProtectedEndpointAdmitsClientSid) {
+  const std::optional<base::win::Sid> client_sid =
+      base::win::Sid::FromSddlString(L"S-1-5-5-0-12345");
+  ASSERT_TRUE(client_sid);
+
+  const named_mojo_ipc_server::EndpointOptions options =
+      CreateProtectedServerEndpointOptionsForClient(
+          UpdaterScope::kSystem, kTestServerName, *client_sid);
+  EXPECT_EQ(options.security_descriptor,
+            L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019B;;;S-1-5-5-0-12345)");
+  EXPECT_TRUE(
+      base::win::SecurityDescriptor::FromSddl(options.security_descriptor));
+  EXPECT_EQ(options.pipe_name_type,
+            mojo::NamedPlatformChannel::PipeNameType::kAdminProtected);
   EXPECT_TRUE(options.send_invitation_flags_callback);
   EXPECT_TRUE(options.include_peer_process_info);
 }

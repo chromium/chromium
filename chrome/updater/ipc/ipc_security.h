@@ -14,6 +14,12 @@
 #include "mojo/public/c/system/invitation.h"
 #endif
 
+#if BUILDFLAG(IS_WIN)
+namespace base::win {
+class Sid;
+}  // namespace base::win
+#endif
+
 namespace named_mojo_ipc_server {
 struct ConnectionInfo;
 struct EndpointOptions;
@@ -44,9 +50,22 @@ named_mojo_ipc_server::EndpointOptions CreateServerEndpointOptions(
 #if BUILDFLAG(IS_WIN)
 // Like above, but for the pipe under "ProtectedPrefix\Administrators", where
 // only Administrators and LocalSystem may create pipes. System scope only.
+// Any authenticated user may connect to the pipe, but clients can't create
+// instances of it.
 named_mojo_ipc_server::EndpointOptions CreateProtectedServerEndpointOptions(
     UpdaterScope scope,
     const mojo::NamedPlatformChannel::ServerName& server_name);
+
+// Like `CreateProtectedServerEndpointOptions()`, but only holders of
+// `client_sid` (for example, the logon SID of a desktop session),
+// Administrators, and LocalSystem may connect to the pipe. Clients can't create
+// instances of the pipe. If `client_sid` can't be converted to SDDL, only
+// Administrators and LocalSystem may connect.
+named_mojo_ipc_server::EndpointOptions
+CreateProtectedServerEndpointOptionsForClient(
+    UpdaterScope scope,
+    const mojo::NamedPlatformChannel::ServerName& server_name,
+    const base::win::Sid& client_sid);
 
 // The extra invitation flags a system install's server uses for a caller,
 // chosen by the caller's token integrity level: a caller at High integrity or

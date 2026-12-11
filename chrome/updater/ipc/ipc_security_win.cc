@@ -7,11 +7,16 @@
 #include <windows.h>
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/process/process.h"
+#include "base/strings/strcat.h"
 #include "base/win/access_token.h"
+#include "base/win/sid.h"
 #include "chrome/updater/get_updater_scope.h"
 #include "components/named_mojo_ipc_server/connection_info.h"
 #include "components/named_mojo_ipc_server/endpoint_options.h"
@@ -19,6 +24,18 @@
 #include "mojo/public/cpp/platform/named_platform_channel.h"
 
 namespace updater {
+
+namespace {
+
+// Returns the security descriptor of the protected pipe, which admits
+// `trustee` in addition to LocalSystem and Administrators. See
+// `CreateProtectedServerEndpointOptions()`.
+std::wstring ProtectedPipeSecurityDescriptor(std::wstring_view trustee) {
+  return base::StrCat(
+      {L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019B;;;", trustee, L")"});
+}
+
+}  // namespace
 
 bool IsConnectionTrusted(
     const named_mojo_ipc_server::ConnectionInfo& connector) {
@@ -124,8 +141,27 @@ named_mojo_ipc_server::EndpointOptions CreateProtectedServerEndpointOptions(
   //            an instance under this name and inherit its privileged owner
   // access to:
   // AU = AUTHENTICATED_USERS
-  options.security_descriptor =
-      L"D:P(A;;GA;;;SY)(A;;GA;;;BA)(A;;0x12019B;;;AU)";
+  options.security_descriptor = ProtectedPipeSecurityDescriptor(L"AU");
+  return options;
+}
+
+named_mojo_ipc_server::EndpointOptions
+CreateProtectedServerEndpointOptionsForClient(
+    UpdaterScope scope,
+    const mojo::NamedPlatformChannel::ServerName& server_name,
+    const base::win::Sid& client_sid) {
+  named_mojo_ipc_server::EndpointOptions options =
+      CreateProtectedServerEndpointOptions(scope, server_name);
+
+  // The DACL above, with `client_sid` in place of AU. If the SID can't be
+  // converted, fail closed: only LocalSystem and Administrators may connect.
+  const std::optional<std::wstring> client_sddl = client_sid.ToSddlString();
+  if (!client_sddl) {
+    LOG(ERROR) << "Cannot convert the client SID to SDDL.";
+    options.security_descriptor = L"D:P(A;;GA;;;SY)(A;;GA;;;BA)";
+    return options;
+  }
+  options.security_descriptor = ProtectedPipeSecurityDescriptor(*client_sddl);
   return options;
 }
 
