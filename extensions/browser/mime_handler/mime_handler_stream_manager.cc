@@ -627,7 +627,9 @@ void MimeHandlerStreamManager::ReadyToCommitNavigation(
     return;
   }
 
-  extensions::StreamInfo* claimed_stream_info = ClaimStreamInfo(embedder_host);
+  extensions::StreamInfo* claimed_stream_info = iter->second.get();
+  stream_infos_[GetEmbedderHostInfo(embedder_host)] = std::move(iter->second);
+  stream_infos_.erase(iter);
   claimed_stream_info->delegate()->OnStreamClaimed(embedder_host,
                                                    claimed_stream_info);
 }
@@ -773,11 +775,6 @@ void MimeHandlerStreamManager::DidFinishNavigation(
                          about_blank_host->GetGlobalId());
 }
 
-void MimeHandlerStreamManager::ClaimStreamInfoForTesting(  // IN-TEST
-    content::RenderFrameHost* embedder_host) {
-  ClaimStreamInfo(embedder_host);
-}
-
 extensions::StreamInfo*
 MimeHandlerStreamManager::GetClaimedStreamInfoForTesting(  // IN-TEST
     content::RenderFrameHost* embedder_host) {
@@ -863,22 +860,6 @@ MimeHandlerStreamManager::ScopedDeferSelfDelete::~ScopedDeferSelfDelete() {
   if (manager_ && --manager_->self_delete_deferrals_ == 0) {
     manager_->DeleteSelfIfNoStreams();
   }
-}
-
-extensions::StreamInfo* MimeHandlerStreamManager::ClaimStreamInfo(
-    content::RenderFrameHost* embedder_host) {
-  auto unclaimed_embedder_info =
-      GetUnclaimedEmbedderHostInfo(embedder_host->GetFrameTreeNodeId());
-  auto iter = stream_infos_.find(unclaimed_embedder_info);
-  CHECK(iter != stream_infos_.end());
-
-  extensions::StreamInfo* stream_info = iter->second.get();
-
-  auto claimed_embedder_info = GetEmbedderHostInfo(embedder_host);
-  stream_infos_[claimed_embedder_info] = std::move(iter->second);
-  stream_infos_.erase(iter);
-
-  return stream_info;
 }
 
 void MimeHandlerStreamManager::DeleteClaimedStreamInfo(

@@ -307,11 +307,6 @@ class MimeHandlerStreamManager
                            const Extension* extension,
                            UnloadedExtensionReason reason) override;
 
-  // For testing only. Mark an unclaimed stream info with the same frame tree
-  // node ID as `embedder_host` as claimed by `embedder_host`. Callers must
-  // ensure such a stream info exists before calling this.
-  void ClaimStreamInfoForTesting(content::RenderFrameHost* embedder_host);
-
   // For testing only. Returns a pointer to the StreamInfo claimed by
   // `embedder_host`, or nullptr if there is no claimed stream.
   extensions::StreamInfo* GetClaimedStreamInfoForTesting(
@@ -417,13 +412,6 @@ class MimeHandlerStreamManager
    private:
     const base::WeakPtr<MimeHandlerStreamManager> manager_;
   };
-
-  // Mark an unclaimed stream info with the same frame tree node ID as
-  // `embedder_host` as claimed by `embedder_host`. Returns a pointer to the
-  // claimed stream info. Callers must ensure such a stream info exists with
-  // `ContainsUnclaimedStreamInfo()` before calling this.
-  extensions::StreamInfo* ClaimStreamInfo(
-      content::RenderFrameHost* embedder_host);
 
   // Deletes the claimed stream info associated with `embedder_host`, and
   // deletes `this` if there are no remaining stream infos.
