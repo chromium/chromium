@@ -12,6 +12,7 @@ import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,6 +30,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
+import org.chromium.base.GarbageCollectionTestUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -46,6 +48,9 @@ import org.chromium.components.commerce.core.SubscriptionsObserver;
 import org.chromium.ui.test.util.MockitoHelper;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
+
+import java.lang.ref.Reference;
+import java.lang.ref.WeakReference;
 
 /** Unit tests for {@link CurrentTabPriceTrackingStateSupplier} */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -345,5 +350,77 @@ public class CurrentTabPriceTrackingStateSupplierUnitTest {
         // with the current tab.
         verify(mockCallback, never()).onResult(anyBoolean());
         assertFalse(supplier.get());
+    }
+
+    @Test
+    public void testDestroyCancelsPendingProductInfoCallback() {
+        Callback<Boolean> mockCallback = MockitoHelper.mockCallback();
+        ProductInfo productInfo = createProductInfoWithId(1234L);
+        when(mMockTab.getUrl()).thenReturn(JUnitTestGURLs.GOOGLE_URL_CAT);
+
+        var supplier = new CurrentTabPriceTrackingStateSupplier(mTabSupplier, mProfileSupplier);
+        WeakReference<CurrentTabPriceTrackingStateSupplier> supplierRef =
+                new WeakReference<>(supplier);
+        supplier.addSyncObserver(mockCallback);
+
+        mProfileSupplier.set(mMockProfile);
+        mTabSupplier.set(mMockTab);
+
+        verify(mMockShoppingService)
+                .getProductInfoForUrl(
+                        eq(JUnitTestGURLs.GOOGLE_URL_CAT), mProductInfoCallbackCaptor.capture());
+        ProductInfoCallback pendingCallback = mProductInfoCallbackCaptor.getValue();
+
+        supplier.destroy();
+        supplier = null;
+        reset(mMockShoppingService, mMockTab);
+        try {
+            assertTrue(GarbageCollectionTestUtils.canBeGarbageCollected(supplierRef));
+            pendingCallback.onResult(JUnitTestGURLs.GOOGLE_URL_CAT, productInfo);
+        } finally {
+            Reference.reachabilityFence(pendingCallback);
+        }
+
+        verify(mMockShoppingService, never()).isSubscribed(any(), any());
+        verify(mockCallback, never()).onResult(anyBoolean());
+    }
+
+    @Test
+    public void testDestroyCancelsPendingIsSubscribedCallback() {
+        Callback<Boolean> mockCallback = MockitoHelper.mockCallback();
+        ProductInfo productInfo = createProductInfoWithId(1234L);
+        when(mMockTab.getUrl()).thenReturn(JUnitTestGURLs.GOOGLE_URL_CAT);
+
+        ArgumentCaptor<Callback<Boolean>> shoppingServiceCallbackCaptor =
+                MockitoHelper.callbackCaptor();
+
+        var supplier = new CurrentTabPriceTrackingStateSupplier(mTabSupplier, mProfileSupplier);
+        WeakReference<CurrentTabPriceTrackingStateSupplier> supplierRef =
+                new WeakReference<>(supplier);
+        supplier.addSyncObserver(mockCallback);
+
+        mProfileSupplier.set(mMockProfile);
+        mTabSupplier.set(mMockTab);
+
+        verify(mMockShoppingService)
+                .getProductInfoForUrl(
+                        eq(JUnitTestGURLs.GOOGLE_URL_CAT), mProductInfoCallbackCaptor.capture());
+        mProductInfoCallbackCaptor.getValue().onResult(JUnitTestGURLs.GOOGLE_URL_CAT, productInfo);
+
+        verify(mMockShoppingService).isSubscribed(any(), shoppingServiceCallbackCaptor.capture());
+        Callback<Boolean> pendingCallback = shoppingServiceCallbackCaptor.getValue();
+
+        supplier.destroy();
+        supplier = null;
+        reset(mMockShoppingService, mMockTab);
+        try {
+            assertTrue(GarbageCollectionTestUtils.canBeGarbageCollected(supplierRef));
+            pendingCallback.onResult(true);
+        } finally {
+            Reference.reachabilityFence(pendingCallback);
+        }
+
+        verifyNoInteractions(mMockTab);
+        verify(mockCallback, never()).onResult(anyBoolean());
     }
 }

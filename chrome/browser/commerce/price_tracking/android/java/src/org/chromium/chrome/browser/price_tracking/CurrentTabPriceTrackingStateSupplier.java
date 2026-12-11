@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.price_tracking;
 import com.google.common.primitives.UnsignedLongs;
 
 import org.chromium.base.Callback;
+import org.chromium.base.CallbackController;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -40,6 +41,7 @@ public class CurrentTabPriceTrackingStateSupplier implements NonNullObservableSu
     private @Nullable CommerceSubscription mCurrentTabCommerceSubscription;
     private @Nullable ShoppingService mShoppingService;
 
+    private final CallbackController mCallbackController = new CallbackController();
     private final SettableNonNullObservableSupplier<Boolean> mSupplier =
             ObservableSuppliers.createNonNull(false);
     private final NullableObservableSupplier<Tab> mTabSupplier;
@@ -99,6 +101,8 @@ public class CurrentTabPriceTrackingStateSupplier implements NonNullObservableSu
 
     @SuppressWarnings("NullAway")
     public void destroy() {
+        mCallbackController.destroy();
+
         mCurrentTabObserver.destroy();
         mCurrentTabObserver = null;
 
@@ -120,14 +124,17 @@ public class CurrentTabPriceTrackingStateSupplier implements NonNullObservableSu
     }
 
     private void refreshPriceTrackingState() {
-        if (mTabSupplier.get() == null
-                || mTabSupplier.get().getUrl() == null
-                || mShoppingService == null) {
+        Tab tab = mTabSupplier.get();
+        if (tab == null || tab.getUrl() == null || mShoppingService == null) {
             return;
         }
 
+        GURL url = tab.getUrl();
+        Callback<@Nullable ProductInfo> callback =
+                mCallbackController.makeCancelable(
+                        productInfo -> onProductInfoRetrieved(url, productInfo));
         mShoppingService.getProductInfoForUrl(
-                mTabSupplier.get().getUrl(), this::onProductInfoRetrieved);
+                url, (checkedUrl, productInfo) -> callback.onResult(productInfo));
     }
 
     private void onProductInfoRetrieved(GURL checkedUrl, @Nullable ProductInfo productInfo) {
@@ -151,20 +158,21 @@ public class CurrentTabPriceTrackingStateSupplier implements NonNullObservableSu
 
         mShoppingService.isSubscribed(
                 mCurrentTabCommerceSubscription,
-                isCurrentTabPriceTracked -> {
-                    // Get URL for current tab again, as the tab may have changed while loading this
-                    // result.
-                    var tab = mTabSupplier.get();
-                    if (tab == null) return;
+                mCallbackController.makeCancelable(
+                        isCurrentTabPriceTracked -> {
+                            // Get URL for current tab again, as the tab may have changed while
+                            // loading this result.
+                            var tab = mTabSupplier.get();
+                            if (tab == null) return;
 
-                    var currentUrl = tab.getUrl();
-                    // Ensure we're still in the same tab.
-                    if (!checkedUrl.equals(currentUrl)) {
-                        return;
-                    }
+                            var currentUrl = tab.getUrl();
+                            // Ensure we're still in the same tab.
+                            if (!checkedUrl.equals(currentUrl)) {
+                                return;
+                            }
 
-                    updatePriceTrackingState(isCurrentTabPriceTracked);
-                });
+                            updatePriceTrackingState(isCurrentTabPriceTracked);
+                        }));
     }
 
     private void updatePriceTrackingState(boolean isCurrentTabPriceTracked) {
