@@ -83,6 +83,7 @@ class DocumentSuggestionsService : public KeyedService,
 
   // Called when an access token request completes (successfully or not).
   void AccessTokenAvailable(std::unique_ptr<network::ResourceRequest> request,
+                            bool is_incognito,
                             std::string request_body,
                             net::NetworkTrafficAnnotationTag traffic_annotation,
                             StartCallback start_callback,
@@ -95,6 +96,7 @@ class DocumentSuggestionsService : public KeyedService,
   // attached as upload bytes.
   void StartDownloadAndTransferLoader(
       std::unique_ptr<network::ResourceRequest> request,
+      bool is_incognito,
       std::string request_body,
       net::NetworkTrafficAnnotationTag traffic_annotation,
       StartCallback start_callback,

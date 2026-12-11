@@ -149,9 +149,7 @@ void DocumentSuggestionsService::CreateDocumentSuggestionsRequest(
   // experiment IDs from the variations server, which do not require the
   // signed-in version of this method.
   variations::AppendVariationsHeaderUnknownSignedIn(
-      request->url,
-      is_incognito ? variations::InIncognito::kYes
-                   : variations::InIncognito::kNo,
+      request->url, variations::InIncognitoFromBool(is_incognito),
       request.get());
 
   std::move(creation_callback).Run(request.get());
@@ -159,7 +157,7 @@ void DocumentSuggestionsService::CreateDocumentSuggestionsRequest(
   token_fetcher_ = std::make_unique<signin::PrimaryAccountAccessTokenFetcher>(
       signin::OAuthConsumerId::kDocumentSuggestionsService, identity_manager_,
       base::BindOnce(&DocumentSuggestionsService::AccessTokenAvailable,
-                     base::Unretained(this), std::move(request),
+                     base::Unretained(this), std::move(request), is_incognito,
                      std::move(request_body), traffic_annotation,
                      std::move(start_callback), std::move(completion_callback)),
       signin::PrimaryAccountAccessTokenFetcher::Mode::kWaitUntilAvailable,
@@ -190,6 +188,7 @@ signin::Tribool DocumentSuggestionsService::IsAccountWorkspaceManaged() {
 
 void DocumentSuggestionsService::AccessTokenAvailable(
     std::unique_ptr<network::ResourceRequest> request,
+    bool is_incognito,
     std::string request_body,
     net::NetworkTrafficAnnotationTag traffic_annotation,
     StartCallback start_callback,
@@ -208,13 +207,15 @@ void DocumentSuggestionsService::AccessTokenAvailable(
         base::StringPrintf("Bearer %s", access_token_info.token.c_str()));
   }
 
-  StartDownloadAndTransferLoader(std::move(request), std::move(request_body),
-                                 traffic_annotation, std::move(start_callback),
+  StartDownloadAndTransferLoader(std::move(request), is_incognito,
+                                 std::move(request_body), traffic_annotation,
+                                 std::move(start_callback),
                                  std::move(completion_callback));
 }
 
 void DocumentSuggestionsService::StartDownloadAndTransferLoader(
     std::unique_ptr<network::ResourceRequest> request,
+    bool is_incognito,
     std::string request_body,
     net::NetworkTrafficAnnotationTag traffic_annotation,
     StartCallback start_callback,
@@ -226,6 +227,8 @@ void DocumentSuggestionsService::StartDownloadAndTransferLoader(
 
   std::unique_ptr<network::SimpleURLLoader> loader =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  variations::SetVariationsRedirectCallback(
+      loader.get(), variations::InIncognitoFromBool(is_incognito));
   if (!request_body.empty()) {
     loader->AttachStringForUpload(request_body, "application/json");
   }

@@ -192,8 +192,6 @@ OneGoogleBarLoaderImpl::AuthenticatedURLLoader::AuthenticatedURLLoader(
 
 void OneGoogleBarLoaderImpl::AuthenticatedURLLoader::SetRequestHeaders(
     network::ResourceRequest* request) const {
-  variations::AppendVariationsHeaderUnknownSignedIn(
-      api_url_, variations::InIncognito::kNo, request);
 #if BUILDFLAG(IS_CHROMEOS)
   signin::ChromeConnectedHeaderHelper chrome_connected_header_helper(
       account_consistency_mirror_required_
@@ -260,8 +258,11 @@ void OneGoogleBarLoaderImpl::AuthenticatedURLLoader::Start() {
   // Adds cookies even if 3P cookies are blocked. See b/297160590.
   resource_request->site_for_cookies = net::SiteForCookies::FromUrl(api_url_);
 
-  simple_loader_ = network::SimpleURLLoader::Create(std::move(resource_request),
-                                                    traffic_annotation);
+  // OneGoogleBarLoaderImpl is only instantiated for regular (non-OTR)
+  // profiles.
+  simple_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(resource_request), variations::InIncognito::kNo,
+      variations::SignedIn::kUnknown, traffic_annotation);
   simple_loader_->DownloadToString(
       url_loader_factory_.get(),
       base::BindOnce(

@@ -24,12 +24,16 @@
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "components/variations/variations_associated_data.h"
 #include "components/variations/variations_ids_provider.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/data_element.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace {
 variations::VariationID kVariationID = 123;
@@ -97,7 +101,8 @@ class EnterpriseSearchAggregatorSuggestionsServiceTest : public testing::Test {
   base::test::TaskEnvironment task_environment_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
-  network::TestURLLoaderFactory test_url_loader_factory_;
+  network::TestURLLoaderFactory test_url_loader_factory_{
+      /*observe_loader_requests=*/true};
   scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory_;
   sync_preferences::TestingPrefServiceSyncable prefs_;
   signin::IdentityTestEnvironment identity_test_env_;
@@ -243,6 +248,49 @@ TEST_F(EnterpriseSearchAggregatorSuggestionsServiceTest,
   std::optional<base::Value> test_request_body_value = base::JSONReader::Read(
       test_request_body, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
   EXPECT_EQ(request_body, test_request_body_value);
+}
+
+TEST_F(EnterpriseSearchAggregatorSuggestionsServiceTest,
+       StripClientDataHeaderOnNonGoogleRedirect) {
+  SetUpPrimaryAccount();
+  scoped_config_.Get().multiple_requests = false;
+
+  const GURL test_endpoint("https://discoveryengine.googleapis.com/v1/suggest");
+  base::test::TestFuture<network::ResourceRequest*> request_future;
+  base::test::TestFuture<int, std::unique_ptr<network::SimpleURLLoader>,
+                         const std::string&>
+      loader_future;
+  base::test::TestFuture<const network::SimpleURLLoader*, int,
+                         std::optional<std::string>>
+      complete_future;
+
+  enterprise_search_aggregator_suggestions_service_
+      ->CreateEnterpriseSearchAggregatorSuggestionsRequest(
+          u"test", test_endpoint, {0}, {{1, 2, 3, 5}},
+          request_future.GetRepeatingCallback(),
+          loader_future.GetRepeatingCallback(),
+          complete_future.GetRepeatingCallback());
+
+  ASSERT_TRUE(request_future.Wait());
+  ASSERT_TRUE(loader_future.Wait());
+  base::RunLoop().RunUntilIdle();
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(pending_request);
+  EXPECT_TRUE(variations::HasVariationsHeader(pending_request->request));
+
+  net::RedirectInfo redirect_info;
+  redirect_info.new_url = GURL("https://example.com/");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+  base::RunLoop().RunUntilIdle();
+
+  const auto& follow_redirects =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(follow_redirects.size(), 1u);
+  EXPECT_THAT(follow_redirects[0].headers_update_params.removed_headers,
+              testing::Contains(variations::kClientDataHeader));
 }
 
 }  // namespace

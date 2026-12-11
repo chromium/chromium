@@ -245,12 +245,11 @@ void HttpBridge::MakeAsynchronousPost() {
   resource_request->headers.SetHeader(net::HttpRequestHeaders::kUserAgent,
                                       user_agent_);
 
-  variations::AppendVariationsHeader(
-      url_for_request_, variations::InIncognito::kNo,
-      variations::SignedIn::kYes, resource_request.get());
-
-  fetch_state_.url_loader = network::SimpleURLLoader::Create(
-      std::move(resource_request), traffic_annotation);
+  // Sync is never active in Incognito/OTR profiles.
+  fetch_state_.url_loader =
+      variations::CreateSimpleURLLoaderWithVariationsHeader(
+          std::move(resource_request), variations::InIncognito::kNo,
+          variations::SignedIn::kYes, traffic_annotation);
   network::SimpleURLLoader* url_loader = fetch_state_.url_loader.get();
 
   std::string request_to_send;

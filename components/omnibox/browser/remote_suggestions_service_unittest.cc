@@ -25,17 +25,22 @@
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/variations/net/variations_http_headers.h"
 #include "components/variations/scoped_variations_ids_provider.h"
+#include "components/variations/variations_ids_provider.h"
 #include "net/base/load_flags.h"
 #include "net/base/url_util.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -166,7 +171,8 @@ class RemoteSuggestionsServiceTest : public testing::Test {
   base::test::SingleThreadTaskEnvironment task_environment_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
-  network::TestURLLoaderFactory test_url_loader_factory_;
+  network::TestURLLoaderFactory test_url_loader_factory_{
+      /*observe_loader_requests=*/true};
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   std::string response_body_;
 };
@@ -1326,4 +1332,39 @@ TEST_F(RemoteSuggestionsServiceTest, QueryBuilderStatsQueryParams) {
       *google_template_url, search_terms_args, SearchTermsData());
   CheckUrl(endpoint_url, "https://www.google.com/suggest",
            {{"q", "query"}, {"qbi.m", "11"}, {"qbi.l", "5"}});
+}
+
+TEST_F(RemoteSuggestionsServiceTest, StripClientDataHeaderOnNonGoogleRedirect) {
+  variations::VariationsIdsProvider::GetInstance()->ForceVariationIdsForTesting(
+      {"1"}, {});
+
+  RemoteSuggestionsService service(
+      /*document_suggestions_service_=*/nullptr,
+      /*enterprise_search_aggregator_suggestions_service_=*/nullptr,
+      GetUrlLoaderFactory());
+
+  TemplateURLRef::SearchTermsArgs search_terms_args;
+  search_terms_args.current_page_url = "https://www.google.com/";
+  auto loader = service.StartSuggestionsRequest(
+      RemoteRequestType::kSearch, /*is_off_the_record=*/false,
+      template_url_service().GetDefaultSearchProvider(), search_terms_args,
+      template_url_service().search_terms_data(), base::DoNothing());
+  base::RunLoop().RunUntilIdle();
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  auto* pending_request = test_url_loader_factory_.GetPendingRequest(0);
+  ASSERT_TRUE(pending_request);
+  EXPECT_TRUE(variations::HasVariationsHeader(pending_request->request));
+
+  net::RedirectInfo redirect_info;
+  redirect_info.new_url = GURL("https://example.com/");
+  pending_request->client->OnReceiveRedirect(
+      redirect_info, network::mojom::URLResponseHead::New());
+  base::RunLoop().RunUntilIdle();
+
+  const auto& follow_redirects =
+      pending_request->test_url_loader->follow_redirect_params();
+  ASSERT_EQ(follow_redirects.size(), 1u);
+  EXPECT_THAT(follow_redirects[0].headers_update_params.removed_headers,
+              testing::Contains(variations::kClientDataHeader));
 }

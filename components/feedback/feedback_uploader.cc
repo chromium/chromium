@@ -247,22 +247,19 @@ void FeedbackUploader::DispatchReport() {
   resource_request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   resource_request->method = "POST";
 
-  // Tell feedback server about the variation state of this install.
-  if (report_being_dispatched_->should_include_variations()) {
-    variations::AppendVariationsHeaderUnknownSignedIn(
-        feedback_post_url_,
-        is_off_the_record_ ? variations::InIncognito::kYes
-                           : variations::InIncognito::kNo,
-        resource_request.get());
-  }
-
   if (report_being_dispatched_->has_email()) {
     AppendExtraHeadersToUploadRequest(resource_request.get());
   }
 
+  // Tell feedback server about the variation state of this install.
   std::unique_ptr<network::SimpleURLLoader> simple_url_loader =
-      network::SimpleURLLoader::Create(std::move(resource_request),
-                                       traffic_annotation);
+      report_being_dispatched_->should_include_variations()
+          ? variations::CreateSimpleURLLoaderWithVariationsHeader(
+                std::move(resource_request),
+                variations::InIncognitoFromBool(is_off_the_record_),
+                variations::SignedIn::kUnknown, traffic_annotation)
+          : network::SimpleURLLoader::Create(std::move(resource_request),
+                                             traffic_annotation);
   network::SimpleURLLoader* simple_url_loader_ptr = simple_url_loader.get();
   simple_url_loader->AttachStringForUpload(report_being_dispatched_->data(),
                                            kProtoBufMimeType);

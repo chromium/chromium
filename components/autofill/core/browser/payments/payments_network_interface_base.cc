@@ -123,15 +123,6 @@ void PaymentsNetworkInterfaceBase::InitializeResourceRequest() {
   resource_request_->load_flags = net::LOAD_DISABLE_CACHE;
   resource_request_->credentials_mode = network::mojom::CredentialsMode::kOmit;
   resource_request_->method = "POST";
-
-  // Add Chrome experiment state to the request headers.
-  net::HttpRequestHeaders headers;
-  // User is always signed-in to be able to upload card to Google Payments.
-  variations::AppendVariationsHeader(
-      resource_request_->url,
-      is_off_the_record_ ? variations::InIncognito::kYes
-                         : variations::InIncognito::kNo,
-      variations::SignedIn::kYes, resource_request_.get());
 }
 
 void PaymentsNetworkInterfaceBase::OnSimpleLoaderComplete(
@@ -421,8 +412,11 @@ void PaymentsNetworkInterfaceBase::SetOAuth2TokenAndStartRequest() {
             }
           }
         })");
-  simple_url_loader_ = network::SimpleURLLoader::Create(
-      std::move(resource_request_), traffic_annotation);
+  // User is always signed-in to be able to upload card to Google Payments.
+  simple_url_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(resource_request_),
+      variations::InIncognitoFromBool(is_off_the_record_),
+      variations::SignedIn::kYes, traffic_annotation);
   simple_url_loader_->AttachStringForUpload(request_->GetRequestContent(),
                                             request_->GetRequestContentType());
 

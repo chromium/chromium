@@ -216,12 +216,11 @@ void HashAffiliationFetcher::FinalizeRequest(
   resource_request->headers.SetHeader(kQosExtensionHeader,
                                       kSheddablePlusCriticalityHash);
 
-  variations::AppendVariationsHeaderUnknownSignedIn(
-      query_url, variations::InIncognito::kNo, resource_request.get());
-
   DCHECK(!simple_url_loader_);
-  simple_url_loader_ = network::SimpleURLLoader::Create(
-      std::move(resource_request), traffic_annotation);
+  // AffiliationService is keyed to the original (non-OTR) profile.
+  simple_url_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(resource_request), variations::InIncognito::kNo,
+      variations::SignedIn::kUnknown, traffic_annotation);
   simple_url_loader_->AttachStringForUpload(payload, "application/x-protobuf");
   simple_url_loader_->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
       url_loader_factory_.get(),

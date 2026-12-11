@@ -206,6 +206,10 @@ void EnterpriseSearchAggregatorSuggestionsService::
 
   std::unique_ptr<network::SimpleURLLoader> loader =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  // Enterprise search aggregator suggestions are only enabled for signed-in
+  // non-OTR profiles.
+  variations::SetVariationsRedirectCallback(loader.get(),
+                                            variations::InIncognito::kNo);
   if (!request_body.empty()) {
     loader->AttachStringForUpload(request_body, "application/json");
   }

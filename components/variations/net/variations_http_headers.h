@@ -49,7 +49,17 @@ enum class Owner {
 
 enum class InIncognito { kNo, kYes };
 
-enum class SignedIn { kNo, kYes };
+constexpr InIncognito InIncognitoFromBool(bool is_incognito) {
+  return is_incognito ? InIncognito::kYes : InIncognito::kNo;
+}
+
+enum class SignedIn {
+  kNo,
+  kYes,
+  // Treated as `kNo` so `GOOGLE_WEB_PROPERTIES_SIGNED_IN` IDs are conservatively
+  // omitted when the signed-in state is unknown.
+  kUnknown = kNo,
+};
 
 extern const char kClientDataHeader[];
 
@@ -75,7 +85,7 @@ std::optional<std::string> GetVariationsHeaderValueToAppend(
 
 // Adds Chrome experiment and metrics state as custom headers to |request|.
 // The content of the headers will depend on |incognito| and |signed_in|
-// parameters. It is fine to pass SignedIn::NO if the state is not known to the
+// parameters. Pass SignedIn::kUnknown if the signed-in state is not known to the
 // caller. This will prevent addition of ids of type
 // GOOGLE_WEB_PROPERTIES_SIGNED_IN, which is not the case for any ids that come
 // from the variations server. The |incognito| param must be the actual
@@ -118,6 +128,8 @@ bool AppendVariationsHeaderWithCustomValue(
 
 // Adds Chrome experiment and metrics state as a custom header to |request|
 // when the signed-in state is not known to the caller; See above for details.
+// TODO(crbug.com/592201496): Migrate remaining callers to
+// AppendVariationsHeader() with SignedIn::kUnknown and remove this overload.
 bool AppendVariationsHeaderUnknownSignedIn(const GURL& url,
                                            InIncognito incognito,
                                            network::ResourceRequest* request);
@@ -142,8 +154,8 @@ void SetVariationsRedirectCallback(network::SimpleURLLoader* loader,
 // Creates a SimpleURLLoader that will include the variations header for
 // requests to Google and ensures they're removed if a redirect to a non-Google
 // URL occurs.  The content of the headers will depend on |incognito| and
-// |signed_in| parameters. It is fine to pass SignedIn::NO if the state is not
-// known to the caller. The |incognito| param must be the actual Incognito
+// `signed_in` parameters. Pass `SignedIn::kUnknown` if the signed-in state is
+// not known to the caller. The `incognito` param must be the actual Incognito
 // state. It is not correct to pass InIncognito:kNo if the state is unknown.
 std::unique_ptr<network::SimpleURLLoader>
 CreateSimpleURLLoaderWithVariationsHeader(
@@ -158,6 +170,9 @@ CreateSimpleURLLoaderWithVariationsHeader(
 // will depend on |incognito| parameters. The |incognito| param must be the
 // actual Incognito state. It is not correct to pass InIncognito:kNo if the
 // state is unknown.
+// TODO(crbug.com/592201496): Migrate remaining callers to
+// CreateSimpleURLLoaderWithVariationsHeader() with SignedIn::kUnknown and
+// remove this overload.
 std::unique_ptr<network::SimpleURLLoader>
 CreateSimpleURLLoaderWithVariationsHeaderUnknownSignedIn(
     std::unique_ptr<network::ResourceRequest> request,

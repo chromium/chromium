@@ -178,9 +178,7 @@ void AddVariationHeaders(network::ResourceRequest* request,
   // We only care about the experiment IDs from the variations server which do
   // not require knowing the signed-in state.
   variations::AppendVariationsHeaderUnknownSignedIn(
-      request->url,
-      is_off_the_record ? variations::InIncognito::kYes
-                        : variations::InIncognito::kNo,
+      request->url, variations::InIncognitoFromBool(is_off_the_record),
       request);
 }
 
@@ -551,6 +549,8 @@ RemoteSuggestionsService::StartSuggestionsRequest(
   base::ElapsedTimer request_timer;
   std::unique_ptr<network::SimpleURLLoader> loader =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  variations::SetVariationsRedirectCallback(
+      loader.get(), variations::InIncognitoFromBool(is_off_the_record));
   loader->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
       url_loader_factory_.get(),
       base::BindOnce(&RemoteSuggestionsService::OnRequestCompleted,
@@ -632,6 +632,8 @@ RemoteSuggestionsService::StartZeroPrefixSuggestionsRequest(
   base::ElapsedTimer request_timer;
   std::unique_ptr<network::SimpleURLLoader> loader =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  variations::SetVariationsRedirectCallback(
+      loader.get(), variations::InIncognitoFromBool(is_off_the_record));
   if (timeout.has_value()) {
     loader->SetTimeoutDuration(*timeout);
   }
@@ -787,6 +789,8 @@ RemoteSuggestionsService::StartDeletionRequest(
   base::ElapsedTimer request_timer;
   std::unique_ptr<network::SimpleURLLoader> loader =
       network::SimpleURLLoader::Create(std::move(request), traffic_annotation);
+  variations::SetVariationsRedirectCallback(
+      loader.get(), variations::InIncognitoFromBool(is_off_the_record));
   loader->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
       url_loader_factory_.get(),
       base::BindOnce(&RemoteSuggestionsService::OnRequestCompleted,

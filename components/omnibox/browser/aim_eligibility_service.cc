@@ -1149,14 +1149,6 @@ void AimEligibilityService::StartServerEligibilityRequest(
 
   ConfigureRequestCookiesAndCredentials(request.get(), use_oauth);
 
-  // The user may be signed in or not. But we only care about experiment IDs
-  // from the variations server, which do not require the signed-in version of
-  // this method.
-  variations::AppendVariationsHeaderUnknownSignedIn(
-      request->url,
-      configuration_.is_off_the_record ? variations::InIncognito::kYes
-                                       : variations::InIncognito::kNo,
-      request.get());
   // If mode is POST with Proto, set method to POST.
   if (GetServerEligibilityRequestMode() ==
       ServerEligibilityRequestMode::kPostWithProto) {
@@ -1257,8 +1249,13 @@ void AimEligibilityService::SendServerEligibilityRequest(
     GaiaId request_account,
     std::unique_ptr<network::ResourceRequest> request,
     AuthenticationMethod auth_method) {
-  active_loader_ = network::SimpleURLLoader::Create(std::move(request),
-                                                    kRequestTrafficAnnotation);
+  // The user may be signed in or not. But we only care about experiment IDs
+  // from the variations server, which do not require the signed-in version of
+  // this method.
+  active_loader_ = variations::CreateSimpleURLLoaderWithVariationsHeader(
+      std::move(request),
+      variations::InIncognitoFromBool(configuration_.is_off_the_record),
+      variations::SignedIn::kUnknown, kRequestTrafficAnnotation);
 
   if (GetServerEligibilityRequestMode() ==
       ServerEligibilityRequestMode::kPostWithProto) {

@@ -1103,13 +1103,6 @@ bool AutofillCrowdsourcingManager::StartRequest(FormRequestData request_data) {
         *request_data.isolation_info;
   }
 
-  // Add Chrome experiment state to the request headers.
-  variations::AppendVariationsHeaderUnknownSignedIn(
-      request_url,
-      client_->IsOffTheRecord() ? variations::InIncognito::kYes
-                                : variations::InIncognito::kNo,
-      resource_request.get());
-
   // Set headers specific to the API.
   // Encode response serialized proto in base64 for safety.
   resource_request->headers.SetHeader(kGoogEncodeResponseIfExecutable,
@@ -1122,8 +1115,12 @@ bool AutofillCrowdsourcingManager::StartRequest(FormRequestData request_data) {
     google_apis::AddAPIKeyToRequest(*resource_request, api_key_);
   }
 
-  auto simple_loader = network::SimpleURLLoader::Create(
+  // Add Chrome experiment state to the request headers and strip it if the
+  // request redirects off Google domains.
+  auto simple_loader = variations::CreateSimpleURLLoaderWithVariationsHeader(
       std::move(resource_request),
+      variations::InIncognitoFromBool(client_->IsOffTheRecord()),
+      variations::SignedIn::kUnknown,
       GetNetworkTrafficAnnotation(request_data.request_type));
 
   // This allows reading the error message within the API response when status
