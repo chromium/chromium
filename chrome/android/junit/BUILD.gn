@@ -468,6 +468,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/WebSearchDelegateUnitTest.java",
       "src/org/chromium/chrome/browser/document/ChromeLauncherActivityTest.java",
       "src/org/chromium/chrome/browser/handoff/HandoffControllerUnitTest.java",
+      "src/org/chromium/chrome/browser/handoff/HandoffScrollDelegateUnitTest.java",
       "src/org/chromium/chrome/browser/handoff/HandoffUtilsUnitTest.java",
       "src/org/chromium/chrome/browser/recent_tabs/RecentTabsCoordinatorUnitTest.java",
       "src/org/chromium/chrome/browser/recent_tabs/RecentTabsGroupViewUnitTest.java",

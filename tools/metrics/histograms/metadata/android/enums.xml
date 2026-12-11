@@ -1820,7 +1820,7 @@ chromium-metrics-reviews@google.com.
   <int value="3" label="No text"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/handoff/HandoffController.java:HandoffScrollAttachmentStatus) -->
+<!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/handoff/HandoffScrollDelegate.java:HandoffScrollAttachmentStatus) -->
 
 <enum name="HasSeenNonZeroNavBarState">
   <int value="0" label="GestureNav First NavBar Missing"/>

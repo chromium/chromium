@@ -17,6 +17,10 @@ public class HandoffUtilsUnitTest {
     @Test
     public void testAppendTextFragment_PreservesEmptyQueryAndCollapsesDirectives() {
         assertEquals(
+                "https://example.com/page#section-1:~:text=hello%20world",
+                HandoffUtils.appendTextFragment(
+                        "https://example.com/page#section-1", "hello%20world"));
+        assertEquals(
                 "https://example.com/form?#:~:text=new",
                 HandoffUtils.appendTextFragment("https://example.com/form?", "new"));
         assertEquals(

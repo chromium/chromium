@@ -2972,7 +2972,7 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the time in milliseconds taken for the renderer to respond to a text
     fragment selector request for the active tab's viewport reading position.
-    Recorded each time the Mojo callback returns in HandoffController.
+    Recorded when a non-stale Mojo callback returns on the sending device.
   </summary>
 </histogram>
 

@@ -8,8 +8,12 @@ import android.content.Context;
 import android.os.Build;
 import android.os.UserManager;
 
+import org.chromium.build.annotations.Contract;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.ExternalIntentUrlChecker;
 import org.chromium.chrome.browser.share.link_to_text.LinkToTextHelper;
+import org.chromium.chrome.browser.tab.Tab;
 
 /** Utility methods shared across cross-device Handoff components. */
 @NullMarked
@@ -25,6 +29,19 @@ public final class HandoffUtils {
         UserManager userManager = context.getSystemService(UserManager.class);
         return userManager != null
                 && userManager.hasUserRestriction(UserManager.DISALLOW_TASK_CONTINUITY_HANDOFF);
+    }
+
+    /**
+     * Returns whether Handoff is enabled for {@code tab} under current user policy and URL safety
+     * rules.
+     */
+    @Contract("_, null -> false")
+    static boolean isHandoffEnabled(Context context, @Nullable Tab tab) {
+        if (tab == null || tab.isIncognitoBranded() || isDisallowedByPolicy(context)) {
+            return false;
+        }
+        return !ExternalIntentUrlChecker.isUnsafeExternalIntentUrl(
+                tab.getUrl(), /* allowLocalFiles= */ false);
     }
 
     /**

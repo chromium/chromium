@@ -61,19 +61,16 @@ import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.UserActionTester;
 import org.chromium.blink.mojom.TextFragmentReceiver;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.cc.mojom.RootScrollOffsetUpdateFrequency;
 import org.chromium.chrome.browser.ActivityTabProvider;
 import org.chromium.chrome.browser.ExternalIntentUrlChecker;
 import org.chromium.chrome.browser.ExternalIntentUrlCheckerJni;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.handoff.HandoffController.HandoffScrollAttachmentStatus;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.share.send_tab_to_self.PageContextBridge;
 import org.chromium.chrome.browser.share.send_tab_to_self.PageContextBridgeJni;
 import org.chromium.chrome.browser.tab.Tab;
-import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.content.browser.GestureListenerManagerImpl;
 import org.chromium.content.browser.RenderCoordinatesImpl;
@@ -167,7 +164,7 @@ public class HandoffControllerUnitTest {
 
     private void simulateExtractedTextFragment(String selector) {
         ShadowLooper.idleMainLooper(
-                HandoffController.FETCH_TEXT_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
+                HandoffScrollDelegate.FETCH_TEXT_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
         ArgumentCaptor<TextFragmentReceiver.RequestSelectorForViewportCenter_Response> captor =
                 ArgumentCaptor.forClass(
                         TextFragmentReceiver.RequestSelectorForViewportCenter_Response.class);
@@ -301,15 +298,10 @@ public class HandoffControllerUnitTest {
     @Test
     public void testOnHandoffActivityDataRequested_Success() {
         initializeController();
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.Handoff.ScrollPosition.AttachmentStatus",
-                        HandoffScrollAttachmentStatus.NO_SCROLL);
         requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/");
         assertTrue(mUserActionTester.getActions().contains("HandoffDataRequested"));
-        watcher.assertExpected();
     }
 
     @Test
@@ -395,274 +387,22 @@ public class HandoffControllerUnitTest {
         // 1. Simulate a scrolled tab (scrollY = 50) where Blink extracts "hello%20world".
         setUpExtractableWebContents();
         initializeController();
-        HistogramWatcher fetchWatcher =
-                HistogramWatcher.newBuilder()
-                        .expectAnyRecord("Android.Handoff.ScrollPosition.FetchDuration")
-                        .build();
         simulateExtractedTextFragment("hello%20world");
-        fetchWatcher.assertExpected();
 
         // 2. Request Handoff payload and verify "#:~:text=hello%20world" is appended to the URL.
-        HistogramWatcher attachWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.Handoff.ScrollPosition.AttachmentStatus",
-                        HandoffScrollAttachmentStatus.TEXT_ATTACHED);
         requestHandoffData();
 
         verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=hello%20world");
-        attachWatcher.assertExpected();
     }
 
     @Test
-    public void testOnHandoffActivityDataRequested_MissedDueToDebounceAndNoText() {
-        // 1. Switching to a scrolled tab schedules a debounced fetch; requesting Handoff before the
-        // 300ms debounce expires records MISSED_DUE_TO_DEBOUNCE.
-        initializeController();
-        mActivityTabProvider.setForTesting(null);
-        setUpExtractableWebContents();
-        mActivityTabProvider.setForTesting(mTab);
-
-        HistogramWatcher switchDebounceWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.Handoff.ScrollPosition.AttachmentStatus",
-                        HandoffScrollAttachmentStatus.MISSED_DUE_TO_DEBOUNCE);
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/");
-        switchDebounceWatcher.assertExpected();
-
-        // 2. Scrolling also schedules a debounced fetch (MISSED_DUE_TO_DEBOUNCE), and once the
-        // Mojo IPC completes with an empty selector, NO_TEXT is recorded.
-        mController.getGestureStateListenerForTesting().onScrollEnded(50, 100);
-        HistogramWatcher scrollDebounceWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.Handoff.ScrollPosition.AttachmentStatus",
-                        HandoffScrollAttachmentStatus.MISSED_DUE_TO_DEBOUNCE);
-        requestHandoffData();
-        scrollDebounceWatcher.assertExpected();
-
-        simulateExtractedTextFragment("");
-        HistogramWatcher noTextWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.Handoff.ScrollPosition.AttachmentStatus",
-                        HandoffScrollAttachmentStatus.NO_TEXT);
-        requestHandoffData();
-        noTextWatcher.assertExpected();
-    }
-
-    @Test
-    public void testUnscrolledTab_SkipsMojoFetch() {
-        // 1. Tab is at the top of the page (scrollY = 0).
+    public void testDestroy_CleansUpRetentionDelegates() {
         when(mTab.getWebContents()).thenReturn(mWebContents);
-        when(mWebContents.isDestroyed()).thenReturn(false);
-        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(0);
-
-        // 2. Advance past the 300ms debounce window and verify no Mojo IPC was sent to Blink.
-        HistogramWatcher fetchWatcher =
-                HistogramWatcher.newBuilder()
-                        .expectNoRecords("Android.Handoff.ScrollPosition.FetchDuration")
-                        .build();
-        initializeController();
-        ShadowLooper.idleMainLooper(
-                HandoffController.FETCH_TEXT_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-
-        verifyNoMoreInteractions(mTextFragmentReceiver);
-        fetchWatcher.assertExpected();
-    }
-
-    @Test
-    public void testOnHandoffActivityDataRequested_PreservesExistingUrlHash() {
-        // 1. Start on a URL that already has an HTML "#section-1" anchor and extract a selector.
-        when(mTab.getUrl()).thenReturn(new GURL("https://example.com/page#section-1"));
-        setUpExtractableWebContents();
-        initializeController();
-        simulateExtractedTextFragment("hello%20world");
-
-        // 2. Verify ":~:text=hello%20world" is appended after "#section-1" without overwriting it.
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext(
-                "https://example.com/page#section-1:~:text=hello%20world");
-    }
-
-    @Test
-    public void testOnScroll_RetainsPreviousTextFragmentUntilRefetchAndClearsAtTop() {
-        // 1. Extract an initial selector, then start a new scroll without finishing the 300ms
-        // debounce; Handoff should fall back to the prior selector until the new fetch completes.
-        setUpExtractableWebContents();
-        initializeController();
-        simulateExtractedTextFragment("prior%20fragment");
-        mController.getGestureStateListenerForTesting().onScrollStarted(50, 100, false);
-        mController.getGestureStateListenerForTesting().onScrollEnded(80, 100);
-
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=prior%20fragment");
-
-        // 2. Scrolling back to the top of the page (scrollY == 0) immediately clears the selector.
-        mController.getGestureStateListenerForTesting().onScrollEnded(0, 100);
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/");
-
-        // 3. Navigating to a new URL clears the cached selector from the previous page.
-        mController.getGestureStateListenerForTesting().onScrollEnded(50, 100);
-        simulateExtractedTextFragment("restored%20fragment");
-        when(mTab.getUrl()).thenReturn(new GURL("https://example.com/other"));
-        mController.getActiveTabObserverForTesting().onUrlUpdated(mTab);
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/other");
-    }
-
-    @Test
-    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsExistingTextDirective() {
-        // 1. Tab URL has both "#section-1" and a stale ":~:text=old%20quote", and is unscrolled.
-        when(mTab.getUrl())
-                .thenReturn(new GURL("https://example.com/page#section-1:~:text=old%20quote"));
         initializeController();
 
-        // 2. Verify the stale ":~:text=" suffix is stripped while "#section-1" is preserved.
-        requestHandoffData();
+        mController.destroy();
 
-        verifyHandoffDataWithoutPageContext("https://example.com/page#section-1");
-    }
-
-    @Test
-    public void testOnHandoffActivityDataRequested_ReplacesExistingTextDirective() {
-        // 1. Tab URL has an old ":~:text=old%20quote", and the user scrolls to "new%20quote".
-        when(mTab.getUrl())
-                .thenReturn(new GURL("https://example.com/page#section-1:~:text=old%20quote"));
-        setUpExtractableWebContents();
-        initializeController();
-        simulateExtractedTextFragment("new%20quote");
-
-        // 2. Verify ":~:text=old%20quote" is replaced by ":~:text=new%20quote".
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext(
-                "https://example.com/page#section-1:~:text=new%20quote");
-    }
-
-    @Test
-    public void testOnHandoffActivityDataRequested_EmptyFragment_StripsStandaloneTextDirective() {
-        // 1. Tab URL has a standalone "#:~:text=old%20quote" (no "#anchor" before it) at top.
-        when(mTab.getUrl()).thenReturn(new GURL("https://example.com/page#:~:text=old%20quote"));
-        initializeController();
-
-        // 2. Verify the entire "#:~:text=" fragment is removed so no trailing "#" remains.
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext("https://example.com/page");
-    }
-
-    @Test
-    public void testScrollAndFlingGestures_RefetchTextFragment() {
-        // 1. Extract an initial selector before flinging.
-        setUpExtractableWebContents();
-        initializeController();
-        simulateExtractedTextFragment("initial");
-
-        // 2. Fling start cancels the prior state, and fling end schedules a fresh extraction.
-        mController.getGestureStateListenerForTesting().onFlingStartGesture(0, 100, false);
-        mController.getGestureStateListenerForTesting().onFlingEndGesture(50, 100);
-        simulateExtractedTextFragment("after%20fling");
-
-        // 3. Verify the outgoing URL uses the post-fling selector.
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=after%20fling");
-    }
-
-    @Test
-    public void testTabHiddenAndShown_SkipsWhileHiddenAndRefetchesOnShow() {
-        // 1. Scrolling while the tab is hidden skips the Mojo IPC during the debounce callback.
-        setUpExtractableWebContents();
-        initializeController();
-        clearInvocations(mTextFragmentReceiver);
-
-        when(mTab.isHidden()).thenReturn(true);
-        mController.getGestureStateListenerForTesting().onScrollEnded(50, 100);
-        ShadowLooper.idleMainLooper(
-                HandoffController.FETCH_TEXT_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-        verifyNoMoreInteractions(mTextFragmentReceiver);
-
-        // 2. Showing the tab again re-triggers the pending selector extraction.
-        when(mTab.isHidden()).thenReturn(false);
-        mController.getActiveTabObserverForTesting().onShown(mTab, TabSelectionType.FROM_USER);
-        simulateExtractedTextFragment("shown%20fragment");
-
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=shown%20fragment");
-    }
-
-    @Test
-    public void testOnContentChanged_RebindsListenerAndClearsTextFragment() {
-        // 1. Extract an initial selector on the original WebContents.
-        setUpExtractableWebContents();
-        initializeController();
-        simulateExtractedTextFragment("initial%20fragment");
-        verify(mGestureListenerManager)
-                .addListener(
-                        eq(mController.getGestureStateListenerForTesting()),
-                        eq(RootScrollOffsetUpdateFrequency.ON_SCROLL_END));
-        clearInvocations(mGestureListenerManager, mTextFragmentReceiver);
-
-        // 2. Swap WebContents on the active tab (unscrolled) and fire onContentChanged.
-        WebContents newWebContents = mock(WebContents.class);
-        when(mTab.getWebContents()).thenReturn(newWebContents);
-        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(0);
-        mController.getActiveTabObserverForTesting().onContentChanged(mTab);
-
-        // 3. Verify the gesture listener is detached from the old WebContents and attached to the
-        // new one, and the cached text fragment is cleared.
-        InOrder inOrder = inOrder(mGestureListenerManager);
-        inOrder.verify(mGestureListenerManager)
-                .removeListener(eq(mController.getGestureStateListenerForTesting()));
-        inOrder.verify(mGestureListenerManager)
-                .addListener(
-                        eq(mController.getGestureStateListenerForTesting()),
-                        eq(RootScrollOffsetUpdateFrequency.ON_SCROLL_END));
-
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/");
-    }
-
-    @Test
-    public void testOnPageLoadFinished_SchedulesFetchWhenScrolled() {
-        // 1. Initialize at scrollY == 0 so no extraction is scheduled before loading finishes.
-        setUpExtractableWebContents();
-        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(0);
-        initializeController();
-
-        // 2. Restore scroll position (scrollY > 0) when page load finishes and verify extraction.
-        when(mRenderCoordinates.getScrollYPixInt()).thenReturn(50);
-        mController
-                .getActiveTabObserverForTesting()
-                .onPageLoadFinished(mTab, new GURL("https://example.com"));
-        simulateExtractedTextFragment("loaded%20fragment");
-
-        requestHandoffData();
-        verifyHandoffDataWithoutPageContext("https://example.com/#:~:text=loaded%20fragment");
-    }
-
-    @Test
-    public void testStaleMojoCallbackAfterScroll_IsIgnored() {
-        // 1. Capture the in-flight Mojo callback before the renderer replies.
-        setUpExtractableWebContents();
-        initializeController();
-        ShadowLooper.idleMainLooper(
-                HandoffController.FETCH_TEXT_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-
-        ArgumentCaptor<TextFragmentReceiver.RequestSelectorForViewportCenter_Response> captor =
-                ArgumentCaptor.forClass(
-                        TextFragmentReceiver.RequestSelectorForViewportCenter_Response.class);
-        verify(mTextFragmentReceiver).requestSelectorForViewportCenter(captor.capture());
-
-        // 2. Starting a new scroll increments mFetchGeneration, so the late callback is ignored.
-        mController.getGestureStateListenerForTesting().onScrollStarted(0, 100, false);
-        captor.getValue().call("stale%20selector", /* error= */ 0, /* readyStatus= */ 0);
-
-        requestHandoffData();
-
-        verifyHandoffDataWithoutPageContext("https://example.com/");
+        verify(mGestureListenerManager).removeListener(any());
     }
 
     @Test

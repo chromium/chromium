@@ -737,6 +737,7 @@ chrome_java_sources = [
   "java/src/org/chromium/chrome/browser/handoff/HandoffController.java",
   "java/src/org/chromium/chrome/browser/handoff/HandoffFormDelegate.java",
   "java/src/org/chromium/chrome/browser/handoff/HandoffRetentionDelegate.java",
+  "java/src/org/chromium/chrome/browser/handoff/HandoffScrollDelegate.java",
   "java/src/org/chromium/chrome/browser/handoff/HandoffUtils.java",
   "java/src/org/chromium/chrome/browser/history/CriticalActionLinkoutLauncherImpl.java",
   "java/src/org/chromium/chrome/browser/history/HistoryActivity.java",
