@@ -1278,6 +1278,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   // the panel.
   coordinator_->Close();
   histogram_tester.ExpectTotalCount("ContextualTasks.Session.Completed", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 0);
 
@@ -1287,6 +1288,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   coordinator_->Close();
   histogram_tester.ExpectUniqueSample("ContextualTasks.Session.Completed", true,
                                       1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 1);
 }
@@ -2104,11 +2106,15 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
-  // Verify that the Lens Overlay close metric was recorded.
+  // Verify that the Lens Overlay close metric and session duration were
+  // recorded.
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close.LensOverlay"));
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.LensOverlay", true, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.LensOverlay", 1);
 
   // Verify that other close metrics were NOT recorded.
   EXPECT_EQ(0,
@@ -2118,6 +2124,12 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
                    "ContextualTasks.SidePanel.UserAction.Close.Other"));
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close.AskGoogle"));
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AiModeLinkClick", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AskGoogle", 0);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -2144,12 +2156,16 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
-  // Verify that the AI Mode Link Click close metric was recorded.
+  // Verify that the AI Mode Link Click close metric and session duration were
+  // recorded.
   EXPECT_EQ(1,
             user_action_tester.GetActionCount(
                 "ContextualTasks.SidePanel.UserAction.Close.AiModeLinkClick"));
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.AiModeLinkClick", true, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AiModeLinkClick", 1);
 
   // Verify that other close metrics were NOT recorded.
   EXPECT_EQ(0, user_action_tester.GetActionCount(
@@ -2158,6 +2174,12 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
                    "ContextualTasks.SidePanel.UserAction.Close.Other"));
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close.AskGoogle"));
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.LensOverlay", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AskGoogle", 0);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -2203,6 +2225,9 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close."
                    "EphemeralToolbarButton"));
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 0);
   histogram_tester.ExpectTotalCount(
@@ -2233,11 +2258,15 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
-  // Verify that the Ask Google close metric was recorded.
+  // Verify that the Ask Google close metric and session duration were
+  // recorded.
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close.AskGoogle"));
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.AskGoogle", true, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AskGoogle", 1);
 
   // Verify that other close metrics were NOT recorded.
   EXPECT_EQ(0, user_action_tester.GetActionCount(
@@ -2249,6 +2278,14 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
                    "ContextualTasks.SidePanel.UserAction.Close.AioToCobr"));
   EXPECT_EQ(0, user_action_tester.GetActionCount(
                    "ContextualTasks.SidePanel.UserAction.Close.Other"));
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.LensOverlay", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AiModeLinkClick", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AioToCobr", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    0);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -2265,6 +2302,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       /*transition_from_tab=*/false,
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 0);
 
@@ -2282,6 +2320,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
                    "ContextualTasks.SidePanel.UserAction.Close.AioToCobr"));
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.AioToCobr", true, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 1);
 
@@ -2313,8 +2352,10 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   coordinator_->Close();
 
-  histogram_tester.ExpectTotalCount(
-      "ContextualTasks.Session.Duration.AioToCobr", 1);
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(3), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AioToCobr", base::Seconds(3), 1);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -2329,6 +2370,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       /*transition_from_tab=*/false,
       omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 0);
 
@@ -2337,6 +2379,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   mock_panel_host_ = nullptr;
   coordinator_.reset();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 1);
 }
@@ -2357,6 +2400,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       task_id, ContextualTasksPanelController::EntrySource::kAioToCobr,
       base::TimeTicks::Now());
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 0);
 
@@ -2364,6 +2408,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   // active).
   CleanUpUnusedWebContents();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AioToCobr", 1);
 }
@@ -2383,6 +2428,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       /*use_no_animation=*/false, /*open_time_ticks=*/std::nullopt,
       ContextualTasksPanelController::EntrySource::kEphemeralToolbarButton);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 0);
 
@@ -2398,6 +2444,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.EphemeralToolbarButton", true,
       1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 1);
 
@@ -2428,12 +2475,14 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       /*use_no_animation=*/false, /*open_time_ticks=*/std::nullopt,
       ContextualTasksPanelController::EntrySource::kEphemeralToolbarButton);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 0);
 
   mock_panel_host_ = nullptr;
   coordinator_.reset();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 1);
 }
@@ -2455,11 +2504,13 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelController::EntrySource::kEphemeralToolbarButton,
       base::TimeTicks::Now());
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 0);
 
   CleanUpUnusedWebContents();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.EphemeralToolbarButton", 1);
 }
@@ -2497,6 +2548,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       coordinator_->GetActiveEntrySource(),
       ContextualTasksPanelController::EntrySource::kPermanentToolbarButton);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 0);
 
@@ -2512,6 +2564,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.Close.PermanentToolbarButton", true,
       1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 1);
 
@@ -2538,12 +2591,14 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       omnibox::ChromeAimEntryPoint::
           DESKTOP_CHROME_COBROWSE_PINNED_TOOLBAR_BUTTON);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 0);
 
   mock_panel_host_ = nullptr;
   coordinator_.reset();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 1);
 }
@@ -2568,13 +2623,468 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelController::EntrySource::kPermanentToolbarButton,
       base::TimeTicks::Now());
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 0);
 
   CleanUpUnusedWebContents();
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.PermanentToolbarButton", 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_RecordsElapsedTimeAndDoesNotDoubleRecord) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeaturesAndParameters(
+      {{kContextualTasksSidePanel, {}},
+       {kContextualTasksEphemeralBrandedEntryPoint,
+        {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}}},
+      {});
+  base::HistogramTester histogram_tester;
+
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  SessionID active_tab_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  task.AddThread(Thread(ThreadType::kAiMode, "thread_123", "Title", 1000));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{active_tab_id}));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+
+  task_environment_.FastForwardBy(base::Seconds(12));
+  coordinator_->Close();
+
+  // The cache item must stay preserved so follow-up Close() and teardown
+  // exercise an existing closed item rather than an empty cache.
+  ASSERT_EQ(1u, GetNumberOfActiveTasksForTesting(task.GetTaskId()));
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(12), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(12), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AioToCobr", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AbaOnRamp", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.EphemeralToolbarButton", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.PermanentToolbarButton", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.LensOverlay", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AiModeLinkClick", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    0);
+
+  // Subsequent closes and teardown on the preserved cache item must not record
+  // a duplicate duration sample.
+  task_environment_.FastForwardBy(base::Seconds(5));
+  coordinator_->Close();
+  ASSERT_EQ(1u, GetNumberOfActiveTasksForTesting(task.GetTaskId()));
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(12), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(12), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_PermanentToolbarButton_PinningV2Disabled) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitAndDisableFeature(kContextualTasksPinningV2);
+
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_COBROWSE_PINNED_TOOLBAR_BUTTON,
+      /*use_no_animation=*/false, /*open_time_ticks=*/std::nullopt,
+      ContextualTasksPanelController::EntrySource::kPermanentToolbarButton);
+
+  task_environment_.FastForwardBy(base::Seconds(7));
+  coordinator_->Close();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(7), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.Other", base::Seconds(7), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.PermanentToolbarButton", 0);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_NotRecordedForClosedCachedWebContents) {
+  // Enable `kContextualTasksSidePanel` so inactive cache retention matches
+  // desktop on Android Desktop (where the feature is disabled by default).
+  base::test::ScopedFeatureList local_feature_list(kContextualTasksSidePanel);
+  base::HistogramTester histogram_tester;
+  ClearCacheForTesting();
+
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  SessionID active_tab_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+  base::Uuid unassociated_task_id = base::Uuid::GenerateRandomV4();
+  base::Uuid associated_task_id = base::Uuid::GenerateRandomV4();
+
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(unassociated_task_id))
+      .WillByDefault(Return(std::vector<SessionID>{}));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(associated_task_id))
+      .WillByDefault(Return(std::vector<SessionID>{active_tab_id}));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(std::nullopt));
+
+  CreateCachedWebContentsForTesting(unassociated_task_id, /*is_open=*/false);
+  CreateCachedWebContentsForTesting(associated_task_id, /*is_open=*/false);
+
+  task_environment_.FastForwardBy(base::Seconds(10));
+  CleanUpUnusedWebContents();
+  EXPECT_EQ(0u, GetNumberOfActiveTasksForTesting(unassociated_task_id));
+  ASSERT_EQ(1u, GetNumberOfActiveTasksForTesting(associated_task_id));
+
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration.Other",
+                                    0);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_ReopenRecordsSecondSession) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeaturesAndParameters(
+      {{kContextualTasksSidePanel, {}},
+       {kContextualTasksEphemeralBrandedEntryPoint,
+        {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}}},
+      {});
+  base::HistogramTester histogram_tester;
+
+  tabs::TabInterface* active_tab = tab_list_->GetActiveTab();
+  SessionID active_tab_id =
+      sessions::SessionTabHelper::IdForTab(active_tab->GetContents());
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  task.AddThread(Thread(ThreadType::kAiMode, "thread_123", "Title", 1000));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+  ON_CALL(*mock_controller_, GetTabsAssociatedWithTask(task.GetTaskId()))
+      .WillByDefault(Return(std::vector<SessionID>{active_tab_id}));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  content::WebContents* panel_wc =
+      GetWebContentsForTaskForTesting(task.GetTaskId());
+  ASSERT_TRUE(panel_wc);
+
+  task_environment_.FastForwardBy(base::Seconds(5));
+  coordinator_->Close();
+  // Verify the cache item is preserved so the second Show() re-arms it.
+  ASSERT_EQ(GetWebContentsForTaskForTesting(task.GetTaskId()), panel_wc);
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+  EXPECT_EQ(GetWebContentsForTaskForTesting(task.GetTaskId()), panel_wc);
+
+  task_environment_.FastForwardBy(base::Seconds(15));
+  coordinator_->Close();
+
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 2);
+  histogram_tester.ExpectTimeBucketCount("ContextualTasks.Session.Duration",
+                                         base::Seconds(5), 1);
+  histogram_tester.ExpectTimeBucketCount("ContextualTasks.Session.Duration",
+                                         base::Seconds(15), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(5), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.LensOverlay", base::Seconds(15), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_CleanUpUnusedWebContents_NonToolbarEntryPoint) {
+  base::HistogramTester histogram_tester;
+  ClearCacheForTesting();
+
+  EXPECT_CALL(*mock_controller_, GetTabsAssociatedWithTask(_))
+      .WillRepeatedly(Return(std::vector<SessionID>{}));
+  EXPECT_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillRepeatedly(Return(std::nullopt));
+
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  CreateCachedWebContentsForTesting(task_id, /*is_open=*/true);
+  task_environment_.FastForwardBy(base::Seconds(4));
+
+  CleanUpUnusedWebContents();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(4), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.Other", base::Seconds(4), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_Destructor_NonToolbarEntryPoint) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  task_environment_.FastForwardBy(base::Seconds(9));
+
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(9), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(9), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       Close_TabStateDisabled_DoesNotEndOtherOpenTasksSession) {
+  // Enable `kContextualTasksSidePanel` so inactive cache retention matches
+  // desktop on Android Desktop (where the feature is disabled by default).
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeatures({kContextualTasksSidePanel},
+                                      {kContextualTasksSidePanelTabState});
+  base::HistogramTester histogram_tester;
+
+  TrackTabAssociations();
+  ON_CALL(*mock_controller_, DisassociateTabFromTask(_, _))
+      .WillByDefault([this](const base::Uuid& task_id, SessionID tab_id) {
+        auto it = tab_to_task_.find(tab_id);
+        if (it != tab_to_task_.end() && it->second == task_id) {
+          tab_to_task_.erase(it);
+        }
+      });
+
+  tabs::TabInterface* tab_a = tab_list_->GetActiveTab();
+  tabs::TabInterface* tab_b = CreateMockTab();
+  SessionID tab_a_id =
+      sessions::SessionTabHelper::IdForTab(tab_a->GetContents());
+  SessionID tab_b_id =
+      sessions::SessionTabHelper::IdForTab(tab_b->GetContents());
+
+  base::Uuid task_a_id = base::Uuid::GenerateRandomV4();
+  base::Uuid task_b_id = base::Uuid::GenerateRandomV4();
+  existing_tasks_.insert(task_a_id);
+  existing_tasks_.insert(task_b_id);
+  tab_to_task_[tab_a_id] = task_a_id;
+  tab_to_task_[tab_b_id] = task_b_id;
+
+  // Open panel on tab A and interact with it.
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  coordinator_->OnLinkClicked();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Switch to tab B and open a separate task's panel.
+  SetActiveTab(tab_b);
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_LENS_CONTEXTUAL_SEARCHBOX_ENTRY_POINT);
+  task_environment_.FastForwardBy(base::Seconds(10));
+
+  // Closing tab B's panel must only end tab B's session, leaving tab A's open
+  // session intact.
+  coordinator_->Close();
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(10), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.LensOverlay", base::Seconds(10), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AskGoogle", 0);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
+                                      0, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Completed", 0);
+  EXPECT_EQ(1u, GetNumberOfActiveTasksForTesting(task_a_id));
+
+  // Switching back to tab A and closing it later records tab A's full elapsed
+  // session duration and link clicks.
+  SetActiveTab(tab_a);
+  UpdateWebContentsForActiveTab();
+  task_environment_.FastForwardBy(base::Seconds(4));
+  coordinator_->Close();
+
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 2);
+  histogram_tester.ExpectTimeBucketCount("ContextualTasks.Session.Duration",
+                                         base::Seconds(10), 1);
+  histogram_tester.ExpectTimeBucketCount("ContextualTasks.Session.Duration",
+                                         base::Seconds(20), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(20), 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.LinkClickCount",
+                                    2);
+  histogram_tester.ExpectBucketCount("ContextualTasks.Session.LinkClickCount",
+                                     0, 1);
+  histogram_tester.ExpectBucketCount("ContextualTasks.Session.LinkClickCount",
+                                     1, 1);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.Completed", true,
+                                      1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_RecordedOnDetachWebContentsForTask) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  coordinator_->OnLinkClicked();
+  task_environment_.FastForwardBy(base::Seconds(8));
+
+  std::unique_ptr<content::WebContents> detached_wc =
+      coordinator_->DetachWebContentsForTask(task.GetTaskId());
+  ASSERT_TRUE(detached_wc);
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(8), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(8), 1);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
+                                      1, 1);
+
+  // Follow-up Close() (as in MoveTaskUiToNewTab) must not double-record.
+  task_environment_.FastForwardBy(base::Seconds(5));
+  coordinator_->Close();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(8), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(8), 1);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
+                                      1, 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_RecordedWhenSuppressedOnActiveTabChanged) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeatures({kContextualTasksSidePanel},
+                                      {kContextualTasksSidePanelTabState});
+  base::HistogramTester histogram_tester;
+
+  TrackTabAssociations();
+  tabs::TabInterface* tab_a = tab_list_->GetActiveTab();
+  tabs::TabInterface* tab_b = CreateMockTab();
+  SessionID tab_a_id =
+      sessions::SessionTabHelper::IdForTab(tab_a->GetContents());
+  base::Uuid task_a_id = base::Uuid::GenerateRandomV4();
+  existing_tasks_.insert(task_a_id);
+  tab_to_task_[tab_a_id] = task_a_id;
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  coordinator_->OnLinkClicked();
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Switch away, suppress the contextual tasks panel (e.g. Glic panel open),
+  // and switch back to tab A.
+  SetActiveTab(tab_b);
+  ON_CALL(*mock_panel_host_, IsPanelSuppressed()).WillByDefault(Return(true));
+  SetActiveTab(tab_a);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab_a);
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(6), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(6), 1);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
+                                      1, 1);
+  ASSERT_EQ(1u, GetNumberOfActiveTasksForTesting(task_a_id));
+
+  // Idle time after suppression, cleanup, and teardown must not record a
+  // second or inflated sample.
+  task_environment_.FastForwardBy(base::Seconds(30));
+  CleanUpUnusedWebContents();
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(6), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(6), 1);
+  histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
+                                      1, 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       SessionDuration_SuppressedOnOneTab_ScopedToTab_DoesNotEndSharedSession) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeatures(
+      {kContextualTasksSidePanel, kContextualTasksSidePanelTabState}, {});
+  base::HistogramTester histogram_tester;
+
+  TrackTabAssociations();
+  tabs::TabInterface* tab_a = tab_list_->GetActiveTab();
+  tabs::TabInterface* tab_b = CreateMockTab();
+  SessionID tab_a_id =
+      sessions::SessionTabHelper::IdForTab(tab_a->GetContents());
+  SessionID tab_b_id =
+      sessions::SessionTabHelper::IdForTab(tab_b->GetContents());
+  base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  existing_tasks_.insert(task_id);
+  tab_to_task_[tab_a_id] = task_id;
+  tab_to_task_[tab_b_id] = task_id;
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::
+          DESKTOP_CHROME_PAGE_CONTEXT_MENU_ASK_GOOGLE);
+  task_environment_.FastForwardBy(base::Seconds(6));
+
+  // Suppressing the panel on tab A does not end the shared task's session while
+  // tab B still has the panel open.
+  ON_CALL(*mock_panel_host_, IsPanelSuppressed()).WillByDefault(Return(true));
+  SetActiveTab(tab_a);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab_a);
+
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.Session.Duration.AskGoogle", 0);
+
+  // Suppressing the panel on tab B closes the last tab of the shared task and
+  // records the full session duration.
+  task_environment_.FastForwardBy(base::Seconds(4));
+  SetActiveTab(tab_b);
+  coordinator_->OnActiveTabChanged(*tab_list_, tab_b);
+
+  histogram_tester.ExpectUniqueTimeSample("ContextualTasks.Session.Duration",
+                                          base::Seconds(10), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.Session.Duration.AskGoogle", base::Seconds(10), 1);
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
@@ -5561,6 +6071,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       ContextualTasksPanelHost::SurfaceState::kClosed,
       ContextualTasksPanelHost::StateChangeReason::kUserAction);
 
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 1);
   histogram_tester.ExpectTotalCount(
       "ContextualTasks.Session.Duration.AbaOnRamp", 1);
   histogram_tester.ExpectUniqueSample(
@@ -5789,6 +6300,7 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
 
   histogram_tester.ExpectUniqueSample("ContextualTasks.Session.LinkClickCount",
                                       2, 1);
+  histogram_tester.ExpectTotalCount("ContextualTasks.Session.Duration", 0);
   histogram_tester.ExpectUniqueSample(
       "ContextualTasks.SidePanel.UserAction.CloseHadLinkClick", true, 1);
 }

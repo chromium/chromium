@@ -1123,6 +1123,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualTasks.Session.Duration" units="ms"
+    expires_after="2027-12-03">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when a contextual tasks side panel session ends (when the side
+    panel is closed, expanded to a full tab, suppressed by another side panel on
+    tab switch, its associated tabs are closed or expire from the cache, or the
+    browser window is closed), across all entry points. Measures the time
+    elapsed (capped at 1 hour) from when the side panel was opened until the
+    session ended. Not recorded for sessions restored without an explicit open
+    (e.g. tab restore) or split from an already-open panel.
+  </summary>
+</histogram>
+
 <histogram name="ContextualTasks.Session.Duration.AbaOnRamp" units="ms"
     expires_after="2027-06-18">
   <owner>juanmojica@google.com</owner>
@@ -1131,6 +1146,20 @@ chromium-metrics-reviews@google.com.
     Recorded when a cobrowsing session opened via the ABA search journey
     contextual cue is closed or ended. Measures the time elapsed from when the
     side panel was opened until it was closed.
+  </summary>
+</histogram>
+
+<histogram name="ContextualTasks.Session.Duration.AiModeLinkClick" units="ms"
+    expires_after="2027-12-03">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when a contextual tasks side panel session entered via a link click
+    from AI Mode ends (when the side panel is closed, expanded to a full tab,
+    suppressed by another side panel on tab switch, its associated tabs are
+    closed or expire from the cache, or the browser window is closed). Measures
+    the time elapsed (capped at 1 hour) from when the side panel was opened
+    until the session ended.
   </summary>
 </histogram>
 
@@ -1146,6 +1175,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualTasks.Session.Duration.AskGoogle" units="ms"
+    expires_after="2027-12-03">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when a contextual tasks side panel session entered via an Ask
+    Google entry point ends (when the side panel is closed, expanded to a full
+    tab, suppressed by another side panel on tab switch, its associated tabs are
+    closed or expire from the cache, or the browser window is closed). Measures
+    the time elapsed (capped at 1 hour) from when the side panel was opened
+    until the session ended.
+  </summary>
+</histogram>
+
 <histogram name="ContextualTasks.Session.Duration.EphemeralToolbarButton"
     units="ms" expires_after="2027-04-15">
   <owner>dianaou@chromium.org</owner>
@@ -1155,6 +1198,36 @@ chromium-metrics-reviews@google.com.
     (unpinned) toolbar button is closed or ended. Measures the time elapsed from
     when the side panel was opened via the ephemeral toolbar button until it was
     closed.
+  </summary>
+</histogram>
+
+<histogram name="ContextualTasks.Session.Duration.LensOverlay" units="ms"
+    expires_after="2027-12-03">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when a contextual tasks side panel session entered via Lens Overlay
+    ends (when the side panel is closed, expanded to a full tab, suppressed by
+    another side panel on tab switch, its associated tabs are closed or expire
+    from the cache, or the browser window is closed). Measures the time elapsed
+    (capped at 1 hour) from when the side panel was opened until the session
+    ended.
+  </summary>
+</histogram>
+
+<histogram name="ContextualTasks.Session.Duration.Other" units="ms"
+    expires_after="2027-12-03">
+  <owner>nguyenbryan@google.com</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Recorded when a contextual tasks side panel session whose entry source is
+    not covered by another dedicated entry-point duration histogram (including
+    sessions opened via the permanent toolbar button when Pinning v2 is
+    disabled) ends (when the side panel is closed, expanded to a full tab,
+    suppressed by another side panel on tab switch, its associated tabs are
+    closed or expire from the cache, or the browser window is closed). Measures
+    the time elapsed (capped at 1 hour) from when the side panel was opened
+    until the session ended.
   </summary>
 </histogram>
 
