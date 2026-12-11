@@ -12,13 +12,21 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
+#include "chrome/browser/shell_integration.h"
 #include "extensions/browser/app_window/app_delegate.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/gfx/geometry/rect.h"
 
+class GURL;
 class Profile;
 class ScopedKeepAlive;
 class ScopedProfileKeepAlive;
+
+namespace content {
+class NavigationHandle;
+struct OpenURLParams;
+class WebContents;
+}  // namespace content
 
 #if BUILDFLAG(IS_CHROMEOS)
 namespace policy {
@@ -38,6 +46,15 @@ class ChromeAppDelegate : public extensions::AppDelegate {
   ~ChromeAppDelegate() override;
 
   static void DisableExternalOpenForTesting();
+
+  // Invokes the post-default-browser-check URL handling with a test-supplied
+  // default browser `state` and an `open_external_callback` invoked in place of
+  // `platform_util::OpenExternal()`.
+  static void OpenURLAfterCheckIsDefaultBrowserForTesting(
+      std::unique_ptr<content::WebContents> source,
+      const content::OpenURLParams& params,
+      shell_integration::DefaultWebClientState state,
+      base::OnceCallback<void(const GURL&)> open_external_callback);
 
  private:
   static void RelinquishKeepAliveAfterTimeout(

@@ -160,6 +160,7 @@ source_set("browser_tests") {
     "app_window_browsertest.cc",
     "app_window_frame_browsertest.cc",
     "audio_focus_web_contents_observer_browsertest.cc",
+    "chrome_app_delegate_browsertest.cc",
     "event_page_browsertest.cc",
     "service_worker_browsertest.cc",
   ]
@@ -170,6 +171,7 @@ source_set("browser_tests") {
     "//chrome/browser/devtools",
     "//chrome/browser/devtools:test_support",
     "//chrome/browser/extensions:test_support",
+    "//chrome/browser/external_protocol",
     "//chrome/browser/sync_file_system",
     "//chrome/browser/sync_file_system:test_support",
     "//chrome/browser/ui/apps",

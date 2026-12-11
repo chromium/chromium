@@ -15,6 +15,7 @@ source_set("apps") {
 
   public_deps = [
     "//base",
+    "//chrome/browser:shell_integration",
     "//extensions/browser",
     "//ui/base:types",
     "//ui/gfx/geometry",

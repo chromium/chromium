@@ -8,7 +8,11 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/strings/escape.h"
 #include "build/build_config.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/apps/platform_apps/audio_focus_web_contents_observer.h"
@@ -45,6 +49,7 @@
 #include "printing/buildflags/buildflags.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/dlp/dlp_content_tab_helper.h"
@@ -102,15 +107,24 @@ content::WebContents* OpenURLFromTabInternal(
   return new_tab_params.navigated_or_inserted_contents;
 }
 
+void OpenExternalUrl(Profile* profile, const GURL& url) {
+  platform_util::OpenExternal(
+#if BUILDFLAG(IS_CHROMEOS)
+      profile,
+#endif  // BUILDFLAG(IS_CHROMEOS)
+      url);
+}
+
 void OpenURLAfterCheckIsDefaultBrowser(
     std::unique_ptr<content::WebContents> source,
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback,
+    base::OnceCallback<void(Profile*, const GURL&)> open_external_callback,
     shell_integration::DefaultWebClientState state) {
-  // Open a URL based on if this browser instance is the default system browser.
-  // If it is the default, open the URL directly instead of asking the system to
-  // open it.
+  // Open HTTP(S) URLs in the system default browser when Chrome is not the
+  // default. Route all other schemes through `OpenURLFromTabInternal()` so
+  // Chromium's navigation and external protocol handling apply consistently.
   Profile* profile = Profile::FromBrowserContext(source->GetBrowserContext());
   CHECK(profile, base::NotFatalUntil::M162);
   if (!profile) {
@@ -124,11 +138,15 @@ void OpenURLAfterCheckIsDefaultBrowser(
     case shell_integration::NOT_DEFAULT:
     case shell_integration::UNKNOWN_DEFAULT:
     case shell_integration::OTHER_MODE_IS_DEFAULT:
-      platform_util::OpenExternal(
-#if BUILDFLAG(IS_CHROMEOS)
-          profile,
-#endif
-          params.url);
+      if (params.url.SchemeIsHTTPOrHTTPS()) {
+        GURL escaped_url(base::EscapeExternalHandlerValue(params.url.spec()));
+        if (escaped_url.is_valid()) {
+          std::move(open_external_callback).Run(profile, escaped_url);
+        }
+      } else {
+        OpenURLFromTabInternal(profile, params,
+                               std::move(navigation_handle_callback));
+      }
       return;
     case shell_integration::NUM_DEFAULT_STATES:
       break;
@@ -210,7 +228,8 @@ ChromeAppDelegate::NewWindowContentsDelegate::OpenURLFromTab(
             new shell_integration::DefaultBrowserWorker();
     check_if_default_browser_worker->StartCheckIsDefault(base::BindOnce(
         &OpenURLAfterCheckIsDefaultBrowser, std::move(owned_source), params,
-        std::move(navigation_handle_callback)));
+        std::move(navigation_handle_callback),
+        base::BindOnce(&OpenExternalUrl)));
   }
   return nullptr;
 }
@@ -239,6 +258,18 @@ ChromeAppDelegate::~ChromeAppDelegate() {
 
 void ChromeAppDelegate::DisableExternalOpenForTesting() {
   disable_external_open_for_testing_ = true;
+}
+
+// static
+void ChromeAppDelegate::OpenURLAfterCheckIsDefaultBrowserForTesting(
+    std::unique_ptr<content::WebContents> source,
+    const content::OpenURLParams& params,
+    shell_integration::DefaultWebClientState state,
+    base::OnceCallback<void(const GURL&)> open_external_callback) {
+  CHECK(open_external_callback);
+  OpenURLAfterCheckIsDefaultBrowser(
+      std::move(source), params, base::NullCallback(),
+      base::IgnoreArgs<Profile*>(std::move(open_external_callback)), state);
 }
 
 void ChromeAppDelegate::InitWebContents(content::WebContents* web_contents) {
