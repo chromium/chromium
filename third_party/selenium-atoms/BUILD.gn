@@ -5,7 +5,7 @@
 source_set("atoms") {
   testonly = true
   sources = [
-    "atoms.cc",
-    "atoms.h",
+    "src/atoms.cc",
+    "src/atoms.h",
   ]
 }

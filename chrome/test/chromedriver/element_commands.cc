@@ -33,7 +33,7 @@
 #include "chrome/test/chromedriver/element_util.h"
 #include "chrome/test/chromedriver/session.h"
 #include "chrome/test/chromedriver/util.h"
-#include "third_party/selenium-atoms/atoms.h"
+#include "third_party/selenium-atoms/src/atoms.h"
 
 const int kFlickTouchEventsPerSecond = 30;
 constexpr auto kTextControlTypes = base::MakeFixedFlatSet<std::string_view>(

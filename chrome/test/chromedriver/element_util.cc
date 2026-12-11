@@ -24,7 +24,7 @@
 #include "chrome/test/chromedriver/chrome/web_view.h"
 #include "chrome/test/chromedriver/net/timeout.h"
 #include "chrome/test/chromedriver/session.h"
-#include "third_party/selenium-atoms/atoms.h"
+#include "third_party/selenium-atoms/src/atoms.h"
 
 namespace {
 

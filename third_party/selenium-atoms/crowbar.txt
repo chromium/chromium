@@ -1,0 +1,89 @@
+How to update third_party/selenium-atoms:
+
+Overview:
+  third_party/selenium-atoms/src/ contains generated C++ files (atoms.h and
+  atoms.cc) built from the upstream Selenium repository using Bazel.
+  Sizzle and Wicked Good XPath (wgxpath) are legacy transitive entries retained
+  in README.chromium; neither is depended on by //javascript/chrome-driver/...
+  at revision c0b8ff6451419542dcecc53c922e1a79e4dc3940 (nor present under
+  //third_party/js/ on upstream trunk). The third-party JavaScript compiled
+  into src/atoms.cc at this revision is Closure Library (//third_party/closure/,
+  Apache-2.0).
+
+Upstream & Version Selection:
+  - Repository: https://github.com/SeleniumHQ/selenium.git
+  - Version selection: latest commit on the 'trunk' branch
+  - Current revision: c0b8ff6451419542dcecc53c922e1a79e4dc3940 (see README.chromium)
+
+External Build Tool:
+  - Bazel (https://bazel.build/) is required and is not included in depot_tools.
+  - Because src/atoms.h and src/atoms.cc are generated from upstream JavaScript
+    via Bazel rather than copied verbatim, automated Crowbar rolls require a
+    build stage with Bazel available (or an autoroll exception).
+
+Update Steps (with CHROMIUM_ROOT set to the Chromium checkout root):
+  1. Clone the upstream Selenium repository into a temporary directory and
+     checkout the target commit on 'trunk':
+       git clone https://github.com/SeleniumHQ/selenium.git
+       cd selenium
+       git checkout <COMMIT>
+
+  2. Apply the local Chromium patch from the cloned Selenium repo root BEFORE
+     running Bazel:
+       git apply ${CHROMIUM_ROOT}/third_party/selenium-atoms/patches/patch.diff
+
+     Note: patches/patch.diff uses upstream-root paths (a/javascript/...) rather
+     than a/src/... because it patches Selenium's JavaScript sources prior to
+     Bazel code generation.
+
+     Patch intentions in patches/patch.diff:
+     - javascript/atoms/dom.js (bot.dom.isShown): return true for any ShadowRoot
+       parent for backward compatibility instead of returning false on older
+       shadow roots or walking up to parent.host.
+     - javascript/atoms/dom.js (bot.dom.getParentNodeInComposedDom): check
+       deprecated Shadow DOM v0 (getDestinationInsertionPoints) before Shadow
+       DOM v1 (assignedSlot).
+     - javascript/atoms/mouse.js (bot.Mouse.MOUSE_BUTTON_VALUE_MAP_): set the
+       WebKit/IE9 no-button value for MOUSEOUT and MOUSEMOVE to 4 instead of 0
+       to match ChromeDriver's expected mouse event mapping.
+     - javascript/chrome-driver/atoms.js (webdriver.chrome.isElementClickable):
+       relax the Closure JSDoc @param type on `coord` from
+       `!goog.math.Coordinate` to `!Object`.
+
+     If patches/patch.diff fails to apply, resolve conflicts manually and
+     regenerate it with:
+       git diff > ${CHROMIUM_ROOT}/third_party/selenium-atoms/patches/patch.diff
+
+  3. Generate the C++ atoms using Bazel:
+       bazel build javascript/chrome-driver/...
+
+  4. Copy only the two generated files into third_party/selenium-atoms/src/
+     (do not reformat files under src/ with clang-format):
+       cp bazel-bin/javascript/chrome-driver/atoms.h \
+          ${CHROMIUM_ROOT}/third_party/selenium-atoms/src/atoms.h
+       cp bazel-bin/javascript/chrome-driver/atoms.cc \
+          ${CHROMIUM_ROOT}/third_party/selenium-atoms/src/atoms.cc
+
+  5. Check LICENSE and the Bazel dependencies of //javascript/chrome-driver/...
+     (such as //third_party/closure/) in the cloned Selenium repository for any
+     license or transitive-dependency updates, and audit/clean up the legacy
+     Sizzle and Wicked Good XPath entries (LICENSE.sizzle, LICENSE.wgxpath, and
+     their README.chromium sections) when rolling to a newer upstream revision.
+     Note: LICENSE* files are currently kept at the top level of
+     third_party/selenium-atoms/.
+
+  6. Update the Revision field(s) in third_party/selenium-atoms/README.chromium.
+
+Verification:
+  - Build and run ChromeDriver unit tests:
+      autoninja -C out/Default chromedriver_unittests
+      out/Default/chromedriver_unittests
+  - Build the ChromeDriver target group (builds chromedriver_server,
+    copy_license, and generate_chromedriver_notices):
+      autoninja -C out/Default chrome/test/chromedriver
+  - Validate third-party licenses and metadata:
+      python3 tools/licenses/licenses.py scan
+  - Run WebDriver WPT tests on CQ by adding the footer
+    "Include-Ci-Only-Tests: chromium.linux:Linux Tests|webdriver_wpt_tests"
+    (required because webdriver_wpt_tests is ci_only on linux-rel), or by
+    running the linux-blink-rel trybot.

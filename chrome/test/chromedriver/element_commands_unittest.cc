@@ -16,7 +16,7 @@
 #include "chrome/test/chromedriver/element_util.h"
 #include "chrome/test/chromedriver/session.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/selenium-atoms/atoms.h"
+#include "third_party/selenium-atoms/src/atoms.h"
 
 namespace {
 

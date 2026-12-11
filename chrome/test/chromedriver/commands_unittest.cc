@@ -37,7 +37,7 @@
 #include "chrome/test/chromedriver/window_commands.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/selenium-atoms/atoms.h"
+#include "third_party/selenium-atoms/src/atoms.h"
 
 using testing::ContainsRegex;
 using testing::Eq;
