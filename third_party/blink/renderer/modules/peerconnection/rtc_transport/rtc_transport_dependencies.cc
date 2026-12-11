@@ -18,6 +18,7 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/thread.h"
+#include "base/threading/thread_checker.h"
 #include "base/types/pass_key.h"
 #include "base/unguessable_token.h"
 #include "components/webrtc/thread_wrapper.h"
@@ -38,6 +39,7 @@
 #include "third_party/blink/renderer/platform/supplementable.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/webrtc/api/environment/environment_factory.h"
 #include "third_party/webrtc/p2p/base/port_allocator.h"
 
@@ -152,6 +154,20 @@ void RtcTransportDependencies::GetInitialized(
       base::BindOnce(std::move(callback), WrapPersistent(supplement)));
 }
 
+void RtcTransportDependencies::NetworkThreadDeleter::operator()(
+    IpcNetworkManager* ptr) const {
+  if (ptr) {
+    NetworkTaskRunner()->DeleteSoon(FROM_HERE, ptr);
+  }
+}
+
+void RtcTransportDependencies::NetworkThreadDeleter::operator()(
+    IpcPacketSocketFactory* ptr) const {
+  if (ptr) {
+    NetworkTaskRunner()->DeleteSoon(FROM_HERE, ptr);
+  }
+}
+
 RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
                                                    PassKey)
     : Supplement(context),
@@ -166,13 +182,13 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
                  rtc_transport_dependencies,
              P2PSocketDispatcher* p2p_socket_dispatcher,
              scoped_refptr<base::SequencedTaskRunner> task_runner) {
-            std::unique_ptr<IpcNetworkManager> network_manager =
-                std::make_unique<IpcNetworkManager>(p2p_socket_dispatcher,
-                                                    /*mdns_responder=*/nullptr);
-            std::unique_ptr<IpcPacketSocketFactory> socket_factory =
-                std::make_unique<IpcPacketSocketFactory>(
+            std::unique_ptr<IpcNetworkManager, NetworkThreadDeleter>
+                network_manager(new IpcNetworkManager(
+                    p2p_socket_dispatcher, /*mdns_responder=*/nullptr));
+            std::unique_ptr<IpcPacketSocketFactory, NetworkThreadDeleter>
+                socket_factory(new IpcPacketSocketFactory(
                     p2p_socket_dispatcher, kRtcTransportTrafficAnnotation,
-                    /*batch_udp_packets=*/true);
+                    /*batch_udp_packets=*/true));
 
             PostCrossThreadTask(
                 *task_runner, FROM_HERE,
@@ -186,17 +202,7 @@ RtcTransportDependencies::RtcTransportDependencies(ExecutionContext& context,
           context.GetTaskRunner(TaskType::kNetworking)));
 }
 
-RtcTransportDependencies::~RtcTransportDependencies() {
-  PostCrossThreadTask(
-      *NetworkTaskRunner(), FROM_HERE,
-      CrossThreadBindOnce(
-          [](std::unique_ptr<IpcNetworkManager> network_manager,
-             std::unique_ptr<IpcPacketSocketFactory> socket_factory) {
-            network_manager.reset();
-            socket_factory.reset();
-          },
-          std::move(network_manager_), std::move(socket_factory_)));
-}
+RtcTransportDependencies::~RtcTransportDependencies() = default;
 
 void RtcTransportDependencies::RunOnceInitialized(
     base::OnceClosure initialized_callback) {
@@ -208,13 +214,20 @@ void RtcTransportDependencies::RunOnceInitialized(
 }
 
 void RtcTransportDependencies::OnInitialized(
-    std::unique_ptr<IpcNetworkManager> network_manager,
-    std::unique_ptr<IpcPacketSocketFactory> socket_factory) {
+    std::unique_ptr<IpcNetworkManager, NetworkThreadDeleter> network_manager,
+    std::unique_ptr<IpcPacketSocketFactory, NetworkThreadDeleter>
+        socket_factory) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (!GetExecutionContext()) {
+    return;
+  }
   initialized_ = true;
   network_manager_ = std::move(network_manager);
   socket_factory_ = std::move(socket_factory);
 
-  for (auto& callback : initialized_callback_list_) {
+  Vector<base::OnceClosure> callbacks;
+  initialized_callback_list_.swap(callbacks);
+  for (auto& callback : callbacks) {
     std::move(callback).Run();
   }
 }
@@ -242,6 +255,8 @@ RtcTransportDependencies::CreatePortAllocator() {
 }
 
 void RtcTransportDependencies::ContextDestroyed() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  initialized_callback_list_.clear();
   if (network_manager_) {
     PostCrossThreadTask(
         *NetworkTaskRunner(), FROM_HERE,
