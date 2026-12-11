@@ -8,7 +8,8 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "build/build_config.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
 #include "chrome/browser/default_browser/default_browser_manager.h"
@@ -20,17 +21,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/base_paths.h"
-#include "base/files/file_path.h"
-#include "base/location.h"
-#include "base/path_service.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/task/task_traits.h"
-#include "base/task/thread_pool.h"
-#include "chrome/installer/util/shell_util.h"
-#endif
 
 DefaultBrowserModalHandler::DefaultBrowserModalHandler(
     content::WebUI* web_ui,
@@ -102,19 +92,11 @@ void DefaultBrowserModalHandler::TryAgain() {
 }
 
 void DefaultBrowserModalHandler::LaunchSettings() {
-#if BUILDFLAG(IS_WIN)
-  // Re-open Windows Settings directly rather than via `DefaultBrowserSetter`:
-  // `OpenSystemSettingsHelper::Begin()` cancels any in-flight watcher,
-  // which would drop the first attempt's metrics callback.
-  base::ThreadPool::CreateCOMSTATaskRunner(
-      {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
-      ->PostTask(FROM_HERE, base::BindOnce([]() {
-                   base::FilePath chrome_exe;
-                   if (base::PathService::Get(base::FILE_EXE, &chrome_exe)) {
-                     ShellUtil::ShowMakeChromeDefaultSystemUI(chrome_exe);
-                   }
-                 }));
-#endif  // BUILDFLAG(IS_WIN)
+  // Re-launch the default-browser flow directly via `DefaultBrowserWorker`
+  // rather than `DefaultBrowserManager::RunSetter()`, which would end the
+  // active run as a failure and drop its completion callback.
+  base::MakeRefCounted<shell_integration::DefaultBrowserWorker>()
+      ->StartSetAsDefault(base::DoNothing());
 }
 
 void DefaultBrowserModalHandler::CheckDefaultStatusAndMaybeClose(

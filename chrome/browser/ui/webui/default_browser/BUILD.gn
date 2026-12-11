@@ -16,7 +16,10 @@ source_set("default_browser_modal") {
     "default_browser_modal_ui.h",
   ]
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//chrome/browser:shell_integration",
+  ]
 
   deps = [
     "//chrome/app/theme:chrome_unscaled_resources",
