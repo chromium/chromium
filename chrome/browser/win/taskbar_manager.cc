@@ -312,7 +312,13 @@ void PinWithLimitedAccessFeature(
   // callback chain is dropped without ever running.
   callback = base::BindOnce(
       [](base::ScopedClosureRunner release, ResultMetricCallback callback,
-         PinResultMetric result) { std::move(callback).Run(result); },
+         PinResultMetric result) {
+        // Release the process App User Model ID before running `callback` so
+        // any fallback retry posted to `g_pin_task_runner` runs after this flow
+        // releases ownership of the ID.
+        release.RunAndReset();
+        std::move(callback).Run(result);
+      },
       std::move(release_app_user_model_id), std::move(callback));
 
   ComPtr<IInspectable> taskbar_statics_inspectable;
@@ -420,10 +426,10 @@ base::FilePath FindShortcutForCurrentExe() {
 // Checks whether a shortcut for the browser is pinned, and (when `check_only`
 // is false) pins it with the legacy `IPinnedList3` shell API that PWA pinning
 // also uses on older versions of Windows. Used on Windows 10 when
-// `ITaskbarManager` is unavailable. Unlike `ITaskbarManager`, pinning via
-// `IPinnedList3` does not show a Windows confirmation dialog, so
-// `check_only=false` must only be used after the user asked Chrome to pin
-// itself.
+// `ITaskbarManager` is unavailable or fails with a retryable WinRT error.
+// Unlike `ITaskbarManager`, pinning via `IPinnedList3` does not show a Windows
+// confirmation dialog, so `check_only=false` must only be used after the user
+// asked Chrome to pin itself.
 void PinWithPinnedList3(bool check_only,
                         bool check_if_profiles_pinned,
                         ResultMetricCallback callback) {
@@ -466,12 +472,36 @@ void PinWithPinnedList3(bool check_only,
 // knows how to pin the browser's own shortcut, so it is limited to requests for
 // the browser's App User Model ID (not, for example, web apps), and to the
 // Windows 10 versions where `IPinnedList3` pinning still works.
-bool CanUsePinnedList3Fallback(const std::wstring& app_user_model_id) {
+bool IsEligibleForPinnedList3Fallback(const std::wstring& app_user_model_id) {
   return base::win::GetVersion() < base::win::Version::WIN11 &&
          CanPinShortcutToTaskbar() &&
          app_user_model_id ==
-             ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall()) &&
-         base::FeatureList::IsEnabled(kWin10TaskbarPinFallback);
+             ShellUtil::GetBrowserModelId(InstallUtil::IsPerUserInstall());
+}
+
+// Returns true for WinRT API errors where `ITaskbarManager` failed before
+// obtaining a policy or user decision. Policy blocks (`kPinningNotAllowed`),
+// `RequestPinCurrentAppAsync()` rejections (`kPinCurrentAppFailed`), and async
+// result failures (`kPostAsyncResultsFailed`, which can fire after the Windows
+// confirmation dialog was shown) are intentionally not retried.
+bool IsRetryableWinRTError(PinResultMetric result) {
+  return result == PinResultMetric::kCOMError ||
+         result == PinResultMetric::kTaskbarManagerError;
+}
+
+void RetryWithPinnedList3OnError(const std::wstring& app_user_model_id,
+                                 bool check_only,
+                                 bool check_if_profiles_pinned,
+                                 PinResultMetric original_result,
+                                 ResultMetricCallback callback) {
+  CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
+  if (IsEligibleForPinnedList3Fallback(app_user_model_id) &&
+      base::FeatureList::IsEnabled(kWin10TaskbarPinFallbackOnError)) {
+    PinWithPinnedList3(check_only, check_if_profiles_pinned,
+                       std::move(callback));
+    return;
+  }
+  std::move(callback).Run(original_result);
 }
 
 void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
@@ -509,7 +539,8 @@ void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
       std::move(callback), channel, check_only));
 
   if (!PinLimitedAccessFeatureAvailable()) {
-    if (CanUsePinnedList3Fallback(app_user_model_id)) {
+    if (IsEligibleForPinnedList3Fallback(app_user_model_id) &&
+        base::FeatureList::IsEnabled(kWin10TaskbarPinFallback)) {
       PinWithPinnedList3(check_only, check_if_profiles_pinned,
                          std::move(pin_result_callback));
       return;
@@ -523,12 +554,18 @@ void PinAppToTaskbarInternal(const std::wstring& app_user_model_id,
   internal::RunWithProcessAppUserModelId(
       app_user_model_id,
       base::BindOnce(&PinWithLimitedAccessFeature, check_only,
-                     check_if_profiles_pinned, std::move(pin_result_callback)));
+                     check_if_profiles_pinned,
+                     base::BindOnce(&internal::OnLimitedAccessFeatureResult,
+                                    app_user_model_id, check_only,
+                                    check_if_profiles_pinned,
+                                    std::move(pin_result_callback))));
 }
 
 }  // namespace
 
 BASE_FEATURE(kWin10TaskbarPinFallback, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kWin10TaskbarPinFallbackOnError,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool PinLimitedAccessFeatureAvailable() {
   static constexpr wchar_t taskbar_api_token[] =
@@ -591,6 +628,26 @@ void RunWithProcessAppUserModelId(const std::wstring& app_user_model_id,
 bool IsAnyProfilePinnedToTaskbar() {
   return shell_integration::win::GetIsPinnedToTaskbar3State() ==
          shell_integration::win::IsPinnedToTaskbarResult::kPinned;
+}
+
+void OnLimitedAccessFeatureResult(const std::wstring& app_user_model_id,
+                                  bool check_only,
+                                  bool check_if_profiles_pinned,
+                                  ResultMetricCallback callback,
+                                  PinResultMetric result) {
+  if (!IsRetryableWinRTError(result)) {
+    std::move(callback).Run(result);
+    return;
+  }
+
+  // Always post to `g_pin_task_runner` (even when already running on it) so
+  // this executes after `ReleaseProcessAppUserModelId()` posted by
+  // `PinWithLimitedAccessFeature()`, and so eligibility checks and
+  // `PinWithPinnedList3()` always run on the COM STA pin sequence.
+  g_pin_task_runner.Get()->PostTask(
+      FROM_HERE, base::BindOnce(&RetryWithPinnedList3OnError, app_user_model_id,
+                                check_only, check_if_profiles_pinned, result,
+                                std::move(callback)));
 }
 
 }  // namespace internal

@@ -47,6 +47,14 @@ bool PinLimitedAccessFeatureAvailable();
 // show the Windows confirmation dialog.
 BASE_DECLARE_FEATURE(kWin10TaskbarPinFallback);
 
+// When enabled, Windows 10 falls back to the legacy `IPinnedList3` shell API to
+// pin a browser shortcut when `ITaskbarManager` fails with a retryable WinRT
+// API error (`kCOMError` or `kTaskbarManagerError`). Kept separate from
+// `kWin10TaskbarPinFallback` so it can be rolled out independently without
+// activating that study on Limited-Access-Feature-enabled clients. Does not
+// show the Windows confirmation dialog.
+BASE_DECLARE_FEATURE(kWin10TaskbarPinFallbackOnError);
+
 // `callback` is called with true if:
 // * pinning is supported
 // * the app is not currently pinned to the taskbar
@@ -138,6 +146,20 @@ void RunWithProcessAppUserModelId(const std::wstring& app_user_model_id,
 //
 // Exposed for testing; production code should use the functions above.
 bool IsAnyProfilePinnedToTaskbar();
+
+// Handles the result of `PinWithLimitedAccessFeature()`. On retryable WinRT API
+// errors (`kCOMError` or `kTaskbarManagerError`), posts a retry via
+// `IPinnedList3` on the pin sequence when `kWin10TaskbarPinFallbackOnError` is
+// enabled for an eligible Windows 10 browser request. Otherwise runs `callback`
+// with `result`.
+//
+// Exposed for testing; production code should use the functions above.
+void OnLimitedAccessFeatureResult(
+    const std::wstring& app_user_model_id,
+    bool check_only,
+    bool check_if_profiles_pinned,
+    base::OnceCallback<void(PinResultMetric)> callback,
+    PinResultMetric result);
 
 }  // namespace internal
 
