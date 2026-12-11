@@ -1359,7 +1359,10 @@ public abstract class ChromeFeatureList {
     public static final CachedFlag sGlicBackgroundActuationTabGroupSync =
             newCachedFlag(GLIC_BACKGROUND_ACTUATION_TAB_GROUP_SYNC, true);
     public static final CachedFlag sGlicBackgroundTriggering =
-            newCachedFlag(GLIC_BACKGROUND_TRIGGERING, false);
+            newCachedFlag(
+                    GLIC_BACKGROUND_TRIGGERING,
+                    /* defaultValue= */ false,
+                    /* defaultValueInTests= */ !BuildConfig.IS_DESKTOP_ANDROID);
     public static final CachedFlag sHistoryPaneAndroid =
             newCachedFlag(
                     HISTORY_PANE_ANDROID,
