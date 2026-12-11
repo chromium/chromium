@@ -700,6 +700,19 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Windows.ShouldPinToTaskbarFallbackOnErrorResult"
+    enum="TaskbarPinResult" expires_after="2027-06-30">
+  <owner>deepakr@google.com</owner>
+  <owner>davidbienvenu@chromium.org</owner>
+  <owner>jessemckenna@google.com</owner>
+  <summary>
+    The result of the IPinnedList3 fallback when ShouldOfferToPin() retries on
+    Windows 10 after a retryable WinRT TaskbarManager error (gated by
+    Win10TaskbarPinFallbackOnError). Recorded once per retry attempt alongside
+    Windows.ShouldPinToTaskbarResult.
+  </summary>
+</histogram>
+
 <histogram name="Windows.ShouldPinToTaskbarResult{PinAppToTaskbarChannel}"
     enum="TaskbarPinResult" expires_after="2027-04-18">
   <owner>davidbienvenu@chromium.org</owner>
@@ -762,6 +775,19 @@ chromium-metrics-reviews@google.com.
                  false means only that caching was not confirmed, not that it
                  is off."/>
   </token>
+</histogram>
+
+<histogram name="Windows.TaskbarPinFallbackOnErrorResult"
+    enum="TaskbarPinResult" expires_after="2027-06-30">
+  <owner>deepakr@google.com</owner>
+  <owner>davidbienvenu@chromium.org</owner>
+  <owner>jessemckenna@google.com</owner>
+  <summary>
+    The result of the IPinnedList3 fallback when PinAppToTaskbar() retries on
+    Windows 10 after a retryable WinRT TaskbarManager error (gated by
+    Win10TaskbarPinFallbackOnError). Recorded once per retry attempt alongside
+    Windows.TaskbarPinResult.
+  </summary>
 </histogram>
 
 <histogram name="Windows.TaskbarPinFromFRESucceeded" enum="Boolean"

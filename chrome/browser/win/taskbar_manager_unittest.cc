@@ -885,3 +885,52 @@ TEST_F(TaskbarManagerErrorFallbackTest,
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive("ExistingFallbackStudy"));
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive("ErrorFallbackStudy"));
 }
+
+TEST_F(TaskbarManagerErrorFallbackTest, RecordsFallbackOnErrorHistogram) {
+  static constexpr char kShouldPinFallbackHistogram[] =
+      "Windows.ShouldPinToTaskbarFallbackOnErrorResult";
+  static constexpr char kPinFallbackHistogram[] =
+      "Windows.TaskbarPinFallbackOnErrorResult";
+
+  ASSERT_TRUE(CreateShortcut(shortcut_path_, exe_path_));
+
+  {
+    base::HistogramTester histogram_tester;
+    const auto expected =
+        ExpectedIPinnedList3Result(shortcut_path_, /*check_only=*/true);
+    EXPECT_EQ(expected,
+              RunErrorResult(/*check_only=*/true, app_user_model_id_,
+                             browser_util::PinResultMetric::kCOMError));
+    histogram_tester.ExpectUniqueSample(kShouldPinFallbackHistogram, expected,
+                                        1);
+    histogram_tester.ExpectTotalCount(kPinFallbackHistogram, 0);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    const auto expected =
+        ExpectedIPinnedList3Result(shortcut_path_, /*check_only=*/false);
+    EXPECT_EQ(expected,
+              RunErrorResult(/*check_only=*/false, app_user_model_id_,
+                             browser_util::PinResultMetric::kCOMError));
+    histogram_tester.ExpectTotalCount(kShouldPinFallbackHistogram, 0);
+    histogram_tester.ExpectUniqueSample(kPinFallbackHistogram, expected, 1);
+  }
+
+  // Non-retryable errors and disabled-feature runs must not emit the histogram.
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_EQ(
+        browser_util::PinResultMetric::kPinningNotAllowed,
+        RunErrorResult(/*check_only=*/true, app_user_model_id_,
+                       browser_util::PinResultMetric::kPinningNotAllowed));
+    base::test::ScopedFeatureList disabled_feature;
+    disabled_feature.InitAndDisableFeature(
+        browser_util::kWin10TaskbarPinFallbackOnError);
+    EXPECT_EQ(browser_util::PinResultMetric::kCOMError,
+              RunErrorResult(/*check_only=*/true, app_user_model_id_,
+                             browser_util::PinResultMetric::kCOMError));
+    histogram_tester.ExpectTotalCount(kShouldPinFallbackHistogram, 0);
+    histogram_tester.ExpectTotalCount(kPinFallbackHistogram, 0);
+  }
+}

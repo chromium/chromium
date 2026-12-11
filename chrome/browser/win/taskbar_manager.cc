@@ -13,12 +13,14 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/containers/circular_deque.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
@@ -64,6 +66,10 @@ using ResultMetricCallback = base::OnceCallback<void(PinResultMetric)>;
 constexpr const char* kShouldPinToTaskbarResultHistogram =
     "Windows.ShouldPinToTaskbarResult";
 constexpr const char* kTaskbarPinResultHistogram = "Windows.TaskbarPinResult";
+constexpr const char* kShouldPinToTaskbarFallbackOnErrorResultHistogram =
+    "Windows.ShouldPinToTaskbarFallbackOnErrorResult";
+constexpr const char* kTaskbarPinFallbackOnErrorResultHistogram =
+    "Windows.TaskbarPinFallbackOnErrorResult";
 
 // LINT.IfChange(PinAppToTaskbarChannel)
 // These must be kept in sync with the enum in taskbar_manager.h as well as the
@@ -497,8 +503,18 @@ void RetryWithPinnedList3OnError(const std::wstring& app_user_model_id,
   CHECK(g_pin_task_runner.Get()->RunsTasksInCurrentSequence());
   if (IsEligibleForPinnedList3Fallback(app_user_model_id) &&
       base::FeatureList::IsEnabled(kWin10TaskbarPinFallbackOnError)) {
+    ResultMetricCallback record_and_forward = base::BindOnce(
+        [](bool check_only, ResultMetricCallback inner_callback,
+           PinResultMetric retry_result) {
+          base::UmaHistogramEnumeration(
+              check_only ? kShouldPinToTaskbarFallbackOnErrorResultHistogram
+                         : kTaskbarPinFallbackOnErrorResultHistogram,
+              retry_result);
+          std::move(inner_callback).Run(retry_result);
+        },
+        check_only, std::move(callback));
     PinWithPinnedList3(check_only, check_if_profiles_pinned,
-                       std::move(callback));
+                       std::move(record_and_forward));
     return;
   }
   std::move(callback).Run(original_result);
