@@ -89,7 +89,7 @@ class ASH_EXPORT CastDetailedView : public TrayDetailedView,
   std::vector<SinkAndRoute> sinks_and_routes_;
 
   // A mapping from the view pointer to the associated activity sink id.
-  std::map<views::View*, std::string> view_to_sink_map_;
+  std::map<raw_ptr<views::View>, std::string> view_to_sink_map_;
 
   // A mapping of sink id to the associated extra views.
   std::map<std::string, std::vector<raw_ptr<views::View, DanglingUntriaged>>>

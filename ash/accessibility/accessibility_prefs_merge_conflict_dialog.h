@@ -7,6 +7,7 @@
 
 #include "ash/ash_export.h"
 #include "ash/style/system_dialog_delegate_view.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "ui/gfx/vector_icon_types.h"
@@ -73,7 +74,7 @@ class ASH_EXPORT AccessibilityPrefsMergeConflictDialog
 
   base::OnceCallback<void()> on_dismissed_;
 
-  std::unordered_map<std::string_view, HoverHighlightView*>
+  std::unordered_map<std::string_view, raw_ptr<HoverHighlightView>>
       pref_name_to_widget_row_;
 
   bool in_update_ = false;

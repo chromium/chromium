@@ -235,8 +235,9 @@ class FastPairGattServiceClientImpl : public FastPairGattServiceClient {
   base::OneShotTimer keybased_notify_session_timer_;
   base::OneShotTimer key_based_write_request_timer_;
 
-  std::map<device::BluetoothRemoteGattCharacteristic*,
-           std::unique_ptr<base::OneShotTimer>>
+  std::map<
+      raw_ptr<device::BluetoothRemoteGattCharacteristic, DanglingUntriaged>,
+      std::unique_ptr<base::OneShotTimer>>
       characteristic_write_request_timers_;
 
   base::TimeTicks gatt_service_discovery_start_time_;

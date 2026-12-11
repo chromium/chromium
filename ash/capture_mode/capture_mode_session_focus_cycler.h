@@ -371,7 +371,7 @@ class ASH_EXPORT CaptureModeSessionFocusCycler : public views::WidgetObserver {
 
   // Highlightable windows of the focus group `kCaptureWindow`. Windows opened
   // after the session starts will not be included.
-  std::map<aura::Window*, std::unique_ptr<HighlightableWindow>>
+  std::map<raw_ptr<aura::Window>, std::unique_ptr<HighlightableWindow>>
       highlightable_windows_;
 
   // Virtual a11y views for the affordance circles, since this UI is drawn

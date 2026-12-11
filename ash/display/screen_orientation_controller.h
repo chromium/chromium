@@ -288,7 +288,7 @@ class ASH_EXPORT ScreenOrientationController
 
   // Tracks all windows that have requested a lock, as well as the requested
   // orientation.
-  std::unordered_map<aura::Window*, LockInfo> lock_info_map_;
+  std::unordered_map<raw_ptr<aura::Window>, LockInfo> lock_info_map_;
 
   // Register for display configuration changes.
   base::ScopedObservation<display::DisplayManager,

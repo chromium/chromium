@@ -6,6 +6,7 @@
 #define ASH_QUICK_PAIR_FAST_PAIR_HANDSHAKE_FAST_PAIR_GATT_SERVICE_CLIENT_LOOKUP_IMPL_H_
 
 #include "ash/quick_pair/fast_pair_handshake/fast_pair_gatt_service_client_lookup.h"
+#include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 
 namespace ash {
@@ -40,7 +41,7 @@ class FastPairGattServiceClientLookupImpl
  private:
   friend class base::NoDestructor<FastPairGattServiceClientLookupImpl>;
 
-  base::flat_map<device::BluetoothDevice*,
+  base::flat_map<raw_ptr<device::BluetoothDevice, DanglingUntriaged>,
                  std::unique_ptr<FastPairGattServiceClient>>
       fast_pair_gatt_service_clients_;
 };

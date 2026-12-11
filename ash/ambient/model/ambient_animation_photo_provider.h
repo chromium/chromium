@@ -117,7 +117,7 @@ class ASH_EXPORT AmbientAnimationPhotoProvider
   base::flat_map</*position_id*/ std::string, DynamicAssetSet>
       dynamic_assets_per_position_;
   size_t total_num_dynamic_assets_ = 0;
-  base::flat_map<const DynamicImageAssetImpl*, PhotoWithDetails>
+  base::flat_map<raw_ptr<const DynamicImageAssetImpl>, PhotoWithDetails>
       pending_dynamic_asset_topics_;
   base::ObserverList<Observer> observers_;
   base::WeakPtrFactory<AmbientAnimationPhotoProvider> weak_factory_;

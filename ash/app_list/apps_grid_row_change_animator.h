@@ -71,7 +71,7 @@ class AppsGridRowChangeAnimator {
   // layer copy. The layer copy animates out of the old row while the
   // AppListItemView animates into the new row. Cleared when all bounds
   // animations are completed.
-  std::map<views::View*, std::unique_ptr<ui::Layer>> row_change_layers_;
+  std::map<raw_ptr<views::View>, std::unique_ptr<ui::Layer>> row_change_layers_;
 };
 
 }  // namespace ash

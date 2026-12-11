@@ -93,8 +93,8 @@ class ImeListView : public TrayDetailedView {
   // accessible text will alert the user of the IME change.
   void FocusCurrentImeIfNeeded();
 
-  std::map<views::View*, std::string> ime_map_;
-  std::map<views::View*, std::string> property_map_;
+  std::map<raw_ptr<views::View, DanglingUntriaged>, std::string> ime_map_;
+  std::map<raw_ptr<views::View, DanglingUntriaged>, std::string> property_map_;
   raw_ptr<KeyboardStatusRow, DanglingUntriaged> keyboard_status_row_;
 
   // The id of the last item selected with keyboard. It will be empty if the
@@ -126,7 +126,8 @@ class ASH_EXPORT ImeListViewTestApi {
 
   views::View* GetToggleView() const;
 
-  const std::map<views::View*, std::string>& ime_map() const {
+  const std::map<raw_ptr<views::View, DanglingUntriaged>, std::string>&
+  ime_map() const {
     return ime_list_view_->ime_map_;
   }
 

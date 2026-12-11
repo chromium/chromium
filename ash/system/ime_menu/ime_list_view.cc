@@ -343,7 +343,8 @@ void ImeListView::KeyboardStatusTogglePressed() {
 
 void ImeListView::HandleViewClicked(views::View* view) {
   ImeControllerImpl* ime_controller = Shell::Get()->ime_controller();
-  std::map<views::View*, std::string>::const_iterator ime = ime_map_.find(view);
+  std::map<raw_ptr<views::View, DanglingUntriaged>, std::string>::const_iterator
+      ime = ime_map_.find(view);
   if (ime != ime_map_.end()) {
     base::RecordAction(base::UserMetricsAction("StatusArea_IME_SwitchMode"));
     std::string ime_id = ime->second;
@@ -352,8 +353,8 @@ void ImeListView::HandleViewClicked(views::View* view) {
     UMA_HISTOGRAM_ENUMERATION("InputMethod.ImeSwitch", ImeSwitchType::kTray);
 
   } else {
-    std::map<views::View*, std::string>::const_iterator property =
-        property_map_.find(view);
+    std::map<raw_ptr<views::View, DanglingUntriaged>,
+             std::string>::const_iterator property = property_map_.find(view);
     if (property == property_map_.end()) {
       return;
     }
@@ -380,16 +381,16 @@ void ImeListView::FocusCurrentImeIfNeeded() {
     return;
   }
 
-  for (auto ime_map : ime_map_) {
-    if (ime_map.second == last_selected_item_id_) {
-      (ime_map.first)->RequestFocus();
+  for (const auto& [view, id] : ime_map_) {
+    if (id == last_selected_item_id_) {
+      view->RequestFocus();
       return;
     }
   }
 
-  for (auto property_map : property_map_) {
-    if (property_map.second == last_selected_item_id_) {
-      (property_map.first)->RequestFocus();
+  for (const auto& [view, id] : property_map_) {
+    if (id == last_selected_item_id_) {
+      view->RequestFocus();
       return;
     }
   }

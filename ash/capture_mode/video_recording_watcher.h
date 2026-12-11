@@ -300,7 +300,7 @@ class ASH_EXPORT VideoRecordingWatcher
   // z-order on the same display so as to clearly show they're not being
   // recorded. The ones that are below |window_being_recorded_| in z-order are
   // dimmed by the shield layer owned by |this|.
-  base::flat_map<aura::Window*, std::unique_ptr<WindowDimmer>> dimmers_;
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<WindowDimmer>> dimmers_;
 
   // If |window_being_recorded_| is not a root window, we must make a request to
   // make it capturable by the |FrameSinkVideoCapturer|.

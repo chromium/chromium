@@ -130,7 +130,7 @@ class ImeMenuTrayTest : public AshTestBase {
   // Verifies the IME menu list has been updated with the right IME list.
   void ExpectValidImeList(const std::vector<ImeInfo>& expected_imes,
                           const ImeInfo& expected_current_ime) {
-    const std::map<views::View*, std::string>& ime_map =
+    const auto& ime_map =
         ImeListViewTestApi(GetTray()->ime_list_view_).ime_map();
     EXPECT_EQ(expected_imes.size(), ime_map.size());
 

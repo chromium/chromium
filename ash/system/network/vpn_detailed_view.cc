@@ -382,18 +382,16 @@ void VpnDetailedView::OnGetNetworkStateList(NetworkStateList networks) {
   // of the VPN provider or network entries.
   VpnProviderPtr hovered_provider;
   std::string hovered_network_guid;
-  for (const std::pair<const views::View* const, VpnProviderPtr>& entry :
-       provider_view_map_) {
-    if (entry.first->IsMouseHovered()) {
-      hovered_provider = entry.second->Clone();
+  for (const auto& [view, provider] : provider_view_map_) {
+    if (view->IsMouseHovered()) {
+      hovered_provider = provider->Clone();
       break;
     }
   }
   if (!hovered_provider) {
-    for (const std::pair<const views::View* const, std::string>& entry :
-         network_view_guid_map_) {
-      if (entry.first->IsMouseHovered()) {
-        hovered_network_guid = entry.second;
+    for (const auto& [view, guid] : network_view_guid_map_) {
+      if (view->IsMouseHovered()) {
+        hovered_network_guid = guid;
         break;
       }
     }
@@ -413,18 +411,16 @@ void VpnDetailedView::OnGetNetworkStateList(NetworkStateList networks) {
   // will be scrolled to ensure the entry is visible.
   const views::View* scroll_to_show_view = nullptr;
   if (hovered_provider) {
-    for (const std::pair<const views::View* const, VpnProviderPtr>& entry :
-         provider_view_map_) {
-      if (entry.second->Equals(*hovered_provider)) {
-        scroll_to_show_view = entry.first;
+    for (const auto& [view, provider] : provider_view_map_) {
+      if (provider->Equals(*hovered_provider)) {
+        scroll_to_show_view = view;
         break;
       }
     }
   } else if (!hovered_network_guid.empty()) {
-    for (const std::pair<const views::View* const, std::string>& entry :
-         network_view_guid_map_) {
-      if (entry.second == hovered_network_guid) {
-        scroll_to_show_view = entry.first;
+    for (const auto& [view, guid] : network_view_guid_map_) {
+      if (guid == hovered_network_guid) {
+        scroll_to_show_view = view;
         break;
       }
     }

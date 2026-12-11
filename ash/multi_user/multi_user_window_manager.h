@@ -202,10 +202,11 @@ class ASH_EXPORT MultiUserWindowManager : public SessionObserver,
     bool show_ = true;
   };
 
-  using TransientWindowToVisibility = base::flat_map<aura::Window*, bool>;
+  using TransientWindowToVisibility =
+      base::flat_map<raw_ptr<aura::Window>, bool>;
 
   using WindowToEntryMap =
-      std::map<aura::Window*, std::unique_ptr<WindowEntry>>;
+      std::map<raw_ptr<aura::Window>, std::unique_ptr<WindowEntry>>;
 
   // Show a window for a user without switching the user.
   // Returns true when the window moved to a new desktop.

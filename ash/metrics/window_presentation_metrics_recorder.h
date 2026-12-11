@@ -9,6 +9,7 @@
 
 #include "ash/ash_export.h"
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
@@ -52,7 +53,7 @@ class ASH_EXPORT WindowPresentationMetricsRecorder
                         const viz::FrameTimingDetails& details);
 
   // Init times of normal windows that haven't been shown yet.
-  base::flat_map<aura::Window*, base::TimeTicks> init_times_;
+  base::flat_map<raw_ptr<aura::Window>, base::TimeTicks> init_times_;
 
   base::ScopedObservation<aura::Env, aura::EnvObserver> env_observation_{this};
   base::ScopedMultiSourceObservation<aura::Window, aura::WindowObserver>

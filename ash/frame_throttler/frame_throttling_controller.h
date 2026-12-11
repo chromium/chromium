@@ -112,7 +112,7 @@ class ASH_EXPORT FrameThrottlingController final
 
   // Maps aura::WindowTreeHost* to a set of FrameSinkIds to be throttled.
   using WindowTreeHostMap =
-      base::flat_map<const aura::WindowTreeHost*, ThrottleCandidates>;
+      base::flat_map<raw_ptr<const aura::WindowTreeHost>, ThrottleCandidates>;
   // Compositing-based throttling updates the set of FrameSinkIds per tree and
   // this map keeps each aura::WindowTreeHost* to the most recently updated
   // candidates, including browser and lacros windows.

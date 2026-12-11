@@ -62,8 +62,8 @@ class StackLayout : public views::LayoutManagerBase {
       const views::SizeBounds& size_bounds) const override;
 
  private:
-  std::map<views::View*, RespectDimension> respect_dimension_map_;
-  std::map<views::View*, VerticalAlignment> vertical_alignment_map_;
+  std::map<raw_ptr<views::View>, RespectDimension> respect_dimension_map_;
+  std::map<raw_ptr<views::View>, VerticalAlignment> vertical_alignment_map_;
 };
 
 }  // namespace ash

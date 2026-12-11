@@ -871,7 +871,7 @@ class ASH_EXPORT CaptureModeController
   // we prevent them from being video recorded. Each window is mapped to its
   // currently-set protection_mask. Windows in this map are only the ones that
   // have protection masks other than |display::CONTENT_PROTECTION_METHOD_NONE|.
-  base::flat_map<aura::Window*, /*protection_mask*/ uint32_t>
+  base::flat_map<raw_ptr<aura::Window>, /*protection_mask*/ uint32_t>
       protected_windows_;
 
   // If set, it will be called when either an image or video file is saved and

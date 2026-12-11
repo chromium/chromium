@@ -11,6 +11,7 @@
 #include "ash/shell.h"
 #include "ash/strings/grit/ash_strings.h"
 #include "ash/wm/work_area_insets.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -135,7 +136,8 @@ class StickyKeysOverlayView : public views::View {
  private:
   void AddKeyLabel(ui::EventFlags modifier, const std::string& key_label);
 
-  typedef std::map<ui::EventFlags, StickyKeyOverlayLabel*> ModifierLabelMap;
+  typedef std::map<ui::EventFlags, raw_ptr<StickyKeyOverlayLabel>>
+      ModifierLabelMap;
   ModifierLabelMap modifier_label_map_;
 };
 

@@ -11,6 +11,7 @@
 #include "ash/ash_export.h"
 #include "ash/system/network/network_state_list_detailed_view.h"
 #include "ash/system/network/vpn_list.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "chromeos/services/network_config/public/mojom/cros_network_config.mojom-forward.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -98,10 +99,12 @@ class ASH_EXPORT VpnDetailedView : public NetworkStateListDetailedView,
   void AddProvidersAndNetworks(const NetworkStateList& networks);
 
   // A mapping from each VPN provider's list entry to the provider.
-  std::map<const views::View* const, VpnProviderPtr> provider_view_map_;
+  std::map<raw_ptr<const views::View, DanglingUntriaged>, VpnProviderPtr>
+      provider_view_map_;
 
   // A mapping from each network's list entry to the network's guid.
-  std::map<const views::View* const, std::string> network_view_guid_map_;
+  std::map<raw_ptr<const views::View, DanglingUntriaged>, std::string>
+      network_view_guid_map_;
 
   // Whether the list is currently empty (i.e., the next entry added will become
   // the topmost entry).

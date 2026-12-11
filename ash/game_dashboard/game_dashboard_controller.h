@@ -14,6 +14,7 @@
 #include "ash/game_dashboard/game_dashboard_delegate.h"
 #include "ash/game_dashboard/game_dashboard_metrics.h"
 #include "ash/wm/overview/overview_observer.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -172,7 +173,7 @@ class ASH_EXPORT GameDashboardController : public aura::EnvObserver,
       bool enable,
       GameDashboardMainMenuToggleMethod main_menu_toggle_method);
 
-  std::map<aura::Window*, std::unique_ptr<GameDashboardContext>>
+  std::map<raw_ptr<aura::Window>, std::unique_ptr<GameDashboardContext>>
       game_window_contexts_;
 
   // The delegate responsible for communicating with between Ash and the Game

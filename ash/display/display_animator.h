@@ -10,6 +10,7 @@
 
 #include "ash/ash_export.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
 #include "ui/display/manager/display_configurator.h"
@@ -57,7 +58,8 @@ class ASH_EXPORT DisplayAnimator
   std::unique_ptr<ui::LayerSolidColor> AddHidingLayer(
       aura::Window* root_window);
 
-  std::map<aura::Window*, std::unique_ptr<ui::LayerSolidColor>> hiding_layers_;
+  std::map<raw_ptr<aura::Window>, std::unique_ptr<ui::LayerSolidColor>>
+      hiding_layers_;
   std::unique_ptr<base::OneShotTimer> timer_;
   base::WeakPtrFactory<DisplayAnimator> weak_ptr_factory_{this};
 };

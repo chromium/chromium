@@ -8,6 +8,7 @@
 #include <map>
 
 #include "ash/ash_export.h"
+#include "base/memory/raw_ptr.h"
 #include "ui/gfx/geometry/insets.h"
 
 namespace views {
@@ -18,7 +19,7 @@ namespace ash {
 struct AudioDevice;
 class HoverHighlightView;
 
-using AudioDeviceViewMap = std::map<views::View*, AudioDevice>;
+using AudioDeviceViewMap = std::map<raw_ptr<views::View>, AudioDevice>;
 
 inline constexpr auto kSubsectionMargins = gfx::Insets::TLBR(0, 0, 4, 0);
 

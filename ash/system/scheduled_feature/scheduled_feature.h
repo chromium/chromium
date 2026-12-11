@@ -249,7 +249,8 @@ class ASH_EXPORT ScheduledFeature
   // ash_unittests.
   raw_ptr<PrefService> active_user_pref_service_ = nullptr;
 
-  base::flat_map<PrefService*, ScheduleSnapshot> per_user_schedule_snapshot_;
+  base::flat_map<raw_ptr<PrefService>, ScheduleSnapshot>
+      per_user_schedule_snapshot_;
 
   // The timer that schedules the start and end of this feature when the
   // schedule type is either kSunsetToSunrise or kCustom. Safe to assume this is

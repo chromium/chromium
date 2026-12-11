@@ -22,6 +22,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/single_thread_task_runner.h"
@@ -217,7 +218,7 @@ class CompositorWatcher : public ui::CompositorObserver {
   // state is to determine whether compositors can be safely stopped (i.e. their
   // visibility set to false), so there should be no need for tracking
   // compositors that were hidden to start with.
-  std::map<ui::Compositor*, CompositorInfo> pending_compositing_;
+  std::map<raw_ptr<ui::Compositor>, CompositorInfo> pending_compositing_;
   base::ScopedMultiSourceObservation<ui::Compositor, ui::CompositorObserver>
       compositor_observations_;
 
