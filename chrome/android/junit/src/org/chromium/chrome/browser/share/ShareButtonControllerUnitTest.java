@@ -25,6 +25,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.CallbackUtils;
@@ -39,7 +40,6 @@ import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarFeatures;
 import org.chromium.chrome.browser.toolbar.optional_button.ButtonData;
 import org.chromium.chrome.browser.user_education.IphCommandBuilder;
 import org.chromium.components.feature_engagement.EventConstants;
-import org.chromium.components.feature_engagement.FeatureConstants;
 import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.ukm.UkmRecorder;
 import org.chromium.components.ukm.UkmRecorderJni;
@@ -53,7 +53,9 @@ import org.chromium.url.GURL;
 public final class ShareButtonControllerUnitTest {
     private static final int WIDTH_DELTA = 50;
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     private Context mContext;
 
     @Mock private UkmRecorder.Natives mUkmRecorderJniMock;
@@ -78,12 +80,9 @@ public final class ShareButtonControllerUnitTest {
         mContext = RuntimeEnvironment.getApplication();
         UkmRecorderJni.setInstanceForTesting(mUkmRecorderJniMock);
 
-        doReturn(mTab).when(mTabProvider).get();
         doReturn(mContext).when(mTab).getContext();
         mConfiguration.screenWidthDp = AdaptiveToolbarFeatures.DEFAULT_MIN_WIDTH_DP + WIDTH_DELTA;
 
-        doReturn(mock(WebContents.class)).when(mTab).getWebContents();
-        doReturn("https").when(mMockGurl).getScheme();
         doReturn(mMockGurl).when(mTab).getUrl();
 
         mShareButtonController =
@@ -101,6 +100,7 @@ public final class ShareButtonControllerUnitTest {
 
     @Test
     public void testIphCommandHelper() {
+        doReturn("https").when(mMockGurl).getScheme();
         assertNull(
                 mShareButtonController.get(/* tab= */ null).getButtonSpec().getIphCommandBuilder());
 
@@ -117,11 +117,9 @@ public final class ShareButtonControllerUnitTest {
 
     @Test
     public void testIphEvent() {
-        doReturn(true)
-                .when(mTracker)
-                .shouldTriggerHelpUi(
-                        FeatureConstants
-                                .ADAPTIVE_BUTTON_IN_TOP_TOOLBAR_CUSTOMIZATION_SHARE_FEATURE);
+        doReturn("https").when(mMockGurl).getScheme();
+        doReturn(mTab).when(mTabProvider).get();
+        doReturn(mock(WebContents.class)).when(mTab).getWebContents();
 
         View view = mock(View.class);
         mShareButtonController.get(mTab).getButtonSpec().getOnClickListener().onClick(view);
@@ -133,7 +131,6 @@ public final class ShareButtonControllerUnitTest {
     @Test
     public void testDoNotShowOnDataUrl() {
         doReturn("data").when(mMockGurl).getScheme();
-        doReturn(mMockGurl).when(mTab).getUrl();
         ButtonData buttonData = mShareButtonController.get(mTab);
 
         assertFalse(buttonData.canShow());
