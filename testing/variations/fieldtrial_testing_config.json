@@ -13444,6 +13444,24 @@
             ]
         }
     ],
+    "LiveCaptionScrollable": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "LiveCaptionScrollable"
+                    ]
+                }
+            ]
+        }
+    ],
     "LoadAllTabsAtStartup": [
         {
             "platforms": [
