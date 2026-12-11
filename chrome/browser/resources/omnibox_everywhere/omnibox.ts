@@ -349,9 +349,12 @@ export class OmniboxEverywhereOmniboxElement extends
         this.callbackRouter_.onScreenshotMenuClosed.addListener(() => {
           this.isScreenshotMenuOpen = false;
         });
-    this.pageHandler_.getInputState().then((response) => {
-      this.inputState_ = response.state;
-    });
+    // The handler is refused when this page isn't hosted in the popup.
+    this.pageHandler_.getInputState()
+        .then((response) => {
+          this.inputState_ = response.state;
+        })
+        .catch(() => {});
   }
 
   override disconnectedCallback() {
