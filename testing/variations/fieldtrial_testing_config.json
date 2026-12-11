@@ -10813,6 +10813,21 @@
             ]
         }
     ],
+    "GlicPlusMenu": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "GlicCameraSetting"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicReuseCookies": [
         {
             "platforms": [
