@@ -1404,7 +1404,7 @@ Chromium is unable to recover your settings.
         <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_INTRO_DESC" desc="Introductory body paragraph of the Smart Account Switching startup prompt bubble explaining the benefit of using the same account across devices.">
           When you use the same account in Chromium on all your devices, you can get more of your data and pick up where you left off.
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Secondary body paragraph of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Primary body paragraph of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
           You can always manage your account in Chromium from this menu.
         </message>
         <!-- Account Preview Settings Signin Promo Subtitles -->

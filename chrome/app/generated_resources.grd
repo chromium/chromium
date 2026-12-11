@@ -14025,7 +14025,7 @@ This can include information about installed software, files, your browser, the 
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not Now
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching in-profile confirmation bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching confirmation bubble.">
               Got It
             </message>
           </then>
@@ -14036,7 +14036,7 @@ This can include information about installed software, files, your browser, the 
             <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_CANCEL_BUTTON_LABEL" desc="Label of the cancel button in the Smart Account Switching startup prompt bubble.">
               Not now
             </message>
-            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching in-profile confirmation bubble.">
+            <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching confirmation bubble.">
               Got it
             </message>
           </else>
@@ -14044,17 +14044,14 @@ This can include information about installed software, files, your browser, the 
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_TITLE" desc="Title of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
           Changed to <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>
         </message>
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_RELOAD_NOTICE" desc="Primary body paragraph of the Smart Account Switching confirmation bubble informing the user that open Google web apps may need to be refreshed after switching accounts in place.">
-          You may need to refresh the pages for some Google apps, like Gmail or YouTube.
+        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_RELOAD_NOTICE" desc="Secondary body paragraph of the Smart Account Switching confirmation bubble informing the user that open Google web apps may need to be refreshed after switching accounts in place.">
+          You may need to refresh the tabs for some Google apps, like Gmail or YouTube.
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_TITLE" desc="Title of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
           Switch between profiles anytime
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Body of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
           Profile created for <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>. You can get back to your other profile in this menu.
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_CLOSE_BUTTON" desc="Label of the close button in the Smart Account Switching new-profile confirmation bubble.">
-          Close
         </message>
 
         <message name="IDS_SIGNIN_DICE_WEB_INTERCEPT_ENTERPRISE_BUBBLE_DESC_MANAGED_BY_TOKEN" desc="Body of the web signin interception bubble when the new account is managed via a token">
