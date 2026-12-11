@@ -14,6 +14,9 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/universal_optout/universal_optout_service_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -25,9 +28,12 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
+#include "components/sync/test/test_sync_service.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/variations/service/test_variations_service.h"
@@ -494,6 +500,38 @@ TEST(SettingsUtilsTest, ShouldShowSearchAggregatorSuggest) {
   data.policy_origin = TemplateURLData::PolicyOrigin::kSearchAggregator;
   service->Add(std::make_unique<TemplateURL>(data));
   EXPECT_TRUE(ShouldShowSearchAggregatorSuggest(&profile));
+}
+
+TEST(SettingsUtilsTest, GetSyncStatusLabelsForPeopleSettings) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfile::Builder builder;
+  builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                  GetIdentityTestEnvironmentFactories());
+  builder.AddTestingFactory(
+      SyncServiceFactory::GetInstance(),
+      base::BindRepeating(
+          [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+            return std::make_unique<syncer::TestSyncService>();
+          }));
+  std::unique_ptr<TestingProfile> profile = builder.Build();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile.get());
+  auto* sync_service = static_cast<syncer::TestSyncService*>(
+      SyncServiceFactory::GetForProfile(profile.get()));
+
+  // Without Sync consent, kSignInNeedsUpdate is not treated as an error.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  sync_service->SetPersistentAuthError();
+  EXPECT_NE(SyncStatusActionType::kReauthenticate,
+            GetSyncStatusLabelsForPeopleSettings(profile.get()).action_type);
+
+  // With Sync consent, kSignInNeedsUpdate reports the reauth error.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSync);
+  sync_service->SetSignedIn(signin::ConsentLevel::kSync);
+  sync_service->SetPersistentAuthError();
+  EXPECT_EQ(SyncStatusActionType::kReauthenticate,
+            GetSyncStatusLabelsForPeopleSettings(profile.get()).action_type);
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

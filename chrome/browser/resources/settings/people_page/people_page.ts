@@ -283,6 +283,7 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
   }
 
   // <if expr="not is_chromeos">
+  // LINT.IfChange(ShouldShowGoogleAccount)
   private computeShouldShowGoogleAccount_(): boolean {
     if (!this.storedAccounts || !this.syncStatus) {
       return false;
@@ -297,6 +298,7 @@ export class SettingsPeoplePageElement extends SettingsPeoplePageElementBase {
 
     return this.isSyncing_();
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:ShouldShowGoogleAccount)
   // </if>
 
   protected onProfileClick_() {

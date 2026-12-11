@@ -49,6 +49,7 @@
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/singleton_tabs.h"
+#include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
@@ -1206,22 +1207,8 @@ base::DictValue PeopleHandler::GetSyncStatusDictionary() const {
           !service->GetUserSettings()->IsInitialSyncFeatureSetupComplete() &&
           identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync));
 
-  SyncStatusLabels status_labels = GetSyncStatusLabelsForSettings(
-      SyncServiceFactory::GetForProfile(profile_));
-
-  if (service) {
-    const syncer::SyncService::UserActionableError error =
-        service->GetUserActionableError();
-    // Avoid reacting to UserActionableError::kSignInNeedsUpdate in case of no
-    // sync consent, as the signin-pending state is not considered to be an
-    // error here.
-    if (error != syncer::SyncService::UserActionableError::kNone &&
-        (error !=
-             syncer::SyncService::UserActionableError::kSignInNeedsUpdate ||
-         identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync))) {
-      status_labels = GetAvatarSyncErrorLabelsForSettings(profile_, error);
-    }
-  }
+  SyncStatusLabels status_labels =
+      settings_utils::GetSyncStatusLabelsForPeopleSettings(profile_);
 
   // TODO(crbug.com/40660240): Consider unifying some of the fields below to
   // avoid redundancy.

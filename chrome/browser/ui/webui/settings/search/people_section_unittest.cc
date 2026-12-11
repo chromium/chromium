@@ -15,7 +15,10 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "chrome/browser/commerce/shopping_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/webui/settings/search/mojom/setting_id.mojom.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_item.h"
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
@@ -23,31 +26,35 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/commerce/core/mock_shopping_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_pref_names.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/strings/grit/components_strings.h"
+#include "components/sync/base/features.h"
+#include "components/sync/test/test_sync_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if !BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_shortcut_manager.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #endif
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/profiles/profile_attributes_entry.h"
-#include "chrome/browser/profiles/profile_attributes_storage.h"
-#endif
-
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "base/values.h"
 #include "components/metrics/metrics_features.h"
-#include "components/prefs/pref_service.h"
 #include "components/spellcheck/browser/pref_names.h"
 #endif
 
@@ -98,6 +105,26 @@ class SettingsSearchPeopleSectionTest : public testing::Test {
     NOTREACHED();
   }
 
+  TestingProfile& CreateProfileWithIdentityAndSync(
+      syncer::TestSyncService** out_sync_service = nullptr) {
+    section_.reset();
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                    GetIdentityTestEnvironmentFactories());
+    builder.AddTestingFactory(
+        SyncServiceFactory::GetInstance(),
+        base::BindRepeating(
+            [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              return std::make_unique<syncer::TestSyncService>();
+            }));
+    custom_profile_ = builder.Build();
+    if (out_sync_service) {
+      *out_sync_service = static_cast<syncer::TestSyncService*>(
+          SyncServiceFactory::GetForProfile(custom_profile_.get()));
+    }
+    return *custom_profile_;
+  }
+
   TestingProfile& profile() { return profile_; }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -110,6 +137,9 @@ class SettingsSearchPeopleSectionTest : public testing::Test {
  private:
   content::BrowserTaskEnvironment task_environment_;
   TestingProfile profile_;
+  // Declared before `section_` so `section_` detaches observers before
+  // `custom_profile_` is destroyed.
+  std::unique_ptr<TestingProfile> custom_profile_;
   std::optional<SettingsSearchRegistry> registry_{std::in_place};
   std::unique_ptr<PeopleSection> section_;
 };
@@ -435,6 +465,172 @@ TEST_F(SettingsSearchPeopleSectionTest,
   // Removing the second profile removes it again.
   profile_manager.DeleteTestingProfile("p2");
   EXPECT_THAT(GetIds(), Not(Contains(SettingId::kCreateProfileShortcut)));
+}
+#endif
+
+TEST_F(SettingsSearchPeopleSectionTest,
+       SignedInRegistersAccountItemsDynamically) {
+  base::test::ScopedFeatureList feature_list(
+      syncer::kDeviceTabVisibilitySettings);
+  TestingProfile& auth_profile = CreateProfileWithIdentityAndSync();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(&auth_profile);
+  RegisterItems(&auth_profile);
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Signed out with SyncService present shows "Sign in to Chrome", and follows
+  // prefs::kSigninAllowed dynamically.
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSignIn));
+  EXPECT_EQ("/", GetItem(SettingId::kSignIn).route_path());
+  auth_profile.GetPrefs()->SetBoolean(prefs::kSigninAllowed, false);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSignIn)));
+  auth_profile.GetPrefs()->SetBoolean(prefs::kSigninAllowed, true);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSignIn));
+#endif
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGoogleServices));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kAccount)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSyncAndGoogleServices)));
+  EXPECT_EQ("/googleServices",
+            GetItem(SettingId::kMakeSearchesAndBrowsingBetter).route_path());
+
+  // Signing in dynamically adds Account items without reconstructing.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+
+  EXPECT_THAT(GetIds(), Contains(SettingId::kAccount));
+  const SettingsSearchItem& account_item = GetItem(SettingId::kAccount);
+  EXPECT_EQ("/account", account_item.route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_SETTINGS_ACCOUNT_PAGE_TITLE),
+            account_item.GetTitle());
+  EXPECT_THAT(account_item.breadcrumbs(),
+              ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME)));
+  EXPECT_THAT(account_item.GetSynonyms(), Not(IsEmpty()));
+
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageGoogleAccount));
+  EXPECT_EQ("/account", GetItem(SettingId::kManageGoogleAccount).route_path());
+  EXPECT_THAT(GetIds(), Contains(SettingId::kDeviceTabVisibility));
+  EXPECT_EQ("/deviceTabVisibility",
+            GetItem(SettingId::kDeviceTabVisibility).route_path());
+  EXPECT_THAT(GetIds(), Contains(SettingId::kGoogleServices));
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageDeviceAccounts));
+  EXPECT_EQ("/account", GetItem(SettingId::kManageDeviceAccounts).route_path());
+#else
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSignOut));
+  EXPECT_EQ("/account", GetItem(SettingId::kSignOut).route_path());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSignIn)));
+#endif
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  EXPECT_THAT(GetIds(), Contains(SettingId::kChromeSigninUserChoice));
+  EXPECT_EQ("/googleServices",
+            GetItem(SettingId::kChromeSigninUserChoice).route_path());
+#endif
+}
+
+TEST_F(SettingsSearchPeopleSectionTest,
+       SyncingHidesGoogleServicesAndReroutesControls) {
+  syncer::TestSyncService* sync_service = nullptr;
+  TestingProfile& auth_profile =
+      CreateProfileWithIdentityAndSync(&sync_service);
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(&auth_profile);
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+  auth_profile.GetPrefs()->SetList(spellcheck::prefs::kSpellCheckDictionaries,
+                                   base::ListValue().Append("en-US"));
+#endif
+  RegisterItems(&auth_profile);
+  EXPECT_EQ("/googleServices",
+            GetItem(SettingId::kMakeSearchesAndBrowsingBetter).route_path());
+
+  // Turning on Sync dynamically hides kGoogleServices and moves Google services
+  // controls to /syncSetup.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSync);
+  sync_service->SetSignedIn(signin::ConsentLevel::kSync);
+  sync_service->FireStateChanged();
+
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSyncAndGoogleServices));
+  EXPECT_EQ("/syncSetup",
+            GetItem(SettingId::kSyncAndGoogleServices).route_path());
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kGoogleServices)));
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kAccount)));
+
+  const SettingsSearchItem& search_better =
+      GetItem(SettingId::kMakeSearchesAndBrowsingBetter);
+  EXPECT_EQ("/syncSetup", search_better.route_path());
+  EXPECT_THAT(
+      search_better.breadcrumbs(),
+      ElementsAre(l10n_util::GetStringUTF16(IDS_SETTINGS_HOME),
+                  l10n_util::GetStringUTF16(
+                      IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES)));
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
+#if BUILDFLAG(IS_CHROMEOS)
+  constexpr SettingId kSpellCheckId =
+      SettingId::kOpenChromeOsEnhancedSpellCheck;
+#else
+  constexpr SettingId kSpellCheckId = SettingId::kEnhancedSpellCheck;
+#endif
+  EXPECT_EQ("/syncSetup", GetItem(kSpellCheckId).route_path());
+#endif
+#if !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_THAT(GetIds(), Contains(SettingId::kManageGoogleAccount));
+  EXPECT_EQ("/", GetItem(SettingId::kManageGoogleAccount).route_path());
+#endif
+}
+
+TEST_F(SettingsSearchPeopleSectionTest,
+       PriceTrackingNotificationsRequiresSignedInAndEligible) {
+  TestingProfile& auth_profile = CreateProfileWithIdentityAndSync();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(&auth_profile);
+  auto* shopping_service = static_cast<commerce::MockShoppingService*>(
+      commerce::ShoppingServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          &auth_profile,
+          base::BindRepeating(
+              [](content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+                return std::make_unique<commerce::MockShoppingService>();
+              })));
+  shopping_service->SetIsShoppingListEligible(true);
+
+  RegisterItems(&auth_profile);
+  // Signed out: hidden even when eligible.
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kPriceTrackingNotifications)));
+
+  // Signed in: shown on /googleServices.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kPriceTrackingNotifications));
+  EXPECT_EQ("/googleServices",
+            GetItem(SettingId::kPriceTrackingNotifications).route_path());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_PRICE_TRACKING_SETTINGS_TITLE),
+            GetItem(SettingId::kPriceTrackingNotifications).GetTitle());
+}
+
+#if !BUILDFLAG(IS_CHROMEOS)
+TEST_F(SettingsSearchPeopleSectionTest,
+       SignOutUpdatesOnAccountManagementAcceptanceChanged) {
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  base::ScopedClosureRunner reset_section(base::BindOnce(
+      &SettingsSearchPeopleSectionTest::ResetSection, base::Unretained(this)));
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile* managed_profile = profile_manager.CreateTestingProfile(
+      "p1", IdentityTestEnvironmentProfileAdaptor::
+                GetIdentityTestEnvironmentFactories());
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(managed_profile);
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+
+  RegisterItems(managed_profile);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSignOut));
+
+  // Even without a ProfileShortcutManager, accepting account management
+  // notifies PeopleSection via ProfileAttributesStorage and hides kSignOut.
+  ProfileAttributesEntry* entry =
+      profile_manager.profile_attributes_storage()
+          ->GetProfileAttributesWithPath(managed_profile->GetPath());
+  ASSERT_NE(nullptr, entry);
+  entry->SetUserAcceptedAccountManagement(true);
+  EXPECT_THAT(GetIds(), Not(Contains(SettingId::kSignOut)));
+
+  entry->SetUserAcceptedAccountManagement(false);
+  EXPECT_THAT(GetIds(), Contains(SettingId::kSignOut));
 }
 #endif
 

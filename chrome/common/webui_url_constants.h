@@ -565,6 +565,7 @@ inline constexpr char kContactInfoSubPage[] = "contactInfo";
 inline constexpr char kContentSettingsSubPage[] = "content";
 inline constexpr char kCookieSettingsSubPage[] = "cookies";
 inline constexpr char kDefaultBrowserSubPage[] = "defaultBrowser";
+inline constexpr char kDeviceTabVisibilitySubPage[] = "deviceTabVisibility";
 inline constexpr char kDownloadsSubPage[] = "downloads";
 inline constexpr char kExperimentalAISettingsSubPage[] = "ai";
 inline constexpr char kFileSystemSettingsSubpage[] =

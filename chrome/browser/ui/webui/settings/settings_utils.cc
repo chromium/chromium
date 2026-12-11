@@ -11,6 +11,9 @@
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -20,9 +23,12 @@
 #include "components/permissions/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
+#include "components/sync/service/sync_service.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/universal_optout/universal_optout_service.h"
@@ -202,6 +208,29 @@ bool ShouldShowSearchAggregatorSuggest(Profile* profile) {
       TemplateURLServiceFactory::GetForProfile(profile);
   return template_url_service &&
          template_url_service->GetEnterpriseSearchAggregatorEngine();
+}
+
+SyncStatusLabels GetSyncStatusLabelsForPeopleSettings(Profile* profile) {
+  CHECK(profile);
+  syncer::SyncService* service = SyncServiceFactory::GetForProfile(profile);
+  SyncStatusLabels status_labels = GetSyncStatusLabelsForSettings(service);
+  if (service) {
+    const syncer::SyncService::UserActionableError error =
+        service->GetUserActionableError();
+    const signin::IdentityManager* identity_manager =
+        IdentityManagerFactory::GetForProfile(profile);
+    // Avoid reacting to UserActionableError::kSignInNeedsUpdate in case of no
+    // sync consent, as the signin-pending state is not considered to be an
+    // error here.
+    if (error != syncer::SyncService::UserActionableError::kNone &&
+        (error !=
+             syncer::SyncService::UserActionableError::kSignInNeedsUpdate ||
+         (identity_manager &&
+          identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSync)))) {
+      status_labels = GetAvatarSyncErrorLabelsForSettings(profile, error);
+    }
+  }
+  return status_labels;
 }
 
 #if !BUILDFLAG(IS_CHROMEOS)

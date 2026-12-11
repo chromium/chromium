@@ -223,6 +223,7 @@ export class SettingsPersonalizationOptionsElement extends
   }
   // </if>
 
+  // LINT.IfChange(ShowPriceEmailNotificationsToggle)
   protected showPriceEmailNotificationsToggle_(): boolean {
     if (!loadTimeData.getBoolean('changePriceEmailNotificationsEnabled')) {
       return false;
@@ -231,6 +232,7 @@ export class SettingsPersonalizationOptionsElement extends
     return this.syncStatus.signedInState === SignedInState.SIGNED_IN ||
         this.syncStatus.signedInState === SignedInState.SYNCING;
   }
+  // LINT.ThenChange(//chrome/browser/ui/webui/settings/search/people_section.cc:ShowPriceEmailNotificationsToggle)
 
   protected getPriceEmailNotificationsPrefDesc_(): string {
     const username = this.syncStatus.signedInUsername || '';
