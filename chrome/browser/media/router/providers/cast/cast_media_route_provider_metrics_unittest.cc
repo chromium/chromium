@@ -5,6 +5,7 @@
 #include "chrome/browser/media/router/providers/cast/cast_media_route_provider_metrics.h"
 
 #include "base/test/metrics/histogram_tester.h"
+#include "components/media_router/common/discovery/media_sink_internal.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -52,6 +53,25 @@ TEST(CastMediaRouteProviderMetricsTest, RecordLaunchSessionResponseAppType) {
                            1);
   tester.ExpectBucketCount(kHistogramCastAppType, ReceiverAppType::kWeb, 2);
   tester.ExpectBucketCount(kHistogramCastAppType, ReceiverAppType::kOther, 2);
+}
+
+TEST(CastMediaRouteProviderMetricsTest, RecordCreateRouteSinkDiscoveryType) {
+  base::HistogramTester tester;
+
+  RecordCreateRouteSinkDiscoveryType(CastDiscoveryType::kMdns);
+  RecordCreateRouteSinkDiscoveryType(CastDiscoveryType::kDial);
+  RecordCreateRouteSinkDiscoveryType(CastDiscoveryType::kAccessCodeManualEntry);
+  RecordCreateRouteSinkDiscoveryType(
+      CastDiscoveryType::kAccessCodeRememberedDevice);
+
+  tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                           CastDiscoveryType::kMdns, 1);
+  tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                           CastDiscoveryType::kDial, 1);
+  tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                           CastDiscoveryType::kAccessCodeManualEntry, 1);
+  tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                           CastDiscoveryType::kAccessCodeRememberedDevice, 1);
 }
 
 }  // namespace media_router

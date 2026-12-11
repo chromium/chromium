@@ -2123,6 +2123,17 @@ chromium-metrics-reviews@google.com.
   <int value="7" label="Ping Timeout"/>
 </enum>
 
+<!-- LINT.IfChange(MediaRouterCastDiscoveryType) -->
+
+<enum name="MediaRouterCastDiscoveryType">
+  <int value="0" label="mDNS"/>
+  <int value="1" label="DIAL"/>
+  <int value="2" label="Access Code Manual Entry"/>
+  <int value="3" label="Access Code Remembered Device"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/media_router/common/discovery/media_sink_internal.h:MediaRouterCastDiscoveryType) -->
+
 <enum name="MediaRouterCastSinkSource">
   <int value="0" label="NetworkCache"/>
   <int value="1" label="mDNS"/>

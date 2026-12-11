@@ -7,6 +7,7 @@
 
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/media_router/common/discovery/media_sink_internal.h"
 #include "components/media_router/common/providers/cast/channel/cast_message_util.h"
 #include "components/media_router/common/providers/cast/channel/enum_table.h"
 
@@ -20,6 +21,9 @@ inline constexpr char kHistogramAppAvailabilityFailure[] =
 // Histogram name for appType set by the receiver device.
 inline constexpr char kHistogramCastAppType[] =
     "MediaRouter.Cast.LaunchSessionResponse.AppType";
+// Histogram name for discovery method of target sink when creating a route.
+inline constexpr char kHistogramCastCreateRouteSinkDiscoveryType[] =
+    "MediaRouter.Cast.CreateRoute.SinkDiscoveryType";
 
 // For the purpose of collecting data for
 // MediaRouter.Cast.LaunchSessionRequest.SupportedAppType histogram, this enum
@@ -52,6 +56,9 @@ void RecordAppAvailabilityResult(cast_channel::GetAppAvailabilityResult result,
 // "ANDROID_TV", a kAndroidTv will be recorded. Otherwise, a kOther will be
 // recorded.
 void RecordLaunchSessionResponseAppType(const base::Value* app_type);
+
+// Records how the target Cast sink was discovered when creating a Cast route.
+void RecordCreateRouteSinkDiscoveryType(CastDiscoveryType discovery_type);
 
 }  // namespace media_router
 

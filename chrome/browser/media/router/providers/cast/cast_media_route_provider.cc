@@ -208,6 +208,7 @@ void CastMediaRouteProvider::CreateRoute(const std::string& source_id,
         mojom::RouteRequestResultCode::NO_SUPPORTED_PROVIDER);
     return;
   }
+  RecordCreateRouteSinkDiscoveryType(sink->cast_data().discovery_type);
   activity_manager_->LaunchSession(*cast_source, *sink, presentation_id, origin,
                                    content::FrameTreeNodeId(frame_tree_node_id),
                                    std::move(callback));

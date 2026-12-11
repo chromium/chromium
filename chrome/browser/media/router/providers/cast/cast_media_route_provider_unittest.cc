@@ -10,13 +10,16 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_simple_task_runner.h"
 #include "chrome/browser/media/router/providers/cast/cast_activity_manager.h"
+#include "chrome/browser/media/router/providers/cast/cast_media_route_provider_metrics.h"
 #include "chrome/browser/media/router/providers/cast/cast_session_tracker.h"
 #include "chrome/browser/media/router/providers/cast/mock_mirroring_activity.h"
 #include "chrome/browser/media/router/providers/cast/mock_mirroring_service_host.h"
 #include "chrome/browser/media/router/test/mock_mojo_media_router.h"
 #include "chrome/browser/media/router/test/provider_test_helpers.h"
+#include "components/media_router/common/discovery/media_sink_internal.h"
 #include "components/media_router/common/media_route.h"
 #include "components/media_router/common/providers/cast/channel/cast_test_util.h"
 #include "components/media_router/common/test/test_helper.h"
@@ -438,4 +441,59 @@ TEST_F(CastMediaRouteProviderTest, GetRemotePlaybackCompatibleSinks) {
   Mock::VerifyAndClearExpectations(&mock_router_);
 }
 #endif
+
+TEST_F(CastMediaRouteProviderTest, CreateRouteRecordsSinkDiscoveryType) {
+  base::HistogramTester histogram_tester;
+
+  // Missing sink and invalid source do not record discovery type.
+  provider_->CreateRoute(
+      kCastSource, "missing-sink-id", kPresentationId, origin_,
+      kFrameTreeNodeId, kRouteTimeout,
+      base::BindOnce(&CastMediaRouteProviderTest::ExpectCreateRouteFailure,
+                     base::Unretained(this),
+                     mojom::RouteRequestResultCode::SINK_NOT_FOUND));
+
+  MediaSinkInternal mdns_sink = CreateCastSink(1);
+  mdns_sink.cast_data().discovery_type = CastDiscoveryType::kMdns;
+  media_sink_service_.AddOrUpdateSink(mdns_sink);
+
+  provider_->CreateRoute(
+      "invalidSource", mdns_sink.sink().id(), kPresentationId, origin_,
+      kFrameTreeNodeId, kRouteTimeout,
+      base::BindOnce(&CastMediaRouteProviderTest::ExpectCreateRouteFailure,
+                     base::Unretained(this),
+                     mojom::RouteRequestResultCode::NO_SUPPORTED_PROVIDER));
+  histogram_tester.ExpectTotalCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                                    0);
+
+  MediaSinkInternal dial_sink = CreateCastSink(2);
+  dial_sink.cast_data().discovery_type = CastDiscoveryType::kDial;
+  media_sink_service_.AddOrUpdateSink(dial_sink);
+
+  base::RunLoop mdns_run_loop;
+  EXPECT_CALL(
+      message_handler_,
+      LaunchSession(mdns_sink.cast_data().cast_channel_id, _, _, _, _, _))
+      .WillOnce(base::test::RunOnceClosure(mdns_run_loop.QuitClosure()));
+  provider_->CreateRoute(kCastSource, mdns_sink.sink().id(), kPresentationId,
+                         origin_, kFrameTreeNodeId, kRouteTimeout,
+                         base::DoNothing());
+  mdns_run_loop.Run();
+
+  base::RunLoop dial_run_loop;
+  EXPECT_CALL(
+      message_handler_,
+      LaunchSession(dial_sink.cast_data().cast_channel_id, _, _, _, _, _))
+      .WillOnce(base::test::RunOnceClosure(dial_run_loop.QuitClosure()));
+  provider_->CreateRoute(kCastSource, dial_sink.sink().id(), kPresentationId,
+                         origin_, kFrameTreeNodeId, kRouteTimeout,
+                         base::DoNothing());
+  dial_run_loop.Run();
+
+  histogram_tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                                     CastDiscoveryType::kMdns, 1);
+  histogram_tester.ExpectBucketCount(kHistogramCastCreateRouteSinkDiscoveryType,
+                                     CastDiscoveryType::kDial, 1);
+}
+
 }  // namespace media_router

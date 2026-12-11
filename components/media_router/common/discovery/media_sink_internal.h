@@ -20,12 +20,19 @@ namespace media_router {
 static constexpr int kCastControlPort = 8009;
 
 // The method by which the cast sink was discovered.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused. Please keep in sync with
+// MediaRouterCastDiscoveryType in
+// tools/metrics/histograms/metadata/media/enums.xml.
+// LINT.IfChange(MediaRouterCastDiscoveryType)
 enum class CastDiscoveryType {
-  kMdns,
-  kDial,
-  kAccessCodeManualEntry,
-  kAccessCodeRememberedDevice,
+  kMdns = 0,
+  kDial = 1,
+  kAccessCodeManualEntry = 2,
+  kAccessCodeRememberedDevice = 3,
+  kMaxValue = kAccessCodeRememberedDevice,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:MediaRouterCastDiscoveryType)
 
 // Extra data for DIAL media sink.
 struct DialSinkExtraData {
