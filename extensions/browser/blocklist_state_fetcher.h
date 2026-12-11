@@ -6,11 +6,13 @@
 #define EXTENSIONS_BROWSER_BLOCKLIST_STATE_FETCHER_H_
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <string>
 
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "components/safe_browsing/core/browser/db/util.h"
@@ -64,9 +66,10 @@ class BlocklistStateFetcher {
   std::unique_ptr<safe_browsing::SBProtocolConfig> safe_browsing_config_;
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
 
-  // SimpleURLLoader -> (owned loader, extension id).
-  std::map<const network::SimpleURLLoader*,
-           std::pair<std::unique_ptr<network::SimpleURLLoader>, std::string>>
+  // Owned SimpleURLLoader -> extension id.
+  std::map<std::unique_ptr<network::SimpleURLLoader>,
+           std::string,
+           base::UniquePtrComparator>
       requests_;
 
   // Callbacks by extension ID.

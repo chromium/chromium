@@ -69,9 +69,9 @@ void TestBlocklistStateFetcher::SetBlocklistVerdict(
 
 bool TestBlocklistStateFetcher::HandleFetcher(const std::string& id) {
   network::SimpleURLLoader* url_loader = nullptr;
-  for (auto& it : fetcher_->requests_) {
-    if (it.second.second == id) {
-      url_loader = it.second.first.get();
+  for (const auto& [loader, request_id] : fetcher_->requests_) {
+    if (request_id == id) {
+      url_loader = loader.get();
       break;
     }
   }
