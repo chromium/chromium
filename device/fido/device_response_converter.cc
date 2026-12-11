@@ -963,6 +963,7 @@ static std::optional<std::string> FixInvalidUTF8String(
 
           case cbor::Value::Type::UNSIGNED:
           case cbor::Value::Type::NEGATIVE:
+          case cbor::Value::Type::BYTE_STRING:
           case cbor::Value::Type::STRING:
             break;
 
