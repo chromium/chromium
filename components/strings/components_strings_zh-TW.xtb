@@ -857,6 +857,7 @@
 <translation id="2413528052993050574">伺服器無法證明其屬於 <ph name="DOMAIN" /> 網域；其安全憑證已遭撤銷。這可能是因為設定錯誤，或有攻擊者攔截你的連線所致。</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">深色</translation>
+<translation id="2425492359998362660">未簽署</translation>
 <translation id="2429702686644080813">登入即可儲存影片</translation>
 <translation id="2429716554270894715">織品 (防水)</translation>
 <translation id="2436186046335138073">要允許 <ph name="HANDLER_HOSTNAME" /> 開啟所有<ph name="PROTOCOL" />連結嗎？</translation>
@@ -1020,6 +1021,7 @@
 <translation id="2679659833697380">你的資訊會儲存到裝置</translation>
 <translation id="2683195745483370038">找到其他結果</translation>
 <translation id="2686919536310834199">提供你對「幫我寫」功能的意見。</translation>
+<translation id="2687416458665007743">瞭解詳情並前往「設定」頁面管理</translation>
 <translation id="2687555958734450033">最適配置</translation>
 <translation id="2688186765492306706">500 x 760 公釐</translation>
 <translation id="2688969097326701645">是，請繼續</translation>
@@ -1170,6 +1172,7 @@
 <translation id="2962073860865348475">12 x 18 吋</translation>
 <translation id="2965779286557330949">請稍候...</translation>
 <translation id="2967098518029543669">將密碼儲存到 Google 帳戶</translation>
+<translation id="2970246374182665350">登入後，<ph name="DOMAIN" /> 就能在支援的網站上自動確認 <ph name="EMAIL" />，無需手動檢查收件匣。<ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">重做(&amp;R)</translation>
 <translation id="2974468223369775963">這個 IBAN 無法儲存到 Google 帳戶，因此改存到這部裝置的 Chrome。下次你使用這個 IBAN 時，Chrome 會再次詢問。</translation>
 <translation id="297667759942911166">在分頁群組中協作</translation>

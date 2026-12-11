@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">この操作は元に戻せません</translation>
 <translation id="2969979262385602596">ログインできません。後でもう一度お試しください。</translation>
 <translation id="2975761176769946178">URL を入力してください</translation>
+<translation id="2976021065742004496">ページ上のあらゆることについて、ショッピングや計画、質問が可能です</translation>
 <translation id="297667759942911166">タブグループでの共同作業</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" /> に戻る</translation>
 <translation id="298696743524648170">Gemini in Chrome を使用するには、Google アカウントで Chrome にログインしてください</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Google に送信される閲覧データに基づき、危険なサイト、ダウンロード、拡張機能からリアルタイムで AI を活用して保護します</translation>
 <translation id="4231395118547300571">安全チェックの通知がオンになっています</translation>
 <translation id="4232817129213135694">このデバイスのパスキーを設定</translation>
+<translation id="4235373062340853035">ページ上のあらゆることについて質問できます</translation>
 <translation id="4237377247299956313">[<ph name="BEGIN_BOLD" />デフォルトのブラウザアプリ<ph name="END_BOLD" />] をタップする</translation>
 <translation id="424063167283213501">Known Traveler 番号を保存</translation>
 <translation id="4241893428331130998">保存されているパスワードやパスキーはありません</translation>
@@ -1472,6 +1474,7 @@
 <translation id="5613297089029360427">最新で並べ替え</translation>
 <translation id="561349411957324076">完了</translation>
 <translation id="5614553682702429503">パスワードを保存しますか？</translation>
+<translation id="5614666236296939157">自動検索</translation>
 <translation id="5617769621178348890">ファイルアプリで開く</translation>
 <translation id="5619871095170816857">このカードには、同期したすべてのデバイスで過去 24 時間以内に使用し開いたタブが表示されます。</translation>
 <translation id="5624120631404540903">パスワードを管理</translation>
@@ -1984,6 +1987,7 @@
 <translation id="7154417656353909837">住所を削除</translation>
 <translation id="715826717368497238">連携してもっと便利</translation>
 <translation id="7161230316646448869">すべてのデバイスでブックマーク、履歴、その他の設定を同期する</translation>
+<translation id="7164359352230417740">複数のタブを比較して要約できます</translation>
 <translation id="7165323152084385463">車両識別番号</translation>
 <translation id="7171738306460065883">このサイトにアクセスしている間、<ph name="SITE_DOMAIN" /> は常にカメラを使用できます</translation>
 <translation id="7173114856073700355">設定を開く</translation>
@@ -2340,6 +2344,7 @@ Level Up はいつでも再開できます。</translation>
 <translation id="8233237502828137700">バナー プロモーションを閉じる</translation>
 <translation id="823339794112333264">マイクをオンにする</translation>
 <translation id="8244387390464017490">新しいタブページを編集</translation>
+<translation id="824542549449245880">Gemini を閉じる</translation>
 <translation id="8250920743982581267">ドキュメント</translation>
 <translation id="8258734532103758067">完了</translation>
 <translation id="8258999165172757081">追加済み</translation>

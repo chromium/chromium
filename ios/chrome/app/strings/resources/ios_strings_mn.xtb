@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Энэ үйлдлийг буцаах боломжгүй</translation>
 <translation id="2969979262385602596">Нэвтэрч чадсангүй. Дараа дахин оролдоно уу.</translation>
 <translation id="2975761176769946178">URL шаардлагатай</translation>
+<translation id="2976021065742004496">Хуудсан дээрээ байгаа аливаа зүйлийн талаар худалдан авалт хийж, төлөвлөж, асуугаарай</translation>
 <translation id="297667759942911166">Табын бүлэгт хамтран ажиллах</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" /> руу буцах</translation>
 <translation id="298696743524648170">Chrome дахь Gemini-г ашиглахын тулд Google Бүртгэлээрээ Chrome-д нэвтэрнэ үү</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Таны Google-д илгээсэн интернэтээр үзсэн өгөгдөлд тулгуурласан аюултай сайт, татаж авсан файл, өргөтгөлүүдийн эсрэг тухайн агшны, ХОУ-аар дэмжсэн хамгаалалт</translation>
 <translation id="4231395118547300571">Аюулгүй байдлын шалгалтын мэдэгдлийг асаасан</translation>
 <translation id="4232817129213135694">Энэ төхөөрөмжид нэвтрэх түлхүүр тохируулах</translation>
+<translation id="4235373062340853035">Хуудсан дээрээ байгаа аливаа зүйлийн талаар асуугаарай</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />Өгөгдмөл хөтчийн апп<ph name="END_BOLD" />-ыг товшино уу</translation>
 <translation id="424063167283213501">Бүртгэлтэй аялагчийн дугаарыг хадгалах</translation>
 <translation id="4241893428331130998">Хадгалсан ямар ч нууц үг, нэвтрэх түлхүүр байхгүй</translation>
@@ -1472,6 +1474,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="5613297089029360427">Сүүлийн үеийнхээр нь эрэмбэлэх</translation>
 <translation id="561349411957324076">Дууссан</translation>
 <translation id="5614553682702429503">Нууц үгийг хадгалах уу?</translation>
+<translation id="5614666236296939157">Автоматаар хайх</translation>
 <translation id="5617769621178348890">Файлс аппад нээх</translation>
 <translation id="5619871095170816857">Энэ карт сүүлийн 24 цагийн дотор таны синк хийсэн бүх төхөөрөмж дээрх сүүлд ашигласан нээлттэй табыг харуулна.</translation>
 <translation id="5624120631404540903">Нууц үгийг удирдах</translation>
@@ -1984,6 +1987,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="7154417656353909837">Хаягийг хасах</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Хавчуурга, түүх болон бусад зүйлээ бүх төхөөрөмжид синк хийгээрэй</translation>
+<translation id="7164359352230417740">Олон таб дээр харьцуулж, хураангуйлаарай</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">Таныг энэ сайтад зочлох бүрд <ph name="SITE_DOMAIN" /> таны камерыг ашиглах зөвшөөрөлтэй байна</translation>
 <translation id="7173114856073700355">Тохиргоог нээх</translation>
@@ -2340,6 +2344,7 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="8233237502828137700">Урамшууллын баннерыг хаах</translation>
 <translation id="823339794112333264">Микрофоныг асаах</translation>
 <translation id="8244387390464017490">Шинэ таб хуудсыг өөрчлөх</translation>
+<translation id="824542549449245880">Gemini-г хаах</translation>
 <translation id="8250920743982581267">Документ</translation>
 <translation id="8258734532103758067">Би өгөгдлөө экспортолсон</translation>
 <translation id="8258999165172757081">Нэмсэн</translation>

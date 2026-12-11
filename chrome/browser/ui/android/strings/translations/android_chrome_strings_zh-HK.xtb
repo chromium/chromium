@@ -941,6 +941,7 @@
 <translation id="4628972300801601502">360° 立體視覺</translation>
 <translation id="4634124774493850572">使用密碼</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 個密碼和其他項目只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。}other{# 個密碼和其他項目只會儲存至此裝置。如要在其他裝置上使用，請將項目儲存至 Google 帳戶。}}</translation>
+<translation id="4634967805680719927">Gemini 和 Chrome 需要取得相機使用權限</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 個密碼被盜用}other{# 個密碼被盜用}}</translation>
 <translation id="4641919525231168205">前往下一頁</translation>
 <translation id="4642472735733036929">已停止追蹤價格</translation>
@@ -1043,6 +1044,7 @@
 <translation id="4996042648402406470">取得</translation>
 <translation id="4996095658297597226">要使用建議的密碼嗎？</translation>
 <translation id="4996275162531289114">享受 Google 最安全的瀏覽體驗</translation>
+<translation id="4999530514893182271">變更個人資料相片</translation>
 <translation id="5007392906805964215">查看</translation>
 <translation id="5010886807652684893">視覺化檢視</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> 要求連接至</translation>

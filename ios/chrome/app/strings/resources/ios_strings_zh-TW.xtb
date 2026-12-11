@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">這項操作無法復原</translation>
 <translation id="2969979262385602596">無法登入，請稍後再試。</translation>
 <translation id="2975761176769946178">必須輸入網址</translation>
+<translation id="2976021065742004496">購物、規劃，以及詢問網頁上的任何內容</translation>
 <translation id="297667759942911166">在分頁群組中協作</translation>
 <translation id="2986080119218811913">返回 <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">如要使用 Chrome 內建 Gemini，請登入 Google 帳戶</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">系統會根據你傳送到 Google 的瀏覽資料，運用 AI 技術即時防範危險的網站、下載內容和擴充功能</translation>
 <translation id="4231395118547300571">安全檢查通知已開啟</translation>
 <translation id="4232817129213135694">設定這部裝置的密碼金鑰</translation>
+<translation id="4235373062340853035">詢問網頁上的任何內容</translation>
 <translation id="4237377247299956313">輕觸「預設瀏覽器 App」<ph name="BEGIN_BOLD" /><ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">儲存已知旅客號碼</translation>
 <translation id="4241893428331130998">未儲存密碼或密碼金鑰</translation>
@@ -1472,6 +1474,7 @@
 <translation id="5613297089029360427">由新到舊排序</translation>
 <translation id="561349411957324076">完成</translation>
 <translation id="5614553682702429503">要儲存密碼嗎？</translation>
+<translation id="5614666236296939157">自動搜尋</translation>
 <translation id="5617769621178348890">在「檔案」應用程式中開啟</translation>
 <translation id="5619871095170816857">這張卡片會顯示所有已同步裝置在過去 24 小時內最後開啟的分頁。</translation>
 <translation id="5624120631404540903">管理密碼</translation>
@@ -1984,6 +1987,7 @@
 <translation id="7154417656353909837">移除地址</translation>
 <translation id="715826717368497238">完美搭配，相得益彰</translation>
 <translation id="7161230316646448869">同步你在所有裝置上的密碼、歷史記錄和其他設定</translation>
+<translation id="7164359352230417740">比較多個分頁的內容並建立摘要</translation>
 <translation id="7165323152084385463">車輛識別碼</translation>
 <translation id="7171738306460065883">每次你造訪「<ph name="SITE_DOMAIN" />」時，這個網站都可以使用相機</translation>
 <translation id="7173114856073700355">開啟設定</translation>
@@ -2340,6 +2344,7 @@
 <translation id="8233237502828137700">關閉橫幅宣傳內容</translation>
 <translation id="823339794112333264">開啟麥克風</translation>
 <translation id="8244387390464017490">自訂新分頁</translation>
+<translation id="824542549449245880">關閉 Gemini</translation>
 <translation id="8250920743982581267">文件</translation>
 <translation id="8258734532103758067">我已匯出資料</translation>
 <translation id="8258999165172757081">已新增</translation>

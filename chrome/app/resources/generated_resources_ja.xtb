@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">デバイスのファイルやフォルダの編集を許可しないサイト</translation>
 <translation id="1177548198167638471">今後表示しない</translation>
 <translation id="1177863135347784049">カスタム</translation>
+<translation id="1177936198506050342">接続に失敗しました（<ph name="ERROR_CODE" />）。</translation>
 <translation id="1178093605842850860">このサイトの読み取りと変更を許可しました</translation>
 <translation id="1178581264944972037">一時停止</translation>
 <translation id="117916940443676133">セキュリティ キーは PIN で保護されていません。ログインデータを管理するには、まず PIN を作成してください。</translation>
 <translation id="1179400851034021914">IBAN が無効です</translation>
 <translation id="118057123461613219">非常に大量の節約</translation>
 <translation id="1181037720776840403">削除</translation>
+<translation id="1182836053331840193">非表示にしました。ウィジェットは [Chrome をカスタマイズ] で確認できます</translation>
 <translation id="1184037892196730210">画面をキャストできません</translation>
 <translation id="1187214683155615962">パフォーマンスの問題に関するアラート</translation>
 <translation id="1187722533808055681">アイドル状態からの復帰</translation>
@@ -966,6 +968,7 @@
 <translation id="2051669996101374349">可能な限り HTTPS を使用し、HTTPS をサポートしていないサイトは読み込む前に警告を表示します。高度な保護機能が有効になっているため、この設定は変更できません。</translation>
 <translation id="2052353138844549871">管理対象外のプロファイルでの Gemini Enterprise の使用は推奨されない場合があります</translation>
 <translation id="2052723746739622752">Gemini の固定を解除</translation>
+<translation id="2054657007637467767">サービスを利用できません。しばらくしてからもう一度お試しください。</translation>
 <translation id="2061366302742593739">表示するものがありません</translation>
 <translation id="2061589908388230480">一般に報告されているデータ侵害でパスワードが検出された場合、Google パスワード マネージャーによってログイン時にパスワードの変更を促すメッセージが表示されます。<ph name="BEGIN_LINK" />自動パスワード変更の詳細<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">すべてのウィンドウを閉じるときにデータを削除します。データは表示しているサイトと同じように扱われます</translation>
@@ -1932,6 +1935,7 @@
 <translation id="3109161228145689140">プライベート, 匿名, ステルス, シークレット, 安全性, トラッキング防止, Cookie, クリア, キャッシュ, シークレット ウィンドウを開く</translation>
 <translation id="3109206895301430738">保存したタブグループ</translation>
 <translation id="3109724472072898302">折りたたみ表示中</translation>
+<translation id="3111160012329776038">このページをカスタマイズ</translation>
 <translation id="3112378005171663295">折りたたむ</translation>
 <translation id="3112532142993641404">他のデバイスのタブにアクセスできるようにするには、ログインして履歴を同期します。同期すると、ブックマークなどもすべてのデバイスで使用できるようになります。同期は [設定] でいつでも停止できます。Google では、履歴に基づいて検索やその他のサービスをカスタマイズすることがあります。</translation>
 <translation id="311347022006935575">このタブを追加しました</translation>
@@ -2470,6 +2474,7 @@
 <translation id="3666196264870170605">Intel WiFi NIC のデバッグダンプ</translation>
 <translation id="3666971425390608309">ダウンロードを一時停止しました: <ph name="FILE_NAME" />。</translation>
 <translation id="3667189852455120515"><ph name="DEVICE_TYPE" /> でタブグループを使用する</translation>
+<translation id="3668645023570871543">リサーチ、プラン、メモをひと目で確認できます。</translation>
 <translation id="3668703890943804691">タスクを停止しました</translation>
 <translation id="3670113805793654926">任意のベンダーのデバイス</translation>
 <translation id="3670159164851218963">AI モードの履歴</translation>
@@ -2889,6 +2894,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">設定が保存され、同期が始まりました。</translation>
+<translation id="4091346685368677743">システムの音声を含めて共有します。ハウリングが発生しないように、このデバイスはミュートされます。</translation>
 <translation id="4092709865241032354">Google パスワード マネージャーでログイン情報を保存するには、このサイトのユーザー名を追加してください</translation>
 <translation id="4093955363990068916">ローカル ファイル:</translation>
 <translation id="4095425503313512126">ブラウジングと検索が高速になります</translation>
@@ -4183,6 +4189,7 @@
 <translation id="5541091577812545428">パスワードは変更されませんでした</translation>
 <translation id="5542132724887566711">プロフィール</translation>
 <translation id="5543983818738093899">ステータスを確認しています...</translation>
+<translation id="5544910982070988770">カードで 1 日の予定を把握</translation>
 <translation id="554517701842997186">レンダラ</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{タブをグループに追加}other{タブをグループに追加}}</translation>
 <translation id="554535686826424776">クーポンを探す</translation>
@@ -5124,6 +5131,7 @@
 <translation id="6602937173026466876">プリンタへのアクセス</translation>
 <translation id="6603185457265641428">履歴を同期するかどうかを選択する</translation>
 <translation id="6605847144724004692">まだ評価されていません。</translation>
+<translation id="6607616419565585433">認証情報が無効です（サーバーによって拒否されました）。</translation>
 <translation id="6607831829715835317">その他のツール(&amp;L)</translation>
 <translation id="6608725880745776452"><ph name="DEVICE" /> のパスワードなどにアクセス</translation>
 <translation id="6609478180749378879">ログインデータはシークレット モードの終了後にこのデバイスに保存されます。今後、このデバイスからこのウェブサイトにログインできるようになります。</translation>
@@ -5480,6 +5488,7 @@
 <translation id="697312151395002334">ポップアップの送信やリダイレクトの使用を許可するサイト</translation>
 <translation id="69739764870135975">既定の検索エンジンが Google の場合は、コンテンツとより関連性の高い候補が表示されます</translation>
 <translation id="6975703659587052829">重要なセキュリティ アップデート</translation>
+<translation id="6977072448896632778">リクエストがキャンセルされました。</translation>
 <translation id="6978121630131642226">検索エンジン</translation>
 <translation id="6979041727349121225">省エネモード</translation>
 <translation id="6979044105893951891">管理対象のゲスト セッションの開始と終了</translation>
@@ -5981,6 +5990,7 @@
 <translation id="749028671485790643">ユーザー <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">他のパスワードを確認</translation>
 <translation id="7493355200491857618">保護されたコンテンツの識別子が拒否されました</translation>
+<translation id="7496914811650928195">検索とショートカット</translation>
 <translation id="7497981768003291373">最近記録された WebRTC テキストログはありません。</translation>
 <translation id="7502220299952823578">常にアクティブにするサイトのリストに追加</translation>
 <translation id="7502528909759062987"><ph name="DEVICE_NAME" /> へのタブのキャストを一時停止する</translation>
@@ -6942,6 +6952,7 @@
 <translation id="8564894539416715395">新しいタブページ</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" /> を削除しますか？</translation>
 <translation id="8566916288687510520">新しいパスワードを受信しました</translation>
+<translation id="8567071953506976243">ウィジェットを探す</translation>
 <translation id="8569682776816196752">送信先が見つかりません</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> ポリシー</translation>
 <translation id="8571213806525832805">過去 4 週間</translation>

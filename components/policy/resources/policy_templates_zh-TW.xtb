@@ -518,6 +518,13 @@
 <translation id="1392703142209771447">用於比對印表機 ID 的規則運算式。</translation>
 <translation id="1393485621820363363">已啟用企業裝置印表機</translation>
 <translation id="1395505489889158859">允許將使用者名稱和檔案名稱傳送給原生印表機</translation>
+<translation id="1395535539622745621">標頭的值，可以包含瀏覽器會動態展開的預留位置：
+
+* '${profile_id}'：展開為穩定的專屬 ID，代表裝置上的特定瀏覽器設定檔 (由瀏覽器的設定檔 ID 服務產生)。
+
+* '${accept_language}'：展開後會顯示瀏覽器目前的偏好語言。
+
+* '${is_isolated_mode}'：如果要求來自企業隔離模式設定檔，則會展開為「true」，否則會展開為「false」。自 161 版起提供。</translation>
 <translation id="1395988776118675626">為 Kerberos 啟用「記住密碼」功能</translation>
 <translation id="1396119629372155901">已停用 ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes 功能</translation>
 <translation id="1397855852561539316">預設搜尋引擎建議網址</translation>
@@ -2854,6 +2861,19 @@ PAC 樣式的字串：
       如果將這項政策設為 True 或不設定，PDF 檢視器將可以為 PDF 加註。
 
       如果將這項政策設為 False，PDF 檢視器將無法為PDF 加註。</translation>
+<translation id="2768760584140302840">這項政策會控管使用者能否將現有瀏覽資料，匯入代管帳戶登入內容區域後建立的受管理設定檔。
+
+如果不設定這項政策或設為 <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (值 1)，使用者可以選擇是否將現有瀏覽資料匯入受管理設定檔。此外，系統也會在設定檔建立對話方塊中顯示對應的核取方塊並預設為未勾選。
+
+如果將這項政策設為 <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (值 2)，使用者可以選擇是否將現有瀏覽資料匯入受管理設定檔。此外，系統也會在設定檔建立對話方塊中顯示對應的核取方塊並預設為已勾選。這個選項只能在受管理的裝置上使用，且必須在機器層級設定才會生效。在登入帳戶的使用者層級設定這個選項，不會產生任何影響。
+
+如果將這項政策設為 <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (值 3)，使用者就無法將現有瀏覽資料匯入受管理設定檔。此外，系統也不會在設定檔建立對話方塊中顯示對應的核取方塊。
+
+如果將現有瀏覽資料匯入受管理的設定檔，目前的設定檔就會成為受管理狀態。
+
+系統不會建立新的設定檔。
+
+如果不將現有瀏覽資料匯入受管理設定檔，系統會建立全新的設定檔。現有瀏覽資料會保留在未受管理的設定檔中，使用者仍可透過設定檔選擇畫面存取。</translation>
 <translation id="2769952903507981510">設定遠端存取主機所需的網域名稱</translation>
 <translation id="2770376586681635746">控管使用者能否新增 Kerberos 帳戶。
 
@@ -5083,6 +5103,13 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 
 如果未設定這項政策，系統會根據 <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (閒置狀態偵測預設設定) 政策 (如有設定) 或使用者的個人設定，將全域預設值套用至所有網站。</translation>
 <translation id="4248277954659222481">允許符合網址模式許可清單的網頁自動播放媒體</translation>
+<translation id="4248722430554973477">如果將這項政策設為 True，<ph name="PRODUCT_NAME" /> 一律會在啟動時檢查其是否為預設瀏覽器，並在情況允許時自動登錄。如果將這項政策設為 False，<ph name="PRODUCT_NAME" /> 一律不會檢查其是否為預設瀏覽器，且會停用設定這個選項的使用者控制項。
+
+      如果未設定這項政策，<ph name="PRODUCT_NAME" /> 將允許使用者決定其是否為預設瀏覽器，並在不是預設瀏覽器時，允許使用者控制是否要顯示使用者通知。
+
+      注意：<ph name="MS_WIN_NAME" /> 的管理員只能在搭載 Windows 7 的電腦上開啟這項設定。如果是較新版本的電腦，管理員必須部署「預設應用程式關聯」檔案，將 <ph name="PRODUCT_NAME" /> 作為 <ph name="HTTPS_PROTOCOL" /> 和 <ph name="HTTP_PROTOCOL" /> 通訊協定的處理常式 (也可以一併作為 <ph name="FTP_PROTOCOL" /> 通訊協定和其他檔案格式的處理常式)。詳情請參閱 Chrome 說明 (https://support.google.com/chrome?p=make_chrome_default_win)。
+
+      在 <ph name="ANDROID_NAME" /> 上，<ph name="PRODUCT_NAME" /> 無法自動將自己登錄為預設瀏覽器。如果將這項政策設為 True，<ph name="PRODUCT_NAME" /> 就不會在首次執行後，自動顯示將其設為預設瀏覽器的提示詞。如果將這項政策設為 False，系統就不會顯示任何將 <ph name="PRODUCT_NAME" /> 設為預設瀏覽器的提示詞 (包括首次執行時)，並會在設定和應用程式選單中隱藏這個選項的使用者控制項。如要在受管理的裝置上設定預設瀏覽器，請使用 <ph name="ANDROID_NAME" /> 管理解決方案的預設應用程式政策。</translation>
 <translation id="4250680216510889253">否</translation>
 <translation id="4251370222792468420">Chrome 會嘗試在 iOS 上升級某些類型的複合型內容 (HTTPS 網站上的 HTTP) 子資源。
 詳情請參閱 https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md。
@@ -5355,6 +5382,21 @@ Protected Audience API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NA
 <translation id="4447668084338250480">內部網路重新導向行為</translation>
 <translation id="4449469846627734399">設定日間用電尖峰轉移配置</translation>
 <translation id="4449545651113180484">將畫面以順時針方向旋轉 270 度</translation>
+<translation id="4451614606665615389">設定 <ph name="PRODUCT_NAME" /> 將用來動態擷取 Proxy 設定的佈建網域 (PvD) 清單。
+
+你可以透過這項政策指定網域名稱清單 (可選擇是否包含通訊埠，例如「api.prod.securegateway.goog:443」)，代表 RFC 8801 (「Discovering Provisioning Domain Names and Data」) 中定義的佈建網域。瀏覽器會向下列已知端點路徑發出 HTTPS 要求，解析每個 PvD 對應的 JSON 設定：「https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd」。
+
+清單中的每個項目都會指定：
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />：佈建網域的 ID，格式為網域名稱 (可選擇加上「:port」後置字串)，不含網址配置 (例如「https://」) 或路徑。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />：選用的驗證設定。如果未設定或設為「none」，系統就不會執行驗證。如果設為「profile_bearer_token」，瀏覽器會根據提供的範圍，擷取已登入主要帳戶的 OAuth2 存取權杖，並以「Bearer」(不記名) 權杖的形式附加到「Authorization」標頭。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />：查詢 PvD 端點時要加入的自訂 HTTP 標頭清單 (選用)。你可以插入動態值，例如「profile_id」(代表裝置上瀏覽器設定檔的穩定專屬 ID，可用於將設定套用到個別設定檔)、「accept_language」(代表瀏覽器的偏好語言) 或「is_isolated_mode」(自 161 版起提供，會根據要求是否來自企業隔離模式設定檔，展開為「true」或「false」)。
+
+系統會依據 RFC 8801 結構定義剖析擷取的設定，並只會套用 PvD JSON 酬載中的 Proxy 設定相關路由規則和 Proxy。如果未設定這項政策，系統不會查詢或使用任何佈建網域來擷取 Proxy 設定。只有在使用者與瀏覽器相關聯、瀏覽器不受管理，或 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 政策在機器層級設為 1 時，才能在使用者層級設定這項政策。在平台管理的 Android (透過 EMM 管理的工作資料夾或全代管裝置) 和 iOS (MDM 管理) 裝置上，使用者層級的 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 政策需要 Chrome 瀏覽器雲端管理使用者關聯狀態，或在機器層級將 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 設為 1。
+
+這項政策適用於一般設定檔和企業隔離模式設定檔，不適用於無痕模式、訪客設定檔或 Android 上的暫時性自訂分頁，包括使用「profile_bearer_token」驗證的設定。為防止使用者略過已設定的佈建網域，管理員可以設定 <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> 來停用無痕模式 (請注意，這不會封鎖 Android 上的暫時性自訂分頁)，以及設定 <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> 來停用訪客設定檔。</translation>
 <translation id="4452653762766030431">控管是否允許在 Chrome 作業系統使用網路檔案共用區</translation>
 <translation id="445270821089253489">控管 Chrome 回報的使用者與裝置資訊類型。</translation>
 <translation id="4453913621209182880">只允許使用背景圖形列印</translation>
@@ -7979,6 +8021,7 @@ IP 位址空間覆寫有兩種形式：
 <translation id="6075316301208933536">如果將 <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> 設為<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />，則你可以透過 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 自訂停止充電的時機 (根據電量百分比進行設定)。<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> 的值必須至少比 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 的值低 5 個百分點。
 
       如果不設定這項政策，系統會套用<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />充電模式。</translation>
+<translation id="6075775203983932320">佈建網域的 PvD ID，格式為網域名稱 (可選擇加上「:port」)，不含網址配置或路徑。PvD 的完整網址為 https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd。</translation>
 <translation id="6077759101739558312">如果將這項政策設為啟用，安全瀏覽功能會信任你指定的網域，這表示該功能不會確認這些網域是否為網路釣魚、惡意軟體或垃圾軟體等危險資源。安全瀏覽功能的下載保護服務 (iOS 不支援) 不會檢查這些網域代管的下載內容，密碼保護服務也不會檢查密碼是否重複使用。
 
 如果不設定這項政策，系統會將預設的安全瀏覽保護功能套用至所有資源。
@@ -8263,6 +8306,13 @@ Origin-Agent-Cluster HTTP 標頭會控制文件要在 origin-keyed 代理程式�
 <translation id="626942726350419209">允許網站自動下載多個檔案</translation>
 <translation id="6270615143812355589">啟用音訊輸入</translation>
 <translation id="6270791075656665237">不允許 QUIC</translation>
+<translation id="627113547395002135">設定單一 <ph name="PRODUCT_NAME" /> 例項可用的記憶體大小。超過此值後，系統會開始捨棄分頁以節省記憶體。這表示系統會釋放分頁所用的記憶體，而當使用者切換至該分頁時，系統必須重新載入該分頁。
+
+      設定這項政策後，如果超過記憶體使用限制，瀏覽器會開始捨棄分頁以節省記憶體。不過，我們無法保證瀏覽器運作時，記憶體使用量會一律在限制值以下。1024 以下的值會進位到 1024。
+
+      如果不設定這項政策，瀏覽器只會在偵測到電腦上的實體記憶體即將用盡時，才會開始嘗試節省記憶體。
+
+      在 <ph name="LINUX_OS_NAME" /> 上，記憶體用量是以各程序使用的私人記憶體總量計算 (與 <ph name="PRODUCT_NAME" /> 工作管理員相同)。在 <ph name="MS_WIN_NAME" /> 和 <ph name="MAC_OS_NAME" /> 上，這是以各程序常駐集大小的總和來計算。</translation>
 <translation id="6273015149273504999">
       指定要在登入畫面上以無訊息方式 (使用者無需操作) 安裝的應用程式和擴充功能清單；使用者無法解除安裝或停用這些網站。
 

@@ -891,6 +891,7 @@
 <translation id="1947136734041527201">ओळखीच्या सेवेसह तुमच्याकडे असलेले खाते वापरून तुम्हाला वेबसाइटवर साइन इन करू देते</translation>
 <translation id="1949054568937504107">तुमच्या प्रदेशामध्ये लोकप्रिय</translation>
 <translation id="1949332606889020901">क्रॅश आयडी</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> लाइव्ह)</translation>
 <translation id="1949980990364952348">अ‍ॅपचे नाव</translation>
 <translation id="1951823516285577843">पर्याय शोधा</translation>
 <translation id="1953626242273481999">रिमोट डीबगिंगला अनुमती द्यायची आहे का?</translation>
@@ -2119,6 +2120,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" /> कोलॅप्स करा</translation>
 <translation id="3275778913554317645">विंडो म्हणून उघडा</translation>
 <translation id="3277325180914877290">मजकूर आणखी मोठा करा</translation>
+<translation id="3278775704893809168">पेजची शीर्षके दृश्यमान ठेवा आणि व्हर्टिकल टॅबवर स्विच करून टॅब गट सहजपणे व्यवस्थापित करा</translation>
 <translation id="3280237271814976245">या फॉरमॅटमध्ये सेव्ह करा...</translation>
 <translation id="3280243678470289153">Chrome मध्ये रहा</translation>
 <translation id="3282210178675490297"><ph name="APP_NAME" /> वर टॅब शेअर करत आहे</translation>
@@ -2864,6 +2866,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> पेजवरून मागे जा</translation>
 <translation id="4031179711345676612">मायक्रोफोनला अनुमती आहे</translation>
 <translation id="4031527940632463547">सेन्सर ब्लॉक केले गेले आहेत</translation>
+<translation id="4032175885665689035">टॅबची गर्दी झाली आहे का?</translation>
 <translation id="4033471457476425443">नवीन फोल्डर जोडा</translation>
 <translation id="4033963223187371752">सुरक्षित साइट या इमेज किंवा वेब फ्रेम यांसारखा सुरक्षित नसलेला आशय एम्बेड करू शकतात</translation>
 <translation id="4034824040120875894">प्रिंटर</translation>
@@ -6464,6 +6467,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8018298733481692628">ही प्रोफाइल हटवायची आहे का?</translation>
 <translation id="8018313076035239964">वेबसाइट कोणती माहिती वापरू शकतात आणि कोणती आशय तुम्हाला दर्शवू शकतात ते नियंत्रित करा</translation>
 <translation id="801927266093816478">साइट कुकी आणि तुमचा डेटा कसा वापरतात हे व्यवस्थापित करा</translation>
+<translation id="8019287756929464919">यांपैकी काही वैशिष्ट्ये Google ला डेटा पाठवतात. तपशिलांसाठी संबंधित सेटिंग्जचे पुनरावलोकन करा</translation>
 <translation id="802154636333426148">डाउनलोड अयशस्वी झाले</translation>
 <translation id="8023133589013344428">ChromeOS Flex सेटिंग्जमध्ये भाषा व्यवस्थापित करा</translation>
 <translation id="8023801379949507775">एक्स्टेंशन त्वरित अपडेट करा</translation>
@@ -6604,6 +6608,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8163152278172770963">साइटना चित्रात-चित्र यामध्ये आपोआप प्रवेश करण्याची अनुमती देऊ नका</translation>
 <translation id="8163708146810922598">सर्वात जुने</translation>
 <translation id="8164842729077473463">या साइटला संरक्षित आशय प्ले करण्यासाठी आयडेंटिफायर वापरण्यापासून ब्लॉक करणे पुढे सुरू ठेवा</translation>
+<translation id="8165789580595874008">हे आताच करून पहा</translation>
 <translation id="8168423969194642240">तुम्ही आता कामासाठी तयार केलेले Gemini वापरून ब्राउझ करू शकता. ते तुमच्या संस्थेच्या फाइल आणि सेवा यांमध्ये माहिती शोधू शकते किंवा त्यांवर ग्राउंड केलेली उत्तरे देऊ शकते.</translation>
 <translation id="8168435359814927499">आशय</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{वाचन सूचीवर टॅब जोडा}other{वाचन सूचीवर टॅब जोडा}}</translation>
@@ -6695,6 +6700,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8260177673299865994">डाउनलोडशी संबंधित संरक्षणामध्ये सुधारणा करा</translation>
 <translation id="8261378640211443080"><ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> मध्ये हे एक्स्टेंशन सूचीबद्ध केले नाही आणि कदाचित तुमच्या माहिती शिवाय जोडले गेले आहे.</translation>
 <translation id="8261506727792406068">हटवा</translation>
+<translation id="8262511836401011407">तुमच्या पेजची शीर्षके आणखी पहा</translation>
 <translation id="8263149565724023141">संबंधित अ‍ॅप्लिकेशन</translation>
 <translation id="8263228331881858381">पासकी सेव्ह केली आहे</translation>
 <translation id="8264024885325823677">हे सेटिंग तुमच्या अ‍ॅडमिनिस्ट्रेटरद्वारे व्यवस्थापित केले जाते.</translation>
@@ -6818,6 +6824,7 @@ I feel - विटांची इमारत</translation>
 <translation id="8398877366907290961">तरीही पुढे चला</translation>
 <translation id="8399282673057829204">पासवर्ड पहा</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{बुकमार्क}=1{बुकमार्क ({SELECTED_ITEMS})}other{बुकमार्क ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">तुमचे टॅब बाजूला हलवून पहा</translation>
 <translation id="8403807918453631441">तुम्ही तुमचे पासवर्ड सेव्ह केल्यावर <ph name="BRAND" /> ते तपासू शकते</translation>
 <translation id="8405118833120731611">{0,plural, =1{ही प्रोफाइल बंद करा}other{या प्रोफाइल बंद करा (# windows)}}</translation>
 <translation id="8407199357649073301">लॉग पातळी:</translation>

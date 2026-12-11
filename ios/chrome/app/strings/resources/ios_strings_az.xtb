@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Bu əməliyyat geri qaytarıla bilməz</translation>
 <translation id="2969979262385602596">Hesaba girmək olmur. Sonra cəhd edin.</translation>
 <translation id="2975761176769946178">Keçid tələb olunur</translation>
+<translation id="2976021065742004496">Səhifədə alış-veriş edin, planlaşdırın və hər şey haqqında soruşun</translation>
 <translation id="297667759942911166">Tab qruplarında əməkdaşlıq edin</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" /> cihazına qayıdın</translation>
 <translation id="298696743524648170">Chrome-da Gemini-dan istifadə etmək üçün Google Hesabınızla Chrome-a daxil olun</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Google-a göndərilən axtarış datasına əsasən təhlükəli sayt, endirmə və artırmalardan real zamanda Sİ dəstəkli qorunma</translation>
 <translation id="4231395118547300571">Təhlükəsizlik yoxlanışı bildirişləri yandırıldı</translation>
 <translation id="4232817129213135694">Bu cihaz üçün giriş açarlarını quraşdırın</translation>
+<translation id="4235373062340853035">Səhifədəki hər şey haqqında soruşun</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />Defolt Brauzer Tətbiqi<ph name="END_BOLD" /> seçiminə toxunun</translation>
 <translation id="424063167283213501">Məlum səyahətçi nömrəsini yadda saxlayın</translation>
 <translation id="4241893428331130998">Yadda saxlanılmış parol və ya giriş açarı yoxdur</translation>
@@ -1472,6 +1474,7 @@ Handoff Ayarların Ümumi bölməsindən də aktiv edilə bilər və cihazların
 <translation id="5613297089029360427">Sonuncular üzrə çeşidləyin</translation>
 <translation id="561349411957324076">Tamamlandı</translation>
 <translation id="5614553682702429503">Parol yadda saxlanılsın?</translation>
+<translation id="5614666236296939157">Avtomatik axtarış</translation>
 <translation id="5617769621178348890">Fayllar tətbiqində açılır</translation>
 <translation id="5619871095170816857">Bu kart son 24 saat ərzində sinxronlaşdırılmış bütün cihazlarda açılan son tabı göstərir.</translation>
 <translation id="5624120631404540903">Parolları idarə edin</translation>
@@ -1984,6 +1987,7 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="7154417656353909837">Ünvanları silin</translation>
 <translation id="715826717368497238">Birlikdə daha yaxşı</translation>
 <translation id="7161230316646448869">Əlfəcin, tarixçə və s. məlumatları bütün cihazlarda sinxronlaşdırın</translation>
+<translation id="7164359352230417740">Bir neçə tabda müqayisə edin və ümumiləşdirin</translation>
 <translation id="7165323152084385463">Avtomobilin identifikasiya nömrəsi</translation>
 <translation id="7171738306460065883">Bu sayta daxil olduğunuz zaman <ph name="SITE_DOMAIN" /> kameranızdan istifadə edə bilər</translation>
 <translation id="7173114856073700355">Ayarları Açın</translation>
@@ -2340,6 +2344,7 @@ Kompüterinizdə davam etmək üçün <ph name="OTHER_EMAIL" /> hesabına keçin
 <translation id="8233237502828137700">Banner tanıtımını bağlayın</translation>
 <translation id="823339794112333264">Mikrofonu aktiv edin</translation>
 <translation id="8244387390464017490">Yeni tab səhifəsini fərdiləşdirin</translation>
+<translation id="824542549449245880">Gemini-ı bağlayın</translation>
 <translation id="8250920743982581267">Sənədlər</translation>
 <translation id="8258734532103758067">Datamı eksport etdim</translation>
 <translation id="8258999165172757081">Əlavə edilib</translation>

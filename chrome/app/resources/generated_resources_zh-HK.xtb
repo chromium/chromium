@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">不允許編輯裝置上的檔案或資料夾</translation>
 <translation id="1177548198167638471">不要再詢問</translation>
 <translation id="1177863135347784049">自訂</translation>
+<translation id="1177936198506050342">連線失敗 (<ph name="ERROR_CODE" />)。</translation>
 <translation id="1178093605842850860">已允許讀取及變更此網站</translation>
 <translation id="1178581264944972037">暫停</translation>
 <translation id="117916940443676133">您的安全密鑰並未受 PIN 保護。請先建立 PIN 以管理登入資料。</translation>
 <translation id="1179400851034021914">IBAN 無效</translation>
 <translation id="118057123461613219">節省極大量記憶體</translation>
 <translation id="1181037720776840403">移除</translation>
+<translation id="1182836053331840193">已設為隱藏。在「自訂 Chrome」中尋找小工具</translation>
 <translation id="1184037892196730210">無法投放畫面</translation>
 <translation id="1187214683155615962">效能問題快訊</translation>
 <translation id="1187722533808055681">閒置喚醒</translation>
@@ -976,6 +978,7 @@
 <translation id="2051669996101374349">盡量使用 HTTPS，並在系統載入不支援 HTTPS 的網站前先接收提醒。由於已啟用「進階保護」功能，因此你無法變更此設定。</translation>
 <translation id="2052353138844549871">不建議透過未受管設定檔使用 Gemini Enterprise</translation>
 <translation id="2052723746739622752">取消固定 Gemini</translation>
+<translation id="2054657007637467767">服務無法使用，請稍後再試。</translation>
 <translation id="2061366302742593739">沒有可顯示的內容</translation>
 <translation id="2061589908388230480">如果 Chromium 發現你的密碼在公開資料外洩事件中外洩，「Google 密碼管理工具」可能會在你登入時提議為你更改密碼。<ph name="BEGIN_LINK" />進一步瞭解自動密碼變更<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">在關閉所有視窗後刪除資料。資料的處理方式與處理目前瀏覽網站的方式相同</translation>
@@ -1945,6 +1948,7 @@
 <translation id="3109161228145689140">私密, 匿名, 隱身, 秘密, 安全, 追蹤保護, Cookie, 清除, 快取, 開啟無痕式視窗</translation>
 <translation id="3109206895301430738">儲存咗嘅分頁群組</translation>
 <translation id="3109724472072898302">已收合</translation>
+<translation id="3111160012329776038">打造專屬頁面</translation>
 <translation id="3112378005171663295">收合</translation>
 <translation id="3112532142993641404">如要取用其他裝置上的分頁，請登入並同步記錄。你也可在你的所有裝置上取用書籤及其他內容。你可在設定中隨時停止同步。Google 可能會根據你的記錄，提供個人化「搜尋」和其他服務。</translation>
 <translation id="311347022006935575">已加入此分頁</translation>
@@ -2483,6 +2487,7 @@
 <translation id="3666196264870170605">Intel Wi-Fi NIC 偵錯傾印</translation>
 <translation id="3666971425390608309">暫停咗下載 <ph name="FILE_NAME" />。</translation>
 <translation id="3667189852455120515">在 <ph name="DEVICE_TYPE" /> 上使用分頁群組</translation>
+<translation id="3668645023570871543">研究、計畫和筆記一目瞭然。</translation>
 <translation id="3668703890943804691">工作已停止</translation>
 <translation id="3670113805793654926">來自任何供應商的裝置</translation>
 <translation id="3670159164851218963">「AI 模式」記錄</translation>
@@ -2902,6 +2907,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">設定已儲存。已開始同步。</translation>
+<translation id="4091346685368677743">分享時包含系統音訊。這部裝置將設為靜音，以避免音訊回授。</translation>
 <translation id="4092709865241032354">請新增你在此網站的使用者名稱，「Google 密碼管理工具」才能儲存登入資料</translation>
 <translation id="4093955363990068916">本機檔案：</translation>
 <translation id="4095425503313512126">瀏覽及搜尋內容時，載入速度更快</translation>
@@ -4197,6 +4203,7 @@
 <translation id="5541091577812545428">密碼未變更</translation>
 <translation id="5542132724887566711">設定檔</translation>
 <translation id="5543983818738093899">正在檢查狀態…</translation>
+<translation id="5544910982070988770">以資訊卡顯示當日行程</translation>
 <translation id="554517701842997186">轉譯器</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{在群組中加入分頁}other{在群組中加入分頁}}</translation>
 <translation id="554535686826424776">尋找優惠券</translation>
@@ -5135,6 +5142,7 @@
 <translation id="6602937173026466876">存取打印機</translation>
 <translation id="6603185457265641428">選擇是否同步記錄</translation>
 <translation id="6605847144724004692">尚未有使用者評分。</translation>
+<translation id="6607616419565585433">憑證無效 (憑證遭伺服器拒絕)。</translation>
 <translation id="6607831829715835317">更多工具(&amp;L)</translation>
 <translation id="6608725880745776452">取用<ph name="DEVICE" />上的密碼及其他設定</translation>
 <translation id="6609478180749378879">離開無痕模式後，登入資料會儲存在此裝置中。您可在日後透過裝置再次登入此網站。</translation>
@@ -5491,6 +5499,7 @@
 <translation id="697312151395002334">已允許傳送彈出式視窗和使用重新導向</translation>
 <translation id="69739764870135975">如果 Google 亦是預設的搜尋引擎，您將能取得更實用、更符合需要的建議</translation>
 <translation id="6975703659587052829">重要安全更新</translation>
+<translation id="6977072448896632778">要求已取消。</translation>
 <translation id="6978121630131642226">搜尋引擎</translation>
 <translation id="6979041727349121225">慳電模式</translation>
 <translation id="6979044105893951891">啟動及結束受管理的訪客工作階段</translation>
@@ -5992,6 +6001,7 @@
 <translation id="749028671485790643">人員 <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">檢查餘下的密碼</translation>
 <translation id="7493355200491857618">已拒絕受保護內容識別碼</translation>
+<translation id="7496914811650928195">搜尋和捷徑</translation>
 <translation id="7497981768003291373">您最近並未擷取 WebRTC 文字記錄。</translation>
 <translation id="7502220299952823578">加去「一律啟用這些網站」清單</translation>
 <translation id="7502528909759062987">暫停將分頁投放去 <ph name="DEVICE_NAME" /></translation>
@@ -6951,6 +6961,7 @@
 <translation id="8564894539416715395">新分頁</translation>
 <translation id="8565021320663436446">要移除<ph name="MEMBER_FULL_NAME" />嗎？</translation>
 <translation id="8566916288687510520">已收到新密碼</translation>
+<translation id="8567071953506976243">瀏覽小工具</translation>
 <translation id="8569682776816196752">找不到目的地</translation>
 <translation id="857026972772582291">「<ph name="APP_NAME" />」政策</translation>
 <translation id="8571213806525832805">過去 4 週</translation>

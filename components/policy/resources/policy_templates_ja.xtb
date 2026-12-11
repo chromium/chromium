@@ -519,6 +519,13 @@ PromptInTab に設定した場合は、ユーザーの認証が期限切れに�
 <translation id="1392703142209771447">プリンタ ID の照合に使用する正規表現です。</translation>
 <translation id="1393485621820363363">有効な企業デバイス プリンタ</translation>
 <translation id="1395505489889158859">ネイティブ プリンタへのユーザー名とファイル名の送信を有効にする</translation>
+<translation id="1395535539622745621">ヘッダーの値。ブラウザが動的に展開するプレースホルダを含めることができます。
+
+* 「${profile_id}」: デバイス上の特定のブラウザ プロファイルを指す、安定した一意の識別子に展開されます（ブラウザのプロファイル ID サービスによって生成されます）。
+
+* 「${accept_language}」: ブラウザの現在の優先言語に展開されます。
+
+* '${is_isolated_mode}': リクエストがアイソレート モードの企業プロファイルから送信された場合は「true」に、それ以外の場合は「false」に展開されます。バージョン 161 以降で利用できます。</translation>
 <translation id="1395988776118675626">Kerberos の「パスワードを保存する」機能を有効にする</translation>
 <translation id="1396119629372155901">ThrottleDisplayNoneAndVisibilityHiddenCrossOriginiFrames 機能を無効にする</translation>
 <translation id="1397855852561539316">デフォルト検索プロバイダ サジェスト URL</translation>
@@ -2811,6 +2818,17 @@ WebSocket 以外のリクエストの上限を変更するには、<ph name="MAX
       このポリシーを設定しない場合や true に設定した場合は、PDF ビューアで PDF に注釈を追加できます。
 
       このポリシーを false に設定した場合は、PDF ビューアで PDF に注釈を追加できません。</translation>
+<translation id="2768760584140302840">このポリシーでは、ユーザーが管理対象アカウントでコンテンツ エリアにログインした後に作成した管理対象プロファイルに既存の閲覧データを取り込むことを許可するかどうかを制御します。
+
+このポリシーを未設定のままにするか <ph name="USER_OPTIN_DATA_ENUM_NAME" />（値 1）に設定した場合、ユーザーは管理対象プロファイルに既存の閲覧データを取り込むかどうかを選択できます。プロファイル作成ダイアログのチェックボックスは、デフォルトでオフの状態で表示されます。
+
+このポリシーを <ph name="USER_OPTOUT_DATA_ENUM_NAME" />（値 2）に設定した場合、ユーザーは管理対象プロファイルに既存の閲覧データを取り込むかどうかを選択できます。プロファイル作成ダイアログのチェックボックスは、デフォルトでオンの状態で表示されます。このオプションは管理対象デバイスでのみ許可され、マシンレベルで設定されている場合にのみ有効になります。ログインするアカウントのユーザーレベルでこのオプションを設定しても、効果はありません。
+
+このポリシーを <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" />（値 3）に設定した場合、ユーザーは管理対象プロファイルに既存の閲覧データを取り込めません。プロファイル作成ダイアログのチェックボックスは表示されません。
+
+管理対象プロファイルに既存の閲覧データを取り込むと、現在のプロファイルが管理対象となり、新しいプロファイルは作成されません。
+
+管理対象プロファイルに既存の閲覧データを取り込まない場合、新しいクリーンなプロファイルが作成されます。既存の閲覧データは管理対象外のプロファイルに残り、プロファイル選択ツールで引き続きアクセスできます。</translation>
 <translation id="2769952903507981510">リモート アクセス ホストの必須のドメイン名を設定する</translation>
 <translation id="2770376586681635746">ユーザーが Kerberos アカウントを追加できるかどうかを制御します。
 
@@ -5071,6 +5089,9 @@ UserOnly（1）オプションは非推奨となり、All（0）と同じよう�
 
 このポリシーを未設定のままにした場合、すべてのサイトでグローバル デフォルト値が使用されます。デフォルト値は、<ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" />（アイドル状態の検出のデフォルト設定）ポリシーで設定されていればその値、設定されていなければユーザーの個人設定の値になります。</translation>
 <translation id="4248277954659222481">メディアの自動再生を許可する URL パターンのリストを指定する</translation>
+<translation id="4248722430554973477">このポリシーを True に設定すると、<ph name="PRODUCT_NAME" /> で起動時にデフォルトのブラウザであるかが常に確認され、可能であれば自動的に登録されます。このポリシーを False に設定した場合、<ph name="PRODUCT_NAME" /> でデフォルトであるかどうかが確認されなくなり、このオプションに対するユーザー制御がオフになります。このポリシーを未設定のままにした場合は、<ph name="PRODUCT_NAME" /> でデフォルトに指定するかどうかをユーザーが制御でき、またデフォルトにしない場合はユーザー通知が表示されるかどうかを制御できます。注: <ph name="MS_WIN_NAME" /> 管理者の場合は、Windows 7 が稼働するマシンについてのみ、この設定をオンにできます。それ以後のバージョンについては、<ph name="PRODUCT_NAME" /> を <ph name="HTTPS_PROTOCOL" /> プロトコルと <ph name="HTTP_PROTOCOL" /> プロトコル（必要に応じて <ph name="FTP_PROTOCOL" /> プロトコルとその他のファイル形式）のハンドラにする、「デフォルトのアプリケーション関連付け」ファイルをデプロイする必要があります。詳しくは、Chrome ヘルプ（https://support.google.com/chrome?p=make_chrome_default_win）をご覧ください。
+
+      <ph name="ANDROID_NAME" /> では、<ph name="PRODUCT_NAME" /> をデフォルトのブラウザとして自動的に登録することはできません。このポリシーを True に設定した場合、<ph name="PRODUCT_NAME" /> で初回起動後に、デフォルトのブラウザに設定するよう求めるメッセージは自動的に表示されません。このポリシーを False に設定した場合、初回起動時を含め、<ph name="PRODUCT_NAME" /> をデフォルトのブラウザに設定するよう求めるメッセージは表示されず、設定とアプリのメニューで、このオプションのユーザー コントロールが非表示になります。管理対象デバイスでデフォルトのブラウザを設定するには、<ph name="ANDROID_NAME" /> 管理ソリューションのデフォルトのアプリポリシーを使用します。</translation>
 <translation id="4250680216510889253">いいえ</translation>
 <translation id="4251370222792468420">iOS で特定の種類の混合コンテンツ（HTTPS サイトの HTTP）サブリソースのアップグレードを試行します。
 詳しくは https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md をご覧ください。
@@ -5342,6 +5363,23 @@ WebSQL は M112 で削除されました。</translation>
 <translation id="4447668084338250480">イントラネット リダイレクトの処理</translation>
 <translation id="4449469846627734399">電力ピークシフトの曜日の設定を指定する</translation>
 <translation id="4449545651113180484">画面を時計回りに 270 度回転</translation>
+<translation id="4451614606665615389"><ph name="PRODUCT_NAME" /> がプロキシ構成を動的に取得するために使用するプロビジョニング ドメイン（PvD）のリストを設定します。
+
+このポリシーでは、RFC 8801（「プロビジョニング ドメイン名とデータの検出」）で定義されているプロビジョニング ドメインを表すドメイン名（任意でポートを追加可能、例: 「api.prod.securegateway.goog:443」）のリストを指定できます。ブラウザは、各 PvD について、既知のエンドポイント パス「https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd」に HTTPS リクエストを送信して、対応する JSON 構成を解決します。
+
+リストの各エントリでは、以下を指定します。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: プロビジョニング ドメインの識別子。URL スキーム（「https://」など）やパスは含めず、ドメイン名（任意で末尾に「:port」を追加可能）で指定します。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: オプションの認証構成。未構成または「なし」に設定した場合、認証は行われません。「profile_bearer_token」に設定した場合、ブラウザはログインしているメイン アカウントの指定されたスコープで OAuth2 アクセス トークンを取得し、「Authorization」ヘッダーに「Bearer」トークンとして付加します。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: PvD エンドポイントをクエリする際に含めるカスタム HTTP ヘッダーのオプションのリスト。「profile_id」（デバイス上のブラウザ プロファイルの安定した一意の ID を表し、プロファイルごとの構成のターゲティングを可能にする）、「accept_language」（ブラウザの優先言語を表す）、「is_isolated_mode」（バージョン 161 以降で使用可能、リクエストがアイソレート モードの企業プロファイルから送信されたかどうかに応じて「true」または「false」に展開される）などの動的な値を挿入できます。
+
+取得した構成は、RFC 8801 スキーマに従って解析されます。PvD の JSON ペイロードのプロキシ構成関連のルーティング ルールとプロキシのみが適用されます。このポリシーを未設定のままにした場合、プロビジョニング ドメインはクエリされず、プロキシ構成の取得にも使用されません。
+
+このポリシーをユーザーレベルで設定できるのは、ユーザーがブラウザに関連付けられている場合、ブラウザが管理対象外の場合、または <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> ポリシーがマシンレベルで 1 に設定されている場合のみです。プラットフォーム管理の Android（EMM で管理される仕事用プロファイルまたは完全管理対象デバイス）および iOS（MDM で管理される）デバイスで、ユーザー スコープの <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> を適用するには、Chrome ブラウザ クラウド管理のユーザーが関連付けられているか、マシンレベルで <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> を 1 に設定する必要があります。
+
+このポリシーは、通常のプロファイルとアイソレート モードの企業プロファイルに適用されます。「profile_bearer_token」認証を使用した構成を含め、シークレット モード、ゲスト プロファイル、Android の一時的なカスタムタブには適用されません。設定済みのプロビジョニング ドメインをユーザーが回避できないようにするには、<ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> を設定してシークレット モードを無効にし（Android の一時的なカスタムタブはブロックされないことに注意してください）、<ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> を設定してゲスト プロファイルを無効にします。</translation>
 <translation id="4452653762766030431">ChromeOS でネットワーク ファイル共有を使用できるかどうかを管理する</translation>
 <translation id="445270821089253489">レポートを送信するユーザーとデバイスの情報の種類を制御します。</translation>
 <translation id="4453913621209182880">背景のグラフィックありの印刷のみを許可する</translation>
@@ -7900,6 +7938,7 @@ false に設定した場合、教師はこの機能にアクセスできませ�
 <translation id="6075316301208933536"><ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> が <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" /> に設定されている場合、バッテリーの充電率（%）に基づいて充電を停止するタイミングを <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> の設定によってカスタマイズできます。<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> には <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> より 5% 以上低い値を指定してください。
 
       このポリシーを未設定のままにした場合、<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> のバッテリー充電モードが適用されます。</translation>
+<translation id="6075775203983932320">プロビジョニング ドメインの PvD ID。URL スキームやパスは含めず、ドメイン名（任意で「:port」を追加可能）で指定します。PvD の完全な URL は https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd になります。</translation>
 <translation id="6077759101739558312">このポリシーを有効に設定した場合、セーフ ブラウジングでは指定ドメインが信頼され、危険なリソース（フィッシング、不正なソフトウェア、迷惑ソフトウェアなど）の確認は行われません。セーフ ブラウジングのダウンロード保護サービス（iOS ではサポートされていません）では、指定ドメインでホストされるダウンロードの確認は行われず、パスワード保護サービスでもパスワード再利用の確認は行われません。
 
 このポリシーを未設定のままにした場合、デフォルトのセーフ ブラウジング保護がすべてのリソースに適用されます。
@@ -8181,6 +8220,13 @@ Origin-Agent-Cluster HTTP ヘッダーは、オリジンキー エージェン�
 <translation id="626942726350419209">複数ファイルの自動ダウンロードをサイトに許可する</translation>
 <translation id="6270615143812355589">オーディオ入力を有効にする</translation>
 <translation id="6270791075656665237">QUIC を許可しない</translation>
+<translation id="627113547395002135">メモリを節約するため、タブの破棄（タブで使用されているメモリが解放され、次回表示したときに再読み込みする必要があります）を開始するまでに 1 つの <ph name="PRODUCT_NAME" /> インスタンスで使用できるメモリの量を設定します。
+
+      このポリシーを設定した場合、ブラウザのメモリ使用量が制限を超えると、メモリを節約するためタブの破棄が開始されます。ただし、ブラウザが常にこの制限を超えずに動作する保証はありません。1,024 より小さい値は 1,024 に切り上げられます。
+
+      このポリシーを設定しない場合、ブラウザでパソコンの物理メモリが少なくなったことが検出されたときにのみ、メモリの節約が試行されます。
+
+      <ph name="LINUX_OS_NAME" /> では、メモリ使用量はプロセス全体のプライベート メモリ使用量の合計として測定されます（<ph name="PRODUCT_NAME" /> のタスク マネージャーでの表示に対応）。<ph name="MS_WIN_NAME" /> と <ph name="MAC_OS_NAME" /> では、プロセスごとの常駐セットサイズの合計として測定されます。</translation>
 <translation id="6273015149273504999">
       ユーザーに操作を求めずにログイン画面でサイレント インストールするアプリと拡張機能のリストを指定します。ここで指定されたアプリや拡張機能をユーザーがアンインストールまたは無効化することはできません。
 
