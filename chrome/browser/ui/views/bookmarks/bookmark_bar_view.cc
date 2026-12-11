@@ -1211,9 +1211,7 @@ void BookmarkBarView::BookmarkNodeMoved(const BookmarkParentFolder& old_parent,
   // mouse/touch-device, the location will update accordingly.
   InvalidateDrop();
 
-  if (extensive_bookmarks_changes_ongoing_) {
-    // Delays the call to the end of the extensive changes.
-    // Assumes that the layout will need an update.
+  if (ShouldDeferBookmarkButtonUpdates()) {
     needs_layout_update_after_extensive_changes_ = true;
     return;
   }
@@ -1236,9 +1234,7 @@ void BookmarkBarView::BookmarkNodeAdded(const BookmarkParentFolder& parent,
   // See comment in BookmarkNodeMoved() for details on this.
   InvalidateDrop();
 
-  if (extensive_bookmarks_changes_ongoing_) {
-    // Delays the call to the end of the extensive changes.
-    // Assumes that the layout will need an update.
+  if (ShouldDeferBookmarkButtonUpdates()) {
     needs_layout_update_after_extensive_changes_ = true;
     return;
   }
@@ -1366,14 +1362,11 @@ void BookmarkBarView::OnFaviconUpdateTimerFired(const BookmarkNode* node) {
   bookmark_service_->bookmark_model()->GetFavicon(node);
 }
 
-void BookmarkBarView::ExtensiveBookmarkChangesBeginning() {
-  CHECK(!extensive_bookmarks_changes_ongoing_);
-  extensive_bookmarks_changes_ongoing_ = true;
-}
-
 void BookmarkBarView::ExtensiveBookmarkChangesEnded() {
-  CHECK(extensive_bookmarks_changes_ongoing_);
-  extensive_bookmarks_changes_ongoing_ = false;
+  // An earlier model observer may have started another batch during End.
+  if (bookmark_service_->bookmark_model()->IsDoingExtensiveChanges()) {
+    return;
+  }
 
   if (needs_layout_update_after_extensive_changes_) {
     needs_layout_update_after_extensive_changes_ = false;
@@ -1854,9 +1847,16 @@ void BookmarkBarView::ConfigureButton(const BookmarkNode* node,
   button->SetMaxSize(gfx::Size(bookmark_button_util::kMaxButtonWidth, 0));
 }
 
+bool BookmarkBarView::ShouldDeferBookmarkButtonUpdates() const {
+  // Button indices can remain stale after the model leaves the batch and
+  // before this view handles End.
+  return needs_layout_update_after_extensive_changes_ ||
+         bookmark_service_->bookmark_model()->IsDoingExtensiveChanges();
+}
+
 bool BookmarkBarView::BookmarkNodeAddedImpl(const BookmarkParentFolder& parent,
                                             size_t index) {
-  CHECK(!extensive_bookmarks_changes_ongoing_);
+  CHECK(!ShouldDeferBookmarkButtonUpdates());
 
   const bool needs_layout_and_paint = UpdateOtherAndManagedButtonsVisibility();
   if (parent.as_permanent_folder() != PermanentFolderType::kBookmarkBarNode) {

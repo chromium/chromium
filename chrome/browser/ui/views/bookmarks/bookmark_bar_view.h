@@ -236,7 +236,6 @@ class BookmarkBarView
   void BookmarkParentFolderChildrenReordered(
       const BookmarkParentFolder& folder) override;
   void BookmarkAllUserNodesRemoved() override;
-  void ExtensiveBookmarkChangesBeginning() override;
   void ExtensiveBookmarkChangesEnded() override;
 
   // views::DragController:
@@ -353,6 +352,8 @@ class BookmarkBarView
   void ConfigureButton(const bookmarks::BookmarkNode* node,
                        views::LabelButton* button);
 
+  bool ShouldDeferBookmarkButtonUpdates() const;
+
   // Implementation for BookmarkNodeAddedImpl. Returns true if LayoutAndPaint()
   // is required.
   bool BookmarkNodeAddedImpl(const BookmarkParentFolder& parent, size_t index);
@@ -457,8 +458,7 @@ class BookmarkBarView
   // notification via BookmarkMergedSurfaceServiceObserver.
   bool bookmark_service_loaded_signal_processed_ = false;
 
-  // Used to delay some layout updates when extensive changes are on going.
-  bool extensive_bookmarks_changes_ongoing_ = false;
+  // Whether skipped adds or moves require rebuilding the buttons.
   bool needs_layout_update_after_extensive_changes_ = false;
 
   bool managed_bookmarks_pref_visible_ = false;

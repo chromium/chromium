@@ -15,6 +15,7 @@
 #include "chrome/browser/bookmarks/bookmark_bar_utils.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
+#include "chrome/browser/bookmarks/bookmark_merged_surface_service_observer.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/bookmarks/bookmark_test_helpers.h"
 #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
@@ -202,15 +203,18 @@ class BookmarkBarViewBaseTest : public ChromeViewsTestBase {
     views::test::RunScheduledLayout(bookmark_bar_view());
   }
 
-  // Creates the model, blocking until it loads, then creates the
-  // BookmarkBarView.
-  std::unique_ptr<BookmarkBarView> CreateBookmarkModelAndBookmarkBarView() {
+  // Waits for the bookmark model to load, then creates a view without changing
+  // the fixture's test_helper_.
+  std::unique_ptr<BookmarkBarView> CreateBookmarkBarView() {
     WaitForBookmarkModelToLoad();
-
-    auto bookmark_bar_view = std::make_unique<BookmarkBarView>(
+    return std::make_unique<BookmarkBarView>(
         browser(),
         DesktopBookmarkBarInjector::CreateBookmarkBarUIController(browser()),
         nullptr);
+  }
+
+  std::unique_ptr<BookmarkBarView> CreateBookmarkModelAndBookmarkBarView() {
+    auto bookmark_bar_view = CreateBookmarkBarView();
     test_helper_ =
         std::make_unique<BookmarkBarViewTestHelper>(bookmark_bar_view.get());
     return bookmark_bar_view;
@@ -845,6 +849,50 @@ TEST_F(BookmarkBarViewTest, AllBookmarksButtonVisibilityWithExtensiveChanges) {
   // After extensive changes end, the "All bookmarks" button should no longer be
   // visible since there are no bookmarks in the "Other Bookmarks" folder
   EXPECT_FALSE(bookmark_bar_view()->all_bookmarks_button()->GetVisible());
+}
+
+class BookmarkBarRegistrationObserver
+    : public BookmarkMergedSurfaceServiceObserver {
+ public:
+  void BookmarkMergedSurfaceServiceLoaded() override {}
+  MOCK_METHOD(void,
+              BookmarkNodeAdded,
+              (const BookmarkParentFolder&, size_t),
+              (override));
+  void BookmarkNodesRemoved(
+      const BookmarkParentFolder&,
+      const base::flat_set<const BookmarkNode*>&) override {}
+  void BookmarkNodeMoved(const BookmarkParentFolder&,
+                         size_t,
+                         const BookmarkParentFolder&,
+                         size_t) override {}
+  void BookmarkNodeChanged(const BookmarkNode*) override {}
+  void BookmarkNodeFaviconChanged(const BookmarkNode*) override {}
+  void BookmarkParentFolderChildrenReordered(
+      const BookmarkParentFolder&) override {}
+  void BookmarkAllUserNodesRemoved() override {}
+};
+
+TEST_F(BookmarkBarViewTest, RegisterDuringBookmarkNodeAddedInExtensiveChanges) {
+  std::unique_ptr<BookmarkBarView> new_bar;
+  BookmarkBarRegistrationObserver observer;
+  EXPECT_CALL(observer, BookmarkNodeAdded)
+      .WillOnce([&](const BookmarkParentFolder&, size_t) {
+        new_bar = CreateBookmarkBarView();
+      });
+  service()->AddObserver(&observer);
+  model()->BeginExtensiveChanges();
+  model()->AddFolder(model()->bookmark_bar_node(), 0, u"added during batch");
+  model()->EndExtensiveChanges();
+  service()->RemoveObserver(&observer);
+
+  ASSERT_TRUE(new_bar);
+  BookmarkBarViewTestHelper new_bar_helper(new_bar.get());
+  new_bar->SetBounds(0, 0, 1000, 40);
+  views::test::RunScheduledLayout(new_bar.get());
+  ASSERT_EQ(1u, new_bar_helper.GetBookmarkButtonCount());
+  EXPECT_EQ(u"added during batch",
+            new_bar_helper.GetBookmarkButton(0)->GetText());
 }
 
 TEST_F(BookmarkBarViewInWidgetTest, UpdateTooltipText) {
