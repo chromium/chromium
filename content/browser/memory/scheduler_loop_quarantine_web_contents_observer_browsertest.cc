@@ -11,6 +11,7 @@
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
+#include "content/common/features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -203,30 +204,53 @@ bool IsQuarantineActive() {
   return branch_accessor.IsQuarantined(ptr);
 }
 
-// A helper class that we use be able to check mid navigation if the quarantine
-// is active. It will fail the test if the quarantine is active during the
-// ReadyToCommitNavigation stage.
-class TestQuarantinePausedWebContentsObserver
+// A helper class that checks mid-navigation whether the quarantine is active
+// during ReadyToCommitNavigation.
+class TestQuarantineStateWebContentsObserver
     : public WebContentsObserver,
-      public WebContentsUserData<TestQuarantinePausedWebContentsObserver> {
-  explicit TestQuarantinePausedWebContentsObserver(WebContents* web_contents)
-      : WebContentsObserver(web_contents),
-        WebContentsUserData<TestQuarantinePausedWebContentsObserver>(
-            *web_contents) {}
-
-  void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
-    EXPECT_FALSE(IsQuarantineActive());
-  }
+      public WebContentsUserData<TestQuarantineStateWebContentsObserver> {
+ public:
+  bool saw_ready_to_commit() const { return saw_ready_to_commit_; }
 
  private:
-  friend class WebContentsUserData<TestQuarantinePausedWebContentsObserver>;
+  TestQuarantineStateWebContentsObserver(WebContents* web_contents,
+                                         bool expect_active)
+      : WebContentsObserver(web_contents),
+        WebContentsUserData<TestQuarantineStateWebContentsObserver>(
+            *web_contents),
+        expect_active_(expect_active) {}
+
+  void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override {
+    saw_ready_to_commit_ = true;
+    EXPECT_EQ(expect_active_, IsQuarantineActive());
+  }
+
+  const bool expect_active_;
+  bool saw_ready_to_commit_ = false;
+  friend class WebContentsUserData<TestQuarantineStateWebContentsObserver>;
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 
-WEB_CONTENTS_USER_DATA_KEY_IMPL(TestQuarantinePausedWebContentsObserver);
+WEB_CONTENTS_USER_DATA_KEY_IMPL(TestQuarantineStateWebContentsObserver);
+
+class SchedulerLoopQuarantineWebContentsObserverBrowserTestNoExcludeNavigations
+    : public SchedulerLoopQuarantineWebContentsObserverBrowserTestBase {
+ public:
+  SchedulerLoopQuarantineWebContentsObserverBrowserTestNoExcludeNavigations() {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{base::features::kPartitionAllocSchedulerLoopQuarantine,
+          {{base::features::kPartitionAllocSchedulerLoopQuarantineConfig.name,
+            GetQuarantineConfigJson()}}},
+         {base::features::kPartitionAllocWithAdvancedChecks, {}}},
+        {features::kExcludeNavigationsFromSchedulerLoopQuarantine});
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+};
 
 IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
-                       SecondNavigationPausesQuarantine) {
+                       SecondNavigationPausesQuarantineByDefault) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_FALSE(SchedulerLoopQuarantineWebContentsObserver::
                    AlreadyTriggeredReconfiguration());
@@ -234,18 +258,66 @@ IN_PROC_BROWSER_TEST_F(SchedulerLoopQuarantineWebContentsObserverBrowserTest,
   const GURL url1 = embedded_test_server()->GetURL("/empty.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url1));
 
-  // If the PartitionAllocAsMalloc is built then this will be true.
-  EXPECT_EQ(use_partition_alloc_as_malloc_,
-            SchedulerLoopQuarantineWebContentsObserver::
-                AlreadyTriggeredReconfiguration());
+  EXPECT_TRUE(SchedulerLoopQuarantineWebContentsObserver::
+                  AlreadyTriggeredReconfiguration());
+  // With kExcludeNavigationsFromSchedulerLoopQuarantine enabled by default, the
+  // observer stays attached after reconfiguration and new WebContents also
+  // attach one.
+  EXPECT_NE(nullptr,
+            SchedulerLoopQuarantineWebContentsObserver::FromWebContents(
+                web_contents()));
+  Shell* second_shell = CreateBrowser();
+  EXPECT_NE(nullptr,
+            SchedulerLoopQuarantineWebContentsObserver::FromWebContents(
+                second_shell->web_contents()));
 
   // Before the navigation starts the quarantine is still active.
   EXPECT_TRUE(IsQuarantineActive());
-  // The second navigation should block the quarantine.
-  TestQuarantinePausedWebContentsObserver::CreateForWebContents(web_contents());
+  // With kExcludeNavigationsFromSchedulerLoopQuarantine enabled by default, the
+  // second navigation pauses the quarantine until it finishes.
+  TestQuarantineStateWebContentsObserver::CreateForWebContents(
+      web_contents(), /*expect_active=*/false);
   const GURL url2 = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(NavigateToURL(web_contents(), url2));
-  // But after the navigation finishes it should be active again.
+  EXPECT_TRUE(
+      TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+          ->saw_ready_to_commit());
+  // After the navigation finishes it should be active again.
+  EXPECT_TRUE(IsQuarantineActive());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SchedulerLoopQuarantineWebContentsObserverBrowserTestNoExcludeNavigations,
+    SecondNavigationDoesNotPauseQuarantineWhenDisabled) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_FALSE(SchedulerLoopQuarantineWebContentsObserver::
+                   AlreadyTriggeredReconfiguration());
+
+  const GURL url1 = embedded_test_server()->GetURL("/empty.html");
+  ASSERT_TRUE(NavigateToURL(web_contents(), url1));
+
+  EXPECT_TRUE(SchedulerLoopQuarantineWebContentsObserver::
+                  AlreadyTriggeredReconfiguration());
+  // With kExcludeNavigationsFromSchedulerLoopQuarantine disabled, the observer
+  // detaches after reconfiguration and new WebContents skip attaching one.
+  EXPECT_EQ(nullptr,
+            SchedulerLoopQuarantineWebContentsObserver::FromWebContents(
+                web_contents()));
+  Shell* second_shell = CreateBrowser();
+  EXPECT_EQ(nullptr,
+            SchedulerLoopQuarantineWebContentsObserver::FromWebContents(
+                second_shell->web_contents()));
+
+  // Before, during, and after the second navigation the quarantine stays active
+  // when kExcludeNavigationsFromSchedulerLoopQuarantine is disabled.
+  EXPECT_TRUE(IsQuarantineActive());
+  TestQuarantineStateWebContentsObserver::CreateForWebContents(
+      web_contents(), /*expect_active=*/true);
+  const GURL url2 = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(NavigateToURL(web_contents(), url2));
+  EXPECT_TRUE(
+      TestQuarantineStateWebContentsObserver::FromWebContents(web_contents())
+          ->saw_ready_to_commit());
   EXPECT_TRUE(IsQuarantineActive());
 }
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)

@@ -300,6 +300,13 @@ BASE_FEATURE(kEnforceSameDocumentOriginInvariants,
 BASE_FEATURE(kEnforceWorkerScriptSameOriginCheck,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, primary main-frame navigations pause the browser UI thread's
+// PartitionAlloc SchedulerLoopQuarantine for the lifetime of the
+// NavigationHandle. Enabled by default to preserve existing behavior; gated for
+// Finch removal evaluation (https://crbug.com/584611989).
+BASE_FEATURE(kExcludeNavigationsFromSchedulerLoopQuarantine,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Content counterpart of ExperimentalContentSecurityPolicyFeatures in
 // third_party/blink/renderer/platform/runtime_enabled_features.json5. Enables
 // experimental Content Security Policy features ('navigate-to').

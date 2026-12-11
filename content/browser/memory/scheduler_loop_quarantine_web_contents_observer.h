@@ -55,15 +55,19 @@ class CONTENT_EXPORT SchedulerLoopQuarantineWebContentsObserver
   //    quarantine until the browser has finished its initial startup and is
   //    actually committing the first webpage, to avoid regressing startup
   //    metrics. Because of this, `DidStartNavigation` exits early, and
-  //    `ReadyToCommitNavigation` does the one-time global setup and then
-  //    immediately pauses the quarantine for the remainder of that navigation.
+  //    `ReadyToCommitNavigation` does the one-time global setup (and, when
+  //    `features::kExcludeNavigationsFromSchedulerLoopQuarantine` is enabled,
+  //    immediately pauses the quarantine for the remainder of that navigation;
+  //    otherwise detaches the observer).
   //
   // 2. Subsequent Navigations: Once the quarantine is configured and running
-  //    globally (`g_reconfiguration_done` == true), we want to pause it as
-  //    early as possible for all new navigations to prevent performance
-  //    regressions during the network phase and tab switching. Thus,
-  //    `DidStartNavigation` creates the exclusion immediately, and
-  //    `ReadyToCommitNavigation` does nothing (exits early).
+  //    globally (`g_reconfiguration_done` == true), if
+  //    `features::kExcludeNavigationsFromSchedulerLoopQuarantine` is enabled
+  //    (default), `DidStartNavigation` pauses the quarantine for the lifetime
+  //    of the primary main-frame `NavigationHandle`, and
+  //    `ReadyToCommitNavigation` exits early. When the feature is disabled,
+  //    observers detach after reconfiguration and new WebContents do not attach
+  //    one.
   void DidStartNavigation(NavigationHandle* navigation_handle) override;
   void ReadyToCommitNavigation(NavigationHandle* navigation_handle) override;
 

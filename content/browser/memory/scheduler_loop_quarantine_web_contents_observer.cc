@@ -4,7 +4,9 @@
 
 #include "content/browser/memory/scheduler_loop_quarantine_web_contents_observer.h"
 
+#include "base/feature_list.h"
 #include "base/memory/safety_checks.h"
+#include "content/common/features.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_handle_user_data.h"
@@ -76,6 +78,10 @@ SchedulerLoopQuarantineWebContentsObserver::
 void SchedulerLoopQuarantineWebContentsObserver::DidStartNavigation(
     NavigationHandle* navigation_handle) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
+  if (!base::FeatureList::IsEnabled(
+          features::kExcludeNavigationsFromSchedulerLoopQuarantine)) {
+    return;
+  }
   // If the quarantine hasn't been configured yet, there is no need to disable
   // the quarantine.
   if (!g_reconfiguration_done ||
@@ -92,8 +98,13 @@ void SchedulerLoopQuarantineWebContentsObserver::DidStartNavigation(
 void SchedulerLoopQuarantineWebContentsObserver::ReadyToCommitNavigation(
     NavigationHandle* navigation_handle) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
+  const bool exclude_navigations = base::FeatureList::IsEnabled(
+      features::kExcludeNavigationsFromSchedulerLoopQuarantine);
   if (g_reconfiguration_done) {
     // Some other WebContents has already triggered the reconfiguration.
+    if (!exclude_navigations) {
+      web_contents()->RemoveUserData(UserDataKey());  // will delete `this`.
+    }
     return;
   }
   // SAFETY: We want to start the quarantine/zapping of free'd memory if it is
@@ -110,12 +121,17 @@ void SchedulerLoopQuarantineWebContentsObserver::ReadyToCommitNavigation(
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   base::allocator::ReconfigureSchedulerLoopQuarantineBranch(
       base::allocator::SchedulerLoopQuarantineBranchType::kMain);
-  // We currently opt navigation code out of the quarantine which is normally
-  // done in DidStartNavigation, but because we hadn't configured yet we need to
-  // do it now.
-  QuarantineExclusionHolder::CreateForNavigationHandle(*navigation_handle);
+  if (exclude_navigations) {
+    // Opt navigation code out of the quarantine, which is normally done in
+    // DidStartNavigation, but because we hadn't configured yet we do it now.
+    QuarantineExclusionHolder::CreateForNavigationHandle(*navigation_handle);
+  }
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
   g_reconfiguration_done = true;
+  if (!exclude_navigations) {
+    web_contents()->RemoveUserData(UserDataKey());  // will delete `this`.
+    // `this` is now deleted; do not touch anything here anymore.
+  }
   return;
 }
 
@@ -126,7 +142,10 @@ void SchedulerLoopQuarantineWebContentsObserver::MaybeCreateForWebContents(
   // Without PartitionAlloc there is nothing to reconfigure, so skip creating
   // the observer entirely.
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
-  if (base::allocator::IsSchedulerLoopQuarantineEnabled("")) {
+  if (base::allocator::IsSchedulerLoopQuarantineEnabled("") &&
+      (base::FeatureList::IsEnabled(
+           features::kExcludeNavigationsFromSchedulerLoopQuarantine) ||
+       !AlreadyTriggeredReconfiguration())) {
     SchedulerLoopQuarantineWebContentsObserver::CreateForWebContents(
         web_contents);
   }
