@@ -88,6 +88,7 @@ robolectric_library("junit") {
 
   sources = [
     "android/junit/src/org/chromium/chrome/browser/partnerbookmarks/PartnerBookmarksFaviconThrottleTest.java",
+    "android/junit/src/org/chromium/chrome/browser/partnerbookmarks/PartnerBookmarksProviderIteratorTest.java",
     "android/junit/src/org/chromium/chrome/browser/partnerbookmarks/PartnerBookmarksReaderTest.java",
   ]
 
