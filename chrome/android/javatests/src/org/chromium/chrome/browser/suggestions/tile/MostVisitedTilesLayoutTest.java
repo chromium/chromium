@@ -47,7 +47,6 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.offlinepages.OfflinePageItem;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.suggestions.SuggestionsUiDelegateImpl;
 import org.chromium.chrome.browser.ui.native_page.TouchEnabledDelegate;
@@ -348,7 +347,7 @@ public class MostVisitedTilesLayoutTest {
         ChromeActivity activity = mActivityTestRule.getActivity();
 
         // TODO (https://crbug.com/40680929):  Add incognito mode tests.
-        Profile profile = ProfileManager.getLastUsedRegularProfile();
+        Profile profile = mActivityTestRule.getProfile(/* incognito= */ false);
         mSuggestionsUiDelegate =
                 new SuggestionsUiDelegateImpl(null, profile, null, activity.getSnackbarManager());
 

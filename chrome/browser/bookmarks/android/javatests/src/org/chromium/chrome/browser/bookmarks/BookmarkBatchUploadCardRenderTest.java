@@ -27,7 +27,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.SyncTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -72,7 +71,8 @@ public class BookmarkBatchUploadCardRenderTest {
         runOnUiThreadBlocking(
                 () -> {
                     mBookmarkModel =
-                            BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
+                            BookmarkModel.getForProfile(
+                                    mActivityTestRule.getProfile(/* incognito= */ false));
                     mBookmarkModel.loadEmptyPartnerBookmarkShimForTesting();
                 });
         BookmarkTestUtil.waitForBookmarkModelLoaded();
