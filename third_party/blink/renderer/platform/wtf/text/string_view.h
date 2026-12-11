@@ -17,6 +17,8 @@
 #include "third_party/blink/renderer/platform/wtf/forward.h"
 #include "third_party/blink/renderer/platform/wtf/get_ptr.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_split_internal.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 #if DCHECK_IS_ON()
 #include "base/memory/scoped_refptr.h"
@@ -439,18 +441,44 @@ class WTF_EXPORT StringView {
   [[nodiscard]] StringView StripWhiteSpace(
       IsWhiteSpaceFunctionPtr predicate) const;
 
-  // Returns a list of substrings of `this`, separated by `separator`.
+  // Returns a list of substrings of `this`, separated by `separator`. The
+  // returned substrings are views and must not outlive the underlying string.
   //
   // `StringView("a,,b").Split(',')` produces ["a", "", "b"], and
   // `StringView("").Split(',')` produces [""].
   Vector<StringView> Split(UChar separator) const;
 
-  // Returns a list of substrings of `this`, separated by `separator`.
-  // This doesn't produce empty substrings.
+  // Returns a list of substrings of `this`, separated by the positions where
+  // `finder` returns a length. The returned substrings are views and must not
+  // outlive the underlying string.
+  //
+  // `finder` must be a callable object that takes `const StringView&` and
+  // `size_type index` and returns the length of the separator if `index`
+  // points to a separator, or `std::nullopt` otherwise. Returning 0 splits
+  // before `index` without consuming a character.
+  template <typename Finder>
+    requires(string_internal::SplitFinder<Finder>)
+  Vector<StringView> Split(Finder&& finder) const;
+
+  // Returns a list of non-empty substrings of `this`, separated by
+  // `separator`. The returned substrings are views and must not outlive the
+  // underlying string.
   //
   // `StringView(" a  b").SplitSkippingEmpty(' ')` produces ["a", "b"], and
   // `StringView("").SplitSkippingEmpty(',')` produces an empty list.
   Vector<StringView> SplitSkippingEmpty(UChar separator) const;
+
+  // Returns a list of non-empty substrings of `this`, separated by the
+  // positions where `finder` returns a length. The returned substrings are
+  // views and must not outlive the underlying string.
+  //
+  // `finder` must be a callable object that takes `const StringView&` and
+  // `size_type index` and returns the length of the separator if `index`
+  // points to a separator, or `std::nullopt` otherwise. Returning 0 splits
+  // before `index` without consuming a character.
+  template <typename Finder>
+    requires(string_internal::SplitFinder<Finder>)
+  Vector<StringView> SplitSkippingEmpty(Finder&& finder) const;
 
   // Returns a version suitable for gtest and base/logging.*.  It prepends and
   // appends double-quotes, and escapes characters other than ASCII printables.
@@ -637,6 +665,21 @@ inline bool StringView::IsAllSpecialCharacters() const {
   }
   auto span = Span16();
   return std::all_of(span.begin(), span.end(), is_special_character);
+}
+
+template <typename Finder>
+  requires(string_internal::SplitFinder<Finder>)
+inline Vector<StringView> StringView::Split(Finder&& finder) const {
+  return string_internal::SplitByFinder</* allow_empty_entries */ true>(*this,
+                                                                        finder);
+}
+
+template <typename Finder>
+  requires(string_internal::SplitFinder<Finder>)
+inline Vector<StringView> StringView::SplitSkippingEmpty(
+    Finder&& finder) const {
+  return string_internal::SplitByFinder</* allow_empty_entries */ false>(
+      *this, finder);
 }
 
 WTF_EXPORT std::ostream& operator<<(std::ostream&, const StringView&);

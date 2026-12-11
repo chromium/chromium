@@ -28,9 +28,7 @@
 
 #include <array>
 #include <iosfwd>
-#include <optional>
 #include <string_view>
-#include <type_traits>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
@@ -38,6 +36,7 @@
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_split_internal.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_export.h"
 #include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
@@ -597,62 +596,59 @@ class WTF_EXPORT String {
   // Return the string with case folded for case insensitive comparison.
   [[nodiscard]] String FoldCase() const;
 
-  // Returns a list of substrings of `this`, separated by `separator`.
-  // This function copies the content of the string. Please consider if
-  // StringView::Split() is applicable.
+  // Returns a list of substrings of `this`, separated by `separator`. The
+  // returned substrings are copied from `this`; prefer `StringView::Split()`
+  // if copies are not needed.
   //
   // `String("a, , b").Split(", ")` produces ["a", "", "b"], and
   // `String("").Split(",")` produces [""].
   Vector<String> Split(const StringView& separator) const;
-  // Returns a list of substrings of `this`, separated by `separator`.
-  // This function copies the content of the string. Please consider if
-  // StringView::Split() is applicable.
+
+  // Returns a list of substrings of `this`, separated by `separator`. The
+  // returned substrings are copied from `this`; prefer `StringView::Split()`
+  // if copies are not needed.
   //
   // `String("a,,b").Split(',')` produces ["a", "", "b"], and
   // `String("").Split(',')` produces [""].
   Vector<String> Split(UChar separator) const;
 
   // Returns a list of substrings of `this`, separated by the positions where
-  // `finder` returns a length.
+  // `finder` returns a length. The returned substrings are copied from `this`;
+  // prefer `StringView::Split()` if copies are not needed.
   //
-  // `finder` should be a callable object that takes `StringView` and
-  // `size_type` and returns the length of the separator if the specified offset
-  // points to a separator, or std::nullopt otherwise.
+  // `finder` must be a callable object that takes `const StringView&` and
+  // `size_type index` and returns the length of the separator if `index`
+  // points to a separator, or `std::nullopt` otherwise. Returning 0 splits
+  // before `index` without consuming a character.
   template <typename Finder>
-    requires requires(Finder finder, const StringView& s, size_type pos) {
-      requires std::is_same_v<decltype(finder(s, pos)),
-                              std::optional<size_type>>;
-    }
-  Vector<String> Split(Finder finder) const {
-    return internal::SplitByFinder<String, Finder,
-                                   /* allow_empty_entries */ true>(*this,
-                                                                   finder);
+    requires(string_internal::SplitFinder<Finder>)
+  Vector<String> Split(Finder&& finder) const {
+    return string_internal::SplitByFinder</* allow_empty_entries */ true>(
+        *this, finder);
   }
 
-  // Returns a list of substrings of `this`, separated by `separator`.
-  // This doesn't produce empty substrings.
-  // This function copies the content of the string. Please consider if
-  // StringView::SplitSkippingEmpty() is applicable.
+  // Returns a list of non-empty substrings of `this`, separated by
+  // `separator`. The returned substrings are copied from `this`; prefer
+  // `StringView::SplitSkippingEmpty()` if copies are not needed.
   //
   // `String(" a  b").SplitSkippingEmpty(' ')` produces ["a", "b"], and
   // `String("").SplitSkippingEmpty(',')` produces an empty list.
   Vector<String> SplitSkippingEmpty(UChar separator) const;
 
-  // Returns a list of substrings of `this`, separated by the positions where
-  // `finder` returns a length. This doesn't produce empty substrings.
+  // Returns a list of non-empty substrings of `this`, separated by the
+  // positions where `finder` returns a length. The returned substrings are
+  // copied from `this`; prefer `StringView::SplitSkippingEmpty()` if copies
+  // are not needed.
   //
-  // `finder` should be a callable object that takes `StringView` and
-  // `size_type` and returns the length of the separator if the specified offset
-  // points to a separator, or std::nullopt otherwise.
+  // `finder` must be a callable object that takes `const StringView&` and
+  // `size_type index` and returns the length of the separator if `index`
+  // points to a separator, or `std::nullopt` otherwise. Returning 0 splits
+  // before `index` without consuming a character.
   template <typename Finder>
-    requires requires(Finder finder, const StringView& s, size_type pos) {
-      requires std::is_same_v<decltype(finder(s, pos)),
-                              std::optional<size_type>>;
-    }
-  Vector<String> SplitSkippingEmpty(Finder finder) const {
-    return internal::SplitByFinder<String, Finder,
-                                   /* allow_empty_entries */ false>(*this,
-                                                                    finder);
+    requires(string_internal::SplitFinder<Finder>)
+  Vector<String> SplitSkippingEmpty(Finder&& finder) const {
+    return string_internal::SplitByFinder</* allow_empty_entries */ false>(
+        *this, finder);
   }
 
 #ifdef __OBJC__

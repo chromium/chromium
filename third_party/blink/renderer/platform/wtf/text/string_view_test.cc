@@ -4,8 +4,11 @@
 
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 
+#include <optional>
+
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_names.h"
@@ -15,6 +18,9 @@
 namespace blink {
 
 namespace {
+
+using ::testing::ElementsAre;
+using ::testing::IsEmpty;
 
 const LChar* Address8(const StringImpl& impl, size_t offset = 0) {
   return offset ? impl.Span8().subspan(offset).data() : impl.Span8().data();
@@ -1137,6 +1143,72 @@ TEST(StringViewTest, SplitByChar) {
   EXPECT_EQ("foo", result[0]);
   EXPECT_EQ("", result[1]);
   EXPECT_EQ("bar", result[2]);
+}
+
+TEST(StringViewTest, SplitByFinder) {
+  auto char_finder = [](UChar sep) {
+    return [sep](const StringView& str,
+                 wtf_size_t pos) -> std::optional<wtf_size_t> {
+      return str.CodePointAt(pos) == sep ? std::make_optional(1u)
+                                         : std::nullopt;
+    };
+  };
+
+  // Null and empty views.
+  EXPECT_THAT(StringView().Split(char_finder(',')), ElementsAre(StringView()));
+  EXPECT_THAT(StringView("").Split(char_finder(',')),
+              ElementsAre(StringView("")));
+  EXPECT_THAT(StringView().SplitSkippingEmpty(char_finder(',')), IsEmpty());
+  EXPECT_THAT(StringView("").SplitSkippingEmpty(char_finder(',')), IsEmpty());
+
+  // Zero-length separator (split into individual characters).
+  auto always_zero_finder = [](const StringView&,
+                               wtf_size_t) -> std::optional<wtf_size_t> {
+    return 0u;
+  };
+  EXPECT_THAT(StringView("ab").Split(always_zero_finder),
+              ElementsAre("", "a", "b"));
+  EXPECT_THAT(StringView("ab").SplitSkippingEmpty(always_zero_finder),
+              ElementsAre("a", "b"));
+
+  // Variable-length separators (\n and \r\n).
+  auto eol_finder = [](const StringView& str,
+                       wtf_size_t pos) -> std::optional<wtf_size_t> {
+    auto sub = str.subview(pos);
+    return sub.starts_with('\n')     ? std::make_optional(1u)
+           : sub.starts_with("\r\n") ? std::make_optional(2u)
+                                     : std::nullopt;
+  };
+  EXPECT_THAT(StringView("\nfoo\n\r\nbaz\r\n").Split(eol_finder),
+              ElementsAre("", "foo", "", "baz", ""));
+  EXPECT_THAT(StringView("\nfoo\n\r\nbaz\r\n").SplitSkippingEmpty(eol_finder),
+              ElementsAre("foo", "baz"));
+
+  // Non-zero offset 8-bit view preserves backing buffer pointers, ignores
+  // separators outside the subview bounds, and handles inputs with no
+  // separator.
+  String base8(",foo,bar,,baz,");
+  StringView sub8(base8, 1, 12);
+  auto result8 = sub8.Split(char_finder(','));
+  ASSERT_THAT(result8, ElementsAre("foo", "bar", "", "baz"));
+  EXPECT_EQ(Address8(base8, 1), Address8(result8[0]));
+  EXPECT_EQ(Address8(base8, 10), Address8(result8[3]));
+  EXPECT_THAT(sub8.SplitSkippingEmpty(char_finder(',')),
+              ElementsAre("foo", "bar", "baz"));
+  auto no_match = sub8.Split(char_finder(';'));
+  ASSERT_THAT(no_match, ElementsAre("foo,bar,,baz"));
+  EXPECT_EQ(Address8(base8, 1), Address8(no_match[0]));
+
+  // Non-zero offset 16-bit view with non-ASCII separator.
+  String base16(u"\u3000foo\u3000\u3000bar\u3000");
+  StringView sub16(base16, 1, 8);
+  auto result16 = sub16.Split(char_finder(uchar::kIdeographicSpace));
+  ASSERT_THAT(result16, ElementsAre("foo", "", "bar"));
+  EXPECT_FALSE(result16[0].Is8Bit());
+  EXPECT_EQ(Address16(base16, 1), Address16(result16[0]));
+  EXPECT_EQ(Address16(base16, 6), Address16(result16[2]));
+  EXPECT_THAT(sub16.SplitSkippingEmpty(char_finder(uchar::kIdeographicSpace)),
+              ElementsAre("foo", "bar"));
 }
 
 TEST(StringViewTest, ContainsNoAsciiUpper) {
