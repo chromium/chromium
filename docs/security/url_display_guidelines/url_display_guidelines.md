@@ -38,7 +38,7 @@ If the URL display only applies to secure URLs (for example, a permission prompt
 
 More detailed guidance follows.
 
-### Show Origins At All Times
+### Show Origins At All Times {#show-origins-at-all-times}
 
 To avoid spoofing, the current best practice is to always show the
 origin. Whenever the user is interacting with web content, they might be making
@@ -50,7 +50,7 @@ It’s also important to show an origin when Chrome is explicitly asking the use
 
 Currently, in Chrome, origins are hidden in the following special cases:
 
-* Chrome for Android, when a user scrolls down
+* Chrome on Android and iOS, when a user scrolls down
 
 * Fullscreen mode across platforms
 
@@ -61,6 +61,41 @@ Currently, in Chrome, origins are hidden in the following special cases:
 * Installed PWAs on Desktop after animation
 
     * The origin is shown in the install dialog
+
+Keeping the origin visible and legible in practice requires additional
+safeguards beyond merely including an address bar in the UI:
+
+* **Prevent web-controlled hiding**: Outside the special cases above (such as
+  an active fullscreen session or user-initiated scroll on mobile), web content
+  must not be able to programmatically keep the address bar persistently
+  hidden—which would let a malicious page draw a fake address bar at the top of
+  the viewport.
+
+* **Preserve a readable minimum width**: The address bar must maintain a
+  readable minimum width so surrounding UI or window resizing cannot squeeze
+  the origin out of view.
+
+* **Keep the origin visible above the virtual keyboard for bottom-anchored
+  mobile address bars**: On mobile platforms that offer a bottom-anchored
+  address bar (such as Chrome on Android and iOS), focusing any editable element
+  on a web page should force browser controls visible and display the page's
+  origin directly above the virtual keyboard (for example, via the top toolbar
+  or a collapsed Mini Origin Bar). Otherwise, a malicious page could scroll the
+  bottom bar out of view and draw a fake address bar above the keyboard during
+  credential entry.
+
+* **Preserve text contrast across dynamic `theme-color` changes**: Toolbar
+  containers that adapt to a web page's `theme-color` must keep the toolbar
+  background color and URL text contrast synchronized across dynamic changes so
+  a page cannot render the origin text illegible.
+
+* **Note on mobile toolbar occlusion without spoofing leverage**: Because mobile
+  browsers routinely hide the address bar during page scrolling, UI glitches
+  that merely prevent the toolbar (or Mini Origin Bar) from reappearing or
+  partially occlude it with native browser or OS UI—without displaying a false
+  origin or allowing web content to draw a spoofed address bar in the vacated
+  space—are generally treated in Chrome as low-impact or non-security functional
+  bugs rather than origin-spoofing vulnerabilities.
 
 ### Use Only Security-Reviewed Libraries to Canonicalize and Parse Strings into URLs
 
@@ -102,6 +137,8 @@ Do not attempt to write your own canonicalizer.
 
     * If in a space-constrained environment, it's acceptable to use registrable domain instead of the full origin.
 
+    * Disable URL simplification (elision) on pages with certificate errors so the full scheme and URL remain visible.
+
 ### Eliding URLs
 
 * tl;dr: use [`url_formatter::ElideUrl`](https://source.chromium.org/chromium/chromium/src/+/main:components/url_formatter/elide_url.h;l=40;drc=9bf53ab9128027a4a3df5cc10485e7962ddfad4d;bpv=1;bpt=1?q=url_formatter::ElideUrl&sq=&ss=chromium%2Fchromium%2Fsrc)
@@ -112,6 +149,8 @@ Do not attempt to write your own canonicalizer.
 
  ![URL elision examples](elision.jpg)
 
+* For hostless schemes (such as `data:` or `about:blank`), anchor the beginning of the URL when scrolling or truncating so the leading scheme is never pushed out of view.
+
 ### Highlighting
 
 If showing the full URL is deemed necessary, consider highlighting to help the user focus on the most security relevant information in the URL.
@@ -121,6 +160,8 @@ If showing the full URL is deemed necessary, consider highlighting to help the u
 ![URL highlighting example](highlighting.png)
 
 (Note that Chrome's omnibox does [not](https://bugs.chromium.org/p/chromium/issues/detail?id=527638#c6) currently do this style of highlighting.)
+
+* When highlighting the host of a full URL, emphasize only the scheme for hostless schemes such as `data:` (dimming the payload so arbitrary text cannot masquerade as a domain), and emphasize the inner origin's host for wrapper schemes such as `view-source:`, `blob:`, and `filesystem:`.
 
 ### URL Length
 
@@ -177,6 +218,8 @@ Chrome’s [`FormatURLForSecurityDisplay`](https://cs.chromium.org/chromium/src/
     * Follow the advice in [Sneaky Unicode Characters](#sneakyunicode) below to remove all explicit overrides.
 
     * Wrap the URL in U+202A ... U+202C, so that it is forced to appear in a LTR paragraph. The URL standard (both [RFC 3987](https://www.ietf.org/rfc/rfc3987.txt) and https://url.spec.whatwg.org) mandate that URLs are displayed in LTR paragraphs, no matter what they contain.
+
+    * Mixed URL/text controls (such as an address bar or suggestion popup) must still force an LTR base paragraph direction whenever displaying a URL, even if natural text directionality is preserved for search queries.
 
 <a name="sneakyunicode"></a>
 #### Sneaky Unicode Characters
