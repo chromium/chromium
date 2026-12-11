@@ -9,7 +9,6 @@
 #import "base/functional/callback_helpers.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
-#import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
@@ -47,6 +46,7 @@
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -137,7 +137,6 @@ NSString* const kExpectedTakeoverUserResponse = @"Give back task";
 class GeminiActuationHandlerTest : public PlatformTest {
  public:
   GeminiActuationHandlerTest() {
-    scoped_feature_list_.InitAndEnableFeature(kActorTools);
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(actor::ActorServiceFactory::GetInstance(),
                               actor::ActorServiceFactory::GetDefaultFactory());
@@ -413,9 +412,9 @@ class GeminiActuationHandlerTest : public PlatformTest {
     EXPECT_EQ(kFakeWebStateID, actions_result.tabs(0).id());
   }
 
-  base::test::TaskEnvironment task_environment_;
+  base::test::ScopedFeatureList scoped_feature_list_{kActorTools};
+  web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
-  base::test::ScopedFeatureList scoped_feature_list_;
   actor::NullEnterprisePolicyChecker policy_checker_;
   std::unique_ptr<TestProfileIOS> profile_;
   raw_ptr<actor::ActorService> actor_service_;
