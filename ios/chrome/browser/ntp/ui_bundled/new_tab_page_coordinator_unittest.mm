@@ -1125,7 +1125,7 @@ TEST_F(NewTabPageCoordinatorTest,
 TEST_F(NewTabPageCoordinatorTest, OpenIncognitoSearchIgnoredWhenDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      /*enabled_features=*/{kAIMNTPEntrypointTablet},
+      /*enabled_features=*/{},
       /*disabled_features=*/{kNewTabPageRedesign, kAimButtonRefactor});
 
   static_cast<TestProfileIOS*>(GetProfile())
@@ -1197,8 +1197,7 @@ TEST_F(NewTabPageCoordinatorTest,
   feature_list.InitWithFeaturesAndParameters(
       {{kAimButtonRefactor,
         {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
-                                          AimButtonRefactorArm::kAimAsMvt))}}},
-       {kAIMNTPEntrypointTablet, {}}},
+                                          AimButtonRefactorArm::kAimAsMvt))}}}},
       /*disabled_features=*/{kNewTabPageRedesign});
 
   static_cast<TestProfileIOS*>(GetProfile())

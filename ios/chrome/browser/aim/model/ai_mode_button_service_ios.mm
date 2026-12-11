@@ -7,7 +7,6 @@
 #import <string_view>
 
 #import "base/auto_reset.h"
-#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
 #import "base/metrics/histogram_functions.h"
@@ -31,14 +30,12 @@
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_utils.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/common/ui/favicon/favicon_attributes.h"
 #import "ios/chrome/common/ui/util/image_util.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "net/traffic_annotation/network_traffic_annotation.h"
 #import "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
-#import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util.h"
 #import "ui/gfx/image/image.h"
 
@@ -106,12 +103,6 @@ void AIModeButtonServiceIOS::Shutdown() {
 }
 
 bool AIModeButtonServiceIOS::IsButtonAvailable() const {
-  const bool allowed_on_device =
-      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE ||
-      IsAIMNTPEntrypointTabletEnabled();
-  if (!allowed_on_device) {
-    return false;
-  }
   return OmniboxFieldTrial::IsAimOmniboxEntrypointEnabled(
       aim_eligibility_service_, ai_mode_button_service_, template_url_service_);
 }

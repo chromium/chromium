@@ -61,7 +61,6 @@ id<GREYMatcher> SupervisedIncognitoMessage() {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   config.features_enabled.push_back(kChromeNextIa);
   if ([self isRunningTest:@selector(testNTPQuickActionsIncognitoHidden)]) {
-    config.features_enabled.push_back(kAIMNTPEntrypointTablet);
     config.features_disabled.push_back(kAimButtonRefactor);
     config.features_disabled.push_back(omnibox::kAimServerEligibilityEnabled);
   }

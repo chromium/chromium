@@ -10,7 +10,6 @@
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -38,9 +37,7 @@ class NewTabPageQuickActionsViewControllerTest : public PlatformTest {
 TEST_F(NewTabPageQuickActionsViewControllerTest,
        HidesIncognitoButtonWhenIncognitoDisallowed) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{kAIMNTPEntrypointTablet},
-      /*disabled_features=*/{kAimButtonRefactor});
+  feature_list.InitAndDisableFeature(kAimButtonRefactor);
 
   NewTabPageQuickActionsViewController* view_controller =
       CreateAndConfigureViewController();
@@ -71,13 +68,11 @@ TEST_F(NewTabPageQuickActionsViewControllerTest,
 TEST_F(NewTabPageQuickActionsViewControllerTest,
        HidesIncognitoButtonBeforeViewLoadsInMultiChipArm) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{kAimButtonRefactor,
-        {{kAimButtonRefactorArmParam,
-          base::NumberToString(static_cast<int>(
-              AimButtonRefactorArm::kImageGenerationQuickAction))}}},
-       {kAIMNTPEntrypointTablet, {}}},
-      /*disabled_features=*/{});
+  feature_list.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam,
+        base::NumberToString(static_cast<int>(
+            AimButtonRefactorArm::kImageGenerationQuickAction))}});
 
   NewTabPageQuickActionsViewController* view_controller =
       CreateAndConfigureViewController();
@@ -106,13 +101,11 @@ TEST_F(NewTabPageQuickActionsViewControllerTest,
 TEST_F(NewTabPageQuickActionsViewControllerTest,
        UpdatesStackDistributionInSplitToolbarMultiChipArm) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{kAimButtonRefactor,
-        {{kAimButtonRefactorArmParam,
-          base::NumberToString(static_cast<int>(
-              AimButtonRefactorArm::kImageGenerationQuickAction))}}},
-       {kAIMNTPEntrypointTablet, {}}},
-      /*disabled_features=*/{});
+  feature_list.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam,
+        base::NumberToString(static_cast<int>(
+            AimButtonRefactorArm::kImageGenerationQuickAction))}});
 
   NewTabPageQuickActionsViewController* view_controller =
       CreateAndConfigureViewController();

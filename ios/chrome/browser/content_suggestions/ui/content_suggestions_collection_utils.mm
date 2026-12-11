@@ -41,8 +41,6 @@ const CGFloat kSearchFieldSmall = 343;
 const CGFloat kSearchFieldSmallMin = 304;
 const CGFloat kSearchFieldMinMargin = 8;
 
-const CGFloat kTopSpacingMaterial = 24;
-
 // The special margins used by MIA.
 const CGFloat kMIASearchFieldMinMargin = 24;
 
@@ -334,28 +332,18 @@ CGFloat FakeToolbarHeight() {
 
 CGFloat HeightForLogoHeader(SearchEngineLogoState logo_state,
                             UITraitCollection* trait_collection) {
-  CGFloat header_height = LogoTopPadding(logo_state, trait_collection) +
-                          DoodleHeight(logo_state, trait_collection) +
-                          LogoToFakeboxPadding(logo_state, trait_collection) +
-                          FakeOmniboxHeight() +
-                          ntp_header::kScrolledToTopOmniboxBottomMargin +
-                          ceil(HeaderSeparatorHeight());
-  if (!IsRegularXRegularSizeClass(trait_collection)) {
-    return header_height;
-  }
-  if (logo_state == SearchEngineLogoState::kNone) {
+  if (IsRegularXRegularSizeClass(trait_collection) &&
+      logo_state == SearchEngineLogoState::kNone) {
     // Returns sufficient vertical space for the Identity Disc to be
     // displayed.
     return ntp_home::kIdentityAvatarDiameter +
            2 * (ntp_home::kHeaderIconMargin + ntp_home::kIdentityAvatarPadding);
   }
-
-  // Minimize spacing between AI-mode entrypoint on large size class.
-  if (!base::FeatureList::IsEnabled(kAIMNTPEntrypointTablet)) {
-    header_height += kTopSpacingMaterial;
-  }
-
-  return header_height;
+  return LogoTopPadding(logo_state, trait_collection) +
+         DoodleHeight(logo_state, trait_collection) +
+         LogoToFakeboxPadding(logo_state, trait_collection) +
+         FakeOmniboxHeight() + ntp_header::kScrolledToTopOmniboxBottomMargin +
+         ceil(HeaderSeparatorHeight());
 }
 
 CGFloat HeaderBottomPadding(UITraitCollection* trait_collection) {

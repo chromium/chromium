@@ -428,7 +428,6 @@ TEST_F(NewTabPageMediatorTest,
 // Tests that the AIM is disabled if the user is not eligible.
 TEST_F(NewTabPageMediatorTest, TestAIMNotEligible) {
   SetFuseboxEligible(true);
-  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with non eligible.
   EXPECT_CALL(*aim_eligibility_service_,
               RegisterEligibilityChangedCallback(testing::_))
@@ -454,7 +453,6 @@ TEST_F(NewTabPageMediatorTest, TestAIMNotEligible) {
 TEST_F(NewTabPageMediatorTest, TestAIMEligible) {
   SetFuseboxEligible(true);
 
-  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with eligible.
   EXPECT_CALL(*aim_eligibility_service_,
               RegisterEligibilityChangedCallback(testing::_))
@@ -483,7 +481,6 @@ TEST_F(NewTabPageMediatorTest, TestAIMEligible) {
 TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleBeforeSetUp) {
   SetFuseboxEligible(true);
 
-  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with non eligible.
   base::RepeatingClosure callback;
   EXPECT_CALL(*aim_eligibility_service_,
@@ -530,7 +527,6 @@ TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleBeforeSetUp) {
 TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleAfterSetUp) {
   SetFuseboxEligible(true);
 
-  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with non eligible.
   base::RepeatingClosure callback;
   EXPECT_CALL(*aim_eligibility_service_,

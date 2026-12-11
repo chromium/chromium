@@ -609,8 +609,6 @@ source_set("feature_flags") {
     "//ios/chrome/browser/authentication/ui_bundled/cells:constants",
     "//ios/chrome/browser/shared/model/application_context",
     "//ios/chrome/browser/shared/model/prefs:pref_names",
-    "//ios/chrome/browser/shared/public/features",
-    "//ui/base",
     "//url",
   ]
   public_deps = [ "//base" ]

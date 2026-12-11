@@ -42,7 +42,6 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/url_loading/model/fake_url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/browser/window_activities/model/window_activity_helpers.h"
@@ -576,12 +575,10 @@ TEST_F(MostVisitedTilesMediatorTest,
 // eligibility changes while unpinned, and re-inserts the tile on undo.
 TEST_F(MostVisitedTilesMediatorTest,
        TestAIMTileUnpinAndUndoRestoresSuppressedTopSite) {
-  feature_list_.InitWithFeaturesAndParameters(
-      {{kAimButtonRefactor,
-        {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
-                                          AimButtonRefactorArm::kAimAsMvt))}}},
-       {kAIMNTPEntrypointTablet, {}}},
-      {});
+  feature_list_.InitAndEnableFeatureWithParameters(
+      kAimButtonRefactor,
+      {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
+                                        AimButtonRefactorArm::kAimAsMvt))}});
 
   SetUpAIModeButtonService(/*initial_eligibility=*/true);
 

@@ -574,12 +574,6 @@ BASE_DECLARE_FEATURE(kOmniboxCrashFixKillSwitch);
 // Returns true if the OmniboxCrashFixKillSwitch feature is enabled.
 bool IsOmniboxCrashFixKillSwitchEnabled();
 
-// Enables the AIMNTPEntrypointTablet feature.
-BASE_DECLARE_FEATURE(kAIMNTPEntrypointTablet);
-
-// Returns true if the AIMNTPEntrypointTablet feature is enabled.
-bool IsAIMNTPEntrypointTabletEnabled();
-
 // Feature flag to enable the Assistant Container.
 BASE_DECLARE_FEATURE(kAssistantContainer);
 

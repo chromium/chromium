@@ -978,7 +978,7 @@ TEST_F(NewTabPageRedesignViewControllerTest,
        TestIncognitoDisallowedHidesQuickActionButton) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      /*enabled_features=*/{kNewTabPageRedesign, kAIMNTPEntrypointTablet},
+      /*enabled_features=*/{kNewTabPageRedesign},
       /*disabled_features=*/{kAimButtonRefactor});
 
   [view_controller_ loadViewIfNeeded];
@@ -1008,7 +1008,7 @@ TEST_F(NewTabPageRedesignViewControllerTest,
        TestIncognitoDisallowedBeforeViewDidLoadHidesQuickActionButton) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      /*enabled_features=*/{kNewTabPageRedesign, kAIMNTPEntrypointTablet},
+      /*enabled_features=*/{kNewTabPageRedesign},
       /*disabled_features=*/{kAimButtonRefactor});
 
   [view_controller_ setIncognitoAllowed:NO];
@@ -1032,7 +1032,6 @@ TEST_F(NewTabPageRedesignViewControllerTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeaturesAndParameters(
       {{kNewTabPageRedesign, {}},
-       {kAIMNTPEntrypointTablet, {}},
        {kAimButtonRefactor,
         {{kAimButtonRefactorArmParam, base::NumberToString(static_cast<int>(
                                           AimButtonRefactorArm::kAimAsMvt))}}}},

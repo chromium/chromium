@@ -11,8 +11,6 @@
 #import "ios/chrome/browser/authentication/ui_bundled/cells/signin_promo_view_constants.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
-#import "ui/base/device_form_factor.h"
 
 #pragma mark - Feature declarations
 
@@ -135,12 +133,7 @@ bool UseFeedEligibilityService() {
 }
 
 bool IsAimEnabledInNtp() {
-  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET &&
-      !base::FeatureList::IsEnabled(kAIMNTPEntrypointTablet)) {
-    return NO;
-  }
-
-  return YES;
+  return true;
 }
 
 AimButtonRefactorArm GetAimButtonRefactorArm() {
