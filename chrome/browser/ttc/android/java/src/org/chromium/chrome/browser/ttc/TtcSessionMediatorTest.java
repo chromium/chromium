@@ -1113,11 +1113,11 @@ public class TtcSessionMediatorTest {
     }
 
     @Test
-    public void testFatalErrorStaysVisibleAfterSessionEnds() {
+    public void testErrorStaysVisibleAfterSessionEnds() {
         TtcSessionMediator mediator = createMediator();
         mediator.onServiceStateChanged(ServiceState.SESSION_ACTIVE);
 
-        // The native side ends the session right after reporting a fatal error.
+        // The native side ends the session right after reporting an error.
         mediator.onError(/* errorCode= */ 0);
         mediator.onServiceStateChanged(ServiceState.SESSION_INACTIVE);
         assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
@@ -1126,23 +1126,6 @@ public class TtcSessionMediatorTest {
 
         ShadowLooper.idleMainLooper(TtcSessionMediator.ERROR_DISPLAY_MS, TimeUnit.MILLISECONDS);
         assertFalse(mModel.get(TtcSessionProperties.VISIBLE));
-    }
-
-    @Test
-    public void testNonFatalErrorReturnsToSessionStatus() {
-        when(mService.isSessionActive()).thenReturn(true);
-        TtcSessionMediator mediator = createMediator();
-        setSessionLifecycle(SessionLifecycle.LIVE, mediator);
-
-        mediator.onError(/* errorCode= */ 0);
-        assertEquals(
-                R.string.ttc_session_error, mModel.get(TtcSessionProperties.STATUS_TEXT_RES_ID));
-
-        ShadowLooper.idleMainLooper(TtcSessionMediator.ERROR_DISPLAY_MS, TimeUnit.MILLISECONDS);
-        assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
-        assertEquals(
-                R.string.ttc_session_listening,
-                mModel.get(TtcSessionProperties.STATUS_TEXT_RES_ID));
     }
 
     @Test

@@ -51,7 +51,7 @@ class TtcSessionMediator
                 TtcShortcutHandler.Delegate {
     /**
      * How long the pill keeps showing an error after the session ends. The native side ends the
-     * session as soon as it reports a fatal error, so without this the error would never be seen.
+     * session as soon as it reports an error, so without this the error would never be seen.
      */
     static final long ERROR_DISPLAY_MS = 3000;
 
@@ -454,13 +454,8 @@ class TtcSessionMediator
     }
 
     private void hideAfterError() {
+        assert mService == null || !mService.isSessionActive();
         mShowingError = false;
-        updateWaveformMode();
-        if (mService != null && mService.isSessionActive()) {
-            // A non-fatal error: the session is still running, so go back to its status.
-            mModel.set(TtcSessionProperties.STATUS_TEXT_RES_ID, getSessionStatusTextResId());
-            return;
-        }
         mModel.set(TtcSessionProperties.VISIBLE, false);
     }
 
