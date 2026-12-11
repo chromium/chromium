@@ -124,6 +124,13 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   bool RetainSessionForScreenshots(DesktopMediaID::Id session_id,
                                    base::TimeDelta idle_timeout);
 
+  // Captures a single screenshot for `session_id`. The first screenshot on a
+  // session waits `kPickerFadeOutDelay` so the system picker UI finishes fading
+  // out; repeat screenshots on a retained session capture immediately. May
+  // invoke `callback` synchronously if `session_id` is not capturable or stream
+  // setup fails on the immediate path (production callers via
+  // `CaptureScreenshotFromMacNativePicker()` always receive `callback`
+  // asynchronously).
   void CaptureScreenshot(DesktopMediaID::Id session_id,
                          base::OnceCallback<void(const SkBitmap&)> callback);
 
@@ -158,6 +165,10 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     bool received_first_response = false;
     // True once `RetainSessionForScreenshots()` has succeeded for this session.
     bool is_retained_for_screenshots = false;
+    // True once a screenshot has completed for this session, meaning the system
+    // picker's fade-out animation has finished and subsequent captures can skip
+    // `kPickerFadeOutDelay`.
+    bool has_captured_screenshot = false;
     // How long a retained session may stay idle before `cleanup_timer` releases
     // it. Already clamped to the configured maximum idle timeout. Only
     // meaningful when `is_retained_for_screenshots` is true.

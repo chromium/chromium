@@ -1033,13 +1033,24 @@ void NativeScreenCapturePickerMac::CaptureScreenshot(
     DesktopMediaID::Id session_id,
     base::OnceCallback<void(const SkBitmap&)> callback) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  auto it = sessions_.find(session_id);
+  if (it == sessions_.end() || !it->second->filter) {
+    MaybeDeactivatePicker();
+    std::move(callback).Run(SkBitmap());
+    return;
+  }
   // Restart the idle timer when a screenshot is requested so the session does
   // not expire during `kPickerFadeOutDelay` or while waiting for
   // ScreenCaptureKit to deliver a frame. If the capture fails,
   // `OnScreenshotCaptured()` releases the session immediately.
-  if (auto it = sessions_.find(session_id);
-      it != sessions_.end() && it->second->is_retained_for_screenshots) {
+  if (it->second->is_retained_for_screenshots) {
     StartRetainedSessionIdleTimer(session_id, *it->second);
+  }
+  // Once a screenshot has completed on this session, the system picker UI has
+  // already faded out, so repeat captures can start immediately.
+  if (it->second->has_captured_screenshot) {
+    CaptureScreenshotInternal(session_id, std::move(callback));
+    return;
   }
   // The system picker requires a short delay to fully close and fade out,
   // otherwise the picker UI itself is captured in the screenshot.
@@ -1128,6 +1139,7 @@ void NativeScreenCapturePickerMac::OnScreenshotCaptured(
   if (it->second->is_retained_for_screenshots && !bitmap.drawsNothing()) {
     // A retained session keeps its content filter for the next screenshot, and
     // its idle timeout is counted from when this one completes.
+    it->second->has_captured_screenshot = true;
     StartRetainedSessionIdleTimer(session_id, *it->second);
   } else {
     // A session that is not retained is only good for one screenshot. A
