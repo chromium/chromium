@@ -10,6 +10,7 @@ type SaveToDriveProgress = chrome.pdfViewerPrivate.SaveToDriveProgress;
 // </if> enable_pdf_save_to_drive
 
 // <if expr="enable_pdf_ink2">
+type EditPdfCujEvent = chrome.pdfViewerPrivate.EditPdfCujEvent;
 type GetTextInfoResult = chrome.pdfViewerPrivate.GetTextInfoResult;
 // </if>
 
@@ -21,6 +22,7 @@ export interface PdfViewerPrivateProxy {
   // <if expr="enable_pdf_ink2">
   getTextInfo(textarea: HTMLTextAreaElement, knownFontIds: number[]):
       Promise<GetTextInfoResult>;
+  reportEditPdfCujEvent(event: EditPdfCujEvent): void;
   // </if>
   // <if expr="enable_pdf_save_to_drive">
   onSaveToDriveProgress:
@@ -37,6 +39,10 @@ export class PdfViewerPrivateProxyImpl implements PdfViewerPrivateProxy {
   getTextInfo(textarea: HTMLTextAreaElement, knownFontIds: number[]):
       Promise<GetTextInfoResult> {
     return chrome.pdfViewerPrivate.getTextInfo(textarea, knownFontIds);
+  }
+
+  reportEditPdfCujEvent(event: EditPdfCujEvent): void {
+    chrome.pdfViewerPrivate.reportEditPdfCujEvent(event);
   }
   // </if>
 

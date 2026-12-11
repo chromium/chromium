@@ -24,6 +24,7 @@ export class TestPdfViewerPrivateProxy extends TestBrowserProxy implements
   constructor() {
     super([
       'getTextInfo',
+      'reportEditPdfCujEvent',
       'saveToDrive',
       'setPdfDocumentTitle',
     ]);
@@ -41,6 +42,10 @@ export class TestPdfViewerPrivateProxy extends TestBrowserProxy implements
       Promise<chrome.pdfViewerPrivate.GetTextInfoResult> {
     this.methodCalled('getTextInfo', {textarea, knownFontIds});
     return Promise.resolve(this.getTextInfoResult_);
+  }
+
+  reportEditPdfCujEvent(event: chrome.pdfViewerPrivate.EditPdfCujEvent): void {
+    this.methodCalled('reportEditPdfCujEvent', event);
   }
   // </if>
 

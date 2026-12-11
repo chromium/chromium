@@ -15,7 +15,11 @@ import {AnnotationBrushType, DEFAULT_TEXTBOX_WIDTH, MIN_TEXTBOX_SIZE_PX, hexToCo
 // </if>
 // <if expr="enable_pdf_save_to_drive">
 import {SaveToDriveBubbleAction, SaveToDriveBubbleState, SaveToDriveSaveType } from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+// </if>
+// <if expr="enable_pdf_ink2">
+import {assertDeepEquals as chaiAssertDeepEquals} from 'chrome://webui-test/chai_assert.js';
 
+import type {TestPdfViewerPrivateProxy} from './test_pdf_viewer_private_proxy.js';
 // </if>
 import type {TestBookmarksElement} from './test_bookmarks.js';
 
@@ -840,5 +844,12 @@ export function getTestAnnotation(id: number): TextAnnotation {
     textOrientation: 0,
     viewportOrientation: 0,
   };
+}
+
+export function assertCujEvents(
+    privateProxy: TestPdfViewerPrivateProxy,
+    expected: chrome.pdfViewerPrivate.EditPdfCujEvent[]) {
+  chaiAssertDeepEquals(expected, privateProxy.getArgs('reportEditPdfCujEvent'));
+  privateProxy.resetResolver('reportEditPdfCujEvent');
 }
 // </if>

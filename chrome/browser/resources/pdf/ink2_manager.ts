@@ -101,6 +101,10 @@ export class Ink2Manager extends EventTarget {
     return this.annotations_;
   }
 
+  hasUnsavedEdits(): boolean {
+    return this.stack_.isDirty();
+  }
+
   resetStackForTesting() {
     this.stack_.resetForTesting();
   }

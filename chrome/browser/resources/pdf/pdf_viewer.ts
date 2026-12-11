@@ -53,6 +53,7 @@ import type {MessageData} from './controller.js';
 import {PluginControllerEventType} from './controller.js';
 // </if>
 // <if expr="enable_pdf_ink2">
+import {EditPdfCujTracker} from './edit_pdf_cuj_tracker.js';
 import {TextBoxState} from './elements/ink_text_box.js';
 // </if>
 import type {ChangePageAndXyDetail, ChangePageDetail, NavigateDetail} from './elements/viewer_bookmark.js';
@@ -396,6 +397,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
   private hasUrlHighlights_: boolean = false;
   // <if expr="enable_pdf_ink2">
   private accessor hasCommittedInk2Edits_: boolean = false;
+  private editPdfCujTracker_: EditPdfCujTracker|null = null;
   // </if>
   // <if expr="enable_pdf_ink2 or enable_pdf_save_to_drive">
   // `hasUnsavedEdits_` is set whenever the user makes edits to the PDF that
@@ -798,6 +800,8 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     }
     if (this.restoreAnnotationMode_ === AnnotationMode.OFF) {
       this.recordEnterExitAnnotationModeMetrics_(newAnnotationMode);
+      this.editPdfCujTracker_?.onAnnotationModeChanged(
+          this.annotationMode_, newAnnotationMode);
     }
     this.pluginController.setAnnotationMode(newAnnotationMode);
     if (newAnnotationMode === AnnotationMode.DRAW &&
@@ -1075,6 +1079,9 @@ export class PdfViewerElement extends PdfViewerBaseElement {
         loadTimeData.getBoolean('pdfSignaturesEnabled');
     this.pdfTextAnnotationsEnabled_ =
         loadTimeData.getBoolean('pdfTextAnnotationsEnabled');
+    if (this.pdfInk2Enabled_ && !this.embedded_) {
+      this.editPdfCujTracker_ = new EditPdfCujTracker();
+    }
     // </if>
     // <if expr="enable_pdf_save_to_drive">
     this.pdfSaveToDriveEnabled_ = loadTimeData.getBoolean('pdfSaveToDrive');
@@ -1419,6 +1426,17 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     this.saveToDriveProgress_ = progress;
     this.saveToDriveState_ =
         convertSaveToDriveProgressToSaveToDriveState(progress);
+    // <if expr="enable_pdf_ink2">
+    if (!this.editPdfCujTracker_) {
+      return;
+    }
+    if (progress.errorType !== SaveToDriveErrorType.NO_ERROR) {
+      this.editPdfCujTracker_.onSaveFailedOrCancelled(
+          this.saveToDriveRequestType_);
+    } else if (progress.status === SaveToDriveStatus.INITIATED) {
+      this.editPdfCujTracker_.onSaveStarted(this.saveToDriveRequestType_);
+    }
+    // </if>
   }
   // </if>
 
@@ -1651,6 +1669,10 @@ export class PdfViewerElement extends PdfViewerBaseElement {
       case SaveToDriveBubbleRequestType.CANCEL_UPLOAD:
         PdfViewerPrivateProxyImpl.getInstance().saveToDrive(
             /*saveRequestType=undefined*/);
+        // <if expr="enable_pdf_ink2">
+        this.editPdfCujTracker_?.onSaveFailedOrCancelled(
+            this.saveToDriveRequestType_);
+        // </if>
         this.saveToDriveState_ = SaveToDriveState.UNINITIALIZED;
         break;
       case SaveToDriveBubbleRequestType.MANAGE_STORAGE:
@@ -1784,6 +1806,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     this.hasCommittedInk2Edits_ = e.detail.canUndo;
     this.hasUnsavedEdits_ = e.detail.hasUnsavedEdits;
     this.showBeforeUnloadDialog_ = this.shouldShowBeforeUnloadDialog_();
+    this.updateEditPdfCujDirtyState_();
   }
   // </if>
 
@@ -1867,6 +1890,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
       // <if expr="enable_pdf_ink2">
       if (this.pdfInk2Enabled_ && requestType === SaveRequestType.ANNOTATION) {
         Ink2Manager.getInstance().initiateSave();
+        this.editPdfCujTracker_?.onSaveStarted(requestType);
       }
       // </if>
     }
@@ -1879,9 +1903,24 @@ export class PdfViewerElement extends PdfViewerBaseElement {
       return;
     }
 
-    const result = await this.pluginController.save(requestType);
+    let result;
+    try {
+      // Rejects if the plugin fails to serialize the PDF (e.g. exceeds the size
+      // limit).
+      result = await this.pluginController.save(requestType);
+    } catch {
+      // <if expr="enable_pdf_ink2">
+      this.onSaveFailedOrCancelled_(requestType);
+      // </if>
+      return;
+    }
     if (result === null) {
       // The plugin controller handled the save internally.
+      // <if expr="enable_pdf_ink2">
+      if (requestType === SaveRequestType.ORIGINAL) {
+        this.editPdfCujTracker_?.onSaveSucceeded(requestType);
+      }
+      // </if>
       this.fire('save-completed-for-testing');
       return;
     }
@@ -2042,6 +2081,9 @@ export class PdfViewerElement extends PdfViewerBaseElement {
    */
   private onSaveSuccessful_(requestType: SaveRequestType) {
     this.showBeforeUnloadDialog_ = this.shouldShowBeforeUnloadDialog_();
+    // Report before `saved()` clears dirty state so the browser controller
+    // still observes the session as dirty.
+    this.editPdfCujTracker_?.onSaveSucceeded(requestType);
     if (this.pdfInk2Enabled_ && requestType === SaveRequestType.ANNOTATION) {
       Ink2Manager.getInstance().saved();
     }
@@ -2183,6 +2225,7 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     }
     // <if expr="enable_pdf_ink2">
     if (this.pdfInk2Enabled_ && requestType === SaveRequestType.ANNOTATION) {
+      this.editPdfCujTracker_?.onSaveFailedOrCancelled(requestType);
       Ink2Manager.getInstance().cancelSave();
     }
     // </if>
@@ -2197,6 +2240,17 @@ export class PdfViewerElement extends PdfViewerBaseElement {
     } else if (e.detail === TextBoxState.EDITED) {
       this.showBeforeUnloadDialog_ = true;
     }
+    this.updateEditPdfCujDirtyState_();
+  }
+
+  private updateEditPdfCujDirtyState_() {
+    if (!this.editPdfCujTracker_) {
+      return;
+    }
+    this.editPdfCujTracker_.setHasUnsavedEdits(
+        this.textboxState_ === TextBoxState.EDITED ||
+        (this.hasCommittedInk2Edits_ &&
+         Ink2Manager.getInstance().hasUnsavedEdits()));
   }
 
   /**

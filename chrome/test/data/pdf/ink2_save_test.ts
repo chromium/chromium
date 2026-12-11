@@ -2,14 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {AnnotationMode, PluginController, PluginControllerEventType, UserAction} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+// clang-format off
+import {AnnotationMode, PdfViewerPrivateProxyImpl, PluginController, PluginControllerEventType, UserAction} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 import type {SaveMessage} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+// <if expr="enable_pdf_save_to_drive">
+import {Ink2Manager} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+// </if>
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+// clang-format on
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {getNewTestBeforeUnloadProxy} from './test_before_unload_proxy.js';
-import {setUpTestPdfViewerPrivateProxy} from './test_pdf_viewer_private_proxy.js';
-import {createTextBox, getRequiredElement, getTextBox, setupMockMetricsPrivate, setupTestMockPluginForInk, startFinishModifiedInkStroke} from './test_util.js';
+import {TestPdfViewerPrivateProxy} from './test_pdf_viewer_private_proxy.js';
+import {assertCujEvents, createTextBox, getRequiredElement, getTextBox, setupMockMetricsPrivate, setupTestMockPluginForInk, startFinishModifiedInkStroke} from './test_util.js';
 
 const viewer = document.body.querySelector('pdf-viewer')!;
 const viewerToolbar = viewer.$.toolbar;
@@ -19,6 +24,13 @@ const mockPlugin = setupTestMockPluginForInk();
 // and saving the data to disk.
 mockPlugin.setReplyToSave(true);
 const mockMetricsPrivate = setupMockMetricsPrivate();
+const privateProxy = new TestPdfViewerPrivateProxy();
+PdfViewerPrivateProxyImpl.setInstance(privateProxy);
+// <if expr="enable_pdf_save_to_drive">
+privateProxy.setStreamUrl(viewer.getStreamUrlForTesting());
+viewer.setOnSaveToDriveProgressListenerForTesting();
+// </if>
+const EditPdfCujEvent = chrome.pdfViewerPrivate.EditPdfCujEvent;
 const SaveRequestType = chrome.pdfViewerPrivate.SaveRequestType;
 type SaveRequestType = chrome.pdfViewerPrivate.SaveRequestType;
 
@@ -119,6 +131,7 @@ chrome.test.runTests([
   async function testSaveMenuWithStroke() {
     mockPlugin.clearMessages();
     mockMetricsPrivate.reset();
+    privateProxy.reset();
 
     const downloadControls = getDownloadControls();
     const actionMenu = downloadControls.$.menu;
@@ -127,10 +140,15 @@ chrome.test.runTests([
 
     startFinishModifiedInkStroke(controller);
     await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_DIRTY]);
+
     downloadControls.$.save.click();
 
     await testSaveWithAnnotations();
     mockMetricsPrivate.assertCount(UserAction.SAVE_WITH_INK2_ANNOTATION, 1);
+    assertCujEvents(
+        privateProxy,
+        [EditPdfCujEvent.EDITED_SAVE_SUCCEEDED, EditPdfCujEvent.MARKED_CLEAN]);
     chrome.test.succeed();
   },
 
@@ -279,10 +297,12 @@ chrome.test.runTests([
   async function testSaveOriginalAfterFullUndo() {
     mockPlugin.clearMessages();
     mockMetricsPrivate.reset();
+    privateProxy.reset();
 
     // Add another ink stroke. There should now be two ink strokes on the PDF.
     startFinishModifiedInkStroke(controller);
     await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_DIRTY]);
 
     const undoButton =
         getRequiredElement<HTMLButtonElement>(viewerToolbar, '#undo');
@@ -292,6 +312,7 @@ chrome.test.runTests([
     undoButton.click();
     undoButton.click();
     await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_CLEAN]);
 
     // There shouldn't be any ink strokes on the PDF.
     chrome.test.assertTrue(undoButton.disabled);
@@ -318,6 +339,7 @@ chrome.test.runTests([
 
     await onSaveCompleted;
     mockMetricsPrivate.assertCount(UserAction.SAVE_ORIGINAL_ONLY, 1);
+    assertCujEvents(privateProxy, []);
     chrome.test.succeed();
   },
 
@@ -500,9 +522,11 @@ chrome.test.runTests([
     chrome.test.assertTrue(!!textbox);
 
     // Edit the textbox.
+    privateProxy.reset();
     textbox.$.textbox.value = 'Save me';
     textbox.$.textbox.dispatchEvent(new CustomEvent('input'));
     await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_DIRTY]);
 
     const downloadControls = getDownloadControls();
     const actionMenu = downloadControls.$.menu;
@@ -540,6 +564,53 @@ chrome.test.runTests([
     chrome.test.assertFalse(isVisible(textbox));
 
     await onSaveCompleted;
+    chrome.test.succeed();
+  },
+
+  // Tests that saving the original PDF while there are unsaved Ink2 edits
+  // reports `SAVE_ORIGINAL_CLICKED`.
+  async function testSaveOriginalWithDirtyStroke() {
+    mockPlugin.clearMessages();
+
+    viewerToolbar.setAnnotationMode(AnnotationMode.DRAW);
+    await microtasksFinished();
+    privateProxy.reset();
+
+    startFinishModifiedInkStroke(controller);
+    await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_DIRTY]);
+
+    const downloadControls = getDownloadControls();
+    const actionMenu = downloadControls.$.menu;
+    downloadControls.$.save.click();
+
+    await eventToPromise('save-menu-shown-for-testing', downloadControls);
+    chrome.test.assertTrue(actionMenu.open);
+
+    const onSaveInitiated =
+        eventToPromise('save-initiated-for-testing', viewer);
+    const onSaveCompleted =
+        eventToPromise('save-completed-for-testing', viewer);
+    const buttons = actionMenu.querySelectorAll('button');
+    chrome.test.assertEq(2, buttons.length);
+    buttons[1]!.click();
+
+    await onSaveInitiated;
+    const saveMessage =
+        mockPlugin.findMessage<SaveMessage>(getFirstSaveMessageName());
+    chrome.test.assertTrue(saveMessage !== undefined);
+    chrome.test.assertEq(
+        getSaveRequestType(saveMessage), SaveRequestType.ORIGINAL);
+    await onSaveCompleted;
+
+    assertCujEvents(privateProxy, [EditPdfCujEvent.SAVE_ORIGINAL_CLICKED]);
+
+    // Undo the dirty stroke so subsequent tests start clean.
+    const undoButton =
+        getRequiredElement<HTMLButtonElement>(viewerToolbar, '#undo');
+    undoButton.click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_CLEAN]);
     chrome.test.succeed();
   },
 
@@ -596,7 +667,7 @@ chrome.test.runTests([
     viewerToolbar.strings = Object.assign({}, viewerToolbar.strings);
     await microtasksFinished();
 
-    const privateProxy = setUpTestPdfViewerPrivateProxy(viewer);
+    privateProxy.reset();
 
     // Switch to TEXT mode.
     viewerToolbar.setAnnotationMode(AnnotationMode.TEXT);
@@ -640,6 +711,135 @@ chrome.test.runTests([
     // Textbox is closed and annotation is committed.
     chrome.test.assertFalse(isVisible(textbox));
 
+    chrome.test.succeed();
+  },
+
+  // Tests that Save to Drive upload progress (including `ACCOUNT_SELECTED` +
+  // mid-upload undo), completion, and cancel/error transitions report the
+  // expected Edit PDF CUJ events.
+  async function testSaveToDriveCujEvents() {
+    const SaveToDriveStatus = chrome.pdfViewerPrivate.SaveToDriveStatus;
+    const SaveToDriveErrorType = chrome.pdfViewerPrivate.SaveToDriveErrorType;
+    const bubble = getRequiredElement(viewer, 'viewer-save-to-drive-bubble');
+    const controls =
+        getRequiredElement(viewerToolbar, 'viewer-save-to-drive-controls');
+    const undoButton =
+        getRequiredElement<HTMLButtonElement>(viewerToolbar, '#undo');
+
+    viewerToolbar.setAnnotationMode(AnnotationMode.DRAW);
+    await microtasksFinished();
+
+    async function startDirtyAnnotationUpload() {
+      privateProxy.sendUninitializedState();
+      bubble.$.dialog.close();
+      Ink2Manager.getInstance().resetStackForTesting();
+      await microtasksFinished();
+      privateProxy.reset();
+
+      startFinishModifiedInkStroke(controller);
+      await microtasksFinished();
+      assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_DIRTY]);
+
+      controls.$.save.click();
+      await eventToPromise('save-menu-shown-for-testing', controls);
+      const buttons = controls.$.menu.querySelectorAll('button');
+      chrome.test.assertEq(2, buttons.length);
+      buttons[0]!.click();
+      await privateProxy.whenCalled('saveToDrive');
+      privateProxy.reset();
+    }
+
+    // 1. Normal upload with `ACCOUNT_SELECTED` and mid-upload undo completes
+    //    with `EDITED_SAVE_SUCCEEDED` followed by `MARKED_CLEAN`.
+    await startDirtyAnnotationUpload();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.INITIATED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.ACCOUNT_SELECTED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    undoButton.click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, []);
+
+    privateProxy.sendUploadInProgress(50, 100);
+    await microtasksFinished();
+    assertCujEvents(privateProxy, []);
+
+    privateProxy.sendUploadCompleted();
+    await microtasksFinished();
+    assertCujEvents(
+        privateProxy,
+        [EditPdfCujEvent.EDITED_SAVE_SUCCEEDED, EditPdfCujEvent.MARKED_CLEAN]);
+
+    // 2. Account chooser cancellation after mid-upload undo emits
+    //    `MARKED_CLEAN` without `EDITED_SAVE_SUCCEEDED`.
+    await startDirtyAnnotationUpload();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.INITIATED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    undoButton.click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, []);
+
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.UPLOAD_FAILED,
+      errorType: SaveToDriveErrorType.ACCOUNT_CHOOSER_CANCELED,
+    });
+    await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_CLEAN]);
+
+    // 3. Final error after `ACCOUNT_SELECTED` (from `UNINITIALIZED`) and
+    //    mid-upload undo emits `MARKED_CLEAN`.
+    await startDirtyAnnotationUpload();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.INITIATED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.ACCOUNT_SELECTED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    undoButton.click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, []);
+
+    privateProxy.sendQuotaExceededError(/*accountIsManaged=*/ false);
+    await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_CLEAN]);
+
+    // 4. Cancelling the upload from the bubble after mid-upload undo emits
+    //    `MARKED_CLEAN`.
+    await startDirtyAnnotationUpload();
+    privateProxy.sendSaveToDriveProgress({
+      status: SaveToDriveStatus.INITIATED,
+      errorType: SaveToDriveErrorType.NO_ERROR,
+    });
+    await microtasksFinished();
+    privateProxy.sendUploadInProgress(0, 100);
+    await microtasksFinished();
+    undoButton.click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, []);
+
+    controls.$.save.click();
+    await microtasksFinished();
+    getRequiredElement(bubble, '#cancel-upload-button').click();
+    await microtasksFinished();
+    assertCujEvents(privateProxy, [EditPdfCujEvent.MARKED_CLEAN]);
+
+    privateProxy.sendUninitializedState();
+    bubble.$.dialog.close();
+    Ink2Manager.getInstance().resetStackForTesting();
+    await microtasksFinished();
     chrome.test.succeed();
   },
   // </if>

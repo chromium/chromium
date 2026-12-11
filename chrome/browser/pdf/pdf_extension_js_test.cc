@@ -670,6 +670,10 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionJSMochaTest, UndoRedoStack) {
   RunMochaTest("undo_redo_stack_test.js", "test.pdf");
 }
 
+IN_PROC_BROWSER_TEST_F(PDFExtensionJSMochaTest, EditPdfCujTracker) {
+  RunMochaTest("edit_pdf_cuj_tracker_test.js", "test.pdf");
+}
+
 IN_PROC_BROWSER_TEST_F(PDFExtensionJSInk2Test, Ink2AnnotationBrushMixin) {
   RunTestsInJsModule("ink2_annotation_brush_mixin_test.js", "test.pdf");
 }

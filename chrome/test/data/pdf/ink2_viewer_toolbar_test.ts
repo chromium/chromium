@@ -2,20 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {AnnotationMode, Ink2Manager, PluginController, UserAction} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
+import {AnnotationMode, Ink2Manager, PdfViewerPrivateProxyImpl, PluginController, UserAction} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 import type {InkTextBoxElement} from 'chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/pdf_viewer_wrapper.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {assertCheckboxMenuButton, createTextBox, enterFullscreenWithUserGesture, finishInkStroke, getRequiredElement, getTextBox, openToolbarMenu, setupMockMetricsPrivate, setupTestMockPluginForInk, startFinishModifiedInkStroke, startInkStroke} from './test_util.js';
+import {TestPdfViewerPrivateProxy} from './test_pdf_viewer_private_proxy.js';
+import {assertCheckboxMenuButton, assertCujEvents, createTextBox, enterFullscreenWithUserGesture, finishInkStroke, getRequiredElement, getTextBox, openToolbarMenu, setupMockMetricsPrivate, setupTestMockPluginForInk, startFinishModifiedInkStroke, startInkStroke} from './test_util.js';
 
 const viewer = document.body.querySelector('pdf-viewer')!;
 const viewerToolbar = viewer.$.toolbar;
 const controller = PluginController.getInstance();
 const mockPlugin = setupTestMockPluginForInk();
 const mockMetricsPrivate = setupMockMetricsPrivate();
+const privateProxy = new TestPdfViewerPrivateProxy();
+PdfViewerPrivateProxyImpl.setInstance(privateProxy);
+const EditPdfCujEvent = chrome.pdfViewerPrivate.EditPdfCujEvent;
 
 const MODE_BUTTON_SELECTORS = new Map<AnnotationMode, string>([
   [AnnotationMode.DRAW, '#annotate'],
@@ -82,15 +86,18 @@ chrome.test.runTests([
   // Test that clicking the annotation button toggles annotation mode.
   async function testAnnotationButton() {
     assertAnnotationMode(AnnotationMode.OFF);
+    privateProxy.reset();
 
     const annotateButton = getRequiredElement(viewerToolbar, '#annotate');
     annotateButton.click();
     await microtasksFinished();
     assertAnnotationMode(AnnotationMode.DRAW);
+    assertCujEvents(privateProxy, [EditPdfCujEvent.ENTERED_DRAW_MODE]);
 
     annotateButton.click();
     await microtasksFinished();
     assertAnnotationMode(AnnotationMode.OFF);
+    assertCujEvents(privateProxy, [EditPdfCujEvent.EXITED_ANNOTATION_MODE]);
     chrome.test.succeed();
   },
   // Test that clicking the text annotation button toggles text annotation mode.
@@ -295,6 +302,7 @@ chrome.test.runTests([
     assertAnnotationMode(AnnotationMode.DRAW);
 
     // Entering presentation mode should disable annotation mode.
+    privateProxy.reset();
     await enterFullscreenWithUserGesture();
     await microtasksFinished();
     assertAnnotationMode(AnnotationMode.OFF);
@@ -304,6 +312,7 @@ chrome.test.runTests([
     await eventToPromise('fullscreenchange', viewer.$.scroller);
     await microtasksFinished();
     assertAnnotationMode(AnnotationMode.DRAW);
+    assertCujEvents(privateProxy, []);
 
     chrome.test.succeed();
   },

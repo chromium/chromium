@@ -75,6 +75,7 @@ export {ViewerToolbarElement} from './elements/viewer_toolbar.js';
 export {GestureDetector} from './gesture_detector.js';
 export type {PinchEventDetail} from './gesture_detector.js';
 // <if expr="enable_pdf_ink2">
+export {EditPdfCujTracker} from './edit_pdf_cuj_tracker.js';
 export {DEFAULT_TEXTBOX_WIDTH, Ink2Manager, MIN_TEXTBOX_SIZE_PX} from './ink2_manager.js';
 export type {TextBoxInit} from './ink2_manager.js';
 export {UndoRedoStack} from './undo_redo_stack.js';
