@@ -26,34 +26,18 @@ source_set("battery") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "battery_saver_unittest.cc" ]
+  sources = [
+    "battery_metrics_unittest.cc",
+    "battery_saver_unittest.cc",
+  ]
 
   deps = [
     ":battery",
     "//base",
     "//base/test:test_support",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//services/device/public/mojom",
     "//testing/gtest",
   ]
-}
-
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-
-    sources = [ "battery_metrics_browsertest.cc" ]
-
-    deps = [
-      ":battery",
-      "//base",
-      "//chrome/browser:browser_process",
-      "//chrome/test:test_support",
-      "//components/metrics:content",
-      "//content/test:test_support",
-      "//services/device/public/mojom",
-      "//testing/gtest",
-    ]
-  }
 }

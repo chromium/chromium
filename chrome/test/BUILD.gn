@@ -1274,7 +1274,6 @@ if (!is_android) {
       "//chrome/browser/background_fetch:browser_tests",
       "//chrome/browser/background_sync:browser_tests",
       "//chrome/browser/banners:browser_tests",
-      "//chrome/browser/battery:browser_tests",
       "//chrome/browser/bitmap_fetcher:browser_tests",
       "//chrome/browser/bluetooth:browser_tests",
       "//chrome/browser/bookmarks:browser_tests",
