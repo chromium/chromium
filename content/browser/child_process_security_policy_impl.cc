@@ -1342,7 +1342,10 @@ void ChildProcessSecurityPolicyImpl::GrantCommitURL(int child_id,
       return;
     }
 
-    GrantCommitURL(child_id, GURL(origin.Serialize()));
+    if (!origin.opaque()) {
+      GrantCommitURL(child_id, GURL(origin.Serialize()));
+    }
+    return;
   }
 
   // TODO(dcheng): In the future, URLs with opaque origins would ideally carry
