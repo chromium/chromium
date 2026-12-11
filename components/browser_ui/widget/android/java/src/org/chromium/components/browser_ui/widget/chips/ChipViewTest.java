@@ -14,6 +14,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -215,11 +216,12 @@ public final class ChipViewTest {
         mChipView.setIconWithTint(R.drawable.ic_settings_gear_24dp, /* tintWithTextColor= */ false);
         assertEquals(View.VISIBLE, startIcon.getVisibility());
 
-        LoadingView loadingView = mChipView.findViewById(R.id.chip_view_loading_view);
-        assertEquals(View.GONE, loadingView.getVisibility());
+        // LoadingView is created lazily when first shown.
+        assertNull(mChipView.findViewById(R.id.chip_view_loading_view));
 
         LoadingView.Observer firstObserver = mock(LoadingView.Observer.class);
         mChipView.showLoadingView(firstObserver);
+        LoadingView loadingView = mChipView.findViewById(R.id.chip_view_loading_view);
         assertEquals(View.VISIBLE, loadingView.getVisibility());
         // The start icon shouldn't be visible when the loading view is displayed.
         assertEquals(View.GONE, startIcon.getVisibility());
@@ -243,11 +245,11 @@ public final class ChipViewTest {
     @Test
     public void loadingViewSkipDelay() {
         mChipView.setIconWithTint(R.drawable.ic_settings_gear_24dp, /* tintWithTextColor= */ false);
-        LoadingView loadingView = mChipView.findViewById(R.id.chip_view_loading_view);
         ImageView startIcon = mChipView.findViewById(R.id.chip_view_start_icon);
 
         LoadingView.Observer firstObserver = mock(LoadingView.Observer.class);
         mChipView.showLoadingView(firstObserver);
+        LoadingView loadingView = mChipView.findViewById(R.id.chip_view_loading_view);
         assertEquals(View.VISIBLE, loadingView.getVisibility());
 
         LoadingView.Observer secondObserver = mock(LoadingView.Observer.class);
@@ -503,6 +505,34 @@ public final class ChipViewTest {
         int expandedWidth = mChipView.getMeasuredWidth();
 
         assertEquals(expandedWidth - compactWidth, mChipView.getCompactWidthDelta());
+    }
+
+    @Test
+    public void lazyLoadingView_hideBeforeShowNotifiesObserverWithoutCreatingView() {
+        LoadingView.Observer hideObserver = mock(LoadingView.Observer.class);
+
+        mChipView.hideLoadingView(hideObserver, /* skipDelay= */ true);
+        mChipView.hideLoadingView(null, /* skipDelay= */ true);
+
+        verify(hideObserver).onHideLoadingUiComplete();
+        assertNull(mChipView.findViewById(R.id.chip_view_loading_view));
+    }
+
+    @Test
+    public void lazyLoadingView_showCreatesViewAfterStartIcon() {
+        mChipView.showLoadingView(null);
+        LoadingView loadingView = mChipView.findViewById(R.id.chip_view_loading_view);
+        int childCountAfterFirstShow = mChipView.getChildCount();
+
+        mChipView.showLoadingView(null);
+
+        assertNotNull(loadingView);
+        assertSame(loadingView, mChipView.findViewById(R.id.chip_view_loading_view));
+        assertEquals(childCountAfterFirstShow, mChipView.getChildCount());
+        assertEquals(View.VISIBLE, loadingView.getVisibility());
+        assertEquals(
+                mChipView.indexOfChild(mChipView.findViewById(R.id.chip_view_start_icon)) + 1,
+                mChipView.indexOfChild(loadingView));
     }
 
     private void measureChip(ChipView chip) {

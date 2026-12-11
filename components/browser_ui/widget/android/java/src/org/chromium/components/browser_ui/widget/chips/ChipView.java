@@ -77,7 +77,9 @@ public class ChipView extends LinearLayout {
     private final AppCompatTextView mPrimaryText;
     private final AppCompatImageView mStartIcon;
     private final boolean mUseRoundedStartIcon;
-    private final LoadingView mLoadingView;
+    private final @Px int mIconWidth;
+    private final @Px int mIconHeight;
+    private final @Px int mLoadingViewSize;
     private final @StyleRes int mSecondaryTextAppearanceId;
     private final boolean mTextAlignStart;
     private final @Px int mEndIconWidth;
@@ -94,6 +96,7 @@ public class ChipView extends LinearLayout {
     private @MonotonicNonNull AppCompatImageView mEndIcon;
     private @MonotonicNonNull LinearLayout mTextViewsWrapper;
     private @MonotonicNonNull AppCompatTextView mSecondaryText;
+    private @MonotonicNonNull LoadingView mLoadingView;
     private @Px int mMaxWidth = Integer.MAX_VALUE;
     private @Nullable Callback<Boolean> mSelectHandler;
     private boolean mIsCompact;
@@ -174,11 +177,11 @@ public class ChipView extends LinearLayout {
                         getContext()
                                 .getResources()
                                 .getDimensionPixelSize(R.dimen.chip_corner_radius));
-        int iconWidth =
+        mIconWidth =
                 a.getDimensionPixelSize(
                         R.styleable.ChipView_iconWidth,
                         getResources().getDimensionPixelSize(R.dimen.chip_icon_size));
-        int iconHeight =
+        mIconHeight =
                 a.getDimensionPixelSize(
                         R.styleable.ChipView_iconHeight,
                         getResources().getDimensionPixelSize(R.dimen.chip_icon_size));
@@ -220,36 +223,21 @@ public class ChipView extends LinearLayout {
                         R.styleable.ChipView_primaryTextStartPadding,
                         getResources()
                                 .getDimensionPixelSize(R.dimen.chip_primary_text_start_padding));
-        int loadingViewSize =
+        mLoadingViewSize =
                 a.getDimensionPixelSize(
                         R.styleable.ChipView_loadingViewSize,
                         getResources().getDimensionPixelSize(R.dimen.chip_loading_view_size));
 
         mStartIcon = new AppCompatImageView(getContext());
         mStartIcon.setId(R.id.chip_view_start_icon);
-        mStartIcon.setLayoutParams(new LinearLayout.LayoutParams(iconWidth, iconHeight));
+        mStartIcon.setLayoutParams(new LinearLayout.LayoutParams(mIconWidth, mIconHeight));
         addView(mStartIcon);
 
         if (mUseRoundedStartIcon) {
             int chipHeight = getResources().getDimensionPixelOffset(R.dimen.chip_default_height);
-            chipStartPadding = (chipHeight - iconHeight) / 2;
+            chipStartPadding = (chipHeight - mIconHeight) / 2;
         }
         mChipStartPadding = chipStartPadding;
-
-        int loadingViewHeightPadding = (iconHeight - loadingViewSize) / 2;
-        int loadingViewWidthPadding = (iconWidth - loadingViewSize) / 2;
-        mLoadingView = new LoadingView(getContext());
-        mLoadingView.setId(R.id.chip_view_loading_view);
-        mLoadingView.setVisibility(GONE);
-        mLoadingView.setIndeterminateTintList(
-                ColorStateList.valueOf(
-                        getContext().getColor(R.color.default_icon_color_accent1_baseline)));
-        mLoadingView.setPaddingRelative(
-                loadingViewWidthPadding,
-                loadingViewHeightPadding,
-                loadingViewWidthPadding,
-                loadingViewHeightPadding);
-        addView(mLoadingView, new LinearLayout.LayoutParams(iconWidth, iconHeight));
 
         // Setting this enforces 16dp padding at the end and 8dp at the start (unless overridden).
         // For text, the start padding needs to be 16dp which is why a ChipTextView contributes the
@@ -432,6 +420,31 @@ public class ChipView extends LinearLayout {
         setTint(tintWithTextColor);
     }
 
+    @EnsuresNonNull("mLoadingView")
+    private LoadingView ensureLoadingView() {
+        if (mLoadingView != null) return mLoadingView;
+
+        int loadingViewHeightPadding = (mIconHeight - mLoadingViewSize) / 2;
+        int loadingViewWidthPadding = (mIconWidth - mLoadingViewSize) / 2;
+        LoadingView loadingView = new LoadingView(getContext());
+        loadingView.setId(R.id.chip_view_loading_view);
+        loadingView.setVisibility(GONE);
+        loadingView.setIndeterminateTintList(
+                ColorStateList.valueOf(
+                        getContext().getColor(R.color.default_icon_color_accent1_baseline)));
+        loadingView.setPaddingRelative(
+                loadingViewWidthPadding,
+                loadingViewHeightPadding,
+                loadingViewWidthPadding,
+                loadingViewHeightPadding);
+        addView(
+                loadingView,
+                indexOfChild(mStartIcon) + 1,
+                new LinearLayout.LayoutParams(mIconWidth, mIconHeight));
+        mLoadingView = loadingView;
+        return loadingView;
+    }
+
     /**
      * Shows a {@link LoadingView} at the start of the chip view. This replaces the start icon.
      *
@@ -439,7 +452,8 @@ public class ChipView extends LinearLayout {
      *     LoadingView.
      */
     public void showLoadingView(LoadingView.@Nullable Observer loadingViewObserver) {
-        mLoadingView.addObserver(
+        LoadingView loadingView = ensureLoadingView();
+        loadingView.addObserver(
                 new LoadingView.Observer() {
                     @Override
                     public void onShowLoadingUiComplete() {
@@ -452,15 +466,17 @@ public class ChipView extends LinearLayout {
                     }
                 });
         if (loadingViewObserver != null) {
-            mLoadingView.addObserver(loadingViewObserver);
+            loadingView.addObserver(loadingViewObserver);
         }
-        mLoadingView.showLoadingUi(/* skipDelay= */ true);
+        loadingView.showLoadingUi(/* skipDelay= */ true);
     }
 
     /**
      * Hides the {@link LoadingView} at the start of the chip view.
      *
      * @param loadingViewObserver An optional {@link LoadingView.Observer} to add to the
+     *     LoadingView. If {@link #showLoadingView} has not been called yet, {@code
+     *     onHideLoadingUiComplete()} is invoked once immediately without creating or attaching to a
      *     LoadingView.
      */
     public void hideLoadingView(LoadingView.@Nullable Observer loadingViewObserver) {
@@ -471,11 +487,19 @@ public class ChipView extends LinearLayout {
      * Hides the {@link LoadingView} at the start of the chip view.
      *
      * @param loadingViewObserver An optional {@link LoadingView.Observer} to add to the
+     *     LoadingView. If {@link #showLoadingView} has not been called yet, {@code
+     *     onHideLoadingUiComplete()} is invoked once immediately without creating or attaching to a
      *     LoadingView.
      * @param skipDelay If true, the loading UI hides immediately without fading out.
      */
     public void hideLoadingView(
             LoadingView.@Nullable Observer loadingViewObserver, boolean skipDelay) {
+        if (mLoadingView == null) {
+            if (loadingViewObserver != null) {
+                loadingViewObserver.onHideLoadingUiComplete();
+            }
+            return;
+        }
         if (loadingViewObserver != null) {
             mLoadingView.addObserver(loadingViewObserver);
         }
