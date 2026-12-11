@@ -108,7 +108,9 @@ class PLATFORM_EXPORT AudioDestination final
   void Pause();
   void Resume();
 
-  // Sets the destination for worklet operation, but does not start rendering.
+  // Sets the destination for worklet operation. A stopped destination does not
+  // start rendering, a running one restarts, and a paused one switches when it
+  // resumes.
   void SetWorkletTaskRunner(
       scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner);
 
@@ -174,6 +176,10 @@ class PLATFORM_EXPORT AudioDestination final
   }
 
   void SetDeviceState(DeviceState);
+
+  // Applies the worklet task runner to a stopped destination.
+  void ApplyWorkletTaskRunner(
+      scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner);
 
   // The actual render request to the WebAudio destination node. This method
   // can be invoked on both AudioDeviceThread (single-thread rendering) and
@@ -252,6 +258,10 @@ class PLATFORM_EXPORT AudioDestination final
   // The task runner for AudioWorklet operation. This is only valid when
   // the AudioWorklet is activated.
   scoped_refptr<base::SingleThreadTaskRunner> worklet_task_runner_;
+
+  // The task runner given while paused, applied by Resume(). Accessed only by
+  // the main thread.
+  scoped_refptr<base::SingleThreadTaskRunner> pending_worklet_task_runner_;
 
   // This protects `device_state_` below.
   mutable base::Lock device_state_lock_;

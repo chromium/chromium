@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_simple_task_runner.h"
 #include "media/audio/audio_features.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
@@ -20,6 +21,7 @@
 #include "third_party/blink/renderer/platform/audio/audio_callback_metric_reporter.h"
 #include "third_party/blink/renderer/platform/audio/audio_io_callback.h"
 #include "third_party/blink/renderer/platform/audio/audio_utilities.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/testing_platform_support.h"
 
 namespace blink {
@@ -364,6 +366,109 @@ TEST_F(AudioDestinationTest, NoUnderrunsWithOutputBufferBypass) {
             unsigned{0});
   EXPECT_EQ((audio_destination->GetPushPullFIFOStateForTest()).underflow_count,
             unsigned{0});
+}
+
+TEST_F(AudioDestinationTest, SetWorkletTaskRunnerRestartsDevice) {
+  ScopedTestingPlatformSupport<TestPlatform> platform;
+  platform->CreateMockWebAudioDevice(kDefaultHardwareSampleRate,
+                                     kDefaultHardwareBufferSize);
+  {
+    ::testing::InSequence sequence;
+    EXPECT_CALL(platform->web_audio_device(), Start);
+    EXPECT_CALL(platform->web_audio_device(), Stop);
+    EXPECT_CALL(platform->web_audio_device(), Start);
+    EXPECT_CALL(platform->web_audio_device(), Stop);
+  }
+
+  scoped_refptr<AudioDestination> audio_destination = CreateAudioDestination(
+      kDefaultHardwareSampleRate,
+      WebAudioLatencyHint(WebAudioLatencyHint::kCategoryInteractive));
+  auto worklet_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+
+  audio_destination->Start();
+  audio_destination->SetWorkletTaskRunner(worklet_task_runner);
+  EXPECT_TRUE(audio_destination->IsPlaying());
+
+  // Setting the same task runner again is a no-op.
+  audio_destination->SetWorkletTaskRunner(worklet_task_runner);
+
+  audio_destination->Stop();
+}
+
+TEST_F(AudioDestinationTest, SetWorkletTaskRunnerAppliesOnResume) {
+  ScopedWebAudioBypassOutputBufferingForTest bypass_output_buffering(false);
+  ScopedTestingPlatformSupport<TestPlatform> platform;
+  platform->CreateMockWebAudioDevice(kDefaultHardwareSampleRate,
+                                     kDefaultHardwareBufferSize);
+  EXPECT_CALL(platform->web_audio_device(), Resume).Times(0);
+  {
+    ::testing::InSequence sequence;
+    EXPECT_CALL(platform->web_audio_device(), Start);
+    EXPECT_CALL(platform->web_audio_device(), Pause);
+    EXPECT_CALL(platform->web_audio_device(), Stop);
+    EXPECT_CALL(platform->web_audio_device(), Start);
+    EXPECT_CALL(platform->web_audio_device(), Stop);
+  }
+
+  scoped_refptr<AudioDestination> audio_destination = CreateAudioDestination(
+      kDefaultHardwareSampleRate,
+      WebAudioLatencyHint(WebAudioLatencyHint::kCategoryInteractive));
+  auto worklet_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto audio_bus = media::AudioBus::Create(
+      Platform::Current()->AudioHardwareOutputChannels(),
+      audio_destination->FramesPerBuffer());
+
+  audio_destination->Start();
+  audio_destination->Pause();
+  audio_destination->SetWorkletTaskRunner(worklet_task_runner);
+  audio_destination->SetWorkletTaskRunner(worklet_task_runner);
+  EXPECT_FALSE(audio_destination->IsPlaying());
+  audio_destination->Render(base::TimeDelta(), base::TimeTicks::Now(), {},
+                            audio_bus.get());
+  EXPECT_FALSE(worklet_task_runner->HasPendingTask());
+
+  audio_destination->Resume();
+  EXPECT_TRUE(audio_destination->IsPlaying());
+  audio_destination->Render(base::TimeDelta(), base::TimeTicks::Now(), {},
+                            audio_bus.get());
+  EXPECT_TRUE(worklet_task_runner->HasPendingTask());
+
+  audio_destination->Stop();
+  worklet_task_runner->ClearPendingTasks();
+}
+
+TEST_F(AudioDestinationTest, SetWorkletTaskRunnerClearedOnStop) {
+  ScopedWebAudioBypassOutputBufferingForTest bypass_output_buffering(false);
+  ScopedTestingPlatformSupport<TestPlatform> platform;
+  platform->CreateMockWebAudioDevice(kDefaultHardwareSampleRate,
+                                     kDefaultHardwareBufferSize);
+  EXPECT_CALL(platform->web_audio_device(), Start).Times(2);
+  EXPECT_CALL(platform->web_audio_device(), Pause).Times(2);
+  EXPECT_CALL(platform->web_audio_device(), Resume).Times(1);
+  EXPECT_CALL(platform->web_audio_device(), Stop).Times(2);
+
+  scoped_refptr<AudioDestination> audio_destination = CreateAudioDestination(
+      kDefaultHardwareSampleRate,
+      WebAudioLatencyHint(WebAudioLatencyHint::kCategoryInteractive));
+  auto worklet_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto audio_bus = media::AudioBus::Create(
+      Platform::Current()->AudioHardwareOutputChannels(),
+      audio_destination->FramesPerBuffer());
+
+  audio_destination->Start();
+  audio_destination->Pause();
+  audio_destination->SetWorkletTaskRunner(worklet_task_runner);
+  audio_destination->Stop();
+
+  audio_destination->Start();
+  audio_destination->Pause();
+  audio_destination->Resume();
+  audio_destination->Render(base::TimeDelta(), base::TimeTicks::Now(), {},
+                            audio_bus.get());
+  EXPECT_FALSE(worklet_task_runner->HasPendingTask());
+
+  audio_destination->Stop();
+  worklet_task_runner->ClearPendingTasks();
 }
 
 }  // namespace
