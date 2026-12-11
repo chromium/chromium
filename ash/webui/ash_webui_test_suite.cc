@@ -32,8 +32,3 @@ void AshWebUITestSuite::Initialize() {
 
   base::DiscardableMemoryAllocator::SetInstance(&discardable_memory_allocator_);
 }
-
-void AshWebUITestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::TestSuite::Shutdown();
-}

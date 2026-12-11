@@ -21,7 +21,6 @@ class AshWebUITestSuite : public base::TestSuite {
  protected:
   // base::TestSuite:
   void Initialize() override;
-  void Shutdown() override;
 
  private:
   base::TestDiscardableMemoryAllocator discardable_memory_allocator_;
