@@ -701,7 +701,8 @@ class CORE_EXPORT PhysicalFragment : public GarbageCollected<PhysicalFragment> {
 
   bool HasPropagatedLayoutObjects() const {
     return HasPendingStickyDescendants() || PropagatedScrollInitialTarget() ||
-           HasPendingSnapAreas() || NamedTriggers() || HasChildAnchors();
+           HasPendingSnapAreas() || NamedTriggers() || HasChildAnchors() ||
+           HasOutOfFlowPositionedDescendants();
   }
 
   class OofData : public GarbageCollected<OofData> {
