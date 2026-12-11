@@ -17,8 +17,6 @@
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
-#include "base/files/file_util.h"
-#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/function_ref.h"
 #include "base/i18n/language_tag.h"
@@ -26,7 +24,6 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
-#include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -34,7 +31,6 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
-#include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/pdf/pdf_extension_test_util.h"
@@ -72,7 +68,6 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/language_detection/core/constants.h"
-#include "components/pdf/browser/pdf_frame_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/translate/content/browser/content_translate_driver.h"
@@ -98,7 +93,6 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
-#include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "pdf/buildflags.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -112,7 +106,6 @@
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/ax_tree_update.h"
-#include "ui/accessibility/ax_updates_and_events.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_buffer.h"
 #include "ui/base/clipboard/clipboard_sequence_number_token.h"
@@ -481,10 +474,6 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
     handler_->UninstallVoice(language);
   }
 
-  void AccessibilityEventReceived(const ui::AXUpdatesAndEvents& details) {
-    handler_->AccessibilityEventReceived(details);
-  }
-
   void ClickLinkAndFlush(const ui::AXTreeID& tree_id, ui::AXNodeID node_id) {
     handler_remote_->OnLinkClicked(tree_id, node_id);
     handler_remote_.FlushForTesting();
@@ -537,7 +526,7 @@ class ReadAnythingUntrustedPageHandlerTest : public InProcessBrowserTest {
   }
 
   // Runs `script` in `contents` and appends a marker paragraph so we can wait
-  // until the handler has received the resulting accessibility updates.
+  // until the bridge has received the resulting accessibility updates.
   void ExecJsAndWaitForAccessibilityUpdate(content::WebContents* contents,
                                            const ui::AXTreeID& tree_id,
                                            std::string_view script) {
@@ -869,25 +858,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       .Times(1);
   EXPECT_CALL(page_, OnActiveAXTreeIDChanged(_, _, /*is_pdf=*/true)).Times(0);
   handler_ = CreateHandler();
-}
-
-// Deleting the PDF content frame must clear the cached "found a PDF frame"
-// state, otherwise the handler stops looking for a content frame and never
-// notifies of the PDF again.
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       PdfContentFrameDeleted_ChecksForPdfContentAgain) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  content::RenderFrameHost* pdf_rfh = LoadPdfAndGetContentFrame(
-      embedded_test_server()->GetURL("/pdf/test.pdf"));
-  ASSERT_TRUE(pdf_rfh);
-  // Once on construction, then again after the content frame is deleted.
-  EXPECT_CALL(page_, OnActiveAXTreeIDChanged(pdf_rfh->GetAXTreeID(), _,
-                                             /*is_pdf=*/true))
-      .Times(2);
-
-  handler_ = CreateHandler();
-  handler_->RenderFrameDeleted(pdf_rfh);
-  handler_->DidStopLoading();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -1406,151 +1376,6 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       AccessibilityEventReceived) {
-  handler_ = CreateHandler();
-  content::RenderFrameHost* main_frame = browser()
-                                             ->tab_strip_model()
-                                             ->GetActiveWebContents()
-                                             ->GetPrimaryMainFrame();
-
-  ui::AXUpdatesAndEvents details;
-  details.events = {};
-  details.updates = {};
-  details.ax_tree_id = main_frame->GetAXTreeID();
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  EXPECT_CALL(page_, AccessibilityEventReceived(details.ax_tree_id, _, _))
-      .Times(testing::AtLeast(1));
-  AccessibilityEventReceived(details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       AccessibilityEventReceived_UnknownTreeNotForwarded) {
-  handler_ = CreateHandler();
-
-  ui::AXUpdatesAndEvents details;
-  details.events = {};
-  details.updates = {};
-  details.ax_tree_id = ui::AXTreeID::CreateNewAXTreeID();
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  EXPECT_CALL(page_, AccessibilityEventReceived(details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       AccessibilityEventReceived_OtherTabNotForwarded) {
-  handler_ = CreateHandler();
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(url::kAboutBlankURL),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-
-  content::RenderFrameHost* second_tab_main_frame = browser()
-                                                        ->tab_strip_model()
-                                                        ->GetActiveWebContents()
-                                                        ->GetPrimaryMainFrame();
-
-  ui::AXUpdatesAndEvents details;
-  details.events = {};
-  details.updates = {};
-  details.ax_tree_id = second_tab_main_frame->GetAXTreeID();
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  EXPECT_CALL(page_, AccessibilityEventReceived(details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       AccessibilityEventReceived_CrossSiteIframeNotForwarded) {
-  base::FilePath test_data_dir;
-  ASSERT_TRUE(
-      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
-  embedded_test_server()->ServeFilesFromDirectory(
-      test_data_dir.AppendASCII("content/test/data/"));
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  GURL url = embedded_test_server()->GetURL(
-      "a.com", "/cross_site_iframe_factory.html?a(b)");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  handler_ = CreateHandler();
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
-  ASSERT_TRUE(child_frame);
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectations below are checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  ui::AXUpdatesAndEvents main_details;
-  main_details.ax_tree_id = main_frame->GetAXTreeID();
-  EXPECT_CALL(page_, AccessibilityEventReceived(main_details.ax_tree_id, _, _))
-      .Times(testing::AtLeast(1));
-  AccessibilityEventReceived(main_details);
-  page_.receiver_.FlushForTesting();
-
-  ui::AXUpdatesAndEvents child_details;
-  child_details.ax_tree_id = child_frame->GetAXTreeID();
-  EXPECT_CALL(page_, AccessibilityEventReceived(child_details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(child_details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(
-    ReadAnythingUntrustedPageHandlerTest,
-    AccessibilityEventReceived_SameSiteCrossOriginIframeNotForwarded) {
-  base::FilePath test_data_dir;
-  ASSERT_TRUE(
-      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
-  embedded_test_server()->ServeFilesFromDirectory(
-      test_data_dir.AppendASCII("content/test/data/"));
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  GURL url = embedded_test_server()->GetURL(
-      "a.com", "/cross_site_iframe_factory.html?a.com(sub.a.com)");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  handler_ = CreateHandler();
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
-  ASSERT_TRUE(child_frame);
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  ui::AXUpdatesAndEvents child_details;
-  child_details.ax_tree_id = child_frame->GetAXTreeID();
-  EXPECT_CALL(page_, AccessibilityEventReceived(child_details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(child_details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        AccessibilityEventReceived_SameOriginIframeForwarded) {
   base::HistogramTester histogram_tester;
   base::FilePath test_data_dir;
@@ -1636,144 +1461,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       "Accessibility.ReadAnything.RendererRequestForImageDataDownload.Result",
       ReadAnythingRendererRequestResult::kNotObservedTree,
       /*expected_bucket_count=*/1);
-}
-
-IN_PROC_BROWSER_TEST_F(
-    ReadAnythingUntrustedPageHandlerTest,
-    AccessibilityEventReceived_OpaqueMainFrameSubframeNotForwarded) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL("data:text/html,<iframe srcdoc='hello'></iframe>")));
-
-  handler_ = CreateHandler();
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
-  ASSERT_TRUE(child_frame);
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  ui::AXUpdatesAndEvents child_details;
-  child_details.ax_tree_id = child_frame->GetAXTreeID();
-  EXPECT_CALL(page_, AccessibilityEventReceived(child_details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(child_details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(
-    ReadAnythingUntrustedPageHandlerTest,
-    AccessibilityEventReceived_FileSchemeSubframeNotForwarded) {
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  base::ScopedTempDir temp_dir;
-  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
-
-  base::FilePath b_html = temp_dir.GetPath().AppendASCII("b.html");
-  ASSERT_TRUE(base::WriteFile(b_html, "<html><body>Subframe</body></html>"));
-
-  base::FilePath a_html = temp_dir.GetPath().AppendASCII("a.html");
-  std::string a_content = base::StringPrintf(
-      "<html><body><iframe src=\"%s\"></iframe></body></html>",
-      net::FilePathToFileURL(b_html).spec().c_str());
-  ASSERT_TRUE(base::WriteFile(a_html, a_content));
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), net::FilePathToFileURL(a_html)));
-
-  handler_ = CreateHandler();
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
-  content::RenderFrameHost* child_frame = content::ChildFrameAt(main_frame, 0);
-  ASSERT_TRUE(child_frame);
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectation below is checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  ui::AXUpdatesAndEvents child_details;
-  child_details.ax_tree_id = child_frame->GetAXTreeID();
-  EXPECT_CALL(page_, AccessibilityEventReceived(child_details.ax_tree_id, _, _))
-      .Times(0);
-  AccessibilityEventReceived(child_details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       AccessibilityEventReceived_PdfFramesForwarded) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  content::RenderFrameHost* pdf_plugin_frame = LoadPdfAndGetContentFrame(
-      embedded_test_server()->GetURL("/pdf/test.pdf"));
-  ASSERT_TRUE(pdf_plugin_frame);
-
-  handler_ = CreateHandler();
-
-  // The observed tab also sends its own accessibility events while the test
-  // runs; allow those so only the expectations below are checked.
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-
-  ui::AXUpdatesAndEvents plugin_details;
-  plugin_details.ax_tree_id = pdf_plugin_frame->GetAXTreeID();
-  EXPECT_CALL(page_,
-              AccessibilityEventReceived(plugin_details.ax_tree_id, _, _))
-      .Times(testing::AtLeast(1));
-  AccessibilityEventReceived(plugin_details);
-  page_.receiver_.FlushForTesting();
-
-  content::RenderFrameHost* pdf_extension_host =
-      pdf_frame_util::FindFullPagePdfExtensionHost(
-          browser()->tab_strip_model()->GetActiveWebContents());
-  ASSERT_TRUE(pdf_extension_host);
-
-  ui::AXUpdatesAndEvents extension_details;
-  extension_details.ax_tree_id = pdf_extension_host->GetAXTreeID();
-  EXPECT_CALL(page_,
-              AccessibilityEventReceived(extension_details.ax_tree_id, _, _))
-      .Times(testing::AtLeast(1));
-  AccessibilityEventReceived(extension_details);
-  page_.receiver_.FlushForTesting();
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       TreeRemoved_OnlyForwardsSentTrees) {
-  handler_ = CreateHandler();
-  auto* registry = ui::AXActionHandlerRegistry::GetInstance();
-
-  // Unknown/unsent tree ID is not forwarded.
-  ui::AXTreeID random_id = ui::AXTreeID::CreateNewAXTreeID();
-  EXPECT_CALL(page_, OnAXTreeDestroyed(random_id)).Times(0);
-  registry->RemoveAXTreeID(random_id);
-  page_.receiver_.FlushForTesting();
-
-  // Main frame tree sent during construction is forwarded.
-  content::RenderFrameHost* main_frame = browser()
-                                             ->tab_strip_model()
-                                             ->GetActiveWebContents()
-                                             ->GetPrimaryMainFrame();
-  ui::AXTreeID main_tree_id = main_frame->GetAXTreeID();
-  EXPECT_CALL(page_, OnAXTreeDestroyed(main_tree_id)).Times(1);
-  registry->RemoveAXTreeID(main_tree_id);
-  page_.receiver_.FlushForTesting();
-
-  // Removing the same tree ID again produces no call.
-  EXPECT_CALL(page_, OnAXTreeDestroyed(main_tree_id)).Times(0);
-  registry->RemoveAXTreeID(main_tree_id);
-  page_.receiver_.FlushForTesting();
-
-  // Tree for an event that was dropped is not forwarded.
-  ui::AXTreeID dropped_tree_id = ui::AXTreeID::CreateNewAXTreeID();
-  ui::AXUpdatesAndEvents dropped_details;
-  dropped_details.ax_tree_id = dropped_tree_id;
-  AccessibilityEventReceived(dropped_details);
-  page_.receiver_.FlushForTesting();
-
-  EXPECT_CALL(page_, OnAXTreeDestroyed(dropped_tree_id)).Times(0);
-  registry->RemoveAXTreeID(dropped_tree_id);
-  page_.receiver_.FlushForTesting();
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
@@ -4660,64 +4347,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       OnLinkClicked_RejectsLinksInClearedOrRemovedTree) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/simple.html")));
-  content::WebContents* main_contents =
-      browser()->GetActiveTabInterface()->GetContents();
-  SetBodyHtml(main_contents, R"(
-      <p id="container"><a id="nested" href="#nested">Nested</a></p>
-      <a id="surviving" href="#surviving">Surviving</a>
-  )");
-
-  const ui::AXTreeID tree_id =
-      main_contents->GetPrimaryMainFrame()->GetAXTreeID();
-  constexpr std::array<std::string_view, 3> kHtmlIds = {"container", "nested",
-                                                        "surviving"};
-  const base::flat_map<std::string, ui::AXNodeID> node_ids =
-      SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
-  ASSERT_EQ(node_ids.size(), kHtmlIds.size());
-  const ui::AXNodeID nested_id = node_ids.at("nested");
-  const ui::AXNodeID surviving_id = node_ids.at("surviving");
-
-  // Clearing the container removes its descendants, even though the update
-  // only sends the container itself again.
-  ui::AXUpdatesAndEvents details;
-  details.ax_tree_id = tree_id;
-  ui::AXTreeUpdate& update = details.updates.emplace_back();
-  update.node_id_to_clear = node_ids.at("container");
-  ui::AXNodeData& container = update.nodes.emplace_back();
-  container.id = node_ids.at("container");
-  container.role = ax::mojom::Role::kParagraph;
-  AccessibilityEventReceived(details);
-
-  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
-  {
-    base::HistogramTester histogram_tester;
-    ClickLinkAndFlush(tree_id, nested_id);
-    histogram_tester.ExpectUniqueSample(
-        kLinkClickHistogram,
-        ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
-
-    ClickLinkAndFlush(tree_id, surviving_id);
-    histogram_tester.ExpectBucketCount(
-        kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
-  }
-
-  // TreeRemoved() drops the removed tree.
-  static_cast<ui::AXActionHandlerObserver*>(handler_.get())
-      ->TreeRemoved(tree_id);
-  {
-    base::HistogramTester histogram_tester;
-    ClickLinkAndFlush(tree_id, surviving_id);
-    histogram_tester.ExpectUniqueSample(
-        kLinkClickHistogram,
-        ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
-  }
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnLinkClicked_AllowsLinksAfterAccessibilityReset) {
   ASSERT_TRUE(embedded_test_server()->Start());
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -4739,7 +4368,7 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
       main_contents, tree_id, "document.getElementById('removed').remove();");
 
   // Resetting accessibility sends the whole tree again, which replaces the
-  // handler's copy of it.
+  // bridge's copy of it.
   constexpr std::array<std::string_view, 1> kLinkHtmlId = {"link"};
   const base::flat_map<std::string, ui::AXNodeID> reset_node_ids =
       RunAndWaitForNodes([&]() { main_contents->ResetAccessibility(); },
@@ -4800,81 +4429,6 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
   histogram_tester.ExpectUniqueSample(
       kLinkClickHistogram,
       ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
-                       OnLinkClicked_SkipsRootlessUpdateOnEmptyTree) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/simple.html")));
-  content::WebContents* main_contents =
-      browser()->GetActiveTabInterface()->GetContents();
-  SetBodyHtml(main_contents, R"(<a id="link" href="#link">Link</a>)");
-
-  const ui::AXTreeID tree_id =
-      main_contents->GetPrimaryMainFrame()->GetAXTreeID();
-  constexpr std::array<std::string_view, 1> kHtmlIds = {"link"};
-  const base::flat_map<std::string, ui::AXNodeID> node_ids =
-      SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
-  ASSERT_EQ(node_ids.size(), kHtmlIds.size());
-
-  static_cast<ui::AXActionHandlerObserver*>(handler_.get())
-      ->TreeRemoved(tree_id);
-
-  constexpr ui::AXNodeID kSyntheticRootId = 100001;
-  constexpr ui::AXNodeID kSyntheticLinkId = 100002;
-  ui::AXNodeData link;
-  link.id = kSyntheticLinkId;
-  link.role = ax::mojom::Role::kLink;
-  link.AddStringAttribute(ax::mojom::StringAttribute::kUrl,
-                          "https://example.test/#link");
-
-  ui::AXTreeUpdate rootless_update;
-  rootless_update.nodes.push_back(link);
-
-  // A rootless incremental update for an uninitialized tree is skipped without
-  // crashing or recreating the tree, while still forwarded to the renderer.
-  ui::AXUpdatesAndEvents rootless_details;
-  rootless_details.ax_tree_id = tree_id;
-  rootless_details.updates.push_back(rootless_update);
-  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
-  EXPECT_CALL(page_, AccessibilityEventReceived(
-                         tree_id,
-                         testing::ElementsAre(testing::Field(
-                             &ui::AXTreeUpdate::root_id, ui::kInvalidAXNodeID)),
-                         _))
-      .Times(testing::AtLeast(1));
-  AccessibilityEventReceived(rootless_details);
-  page_.receiver_.FlushForTesting();
-  testing::Mock::VerifyAndClearExpectations(&page_);
-
-  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
-  base::HistogramTester histogram_tester;
-  ClickLinkAndFlush(tree_id, kSyntheticLinkId);
-  histogram_tester.ExpectUniqueSample(
-      kLinkClickHistogram,
-      ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
-
-  // A later rooted update in the same batch still initializes the tree.
-  ui::AXTreeUpdate rooted_update;
-  rooted_update.has_tree_data = true;
-  rooted_update.tree_data.tree_id = tree_id;
-  rooted_update.root_id = kSyntheticRootId;
-  ui::AXNodeData& root = rooted_update.nodes.emplace_back();
-  root.id = kSyntheticRootId;
-  root.role = ax::mojom::Role::kRootWebArea;
-  root.child_ids = {kSyntheticLinkId};
-  rooted_update.nodes.push_back(std::move(link));
-
-  ui::AXUpdatesAndEvents batch_details;
-  batch_details.ax_tree_id = tree_id;
-  batch_details.updates.push_back(std::move(rootless_update));
-  batch_details.updates.push_back(std::move(rooted_update));
-  AccessibilityEventReceived(batch_details);
-
-  ClickLinkAndFlush(tree_id, kSyntheticLinkId);
-  histogram_tester.ExpectBucketCount(
-      kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,

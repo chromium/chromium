@@ -8,11 +8,9 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
-#include "base/containers/flat_map.h"
-#include "base/containers/flat_set.h"
+#include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -20,48 +18,70 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
-#include "chrome/browser/ui/read_anything/read_anything_enums.h"
 #include "chrome/browser/ui/read_anything/read_anything_lifecycle_observer.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
+#include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_accessibility_bridge.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_translate_observer.h"
 #include "chrome/common/read_anything/distillation_evaluator.mojom.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
-#include "components/translate/core/browser/translate_client.h"
-#include "components/web_distiller/core/task_tracker.h"
-#include "content/public/browser/tts_controller.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "pdf/buildflags.h"
-#include "ui/accessibility/ax_action_data.h"
-#include "ui/accessibility/ax_action_handler_registry.h"
-#include "ui/accessibility/ax_tree.h"
-#include "ui/accessibility/ax_updates_and_events.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/accessibility/ax_node_id_forward.h"
+#include "ui/accessibility/ax_tree_id.h"
+#include "ui/accessibility/ax_tree_update_forward.h"
+#include "ui/gfx/geometry/size.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <deque>
+
 #include "ash/public/cpp/session/session_observer.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/chrome_os_extension_wrapper.h"
 #include "chromeos/ash/components/language_packs/language_pack_manager.h"
 using ash::language_packs::PackResult;
 #else
+#include "content/public/browser/tts_controller.h"
 #include "extensions/browser/extension_registry_observer.h"
 #endif
 
 using read_anything::mojom::ReadAnythingOpenTrigger;
 
+class GURL;
+class Profile;
+class ReadAnythingIphController;
+
 namespace content {
+class BrowserContext;
 class NavigationHandle;
-class ScopedAccessibilityMode;
-}
+class Page;
+class WebContents;
+class WebUI;
+}  // namespace content
+
+#if !BUILDFLAG(IS_CHROMEOS)
+namespace extensions {
+class Extension;
+}  // namespace extensions
+#endif
 
 namespace translate {
 class ContentTranslateDriver;
-}
+}  // namespace translate
 
-class ReadAnythingIphController;
+namespace ui {
+struct AXActionData;
+}  // namespace ui
+
+namespace web_distiller {
+class DistilledArticleProto;
+}  // namespace web_distiller
 
 // LINT.IfChange(EngineInstallationState)
 // Installation state of the TTS engine extension
@@ -96,19 +116,6 @@ enum class ReadAnythingDistillationScheme {
 
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingDistillationScheme)
 
-// LINT.IfChange(ReadAnythingRendererRequestResult)
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-enum class ReadAnythingRendererRequestResult {
-  kAllowed = 0,
-  kNotObservedTree = 1,
-  kDisallowedActionOnPageType = 2,
-  kDisallowedActionOnNode = 3,
-  kMaxValue = kDisallowedActionOnNode,
-};
-
-// LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:ReadAnythingRendererRequestResult)
-
 enum class ListenToThisPagePlaybackMetricState {
   kInactive = 0,
   kWaitingForAudioStart,
@@ -130,7 +137,6 @@ class ReadAnythingUntrustedPageHandler :
     public content::UpdateLanguageStatusDelegate,
     public extensions::ExtensionRegistryObserver,
 #endif
-    public ui::AXActionHandlerObserver,
     public content::WebContentsObserver,
     public read_anything::mojom::UntrustedPageHandler,
     public ReadAnythingLifecycleObserver,
@@ -182,19 +188,12 @@ class ReadAnythingUntrustedPageHandler :
       base::Seconds(2);
 
   // content::WebContentsObserver:
-  void AccessibilityEventReceived(
-      const ui::AXUpdatesAndEvents& details) override;
   void PrimaryPageChanged(content::Page& page) override;
-  void DidStopLoading() override;
   void DidUpdateAudioMutingState(bool muted) override;
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
-  void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
 
   void OnActiveAXTreeIDChanged();
-  // Sends the PDF content frame's tree if it now exists. Returns whether the
-  // frame has been found.
-  bool CheckForPdfContentFrame();
 
   // read_anything::mojom::UntrustedPageHandler:
   void OnVoiceChange(const std::string& voice,
@@ -322,41 +321,6 @@ class ReadAnythingUntrustedPageHandler :
                       content::WebContents* old_contents,
                       content::WebContents* new_contents);
 
-  // Returns whether `tree_id` belongs to a frame whose accessibility data may
-  // be sent to, and whose nodes may be acted on by, the Reading Mode page.
-  // Allowed frames are:
-  //  - the primary main frame of the observed tab;
-  //  - subframes of the primary page that are same-origin with the main frame
-  //    (not when the main frame's origin is opaque or file://);
-  //  - the direct https://www.google.com child of chrome://whats-new;
-  //  - for full-page PDFs, the PDF extension host and PDF content frame.
-  bool IsObservingTree(const ui::AXTreeID& tree_id) const;
-
-  // Used to verify if an incoming action request (e.g. clicking a link or
-  // downloading an image) is allowed on the current tree. Actions are allowed
-  // if the page is HTTP/HTTPS or a PDF.
-  bool AreActionsAllowedInTree(const ui::AXTreeID& tree_id) const;
-
-  // Returns whether a renderer request (e.g. a link click or image download)
-  // targeting `tree_id` may be acted on, i.e. the tree is observed, actions
-  // are allowed in it, and if `link_node_id` is set, it is a known clickable
-  // link node. Records the result to `histogram_name`. `request_name` describes
-  // the request in logs.
-  bool CheckAndRecordRendererRequestAllowed(
-      const ui::AXTreeID& tree_id,
-      std::string_view histogram_name,
-      std::string_view request_name,
-      std::optional<ui::AXNodeID> link_node_id = std::nullopt) const;
-
-  // Applies `details` to the copy of its tree in `observed_trees_`, so
-  // OnLinkClicked() only clicks nodes that are currently links.
-  void UpdateObservedTree(const ui::AXUpdatesAndEvents& details);
-  bool IsAllowedLinkNode(const ui::AXTreeID& tree_id,
-                         ui::AXNodeID node_id) const;
-
-  // ui::AXActionHandlerObserver:
-  void TreeRemoved(ui::AXTreeID ax_tree_id) override;
-
   // read_anything::mojom::UntrustedPageHandler:
   void GetDependencyParserModel(
       GetDependencyParserModelCallback callback) override;
@@ -397,8 +361,6 @@ class ReadAnythingUntrustedPageHandler :
   // Tells the page that a translation of the tab failed. Only sent when
   // translate::kEnableTranslatePdf is enabled.
   void SendTranslationFailed();
-
-  void CheckIfActiveAXTreeChangedToPdf();
 
   // Called when reading_mode_hidden_ack_timer_ times out without hearing back
   // from the page_.
@@ -487,10 +449,6 @@ class ReadAnythingUntrustedPageHandler :
   const raw_ptr<content::WebUI> web_ui_;
   raw_ptr<tabs::TabInterface> tab_;
 
-  // Enables the kReadAnythingAXMode accessibility mode flags for the
-  // WebContents.
-  std::unique_ptr<content::ScopedAccessibilityMode> scoped_accessibility_mode_;
-
   // Shows and closes Reading Mode's IPH.
   std::unique_ptr<ReadAnythingIphController> iph_controller_;
 
@@ -501,6 +459,11 @@ class ReadAnythingUntrustedPageHandler :
 
   mojo::Receiver<read_anything::mojom::UntrustedPageHandler> receiver_;
   const mojo::Remote<read_anything::mojom::UntrustedPage> page_;
+
+  // Observes the tab's accessibility trees and validates renderer requests
+  // against them. Must be after `page_` so that `page_` is still alive when
+  // `accessibility_bridge_` is destroyed.
+  ReadAnythingAccessibilityBridge accessibility_bridge_;
 
   // The trigger used the last time Reading Mode was shown. Intentionally not
   // reset when Reading Mode is hidden, so that a distillation result arriving
@@ -530,27 +493,6 @@ class ReadAnythingUntrustedPageHandler :
   std::unique_ptr<ChromeOsExtensionWrapper> extension_wrapper_;
 #endif
 
-  // Observes the AXActionHandlerRegistry for AXTree removals.
-  base::ScopedObservation<ui::AXActionHandlerRegistry,
-                          ui::AXActionHandlerObserver>
-      ax_action_handler_observer_{this};
-
-  // Whether the currently distilled page is recognized as a pdf and the pdf
-  // frame has loaded. This allows the page handler to trigger distillation if
-  // the page would now be recognized as a pdf after it finishes loading.
-  bool is_pdf_with_frame_ = false;
-
-  // IDs of trees whose data has been sent to `page_`, either through
-  // AccessibilityEventReceived or OnActiveAXTreeIDChanged. Used to forward
-  // only removals of those trees, because AXActionHandlerRegistry reports tree
-  // removals for every tree in the browser.
-  base::flat_set<ui::AXTreeID> forwarded_tree_ids_;
-
-  // Copies of forwarded accessibility trees, used to check that link clicks
-  // target a current link node. A tree is dropped when it is removed or an
-  // update fails to apply.
-  base::flat_map<ui::AXTreeID, std::unique_ptr<ui::AXTree>> observed_trees_;
-
   // Subscription for tab discard events.
   base::CallbackListSubscription tab_discard_subscription_;
   base::CallbackListSubscription tab_detach_subscription_;
@@ -570,11 +512,6 @@ class ReadAnythingUntrustedPageHandler :
 
   // Observes the page's language and translation state.
   ReadAnythingTranslateObserver translate_observer_;
-
-  // Timer used for checking for pdf contents after the page has loaded.
-  // Otherwise, it may incorrectly return that the page is not a pdf if
-  // reading mode checks if a page is a pdf immediately after loading.
-  base::OneShotTimer timer_;
   // Timer for checking that the page_ is still responsive after reading mode
   // is hidden.
   base::OneShotTimer reading_mode_hidden_ack_timer_;

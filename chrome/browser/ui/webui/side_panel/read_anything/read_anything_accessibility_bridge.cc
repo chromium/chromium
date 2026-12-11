@@ -1,0 +1,426 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_accessibility_bridge.h"
+
+#include <memory>
+#include <optional>
+#include <string_view>
+
+#include "base/containers/map_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/logging.h"
+#include "base/metrics/histogram_functions.h"
+#include "base/time/time.h"
+#include "build/build_config.h"
+#include "components/pdf/common/constants.h"
+#include "content/public/browser/browser_accessibility_state.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
+#include "pdf/buildflags.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
+#include "ui/accessibility/ax_enums.mojom-shared.h"
+#include "ui/accessibility/ax_mode.h"
+#include "ui/accessibility/ax_node.h"
+#include "ui/accessibility/ax_node_id_forward.h"
+#include "ui/accessibility/ax_role_properties.h"
+#include "ui/accessibility/ax_tree_id.h"
+#include "ui/accessibility/ax_tree_update.h"
+#include "ui/accessibility/ax_updates_and_events.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
+
+#if BUILDFLAG(ENABLE_PDF)
+#include "components/pdf/browser/pdf_frame_util.h"
+#endif  // BUILDFLAG(ENABLE_PDF)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "chrome/common/webui_url_constants.h"
+#endif
+
+namespace {
+
+// All AXMode flags of kAXModeWebContentsOnly are needed. |ui::AXMode::kHTML| is
+// needed for retrieving the `aria-expanded` attribute.
+// |ui::AXMode::kExtendedProperties| is needed for HTML tag, and heading level
+// information. |ui::AXMode::kInlineTextBoxes| is needed for complete screen2x
+// output -- if excluded, some nodes from the tree will not be identified as
+// content nodes.
+// TODO(crbug.com/366000250): kHTML is a heavy-handed approach as it copies all
+// HTML attributes into the accessibility tree. It should be removed ASAP.
+constexpr ui::AXMode kReadAnythingAXMode =
+    ui::kAXModeWebContentsOnly | ui::AXMode::kHTML;
+
+// The amount of time reading mode should wait after getting the DidStopLoading
+// callback before checking if the current page is a pdf. It's possible to
+// receive the callback for the page before the pdf has finished loading, which
+// results in the last committed origin being invalid.
+constexpr base::TimeDelta kPdfLoadDelay = base::Seconds(1);
+
+// The contents MIME type is fixed when the main frame commits, so this reliably
+// identifies full-page PDFs before their content frame exists.
+bool IsFullPagePdf(content::WebContents* contents) {
+  return contents && contents->GetContentsMimeType() == pdf::kPDFMimeType;
+}
+
+// Returns the frame hosting the PDF's contents, or nullptr if `contents` is
+// not displaying a PDF or the frame does not exist yet. This is the frame that
+// `PdfAccessibilityTree` serializes the PDF's accessibility nodes into, so its
+// tree is the one holding the PDF text.
+//
+// The content frame is a child of the PDF extension host, which is itself a
+// child of the primary main frame. This mirrors the resolution used by printing
+// (printing::GetRenderFrameHostToUse) and Mahi (mahi::GetPDFRenderFrameHost).
+content::RenderFrameHost* FindPdfContentFrame(content::WebContents* contents) {
+#if BUILDFLAG(ENABLE_PDF)
+  content::RenderFrameHost* extension_host =
+      pdf_frame_util::FindFullPagePdfExtensionHost(contents);
+  return extension_host ? pdf_frame_util::FindPdfChildFrame(extension_host)
+                        : nullptr;
+#else
+  return nullptr;
+#endif  // BUILDFLAG(ENABLE_PDF)
+}
+
+// Returns whether `rfh` is a subframe of the primary page that the primary main
+// frame can already script, i.e. it is same-origin with it. Opaque main frame
+// origins are excluded because opaque-origin frames cannot script each other.
+// file:// main frame origins are excluded because all file:// URLs share one
+// url::Origin even though Blink isolates local files from each other.
+bool IsSameOriginSubframe(content::RenderFrameHost* rfh,
+                          content::RenderFrameHost* main_frame) {
+  const url::Origin& main_origin = main_frame->GetLastCommittedOrigin();
+  return rfh->GetMainFrame() == main_frame && !main_origin.opaque() &&
+         main_origin.scheme() != url::kFileScheme &&
+         rfh->GetLastCommittedOrigin().IsSameOriginWith(main_origin);
+}
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// chrome://whats-new renders its content in a single https://www.google.com
+// child frame (see the frame-src CSP in WhatsNewUI). Reading mode distills that
+// frame directly.
+constexpr char kWhatsNewEmbeddedContentOrigin[] = "https://www.google.com";
+#endif
+
+// chrome://whats-new only exists on Windows, Mac and Linux.
+bool IsWhatsNewEmbeddedContentFrame(content::RenderFrameHost* rfh,
+                                    content::RenderFrameHost* main_frame) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  return rfh->GetParent() == main_frame &&
+         main_frame->GetLastCommittedOrigin().IsSameOriginWith(
+             GURL(chrome::kChromeUIWhatsNewURL)) &&
+         rfh->GetLastCommittedOrigin().IsSameOriginWith(
+             GURL(kWhatsNewEmbeddedContentOrigin));
+#else
+  return false;
+#endif
+}
+
+// Returns whether `node` is a link that Reading Mode may click. Requiring an
+// HTTP(S) URL excludes non-anchor ARIA links (e.g. <div role="link">) and
+// javascript: URLs, matching ReadAnythingAppController::GetUrl().
+bool IsClickableLinkNode(const ui::AXNode& node) {
+  return ui::IsLink(node.GetRole()) &&
+         GURL(node.GetStringAttribute(ax::mojom::StringAttribute::kUrl))
+             .SchemeIsHTTPOrHTTPS();
+}
+
+}  // namespace
+
+ReadAnythingAccessibilityBridge::ReadAnythingAccessibilityBridge(
+    read_anything::mojom::UntrustedPage& page)
+    : page_(page) {
+  ax_action_handler_observer_.Observe(
+      ui::AXActionHandlerRegistry::GetInstance());
+}
+
+ReadAnythingAccessibilityBridge::~ReadAnythingAccessibilityBridge() {
+  ObserveWebContents(nullptr);
+}
+
+void ReadAnythingAccessibilityBridge::ObserveWebContents(
+    content::WebContents* web_contents) {
+  timer_.Stop();
+  is_pdf_with_frame_ = false;
+  Observe(web_contents);
+  if (!web_contents) {
+    scoped_accessibility_mode_.reset();
+    return;
+  }
+
+  // Enable accessibility for the top level render frame and all descendants.
+  // This causes AXTreeSerializer to reset and send accessibility events of the
+  // AXTree when it is re-serialized.
+
+  // Force a reset if web accessibility is already enabled to ensure that new
+  // observers of accessibility events get the full accessibility tree from
+  // scratch.
+  const bool need_reset =
+      web_contents->GetAccessibilityMode().has_mode(ui::AXMode::kWebContents);
+
+  scoped_accessibility_mode_ =
+      content::BrowserAccessibilityState::GetInstance()
+          ->CreateScopedModeForWebContents(web_contents, kReadAnythingAXMode);
+
+  if (need_reset) {
+    web_contents->ResetAccessibility();
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// ui::AXActionHandlerObserver:
+///////////////////////////////////////////////////////////////////////////////
+
+void ReadAnythingAccessibilityBridge::TreeRemoved(ui::AXTreeID ax_tree_id) {
+  // The registry reports removals for every tree in the browser; only tell the
+  // renderer about trees it was sent.
+  if (forwarded_tree_ids_.erase(ax_tree_id)) {
+    observed_trees_.erase(ax_tree_id);
+    page_->OnAXTreeDestroyed(ax_tree_id);
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// content::WebContentsObserver:
+///////////////////////////////////////////////////////////////////////////////
+
+void ReadAnythingAccessibilityBridge::DidStopLoading() {
+  // It's possible for the value of GetLastCommittedOrigin to be invalid when
+  // DidStopLoading is first received, but because of how rapidly the last
+  // committed origin changes, reading mode would never receive the correct
+  // callback from WebContentsObserver, even if it listened for
+  // LastCommittedOrigin change events. Therefore, if the main page is not
+  // recognized as a pdf after the page finishes loading, check again after
+  // a small delay. This will allow PDFs to be more reliably distilled when
+  // they're opened while reading mode is already opened.
+  if (!CheckForPdfContentFrame()) {
+    timer_.Start(
+        FROM_HERE, kPdfLoadDelay,
+        base::BindOnce(
+            base::IgnoreResult(
+                &ReadAnythingAccessibilityBridge::CheckForPdfContentFrame),
+            base::Unretained(this)));
+  }
+}
+
+void ReadAnythingAccessibilityBridge::RenderFrameDeleted(
+    content::RenderFrameHost* render_frame_host) {
+  // `is_pdf_with_frame_` is otherwise only cleared when a caller invokes
+  // ObserveWebContents() or SendActiveTree() (e.g. on a primary page change),
+  // so clear it here to resume looking for a PDF content frame if the current
+  // one goes away without a navigation, such as when the plugin crashes.
+  content::WebContents* contents = web_contents();
+  if (is_pdf_with_frame_ && contents &&
+      render_frame_host == FindPdfContentFrame(contents)) {
+    is_pdf_with_frame_ = false;
+  }
+}
+
+void ReadAnythingAccessibilityBridge::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  if (!navigation_handle->HasCommitted()) {
+    return;
+  }
+  if (!navigation_handle->IsInPrimaryMainFrame() &&
+      IsFullPagePdf(web_contents())) {
+    CheckForPdfContentFrame();
+  }
+}
+
+void ReadAnythingAccessibilityBridge::AccessibilityEventReceived(
+    const ui::AXUpdatesAndEvents& details) {
+  // Only forward accessibility data for frames that Reading Mode distills.
+  if (!IsObservingTree(details.ax_tree_id)) {
+    DVLOG(2) << "Dropping accessibility event for tree " << details.ax_tree_id;
+    return;
+  }
+  forwarded_tree_ids_.insert(details.ax_tree_id);
+  UpdateObservedTree(details);
+  page_->AccessibilityEventReceived(details.ax_tree_id, details.updates,
+                                    details.events);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// ReadAnythingAccessibilityBridge:
+///////////////////////////////////////////////////////////////////////////////
+
+void ReadAnythingAccessibilityBridge::SendActiveTree() {
+  timer_.Stop();
+  is_pdf_with_frame_ = false;
+  if (!web_contents()) {
+    VLOG(1) << "Sending unknown tree because no contents";
+    page_->OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(), ukm::kInvalidSourceId,
+                                   /*is_pdf=*/false);
+    return;
+  }
+
+  if (IsPdf()) {
+    CheckForPdfContentFrame();
+    return;
+  }
+
+  content::RenderFrameHost* rfh = web_contents()->GetPrimaryMainFrame();
+  VLOG(1) << "Sending non-pdf tree with id " << rfh->GetAXTreeID();
+  forwarded_tree_ids_.insert(rfh->GetAXTreeID());
+  page_->OnActiveAXTreeIDChanged(rfh->GetAXTreeID(), rfh->GetPageUkmSourceId(),
+                                 /*is_pdf=*/false);
+}
+
+bool ReadAnythingAccessibilityBridge::IsPdf() const {
+  // Embedded PDFs also attach a `MimeHandlerStreamManager`, so also check that
+  // the tab itself is a PDF.
+  return IsFullPagePdf(web_contents()) &&
+         !!extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
+             web_contents());
+}
+
+bool ReadAnythingAccessibilityBridge::CheckForPdfContentFrame() {
+  // The PDF content frame may not exist yet when SendActiveTree() runs.
+  // If it has since appeared, notify the page of the PDF tree.
+  if (is_pdf_with_frame_ || !IsPdf()) {
+    return is_pdf_with_frame_;
+  }
+
+  if (content::RenderFrameHost* pdf_rfh = FindPdfContentFrame(web_contents())) {
+    timer_.Stop();
+    is_pdf_with_frame_ = true;
+    VLOG(1) << "Sending pdf tree with id " << pdf_rfh->GetAXTreeID();
+    forwarded_tree_ids_.insert(pdf_rfh->GetAXTreeID());
+    page_->OnActiveAXTreeIDChanged(
+        pdf_rfh->GetAXTreeID(), pdf_rfh->GetPageUkmSourceId(), /*is_pdf=*/true);
+  } else {
+    VLOG(1) << "Page is a pdf, but has no pdf frame yet";
+  }
+  return is_pdf_with_frame_;
+}
+
+bool ReadAnythingAccessibilityBridge::IsObservingTree(
+    const ui::AXTreeID& tree_id) const {
+  content::RenderFrameHost* rfh =
+      content::RenderFrameHost::FromAXTreeID(tree_id);
+  if (!rfh) {
+    return false;
+  }
+
+  content::WebContents* contents = web_contents();
+  if (!contents) {
+    return false;
+  }
+
+  if (!IsPdf()) {
+    content::RenderFrameHost* main_frame = contents->GetPrimaryMainFrame();
+    return rfh == main_frame || IsSameOriginSubframe(rfh, main_frame) ||
+           IsWhatsNewEmbeddedContentFrame(rfh, main_frame);
+  }
+
+#if BUILDFLAG(ENABLE_PDF)
+  content::RenderFrameHost* pdf_rfh =
+      pdf_frame_util::FindFullPagePdfExtensionHost(contents);
+  if (!pdf_rfh) {
+    return false;
+  }
+  if (rfh == pdf_rfh) {
+    return true;
+  }
+
+  // `pdf_rfh` is the extension host, while PDF content lives
+  // in its child frame. Accept both so requests targeting either the extension
+  // host or the content frame succeed.
+  return rfh == pdf_frame_util::FindPdfChildFrame(pdf_rfh);
+#else
+  return false;
+#endif  // BUILDFLAG(ENABLE_PDF)
+}
+
+bool ReadAnythingAccessibilityBridge::AreActionsAllowedInTree(
+    const ui::AXTreeID& tree_id) const {
+  content::RenderFrameHost* rfh =
+      content::RenderFrameHost::FromAXTreeID(tree_id);
+  if (!rfh || rfh->IsErrorDocument()) {
+    return false;
+  }
+
+  return IsPdf() || rfh->GetLastCommittedURL().SchemeIsHTTPOrHTTPS();
+}
+
+void ReadAnythingAccessibilityBridge::UpdateObservedTree(
+    const ui::AXUpdatesAndEvents& details) {
+  auto tree_entry = observed_trees_.find(details.ax_tree_id);
+  for (const ui::AXTreeUpdate& update : details.updates) {
+    if (tree_entry == observed_trees_.end()) {
+      if (update.root_id == ui::kInvalidAXNodeID) {
+        // Wait for an update with a root before unserializing into an empty
+        // tree, e.g. after TreeRemoved() or an earlier unserialize failure.
+        continue;
+      }
+      // Start tracking this tree now that an update with a root arrived.
+      tree_entry =
+          observed_trees_
+              .emplace(details.ax_tree_id, std::make_unique<ui::AXTree>())
+              .first;
+    }
+    ui::AXTree& tree = *tree_entry->second;
+    if (!tree.Unserialize(update)) {
+      // Link clicks in this tree are rejected until it is sent again in full.
+      VLOG(1) << "Failed to apply accessibility update: " << tree.error();
+      observed_trees_.erase(tree_entry);
+      // Reset the entry and continue the loop in case a later rooted update in
+      // this batch reinitializes the tree.
+      tree_entry = observed_trees_.end();
+    }
+  }
+}
+
+bool ReadAnythingAccessibilityBridge::CheckAndRecordRendererRequestAllowed(
+    const ui::AXTreeID& tree_id,
+    std::string_view histogram_name,
+    std::string_view request_name,
+    std::optional<ui::AXNodeID> link_node_id) const {
+  if (!IsObservingTree(tree_id)) {
+    base::UmaHistogramEnumeration(
+        histogram_name, ReadAnythingRendererRequestResult::kNotObservedTree);
+    VLOG(1) << "Received " << request_name << " request for tree_id " << tree_id
+            << " which is not currently being observed";
+    return false;
+  }
+
+  if (!AreActionsAllowedInTree(tree_id)) {
+    base::UmaHistogramEnumeration(
+        histogram_name,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnPageType);
+    VLOG(1) << "Ignoring " << request_name
+            << " request on non-HTTP/HTTPS frame";
+    return false;
+  }
+
+  if (link_node_id.has_value() &&
+      !IsAllowedLinkNode(tree_id, link_node_id.value())) {
+    base::UmaHistogramEnumeration(
+        histogram_name,
+        ReadAnythingRendererRequestResult::kDisallowedActionOnNode);
+    VLOG(1) << "Ignoring " << request_name << " request on disallowed node";
+    return false;
+  }
+
+  base::UmaHistogramEnumeration(histogram_name,
+                                ReadAnythingRendererRequestResult::kAllowed);
+  return true;
+}
+
+bool ReadAnythingAccessibilityBridge::IsAllowedLinkNode(
+    const ui::AXTreeID& tree_id,
+    ui::AXNodeID node_id) const {
+  const std::unique_ptr<ui::AXTree>* tree =
+      base::FindOrNull(observed_trees_, tree_id);
+  if (!tree) {
+    return false;
+  }
+  const ui::AXNode* node = (*tree)->GetFromId(node_id);
+  return node && IsClickableLinkNode(*node);
+}

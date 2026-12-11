@@ -2465,7 +2465,7 @@ Unknown properties are collapsed to zero. -->
   <int value="3" label="Failed: Disallowed on node"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.h:ReadAnythingRendererRequestResult) -->
+<!-- LINT.ThenChange(//chrome/browser/ui/webui/side_panel/read_anything/read_anything_accessibility_bridge.h:ReadAnythingRendererRequestResult) -->
 
 <!-- LINT.IfChange(ReadAnythingScrollEvent) -->
 

@@ -9,6 +9,7 @@ assert(!is_android)
 source_set("read_anything") {
   sources = [
     "chrome_os_extension_wrapper.cc",
+    "read_anything_accessibility_bridge.cc",
     "read_anything_iph_controller.cc",
     "read_anything_translate_observer.cc",
     "read_anything_untrusted_page_handler.cc",
@@ -16,6 +17,7 @@ source_set("read_anything") {
   ]
   public = [
     "chrome_os_extension_wrapper.h",
+    "read_anything_accessibility_bridge.h",
     "read_anything_iph_controller.h",
     "read_anything_translate_observer.h",
     "read_anything_untrusted_page_handler.h",
@@ -71,6 +73,7 @@ source_set("read_anything") {
     "//components/web_distiller/content/browser",
     "//extensions/browser/mime_handler",
     "//pdf:features",
+    "//services/metrics/public/cpp:metrics_cpp",
     "//ui/strings",
     "//ui/webui",
     "//ui/webui/resources",
@@ -110,11 +113,14 @@ source_set("test_support") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "read_anything_accessibility_bridge_unittest.cc",
     "read_anything_iph_controller_unittest.cc",
     "read_anything_translate_observer_unittest.cc",
   ]
   deps = [
     ":read_anything",
+    ":test_support",
+    "//base",
     "//base/test:test_support",
     "//chrome/browser/translate",
     "//chrome/browser/ui/browser_window/test:test_support",
@@ -122,9 +128,11 @@ source_set("unit_tests") {
     "//chrome/browser/ui/read_anything:impl",
     "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/side_panel:test_support",
+    "//chrome/common",
     "//chrome/test:test_support",
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/user_education:impl",
+    "//components/pdf/common:constants",
     "//components/tabs:test_support",
     "//components/translate/content/browser",
     "//components/translate/content/common",
@@ -133,8 +141,12 @@ source_set("unit_tests") {
     "//components/user_education/test",
     "//content/public/browser",
     "//content/test:test_support",
+    "//extensions/browser/mime_handler",
+    "//extensions/common:common_constants",
     "//mojo/public/cpp/bindings",
     "//net",
+    "//pdf:buildflags",
+    "//services/metrics/public/cpp:metrics_cpp",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/accessibility",
