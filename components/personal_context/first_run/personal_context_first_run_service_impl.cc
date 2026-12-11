@@ -6,11 +6,9 @@
 
 #include <utility>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/time/time.h"
-#include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_prefs.h"
@@ -58,10 +56,6 @@ PersonalContextFirstRunServiceImpl::PersonalContextFirstRunServiceImpl(
       identity_manager_(identity_manager) {
   if (identity_manager_) {
     identity_manager_observation_.Observe(identity_manager_);
-  }
-  if (base::FeatureList::IsEnabled(
-          features::debug::kPersonalContextResetNoticePrefsOnStartup)) {
-    ResetNoticePrefs(pref_service_);
   }
 }
 

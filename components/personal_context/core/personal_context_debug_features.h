@@ -26,12 +26,6 @@ BASE_DECLARE_FEATURE_PARAM(int, kPersonalContextForceEnablementStateParam);
 BASE_DECLARE_FEATURE(kMockPersonalContextResult);
 BASE_DECLARE_FEATURE_PARAM(int, kMockPersonalContextResultTypeParam);
 
-// When enabled, `PersonalContextFirstRunServiceImpl` will reset notice
-// preferences on startup.
-// TODO(b:532008442): When notice development has been completed and we don't
-// expect future changes to the notices anymore, clean up this debug feature.
-BASE_DECLARE_FEATURE(kPersonalContextResetNoticePrefsOnStartup);
-
 BASE_DECLARE_FEATURE(kAutofillAmbientAutofillSkipEligibilityChecks);
 
 }  // namespace personal_context::features::debug

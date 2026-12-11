@@ -25,9 +25,6 @@ BASE_FEATURE_PARAM(int,
                    &kMockPersonalContextResult,
                    2);
 
-BASE_FEATURE(kPersonalContextResetNoticePrefsOnStartup,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // When enabled, all ambient autofill eligibility checks will be overridden and
 // return true. Used for development purposes.
 BASE_FEATURE(kAutofillAmbientAutofillSkipEligibilityChecks,
