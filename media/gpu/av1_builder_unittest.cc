@@ -6,6 +6,7 @@
 
 #include <new>
 
+#include "base/containers/span.h"
 #include "base/memory/ptr_util.h"
 #include "base/numerics/safe_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -165,12 +166,13 @@ class AV1BuilderTest : public ::testing::Test {
     return std::move(packed).Flush();
   }
 
-  // Packs a temporal unit made of a temporal delimiter, a sequence header OBU,
-  // `metadata_obus` and a frame OBU followed by a dummy tile group.
+  // Packs a temporal delimiter, a sequence header OBU, `metadata_obus` and a
+  // frame OBU whose tile group is the builder's preamble + `tile_data`.
   std::vector<uint8_t> PackTemporalUnit(
       const AV1BitstreamBuilder::SequenceHeader& seq_hdr,
       const AV1BitstreamBuilder::FrameHeader& pic_hdr,
-      std::vector<AV1BitstreamBuilder> metadata_obus = {}) {
+      std::vector<AV1BitstreamBuilder> metadata_obus = {},
+      base::span<const uint8_t> tile_data = kDefaultTileData) {
     AV1BitstreamBuilder packed_frame;
     packed_frame.WriteOBUHeader(/*type=*/libgav1::kObuTemporalDelimiter,
                                 /*has_size=*/true);
@@ -195,16 +197,57 @@ class AV1BuilderTest : public ::testing::Test {
     AV1BitstreamBuilder frame_obu =
         AV1BitstreamBuilder::BuildFrameHeaderOBU(seq_hdr, pic_hdr);
     EXPECT_EQ(frame_obu.OutstandingBits() % 8, 0ull);
-    // Fake tile_group_obu with only dummy data.
-    static const uint8_t tile_group_obu[] = {0x00, 0x80};
+    AV1BitstreamBuilder tile_group_preamble =
+        AV1BitstreamBuilder::BuildTileGroupPreamble(seq_hdr, pic_hdr);
+    EXPECT_EQ(tile_group_preamble.OutstandingBits() % 8, 0ull);
     packed_frame.WriteValueInLeb128(frame_obu.OutstandingBits() / 8 +
-                                    std::size(tile_group_obu));
+                                    tile_group_preamble.OutstandingBits() / 8 +
+                                    tile_data.size());
     packed_frame.AppendBitstreamBuffer(std::move(frame_obu));
-    for (const uint8_t byte : tile_group_obu) {
+    packed_frame.AppendBitstreamBuffer(std::move(tile_group_preamble));
+    for (const uint8_t byte : tile_data) {
       packed_frame.Write(byte, 8);
     }
     return std::move(packed_frame).Flush();
   }
+
+  // Dummy data for `num_tiles` tiles with 1 byte tile size prefixes.
+  static std::vector<uint8_t> MakeDummyTileData(int num_tiles) {
+    std::vector<uint8_t> data;
+    for (int i = 0; i < num_tiles; ++i) {
+      if (i + 1 < num_tiles) {
+        data.push_back(0x01);  // tile_size_minus_1.
+      }
+      data.push_back(0x00);
+      data.push_back(0x80);
+    }
+    return data;
+  }
+
+  // Returns the tile_info() libgav1 parses from `pic_hdr`, checking it
+  // yields `num_tiles` tiles.
+  libgav1::TileInfo ParseTileInfo(
+      const AV1BitstreamBuilder::SequenceHeader& seq_hdr,
+      const AV1BitstreamBuilder::FrameHeader& pic_hdr,
+      int num_tiles) {
+    std::vector<uint8_t> tile_data = MakeDummyTileData(num_tiles);
+    std::vector<uint8_t> chunk =
+        PackTemporalUnit(seq_hdr, pic_hdr, /*metadata_obus=*/{}, tile_data);
+    auto parser = base::WrapUnique(new (std::nothrow) libgav1::ObuParser(
+        chunk.data(), chunk.size(), 0, buffer_pool_.get(),
+        av1_decoder_state_.get()));
+    libgav1::RefCountedBufferPtr current_frame;
+    EXPECT_EQ(parser->ParseOneFrame(&current_frame), libgav1::kStatusOk);
+    const auto& tile_buffers = parser->tile_buffers();
+    EXPECT_EQ(tile_buffers.size(), static_cast<size_t>(num_tiles));
+    for (const libgav1::TileBuffer& tile_buffer : tile_buffers) {
+      EXPECT_EQ(tile_buffer.size, 2u);
+    }
+    return parser->frame_header().tile_info;
+  }
+
+  // Fake tile data, used as the default payload for a single-tile frame.
+  static constexpr uint8_t kDefaultTileData[] = {0x00, 0x80};
 
   std::unique_ptr<libgav1::BufferPool> buffer_pool_;
   std::unique_ptr<libgav1::DecoderState> av1_decoder_state_;
@@ -894,6 +937,144 @@ TEST_F(AV1BuilderTest, BuildFrameOBUWithLoopRestoration) {
   EXPECT_EQ(frame_header.loop_restoration.type[2],
             libgav1::LoopRestorationType::kLoopRestorationTypeSwitchable);
   EXPECT_EQ(frame_header.loop_restoration.unit_size_log2[2], 6);
+}
+
+// Multi-tile tile_info() and tile group preamble round-trip through
+// libgav1. 4100x4608 needs 2x2 tiles.
+TEST_F(AV1BuilderTest, BuildFrameOBUWithMultiTile) {
+  AV1BitstreamBuilder::SequenceHeader seq_hdr = MakeDefaultSequenceHeader();
+  seq_hdr.width = 4100;
+  seq_hdr.height = 4608;
+  // Level 6.0, since 4100x4608 exceeds level 5.0.
+  seq_hdr.level[0] = 16;
+
+  AV1BitstreamBuilder::FrameHeader pic_hdr = MakeFrameHeader(0);
+  pic_hdr.tile_cols_log2 = 1;
+  pic_hdr.tile_rows_log2 = 1;
+  pic_hdr.context_update_tile_id = 3;
+  pic_hdr.tile_size_bytes_minus_1 = 0;  // 1 byte tile size prefixes.
+
+  const libgav1::TileInfo tile_info =
+      ParseTileInfo(seq_hdr, pic_hdr, /*num_tiles=*/4);
+  EXPECT_EQ(tile_info.tile_columns_log2, 1);
+  EXPECT_EQ(tile_info.tile_rows_log2, 1);
+  EXPECT_EQ(tile_info.tile_columns, 2);
+  EXPECT_EQ(tile_info.tile_rows, 2);
+  EXPECT_EQ(tile_info.tile_count, 4);
+  EXPECT_EQ(tile_info.context_update_id, 3);
+  EXPECT_EQ(tile_info.tile_size_bytes, 1);
+}
+
+// A grid below the frame size's minimum is raised to the minimum.
+TEST_F(AV1BuilderTest, BuildFrameOBURaisesTileGridToMinimum) {
+  AV1BitstreamBuilder::SequenceHeader seq_hdr = MakeDefaultSequenceHeader();
+  seq_hdr.width = 4100;
+  seq_hdr.height = 4608;
+  seq_hdr.level[0] = 16;  // Level 6.0, see BuildFrameOBUWithMultiTile.
+
+  AV1BitstreamBuilder::FrameHeader pic_hdr = MakeFrameHeader(0);
+  ASSERT_EQ(pic_hdr.tile_cols_log2, 0);
+  ASSERT_EQ(pic_hdr.tile_rows_log2, 0);
+
+  const libgav1::TileInfo tile_info =
+      ParseTileInfo(seq_hdr, pic_hdr, /*num_tiles=*/4);
+  EXPECT_EQ(tile_info.tile_columns_log2, 1);
+  EXPECT_EQ(tile_info.tile_rows_log2, 1);
+  EXPECT_EQ(tile_info.tile_count, 4);
+}
+
+// A grid above the minimum is coded with increment bits.
+TEST_F(AV1BuilderTest, BuildFrameOBUWithTileGridAboveMinimum) {
+  AV1BitstreamBuilder::SequenceHeader seq_hdr = MakeDefaultSequenceHeader();
+  seq_hdr.width = 1920;
+  seq_hdr.height = 1080;
+
+  AV1BitstreamBuilder::FrameHeader pic_hdr = MakeFrameHeader(0);
+  pic_hdr.tile_cols_log2 = 2;
+  pic_hdr.tile_rows_log2 = 1;
+  pic_hdr.context_update_tile_id = 5;
+
+  const libgav1::TileInfo tile_info =
+      ParseTileInfo(seq_hdr, pic_hdr, /*num_tiles=*/8);
+  EXPECT_EQ(tile_info.tile_columns_log2, 2);
+  EXPECT_EQ(tile_info.tile_rows_log2, 1);
+  EXPECT_EQ(tile_info.tile_columns, 4);
+  EXPECT_EQ(tile_info.tile_rows, 2);
+  EXPECT_EQ(tile_info.context_update_id, 5);
+}
+
+// At the maximum grid there is no terminating increment bit.
+TEST_F(AV1BuilderTest, BuildFrameOBUWithTileGridAtMaximum) {
+  AV1BitstreamBuilder::SequenceHeader seq_hdr = MakeDefaultSequenceHeader();
+  seq_hdr.width = 128;
+  seq_hdr.height = 64;
+
+  AV1BitstreamBuilder::FrameHeader pic_hdr = MakeFrameHeader(0);
+  pic_hdr.tile_cols_log2 = 1;
+
+  const libgav1::TileInfo tile_info =
+      ParseTileInfo(seq_hdr, pic_hdr, /*num_tiles=*/2);
+  EXPECT_EQ(tile_info.tile_columns_log2, 1);
+  EXPECT_EQ(tile_info.tile_rows_log2, 0);
+  EXPECT_EQ(tile_info.tile_columns, 2);
+  EXPECT_EQ(tile_info.tile_rows, 1);
+}
+
+// The tile count can be below 1 << log2: 5 superblocks with
+// TileColsLog2 == 2 give 3 columns.
+TEST_F(AV1BuilderTest, BuildFrameOBUWithFewerTilesThanLog2Implies) {
+  AV1BitstreamBuilder::SequenceHeader seq_hdr = MakeDefaultSequenceHeader();
+  seq_hdr.width = 320;
+  seq_hdr.height = 64;
+
+  AV1BitstreamBuilder::FrameHeader pic_hdr = MakeFrameHeader(0);
+  pic_hdr.tile_cols_log2 = 2;
+
+  const libgav1::TileInfo tile_info =
+      ParseTileInfo(seq_hdr, pic_hdr, /*num_tiles=*/3);
+  EXPECT_EQ(tile_info.tile_columns_log2, 2);
+  EXPECT_EQ(tile_info.tile_columns, 3);
+  EXPECT_EQ(tile_info.tile_rows, 1);
+}
+
+// A single-tile frame has no tile group preamble.
+TEST_F(AV1BuilderTest, BuildTileGroupPreambleIsEmptyForSingleTile) {
+  EXPECT_EQ(AV1BitstreamBuilder::BuildTileGroupPreamble(
+                MakeDefaultSequenceHeader(), MakeFrameHeader(0))
+                .OutstandingBits(),
+            0u);
+}
+
+TEST_F(AV1BuilderTest, GetTileInfoLimits) {
+  // 1280x720 fits a single tile.
+  AV1BitstreamBuilder::TileInfoLimits limits =
+      AV1BitstreamBuilder::GetTileInfoLimits(1280, 720,
+                                             /*use_128x128_superblock=*/false);
+  EXPECT_EQ(limits.sb_cols, 20);
+  EXPECT_EQ(limits.sb_rows, 12);
+  EXPECT_EQ(limits.min_log2_tile_cols, 0);
+  EXPECT_EQ(limits.max_log2_tile_cols, 5);
+  EXPECT_EQ(limits.max_log2_tile_rows, 4);
+  EXPECT_EQ(limits.min_log2_tiles, 0);
+
+  // 8192x8192 needs 2 tile columns and 8 tiles.
+  limits = AV1BitstreamBuilder::GetTileInfoLimits(
+      8192, 8192, /*use_128x128_superblock=*/false);
+  EXPECT_EQ(limits.sb_cols, 128);
+  EXPECT_EQ(limits.sb_rows, 128);
+  EXPECT_EQ(limits.min_log2_tile_cols, 1);
+  EXPECT_EQ(limits.max_log2_tile_cols, 6);
+  EXPECT_EQ(limits.max_log2_tile_rows, 6);
+  EXPECT_EQ(limits.min_log2_tiles, 3);
+
+  // Same minimum grid with 128x128 superblocks.
+  limits = AV1BitstreamBuilder::GetTileInfoLimits(
+      8192, 8192, /*use_128x128_superblock=*/true);
+  EXPECT_EQ(limits.sb_cols, 64);
+  EXPECT_EQ(limits.sb_rows, 64);
+  EXPECT_EQ(limits.min_log2_tile_cols, 1);
+  EXPECT_EQ(limits.max_log2_tile_cols, 6);
+  EXPECT_EQ(limits.min_log2_tiles, 3);
 }
 
 TEST_F(AV1BuilderTest, BuildFrameOBUWithReferenceSelect) {

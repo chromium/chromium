@@ -172,7 +172,72 @@ void WriteFrameAndRenderSize(AV1BitstreamBuilder& builder,
   builder.WriteBool(false);  // render_and_frame_size_different.
 }
 
+// Smallest k such that (blk_size << k) >= target. Spec 5.9.16 tile_log2().
+int TileLog2(int blk_size, int target) {
+  int k = 0;
+  while ((blk_size << k) < target) {
+    ++k;
+  }
+  return k;
+}
+
+// The TileColsLog2 / TileRowsLog2 actually coded for `pic_hdr`.
+struct TileGridLog2 {
+  int cols = 0;
+  int rows = 0;
+};
+
+// Raises the tile grid requested in `pic_hdr` to the minimum in `limits`.
+// The request must not exceed the maximum.
+TileGridLog2 ResolveTileGridLog2(
+    const AV1BitstreamBuilder::FrameHeader& pic_hdr,
+    const AV1BitstreamBuilder::TileInfoLimits& limits) {
+  TileGridLog2 grid;
+  grid.cols = std::max<int>(pic_hdr.tile_cols_log2, limits.min_log2_tile_cols);
+  CHECK_LE(grid.cols, limits.max_log2_tile_cols);
+  const int min_log2_tile_rows = std::max(limits.min_log2_tiles - grid.cols, 0);
+  grid.rows = std::max<int>(pic_hdr.tile_rows_log2, min_log2_tile_rows);
+  // If the minimum is at or above the maximum, the minimum is used.
+  CHECK_LE(grid.rows, std::max(min_log2_tile_rows, limits.max_log2_tile_rows));
+  return grid;
+}
+
 }  // namespace
+
+// static
+AV1BitstreamBuilder::TileInfoLimits AV1BitstreamBuilder::GetTileInfoLimits(
+    uint32_t width,
+    uint32_t height,
+    bool use_128x128_superblock) {
+  // Spec section 3 constants.
+  constexpr int kMaxTileWidth = 4096;
+  constexpr int kMaxTileArea = 4096 * 2304;
+  constexpr int kMaxTileRows = 64;
+  constexpr int kMaxTileCols = 64;
+
+  // MiCols/MiRows per spec 5.9.9; the rest per spec 5.9.15.
+  CHECK_LE(width, 65536u);
+  CHECK_LE(height, 65536u);
+  const int mi_cols = 2 * ((static_cast<int>(width) + 7) >> 3);
+  const int mi_rows = 2 * ((static_cast<int>(height) + 7) >> 3);
+  const int sb_shift = use_128x128_superblock ? 5 : 4;
+  const int sb_size = sb_shift + 2;
+
+  TileInfoLimits limits;
+  limits.sb_cols = (mi_cols + (1 << sb_shift) - 1) >> sb_shift;
+  limits.sb_rows = (mi_rows + (1 << sb_shift) - 1) >> sb_shift;
+  const int max_tile_width_sb = kMaxTileWidth >> sb_size;
+  const int max_tile_area_sb = kMaxTileArea >> (2 * sb_size);
+  limits.min_log2_tile_cols = TileLog2(max_tile_width_sb, limits.sb_cols);
+  limits.max_log2_tile_cols =
+      TileLog2(1, std::min(limits.sb_cols, kMaxTileCols));
+  limits.max_log2_tile_rows =
+      TileLog2(1, std::min(limits.sb_rows, kMaxTileRows));
+  limits.min_log2_tiles =
+      std::max(limits.min_log2_tile_cols,
+               TileLog2(max_tile_area_sb, limits.sb_rows * limits.sb_cols));
+  return limits;
+}
 
 AV1BitstreamBuilder::SequenceHeader::SequenceHeader() = default;
 AV1BitstreamBuilder::SequenceHeader::SequenceHeader(
@@ -395,10 +460,36 @@ AV1BitstreamBuilder AV1BitstreamBuilder::BuildFrameHeaderOBU(
   if (!pic_hdr.disable_cdf_update) {
     ret.WriteBool(pic_hdr.disable_frame_end_update_cdf);
   }
-  // Pack tile info
-  ret.WriteBool(true);   // Uniform tile spacing.
-  ret.WriteBool(false);  // Don't increment log2 of tile cols.
-  ret.WriteBool(false);  // Don't increment log2 of tile rows.
+  // Pack tile info (spec 5.9.15); log2 values are coded as increments from
+  // the minimum.
+  {
+    // use_superres is always 0, so FrameWidth is `seq_hdr.width`.
+    const TileInfoLimits limits = GetTileInfoLimits(
+        seq_hdr.width, seq_hdr.height, seq_hdr.use_128x128_superblock);
+    const TileGridLog2 grid = ResolveTileGridLog2(pic_hdr, limits);
+    ret.WriteBool(true);  // uniform_tile_spacing_flag.
+    for (int i = limits.min_log2_tile_cols; i < grid.cols; ++i) {
+      ret.WriteBool(true);  // increment_tile_cols_log2.
+    }
+    if (grid.cols < limits.max_log2_tile_cols) {
+      ret.WriteBool(false);  // increment_tile_cols_log2.
+    }
+    const int min_log2_tile_rows =
+        std::max(limits.min_log2_tiles - grid.cols, 0);
+    for (int i = min_log2_tile_rows; i < grid.rows; ++i) {
+      ret.WriteBool(true);  // increment_tile_rows_log2.
+    }
+    if (grid.rows < limits.max_log2_tile_rows) {
+      ret.WriteBool(false);  // increment_tile_rows_log2.
+    }
+    const int tile_log2_sum = grid.cols + grid.rows;
+    if (tile_log2_sum > 0) {
+      CHECK_LT(pic_hdr.context_update_tile_id, 1u << tile_log2_sum);
+      CHECK_LE(pic_hdr.tile_size_bytes_minus_1, 3u);
+      ret.Write(pic_hdr.context_update_tile_id, tile_log2_sum);
+      ret.Write(pic_hdr.tile_size_bytes_minus_1, 2);
+    }
+  }
 
   // Pack quantization params. Refer to AV1 spec section 5.9.12.
   ret.Write(pic_hdr.base_qindex, 8);
@@ -599,6 +690,22 @@ AV1BitstreamBuilder AV1BitstreamBuilder::BuildFrameHeaderOBU(
   }
 
   ret.PutAlignBits();
+  return ret;
+}
+
+// static
+AV1BitstreamBuilder AV1BitstreamBuilder::BuildTileGroupPreamble(
+    const SequenceHeader& seq_hdr,
+    const FrameHeader& pic_hdr) {
+  AV1BitstreamBuilder ret;
+  const TileGridLog2 grid = ResolveTileGridLog2(
+      pic_hdr, GetTileInfoLimits(seq_hdr.width, seq_hdr.height,
+                                 seq_hdr.use_128x128_superblock));
+  // NumTiles > 1 iff either log2 is non-zero.
+  if (grid.cols + grid.rows > 0) {
+    ret.WriteBool(false);  // tile_start_and_end_present_flag: one tile group.
+    ret.PutAlignBits();
+  }
   return ret;
 }
 

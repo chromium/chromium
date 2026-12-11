@@ -4,11 +4,14 @@
 
 #include "media/gpu/windows/d3d12_video_encode_av1_delegate.h"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <new>
+#include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/ptr_util.h"
 #include "base/rand_util.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
@@ -40,6 +43,64 @@ constexpr VideoCodecProfile kAV1Profile = AV1PROFILE_PROFILE_MAIN;
 // packs around it is parseable by libgav1.
 constexpr std::array<uint8_t, 2> kDummyTileGroupObu = {0x00, 0x80};
 
+// Builds multi-tile AV1 metadata: output metadata header, `subregions`,
+// `frame_tiles` and zeroed post encode values.
+ScopedD3D12ResourceMap BuildMultiTileMetadataResourceMap(
+    uint64_t bitstream_size,
+    base::span<const D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions,
+    const D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES&
+        frame_tiles = {}) {
+  const size_t subregions_offset = sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA);
+  const size_t post_encode_values_offset =
+      subregions_offset +
+      subregions.size() * sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA) +
+      sizeof(
+          D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES);
+  const size_t total_size = post_encode_values_offset +
+                            sizeof(D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES);
+
+  // Kept alive by the mock's Map()/Unmap() actions below.
+  auto bytes = std::make_shared<std::vector<uint8_t>>(total_size, uint8_t{0});
+
+  D3D12_VIDEO_ENCODER_OUTPUT_METADATA header = {};
+  header.EncodedBitstreamWrittenBytesCount = bitstream_size;
+  header.WrittenSubregionsCount = static_cast<UINT64>(subregions.size());
+  base::span(*bytes)
+      .first(sizeof(header))
+      .copy_from(base::byte_span_from_ref(header));
+
+  size_t offset = subregions_offset;
+  for (const D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA& subregion :
+       subregions) {
+    base::span(*bytes)
+        .subspan(offset, sizeof(subregion))
+        .copy_from(base::byte_span_from_ref(subregion));
+    offset += sizeof(subregion);
+  }
+  base::span(*bytes)
+      .subspan(offset, sizeof(frame_tiles))
+      .copy_from(base::byte_span_from_ref(frame_tiles));
+
+  Microsoft::WRL::ComPtr<D3D12ResourceMock> resource =
+      MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  ON_CALL(*resource.Get(), GetDesc())
+      .WillByDefault(Return(D3D12_RESOURCE_DESC{
+          .Dimension = D3D12_RESOURCE_DIMENSION_BUFFER,
+          .Width = static_cast<UINT64>(total_size),
+      }));
+  ON_CALL(*resource.Get(), Map(0, _, _))
+      .WillByDefault([bytes](UINT, const D3D12_RANGE*, void** data) {
+        *data = bytes->data();
+        return S_OK;
+      });
+  ON_CALL(*resource.Get(), Unmap(0, _))
+      .WillByDefault([bytes](UINT, const D3D12_RANGE*) {});
+
+  ScopedD3D12ResourceMap metadata_buffer;
+  EXPECT_TRUE(metadata_buffer.Map(resource.Get(), 0, nullptr));
+  return metadata_buffer;
+}
+
 class MockD3D12VideoEncodeAV1Delegate : public D3D12VideoEncodeAV1Delegate {
  public:
   explicit MockD3D12VideoEncodeAV1Delegate(
@@ -67,9 +128,9 @@ class D3D12VideoEncodeAV1DelegateTest
     ON_CALL(*video_device3_.Get(), QueryInterface(IID_ID3D12VideoDevice1, _))
         .WillByDefault(SetComPointeeAndReturnOk<1>(video_device3_.Get()));
     ON_CALL(*video_device3_.Get(), CheckFeatureSupport(_, _, _))
-        .WillByDefault([](D3D12_FEATURE_VIDEO feature,
-                          void* pFeatureSupportData,
-                          UINT FeatureSupportDataSize) -> HRESULT {
+        .WillByDefault([this](D3D12_FEATURE_VIDEO feature,
+                              void* pFeatureSupportData,
+                              UINT FeatureSupportDataSize) -> HRESULT {
           if (feature == D3D12_FEATURE_VIDEO_ENCODER_CODEC) {
             auto* feature_data =
                 static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_CODEC*>(
@@ -110,12 +171,22 @@ class D3D12VideoEncodeAV1DelegateTest
                 D3D12_VIDEO_ENCODER_AV1_FEATURE_FLAG_REDUCED_TX_SET;
             av1_support->RequiredFeatureFlags =
                 D3D12_VIDEO_ENCODER_AV1_FEATURE_FLAG_LOOP_RESTORATION_FILTER;
+            av1_support->PostEncodeValuesFlags = post_encode_values_flags_;
             feature_data->IsSupported = true;
           } else if (feature == D3D12_FEATURE_VIDEO_ENCODER_SUPPORT1) {
             auto* feature_data =
                 static_cast<D3D12_FEATURE_DATA_VIDEO_ENCODER_SUPPORT1*>(
                     pFeatureSupportData);
             CHECK_EQ(feature_data->Codec, D3D12_VIDEO_ENCODER_CODEC_AV1);
+            support1_modes_.push_back(feature_data->SubregionFrameEncoding);
+            if (multi_tile_rejection_ &&
+                feature_data->SubregionFrameEncoding ==
+                    D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_UNIFORM_GRID_PARTITION) {
+              feature_data->SupportFlags =
+                  D3D12_VIDEO_ENCODER_SUPPORT_FLAG_NONE;
+              feature_data->ValidationFlags = *multi_tile_rejection_;
+              return S_OK;
+            }
             feature_data->SupportFlags =
                 D3D12_VIDEO_ENCODER_SUPPORT_FLAG_GENERAL_SUPPORT_OK;
             // SuggestedLevel is an output parameter the delegate copies into
@@ -127,6 +198,33 @@ class D3D12VideoEncodeAV1DelegateTest
               *feature_data->SuggestedLevel.pAV1LevelSetting = {
                   .Level = D3D12_VIDEO_ENCODER_AV1_LEVELS_4_0,
                   .Tier = D3D12_VIDEO_ENCODER_AV1_TIER_MAIN};
+            }
+          } else if (
+              feature ==
+              D3D12_FEATURE_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_CONFIG) {
+            // Multi-tile only. Configured by `layout_config_`.
+            if (FAILED(layout_config_.hr)) {
+              return layout_config_.hr;
+            }
+            auto* feature_data = static_cast<
+                D3D12_FEATURE_DATA_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_CONFIG*>(
+                pFeatureSupportData);
+            CHECK(feature_data->CodecSupport.pAV1Support);
+            auto& av1_support = *feature_data->CodecSupport.pAV1Support;
+            EXPECT_GT(av1_support.TilesConfiguration.RowCount *
+                          av1_support.TilesConfiguration.ColCount,
+                      1u);
+            feature_data->IsSupported = layout_config_.is_supported;
+            av1_support.TileSizeBytesMinus1 =
+                layout_config_.tile_size_bytes_minus_1;
+            av1_support.Use128SuperBlocks = layout_config_.use_128_superblocks;
+            if (layout_config_.adjusted_row_count) {
+              av1_support.TilesConfiguration.RowCount =
+                  *layout_config_.adjusted_row_count;
+            }
+            if (layout_config_.adjusted_context_update_tile_id) {
+              av1_support.TilesConfiguration.ContextUpdateTileId =
+                  *layout_config_.adjusted_context_update_tile_id;
             }
           }
           return S_OK;
@@ -238,6 +336,16 @@ class D3D12VideoEncodeAV1DelegateTest
     return GetMockDelegate()->sequence_header_;
   }
 
+  uint32_t GetNumTiles() { return GetMockDelegate()->num_tiles_; }
+
+  uint8_t GetTileSizeBytesMinus1() {
+    return GetMockDelegate()->tile_size_bytes_minus_1_;
+  }
+
+  D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE GetSelectedLayoutMode() {
+    return GetMockDelegate()->selected_layout_mode_;
+  }
+
   void UpdatePostEncodeValues(
       D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES& post_encode_values,
       D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAGS& post_encode_flags) {
@@ -346,6 +454,26 @@ class D3D12VideoEncodeAV1DelegateTest
   Microsoft::WRL::ComPtr<D3D12DeviceMock> device_;
   Microsoft::WRL::ComPtr<D3D12VideoDevice3Mock> video_device3_;
   AV1BitstreamBuilder::FrameHeader frame_header_{};
+  // Answer of the mocked FRAME_SUBREGION_LAYOUT_CONFIG query.
+  struct LayoutConfigAnswer {
+    HRESULT hr = S_OK;
+    bool is_supported = true;
+    UINT tile_size_bytes_minus_1 = 0;
+    bool use_128_superblocks = false;
+    std::optional<UINT64> adjusted_row_count;
+    std::optional<UINT64> adjusted_context_update_tile_id;
+  };
+  LayoutConfigAnswer layout_config_;
+
+  // PostEncodeValuesFlags reported by the mock.
+  D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAGS post_encode_values_flags_ =
+      D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_NONE;
+
+  // If set, the mocked SUPPORT1 query rejects UNIFORM_GRID_PARTITION.
+  std::optional<D3D12_VIDEO_ENCODER_VALIDATION_FLAGS> multi_tile_rejection_;
+  // SubregionFrameEncoding of each SUPPORT1 query.
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE> support1_modes_;
+
   std::unique_ptr<libgav1::BufferPool> buffer_pool_;
   std::unique_ptr<libgav1::DecoderState> av1_decoder_state_;
   std::unique_ptr<libgav1::ObuParser> parser_;
@@ -720,6 +848,113 @@ TEST_F(D3D12VideoEncodeAV1DelegateTest,
   ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
   EXPECT_EQ(encoder_delegate_->GetInputFormat(), DXGI_FORMAT_AYUV);
   EXPECT_EQ(GetSequenceHeader().bit_depth, 8u);
+}
+
+// Resolutions within the AV1 spec's single-tile limits keep using FULL_FRAME.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeKeepsFullFrameForSmallResolution) {
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  EXPECT_EQ(GetNumTiles(), 1u);
+  EXPECT_EQ(GetSelectedLayoutMode(),
+            D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_FULL_FRAME);
+  // The driver's level 4.0 already covers 1280x720.
+  EXPECT_EQ(GetSequenceHeader().level[0],
+            static_cast<uint8_t>(D3D12_VIDEO_ENCODER_AV1_LEVELS_4_0));
+}
+
+// 4096x4096 exceeds MAX_TILE_AREA as one tile.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeUsesMultiTileForLargeResolution) {
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  EXPECT_GT(GetNumTiles(), 1u);
+  EXPECT_EQ(
+      GetSelectedLayoutMode(),
+      D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_UNIFORM_GRID_PARTITION);
+  // The mocked level 4.0 is too low for 4096x4096; 6.0 is the lowest that
+  // covers it.
+  EXPECT_EQ(GetSequenceHeader().level[0],
+            static_cast<uint8_t>(D3D12_VIDEO_ENCODER_AV1_LEVELS_6_0));
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileUsesQueriedTileSizeBytes) {
+  layout_config_.tile_size_bytes_minus_1 = 1;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  EXPECT_EQ(GetTileSizeBytesMinus1(), 1u);
+}
+
+// Without the queried TileSizeBytes there is no multi-tile fallback.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsWhenLayoutQueryFails) {
+  layout_config_.hr = E_INVALIDARG;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderUnsupportedConfig);
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsWhenLayoutRejected) {
+  layout_config_.is_supported = false;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderUnsupportedConfig);
+}
+
+// tile_size_bytes_minus_1 is 2 bits.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsOnInvalidTileSizeBytes) {
+  layout_config_.tile_size_bytes_minus_1 = 4;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsWith128x128Superblocks) {
+  layout_config_.use_128_superblocks = true;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderUnsupportedConfig);
+}
+
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsWhenDriverAdjustsGrid) {
+  layout_config_.adjusted_row_count = 1;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
+}
+
+// No single-tile fallback when the driver rejects the tile grid.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileFailsWhenTileGridRejected) {
+  for (
+      const D3D12_VIDEO_ENCODER_VALIDATION_FLAGS rejection :
+      {D3D12_VIDEO_ENCODER_VALIDATION_FLAG_SUBREGION_LAYOUT_DATA_NOT_SUPPORTED,
+       D3D12_VIDEO_ENCODER_VALIDATION_FLAG_SUBREGION_LAYOUT_MODE_NOT_SUPPORTED}) {
+    SCOPED_TRACE(static_cast<uint32_t>(rejection));
+    multi_tile_rejection_ = rejection;
+    support1_modes_.clear();
+    VideoEncodeAccelerator::Config config = GetDefaultConfig();
+    config.input_visible_size = gfx::Size(4096, 4096);
+    EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+              EncoderStatus::Codes::kEncoderUnsupportedConfig);
+    // No retry and no FULL_FRAME fallback.
+    EXPECT_THAT(
+        support1_modes_,
+        ::testing::ElementsAre(
+            D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_UNIFORM_GRID_PARTITION));
+  }
 }
 
 // The emitted sequence header must signal 10 bit depth when encoding 10 bit
@@ -1304,6 +1539,360 @@ TEST_F(D3D12VideoEncodeAV1DelegateTest, UpdateFrameHeaderPostEncode) {
   UpdatePostEncodeValues(post_encode_values, post_encode_flags);
   EXPECT_EQ(frame_header_.reference_select,
             post_encode_values.CompoundPredictionType);
+}
+
+// NVIDIA-style payload: the size prefixes go into the `bStartOffset`
+// bytes reserved before each tile but the last.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       EncodeMultiTileSplicesNvidiaStyleSizePrefixes) {
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  const uint32_t num_tiles = GetNumTiles();
+  ASSERT_GT(num_tiles, 1u);
+
+  // 1 reserved byte (TileSizeBytesMinus1 = 0) + 9 payload bytes per tile.
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions(
+      num_tiles);
+  size_t total_bitstream_size = 0;
+  for (uint32_t i = 0; i + 1 < num_tiles; ++i) {
+    subregions[i] = {.bSize = 10, .bStartOffset = 1};
+    total_bitstream_size += 10;
+  }
+  subregions[num_tiles - 1] = {.bSize = 7, .bStartOffset = 0};
+  total_bitstream_size += 7;
+
+  auto input_frame = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  EXPECT_CALL(*input_frame.Get(), GetDesc())
+      .WillOnce(Return(D3D12_RESOURCE_DESC{
+          .Width = static_cast<UINT64>(config.input_visible_size.width()),
+          .Height = static_cast<UINT>(config.input_visible_size.height()),
+          .Format = VideoPixelFormatToDxgiFormat(config.input_format),
+      }));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), GetEncoderOutputMetadata)
+      .WillRepeatedly([&] {
+        return BuildMultiTileMetadataResourceMap(total_bitstream_size,
+                                                 subregions);
+      });
+  EXPECT_CALL(*GetMockDelegate(), GetEncodedBitstreamWrittenBytesCount(_))
+      .WillRepeatedly(Return(total_bitstream_size));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), ReadbackBitstream)
+      .WillOnce([](base::span<uint8_t> buffer) {
+        std::ranges::fill(buffer, uint8_t{0xAB});
+        return EncoderStatus::Codes::kOk;
+      });
+
+  constexpr size_t kBufferSize = 4096;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = encoder_delegate_->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  if (!result.has_value()) {
+    ADD_FAILURE() << "Encode() failed: " << std::move(result).error().message();
+    return;
+  }
+  BitstreamBufferMetadata metadata = std::move(result).value().metadata;
+
+  const size_t packed_header_size =
+      metadata.payload_size_bytes - total_bitstream_size;
+  base::WritableSharedMemoryMapping map = shared_memory.Map();
+  base::span bitstream =
+      map.GetMemoryAsSpan<uint8_t>().first(metadata.payload_size_bytes);
+
+  // tile_size_minus_1 = 10 - 1 - 1 = 8.
+  EXPECT_EQ(bitstream[packed_header_size], 8);
+  EXPECT_EQ(bitstream[packed_header_size + 1], 0xAB);
+  // The last tile has no prefix.
+  EXPECT_EQ(bitstream[packed_header_size + 10 * (num_tiles - 1)], 0xAB);
+}
+
+// Size prefixes the driver wrote (`bStartOffset` 0) are kept unchanged.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       EncodeMultiTileKeepsDriverWrittenSizePrefixes) {
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  const uint32_t num_tiles = GetNumTiles();
+  ASSERT_GT(num_tiles, 1u);
+
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions(
+      num_tiles);
+  // Each tile but the last: 1 byte tile_size_minus_1 (TileSizeBytesMinus1
+  // = 0) + 7 payload bytes.
+  constexpr size_t kTileSize = 8;
+  const size_t total_bitstream_size = kTileSize * num_tiles;
+  for (uint32_t i = 0; i < num_tiles; ++i) {
+    subregions[i] = {.bSize = kTileSize, .bStartOffset = 0};
+  }
+  std::vector<uint8_t> driver_output(total_bitstream_size, uint8_t{0xCD});
+  for (uint32_t i = 0; i + 1 < num_tiles; ++i) {
+    driver_output[i * kTileSize] = static_cast<uint8_t>(kTileSize - 1 - 1);
+  }
+
+  auto input_frame = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  EXPECT_CALL(*input_frame.Get(), GetDesc())
+      .WillOnce(Return(D3D12_RESOURCE_DESC{
+          .Width = static_cast<UINT64>(config.input_visible_size.width()),
+          .Height = static_cast<UINT>(config.input_visible_size.height()),
+          .Format = VideoPixelFormatToDxgiFormat(config.input_format),
+      }));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), GetEncoderOutputMetadata)
+      .WillRepeatedly([&] {
+        return BuildMultiTileMetadataResourceMap(total_bitstream_size,
+                                                 subregions);
+      });
+  EXPECT_CALL(*GetMockDelegate(), GetEncodedBitstreamWrittenBytesCount(_))
+      .WillRepeatedly(Return(total_bitstream_size));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), ReadbackBitstream)
+      .WillOnce([&](base::span<uint8_t> buffer) {
+        buffer.copy_from(driver_output);
+        return EncoderStatus::Codes::kOk;
+      });
+
+  constexpr size_t kBufferSize = 4096;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = encoder_delegate_->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  if (!result.has_value()) {
+    ADD_FAILURE() << "Encode() failed: " << std::move(result).error().message();
+    return;
+  }
+  BitstreamBufferMetadata metadata = std::move(result).value().metadata;
+
+  const size_t packed_header_size =
+      metadata.payload_size_bytes - total_bitstream_size;
+  base::WritableSharedMemoryMapping map = shared_memory.Map();
+  EXPECT_EQ(map.GetMemoryAsSpan<uint8_t>().subspan(packed_header_size,
+                                                   total_bitstream_size),
+            base::span(driver_output));
+}
+
+// A tile layout FinalizeAV1TileData() rejects fails the encode.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       EncodeMultiTileRejectsMalformedTileLayout) {
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  const uint32_t num_tiles = GetNumTiles();
+  ASSERT_GT(num_tiles, 1u);
+
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions(
+      num_tiles);
+  subregions[0] = {.bSize = 1, .bStartOffset = 1};
+  size_t total_bitstream_size = 1;
+  for (uint32_t i = 1; i < num_tiles; ++i) {
+    subregions[i] = {.bSize = 8, .bStartOffset = 0};
+    total_bitstream_size += 8;
+  }
+
+  auto input_frame = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  EXPECT_CALL(*input_frame.Get(), GetDesc())
+      .WillOnce(Return(D3D12_RESOURCE_DESC{
+          .Width = static_cast<UINT64>(config.input_visible_size.width()),
+          .Height = static_cast<UINT>(config.input_visible_size.height()),
+          .Format = VideoPixelFormatToDxgiFormat(config.input_format),
+      }));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), GetEncoderOutputMetadata)
+      .WillRepeatedly([&] {
+        return BuildMultiTileMetadataResourceMap(total_bitstream_size,
+                                                 subregions);
+      });
+  EXPECT_CALL(*GetMockDelegate(), GetEncodedBitstreamWrittenBytesCount(_))
+      .WillRepeatedly(Return(total_bitstream_size));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), ReadbackBitstream)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+
+  constexpr size_t kBufferSize = 4096;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = encoder_delegate_->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
+}
+
+// With CONTEXT_UPDATE_TILE_ID, the frame header signals the driver's
+// per-frame context update tile.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       EncodeMultiTileUsesDriverChosenContextUpdateTileId) {
+  post_encode_values_flags_ =
+      D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  const uint32_t num_tiles = GetNumTiles();
+  ASSERT_GT(num_tiles, 1u);
+
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions(
+      num_tiles);
+  size_t total_bitstream_size = 0;
+  for (uint32_t i = 0; i + 1 < num_tiles; ++i) {
+    subregions[i] = {.bSize = 10, .bStartOffset = 1};
+    total_bitstream_size += 10;
+  }
+  subregions[num_tiles - 1] = {.bSize = 7, .bStartOffset = 0};
+  total_bitstream_size += 7;
+  const D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES
+      frame_tiles{.ContextUpdateTileId = num_tiles - 1};
+
+  auto input_frame = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  EXPECT_CALL(*input_frame.Get(), GetDesc())
+      .WillOnce(Return(D3D12_RESOURCE_DESC{
+          .Width = static_cast<UINT64>(config.input_visible_size.width()),
+          .Height = static_cast<UINT>(config.input_visible_size.height()),
+          .Format = VideoPixelFormatToDxgiFormat(config.input_format),
+      }));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), GetEncoderOutputMetadata)
+      .WillRepeatedly([&] {
+        return BuildMultiTileMetadataResourceMap(total_bitstream_size,
+                                                 subregions, frame_tiles);
+      });
+  EXPECT_CALL(*GetMockDelegate(), GetEncodedBitstreamWrittenBytesCount(_))
+      .WillRepeatedly(Return(total_bitstream_size));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), ReadbackBitstream)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+
+  constexpr size_t kBufferSize = 4096;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = encoder_delegate_->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  if (!result.has_value()) {
+    ADD_FAILURE() << "Encode() failed: " << std::move(result).error().message();
+    return;
+  }
+  const size_t payload_size =
+      std::move(result).value().metadata.payload_size_bytes;
+
+  base::WritableSharedMemoryMapping map = shared_memory.Map();
+  libgav1::RefCountedBufferPtr frame;
+  ASSERT_EQ(ParseTemporalUnit(
+                map.GetMemoryAsSpan<uint8_t>().first(payload_size), &frame),
+            libgav1::kStatusOk);
+  EXPECT_EQ(parser_->frame_header().tile_info.context_update_id,
+            static_cast<int>(num_tiles - 1));
+}
+
+// context_update_tile_id must be < NumTiles (spec 6.8.14).
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       EncodeMultiTileRejectsOutOfRangeContextUpdateTileId) {
+  post_encode_values_flags_ =
+      D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+  ASSERT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+  const uint32_t num_tiles = GetNumTiles();
+  ASSERT_GT(num_tiles, 1u);
+
+  const std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> subregions(
+      num_tiles, {.bSize = 8, .bStartOffset = 0});
+  const size_t total_bitstream_size = 8 * num_tiles;
+  const D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES
+      frame_tiles{.ContextUpdateTileId = num_tiles};
+
+  auto input_frame = MakeComPtr<NiceMock<D3D12ResourceMock>>();
+  EXPECT_CALL(*input_frame.Get(), GetDesc())
+      .WillOnce(Return(D3D12_RESOURCE_DESC{
+          .Width = static_cast<UINT64>(config.input_visible_size.width()),
+          .Height = static_cast<UINT>(config.input_visible_size.height()),
+          .Format = VideoPixelFormatToDxgiFormat(config.input_format),
+      }));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+  EXPECT_CALL(*GetVideoEncoderWrapper(), GetEncoderOutputMetadata)
+      .WillRepeatedly([&] {
+        return BuildMultiTileMetadataResourceMap(total_bitstream_size,
+                                                 subregions, frame_tiles);
+      });
+  EXPECT_CALL(*GetMockDelegate(), GetEncodedBitstreamWrittenBytesCount(_))
+      .WillRepeatedly(Return(total_bitstream_size));
+
+  constexpr size_t kBufferSize = 4096;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = encoder_delegate_->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
+}
+
+// With CONTEXT_UPDATE_TILE_ID, the layout query may return another
+// context update tile; without it, that is an error.
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       InitializeMultiTileAllowsDriverChosenContextUpdateTile) {
+  layout_config_.adjusted_context_update_tile_id = 1;
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  config.input_visible_size = gfx::Size(4096, 4096);
+
+  post_encode_values_flags_ =
+      D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID;
+  EXPECT_TRUE(encoder_delegate_->Initialize(config).is_ok());
+
+  post_encode_values_flags_ =
+      D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_NONE;
+  EXPECT_EQ(encoder_delegate_->Initialize(config).code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
+}
+
+// The written subregion count must match the requested tile count. Uses
+// a non-mock delegate to run the real
+// GetEncodedBitstreamWrittenBytesCount().
+TEST_F(D3D12VideoEncodeAV1DelegateTest,
+       GetEncodedBitstreamWrittenBytesCountRejectsSubregionCountMismatch) {
+  auto real_delegate = std::make_unique<D3D12VideoEncodeAV1Delegate>(
+      video_device3_, gpu::GpuDriverBugWorkarounds());
+  real_delegate->SetFactoriesForTesting(
+      base::BindRepeating(&CreateVideoEncoderWrapper),
+      base::BindRepeating(&CreateVideoProcessorWrapper));
+
+  VideoEncodeAccelerator::Config config = GetDefaultConfig();
+  ASSERT_TRUE(real_delegate->Initialize(config).is_ok());
+
+  auto* video_encoder_wrapper = static_cast<MockD3D12VideoEncoderWrapper*>(
+      real_delegate->GetVideoEncoderWrapperForTesting());
+
+  constexpr std::array<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA, 2>
+      subregions = {
+          {{.bSize = 5, .bStartOffset = 0}, {.bSize = 5, .bStartOffset = 0}}};
+  EXPECT_CALL(*video_encoder_wrapper, GetEncoderOutputMetadata)
+      .WillRepeatedly(
+          [&] { return BuildMultiTileMetadataResourceMap(10, subregions); });
+  EXPECT_CALL(*video_encoder_wrapper, Encode)
+      .WillOnce(Return(EncoderStatus::Codes::kOk));
+
+  auto input_frame =
+      CreateResource(config.input_visible_size, config.input_format);
+  constexpr size_t kBufferSize = 1024;
+  auto shared_memory = base::UnsafeSharedMemoryRegion::Create(kBufferSize);
+  BitstreamBuffer bitstream_buffer(0, shared_memory.Duplicate(), kBufferSize);
+  auto result = real_delegate->Encode(
+      {input_frame.Get()}, gfx::Rect(config.input_visible_size),
+      gfx::ColorSpace::CreateREC709(), bitstream_buffer,
+      VideoEncoder::EncodeOptions());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            EncoderStatus::Codes::kEncoderHardwareDriverError);
 }
 
 }  // namespace media

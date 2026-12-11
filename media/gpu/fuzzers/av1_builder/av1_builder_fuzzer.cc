@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "base/numerics/safe_conversions.h"
 #include "media/gpu/fuzzers/av1_builder/av1_builder_fuzzer_inputs.pb.h"
 #include "testing/libfuzzer/proto/lpm_interface.h"
@@ -39,8 +41,9 @@ media::AV1BitstreamBuilder::SequenceHeader ConvertToAV1BuilderSequenceHeader(
   seq_hdr.frame_width_bits_minus_1 = sequence_header.frame_width_bits_minus_1();
   seq_hdr.frame_height_bits_minus_1 =
       sequence_header.frame_height_bits_minus_1();
-  seq_hdr.width = sequence_header.width();
-  seq_hdr.height = sequence_header.height();
+  // AV1 frame dimensions are at most 65536.
+  seq_hdr.width = std::min(sequence_header.width(), 65536u);
+  seq_hdr.height = std::min(sequence_header.height(), 65536u);
   seq_hdr.use_128x128_superblock = sequence_header.use_128x128_superblock();
   seq_hdr.enable_filter_intra = sequence_header.enable_filter_intra();
   seq_hdr.enable_intra_edge_filter = sequence_header.enable_intra_edge_filter();

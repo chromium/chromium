@@ -195,8 +195,16 @@ AV1BitstreamBuilder::SequenceHeader FillAV1BuilderSequenceHeader(
 std::optional<AV1BitstreamBuilder::FrameHeader> FillAV1BuilderFrameHeader(
     const D3D12VideoEncodeAV1Delegate::PictureControlFlags& picture_ctrl,
     const D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_CODEC_DATA& pic_params,
-    const AV1BitstreamBuilder::SequenceHeader& sequence_header) {
+    const AV1BitstreamBuilder::SequenceHeader& sequence_header,
+    const AV1TileLayout& tile_layout,
+    uint8_t tile_size_bytes_minus_1) {
   AV1BitstreamBuilder::FrameHeader frame_header{};
+  frame_header.tile_cols_log2 = static_cast<uint8_t>(tile_layout.cols_log2);
+  frame_header.tile_rows_log2 = static_cast<uint8_t>(tile_layout.rows_log2);
+  // Overridden in ReadbackBitstream() if the driver reports
+  // POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID.
+  frame_header.context_update_tile_id = 0;
+  frame_header.tile_size_bytes_minus_1 = tile_size_bytes_minus_1;
   frame_header.frame_type =
       pic_params.FrameType == D3D12_VIDEO_ENCODER_AV1_FRAME_TYPE_KEY_FRAME
           ? libgav1::FrameType::kFrameKey
@@ -970,9 +978,26 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::InitializeVideoEncoder(
   gop_sequence_ = {.IntraDistance = 0,
                    .InterFramePeriod = config.gop_length.value()};
 
+  // AV1 limits tile width and area, so large frames need multiple tiles.
+  tile_layout_ =
+      ComputeAV1TileLayout(gfx::Size(input_size_.Width, input_size_.Height));
+  num_tiles_ = tile_layout_.rows * tile_layout_.cols;
+  tile_size_bytes_minus_1_ = 0;
+  selected_layout_mode_ =
+      num_tiles_ == 1
+          ? D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_FULL_FRAME
+          : D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_UNIFORM_GRID_PARTITION;
+  sub_layout_ = {};
+  sub_layout_.RowCount = tile_layout_.rows;
+  sub_layout_.ColCount = tile_layout_.cols;
+  std::ranges::copy(tile_layout_.col_widths_sb, sub_layout_.ColWidths);
+  std::ranges::copy(tile_layout_.row_heights_sb, sub_layout_.RowHeights);
+  sub_layout_.ContextUpdateTileId = 0;
+
   D3D12_VIDEO_ENCODER_AV1_LEVEL_TIER_CONSTRAINTS tier_level{};
   D3D12_FEATURE_DATA_VIDEO_ENCODER_RESOLUTION_SUPPORT_LIMITS
   resolution_limits[1] = {};
+  D3D12_VIDEO_ENCODER_AV1_PROFILE suggested_profile{};
   D3D12_FEATURE_DATA_VIDEO_ENCODER_SUPPORT1 support{
       .Codec = D3D12_VIDEO_ENCODER_CODEC_AV1,
       .InputFormat = input_format_,
@@ -982,39 +1007,125 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::InitializeVideoEncoder(
                            .pAV1SequenceStructure = &gop_sequence_},
       .RateControl = rate_control_.GetD3D12VideoEncoderRateControl(),
       .IntraRefresh = D3D12_VIDEO_ENCODER_INTRA_REFRESH_MODE_NONE,
-      .SubregionFrameEncoding =
-          D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_FULL_FRAME,
+      .SubregionFrameEncoding = selected_layout_mode_,
       .ResolutionsListCount = 1,
       .pResolutionList = &input_size_,
       .MaxReferenceFramesInDPB = max_num_ref_frames_,
 
-      .SuggestedProfile /*output*/ = {.DataSize = sizeof(profile),
-                                      .pAV1Profile = &profile},
+      .SuggestedProfile /*output*/ = {.DataSize = sizeof(suggested_profile),
+                                      .pAV1Profile = &suggested_profile},
       .SuggestedLevel /*output*/ = {.DataSize = sizeof(tier_level),
                                     .pAV1LevelSetting = &tier_level},
       .pResolutionDependentSupport = resolution_limits,
       .SubregionFrameEncodingData = {.DataSize = sizeof(sub_layout_),
                                      .pTilesPartition_AV1 = &sub_layout_}};
   status = CheckD3D12VideoEncoderSupport1(video_device_.Get(), &support);
-  if (auto subregion_block_size =
-          resolution_limits[0].SubregionBlockPixelsSize) {
-    sub_layout_.ColWidths[0] =
-        (input_size_.Width + subregion_block_size - 1) / subregion_block_size;
-    sub_layout_.RowHeights[0] =
-        (input_size_.Height + subregion_block_size - 1) / subregion_block_size;
-    sub_layout_.RowCount = 1;
-    sub_layout_.ColCount = 1;
-    sub_layout_.ContextUpdateTileId = 0;
-  }
-  if (support.ValidationFlags &
-      D3D12_VIDEO_ENCODER_VALIDATION_FLAG_SUBREGION_LAYOUT_DATA_NOT_SUPPORTED) {
-    support.SubregionFrameEncodingData = {.DataSize = sizeof(sub_layout_),
-                                          .pTilesPartition_AV1 = &sub_layout_};
-    status = CheckD3D12VideoEncoderSupport1(video_device_.Get(), &support);
+
+  if (num_tiles_ == 1) {
+    // SubregionBlockPixelsSize is only known after the query above.
+    if (auto subregion_block_size =
+            resolution_limits[0].SubregionBlockPixelsSize) {
+      sub_layout_.ColWidths[0] =
+          (input_size_.Width + subregion_block_size - 1) / subregion_block_size;
+      sub_layout_.RowHeights[0] =
+          (input_size_.Height + subregion_block_size - 1) /
+          subregion_block_size;
+    }
+    if (support.ValidationFlags &
+        D3D12_VIDEO_ENCODER_VALIDATION_FLAG_SUBREGION_LAYOUT_DATA_NOT_SUPPORTED) {
+      status = CheckD3D12VideoEncoderSupport1(video_device_.Get(), &support);
+    }
+  } else if (!status.is_ok()) {
+    // This resolution can't be encoded as a single tile, so there is no
+    // fallback.
+    return {
+        EncoderStatus::Codes::kEncoderUnsupportedConfig,
+        base::StringPrintf(
+            "D3D12VideoEncodeAV1Delegate: driver rejected the %ux%u AV1 "
+            "tile grid required at %ux%u (ValidationFlags=0x%x): %.*s",
+            tile_layout_.cols, tile_layout_.rows, input_size_.Width,
+            input_size_.Height, static_cast<uint32_t>(support.ValidationFlags),
+            base::checked_cast<int>(status.message().size()),
+            status.message().data())};
   }
 
   if (!status.is_ok()) {
     return status;
+  }
+
+  // Validate the tile grid with the driver and get its tile size prefix
+  // width.
+  if (num_tiles_ > 1) {
+    D3D12_VIDEO_ENCODER_AV1_FRAME_SUBREGION_LAYOUT_CONFIG_SUPPORT
+    av1_subregion_config_support{.TilesConfiguration = sub_layout_};
+    D3D12_FEATURE_DATA_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_CONFIG
+    subregion_layout_config{
+        .Codec = D3D12_VIDEO_ENCODER_CODEC_AV1,
+        .Profile = {.DataSize = sizeof(profile), .pAV1Profile = &profile},
+        .Level = {.DataSize = sizeof(tier_level),
+                  .pAV1LevelSetting = &tier_level},
+        .SubregionMode = selected_layout_mode_,
+        .FrameResolution = input_size_,
+        .CodecSupport = {.DataSize = sizeof(av1_subregion_config_support),
+                         .pAV1Support = &av1_subregion_config_support}};
+    HRESULT hr = video_device_->CheckFeatureSupport(
+        D3D12_FEATURE_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_CONFIG,
+        &subregion_layout_config, sizeof(subregion_layout_config));
+    // The tile size prefix width must come from the driver, since the
+    // frame header signals it and the driver writes or reserves it.
+    if (FAILED(hr)) {
+      return {EncoderStatus::Codes::kEncoderUnsupportedConfig,
+              base::StringPrintf(
+                  "D3D12VideoEncodeAV1Delegate: "
+                  "D3D12_FEATURE_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_CONFIG "
+                  "query failed (hr=0x%lx) for a %llux%llu tile grid.",
+                  hr, sub_layout_.ColCount, sub_layout_.RowCount)};
+    }
+    if (!subregion_layout_config.IsSupported) {
+      return {EncoderStatus::Codes::kEncoderUnsupportedConfig,
+              base::StringPrintf(
+                  "D3D12VideoEncodeAV1Delegate: %llux%llu tile grid not "
+                  "supported at %ux%u, ValidationFlags=0x%x.",
+                  sub_layout_.ColCount, sub_layout_.RowCount, input_size_.Width,
+                  input_size_.Height,
+                  static_cast<uint32_t>(
+                      av1_subregion_config_support.ValidationFlags))};
+    }
+    // tile_size_bytes_minus_1 is 2 bits (spec 5.9.15).
+    if (av1_subregion_config_support.TileSizeBytesMinus1 > 3) {
+      return {
+          EncoderStatus::Codes::kEncoderHardwareDriverError,
+          base::StringPrintf("D3D12VideoEncodeAV1Delegate: invalid "
+                             "TileSizeBytesMinus1=%u.",
+                             av1_subregion_config_support.TileSizeBytesMinus1)};
+    }
+    // The tile grid and the sequence header assume 64x64 superblocks.
+    if (av1_subregion_config_support.Use128SuperBlocks) {
+      return {EncoderStatus::Codes::kEncoderUnsupportedConfig,
+              "D3D12VideoEncodeAV1Delegate: driver uses 128x128 "
+              "superblocks for multi-tile encoding, which is unsupported."};
+    }
+    // tile_info() signals `tile_layout_`. The context update tile may only
+    // differ if the driver chooses it per frame.
+    const auto& driver_tiles = av1_subregion_config_support.TilesConfiguration;
+    const bool driver_picks_context_update_tile =
+        enc_caps_.post_value_flags &
+        D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID;
+    if (driver_tiles.RowCount != sub_layout_.RowCount ||
+        driver_tiles.ColCount != sub_layout_.ColCount ||
+        (!driver_picks_context_update_tile &&
+         driver_tiles.ContextUpdateTileId != sub_layout_.ContextUpdateTileId)) {
+      return {EncoderStatus::Codes::kEncoderHardwareDriverError,
+              base::StringPrintf(
+                  "D3D12VideoEncodeAV1Delegate: driver adjusted the tile "
+                  "grid from %llux%llu (context tile %llu) to %llux%llu "
+                  "(context tile %llu).",
+                  sub_layout_.ColCount, sub_layout_.RowCount,
+                  sub_layout_.ContextUpdateTileId, driver_tiles.ColCount,
+                  driver_tiles.RowCount, driver_tiles.ContextUpdateTileId)};
+    }
+    tile_size_bytes_minus_1_ = base::checked_cast<uint8_t>(
+        av1_subregion_config_support.TileSizeBytesMinus1);
   }
 
   video_encoder_wrapper_ = video_encoder_wrapper_factory_.Run(
@@ -1029,9 +1140,8 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::InitializeVideoEncoder(
             "Failed to create D3D12VideoEncoderWrapper."};
   }
 
-  // We use full frame mode so the number of subregions is always 1.
-  if (!video_encoder_wrapper_->Initialize(/*max_subregions_number=*/1,
-                                          min_bitstream_buffer_size_)) {
+  if (!video_encoder_wrapper_->Initialize(
+          /*max_subregions_number=*/num_tiles_, min_bitstream_buffer_size_)) {
     return {EncoderStatus::Codes::kEncoderInitializationError,
             " Failed to initialize D3D12VideoEncoderWrapper."};
   }
@@ -1047,9 +1157,19 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::InitializeVideoEncoder(
     return {EncoderStatus::Codes::kEncoderInitializationError,
             "Failed to initialize DPB."};
   }
-  sequence_header_ =
-      FillAV1BuilderSequenceHeader(GetNumTemporalLayers(), profile, bit_depth,
-                                   input_size_, tier_level, enabled_features_);
+  // SuggestedLevel can be too low for the frame size or tile grid. Write
+  // at least the lowest conformant level into the sequence header; the
+  // driver keeps `tier_level`.
+  D3D12_VIDEO_ENCODER_AV1_LEVEL_TIER_CONSTRAINTS sequence_header_level =
+      tier_level;
+  sequence_header_level.Level =
+      static_cast<D3D12_VIDEO_ENCODER_AV1_LEVELS>(std::max<uint8_t>(
+          static_cast<uint8_t>(sequence_header_level.Level),
+          GetAV1ConformantLevelIdx(input_size_.Width, input_size_.Height,
+                                   tile_layout_.cols, tile_layout_.rows)));
+  sequence_header_ = FillAV1BuilderSequenceHeader(
+      GetNumTemporalLayers(), profile, bit_depth, input_size_,
+      sequence_header_level, enabled_features_);
   picture_id_ = -1;
   current_rate_control_ = rate_control_;
 
@@ -1242,7 +1362,7 @@ EncoderStatus D3D12VideoEncodeAV1Delegate::EncodeImpl(
       rate_control_.GetD3D12VideoEncoderRateControl();
   input_arguments_.SequenceControlDesc.PictureTargetResolution = input_size_;
   input_arguments_.SequenceControlDesc.SelectedLayoutMode =
-      D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_FULL_FRAME;
+      selected_layout_mode_;
   input_arguments_.SequenceControlDesc.FrameSubregionsLayoutData = {
       .DataSize = sizeof(sub_layout_), .pTilesPartition_AV1 = &sub_layout_};
 
@@ -1297,7 +1417,7 @@ D3D12VideoEncodeAV1Delegate::GetEncodedBitstreamWrittenBytesCount(
     const ScopedD3D12ResourceMap& metadata) {
   if (metadata.data().size() <
       sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA) +
-          sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA) +
+          num_tiles_ * sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA) +
           sizeof(
               D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES) +
           sizeof(D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES)) {
@@ -1313,24 +1433,27 @@ D3D12VideoEncodeAV1Delegate::GetEncodedBitstreamWrittenBytesCount(
           metadata.data().data())
           ->WrittenSubregionsCount;
 
-  // We always enable full frame encoding, so there should be only one
-  // subregion.
-  if (subregions != 1) {
+  // The driver must write exactly the requested number of tiles.
+  if (subregions != num_tiles_) {
     return base::unexpected(EncoderStatus{
         EncoderStatus::Codes::kEncoderHardwareDriverError,
-        "D3D12VideoEncodeAV1Delegate: unexpected number of subregions."});
+        base::StringPrintf("D3D12VideoEncodeAV1Delegate: unexpected number "
+                           "of subregions: %llu, expected %u.",
+                           subregions, num_tiles_)});
   }
 
-  size_t suregion_size =
-      reinterpret_cast<const D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA*>(
-          metadata.data()
-              .subspan(sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA))
-              .data())
-          ->bSize;
-  // Some Intel drivers may return incorrect EncodedBitstreamWrittenBytesCount,
-  // so use subregion size as the authoritative one when they differ.
-  if (suregion_size != 0 && suregion_size != compressed_size) {
-    compressed_size = suregion_size;
+  // Some Intel drivers report a wrong EncodedBitstreamWrittenBytesCount for
+  // a single tile, where `bSize` is authoritative.
+  if (num_tiles_ == 1) {
+    size_t subregion_size =
+        reinterpret_cast<const D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA*>(
+            metadata.data()
+                .subspan(sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA))
+                .data())
+            ->bSize;
+    if (subregion_size != 0 && subregion_size != compressed_size) {
+      compressed_size = subregion_size;
+    }
   }
   return compressed_size;
 }
@@ -1411,9 +1534,16 @@ size_t D3D12VideoEncodeAV1Delegate::PackAV1BitstreamHeader(
   AV1BitstreamBuilder frame_obu =
       AV1BitstreamBuilder::BuildFrameHeaderOBU(sequence_header_, frame_header);
   CHECK_EQ(frame_obu.OutstandingBits() % 8, 0ull);
+  // tile_group_obu() preamble (spec 5.11.1); empty for a single tile.
+  AV1BitstreamBuilder tile_group_preamble =
+      AV1BitstreamBuilder::BuildTileGroupPreamble(sequence_header_,
+                                                  frame_header);
+  CHECK_EQ(tile_group_preamble.OutstandingBits() % 8, 0ull);
   pack_header.WriteValueInLeb128(frame_obu.OutstandingBits() / 8 +
+                                 tile_group_preamble.OutstandingBits() / 8 +
                                  compressed_size);
   pack_header.AppendBitstreamBuffer(std::move(frame_obu));
+  pack_header.AppendBitstreamBuffer(std::move(tile_group_preamble));
 
   std::vector<uint8_t> packed_frame_header = std::move(pack_header).Flush();
   size_t packed_header_size = packed_frame_header.size();
@@ -1436,12 +1566,12 @@ D3D12VideoEncodeAV1Delegate::ReadbackBitstream(
     return base::unexpected(std::move(compressed_size_or_size).error());
   }
   size_t compressed_size = std::move(compressed_size_or_size).value();
-  DVLOG(4) << base::StringPrintf("%s: compressed_size = %lu", __func__,
+  DVLOG(4) << base::StringPrintf("%s: compressed_size = %zu", __func__,
                                  compressed_size);
 
   size_t post_encode_values_offset =
       sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA) +
-      1 /*subregions*/ * sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA) +
+      num_tiles_ * sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA) +
       sizeof(
           D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES);
 
@@ -1451,6 +1581,17 @@ D3D12VideoEncodeAV1Delegate::ReadbackBitstream(
     return base::unexpected(EncoderStatus{
         EncoderStatus::Codes::kEncoderHardwareDriverError,
         "D3D12VideoEncodeAV1Delegate: metadata buffer is too small."});
+  }
+
+  // Copy before `metadata.Commit()` unmaps the buffer. The size check above
+  // covers `num_tiles_` entries.
+  std::vector<D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA> tile_subregions;
+  if (num_tiles_ > 1) {
+    tile_subregions.resize(num_tiles_);
+    base::as_writable_byte_span(tile_subregions)
+        .copy_from(metadata.data().subspan(
+            sizeof(D3D12_VIDEO_ENCODER_OUTPUT_METADATA),
+            num_tiles_ * sizeof(D3D12_VIDEO_ENCODER_FRAME_SUBREGION_METADATA)));
   }
 
   // SAFETY: The post_encode_values is guaranteed by above check to be within
@@ -1463,7 +1604,8 @@ D3D12VideoEncodeAV1Delegate::ReadbackBitstream(
   DVLOG(4) << PrintPostEncodeValues(post_encode_values);
 
   auto frame_header_or_error = FillAV1BuilderFrameHeader(
-      picture_ctrl_, picture_params_, sequence_header_);
+      picture_ctrl_, picture_params_, sequence_header_, tile_layout_,
+      tile_size_bytes_minus_1_);
   if (!frame_header_or_error.has_value()) {
     return base::unexpected(EncoderStatus{
         EncoderStatus::Codes::kEncoderHardwareDriverError,
@@ -1478,6 +1620,29 @@ D3D12VideoEncodeAV1Delegate::ReadbackBitstream(
         "D3D12VideoEncodeAV1Delegate: invalid post encode values."});
   }
 
+  // With CONTEXT_UPDATE_TILE_ID, the driver picks the context update tile
+  // and reports it in the per-frame tiles layout.
+  if (num_tiles_ > 1 &&
+      (enc_caps_.post_value_flags &
+       D3D12_VIDEO_ENCODER_AV1_POST_ENCODE_VALUES_FLAG_CONTEXT_UPDATE_TILE_ID)) {
+    D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES
+    frame_tiles{};
+    base::as_writable_bytes(base::span_from_ref(frame_tiles))
+        .copy_from(metadata.data().subspan(
+            post_encode_values_offset - sizeof(frame_tiles),
+            sizeof(frame_tiles)));
+    // AV1 spec 6.8.14: context_update_tile_id < TileCols * TileRows.
+    if (frame_tiles.ContextUpdateTileId >= num_tiles_) {
+      return base::unexpected(EncoderStatus{
+          EncoderStatus::Codes::kEncoderHardwareDriverError,
+          base::StringPrintf("D3D12VideoEncodeAV1Delegate: invalid "
+                             "ContextUpdateTileId=%llu for %u tiles.",
+                             frame_tiles.ContextUpdateTileId, num_tiles_)});
+    }
+    frame_header.context_update_tile_id =
+        base::checked_cast<uint32_t>(frame_tiles.ContextUpdateTileId);
+  }
+
   D3D12_RANGE written_range{};
   metadata.Commit(&written_range);
 
@@ -1487,6 +1652,18 @@ D3D12VideoEncodeAV1Delegate::ReadbackBitstream(
       bitstream_buffer.subspan(packed_header_size));
   if (!size_or_error.has_value()) {
     return base::unexpected(std::move(size_or_error).error());
+  }
+
+  if (num_tiles_ > 1) {
+    auto tile_data_or_error = FinalizeAV1TileData(
+        tile_subregions, tile_size_bytes_minus_1_ + 1,
+        bitstream_buffer.subspan(packed_header_size, compressed_size));
+    if (!tile_data_or_error.has_value()) {
+      return base::unexpected(EncoderStatus{
+          EncoderStatus::Codes::kEncoderHardwareDriverError,
+          base::StrCat({"D3D12VideoEncodeAV1Delegate: unexpected tile layout: ",
+                        tile_data_or_error.error()})});
+    }
   }
 
   // Notify SW BRC about recent encoded frame size.

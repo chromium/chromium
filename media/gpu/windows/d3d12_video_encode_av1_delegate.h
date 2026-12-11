@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "media/gpu/av1_builder.h"
+#include "media/gpu/windows/d3d12_video_encode_av1_tile_layout.h"
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
 
 namespace aom {
@@ -126,6 +127,20 @@ class MEDIA_GPU_EXPORT D3D12VideoEncodeAV1Delegate
   // Subregion layout settings.
   D3D12_VIDEO_ENCODER_AV1_PICTURE_CONTROL_SUBREGIONS_LAYOUT_DATA_TILES
   sub_layout_{};
+
+  // RowCount * ColCount of `sub_layout_`.
+  uint32_t num_tiles_ = 1;
+
+  // Tile grid signalled in tile_info() and requested via `sub_layout_`.
+  AV1TileLayout tile_layout_{};
+
+  // TileSizeBytesMinus1 reported by the driver. Only used with multiple
+  // tiles, since tile_info() signals it only then (spec 5.9.15).
+  uint8_t tile_size_bytes_minus_1_ = 0;
+
+  // FULL_FRAME when `num_tiles_` is 1, UNIFORM_GRID_PARTITION otherwise.
+  D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE selected_layout_mode_ =
+      D3D12_VIDEO_ENCODER_FRAME_SUBREGION_LAYOUT_MODE_FULL_FRAME;
 
   // The encoding content is a screen content.
   bool is_screen_ = false;

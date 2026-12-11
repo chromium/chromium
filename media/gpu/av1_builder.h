@@ -23,16 +23,37 @@ class MEDIA_GPU_EXPORT AV1BitstreamBuilder {
   struct FrameHeader;
   static constexpr uint32_t kMaxTemporalLayerNum = 3;
 
+  // sbCols, sbRows and the log2 tile bounds of tile_info() (spec 5.9.15).
+  struct TileInfoLimits {
+    int sb_cols = 0;
+    int sb_rows = 0;
+    int min_log2_tile_cols = 0;
+    int max_log2_tile_cols = 0;
+    int max_log2_tile_rows = 0;
+    int min_log2_tiles = 0;
+  };
+
   AV1BitstreamBuilder();
   ~AV1BitstreamBuilder();
   AV1BitstreamBuilder(AV1BitstreamBuilder&&);
 
+  // Returns the tile_info() bounds for a `width` x `height` frame.
+  static TileInfoLimits GetTileInfoLimits(uint32_t width,
+                                          uint32_t height,
+                                          bool use_128x128_superblock);
+
   // Pack sequence header OBU. Spec 5.5.
   static AV1BitstreamBuilder BuildSequenceHeaderOBU(
       const SequenceHeader& seq_hdr);
-  // Pack frame OBU. Spec 5.9.
+  // Packs frame_header_obu() + byte_alignment() (spec 5.9, 5.10), without
+  // tile_group_obu(); see BuildTileGroupPreamble().
   static AV1BitstreamBuilder BuildFrameHeaderOBU(const SequenceHeader& seq_hdr,
                                                  const FrameHeader& pic_hdr);
+  // Packs tile_start_and_end_present_flag + byte_alignment() for a single
+  // tile group (spec 5.11.1); empty for a single tile.
+  static AV1BitstreamBuilder BuildTileGroupPreamble(
+      const SequenceHeader& seq_hdr,
+      const FrameHeader& pic_hdr);
 
   // Pack the HDR content light level metadata OBU. Spec 5.8.1 and 5.8.3.
   static AV1BitstreamBuilder BuildHDRCLLMetadataOBU(
@@ -177,6 +198,15 @@ struct MEDIA_GPU_EXPORT AV1BitstreamBuilder::FrameHeader {
   bool reference_select = false;
   libgav1::InterpolationFilter interpolation_filter =
       libgav1::InterpolationFilter::kInterpolationFilterEightTap;
+
+  // Requested TileColsLog2/TileRowsLog2 (spec 5.9.15). Raised to the frame
+  // size's minimum (so 0 means the minimal grid); must not exceed its
+  // maximum.
+  uint8_t tile_cols_log2 = 0;
+  uint8_t tile_rows_log2 = 0;
+  // Only written to the bitstream when there is more than one tile.
+  uint32_t context_update_tile_id = 0;
+  uint8_t tile_size_bytes_minus_1 = 0;
 };
 
 }  // namespace media
