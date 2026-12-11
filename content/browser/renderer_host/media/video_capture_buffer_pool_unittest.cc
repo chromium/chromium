@@ -10,14 +10,18 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/shared_memory_mapping.h"
+#include "base/memory/unsafe_shared_memory_region.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format.h"
@@ -286,7 +290,7 @@ TEST_P(VideoCaptureBufferPoolTest, BufferPool) {
   ASSERT_EQ(1.0, pool_->GetBufferPoolUtilization());
 
   // Now try reallocation with different resolutions. We expect reallocation
-  // to occur only when the old buffer is too small.
+  // to occur whenever the old buffer is not exactly the required size.
   buffer2.reset();
   ExpectDroppedId(buffer_id2);
   ASSERT_EQ(2.0 / kTestBufferPoolSize, pool_->GetBufferPoolUtilization());
@@ -295,17 +299,15 @@ TEST_P(VideoCaptureBufferPoolTest, BufferPool) {
   ASSERT_LE(ImageAllocationSize(format_hi), buffer2->mapped_size());
   ASSERT_EQ(3, buffer2->id());
   ASSERT_EQ(3.0 / kTestBufferPoolSize, pool_->GetBufferPoolUtilization());
-  void* const memory_pointer_hi = buffer2->data();
   buffer2.reset();  // Frees it.
-  ExpectDroppedId(media::VideoCaptureBufferPool::kInvalidId);
+  ExpectDroppedId(3);
   ASSERT_EQ(2.0 / kTestBufferPoolSize, pool_->GetBufferPoolUtilization());
   buffer2 = ReserveBuffer(size_lo, pixel_format);
-  void* const memory_pointer_lo = buffer2->data();
-  ASSERT_EQ(memory_pointer_hi, memory_pointer_lo)
-      << "Decrease in resolution should not reallocate buffer";
   ASSERT_NE(nullptr, buffer2.get());
-  ASSERT_EQ(3, buffer2->id());
-  ASSERT_LE(ImageAllocationSize(format_lo), buffer2->mapped_size());
+  ASSERT_EQ(4, buffer2->id())
+      << "Decrease in resolution should reallocate buffer";
+  ASSERT_EQ(ImageAllocationSize(format_lo), buffer2->mapped_size());
+  ExpectDroppedId(media::VideoCaptureBufferPool::kInvalidId);
   ASSERT_EQ(3.0 / kTestBufferPoolSize, pool_->GetBufferPoolUtilization());
   ASSERT_FALSE(ReserveBuffer(size_lo, pixel_format)) << "Pool should be empty";
   ASSERT_EQ(1.0, pool_->GetBufferPoolUtilization());
@@ -326,6 +328,48 @@ TEST_P(VideoCaptureBufferPoolTest, BufferPool) {
   if (buffer4->data() != nullptr)
     UNSAFE_TODO(memset(buffer4->data(), 0x77, buffer4->mapped_size()));
   buffer4.reset();
+}
+
+// Regression test for crbug.com/593981059: a region handed to clients must
+// not expose stale bytes from an earlier, larger frame past the end of the
+// current frame.
+TEST_P(VideoCaptureBufferPoolTest, SmallerFrameDoesNotExposeStaleBytes) {
+  const media::VideoPixelFormat pixel_format = GetPixelFormat();
+  const gfx::Size size_lo = gfx::Size(10, 10);
+  const gfx::Size size_hi = gfx::Size(21, 33);
+  const size_t frame_bytes_lo = ImageAllocationSize(
+      media::VideoCaptureFormat(size_lo, 0.0, pixel_format));
+
+  ExpectDroppedId(media::VideoCaptureBufferPool::kInvalidId);
+
+  // Fill a large frame with non-zero content, deliver it to a consumer and
+  // return it to the pool.
+  std::unique_ptr<Buffer> buffer = ReserveBuffer(size_hi, pixel_format);
+  ASSERT_NE(nullptr, buffer);
+  const int buffer_id_hi = buffer->id();
+  {
+    base::WritableSharedMemoryMapping hi_mapping =
+        pool_->DuplicateAsUnsafeRegion(buffer_id_hi).Map();
+    ASSERT_TRUE(hi_mapping.IsValid());
+    std::ranges::fill(hi_mapping.GetMemoryAsSpan<uint8_t>(), 0xAB);
+  }
+  pool_->HoldForConsumers(buffer_id_hi, 1);
+  buffer.reset();
+  pool_->RelinquishConsumerHold(buffer_id_hi, 1);
+
+  // Reserve a smaller frame and map the whole region a client would get, as a
+  // compromised client could.
+  buffer = ReserveBuffer(size_lo, pixel_format);
+  ASSERT_NE(nullptr, buffer);
+  base::UnsafeSharedMemoryRegion region =
+      pool_->DuplicateAsUnsafeRegion(buffer->id());
+  ASSERT_TRUE(region.IsValid());
+  EXPECT_EQ(frame_bytes_lo, region.GetSize());
+  base::WritableSharedMemoryMapping mapping = region.Map();
+  ASSERT_TRUE(mapping.IsValid());
+  base::span<const uint8_t> tail = mapping.GetMemoryAsSpan<uint8_t>().subspan(
+      std::min(frame_bytes_lo, mapping.size()));
+  EXPECT_TRUE(std::ranges::all_of(tail, [](uint8_t b) { return b == 0; }));
 }
 
 TEST_P(VideoCaptureBufferPoolTest, InvalidateBuffers) {

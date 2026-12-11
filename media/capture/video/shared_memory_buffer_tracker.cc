@@ -79,8 +79,11 @@ bool SharedMemoryBufferTracker::IsReusableForFormat(
     VideoPixelFormat format,
     const mojom::PlaneStridesPtr& strides,
     const gfx::ColorSpace& color_space) {
+  // Only reuse a region of exactly the required size. The whole region is
+  // shared with every client, so a larger region would expose bytes from an
+  // earlier, larger frame past the end of the new one.
   return (!strict_pixel_format_ || format == format_) &&
-         GetMemorySizeInBytes() >=
+         GetMemorySizeInBytes() ==
              CalculateRequiredBufferSize(dimensions, format, strides);
 }
 

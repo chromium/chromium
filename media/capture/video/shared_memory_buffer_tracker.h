@@ -19,8 +19,9 @@ namespace media {
 // a decoder cross-process where it is written.
 class SharedMemoryBufferTracker final : public VideoCaptureBufferTracker {
  public:
-  // If |strict_pixel_format| is false, a tracker of a sufficient size
-  // may be reused for any requested pixel format.
+  // A tracker is only reused for frames that need exactly its buffer size.
+  // If |strict_pixel_format| is false, such a tracker may be reused for any
+  // requested pixel format.
   // Otherwise, the tracker may be reused only for the same pixel format
   // as was used for the initialization.
   // It may be useful if the capturer is using different pixel format for
