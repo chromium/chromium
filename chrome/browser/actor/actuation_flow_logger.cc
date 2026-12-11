@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -24,6 +25,9 @@ namespace actor {
 namespace {
 
 using Step = ActuationFlowLogger::Step;
+using optimization_guide::proto::Action;
+using LatencyStep =
+    optimization_guide::proto::ActionsResult::LatencyInformation::LatencyStep;
 
 void PopulateTimestamp(base::Time time, google::protobuf::Timestamp* out) {
   const base::TimeDelta since_epoch = time - base::Time::UnixEpoch();
@@ -43,6 +47,24 @@ void PopulateDuration(base::TimeDelta delta, google::protobuf::Duration* out) {
   const int64_t nanos = (delta - base::Seconds(seconds)).InNanoseconds();
   out->set_seconds(seconds);
   out->set_nanos(static_cast<int32_t>(nanos));
+}
+
+const Action* FindAction(const ActuationFlowLogger::Actions& actions,
+                         int32_t index) {
+  return index >= 0 && index < actions.size() ? &actions.Get(index) : nullptr;
+}
+
+bool IsZeroMsWait(const Action* action) {
+  return action && action->action_case() == Action::kWait &&
+         action->wait().has_wait_time_ms() &&
+         action->wait().wait_time_ms() == 0;
+}
+
+std::optional<int32_t> GetActionCase(const Action* action) {
+  if (!action || action->action_case() == Action::ACTION_NOT_SET) {
+    return std::nullopt;
+  }
+  return static_cast<int32_t>(action->action_case());
 }
 
 // Task-end steps close the current flow and end the task.
@@ -68,12 +90,18 @@ bool IsEndStep(ActuationFlowLogger::StepType type) {
 struct ActuationFlowLogger::StepParams {
   explicit StepParams(StepType type,
                       base::TimeTicks step_time = base::TimeTicks::Now());
+  StepParams(StepParams&&) noexcept;
+  StepParams& operator=(StepParams&&) noexcept;
   ~StepParams();
 
   StepType type;
   base::TimeTicks step_time;
+  std::optional<int32_t> action_case;
+  std::optional<int32_t> action_index;
   std::optional<TaskDisposition> task_disposition;
+  std::vector<int32_t> tab_ids;
   std::optional<FailureReason> failure_reason;
+  std::optional<int32_t> action_result_code;
   std::optional<std::string> failure_code;
 };
 
@@ -81,6 +109,9 @@ ActuationFlowLogger::StepParams::StepParams(StepType type,
                                             base::TimeTicks step_time)
     : type(type), step_time(step_time) {}
 
+ActuationFlowLogger::StepParams::StepParams(StepParams&&) noexcept = default;
+ActuationFlowLogger::StepParams& ActuationFlowLogger::StepParams::operator=(
+    StepParams&&) noexcept = default;
 ActuationFlowLogger::StepParams::~StepParams() = default;
 
 // static
@@ -171,6 +202,126 @@ void ActuationFlowLogger::LogActuationResumed() {
   RecordStep(StepParams(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER, now));
 }
 
+void ActuationFlowLogger::LogLatencyInfo(
+    const optimization_guide::proto::ActionsResult& actions_result,
+    base::TimeTicks perform_actions_start_time,
+    const Actions& actions) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_ || !is_flow_open_ ||
+      !actions_result.has_latency_information()) {
+    return;
+  }
+
+  const auto& latency_steps =
+      actions_result.latency_information().latency_steps();
+  std::vector<StepParams> pending_steps;
+  pending_steps.reserve(static_cast<size_t>(latency_steps.size()) * 2);
+
+  auto append_action_step = [&pending_steps](StepType type,
+                                             int32_t action_index,
+                                             base::TimeTicks step_time) {
+    StepParams params(type, step_time);
+    params.action_index = action_index;
+    pending_steps.push_back(std::move(params));
+  };
+  auto append_tab_step = [&pending_steps](StepType type,
+                                          std::optional<int32_t> tab_id,
+                                          base::TimeTicks step_time) {
+    StepParams params(type, step_time);
+    if (tab_id.has_value()) {
+      params.tab_ids.push_back(*tab_id);
+    }
+    pending_steps.push_back(std::move(params));
+  };
+
+  for (const LatencyStep& step : latency_steps) {
+    const base::TimeTicks start_time =
+        perform_actions_start_time +
+        base::Milliseconds(step.latency_start_ms());
+    const base::TimeTicks end_time =
+        perform_actions_start_time + base::Milliseconds(step.latency_stop_ms());
+
+    switch (step.step_case()) {
+      case LatencyStep::kAction: {
+        const int32_t batch_index = step.action().action_index();
+        const Action* action = FindAction(actions, batch_index);
+        if (IsZeroMsWait(action)) {
+          break;
+        }
+        const int32_t turn_action_index =
+            batch_index + number_of_actions_in_current_turn_;
+        StepParams start_params(Step::ACTUATION_TURN_ACTION_EXECUTION_START,
+                                start_time);
+        start_params.action_index = turn_action_index;
+        start_params.action_case = GetActionCase(action);
+        pending_steps.push_back(std::move(start_params));
+
+        if (actions_result.has_index_of_failed_action() &&
+            actions_result.index_of_failed_action() >= 0 &&
+            batch_index == actions_result.index_of_failed_action()) {
+          StepParams failed_params(Step::ACTUATION_TURN_ACTION_EXECUTION_FAILED,
+                                   end_time);
+          failed_params.action_index = turn_action_index;
+          if (actions_result.has_action_result()) {
+            failed_params.action_result_code = actions_result.action_result();
+          }
+          pending_steps.push_back(std::move(failed_params));
+        } else {
+          append_action_step(Step::ACTUATION_TURN_ACTION_EXECUTION_END,
+                             turn_action_index, end_time);
+        }
+        break;
+      }
+      case LatencyStep::kPageStabilization: {
+        const int32_t batch_index = step.page_stabilization().action_index();
+        if (IsZeroMsWait(FindAction(actions, batch_index))) {
+          break;
+        }
+        const int32_t turn_action_index =
+            batch_index + number_of_actions_in_current_turn_;
+        append_action_step(Step::ACTUATION_TURN_PAGE_STABILIZATION_START,
+                           turn_action_index, start_time);
+        append_action_step(Step::ACTUATION_TURN_PAGE_STABILIZATION_END,
+                           turn_action_index, end_time);
+        break;
+      }
+      case LatencyStep::kAnnotatedPageContent: {
+        std::optional<int32_t> tab_id;
+        if (step.annotated_page_content().has_id()) {
+          tab_id = step.annotated_page_content().id();
+        }
+        append_tab_step(Step::ACTUATION_TURN_APC_CAPTURE_START, tab_id,
+                        start_time);
+        append_tab_step(Step::ACTUATION_TURN_APC_CAPTURE_END, tab_id, end_time);
+        break;
+      }
+      case LatencyStep::kScreenshot: {
+        std::optional<int32_t> tab_id;
+        if (step.screenshot().has_id()) {
+          tab_id = step.screenshot().id();
+        }
+        append_tab_step(Step::ACTUATION_TURN_SCREENSHOT_CAPTURE_START, tab_id,
+                        start_time);
+        append_tab_step(Step::ACTUATION_TURN_SCREENSHOT_CAPTURE_END, tab_id,
+                        end_time);
+        break;
+      }
+      case LatencyStep::STEP_NOT_SET:
+        break;
+    }
+  }
+
+  // Parallel steps such as APC and screenshot captures can overlap in time.
+  // Stable-sort by timestamp so `BrowserActuatorFlow.steps` stays monotonic
+  // while preserving input order for ties (such as 0 ms start/end pairs).
+  std::ranges::stable_sort(pending_steps, {}, &StepParams::step_time);
+  for (const StepParams& params : pending_steps) {
+    RecordStep(params);
+  }
+
+  number_of_actions_in_current_turn_ += actions.size();
+}
+
 std::optional<int32_t> ActuationFlowLogger::LogTaskCompleted() {
   return RecordStep(
       StepParams(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
@@ -224,14 +375,26 @@ std::optional<int32_t> ActuationFlowLogger::RecordStep(
                    step->mutable_time_offset());
 
   ActuationTurnMetadata* metadata = step->mutable_actuation_turn_metadata();
+  if (params.action_case) {
+    metadata->set_action_case(*params.action_case);
+  }
+  if (params.action_index) {
+    metadata->set_action_index(*params.action_index);
+  }
   if (params.task_disposition) {
     metadata->set_task_disposition(*params.task_disposition);
+  }
+  for (int32_t tab_id : params.tab_ids) {
+    metadata->add_tab_ids(tab_id);
   }
   if (params.failure_reason) {
     metadata->set_failure_reason(*params.failure_reason);
   }
   if (current_turn_index_) {
     metadata->set_turn_index(*current_turn_index_);
+  }
+  if (params.action_result_code) {
+    metadata->set_action_result_code(*params.action_result_code);
   }
   if (params.failure_code) {
     metadata->set_failure_code(*params.failure_code);
@@ -275,6 +438,7 @@ std::optional<int32_t> ActuationFlowLogger::AdvanceFlow(
   ++task_step_index_;
   is_flow_open_ = true;
   open_flow_turn_index_ = current_turn_index_;
+  number_of_actions_in_current_turn_ = 0;
   StartNewFlow(params.step_time);
   return task_step_index_;
 }

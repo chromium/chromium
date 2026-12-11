@@ -19,6 +19,7 @@
 #include "components/actor/core/task_id.h"
 #include "components/browser_actuator/public/proto/browser_actuator_flow.pb.h"
 #include "components/browser_actuator/public/proto/logging_service.pb.h"
+#include "components/optimization_guide/proto/features/actions_data.pb.h"
 
 namespace actor {
 
@@ -49,6 +50,8 @@ class ActuationFlowLogger {
   using TaskDisposition = ActuationTurnMetadata::TaskDisposition;
   using FailureReason = ActuationTurnMetadata::FailureReason;
   using Platform = browser_actuator::BrowserActuatorFlow::Platform;
+  using Actions =
+      google::protobuf::RepeatedPtrField<optimization_guide::proto::Action>;
 
   // Matches the signature of `BrowserActuatorLogService::RecordFlows`.
   // `session_id` refers to storage owned by the logger, so the sink must
@@ -93,6 +96,18 @@ class ActuationFlowLogger {
   // step. Does nothing while a flow is open. A later FLOW_START for the same
   // turn flushes the resume flow and opens a new one.
   void LogActuationResumed();
+
+  // Records action execution, page stabilization, APC capture, and screenshot
+  // capture steps from `actions_result.latency_information()`. `actions` are
+  // the actions of this `PerformActions` batch. Action indices count from the
+  // start of the turn, so a turn split across batches keeps unique indices.
+  // 0 ms wait actions do no work, so they get no action or stabilization steps.
+  // Emitted steps are stable-sorted by timestamp so parallel captures keep
+  // monotonic `time_offset` values.
+  void LogLatencyInfo(
+      const optimization_guide::proto::ActionsResult& actions_result,
+      base::TimeTicks perform_actions_start_time,
+      const Actions& actions);
 
   // Task-end steps flush the current flow and ignore all later steps. Each
   // returns the final `task_step_index`, or `std::nullopt` if no flow started
@@ -145,6 +160,9 @@ class ActuationFlowLogger {
       GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<int32_t> current_turn_index_
       GUARDED_BY_CONTEXT(sequence_checker_);
+  // Actions logged by earlier `LogLatencyInfo()` calls in the current turn.
+  int32_t number_of_actions_in_current_turn_
+      GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   base::TimeTicks flow_start_ticks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<browser_actuator::BrowserActuatorFlow> pending_flow_

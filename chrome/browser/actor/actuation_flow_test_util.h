@@ -101,6 +101,39 @@ MATCHER_P(HasTurnIndex, index, "") {
          arg.actuation_turn_metadata().turn_index() == index;
 }
 
+MATCHER_P(HasActionIndex, index, "") {
+  return arg.has_actuation_turn_metadata() &&
+         arg.actuation_turn_metadata().has_action_index() &&
+         arg.actuation_turn_metadata().action_index() == index;
+}
+
+MATCHER_P(HasActionCase, action_case, "") {
+  return arg.has_actuation_turn_metadata() &&
+         arg.actuation_turn_metadata().has_action_case() &&
+         arg.actuation_turn_metadata().action_case() ==
+             static_cast<int32_t>(action_case);
+}
+
+MATCHER(HasNoActionCase, "") {
+  return !arg.actuation_turn_metadata().has_action_case();
+}
+
+MATCHER_P(HasActionResultCode, code, "") {
+  return arg.has_actuation_turn_metadata() &&
+         arg.actuation_turn_metadata().has_action_result_code() &&
+         arg.actuation_turn_metadata().action_result_code() ==
+             static_cast<int32_t>(code);
+}
+
+MATCHER(HasNoActionResultCode, "") {
+  return !arg.actuation_turn_metadata().has_action_result_code();
+}
+
+MATCHER_P(HasTabIds, matcher, "") {
+  return testing::ExplainMatchResult(
+      matcher, arg.actuation_turn_metadata().tab_ids(), result_listener);
+}
+
 MATCHER_P(HasTaskDisposition, disposition, "") {
   return arg.has_actuation_turn_metadata() &&
          arg.actuation_turn_metadata().has_task_disposition() &&
