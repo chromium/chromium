@@ -26,7 +26,8 @@ enum class ContextualCueSurveyCategory {
   kEducation = 1,
   kShopping = 2,
   kIndigo = 3,
-  kMaxValue = kIndigo,
+  kTravel = 4,
+  kMaxValue = kTravel,
 };
 
 namespace prefs {

@@ -20,6 +20,7 @@ BASE_DECLARE_FEATURE(kContextualCueingV2AllowOverridingUcbScoring);
 
 extern const base::FeatureParam<double> kEduClassifierThreshold;
 extern const base::FeatureParam<double> kShoppingClassifierThreshold;
+extern const base::FeatureParam<double> kTravelClassifierThreshold;
 
 // If true, discard shopping PDFs from being eligible for cues.
 extern const base::FeatureParam<bool> kDiscardShoppingPdfs;

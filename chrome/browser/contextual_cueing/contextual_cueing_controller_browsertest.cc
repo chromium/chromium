@@ -3955,7 +3955,7 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   contextual_cueing_controller()->OnCueInteraction(
       ContextualCueingInteraction::kCueDismissed, CueTargetType::kGlic,
       UcbTargetKey::kGlicShopping, *cue, /*tabs_to_show=*/{},
-      /*background_tabs=*/{}, /*cuj=*/"TRAVEL", /*action=*/{},
+      /*background_tabs=*/{}, /*cuj=*/"COOKING", /*action=*/{},
       /*cue_id=*/"fake_id_4");
 }
 

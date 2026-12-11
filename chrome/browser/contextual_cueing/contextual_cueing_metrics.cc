@@ -79,6 +79,8 @@ std::optional<UcbTargetKey> InferGlicUcbTargetKeyFromCuj(
       return UcbTargetKey::kGlicShopping;
     case ContextualCueSurveyCategory::kEducation:
       return UcbTargetKey::kGlicEdu;
+    case ContextualCueSurveyCategory::kTravel:
+      return UcbTargetKey::kGlicTravel;
     case ContextualCueSurveyCategory::kIndigo:
     case ContextualCueSurveyCategory::kUnknown:
       return std::nullopt;

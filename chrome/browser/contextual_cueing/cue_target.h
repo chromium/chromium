@@ -40,7 +40,7 @@ enum class CueTargetType {
 
 // Key for per-target UCB scoring and persisted interaction statistics.
 // Most CueTargetTypes map 1:1 to a UcbTargetKey, while kGlic splits its UCB
-// state by matched classifier vertical (e.g., Edu, Shopping).
+// state by matched classifier vertical (e.g., Edu, Shopping, Travel).
 // Integer values are not persisted (pref names use GetName()) and must remain
 // contiguous [0, kMaxValue] because callers iterate over this range.
 enum class UcbTargetKey {
@@ -49,7 +49,8 @@ enum class UcbTargetKey {
   kAbaSearchJourney = 2,
   kGlicEdu = 3,
   kGlicShopping = 4,
-  kMaxValue = kGlicShopping,
+  kGlicTravel = 5,
+  kMaxValue = kGlicTravel,
 };
 
 // Level of UI prominence the orchestrator is willing to grant for this page

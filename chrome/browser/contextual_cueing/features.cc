@@ -24,6 +24,11 @@ const base::FeatureParam<double> kShoppingClassifierThreshold(
     "ContextualCueingV2ShoppingClassifierThreshold",
     0.9);
 
+const base::FeatureParam<double> kTravelClassifierThreshold(
+    &kContextualCueingV2,
+    "ContextualCueingV2TravelClassifierThreshold",
+    0.9);
+
 const base::FeatureParam<bool> kDiscardShoppingPdfs(
     &kContextualCueingV2,
     "ContextualCueingV2DiscardShoppingPdfs",

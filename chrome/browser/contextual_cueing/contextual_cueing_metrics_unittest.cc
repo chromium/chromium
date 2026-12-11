@@ -303,13 +303,21 @@ TEST(ContextualCueingMetricsTest, RecordUcbVerticalAlignment_SingleVertical) {
       {UcbTargetKey::kGlicShopping, "shopping", UcbVerticalAlignment::kMatch},
       {UcbTargetKey::kGlicEdu, "QUIZ", UcbVerticalAlignment::kMatch},
       {UcbTargetKey::kGlicEdu, "Learning", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicTravel, "TRAVEL", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicTravel, "MULTITAB_TRAVEL",
+       UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicTravel, "travel", UcbVerticalAlignment::kMatch},
       {UcbTargetKey::kGlicShopping, "LEARNING",
        UcbVerticalAlignment::kMismatch},
       {UcbTargetKey::kGlicEdu, "SHOPPING", UcbVerticalAlignment::kMismatch},
       {UcbTargetKey::kGlicShopping, "quiz_help",
        UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicEdu, "TRAVEL", UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicShopping, "TRAVEL", UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicTravel, "SHOPPING", UcbVerticalAlignment::kMismatch},
       {UcbTargetKey::kGlicShopping, "", UcbVerticalAlignment::kUnknownCuj},
-      {UcbTargetKey::kGlicEdu, "TRAVEL", UcbVerticalAlignment::kUnknownCuj},
+      {UcbTargetKey::kGlicEdu, "COOKING", UcbVerticalAlignment::kUnknownCuj},
+      {UcbTargetKey::kGlicTravel, "COOKING", UcbVerticalAlignment::kUnknownCuj},
       {UcbTargetKey::kGlicShopping, "Glic", UcbVerticalAlignment::kUnknownCuj},
   };
 
@@ -334,9 +342,12 @@ TEST(ContextualCueingMetricsTest, RecordUcbVerticalAlignment_MultiVertical) {
   };
   constexpr TestCase kCases[] = {
       {UcbTargetKey::kGlicEdu, "LEARNING", UcbVerticalAlignment::kMatch},
+      {UcbTargetKey::kGlicTravel, "MULTITAB_TRAVEL",
+       UcbVerticalAlignment::kMatch},
       {UcbTargetKey::kGlicEdu, "MULTITAB_SHOPPING",
        UcbVerticalAlignment::kMismatch},
       {UcbTargetKey::kGlicShopping, "QUIZ", UcbVerticalAlignment::kMismatch},
+      {UcbTargetKey::kGlicTravel, "LEARNING", UcbVerticalAlignment::kMismatch},
       {UcbTargetKey::kGlicShopping, "UNKNOWN",
        UcbVerticalAlignment::kUnknownCuj},
   };

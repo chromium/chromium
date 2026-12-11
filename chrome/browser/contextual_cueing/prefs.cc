@@ -46,6 +46,8 @@ std::string GetDismissSurveyShownPrefName(
       return "contextual_cueing.hats.shopping.dismiss_survey_shown";
     case ContextualCueSurveyCategory::kIndigo:
       return "contextual_cueing.hats.indigo.dismiss_survey_shown";
+    case ContextualCueSurveyCategory::kTravel:
+      return "contextual_cueing.hats.travel.dismiss_survey_shown";
   }
 }
 

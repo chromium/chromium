@@ -58,6 +58,8 @@ const char* GetName(UcbTargetKey key) {
       return "GlicEdu";
     case UcbTargetKey::kGlicShopping:
       return "GlicShopping";
+    case UcbTargetKey::kGlicTravel:
+      return "GlicTravel";
   }
 }
 

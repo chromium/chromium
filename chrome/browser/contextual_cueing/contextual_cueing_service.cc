@@ -60,6 +60,9 @@ ContextualCueSurveyCategory GetSurveyCategory(CueTargetType cue_type,
         cuj_upper.find("QUIZ") != std::string::npos) {
       return ContextualCueSurveyCategory::kEducation;
     }
+    if (cuj_upper.find("TRAVEL") != std::string::npos) {
+      return ContextualCueSurveyCategory::kTravel;
+    }
   }
 
   return ContextualCueSurveyCategory::kUnknown;

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/contextual_cueing/contextual_cueing_service.h"
 
+#include <iterator>
 #include <limits>
 #include <memory>
 
@@ -484,8 +485,10 @@ TEST_F(ContextualCueingServiceV2Test, StatsRoundTripAcrossRestart_AllTargets) {
   constexpr UcbTargetKey kExpectedKeys[] = {
       UcbTargetKey::kTestSource,       UcbTargetKey::kIndigo,
       UcbTargetKey::kAbaSearchJourney, UcbTargetKey::kGlicEdu,
-      UcbTargetKey::kGlicShopping,
+      UcbTargetKey::kGlicShopping,     UcbTargetKey::kGlicTravel,
   };
+  static_assert(std::size(kExpectedKeys) ==
+                static_cast<size_t>(UcbTargetKey::kMaxValue) + 1);
   {
     auto svc = CreateService();
     for (UcbTargetKey key : kExpectedKeys) {
@@ -534,6 +537,9 @@ TEST_F(ContextualCueingServiceV2Test,
     }
     svc->OnCueShown(url, UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
     svc->OnCueClicked(UcbTargetKey::kGlicEdu, /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicTravel, /*record_ucb_stats=*/true);
+    svc->OnCueShown(url, UcbTargetKey::kGlicTravel, /*record_ucb_stats=*/true);
+    svc->OnCueClicked(UcbTargetKey::kGlicTravel, /*record_ucb_stats=*/true);
   }
 
   auto service2 = CreateService();
@@ -549,8 +555,22 @@ TEST_F(ContextualCueingServiceV2Test,
   EXPECT_EQ(edu_stats.clicks, 1);
   EXPECT_EQ(edu_stats.dismissals, 0);
 
+  const TargetStats& travel_stats =
+      service2->GetStatsForTarget(UcbTargetKey::kGlicTravel);
+  EXPECT_EQ(travel_stats.impressions, 2);
+  EXPECT_EQ(travel_stats.clicks, 1);
+  EXPECT_EQ(travel_stats.dismissals, 0);
+
   EXPECT_GT(service2->GetUcbScore(UcbTargetKey::kGlicEdu),
+            service2->GetUcbScore(UcbTargetKey::kGlicTravel));
+  EXPECT_GT(service2->GetUcbScore(UcbTargetKey::kGlicTravel),
             service2->GetUcbScore(UcbTargetKey::kGlicShopping));
+
+  const std::vector<UcbTargetKey> candidates = {UcbTargetKey::kGlicShopping,
+                                                UcbTargetKey::kGlicTravel};
+  auto winner = service2->SelectUcbWinner(candidates);
+  ASSERT_TRUE(winner.has_value());
+  EXPECT_EQ(winner->candidate_index, 1u);
 }
 
 TEST_F(ContextualCueingServiceV2Test, SelectUcbWinner_EmptyReturnsNullopt) {
@@ -834,6 +854,12 @@ TEST_F(ContextualCueingServiceV2Test, UcbPrefNamesAndDefaultKeysAreStable) {
             "contextual_cueing.ucb.glicedu.clicks");
   EXPECT_EQ(prefs::GetDismissalsPrefName(UcbTargetKey::kGlicEdu),
             "contextual_cueing.ucb.glicedu.dismissals");
+  EXPECT_EQ(prefs::GetImpressionsPrefName(UcbTargetKey::kGlicTravel),
+            "contextual_cueing.ucb.glictravel.impressions");
+  EXPECT_EQ(prefs::GetClicksPrefName(UcbTargetKey::kGlicTravel),
+            "contextual_cueing.ucb.glictravel.clicks");
+  EXPECT_EQ(prefs::GetDismissalsPrefName(UcbTargetKey::kGlicTravel),
+            "contextual_cueing.ucb.glictravel.dismissals");
 
   EXPECT_EQ(GetDefaultUcbTargetKey(CueTargetType::kGlic),
             UcbTargetKey::kGlicShopping);
@@ -874,6 +900,18 @@ TEST_F(ContextualCueingServiceV2Test,
   EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).impressions, 0);
   EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).clicks, 0);
   EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicEdu).dismissals, 0);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicTravel).impressions, 0);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicTravel).clicks, 0);
+  EXPECT_EQ(svc->GetStatsForTarget(UcbTargetKey::kGlicTravel).dismissals, 0);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetImpressionsPrefName(UcbTargetKey::kGlicTravel)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetClicksPrefName(UcbTargetKey::kGlicTravel)),
+            nullptr);
+  EXPECT_EQ(migration_prefs.GetUserPrefValue(
+                prefs::GetDismissalsPrefName(UcbTargetKey::kGlicTravel)),
+            nullptr);
   EXPECT_EQ(migration_prefs.GetUserPrefValue(
                 prefs::GetImpressionsPrefName(UcbTargetKey::kGlicEdu)),
             nullptr);
@@ -1067,6 +1105,12 @@ TEST_F(ContextualCueingServiceV2Test, HatsSurveyCategoryResolution) {
   EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "Glic"),
             ContextualCueSurveyCategory::kUnknown);
   EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "TRAVEL"),
+            ContextualCueSurveyCategory::kTravel);
+  EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "MULTITAB_TRAVEL"),
+            ContextualCueSurveyCategory::kTravel);
+  EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "travel"),
+            ContextualCueSurveyCategory::kTravel);
+  EXPECT_EQ(GetSurveyCategory(CueTargetType::kGlic, "COOKING"),
             ContextualCueSurveyCategory::kUnknown);
   EXPECT_EQ(
       GetSurveyCategory(CueTargetType::kAbaSearchJourney, "AbaSearchJourney"),
@@ -1077,6 +1121,7 @@ TEST_F(ContextualCueingServiceV2Test, HatsSurveyCategoryResolution) {
   EXPECT_EQ(GetSurveyCujName("Indigo"), "TRY_ON_YOU");
   EXPECT_EQ(GetSurveyCujName("LEARNING"), "LEARNING");
   EXPECT_EQ(GetSurveyCujName("SHOPPING"), "SHOPPING");
+  EXPECT_EQ(GetSurveyCujName("TRAVEL"), "TRAVEL");
 }
 
 TEST_F(ContextualCueingServiceV2Test, HatsDismissSurveyShownPrefs) {
@@ -1086,6 +1131,8 @@ TEST_F(ContextualCueingServiceV2Test, HatsDismissSurveyShownPrefs) {
       &pref_service_, ContextualCueSurveyCategory::kShopping));
   EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
       &pref_service_, ContextualCueSurveyCategory::kIndigo));
+  EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kTravel));
 
   prefs::SetDismissSurveyShown(&pref_service_,
                                ContextualCueSurveyCategory::kEducation);
@@ -1095,6 +1142,8 @@ TEST_F(ContextualCueingServiceV2Test, HatsDismissSurveyShownPrefs) {
       &pref_service_, ContextualCueSurveyCategory::kShopping));
   EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
       &pref_service_, ContextualCueSurveyCategory::kIndigo));
+  EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kTravel));
 
   prefs::SetDismissSurveyShown(&pref_service_,
                                ContextualCueSurveyCategory::kShopping);
@@ -1104,6 +1153,8 @@ TEST_F(ContextualCueingServiceV2Test, HatsDismissSurveyShownPrefs) {
       &pref_service_, ContextualCueSurveyCategory::kShopping));
   EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
       &pref_service_, ContextualCueSurveyCategory::kIndigo));
+  EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kTravel));
 
   prefs::SetDismissSurveyShown(&pref_service_,
                                ContextualCueSurveyCategory::kIndigo);
@@ -1113,6 +1164,32 @@ TEST_F(ContextualCueingServiceV2Test, HatsDismissSurveyShownPrefs) {
       &pref_service_, ContextualCueSurveyCategory::kShopping));
   EXPECT_TRUE(prefs::HasDismissSurveyBeenShown(
       &pref_service_, ContextualCueSurveyCategory::kIndigo));
+  EXPECT_FALSE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kTravel));
+
+  prefs::SetDismissSurveyShown(&pref_service_,
+                               ContextualCueSurveyCategory::kTravel);
+  EXPECT_TRUE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kEducation));
+  EXPECT_TRUE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kShopping));
+  EXPECT_TRUE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kIndigo));
+  EXPECT_TRUE(prefs::HasDismissSurveyBeenShown(
+      &pref_service_, ContextualCueSurveyCategory::kTravel));
+  EXPECT_TRUE(pref_service_.GetBoolean(
+      "contextual_cueing.hats.travel.dismiss_survey_shown"));
+}
+
+TEST_F(ContextualCueingServiceV2Test,
+       TravelClassifierThresholdDefaultAndOverride) {
+  EXPECT_DOUBLE_EQ(kTravelClassifierThreshold.Get(), 0.9);
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      kContextualCueingV2,
+      {{"ContextualCueingV2TravelClassifierThreshold", "0.75"}});
+  EXPECT_DOUBLE_EQ(kTravelClassifierThreshold.Get(), 0.75);
 }
 
 }  // namespace
