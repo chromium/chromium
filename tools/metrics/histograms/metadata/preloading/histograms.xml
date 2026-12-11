@@ -33,6 +33,22 @@ chromium-metrics-reviews@google.com.
   <variant name="Positive" summary=""/>
 </variants>
 
+<variants name="InstantLoad">
+  <variant name="All" summary="All navigations. No additional condition."/>
+  <variant name="None" summary="No instant load technology was used."/>
+  <variant name="NoneButDiskCache"
+      summary="Navigation was served by disk cache without instant load
+               technology."/>
+  <variant name="Prefetch" summary="Prefetch was used."/>
+  <variant name="Prefetch.WithoutPrePrefetch"
+      summary="Prefetch that was not constructed from a PrePrefetch was used.
+               Only recorded when `kPrefetchOffTheMainThread` is enabled."/>
+  <variant name="Prefetch.WithPrePrefetch"
+      summary="Prefetch that was constructed from a PrePrefetch was used.
+               Only recorded when `kPrefetchOffTheMainThread` is enabled."/>
+  <variant name="Prerender" summary="Prerender was used."/>
+</variants>
+
 <variants name="NavigationDestinationSuffix">
   <variant name="All" summary="All navigations"/>
   <variant name="SRP" summary="Navigation to Google Search Result Page"/>
@@ -197,22 +213,6 @@ chromium-metrics-reviews@google.com.
 <variants name="PreloadServingMetricsPrerenderFallbackMatchSuffix">
   <variant name=".Match0" summary="For the first prefetch matching."/>
   <variant name=".Match1" summary="For the second prefetch matching."/>
-</variants>
-
-<variants name="UsedInstantLoad">
-  <variant name="All" summary="All navigations. No additional condition."/>
-  <variant name="NoInstantLoad" summary="No instant load technology was used."/>
-  <variant name="NoInstantLoadDiskCache"
-      summary="Navigation was served by disk cache without instant load
-               technology."/>
-  <variant name="Prefetch" summary="Prefetch was used."/>
-  <variant name="Prefetch.WithoutPrePrefetch"
-      summary="Prefetch that was not constructed from a PrePrefetch was used.
-               Only recorded when `kPrefetchOffTheMainThread` is enabled."/>
-  <variant name="Prefetch.WithPrePrefetch"
-      summary="Prefetch that was constructed from a PrePrefetch was used.
-               Only recorded when `kPrefetchOffTheMainThread` is enabled."/>
-  <variant name="Prerender" summary="Prerender was used."/>
 </variants>
 
 <variants name="WithPreloadSuffix">
@@ -555,43 +555,41 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.WithoutFiltering.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
-    units="ms" expires_after="2027-04-11">
-  <owner>kenoss@chromium.org</owner>
-  <owner>chrome-prerendering@google.com</owner>
-  <summary>
-    FirstContentfulPaint without foreground filtering.
-
-    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
-    {UsedInstantLoad}.
-  </summary>
-  <token key="NavigationDestinationSuffix"
-      variants="NavigationDestinationSuffix"/>
-  <token key="NavigationInitiator" variants="NavigationInitiator">
-    <variant name="All"
-        summary="All initiator locations. No additional condition."/>
-  </token>
-  <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
-</histogram>
-
-<histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
-    units="ms" expires_after="2027-04-11">
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.InitiatedBy{NavigationInitiator}.To{NavigationDestinationSuffix}.InstantLoad{InstantLoad}"
+    units="ms" expires_after="2027-06-08">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     FirstContentfulPaint.
 
-    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
-    {UsedInstantLoad}.
+    Recorded for {NavigationDestinationSuffix}, {NavigationInitiator}.
+    {InstantLoad}
   </summary>
+  <token key="InstantLoad" variants="InstantLoad"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
   <token key="NavigationInitiator" variants="NavigationInitiator">
-    <variant name="All"
-        summary="All initiator locations. No additional condition."/>
+    <variant name="All" summary="Initiated from any location"/>
   </token>
-  <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
+</histogram>
+
+<histogram
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.WithoutFiltering.InitiatedBy{NavigationInitiator}.To{NavigationDestinationSuffix}.InstantLoad{InstantLoad}"
+    units="ms" expires_after="2027-06-08">
+  <owner>kenoss@chromium.org</owner>
+  <owner>chrome-prerendering@google.com</owner>
+  <summary>
+    FirstContentfulPaint without foreground filtering.
+
+    Recorded for {NavigationDestinationSuffix}, {NavigationInitiator}.
+    {InstantLoad}
+  </summary>
+  <token key="InstantLoad" variants="InstantLoad"/>
+  <token key="NavigationDestinationSuffix"
+      variants="NavigationDestinationSuffix"/>
+  <token key="NavigationInitiator" variants="NavigationInitiator">
+    <variant name="All" summary="Initiated from any location"/>
+  </token>
 </histogram>
 
 <histogram
@@ -605,30 +603,29 @@ chromium-metrics-reviews@google.com.
     Recorded when {WithPreloadSuffix}.
 
     Note: This is going to be obsolete. Use
-    PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.All.All.{{UsedInstantLoad}}
+    PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToFirstContentfulPaint.InitiatedByAll.ToAll.InstantLoad{{InstantLoad}}
     instead.
   </summary>
   <token key="WithPreloadSuffix" variants="WithPreloadSuffix"/>
 </histogram>
 
 <histogram
-    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToLargestContentfulPaint2.{NavigationInitiator}.{NavigationDestinationSuffix}.{UsedInstantLoad}"
-    units="ms" expires_after="2027-06-06">
+    name="PreloadServingMetrics.PageLoad.Clients.PaintTiming.NavigationToLargestContentfulPaint2.InitiatedBy{NavigationInitiator}.To{NavigationDestinationSuffix}.InstantLoad{InstantLoad}"
+    units="ms" expires_after="2027-06-08">
   <owner>kenoss@chromium.org</owner>
   <owner>chrome-prerendering@google.com</owner>
   <summary>
     LargestContentfulPaint.
 
-    Recorded when {NavigationInitiator}, {NavigationDestinationSuffix}, and
-    {UsedInstantLoad}.
+    Recorded for {NavigationDestinationSuffix}, {NavigationInitiator}.
+    {InstantLoad}
   </summary>
+  <token key="InstantLoad" variants="InstantLoad"/>
   <token key="NavigationDestinationSuffix"
       variants="NavigationDestinationSuffix"/>
   <token key="NavigationInitiator" variants="NavigationInitiator">
-    <variant name="All"
-        summary="All initiator locations. No additional condition."/>
+    <variant name="All" summary="Initiated from any location"/>
   </token>
-  <token key="UsedInstantLoad" variants="UsedInstantLoad"/>
 </histogram>
 
 <histogram

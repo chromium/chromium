@@ -60,9 +60,9 @@ UsedInstantLoadUma ToUsedInstantLoadUma(
 base::span<const std::string_view> GetUsedInstantLoadStrings(
     content::UsedInstantLoad used_instant_load,
     bool is_served_by_disk_cache) {
-  static constexpr std::string_view kNoInstantLoad[] = {"All", "NoInstantLoad"};
-  static constexpr std::string_view kNoInstantLoadDiskCache[] = {
-      "All", "NoInstantLoadDiskCache"};
+  static constexpr std::string_view kNone[] = {"All", "None"};
+  static constexpr std::string_view kNoneButDiskCache[] = {"All",
+                                                           "NoneButDiskCache"};
   static constexpr std::string_view kPrefetch[] = {"All", "Prefetch"};
   static constexpr std::string_view kPrefetchWithoutPrePrefetch[] = {
       "All", "Prefetch", "Prefetch.WithoutPrePrefetch"};
@@ -73,10 +73,10 @@ base::span<const std::string_view> GetUsedInstantLoadStrings(
   switch (used_instant_load) {
     case content::UsedInstantLoad::kNoInstantLoad:
       if (is_served_by_disk_cache) {
-        return kNoInstantLoadDiskCache;
+        return kNoneButDiskCache;
       }
 
-      return kNoInstantLoad;
+      return kNone;
     case content::UsedInstantLoad::kPrefetchWithoutPrePrefetch:
       if (base::FeatureList::IsEnabled(features::kPrefetchOffTheMainThread)) {
         return kPrefetchWithoutPrePrefetch;
@@ -171,12 +171,12 @@ base::span<const std::string_view> GetNavigationDestinationSuffixes(
                     : base::span<const std::string_view>(kAllOnly);
 }
 
-// Records `<metric_name>.*` histograms across `{filtering,
-// navigation_initiator, destination, used_instant_load}` combinations.
+// Records `<metric_name>.{,WithoutFiltering.}InitiatedBy{NavigationInitiator}.`
+// `To{NavigationDestinationSuffix}.InstantLoad{InstantLoad}` histograms.
 //
 // Each element of `filterings` must be either `""` or end with a trailing `"."`
 // (e.g., `"WithoutFiltering."`) because it is concatenated directly before
-// `navigation_initiator`.
+// `"InitiatedBy"`.
 void RecordPaintTimingWithVariants(
     std::string_view metric_name,
     base::TimeDelta timing,
@@ -199,8 +199,9 @@ void RecordPaintTimingWithVariants(
       for (const auto srp_all : GetNavigationDestinationSuffixes(is_url_srp)) {
         for (const auto instant_load : used_instant_loads) {
           PAGE_LOAD_HISTOGRAM(
-              base::StrCat({metric_name, ".", filtering, navigation_initiator,
-                            ".", srp_all, ".", instant_load}),
+              base::StrCat({metric_name, ".", filtering, "InitiatedBy",
+                            navigation_initiator, ".To", srp_all,
+                            ".InstantLoad", instant_load}),
               timing);
         }
       }

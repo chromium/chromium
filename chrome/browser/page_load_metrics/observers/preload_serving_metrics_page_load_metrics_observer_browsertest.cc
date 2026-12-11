@@ -141,20 +141,24 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.NoInstantLoad",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadNone",
       1);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.NoInstantLoad",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadNone",
       1);
 }
 
@@ -200,29 +204,34 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.NoInstantLoad",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadNone",
       0);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.NoInstantLoadDiskCache",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadNoneButDiskCache",
       1);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.NoInstantLoad",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadNone",
       0);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All."
-      "NoInstantLoadDiskCache",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadNoneButDiskCache",
       1);
 }
 
@@ -271,20 +280,24 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.Prefetch",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrefetch",
       1);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.Prefetch",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrefetch",
       1);
 }
 
@@ -328,20 +341,24 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.Prerender",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrerender",
       1);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.Prerender",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrerender",
       1);
 }
 
@@ -407,12 +424,14 @@ IN_PROC_BROWSER_TEST_F(PreloadServingMetricsPageLoadMetricsObserverBrowserTest,
   // FCP and LCP are not recorded for the BFCache restore.
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.Backward.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByBackward.ToAll."
+      "InstantLoadAll",
       0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.Backward.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByBackward.ToAll."
+      "InstantLoadAll",
       0);
 }
 
@@ -473,28 +492,34 @@ IN_PROC_BROWSER_TEST_F(
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.All",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.Prerender",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrerender",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToFirstContentfulPaint.LinkClick.All.Prefetch",
+      "NavigationToFirstContentfulPaint.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrefetch",
       0);
 
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.All",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadAll",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.Prerender",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrerender",
       1);
   histogram_tester.ExpectTotalCount(
       "PreloadServingMetrics.PageLoad.Clients.PaintTiming."
-      "NavigationToLargestContentfulPaint2.LinkClick.All.Prefetch",
+      "NavigationToLargestContentfulPaint2.InitiatedByLinkClick.ToAll."
+      "InstantLoadPrefetch",
       0);
 
   // Ensure prefetch response and serving to prerender occurred.
