@@ -137,44 +137,52 @@ int32_t MapSize(JNIEnv* env, JavaRef<jobject> map) {
 // Boxed types
 //
 
-bool FromJavaBoolean(JNIEnv* env, JavaRef<jobject> val) {
+bool FromJniTrait<bool, JBoolean>::Convert(JNIEnv* env, JavaRef<JBoolean> val) {
   return JNI_Boolean::Java_Boolean_booleanValue(env, val);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaBoolean(JNIEnv* env, bool val) {
-  return JNI_Boolean::Java_Boolean_valueOf__boolean(env, val);
+ScopedJavaLocalRef<JBoolean> ToJniTrait<JBoolean, bool>::Convert(JNIEnv* env,
+                                                                 bool val) {
+  return BooleanJni::valueOf(env, val);
 }
 
-int32_t FromJavaInteger(JNIEnv* env, JavaRef<jobject> val) {
+int32_t FromJniTrait<int32_t, JInteger>::Convert(JNIEnv* env,
+                                                 JavaRef<JInteger> val) {
   return JNI_Integer::Java_Integer_intValue(env, val);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaInteger(JNIEnv* env, int32_t val) {
-  return JNI_Integer::Java_Integer_valueOf__int(env, val);
+ScopedJavaLocalRef<JInteger> ToJniTrait<JInteger, int32_t>::Convert(
+    JNIEnv* env,
+    int32_t val) {
+  return IntegerJni::valueOf(env, val);
 }
 
-int64_t FromJavaLong(JNIEnv* env, JavaRef<jobject> val) {
+int64_t FromJniTrait<int64_t, JLong>::Convert(JNIEnv* env, JavaRef<JLong> val) {
   return JNI_Long::Java_Long_longValue(env, val);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaLong(JNIEnv* env, int64_t val) {
-  return JNI_Long::Java_Long_valueOf__long(env, val);
+ScopedJavaLocalRef<JLong> ToJniTrait<JLong, int64_t>::Convert(JNIEnv* env,
+                                                              int64_t val) {
+  return LongJni::valueOf(env, val);
 }
 
-float FromJavaFloat(JNIEnv* env, JavaRef<jobject> val) {
+float FromJniTrait<float, JFloat>::Convert(JNIEnv* env, JavaRef<JFloat> val) {
   return JNI_Float::Java_Float_floatValue(env, val);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaFloat(JNIEnv* env, float val) {
-  return JNI_Float::Java_Float_valueOf__float(env, val);
+ScopedJavaLocalRef<JFloat> ToJniTrait<JFloat, float>::Convert(JNIEnv* env,
+                                                              float val) {
+  return FloatJni::valueOf(env, val);
 }
 
-double FromJavaDouble(JNIEnv* env, JavaRef<jobject> val) {
+double FromJniTrait<double, JDouble>::Convert(JNIEnv* env,
+                                              JavaRef<JDouble> val) {
   return JNI_Double::Java_Double_doubleValue(env, val);
 }
 
-ScopedJavaLocalRef<jobject> ToJavaDouble(JNIEnv* env, double val) {
-  return JNI_Double::Java_Double_valueOf__double(env, val);
+ScopedJavaLocalRef<JDouble> ToJniTrait<JDouble, double>::Convert(JNIEnv* env,
+                                                                 double val) {
+  return DoubleJni::valueOf(env, val);
 }
 
 //

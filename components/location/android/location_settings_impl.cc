@@ -60,17 +60,14 @@ void LocationSettingsImpl::PromptToEnableSystemLocationSetting(
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  // Convert the C++ callback to a JNI callback using ToJniCallback.
   Java_LocationSettings_promptToEnableSystemLocationSetting(
       env, prompt_context, window->GetJavaObject(),
-      base::android::ToJniCallback(
-          env,
-          base::BindOnce(
-              [](LocationSettingsDialogOutcomeCallback callback, int result) {
-                std::move(callback).Run(
-                    static_cast<LocationSettingsDialogOutcome>(result));
-              },
-              std::move(callback))));
+      base::android::ToJniCallback<JInteger>(base::BindOnce(
+          [](LocationSettingsDialogOutcomeCallback callback, int result) {
+            std::move(callback).Run(
+                static_cast<LocationSettingsDialogOutcome>(result));
+          },
+          std::move(callback))));
 }
 
 DEFINE_JNI(LocationSettings)

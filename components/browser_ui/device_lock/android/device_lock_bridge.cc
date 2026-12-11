@@ -36,7 +36,7 @@ void DeviceLockBridge::LaunchDeviceLockUiIfNeededBeforeRunningCallback(
   auto* env = base::android::AttachCurrentThread();
   Java_DeviceLockBridge_launchDeviceLockUiBeforeRunningCallback(
       env, window_android->GetJavaObject(),
-      base::android::ToJniCallback(env, std::move(callback)));
+      base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
 bool DeviceLockBridge::ShouldShowDeviceLockUi() {

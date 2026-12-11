@@ -81,7 +81,7 @@ class JniDelegateImpl : public JniDelegate {
         env, GetOrCreateBridge(), web_contents.GetJavaWebContents(),
         is_auto_select_allowed, include_passwords, federations_array,
         base::android::ConvertUTF8ToJavaString(env, origin),
-        base::android::ToJniCallback(env, std::move(completion_callback)));
+        base::android::ToJniCallback<jobject>(std::move(completion_callback)));
   }
 
   void Store(content::WebContents& web_contents,
@@ -95,7 +95,7 @@ class JniDelegateImpl : public JniDelegate {
         base::android::ConvertUTF16ToJavaString(env, username),
         base::android::ConvertUTF16ToJavaString(env, password),
         base::android::ConvertUTF8ToJavaString(env, origin),
-        base::android::ToJniCallback(env, std::move(completion_callback)));
+        base::android::ToJniCallback<JBoolean>(std::move(completion_callback)));
   }
 
   void Cancel() override {

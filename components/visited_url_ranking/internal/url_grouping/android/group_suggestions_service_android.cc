@@ -182,7 +182,7 @@ void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::ShowSuggestion(
   JNIEnv* env = AttachCurrentThread();
   Java_DelegateBridge_showSuggestion(
       env, java_obj_, GetJavaSuggestionsFrom(env, group_suggestions),
-      base::android::ToJniCallback(env, std::move(response_callback)));
+      base::android::ToJniCallback<jobject>(std::move(response_callback)));
 }
 
 void GroupSuggestionsServiceAndroid::SuggestionDelegateBridge::
@@ -284,8 +284,8 @@ GroupSuggestionsServiceAndroid::GetCachedSuggestions(JNIEnv* env,
 
   return visited_url_ranking::Java_CachedSuggestions_create(
       env, java_group_suggestions,
-      base::android::ToJniCallback(
-          env, std::move(cpp_cached_suggestions->response_callback)));
+      base::android::ToJniCallback<jobject>(
+          std::move(cpp_cached_suggestions->response_callback)));
 }
 
 ScopedJavaLocalRef<jobject> GroupSuggestionsServiceAndroid::GetJavaObject() {

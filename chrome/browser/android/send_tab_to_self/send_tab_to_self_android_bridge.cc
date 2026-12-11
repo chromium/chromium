@@ -243,7 +243,7 @@ JNI_SendTabToSelfAndroidBridge_GetEntryPointDisplayReason(
   // TODO(crbug.com/40772220): Having an empty optional/null to represent the
   // hidden entry point doesn't seem worth it after all. Make that just another
   // value in the enum, sparing the complexity here.
-  return jni_zero::ToJavaInteger(env, static_cast<int32_t>(*reason));
+  return jni_zero::ToJniType<JInteger>(static_cast<int32_t>(*reason));
 }
 
 static void JNI_SendTabToSelfAndroidBridge_RecordTargetDeviceCount(

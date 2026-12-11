@@ -63,7 +63,7 @@ void ConvertAndAddToInputContext(JNIEnv* env,
 void JavaGURLArrayToGURLVector(JNIEnv* env,
                                base::android::JavaRef<jobjectArray> j_gurls,
                                std::vector<GURL>* ret) {
-  *ret = jni_zero::FromJniArray<std::vector<GURL>>(env, j_gurls);
+  *ret = jni_zero::FromJniType<std::vector<GURL>>(j_gurls.As<JArray<JGURL>>());
 }
 
 static void JavaLongArrayToBaseTimeVector(

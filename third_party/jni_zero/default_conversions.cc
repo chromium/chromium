@@ -10,29 +10,31 @@
 #include "third_party/jni_zero/default_conversions.h"
 
 namespace jni_zero {
+namespace internal {
 
-#define PRIMITIVE_ARRAY_CONVERSIONS(T, JTYPE, J)                      \
-  template <>                                                         \
-  std::vector<T> FromJniArray<std::vector<T>>(                        \
-      JNIEnv * env, const JavaRef<jobject>& j_object) {               \
-    std::vector<T> ret;                                               \
-    if (!j_object)                                                    \
-      return ret;                                                     \
-    JTYPE##Array j_array = static_cast<JTYPE##Array>(j_object.obj()); \
-    jsize array_jsize = env->GetArrayLength(j_array);                 \
-    size_t array_size = static_cast<size_t>(array_jsize);             \
-    if (array_size == 0) {                                            \
-      return ret;                                                     \
-    }                                                                 \
-    ret.resize(array_size);                                           \
-    env->Get##J##ArrayRegion(j_array, 0, array_jsize,                 \
-                             reinterpret_cast<JTYPE*>(ret.data()));   \
-    return ret;                                                       \
-  }                                                                   \
-  template <>                                                         \
-  ScopedJavaLocalRef<jarray> ToJniArray<std::vector<T>>(              \
-      JNIEnv * env, const std::vector<T>& vec) {                      \
-    return jni_zero::NewArray(env, vec);                              \
+#define PRIMITIVE_ARRAY_CONVERSIONS(T, JTYPE, J)                               \
+  template <>                                                                  \
+  std::vector<T> FromJniPrimitiveArray<T>(JNIEnv * env,                        \
+                                          JavaRef<jarray> j_obj) {             \
+    std::vector<T> ret;                                                        \
+    if (!j_obj) {                                                              \
+      return ret;                                                              \
+    }                                                                          \
+    JTYPE##Array j_array = static_cast<JTYPE##Array>(j_obj.obj());             \
+    jsize array_jsize = env->GetArrayLength(j_array);                          \
+    size_t array_size = static_cast<size_t>(array_jsize);                      \
+    if (array_size == 0) {                                                     \
+      return ret;                                                              \
+    }                                                                          \
+    ret.resize(array_size);                                                    \
+    env->Get##J##ArrayRegion(j_array, 0, array_jsize,                          \
+                             reinterpret_cast<JTYPE*>(ret.data()));            \
+    return ret;                                                                \
+  }                                                                            \
+  template <>                                                                  \
+  ScopedJavaLocalRef<jarray> ToJniPrimitiveArray<T>(JNIEnv * env,              \
+                                                    std::span<const T> span) { \
+    return jni_zero::NewArray<T>(env, span);                                   \
   }
 
 PRIMITIVE_ARRAY_CONVERSIONS(int64_t, jlong, Long)
@@ -52,13 +54,15 @@ PRIMITIVE_ARRAY_CONVERSIONS(char, jbyte, Byte)
 // Specialization for bool, because vector<bool> is a bitmask under-the-hood,
 // not an actual vector of bool values, and thus can't be directly copied.
 template <>
-std::vector<bool> FromJniArray<std::vector<bool>>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  jbooleanArray j_array = static_cast<jbooleanArray>(j_object.obj());
+std::vector<bool> FromJniPrimitiveArray<bool>(JNIEnv* env,
+                                              JavaRef<jarray> j_obj) {
+  std::vector<bool> ret;
+  if (!j_obj) {
+    return ret;
+  }
+  jbooleanArray j_array = static_cast<jbooleanArray>(j_obj.obj());
   jsize array_jsize = env->GetArrayLength(j_array);
   size_t array_size = static_cast<size_t>(array_jsize);
-  std::vector<bool> ret;
   ret.resize(array_size);
 
   if (array_size <= 1024) {
@@ -78,10 +82,18 @@ std::vector<bool> FromJniArray<std::vector<bool>>(
 }
 
 template <>
-ScopedJavaLocalRef<jarray> ToJniArray<std::vector<bool>>(
+ScopedJavaLocalRef<jarray> ToJniPrimitiveArray<bool>(
+    JNIEnv* env,
+    std::span<const bool> span) {
+  return jni_zero::NewArray<bool>(env, span);
+}
+
+ScopedJavaLocalRef<jbooleanArray> ToJniPrimitiveArray(
     JNIEnv* env,
     const std::vector<bool>& vec) {
   return jni_zero::NewArray(env, vec);
 }
+
+}  // namespace internal
 }  // namespace jni_zero
 #endif  // JNI_ZERO_ENABLE_TYPE_CONVERSIONS

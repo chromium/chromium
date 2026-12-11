@@ -663,7 +663,6 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
     return false;
   }
   base::TimeTicks start_time = base::TimeTicks::Now();
-  // Convert the C++ callback to a JNI callback using ToJniCallback.
   auto wrapped_callback = base::BindOnce(
       [](base::OnceCallback<void(const SkBitmap&)> callback,
          const ui::CaptureResult& result) {
@@ -684,7 +683,7 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
       std::move(callback));
   if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsBitmap(
           env, obj,
-          base::android::ToJniCallback(env, std::move(wrapped_callback)))) {
+          base::android::ToJniCallback<jobject>(std::move(wrapped_callback)))) {
     base::UmaHistogramTimes("Android.MaybeCopyContentAreaAsBitmap.Time",
                             base::TimeTicks::Now() - start_time);
     return true;
@@ -718,8 +717,8 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsHardwareBuffer(
       std::move(output_callback));
   if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsHardwareBuffer(
           env, java_delegate,
-          base::android::ToJniCallback(env,
-                                       std::move(wrapped_output_callback)))) {
+          base::android::ToJniCallback<jobject>(
+              std::move(wrapped_output_callback)))) {
     return true;
   }
   return false;

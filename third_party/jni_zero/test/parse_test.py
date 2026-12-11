@@ -11,9 +11,11 @@ import pprint
 sys.path.insert(
     0, os.path.normpath(os.path.join(os.path.dirname(__file__), os.pardir)))
 
+from codegen import convert_type
 import common
 import java_parse
 import java_types
+import jni_generator
 import kotlin_parse
 import parse_common
 
@@ -1339,6 +1341,99 @@ public class FieldTest.Inner {
           parse_common.ParseError,
           '@AccessedByNative is not supported on safe pointer fields'):
         parse_members(members, enable_safe_pointers=True)
+
+  def testParseFBoundedTypeParam(self):
+    java_contents = """
+package org.jni_zero;
+public class MyClass<E extends Enum<E>> {
+  @CalledByNative
+  public E getValue() { return null; }
+}
+"""
+    parsed_java = _parse_java_file('MyClass.java', java_contents)
+    ret_type = parsed_java.classes_with_jni[0].called_by_natives[
+        0].signature.return_type
+    self.assertTrue(ret_type.java_class.is_generic_type())
+    self.assertTrue(ret_type.java_class.upper_bound_type.generics[0].java_class.
+                    is_generic_type())
+    self.assertEqual(ret_type.to_jni_cpp_type(), '::java::lang::JEnum<jobject>')
+    lazy_java = {
+        t.java_class.full_name_with_slashes
+        for t in jni_generator.JniObject(
+            parsed_java, from_javap=False).CollectTypesToBeLazilyDefined()
+    }
+    self.assertEqual(lazy_java, {'org/jni_zero/MyClass', 'java/lang/Enum'})
+
+    kt_contents = """
+package org.jni_zero
+class MyClass<E : Enum<E>> {
+  @CalledByNative
+  fun getValue(): E? = null
+}
+"""
+    parsed_kt = _parse_kotlin_file('MyClass.kt', kt_contents)
+    kt_ret = parsed_kt.classes_with_jni[0].called_by_natives[
+        0].signature.return_type
+    self.assertTrue(kt_ret.java_class.is_generic_type())
+    self.assertEqual(kt_ret.to_jni_cpp_type(), '::java::lang::JEnum<jobject>')
+    lazy_kt = {
+        t.java_class.full_name_with_slashes
+        for t in jni_generator.JniObject(
+            parsed_kt, from_javap=False).CollectTypesToBeLazilyDefined()
+    }
+    self.assertEqual(lazy_kt, {'org/jni_zero/MyClass', 'java/lang/Enum'})
+
+    chained_contents = """
+package org.jni_zero;
+import pkg.Foo;
+public class Chained<B extends A, A extends Foo> {
+  @CalledByNative
+  public <C extends B> B getValues(C[] items) { return null; }
+}
+"""
+    parsed_chained = _parse_java_file('Chained.java', chained_contents)
+    cbn = parsed_chained.classes_with_jni[0].called_by_natives[0]
+    self.assertEqual(cbn.signature.return_type.to_descriptor(), 'Lpkg/Foo;')
+    self.assertEqual(cbn.signature.return_type.to_jni_cpp_type(), '::pkg::JFoo')
+    self.assertEqual(cbn.signature.param_types[0].to_descriptor(), '[Lpkg/Foo;')
+    self.assertEqual(cbn.signature.param_types[0].to_jni_cpp_type(),
+                     'JArray<::pkg::JFoo>')
+    chained_obj = jni_generator.JniObject(parsed_chained, from_javap=False)
+    self.assertEqual(
+        {
+            t.java_class.full_name_with_slashes
+            for t in chained_obj.CollectTypesToBeLazilyDefined()
+        }, {'org/jni_zero/Chained', 'pkg/Foo'})
+    self.assertEqual(
+        {
+            c.full_name_with_slashes
+            for c in chained_obj.CollectClassesThatRequireAccessors()
+        }, {'org/jni_zero/Chained', 'pkg/Foo'})
+
+  def testFromJniBooleanCast(self):
+    contents = """
+package org.jni_zero;
+public class BoolTest {
+  @CalledByNative
+  public static @JniType("MyBool") boolean getBool() { return false; }
+
+  @CalledByNative
+  public static @JniType("MyInt") int getInt() { return 0; }
+}
+"""
+    parsed = _parse_java_file('BoolTest.java', contents)
+    by_name = {
+        m.name: m.signature.return_type
+        for m in parsed.classes_with_jni[0].called_by_natives
+    }
+    sb_bool = common.StringBuilder()
+    convert_type.from_jni_expression(sb_bool, '_ret', by_name['getBool'])
+    self.assertEqual(sb_bool.to_string(),
+                     'jni_zero::FromJniType<MyBool>(static_cast<bool>(_ret))')
+
+    sb_int = common.StringBuilder()
+    convert_type.from_jni_expression(sb_int, '_ret', by_name['getInt'])
+    self.assertEqual(sb_int.to_string(), 'jni_zero::FromJniType<MyInt>(_ret)')
 
 
 if __name__ == '__main__':

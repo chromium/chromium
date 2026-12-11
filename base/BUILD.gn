@@ -1496,11 +1496,9 @@ component("base") {
       "android/unguessable_token_android.h",
     ]
     deps += [
-      ":callback_jni($default_toolchain)",
       ":command_line_jni($default_toolchain)",
       ":java_exception_reporter_jni($default_toolchain)",
       ":jni_android_jni($default_toolchain)",
-      ":jni_callback_jni($default_toolchain)",
       ":jni_utils_jni($default_toolchain)",
       ":library_loader_jni($default_toolchain)",
       ":metrics_jni($default_toolchain)",
@@ -1508,6 +1506,8 @@ component("base") {
       ":token_jni($default_toolchain)",
     ]
     public_deps += [
+      ":callback_jni($default_toolchain)",
+      ":jni_callback_jni($default_toolchain)",
       ":system_jni($default_toolchain)",
       "//third_party/jni_zero",
     ]
@@ -5164,6 +5164,12 @@ if (is_android) {
     sources = [
       "android/java/src/org/chromium/base/IntStringCallback.java",
       "android/java/src/org/chromium/base/JniCallbackImpl.java",
+      "android/java/src/org/chromium/base/JniOnceCallback.java",
+      "android/java/src/org/chromium/base/JniOnceCallback2.java",
+      "android/java/src/org/chromium/base/JniOnceRunnable.java",
+      "android/java/src/org/chromium/base/JniRepeatingCallback.java",
+      "android/java/src/org/chromium/base/JniRepeatingCallback2.java",
+      "android/java/src/org/chromium/base/JniRepeatingRunnable.java",
     ]
   }
 

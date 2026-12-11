@@ -497,7 +497,7 @@ JNI_WebsitePreferenceBridge_GetPermissionSettingWithEmbargo(
                      content_settings::mojom::SessionModel::ONE_TIME;
 
   return Java_PermissionSetting_Constructor(
-      env, j_geo_setting, jni_zero::ToJniType(env, c_setting), is_one_time,
+      env, j_geo_setting, jni_zero::ToJniType<JInteger>(c_setting), is_one_time,
       static_cast<int32_t>(info.source));
 }
 

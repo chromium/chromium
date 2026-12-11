@@ -93,7 +93,7 @@ std::optional<int> GetVariationsIdFromPrefetchParameters(
     return std::nullopt;
   }
 
-  return jni_zero::FromJavaInteger(env, j_integer);
+  return jni_zero::FromJniType<int32_t>(j_integer.As<JInteger>());
 }
 
 // TODO(crbug.com/455296998): Remove this code for M145.

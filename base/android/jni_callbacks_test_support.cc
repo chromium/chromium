@@ -108,7 +108,7 @@ JNI_JniCallbacksTest_GetOnceCallback2(JNIEnv* env) {
   return base::BindOnce([](bool r1, jni_zero::JavaRef<jobject> r2) {
     g_once_callback2_result1 = r1;
     g_once_callback2_result2 =
-        jni_zero::FromJniType<int32_t>(jni_zero::AttachCurrentThread(), r2);
+        jni_zero::FromJniType<int32_t>(r2.As<JInteger>());
   });
 }
 

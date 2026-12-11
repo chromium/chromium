@@ -4,10 +4,18 @@
 
 #include "base/android/jni_string.h"
 
+#include <map>
+#include <string>
+#include <vector>
+
+#include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/jni_zero/default_conversions.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace base {
 namespace android {
@@ -72,6 +80,66 @@ TEST(JniString, EmptyConversionUTF16) {
   std::u16string result =
       ConvertJavaStringToUTF16(ConvertUTF16ToJavaString(env, kEmptyString));
   EXPECT_EQ(kEmptyString, result);
+}
+
+TEST(JniString, TypeConversions) {
+  // V2 typed conversions.
+  ScopedJavaLocalRef<jstring> j_v2 =
+      jni_zero::ToJniType<jstring>(std::string("hello"));
+  EXPECT_EQ("hello", jni_zero::FromJniType<std::string>(j_v2));
+  const char* null_cstr = nullptr;
+  EXPECT_FALSE(jni_zero::ToJniType<jstring>(null_cstr));
+  const char16_t* null_u16cstr = nullptr;
+  EXPECT_FALSE(jni_zero::ToJniType<jstring>(null_u16cstr));
+  EXPECT_EQ(u"hi16", jni_zero::FromJniType<std::u16string>(
+                         jni_zero::ToJniType<jstring>(u"hi16")));
+
+  static_assert(jni_zero::internal::HasToJniTrait<jstring, const std::string&>);
+  static_assert(jni_zero::internal::HasToJniTrait<jstring, const char*>);
+  static_assert(jni_zero::internal::HasToJniTrait<jstring, const char16_t*>);
+  static_assert(
+      !jni_zero::internal::HasToJniTrait<JInteger, const std::string&>);
+
+  std::vector<std::string> vec = {"a", "b", "c"};
+  ScopedJavaLocalRef<JList<jstring>> j_list =
+      jni_zero::ToJniType<JList<jstring>>(vec);
+  EXPECT_EQ(vec, jni_zero::FromJniType<std::vector<std::string>>(j_list));
+
+  ScopedJavaLocalRef<JArray<jstring>> j_arr =
+      jni_zero::ToJniType<JArray<jstring>>(vec, jni_zero::g_string_class);
+  EXPECT_EQ(vec, jni_zero::FromJniType<std::vector<std::string>>(j_arr));
+
+  std::map<std::string, std::string> str_map = {{"k1", "v1"}, {"k2", "v2"}};
+  ScopedJavaLocalRef<JMap<jstring, jstring>> j_map =
+      jni_zero::ToJniType<JMap<jstring, jstring>>(str_map);
+  EXPECT_EQ(str_map,
+            (jni_zero::FromJniType<std::map<std::string, std::string>>(j_map)));
+
+  // Nested V2 maps and containers of maps.
+  using JStrMap = JMap<jstring, jstring>;
+  std::map<std::string, std::map<std::string, std::string>> nested_map = {
+      {"outer", str_map}};
+  ScopedJavaLocalRef<JMap<jstring, JStrMap>> j_nested_map =
+      jni_zero::ToJniType<JMap<jstring, JStrMap>>(nested_map);
+  EXPECT_EQ(nested_map,
+            (jni_zero::FromJniType<
+                std::map<std::string, std::map<std::string, std::string>>>(
+                j_nested_map)));
+  std::vector<std::map<std::string, std::string>> map_vec = {str_map};
+  ScopedJavaLocalRef<JList<JStrMap>> j_map_list =
+      jni_zero::ToJniType<JList<JStrMap>>(map_vec);
+  EXPECT_EQ(
+      map_vec,
+      (jni_zero::FromJniType<std::vector<std::map<std::string, std::string>>>(
+          j_map_list)));
+
+  int cb_arg = 0;
+  base::OnceCallback<void(int)> once_cb =
+      base::BindOnce([](int* out, int v) { *out = v; }, &cb_arg);
+  ScopedJavaLocalRef<JJniOnceCallback<JInteger>> j_once_cb =
+      ToJniCallback<JInteger>(std::move(once_cb));
+  RunObjectCallbackAndroid(j_once_cb, jni_zero::ToJniType<JInteger>(17));
+  EXPECT_EQ(17, cb_arg);
 }
 
 }  // namespace android

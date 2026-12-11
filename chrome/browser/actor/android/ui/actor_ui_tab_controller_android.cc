@@ -118,7 +118,7 @@ bool ActorUiTabControllerAndroid::MaybeDeferNavigation(
   JNIEnv* env = base::android::AttachCurrentThread();
   return Java_ActorUiTabController_maybeDeferNavigation(
       env, tab_android->GetJavaObject(), url,
-      base::android::ToJniCallback(env, std::move(callback)));
+      base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
 // static

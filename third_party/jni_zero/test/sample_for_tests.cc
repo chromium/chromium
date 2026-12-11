@@ -20,11 +20,11 @@
 // Tests for concepts.
 namespace jni_zero::internal {
 static_assert(IsContainer<std::vector<std::string>>);
-static_assert(!IsObjectContainer<std::vector<char>>);
-static_assert(!IsObjectContainer<std::vector<float>>);
-static_assert(!IsObjectContainer<std::string>);
-static_assert(IsObjectContainer<std::vector<std::string>>);
-static_assert(IsObjectContainer<std::vector<std::string*>>);
+static_assert(IsConvertibleContainer<std::vector<char>>);
+static_assert(IsConvertibleContainer<std::vector<float>>);
+static_assert(!IsConvertibleContainer<std::string>);
+static_assert(IsConvertibleContainer<std::vector<std::string>>);
+static_assert(IsConvertibleContainer<std::vector<std::string*>>);
 }  // namespace jni_zero::internal
 #endif  // defined(__cpp_concepts) && __cpp_concepts >= 201907L
 

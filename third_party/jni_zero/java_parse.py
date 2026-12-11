@@ -164,19 +164,19 @@ def _parse_type(type_resolver, value):
 def _parse_type_params(type_resolver, value):
   if not value or type_resolver.java_class == java_types.CLASS_CLASS:
     return java_types.EMPTY_TYPE_PARAM_LIST
-  params = []
+  raw_params = []
   for param_str in parse_common.split_by_delimiter(value, ','):
-    upper_bound_type = java_types.OBJECT
     if ' extends ' in param_str:
       name, bound_str = param_str.split(' extends ', 1)
-      upper_bound_type = _parse_type(type_resolver, bound_str.strip())
+      raw_params.append((name.strip(), bound_str.strip()))
     elif ' super ' in param_str:
       name, _ = param_str.split(' super ', 1)
+      raw_params.append((name.strip(), None))
     else:
-      name = param_str
-    params.append(java_types.JavaTypeParam.make(name, upper_bound_type))
+      raw_params.append((param_str.strip(), None))
 
-  return java_types.JavaTypeParamList(params)
+  return parse_common.resolve_type_params(type_resolver, raw_params,
+                                          _parse_type)
 
 
 _FINAL_REGEX = re.compile(r'\bfinal\s')

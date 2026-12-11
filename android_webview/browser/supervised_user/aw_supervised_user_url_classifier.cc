@@ -60,7 +60,7 @@ void AwSupervisedUserUrlClassifier::ShouldBlockUrl(
   JNIEnv* env = AttachCurrentThread();
   return Java_AwSupervisedUserUrlClassifier_shouldBlockUrl(
       env, url::GURLAndroid::FromNativeGURL(env, request_url),
-      base::android::ToJniCallback(env, std::move(callback)));
+      base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
 void AwSupervisedUserUrlClassifier::SetUserRequiresUrlChecks(

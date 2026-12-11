@@ -143,8 +143,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       jobject str) {                                                                               \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::string str_converted = jni_zero::FromJniType<std::string>(                                \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, str));                                        \
+        jni_zero::CreateLeaky(env, static_cast<jstring>(str)));                                    \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -161,7 +160,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniType(env, std::move(return_value)).Release();              \
+    auto converted_ret = jni_zero::ToJniType<jstring>(std::move(return_value)).Release();          \
     return converted_ret;                                                                          \
   }                                                                                                \
                                                                                                    \
@@ -220,9 +219,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       jclass jcaller,                                                                              \
       jobject list) {                                                                              \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    std::vector<std::string> list_converted = jni_zero::FromJniCollection<std::vector<std::string>>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, list));                                       \
+    std::vector<std::string> list_converted = jni_zero::FromJniType<std::vector<std::string>>(     \
+        jni_zero::CreateLeaky(env, static_cast<::java::util::JList<jstring>>(list)));              \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \
@@ -239,8 +237,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForKotlinTests() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniArray(                                                     \
-        env,                                                                                       \
+    auto converted_ret = jni_zero::ToJniType<JArray<jstring>>(                                     \
         std::move(return_value),                                                                   \
         jni_zero::g_string_class).Release();                                                       \
     return converted_ret;                                                                          \

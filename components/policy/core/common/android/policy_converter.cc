@@ -115,7 +115,7 @@ base::ListValue PolicyConverter::ConvertJavaStringArrayToListValue(
 
   base::ListValue list_value;
   for (const auto& jstr : array_reader) {
-    list_value.Append(jstr.ConvertTo<std::string>(env));
+    list_value.Append(jstr.ConvertTo<std::string>());
   }
 
   return list_value;

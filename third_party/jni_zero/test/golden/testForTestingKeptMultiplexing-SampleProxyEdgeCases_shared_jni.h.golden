@@ -8,10 +8,24 @@
 
 #include <jni.h>
 
-#include "overridden/jni_zero_internal.h"
-#include "extra_include.h"
+#include "overridden/java_refs.h"
 
 // Relevant jobject subclasses:
+#ifndef _JNI_ZERO_java_lang_JEnum_DEFINED
+#define _JNI_ZERO_java_lang_JEnum_DEFINED
+namespace java::lang {
+template <::jni_zero::internal::IsJobject T>
+class _JEnum : public _jobject {};
+template <typename T>
+using JEnum = _JEnum<T>*;
+}
+#endif
+
+#ifndef _JNI_ZERO_JEnum_DEFINED
+#define _JNI_ZERO_JEnum_DEFINED
+using ::java::lang::JEnum;
+#endif
+
 #ifndef _JNI_ZERO_java_lang_JStringBuilder_DEFINED
 #define _JNI_ZERO_java_lang_JStringBuilder_DEFINED
 namespace java::lang {
@@ -49,6 +63,21 @@ using JSampleForTests_InnerStructB = _JSampleForTests_InnerStructB*;
 #ifndef _JNI_ZERO_JSampleForTests_InnerStructB_DEFINED
 #define _JNI_ZERO_JSampleForTests_InnerStructB_DEFINED
 using ::org::jni_zero::JSampleForTests_InnerStructB;
+#endif
+
+#ifndef _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_DEFINED
+#define _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_DEFINED
+namespace org::jni_zero {
+template <::jni_zero::internal::IsJobject T>
+class _JSampleProxyEdgeCases : public _jobject {};
+template <typename T>
+using JSampleProxyEdgeCases = _JSampleProxyEdgeCases<T>*;
+}
+#endif
+
+#ifndef _JNI_ZERO_JSampleProxyEdgeCases_DEFINED
+#define _JNI_ZERO_JSampleProxyEdgeCases_DEFINED
+using ::org::jni_zero::JSampleProxyEdgeCases;
 #endif
 
 #ifndef _JNI_ZERO_org_jni_zero_JSampleProxyEdgeCases_Integer_DEFINED

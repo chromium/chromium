@@ -565,9 +565,10 @@ static ScopedJavaLocalRef<JArray<T>> NewArray(JNIEnv* env,
   JArray<T> ret =
       static_cast<JArray<T>>(env->NewObjectArray(length, cls, nullptr));
   CheckException(env);
+  internal::AssumeThreadEnv(env);
   for (size_t i = 0; i < buf.size(); i++) {
     env->SetObjectArrayElement(ret, static_cast<int32_t>(i),
-                               ToJniType(env, buf[i]).obj());
+                               internal::ToJniArg<T>(buf[i]).obj());
   }
   return jni_zero::AdoptRef(env, ret);
 }

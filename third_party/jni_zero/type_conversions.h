@@ -10,9 +10,12 @@
 
 #include <jni.h>
 
-#include <optional>
+#include <concepts>
+#include <cstddef>
 #include <type_traits>
+#include <utility>
 
+#include "third_party/jni_zero/compiler_specific.h"
 #include "third_party/jni_zero/java_refs.h"
 
 #define JNI_ZERO_ENABLE_TYPE_CONVERSIONS 1
@@ -27,165 +30,344 @@ namespace jni_zero {
   "the header that declares the specialization is #included before the "   \
   "_jni.h one."
 
+// Primary template for C++ -> Java type conversions.
+// Specialize this struct for a (JType, CppType) pair, returning
+// `ScopedJavaLocalRef<JType>` for object types (or `JType` for primitives).
+// `JNIEnv*` may be omitted if the conversion does not need it (e.g. primitives
+// or pure wrappers like std::optional):
+//
+//   template <>
+//   struct ToJniTrait<JMyClass, MyCppType> {
+//     static ScopedJavaLocalRef<JMyClass> Convert(JNIEnv* env,
+//                                                 const MyCppType& from);
+//   };
+template <typename JType, typename CppType>
+struct ToJniTrait;
+
+// Primary template for Java -> C++ type conversions.
+// Specialize this struct for a (CppType, JType) pair, accepting
+// `JavaRef<JType>` by value for object types (or `JType` for primitives).
+// `JNIEnv*` may be omitted if the conversion does not need it:
+//
+//   template <>
+//   struct FromJniTrait<MyCppType, JMyClass> {
+//     static MyCppType Convert(JNIEnv* env, JavaRef<JMyClass> from);
+//   };
+template <typename CppType, typename JType>
+struct FromJniTrait;
+
 namespace internal {
 
-template <typename T>
-concept HasReserve = requires(T t) { t.reserve(0); };
+template <typename JType, typename CppType, typename... ExtraArgs>
+concept HasToJniTraitWithEnv =
+    requires(JNIEnv* env, CppType&& from, ExtraArgs... extra) {
+      ToJniTrait<JType, std::decay_t<CppType>>::Convert(
+          env, std::forward<CppType>(from), extra...);
+    };
 
-template <typename T>
-concept HasPushBack = requires(T t, T::value_type v) { t.push_back(v); };
-
-template <typename T>
-concept HasInsert = requires(T t, T::value_type v) { t.insert(v); };
-
-template <typename T>
-concept IsMap = requires(T t) {
-  typename T::key_type;
-  typename T::mapped_type;
+template <typename JType, typename CppType, typename... ExtraArgs>
+concept HasToJniTraitWithoutEnv = requires(CppType&& from, ExtraArgs... extra) {
+  ToJniTrait<JType, std::decay_t<CppType>>::Convert(std::forward<CppType>(from),
+                                                    extra...);
 };
 
-template <typename T>
-concept IsContainer = requires(T t) {
-  requires !IsMap<T>;
-  typename T::value_type;
-  t.begin();
-  t.end();
-  t.size();
-};
+template <typename JType, typename CppType, typename... ExtraArgs>
+concept HasToJniTrait = HasToJniTraitWithEnv<JType, CppType, ExtraArgs...> ||
+                        HasToJniTraitWithoutEnv<JType, CppType, ExtraArgs...>;
 
-template <typename T>
-concept IsObjectContainer =
-    IsContainer<T> && !std::is_arithmetic_v<typename T::value_type> &&
-    !std::is_enum_v<typename T::value_type>;
+template <typename JType, typename CppType>
+concept HasToJniTraitWithClass = HasToJniTrait<JType, CppType, jclass>;
 
-// TODO(agrieve): We should be able to at least define FromJniType() /
-// ToJniArray() for other container types by delegating to helpers that accept
-// start/end pointers.
-template <typename T>
-concept IsEnumVector =
-    IsContainer<T> && std::is_enum_v<typename T::value_type> && HasReserve<T> &&
-    HasPushBack<T>;
+template <typename CppType, typename JType>
+concept HasFromJniObjectTraitWithEnv =
+    IsJobject<JType> && requires(JNIEnv* env, JavaRef<JType> from) {
+      FromJniTrait<CppType, JType>::Convert(env, from);
+    };
 
-template <typename T>
-concept IsOptional = !std::is_arithmetic_v<T> &&
-                     std::same_as<T, std::optional<typename T::value_type>>;
+template <typename CppType, typename JType>
+concept HasFromJniObjectTraitWithoutEnv =
+    IsJobject<JType> && requires(JavaRef<JType> from) {
+      FromJniTrait<CppType, JType>::Convert(from);
+    };
 
-template <typename T>
-concept IsPrimitive = std::is_arithmetic<T>::value;
+template <typename CppType, typename JType>
+concept HasFromJniObjectTrait = HasFromJniObjectTraitWithEnv<CppType, JType> ||
+                                HasFromJniObjectTraitWithoutEnv<CppType, JType>;
 
-template <typename T>
-concept HasSpecificSpecialization = requires(T t) {
-  requires IsMap<T> || IsObjectContainer<T> || IsOptional<T> ||
-               IsPrimitive<T> || jni_zero::IsJavaRef<T>;
-};
+template <typename CppType, typename JType>
+concept HasFromJniPrimitiveTraitWithEnv =
+    IsPrimitiveType<JType> && requires(JNIEnv* env, JType from) {
+      FromJniTrait<CppType, JType>::Convert(env, from);
+    };
 
-// Used to allow for the c++ type to be non-primitive even if the java type is
-// primitive, when doing type conversions. primitive<->primitive conversions use
-// static_cast while From/ToJniType is used when the c++ type is non-primitive.
-template <typename CppType, typename JavaType>
-struct PrimitiveConvert {
-  static constexpr CppType FromJniType(JNIEnv* env, JavaType v) {
-    if constexpr (std::is_arithmetic_v<CppType> || std::is_enum_v<CppType>) {
-      return static_cast<CppType>(v);
-    } else {
-      return FromJniType<CppType>(env, v);
-    }
+template <typename CppType, typename JType>
+concept HasFromJniPrimitiveTraitWithoutEnv =
+    IsPrimitiveType<JType> &&
+    requires(JType from) { FromJniTrait<CppType, JType>::Convert(from); };
+
+template <typename JType, typename CppType, typename... ExtraArgs>
+inline decltype(auto) InvokeToJniTrait(JNIEnv* env,
+                                       CppType&& from,
+                                       ExtraArgs... extra) {
+  using DecayedCpp = std::decay_t<CppType>;
+  if constexpr (HasToJniTraitWithEnv<JType, CppType, ExtraArgs...>) {
+    return ToJniTrait<JType, DecayedCpp>::Convert(
+        env, std::forward<CppType>(from), extra...);
+  } else {
+    return ToJniTrait<JType, DecayedCpp>::Convert(std::forward<CppType>(from),
+                                                  extra...);
   }
+}
 
-  static constexpr JavaType ToJniType(JNIEnv* env, CppType v) {
-    if constexpr (std::is_arithmetic_v<CppType> || std::is_enum_v<CppType>) {
-      return static_cast<JavaType>(v);
-    } else {
-      return ToJniType<JavaType>(env, v);
-    }
+template <typename JType, typename CppType, typename... ExtraArgs>
+inline decltype(auto) InvokeToJniTrait(CppType&& from, ExtraArgs... extra) {
+  using DecayedCpp = std::decay_t<CppType>;
+  if constexpr (HasToJniTraitWithEnv<JType, CppType, ExtraArgs...>) {
+    return ToJniTrait<JType, DecayedCpp>::Convert(
+        GetThreadEnv(), std::forward<CppType>(from), extra...);
+  } else {
+    return ToJniTrait<JType, DecayedCpp>::Convert(std::forward<CppType>(from),
+                                                  extra...);
   }
-};
+}
+
+template <typename CppType, typename JType>
+inline decltype(auto) InvokeFromJniObjectTrait(JNIEnv* env,
+                                               JavaRef<JType> obj) {
+  if constexpr (HasFromJniObjectTraitWithEnv<CppType, JType>) {
+    return FromJniTrait<CppType, JType>::Convert(env, obj);
+  } else {
+    return FromJniTrait<CppType, JType>::Convert(obj);
+  }
+}
+
+template <typename CppType, typename JType>
+inline decltype(auto) InvokeFromJniObjectTrait(JavaRef<JType> obj) {
+  if constexpr (HasFromJniObjectTraitWithEnv<CppType, JType>) {
+    return FromJniTrait<CppType, JType>::Convert(GetThreadEnv(), obj);
+  } else {
+    return FromJniTrait<CppType, JType>::Convert(obj);
+  }
+}
 
 }  // namespace internal
 
+// Allow null literal conversions to any jobject subclass.
+template <typename JType>
+  requires internal::IsJobject<JType>
+struct ToJniTrait<JType, std::nullptr_t> {
+  static ScopedJavaLocalRef<JType> Convert(std::nullptr_t) { return nullptr; }
+};
+
+// Allow conversions using raw pointers by wrapping non-pointer ToJniTrait
+// specializations. Exact specializations for pointer types (e.g.
+// ToJniTrait<jstring, const char*> or ToJniTrait<JProfile, Profile*>) take
+// precedence over this partial specialization.
+template <typename JType, typename T>
+  requires internal::IsJobject<JType> &&
+           internal::HasToJniTrait<JType, const std::remove_cv_t<T>&>
+struct ToJniTrait<JType, T*> {
+  static ScopedJavaLocalRef<JType> Convert(T* value) {
+    if (!value) {
+      return nullptr;
+    }
+    return internal::InvokeToJniTrait<JType>(*value);
+  }
+};
+
+// ============================================================================
+// Legacy V1 conversion templates (deprecated; prefer specializing ToJniTrait /
+// FromJniTrait). Retained to allow incremental migration across repositories.
+// TODO(crbug.com/495461275): Remove once all V1 conversions are migrated.
+// ============================================================================
+
 // Base template that is resolved only when other specializations are missing.
+// Kept unconstrained so constrained overloads (IsJavaRef, non-decayed types)
+// are strictly more specialized and explicit V1 specializations continue to
+// match.
 template <typename T>
 inline T FromJniType(JNIEnv* env, const JavaRef<jobject>& obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("FromJniType"));
-}
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-  requires(!internal::HasSpecificSpecialization<T>)
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, const T& obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniType"));
-}
-
-// Overload of ToJniType for primitive types. This is usually specialized in
-// default_conversions.h to wrap them in their Java boxed equivalents.
-template <typename T>
-  requires internal::IsPrimitive<T>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, T obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniType"));
-}
-
-// Allow conversions using pointers by wrapping non-pointer conversions.
-// Cannot live in default_conversions.h because we want code to be able to
-// specialize it.
-template <typename T>
-inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, T* value) {
-  if (!value) {
-    return nullptr;
+  if constexpr (internal::HasFromJniObjectTrait<T, jobject>) {
+    return internal::InvokeFromJniObjectTrait<T, jobject>(env, obj);
+  } else {
+    static_assert(sizeof(T) == 0,
+                  JNI_ZERO_CONVERSION_FAILED_MSG("FromJniType"));
   }
-  return ToJniType(env, *value);
 }
-
-#undef JNI_ZERO_CONVERSION_FAILED_MSG
-#define JNI_ZERO_CONVERSION_FAILED_MSG(name)                             \
-  "Failed to find a " name                                               \
-  " specialization for the given type.\n"                                \
-  "If this error is from a generated _jni.h file, ensure that the type " \
-  "conforms to the container concepts defined in "                       \
-  "jni_zero/type_conversions.h.\n"                                       \
-  "If this error is from a non-generated call, ensure that there "       \
-  "exists an #include for jni_zero/default_conversions.h."
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-inline ScopedJavaLocalRef<jobjectArray> ToJniArray(JNIEnv* env,
-                                                   const T& obj,
-                                                   jclass array_class) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniArray"));
-}
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-inline ScopedJavaLocalRef<jarray> ToJniArray(JNIEnv* env, const T& obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniArray"));
-}
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-inline T FromJniArray(JNIEnv* env, const JavaRef<jobject>& obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("FromJniArray"));
-}
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-inline ScopedJavaLocalRef<jobject> ToJniList(JNIEnv* env, const T& obj) {
-  static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniList"));
-}
-
-// Base template that is resolved only when other specializations are missing.
-template <typename T>
-inline T FromJniCollection(JNIEnv* env, const JavaRef<jobject>& obj) {
-  static_assert(sizeof(T) == 0,
-                JNI_ZERO_CONVERSION_FAILED_MSG("FromJniCollection"));
-}
-#undef JNI_ZERO_CONVERSION_FAILED_MSG
 
 // Handles non-JavaRef types that are passed by reference or have cv-qualifiers
 // by decaying them to their base type and calling the base FromJniType.
 template <typename T>
-  requires(!IsJavaRef<T> && !std::is_same_v<T, std::decay_t<T>>)
+  requires(!IsJavaRef<T> && !std::same_as<T, std::decay_t<T>>)
 inline auto FromJniType(JNIEnv* env, const JavaRef<jobject>& obj) {
   return FromJniType<std::decay_t<T>>(env, obj);
 }
+
+// Base template that is resolved only when other specializations are missing.
+template <typename T>
+  requires(!internal::IsPrimitiveType<T> && !internal::IsJobject<T>)
+inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, const T& obj) {
+  if constexpr (internal::HasToJniTrait<jobject, const T&>) {
+    return internal::InvokeToJniTrait<jobject>(env, obj);
+  } else {
+    static_assert(sizeof(T) == 0, JNI_ZERO_CONVERSION_FAILED_MSG("ToJniType"));
+  }
+}
+
+// Allow legacy V1 conversions using pointers by wrapping non-pointer V1
+// conversions.
+template <typename T>
+  requires(!internal::IsJobject<T>)
+inline ScopedJavaLocalRef<jobject> ToJniType(JNIEnv* env, T* value) {
+  if constexpr (internal::HasToJniTrait<jobject, T*>) {
+    return internal::InvokeToJniTrait<jobject>(env, value);
+  } else {
+    if (!value) {
+      return nullptr;
+    }
+    return ToJniType(env, *value);
+  }
+}
+
+// ============================================================================
+// V2 conversion wrappers (caller specifies destination type).
+// ============================================================================
+
+// Converts a C++ value to a ScopedJavaLocalRef<JType>.
+template <typename JType, typename CppType>
+  requires internal::IsJobject<JType>
+inline ScopedJavaLocalRef<JType> ToJniType(CppType&& from) {
+  using DecayedCpp = std::decay_t<CppType>;
+  if constexpr (internal::HasToJniTrait<JType, CppType>) {
+    return internal::InvokeToJniTrait<JType>(std::forward<CppType>(from));
+  } else if constexpr (IsJavaRef<DecayedCpp>) {
+    using SrcJType = typename DecayedCpp::JavaType;
+    static_assert(internal::IsConvertibleJObject<JType, SrcJType>,
+                  "Cannot convert between incompatible JavaRef types.");
+    if constexpr (std::same_as<CppType, ScopedJavaLocalRef<SrcJType>>) {
+      return ScopedJavaLocalRef<JType>(std::move(from));
+    } else {
+      return ScopedJavaLocalRef<JType>(from);
+    }
+  } else {
+    // Legacy V1 fallback for types not yet migrated to ToJniTrait.
+    // TODO(crbug.com/495461275): Remove once all V1 conversions are migrated.
+    return ToJniType(internal::GetThreadEnv(), std::forward<CppType>(from))
+        .template As<JType>();
+  }
+}
+
+// Converts a C++ container (or std::optional thereof) to a Java object array
+// using an explicit element jclass (e.g. passed from Java for R8-obfuscated
+// element classes).
+template <typename JArrayType, typename CppType>
+  requires internal::IsJObjectArray<JArrayType>
+inline ScopedJavaLocalRef<JArrayType> ToJniType(CppType&& from, jclass clazz) {
+  static_assert(internal::HasToJniTraitWithClass<JArrayType, CppType>,
+                JNI_ZERO_CONVERSION_FAILED_MSG("ToJniTrait"));
+  return internal::InvokeToJniTrait<JArrayType>(std::forward<CppType>(from),
+                                                clazz);
+}
+
+namespace internal {
+
+// Converts |from| to a Java object argument suitable for passing to a
+// `JavaRef<jobject>` parameter. If |from| is already a compatible JavaRef,
+// returns a non-owning reference to it directly without creating a new local
+// ref (so the returned reference must not outlive |from|).
+template <typename JType, IsJavaRef RefType>
+  requires IsJobject<JType>
+inline const JavaRef<jobject>& ToJniArg(
+    const RefType& from JNI_ZERO_LIFETIME_BOUND) {
+  static_assert(IsConvertibleJObject<JType, typename RefType::JavaType>,
+                "Cannot convert between incompatible JavaRef types.");
+  return from.template As<jobject>();
+}
+
+template <typename JType, typename CppType>
+  requires(IsJobject<JType> && !IsJavaRef<std::remove_cvref_t<CppType>>)
+inline ScopedJavaLocalRef<JType> ToJniArg(CppType&& from) {
+  return ToJniType<JType>(std::forward<CppType>(from));
+}
+
+}  // namespace internal
+
+// Converts a C++ value to a JNI primitive type.
+template <typename JType, typename CppType>
+  requires internal::IsPrimitiveType<JType>
+inline JType ToJniType(CppType&& from) {
+  using DecayedCpp = std::decay_t<CppType>;
+  if constexpr (internal::HasToJniTrait<JType, CppType>) {
+    return internal::InvokeToJniTrait<JType>(std::forward<CppType>(from));
+  } else if constexpr (std::is_arithmetic_v<DecayedCpp> ||
+                       std::is_enum_v<DecayedCpp>) {
+    return static_cast<JType>(from);
+  } else {
+    static_assert(sizeof(CppType) == 0,
+                  JNI_ZERO_CONVERSION_FAILED_MSG("ToJniTrait"));
+  }
+}
+
+// Converts a JavaRef of type JType to CppType.
+template <typename CppType, IsJavaRef RefType>
+  requires(!IsJavaRef<CppType>)
+inline std::decay_t<CppType> FromJniType(const RefType& obj) {
+  using DecayedCpp = std::decay_t<CppType>;
+  using JType = typename RefType::JavaType;
+  if constexpr (internal::HasFromJniObjectTrait<DecayedCpp, JType>) {
+    return internal::InvokeFromJniObjectTrait<DecayedCpp, JType>(
+        obj.template As<JType>());
+  } else if constexpr (internal::HasFromJniObjectTrait<DecayedCpp, jobject>) {
+    return internal::InvokeFromJniObjectTrait<DecayedCpp, jobject>(
+        obj.template As<jobject>());
+  } else {
+    // Legacy V1 fallback for types not yet migrated to FromJniTrait.
+    // TODO(crbug.com/495461275): Remove once all V1 conversions are migrated.
+    return FromJniType<DecayedCpp>(internal::GetThreadEnv(),
+                                   obj.template As<jobject>());
+  }
+}
+
+// Legacy 2-arg forwarder for existing call sites passing JNIEnv*.
+template <typename CppType, IsJavaRef RefType>
+  requires(!IsJavaRef<CppType> &&
+           !std::same_as<typename RefType::JavaType, jobject>)
+inline std::decay_t<CppType> FromJniType(JNIEnv* env, const RefType& obj) {
+  internal::AssumeThreadEnv(env);
+  return FromJniType<CppType>(obj);
+}
+
+// Converts a JNI primitive value to CppType.
+template <typename CppType, typename JType>
+  requires(!IsJavaRef<CppType> && internal::IsPrimitiveType<JType>)
+inline std::decay_t<CppType> FromJniType(JType from) {
+  using DecayedCpp = std::decay_t<CppType>;
+  if constexpr (internal::HasFromJniPrimitiveTraitWithEnv<DecayedCpp, JType>) {
+    return FromJniTrait<DecayedCpp, JType>::Convert(internal::GetThreadEnv(),
+                                                    from);
+  } else if constexpr (internal::HasFromJniPrimitiveTraitWithoutEnv<DecayedCpp,
+                                                                    JType>) {
+    return FromJniTrait<DecayedCpp, JType>::Convert(from);
+  } else if constexpr (std::is_arithmetic_v<DecayedCpp> ||
+                       std::is_enum_v<DecayedCpp>) {
+    return static_cast<DecayedCpp>(from);
+  } else {
+    static_assert(sizeof(CppType) == 0,
+                  JNI_ZERO_CONVERSION_FAILED_MSG("FromJniTrait"));
+  }
+}
+
+template <typename CppType, typename JType>
+  requires(!IsJavaRef<CppType> && internal::IsPrimitiveType<JType>)
+inline std::decay_t<CppType> FromJniType(JNIEnv* env, JType from) {
+  if constexpr (internal::HasFromJniPrimitiveTraitWithEnv<std::decay_t<CppType>,
+                                                          JType>) {
+    internal::AssumeThreadEnv(env);
+  }
+  return FromJniType<CppType>(from);
+}
+
+#undef JNI_ZERO_CONVERSION_FAILED_MSG
 
 }  // namespace jni_zero
 

@@ -189,15 +189,17 @@ def _prep_param(sb, java_class, cbn, param):
          f'reinterpret_cast<jlong>({ret}.get()), {context});\n')
     return f'{converted_name}.obj()'
 
-  if converted_type := java_type.converted_type:
+  if java_type.converted_type:
     if not java_type.is_primitive():
       ret = f'std::move({ret})'
     converted_name = f'converted_{param.name}'
     convert_type.to_jni_assignment(sb, converted_name, ret, java_type)
-    ret = converted_name
+    if java_type.is_primitive():
+      return converted_name
+    return f'{converted_name}.obj()'
 
   if java_type.is_primitive():
-    if java_type.primitive_name == 'int' and not converted_type:
+    if java_type.primitive_name == 'int':
       return f'as_jint({ret})'
     return ret
   return f'{ret}.obj()'
@@ -421,6 +423,9 @@ def method_definition(sb,
                  for p in cbn.params)
 
   with sb.block(after='\n'):
+    if any(p.java_type.converted_type and not p.java_type.is_primitive()
+           for p in cbn.params):
+      sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
     param_args = [_prep_param(sb, java_class, cbn, p) for p in cbn.params]
     return_rvalue = '_ret'
 
@@ -465,8 +470,8 @@ def method_definition(sb,
       inner_type = return_type.generics[0]
       inner_cpp = inner_type.converted_type or inner_type.to_backend_cpp_type()
       raw = (f'reinterpret_cast<{inner_cpp}*>('
-             f'::jni_zero::internal::GetJavaJniPtrRawValue(env, '
-             f'::jni_zero::AdoptRef(env, {return_rvalue})))')
+             f'::jni_zero::internal::GetJavaJniPtrRawValue('
+             f'env, ::jni_zero::AdoptRef(env, {return_rvalue})))')
       if return_type.class_without_prefix != java_types.JNI_PTR_CLASS:
         raise ValueError(
             f'{return_type.java_class.name} cannot be a @CalledByNative '
@@ -494,6 +499,11 @@ def method_definition(sb,
            f'Adopt(env, {return_rvalue})')
 
 
+def _global_class_alias(sb, namespace, name):
+  with sb.ifndef(f'_JNI_ZERO_{name}_DEFINED'):
+    sb(f'using ::{namespace}::{name};\n')
+
+
 def _gen_t_names(generics):
   if not generics:
     return '', ''
@@ -509,16 +519,7 @@ def _gen_t_names(generics):
   return template_decl, template_arglist
 
 
-def _global_class_alias(sb, namespace, name):
-  with sb.ifndef(f'_JNI_ZERO_{name}_DEFINED'):
-    sb(f'using ::{namespace}::{name};\n')
-
-
 def jobject_subclass_definition(sb, java_type):
-  # Don't generated mirror classes for JObject / JThrowable / JString.
-  # Use jobject / jthrowable / jstring directly.
-  if not java_type.enable_mirror():
-    return
   java_class = java_type.java_class
   jobject_name = java_class.jobject_name
   package_with_underscores = java_class.package_with_underscores
@@ -674,15 +675,17 @@ def _mirrored_field_setter(sb, java_type, field):
     param_rvalue = 'value'
     if field.java_type.converted_type:
       if not field.java_type.is_primitive():
+        sb('::jni_zero::internal::AssumeThreadEnv(env);\n')
         param_rvalue = f'std::move({param_rvalue})'
       convert_type.to_jni_assignment(sb, 'converted_value', param_rvalue,
                                      field.java_type)
-      param_rvalue = 'converted_value'
-
-    if not field.java_type.is_primitive():
+      if field.java_type.is_primitive():
+        param_rvalue = 'converted_value'
+      else:
+        param_rvalue = 'converted_value.obj()'
+    elif not field.java_type.is_primitive():
       param_rvalue = f'{param_rvalue}.obj()'
-    elif (field.java_type.primitive_name == 'int'
-          and not field.java_type.converted_type):
+    elif field.java_type.primitive_name == 'int':
       param_rvalue = f'as_jint({param_rvalue})'
 
     field_id_accessor = _field_id_accessor_name(java_class, field)

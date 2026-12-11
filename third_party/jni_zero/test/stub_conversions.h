@@ -5,11 +5,7 @@
 #ifndef _JNI_ZERO_STUB_CONVERSIONS_H_
 #define _JNI_ZERO_STUB_CONVERSIONS_H_
 
-#include <cstdint>
-#include <map>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -17,72 +13,36 @@
 
 // This file contains empty conversion functions needed by the compile tests.
 
-#define EMPTY_TYPE_CONVERSIONS(T)                                          \
-  template <>                                                              \
-  T FromJniType<T>(JNIEnv * env, const JavaRef<jobject>& j_object) {       \
-    return {};                                                             \
-  }                                                                        \
-  template <>                                                              \
-  ScopedJavaLocalRef<jobject> ToJniType<T>(JNIEnv * env, const T& input) { \
-    return nullptr;                                                        \
-  }
-
-#define EMPTY_PRIMITIVE_ARRAY_CONVERSIONS(T)             \
-  template <>                                            \
-  std::vector<T> FromJniArray<std::vector<T>>(           \
-      JNIEnv * env, const JavaRef<jobject>& j_object) {  \
-    return {};                                           \
-  }                                                      \
-  template <>                                            \
-  ScopedJavaLocalRef<jarray> ToJniArray<std::vector<T>>( \
-      JNIEnv * env, const std::vector<T>& vec) {         \
-    return nullptr;                                      \
-  }
-
-#define EMPTY_OBJECT_ARRAY_CONVERSIONS(T)                      \
+#define EMPTY_TYPE_CONVERSIONS(JType, T)                       \
   template <>                                                  \
-  std::vector<T> FromJniArray<std::vector<T>>(                 \
-      JNIEnv * env, const JavaRef<jobject>& j_object) {        \
-    return {};                                                 \
-  }                                                            \
+  struct FromJniTrait<T, JType> {                              \
+    static T Convert(JavaRef<JType> j_object) { return {}; }   \
+  };                                                           \
   template <>                                                  \
-  ScopedJavaLocalRef<jobjectArray> ToJniArray<std::vector<T>>( \
-      JNIEnv * env, const std::vector<T>& vec, jclass clazz) { \
-    return nullptr;                                            \
-  }
-
-#define EMPTY_LIST_CONVERSIONS(T)                        \
-  template <>                                            \
-  ScopedJavaLocalRef<jobject> ToJniList<std::vector<T>>( \
-      JNIEnv * env, const std::vector<T>& vec) {         \
-    return nullptr;                                      \
-  }
-
-#define EMPTY_COLLECTION_CONVERSIONS(T)                 \
-  template <>                                           \
-  std::vector<T> FromJniCollection<std::vector<T>>(     \
-      JNIEnv * env, const JavaRef<jobject>& j_object) { \
-    return {};                                          \
-  }
+  struct ToJniTrait<JType, T> {                                \
+    static ScopedJavaLocalRef<JType> Convert(const T& input) { \
+      return nullptr;                                          \
+    }                                                          \
+  };
 
 namespace jni_zero {
 
 // These conversion functions are normally provided by the embedding app.
-EMPTY_TYPE_CONVERSIONS(tests::CPPClass)
-EMPTY_TYPE_CONVERSIONS(std::string)
-EMPTY_TYPE_CONVERSIONS(std::u16string)
-EMPTY_TYPE_CONVERSIONS(std::optional<std::string>)
-template <>
-ScopedJavaLocalRef<jobject> ToJniType<const char>(JNIEnv* env,
-                                                  const char* input) {
-  return {};
-}
+EMPTY_TYPE_CONVERSIONS(jobject, tests::CPPClass)
+EMPTY_TYPE_CONVERSIONS(jstring, std::string)
+EMPTY_TYPE_CONVERSIONS(jstring, std::u16string)
 
 template <>
-tests::CPPClass* FromJniType<tests::CPPClass*>(JNIEnv* env,
-                                               const JavaRef<jobject>& j_obj) {
-  return nullptr;
-}
+struct ToJniTrait<jstring, const char*> {
+  static ScopedJavaLocalRef<jstring> Convert(const char* input) {
+    return nullptr;
+  }
+};
+
+template <>
+struct FromJniTrait<tests::CPPClass*, jobject> {
+  static tests::CPPClass* Convert(JavaRef<jobject> j_obj) { return nullptr; }
+};
 
 }  // namespace jni_zero
 #endif

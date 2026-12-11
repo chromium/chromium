@@ -20,6 +20,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_permissions_manager_impl.h"
+#include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
 
@@ -66,7 +67,7 @@ void GlicActorLoginBridge::OnGetAllPermissionsComplete(
             permission.favicon_url);
       });
   base::android::RunObjectCallbackAndroid(
-      jcallback, jni_zero::ToJniList(env, j_permissions));
+      jcallback, jni_zero::ToJniType<JList<jobject>>(j_permissions));
 }
 
 void GlicActorLoginBridge::RevokePermission(const std::string& signon_realm,

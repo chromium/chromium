@@ -151,11 +151,14 @@
 
 namespace jni_zero {
 template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<base::i18n::LanguageTag>(
-    JNIEnv* env,
-    const base::i18n::LanguageTag& tag) {
-  return ToJniType(env, std::string(tag.tag_string()));
-}
+struct ToJniTrait<jstring, base::i18n::LanguageTag> {
+  static ScopedJavaLocalRef<jstring> Convert(
+      JNIEnv* env,
+      const base::i18n::LanguageTag& tag) {
+    return ToJniTrait<jstring, std::string_view>::Convert(env,
+                                                          tag.tag_string());
+  }
+};
 }  // namespace jni_zero
 
 // Must come after all headers that specialize FromJniType() / ToJniType().

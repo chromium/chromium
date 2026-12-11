@@ -16,19 +16,7 @@
 #include "third_party/jni_zero/default_conversions.h"
 #include "ui/android/window_android.h"
 
-namespace jni_zero {
-template <>
-inline std::vector<TabAndroid*> FromJniType<std::vector<TabAndroid*>>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  if (!j_object) {
-    return {};
-  }
-  return FromJniCollection<std::vector<TabAndroid*>>(env, j_object);
-}
-}  // namespace jni_zero
-
-// Must come after all headers that specialize FromJniType() / ToJniType().
+// Must come after all headers that specialize FromJniTrait / ToJniTrait.
 #include "chrome/browser/glic/android/jni_headers/GlicTabPickerBridge_jni.h"
 
 namespace glic {

@@ -46,7 +46,7 @@ void AwContentRestrictionManagerClient::Delegate::RequestContentClassification(
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_AwContentRestrictionManagerBridge_requestContentClassification(
       env, java_bridge_, navigation_id, url, mime_type,
-      base::android::ToJniCallback(env, std::move(callback)));
+      base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
 bool AwContentRestrictionManagerClient::Delegate::

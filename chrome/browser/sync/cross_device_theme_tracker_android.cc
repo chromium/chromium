@@ -256,10 +256,8 @@ void CrossDeviceThemeTrackerAndroid::RecreateJavaThemes(
     }
   }
 
-  auto java_themes = jni_zero::ToJniList(env, java_themes_vector)
-                         .As<JList<JNtpBackgroundDataBase>>();
-
-  cached_java_themes_.Reset(java_themes);
+  cached_java_themes_.Reset(
+      jni_zero::ToJniType<JList<JNtpBackgroundDataBase>>(java_themes_vector));
 }
 
 PlatformType CrossDeviceThemeTrackerAndroid::MapToPlatformType(

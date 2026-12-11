@@ -24,6 +24,7 @@ source_set("jni_zero_unittests_sources") {
     "java_refs_unittest.cc",
     "jni_raw_ptr_unittest.cc",
     "jni_unique_ptr_unittest.cc",
+    "type_conversions_unittest.cc",
   ]
   deps = [
     "//testing/gtest",

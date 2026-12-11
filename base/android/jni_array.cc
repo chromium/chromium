@@ -180,8 +180,9 @@ void AppendJavaStringArrayToStringVector(JNIEnv* env,
   size_t old_size = out->size();
   out->resize(old_size + len);
   span<std::u16string> back = span(*out).last(len);
+  const auto& string_array = array.As<JArray<jstring>>();
   for (size_t i = 0; i < len; ++i) {
-    back[i] = array.GetAs<std::u16string>(env, i);
+    back[i] = string_array.GetAs<std::u16string>(env, i);
   }
 }
 
@@ -199,8 +200,9 @@ void AppendJavaStringArrayToStringVector(JNIEnv* env,
   size_t old_size = out->size();
   out->resize(old_size + len);
   span<std::string> back = span(*out).last(len);
+  const auto& string_array = array.As<JArray<jstring>>();
   for (size_t i = 0; i < len; ++i) {
-    back[i] = array.GetAs<std::string>(env, i);
+    back[i] = string_array.GetAs<std::string>(env, i);
   }
 }
 
@@ -257,7 +259,7 @@ void JavaBooleanArrayToBoolVector(JNIEnv* env,
   if (!boolean_array) {
     return;
   }
-  *out = jni_zero::FromJniArray<std::vector<bool>>(env, boolean_array);
+  *out = jni_zero::FromJniType<std::vector<bool>>(boolean_array);
 }
 
 void JavaIntArrayToIntVector(JNIEnv* env,

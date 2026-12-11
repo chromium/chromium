@@ -98,8 +98,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleUniqueAnnotations() {}
       jobject arg) {                                                                               \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
     std::string arg_converted = jni_zero::FromJniType<std::string>(                                \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, arg));                                        \
+        jni_zero::CreateLeaky(env, static_cast<jstring>(arg)));                                    \
     FooAndroid::BarDelegate* _ptr = reinterpret_cast<FooAndroid::BarDelegate*>(nativePtr);         \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \

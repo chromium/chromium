@@ -335,6 +335,9 @@ class JniObject:
     self.module_name = module_name
     self.proxy_interface = parsed_file.proxy_interface
     self.proxy_visibility = parsed_file.proxy_visibility
+    self.java_type = java_types.JavaType(
+        java_class=self.java_class,
+        generics=self.type_resolver.type_params.get_types())
 
     # These are different only for legacy reasons.
     if from_javap:
@@ -417,10 +420,13 @@ class JniObject:
     type_by_class = {}
 
     def collect(t):
+      if t.is_safe_pointer():
+        return
+      if t.java_class and t.java_class.is_generic_type():
+        collect(t.java_class.upper_bound_type)
+        return
       # Arrays have enable_mirror=True, but can have no/non-mirror java_class.
-      if (not t.converted_type and t.java_class
-          and t.java_class.enable_mirror()
-          and not t.java_class.is_generic_type()):
+      if t.java_class and t.java_class.enable_mirror():
         prev = type_by_class.setdefault(t.java_class, t)
         if prev and prev.num_generics != t.num_generics:
           raise Exception(
@@ -436,20 +442,15 @@ class JniObject:
       for t in sig.param_types:
         collect(t)
 
-    def collect_type_params(type_params):
-      for p in type_params:
-        collect(p.upper_bound_type)
-
+    collect(self.java_type)
     for jni_class in self.jni_classes:
       collect(jni_class.java_type)
-      collect_type_params(jni_class.type_params)
       for f in jni_class.fields:
         collect(f.java_type)
       for cbn in jni_class.called_by_natives:
-        collect_type_params(cbn.type_params)
         collect_sig(cbn.signature)
 
-    for n in self.natives + self.proxy_natives:
+    for n in self.natives:
       collect_sig(n.signature)
 
     return sorted(type_by_class.values())
@@ -458,17 +459,16 @@ class JniObject:
     ret = set()
 
     def add_array_element_class(java_type):
-      if java_type.java_class:
-        if upper_bound_type := java_type.java_class.upper_bound_type:
-          ret.add(upper_bound_type.java_class)
-        else:
-          ret.add(java_type.java_class)
+      if java_type.is_object_array() and java_type.java_class:
+        cls = (java_type.java_class.upper_bound_type.java_class if
+               java_type.java_class.upper_bound_type else java_type.java_class)
+        if cls:
+          ret.add(cls)
 
     for c in self.jni_classes:
       ret.add(c.java_class)
       for f in c.fields:
-        if (not f.final and f.java_type.is_object_array()
-            and f.java_type.converted_type):
+        if not f.final and f.java_type.converted_type:
           add_array_element_class(f.java_type)
       # jclasses required for @JniType conversions.
       for cbn in c.called_by_natives:
@@ -503,16 +503,13 @@ def _generate_headers(jni_mode,
   if os.path.isabs(unshared_header_file):
     unshared_header_file = os.path.basename(unshared_header_file)
 
-  user_includes = [f'{include_path_prefix}jni_zero_internal.h']
-  if extra_includes:
-    user_includes += extra_includes
   system_includes = ['jni.h']
 
   preamble, epilogue = header_common.header_preamble(
       GetScriptName(),
       java_class=jni_obj.java_class,
       system_includes=system_includes,
-      user_includes=user_includes,
+      user_includes=[f'{include_path_prefix}java_refs.h'],
       is_shared_header=True)
   sb = common.StringBuilder()
   sb(preamble)
@@ -523,6 +520,9 @@ def _generate_headers(jni_mode,
   sb(epilogue)
   shared_header_content = sb.to_string()
 
+  user_includes = [f'{include_path_prefix}jni_zero_internal.h']
+  if extra_includes:
+    user_includes += extra_includes
   if any(f.const_value in ('Infinity', '-Infinity', 'NaN')
          for f in jni_obj.IterFields()):
     system_includes.append('limits')
@@ -619,17 +619,6 @@ def _RemoveStaleHeaders(path, shared_header_names, unshared_header_names):
         file_path = os.path.join(root, f)
         if os.path.isfile(file_path) and file_path.endswith('.h'):
           os.remove(file_path)
-
-
-def _CheckNotEmpty(parsed_files):
-  has_empty = False
-  for pf in parsed_files:
-    if not (pf.proxy_methods or pf.classes_with_jni
-            or pf.outer_class.non_proxy_methods or pf.type_tokens):
-      has_empty = True
-      sys.stderr.write(f'No native methods found in {pf.filename}.\n')
-  if has_empty:
-    sys.exit(1)
 
 
 def _RunJavap(javap_path, class_file):
@@ -864,8 +853,6 @@ def GenerateFromSource(parser, args, jni_mode):
       for e in errors:
         sys.stderr.write(f'\n--- JNI Parsing Error ---\n{e}\n')
       sys.exit(1)
-
-    _CheckNotEmpty(parsed_files)
 
     for pf in parsed_files:
       _MergeTypeCatalogs(type_catalog, pf.type_tokens, pf.filename)

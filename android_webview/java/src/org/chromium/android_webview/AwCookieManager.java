@@ -562,7 +562,7 @@ public final class AwCookieManager {
                 long nativeCookieManager,
                 @JniType("std::string") String url,
                 @JniType("std::string") String value,
-                @JniType("base::OnceCallback<void(bool)>") CookieCallback callback);
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void setCookieSync(
                 long nativeCookieManager,
@@ -577,13 +577,13 @@ public final class AwCookieManager {
 
         void removeSessionCookies(
                 long nativeCookieManager,
-                @JniType("base::OnceCallback<void(bool)>") CookieCallback callback);
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void removeSessionCookiesSync(long nativeCookieManager);
 
         void removeAllCookies(
                 long nativeCookieManager,
-                @JniType("base::OnceCallback<void(bool)>") CookieCallback callback);
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void removeAllCookiesSync(long nativeCookieManager);
 

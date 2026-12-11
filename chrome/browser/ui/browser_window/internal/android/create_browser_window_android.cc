@@ -89,7 +89,7 @@ void CreateBrowserWindow(
 
   Java_BrowserWindowCreatorBridge_createBrowserWindowAsync(
       env, j_create_params,
-      base::android::ToJniCallback(env, std::move(jlong_callback)));
+      base::android::ToJniCallback<JLong>(std::move(jlong_callback)));
 }
 
 BrowserWindowInterface::CreationStatus GetBrowserWindowCreationStatusForProfile(

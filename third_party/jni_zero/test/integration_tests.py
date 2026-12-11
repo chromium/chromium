@@ -753,14 +753,31 @@ class YourFile {}
 """
     self._TestParseError('Found class "YourFile" but expected "MyFile"', data)
 
-  def testParseError_noMethods(self):
+  def testSharedHeaderOnly_noMethods(self):
+    # Verifies that a Java interface with no @NativeMethods/@CalledByNative
+    # annotations still generates a valid *_shared_jni.h declaring its jobject
+    # subclass (used by C++ headers that specialize ToJniTrait/FromJniTrait for
+    # pure Java interfaces like Callback<T>).
     data = """
 package foo;
-class MyFile {
-  void foo() {}
+interface MyPureInterface<T> {
+  void onEvent(T value);
 }
 """
-    self._TestParseError('No native methods found', data)
+    with tempfile.TemporaryDirectory() as tdir:
+      java_path = os.path.join(tdir, "MyPureInterface.java")
+      pathlib.Path(java_path).write_text(data)
+      options = CliOptions(input_files=[java_path],
+                           output_dir=tdir,
+                           shared_header_files=["MyPureInterface_shared_jni.h"],
+                           unshared_header_files=["MyPureInterface_jni.h"])
+      subprocess.check_call(options.to_args())
+      shared_content = pathlib.Path(tdir,
+                                    "MyPureInterface_shared_jni.h").read_text()
+      self.assertIn("class _JMyPureInterface : public _jobject {};",
+                    shared_content)
+      self.assertIn("using JMyPureInterface = _JMyPureInterface<T>*;",
+                    shared_content)
 
   def testParseError_noInterfaceMethods(self):
     data = """

@@ -6,8 +6,10 @@
 
 #include <sstream>
 
+#include "base/android/callback_android.h"
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
+#include "base/functional/bind.h"
 #include "base/test/icu_test_util.h"
 #include "url/android/gurl_android.h"
 #include "url/gurl.h"
@@ -70,6 +72,20 @@ static void JNI_GURLJavaTestHelper_TestGURLEquivalence(JNIEnv* env) {
                     ss.str().data());
       return;
     }
+  }
+
+  // Verify V2 ToJniType / FromJniType / JCallback conversions for GURL.
+  GURL sample("https://www.google.com/");
+  base::android::ScopedJavaLocalRef<JGURL> j_v2 =
+      jni_zero::ToJniType<JGURL>(sample);
+  GURL cb_received;
+  auto j_cb = base::android::ToJniCallback<JGURL>(base::BindOnce(
+      [](GURL* out, GURL url) { *out = std::move(url); }, &cb_received));
+  base::android::RunObjectCallbackAndroid(j_cb, j_v2);
+  if (jni_zero::FromJniType<GURL>(j_v2) != sample || cb_received != sample) {
+    env->ThrowNew(env->FindClass("java/lang/AssertionError"),
+                  "GURL conversion mismatch");
+    return;
   }
 }
 

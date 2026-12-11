@@ -337,9 +337,6 @@ class JavaType:
       return f'::jni_zero::JniRawPtr<{inner_cpp}>'
     raise ValueError(f'Unknown safe pointer type: {self.java_class}')
 
-  def is_collection(self):
-    return not self.is_array() and self.java_class in COLLECTION_CLASSES
-
   def is_safe_pointer(self):
     return bool(self.java_class and self.java_class.is_safe_pointer())
 
@@ -425,20 +422,36 @@ class JavaType:
       ret += '?'
     return ret
 
-  def to_mirror_cpp(self, fully_qualified=True):
-    if not self.enable_mirror():
-      return self.to_cpp()
+  def _to_mirror_cpp_impl(self, *, fully_qualified, resolve_type_params):
     dim = self.array_dimensions
     if self.java_class:
-      ret = self.java_class.to_mirror_cpp(fully_qualified=fully_qualified)
-      if self.generics:
-        ret += '<%s>' % ', '.join(
-            g.to_mirror_cpp(fully_qualified=fully_qualified)
-            for g in self.generics)
+      if resolve_type_params and (upper_bound :=
+                                  self.java_class.upper_bound_type):
+        ret = upper_bound._to_mirror_cpp_impl(
+            fully_qualified=fully_qualified,
+            resolve_type_params=resolve_type_params)
+      else:
+        ret = self.java_class.to_mirror_cpp(fully_qualified=fully_qualified)
+        if self.generics:
+          ret += '<%s>' % ', '.join(
+              g._to_mirror_cpp_impl(fully_qualified=fully_qualified,
+                                    resolve_type_params=resolve_type_params)
+              for g in self.generics)
     else:
       ret = CPP_UNDERLYING_TYPE_BY_JAVA_TYPE.get(
           self.non_array_full_name_with_slashes, 'jobject')
     return ('JArray<' * dim) + ret + ('>' * dim)
+
+  def to_mirror_cpp(self, fully_qualified=True):
+    if not self.enable_mirror():
+      return self.to_cpp()
+    return self._to_mirror_cpp_impl(fully_qualified=fully_qualified,
+                                    resolve_type_params=False)
+
+  def to_jni_cpp_type(self, fully_qualified=True):
+    """Returns the concrete JNI C++ type, ignoring converted_type."""
+    return self._to_mirror_cpp_impl(fully_qualified=fully_qualified,
+                                    resolve_type_params=True)
 
   def to_proxy(self):
     """Converts to types used over JNI boundary."""

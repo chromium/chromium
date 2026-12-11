@@ -50,7 +50,7 @@ template <>
 inline ScopedJavaLocalRef<jobject> ToJniType<DisclaimerStatus>(
     JNIEnv* env,
     const DisclaimerStatus& val) {
-  return ToJavaInteger(env, std::to_underlying(val));
+  return ToJniType<JInteger>(std::to_underlying(val));
 }
 
 }  // namespace jni_zero

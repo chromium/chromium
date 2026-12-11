@@ -10,10 +10,75 @@
 #include <jni.h>
 #include <stdint.h>
 
+#include <concepts>
+#include <utility>
+
 #include "third_party/jni_zero/java_refs.h"
+#include "third_party/jni_zero/system_jni/Boolean_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Collection_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Double_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Float_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Integer_shared_jni.h"
+#include "third_party/jni_zero/system_jni/List_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Long_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Map_shared_jni.h"
+#include "third_party/jni_zero/system_jni/Set_shared_jni.h"
 #include "third_party/jni_zero/type_conversions.h"
 
 namespace jni_zero {
+
+namespace internal {
+
+template <typename T>
+struct _JCollectionElementType {
+  using type = void;
+};
+
+template <typename T>
+struct _JCollectionElementType<::java::util::_JCollection<T>*> {
+  using type = T;
+};
+
+template <typename T>
+struct _JCollectionElementType<::java::util::_JList<T>*> {
+  using type = T;
+};
+
+template <typename T>
+struct _JCollectionElementType<::java::util::_JSet<T>*> {
+  using type = T;
+};
+
+template <typename T>
+concept IsJCollectionLike =
+    IsJobject<typename _JCollectionElementType<T>::type>;
+
+template <typename T>
+concept IsJList =
+    IsJCollectionLike<T> &&
+    std::same_as<T, JList<typename _JCollectionElementType<T>::type>>;
+
+template <typename T>
+concept IsJCollection =
+    IsJCollectionLike<T> &&
+    std::same_as<T, JCollection<typename _JCollectionElementType<T>::type>>;
+
+template <typename T>
+struct _JMapTypes {
+  static constexpr bool value = false;
+};
+
+template <typename K, typename V>
+struct _JMapTypes<::java::util::_JMap<K, V>*> {
+  static constexpr bool value = true;
+  using key_type = K;
+  using value_type = V;
+};
+
+template <typename T>
+concept IsJMap = _JMapTypes<T>::value;
+
+}  // namespace internal
 
 // A wrapper around NewStringUTF(), so technically accepts MUTF-8.
 ScopedJavaLocalRef<jstring> NewAsciiString(JNIEnv* env, const char* str);
@@ -49,14 +114,19 @@ ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
                                     JavaRef<jobject> list,
                                     int32_t idx,
                                     JavaRef<jobject> value);
-// Helper that calls ToJniType on the value before calling ListSet.
-template <typename V>
-  requires(!IsJavaRef<V>)
-inline ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
-                                           JavaRef<jobject> list,
-                                           int32_t idx,
-                                           const V& value) {
-  return ListSet(env, list, idx, ToJniType(env, value));
+// Typed helper that calls internal::ToJniArg<T> on the value before calling
+// ListSet.
+template <IsJavaRef RefType, typename V>
+  requires internal::IsJList<typename RefType::JavaType>
+inline ScopedJavaLocalRef<typename internal::_JCollectionElementType<
+    typename RefType::JavaType>::type>
+ListSet(JNIEnv* env, const RefType& list, int32_t idx, V&& value) {
+  internal::AssumeThreadEnv(env);
+  using T = typename internal::_JCollectionElementType<
+      typename RefType::JavaType>::type;
+  return ListSet(env, list.template As<jobject>(), idx,
+                 internal::ToJniArg<T>(std::forward<V>(value)))
+      .template As<T>();
 }
 
 //
@@ -65,13 +135,16 @@ inline ScopedJavaLocalRef<jobject> ListSet(JNIEnv* env,
 bool CollectionAdd(JNIEnv* env,
                    JavaRef<jobject> collection,
                    JavaRef<jobject> value);
-// Helper that calls ToJniType on the value before calling CollectionAdd.
-template <typename V>
-  requires(!IsJavaRef<V>)
-inline ScopedJavaLocalRef<jobject> CollectionAdd(JNIEnv* env,
-                                                 JavaRef<jobject> collection,
-                                                 const V& value) {
-  return CollectionAdd(env, collection, ToJniType(env, value));
+// Typed helper that calls internal::ToJniArg<T> on the value before calling
+// CollectionAdd.
+template <IsJavaRef RefType, typename V>
+  requires internal::IsJCollectionLike<typename RefType::JavaType>
+inline bool CollectionAdd(JNIEnv* env, const RefType& collection, V&& value) {
+  internal::AssumeThreadEnv(env);
+  using T = typename internal::_JCollectionElementType<
+      typename RefType::JavaType>::type;
+  return CollectionAdd(env, collection.template As<jobject>(),
+                       internal::ToJniArg<T>(std::forward<V>(value)));
 }
 
 bool CollectionRemove(JNIEnv* env,
@@ -99,14 +172,22 @@ ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
                                    JavaRef<jobject> key,
                                    JavaRef<jobject> value);
 
-// Helper that calls ToJniType on the key and value before calling MapPut.
-template <typename K, typename V>
-  requires(!IsJavaRef<K> || !IsJavaRef<V>)
-inline ScopedJavaLocalRef<jobject> MapPut(JNIEnv* env,
-                                          JavaRef<jobject> map,
-                                          const K& key,
-                                          const V& value) {
-  return MapPut(env, map, ToJniType(env, key), ToJniType(env, value));
+// Typed helper that calls internal::ToJniArg<JK>/<JV> on the key and value
+// before calling MapPut.
+template <IsJavaRef RefType, typename K, typename V>
+  requires internal::IsJMap<typename RefType::JavaType>
+inline ScopedJavaLocalRef<
+    typename internal::_JMapTypes<typename RefType::JavaType>::value_type>
+MapPut(JNIEnv* env, const RefType& map, K&& key, V&& value) {
+  internal::AssumeThreadEnv(env);
+  using JK =
+      typename internal::_JMapTypes<typename RefType::JavaType>::key_type;
+  using JV =
+      typename internal::_JMapTypes<typename RefType::JavaType>::value_type;
+  return MapPut(env, map.template As<jobject>(),
+                internal::ToJniArg<JK>(std::forward<K>(key)),
+                internal::ToJniArg<JV>(std::forward<V>(value)))
+      .template As<JV>();
 }
 
 bool MapContainsKey(JNIEnv* env, JavaRef<jobject> map, JavaRef<jobject> key);
@@ -116,28 +197,59 @@ ScopedJavaLocalRef<jobject> MapRemove(JNIEnv* env,
                                       JavaRef<jobject> key);
 
 int32_t MapSize(JNIEnv* env, JavaRef<jobject> map);
+
 //
 // Boxed types
 //
-bool FromJavaBoolean(JNIEnv* env, JavaRef<jobject> val);
+template <>
+struct FromJniTrait<bool, JBoolean> {
+  static bool Convert(JNIEnv* env, JavaRef<JBoolean> val);
+};
 
-ScopedJavaLocalRef<jobject> ToJavaBoolean(JNIEnv* env, bool val);
+template <>
+struct ToJniTrait<JBoolean, bool> {
+  static ScopedJavaLocalRef<JBoolean> Convert(JNIEnv* env, bool val);
+};
 
-int32_t FromJavaInteger(JNIEnv* env, JavaRef<jobject> val);
+template <>
+struct FromJniTrait<int32_t, JInteger> {
+  static int32_t Convert(JNIEnv* env, JavaRef<JInteger> val);
+};
 
-ScopedJavaLocalRef<jobject> ToJavaInteger(JNIEnv* env, int32_t val);
+template <>
+struct ToJniTrait<JInteger, int32_t> {
+  static ScopedJavaLocalRef<JInteger> Convert(JNIEnv* env, int32_t val);
+};
 
-int64_t FromJavaLong(JNIEnv* env, JavaRef<jobject> val);
+template <>
+struct FromJniTrait<int64_t, JLong> {
+  static int64_t Convert(JNIEnv* env, JavaRef<JLong> val);
+};
 
-ScopedJavaLocalRef<jobject> ToJavaLong(JNIEnv* env, int64_t val);
+template <>
+struct ToJniTrait<JLong, int64_t> {
+  static ScopedJavaLocalRef<JLong> Convert(JNIEnv* env, int64_t val);
+};
 
-float FromJavaFloat(JNIEnv* env, JavaRef<jobject> val);
+template <>
+struct FromJniTrait<float, JFloat> {
+  static float Convert(JNIEnv* env, JavaRef<JFloat> val);
+};
 
-ScopedJavaLocalRef<jobject> ToJavaFloat(JNIEnv* env, float val);
+template <>
+struct ToJniTrait<JFloat, float> {
+  static ScopedJavaLocalRef<JFloat> Convert(JNIEnv* env, float val);
+};
 
-double FromJavaDouble(JNIEnv* env, JavaRef<jobject> val);
+template <>
+struct FromJniTrait<double, JDouble> {
+  static double Convert(JNIEnv* env, JavaRef<JDouble> val);
+};
 
-ScopedJavaLocalRef<jobject> ToJavaDouble(JNIEnv* env, double val);
+template <>
+struct ToJniTrait<JDouble, double> {
+  static ScopedJavaLocalRef<JDouble> Convert(JNIEnv* env, double val);
+};
 
 //
 // android.os.Process

@@ -265,8 +265,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniArray(                                                     \
-        env,                                                                                       \
+    auto converted_ret = jni_zero::ToJniType<JArray<::org::jni_zero::JSampleForAnnotationProcessor>>( \
         std::move(return_value),                                                                   \
         static_cast<jclass>(__arrayClazz)).Release();                                              \
     return converted_ret;                                                                          \
@@ -291,7 +290,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniArray(env, std::move(return_value)).Release();             \
+    auto converted_ret = jni_zero::ToJniType<JArray<int32_t>>(std::move(return_value)).Release();  \
     return converted_ret;                                                                          \
   }                                                                                                \
                                                                                                    \
@@ -314,7 +313,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniType(env, std::move(return_value)).Release();              \
+    auto converted_ret = jni_zero::ToJniType<jstring>(std::move(return_value)).Release();          \
     return converted_ret;                                                                          \
   }                                                                                                \
                                                                                                    \
@@ -337,8 +336,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniArray(                                                     \
-        env,                                                                                       \
+    auto converted_ret = jni_zero::ToJniType<JArray<jstring>>(                                     \
         std::move(return_value),                                                                   \
         jni_zero::g_string_class).Release();                                                       \
     return converted_ret;                                                                          \
@@ -614,19 +612,14 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       int16_t zshort,                                                                              \
       bool zbool) {                                                                                \
     ::jni_zero::internal::AssumeTrustedThreadEnv(env);                                             \
-    int zint_converted = jni_zero::internal::PrimitiveConvert<int, int32_t>::FromJniType(          \
-        env,                                                                                       \
-        zint);                                                                                     \
-    std::vector<int32_t> ints_converted = jni_zero::FromJniArray<std::vector<int32_t>>(            \
-        env,                                                                                       \
-        jni_zero::JavaRef<jintArray>::CreateLeaky(env, static_cast<jintArray>(ints)));             \
+    int zint_converted = jni_zero::FromJniType<int>(zint);                                         \
+    std::vector<int32_t> ints_converted = jni_zero::FromJniType<std::vector<int32_t>>(             \
+        jni_zero::CreateLeaky(env, static_cast<JArray<int32_t>>(ints)));                           \
     auto longs_ref = jni_zero::JavaRef<JArray<int64_t>>::CreateLeaky(env,                          \
         static_cast<JArray<int64_t>>(longs));                                                      \
     auto shorts_ref = jni_zero::JavaRef<JArray<int16_t>>::CreateLeaky(env,                         \
         static_cast<JArray<int16_t>>(shorts));                                                     \
-    int zchar_converted = jni_zero::internal::PrimitiveConvert<int, uint16_t>::FromJniType(        \
-        env,                                                                                       \
-        zchar);                                                                                    \
+    int zchar_converted = jni_zero::FromJniType<int>(zchar);                                       \
     auto chars_ref = jni_zero::JavaRef<JArray<uint16_t>>::CreateLeaky(env,                         \
         static_cast<JArray<uint16_t>>(chars));                                                     \
     auto bytes_ref = jni_zero::JavaRef<JArray<int8_t>>::CreateLeaky(env,                           \
@@ -719,7 +712,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
       }                                                                                            \
     };                                                                                             \
     auto return_value = dependent_context(0);                                                      \
-    auto converted_ret = jni_zero::ToJniArray(env, std::move(return_value)).Release();             \
+    auto converted_ret = jni_zero::ToJniType<JArray<int32_t>>(std::move(return_value)).Release();  \
     return converted_ret;                                                                          \
   }                                                                                                \
                                                                                                    \
@@ -758,17 +751,13 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
     auto strings_ref = jni_zero::JavaRef<JArray<jstring>>::CreateLeaky(env,                        \
         static_cast<JArray<jstring>>(strings));                                                    \
     std::string convertedString_converted = jni_zero::FromJniType<std::string>(                    \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, convertedString));                            \
-    std::vector<std::string> convertedStrings_converted = jni_zero::FromJniArray<std::vector<std::string>>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobjectArray>::CreateLeaky(env, static_cast<jobjectArray>(convertedStrings))); \
+        jni_zero::CreateLeaky(env, static_cast<jstring>(convertedString)));                        \
+    std::vector<std::string> convertedStrings_converted = jni_zero::FromJniType<std::vector<std::string>>( \
+        jni_zero::CreateLeaky(env, static_cast<JArray<jstring>>(convertedStrings)));               \
     std::optional<std::string> optionalString_converted = jni_zero::FromJniType<std::optional<std::string>>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, optionalString));                             \
+        jni_zero::CreateLeaky(env, static_cast<jstring>(optionalString)));                         \
     std::optional<void(*)(const std::vector<bool>&)> funcType_converted = jni_zero::FromJniType<std::optional<void(*)(const std::vector<bool>&)>>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, funcType));                                   \
+        jni_zero::CreateLeaky(env, static_cast<::java::util::function::JConsumer<::java::lang::JBoolean>>(funcType))); \
     auto tStruct_ref = jni_zero::JavaRef<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>::CreateLeaky(env, \
         static_cast<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>(tStruct));          \
     auto structs_ref = jni_zero::JavaRef<JArray<::org::jni_zero::JSampleForAnnotationProcessor_TestStruct>>::CreateLeaky(env, \
@@ -776,8 +765,7 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
     auto obj_ref = jni_zero::JavaRef<jobject>::CreateLeaky(env,                                    \
         obj);                                                                                      \
     jni_zero::tests::CPPClass convertedObj_converted = jni_zero::FromJniType<jni_zero::tests::CPPClass>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobject>::CreateLeaky(env, convertedObj));                               \
+        jni_zero::CreateLeaky(env, convertedObj));                                                 \
     auto objects_ref = jni_zero::JavaRef<JArray<jobject>>::CreateLeaky(env,                        \
         static_cast<JArray<jobject>>(objects));                                                    \
     auto nestedInterface_ref = jni_zero::JavaRef<::org::stubs::JMyClass_SecondNestedInterface>::CreateLeaky(env, \
@@ -786,9 +774,8 @@ static void YouForgotToCallMacro_DEFINE_JNI_SampleForAnnotationProcessor() {}
         static_cast<::android::view::JView>(view));                                                \
     auto context_ref = jni_zero::JavaRef<::android::content::JContext>::CreateLeaky(env,           \
         static_cast<::android::content::JContext>(context));                                       \
-    std::vector<jni_zero::tests::CPPClass> convertedObjects_converted = jni_zero::FromJniArray<std::vector<jni_zero::tests::CPPClass>>( \
-        env,                                                                                       \
-        jni_zero::JavaRef<jobjectArray>::CreateLeaky(env, static_cast<jobjectArray>(convertedObjects))); \
+    std::vector<jni_zero::tests::CPPClass> convertedObjects_converted = jni_zero::FromJniType<std::vector<jni_zero::tests::CPPClass>>( \
+        jni_zero::CreateLeaky(env, static_cast<JArray<jobject>>(convertedObjects)));               \
     /* Lambda required to make "if constexpr" work properly. */                                    \
     auto dependent_context = [&](auto) {                                                           \
       /* Lambda required to disambiguate overloads. */                                             \

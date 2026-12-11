@@ -63,7 +63,7 @@ void ConvertOrGetNonOwningJavaRef(JNIEnv* env,
                                   JavaRef<jobject> obj,
                                   JavaRef<jobjectArray> obj_arr,
                                   JavaRef<JArray<jstring>> str_arr) {
-  (void)obj.ConvertTo<JavaRef<jstring>>(env);  // expected-error {{no matching member function for call to 'ConvertTo'}}
+  (void)obj.ConvertTo<JavaRef<jstring>>();  // expected-error {{no matching member function for call to 'ConvertTo'}}
   (void)obj_arr.GetAs<JavaRef<jstring>>(env, 0);  // expected-error@*:* {{no matching member function for call to 'ConvertTo'}}
   (void)str_arr.GetAs<JavaRef<jstring>>(env, 0);  // expected-error@*:* {{no matching member function for call to 'ConvertTo'}}
   (void)FromJniType<std::optional<JavaRef<jobject>>>(env, obj);  // expected-error@*:* {{Failed to find a FromJniType specialization for the given type}}
@@ -81,6 +81,14 @@ JavaRef<jobject> ReturnMovedLocalScopedRef() {
 void BindDanglingFromOptionalScopedLocalRef() {
   [[maybe_unused]] JavaRef<jobject> dangling =
       *std::optional<ScopedJavaLocalRef<jobject>>();  // expected-error {{object backing the pointer will be destroyed at the end of the full-expression}}
+}
+
+void FromJniTypeDeletedRvalueAndLeaked(JNIEnv* env,
+                                       jobject raw,
+                                       JavaRef<jobject> obj) {
+  (void)FromJniType<JavaRef<jobject>>(AdoptRef(env, raw));  // expected-error {{call to deleted function 'FromJniType'}}
+  (void)FromJniType<const JavaRef<jobject>&>(JavaRef<jobject>::CreateLeaky(env, raw));  // expected-error {{call to deleted function 'FromJniType'}}
+  (void)FromJniType<LeakedJavaGlobalRef<jobject>>(obj);  // expected-error@*:* {{Cannot convert to LeakedJavaGlobalRef}}
 }
 
 }  // namespace jni_zero

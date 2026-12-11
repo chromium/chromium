@@ -49,7 +49,7 @@ void DevUiModuleProvider::InstallModule(
   // This should always return, since there is no InfoBar UI to retry (thus
   // avoiding crbug.com/41477766 and crbug.com/41477779).
   Java_DevUiModuleProvider_installModule(
-      env, base::android::ToJniCallback(env, std::move(on_complete)));
+      env, base::android::ToJniCallback<JBoolean>(std::move(on_complete)));
 }
 
 void DevUiModuleProvider::EnsureLoaded() {

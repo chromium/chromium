@@ -59,19 +59,6 @@ int64_t TimeToJavaMs(base::Time time) {
 }  // namespace
 
 namespace jni_zero {
-template <>
-inline std::vector<int64_t> FromJniType<std::vector<int64_t>>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_object) {
-  return FromJniArray<std::vector<int64_t>>(env, j_object);
-}
-
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType<std::vector<int64_t>>(
-    JNIEnv* env,
-    const std::vector<int64_t>& vec) {
-  return ScopedJavaLocalRef<jobject>(ToJniArray(env, vec));
-}
 
 // Declared before `BrowsingHistoryBridge_jni.h`, which instantiates them, and
 // defined after it because the implementations call

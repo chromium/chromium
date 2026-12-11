@@ -79,6 +79,7 @@ struct _JniFuncMappings;
 
 template <typename T>
 concept IsJobject =
+    std::is_pointer_v<T> && requires { sizeof(std::remove_pointer_t<T>); } &&
     std::derived_from<std::remove_pointer_t<T>, std::remove_pointer_t<jobject>>;
 
 // The "jobject" type is basically the "any" type, so we use this concept to
@@ -173,6 +174,19 @@ struct _JArrayElementType<jobjectArray> {
 template <typename T>
   requires internal::IsJobject<T>
 class _JObjectArray : public _jobjectArray {};
+
+template <typename T>
+  requires internal::IsJobject<T>
+struct _JArrayElementType<_JObjectArray<T>*> {
+  using type = T;
+};
+
+template <typename T>
+concept IsJObjectArray = IsJobject<typename _JArrayElementType<T>::type>;
+
+template <typename T>
+concept IsJPrimitiveArray =
+    IsPrimitiveType<typename _JArrayElementType<T>::type>;
 
 template <typename T>
 struct _JArrayHelper;
@@ -353,8 +367,8 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefBase<jobject> {
   // calling FromJniType.
   template <typename To>
     requires(!IsNonOwningJavaRef<To>)
-  To ConvertTo(JNIEnv* env) const {
-    return FromJniType<To>(env, As<jobject>());
+  To ConvertTo() const {
+    return FromJniType<To>(As<jobject>());
   }
 
  protected:
@@ -429,6 +443,14 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefTypedBase : public Base {
 
   T obj() const { return static_cast<T>(this->obj_); }
 
+  // Convert this JavaRef<T> to the corresponding C++ type by calling
+  // FromJniType with the concrete JavaRef<T> type.
+  template <typename To>
+    requires(!IsNonOwningJavaRef<To>)
+  To ConvertTo() const {
+    return FromJniType<To>(this->template As<T>());
+  }
+
   // Define this only when the _jni.h header has been #included.
   const jni_zero_internal::_CalledByNatives<T>* operator->() const
     requires HasCalledByNatives<T>
@@ -462,7 +484,7 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefTypedBase : public Base {
     if constexpr (IsJobject<U>) {
       return Get(env, index).template As<U>();
     } else {
-      return Get(env, index).template ConvertTo<U>(env);
+      return Get(env, index).template ConvertTo<U>();
     }
   }
 
@@ -523,6 +545,14 @@ class JNI_ZERO_TRIVIAL_ABI
     return static_cast<JArray<T>>(JavaRefBase<jobject>::obj());
   }
 
+  // Convert this JArray<T> reference to the corresponding C++ type by calling
+  // FromJniType with the concrete JavaRef<JArray<T>> type.
+  template <typename To>
+    requires(!IsNonOwningJavaRef<To>)
+  To ConvertTo() const {
+    return FromJniType<To>(this->template As<JArray<T>>());
+  }
+
   ScopedJavaLocalRef<T> Get(JNIEnv* env, size_t index) const;
 
   template <typename U>
@@ -531,7 +561,7 @@ class JNI_ZERO_TRIVIAL_ABI
     if constexpr (IsJobject<U>) {
       return Get(env, index).template As<U>();
     } else {
-      return Get(env, index).template ConvertTo<U>(env);
+      return Get(env, index).template ConvertTo<U>();
     }
   }
 
@@ -576,7 +606,8 @@ class JNI_ZERO_TRIVIAL_ABI JavaRefBase<_JObjectArray<T>*>
 }  // namespace internal
 
 template <typename T>
-concept IsJavaRef = std::is_base_of_v<jni_zero::internal::JavaRefBase<jobject>,
+concept IsJavaRef = requires { sizeof(std::remove_cvref_t<T>); } &&
+                    std::is_base_of_v<jni_zero::internal::JavaRefBase<jobject>,
                                       std::remove_cvref_t<T>>;
 
 // Non-owning parameter reference for Java objects. Accepts JavaRef<T>,
@@ -1120,29 +1151,107 @@ inline ScopedJavaLocalRef<T> JavaRefTypedBase<_JObjectArray<T>*, Base>::Get(
 
 }  // namespace internal
 
-// Identity overload for FromJniType when the destination type is an owning
-// JavaRef (e.g., ScopedJavaLocalRef or ScopedJavaGlobalRef).
+// Identity overloads for FromJniType when the destination type is already a
+// JavaRef.
+
+// Casts an existing JavaRef to a const lvalue reference to a compatible
+// non-owning JavaRef (e.g. JavaRef<T>&) without creating a new JNI reference.
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           std::is_lvalue_reference_v<T> && internal::IsNonOwningJavaRef<T>)
+inline const JavaRef<typename std::remove_cvref_t<T>::JavaType>& FromJniType(
+    const RefType& obj JNI_ZERO_LIFETIME_BOUND) {
+  using DestJType = typename std::remove_cvref_t<T>::JavaType;
+  using SrcJType = typename RefType::JavaType;
+  static_assert(internal::IsConvertibleJObject<DestJType, SrcJType>,
+                "Cannot convert between incompatible JavaRef types.");
+  static_assert(std::is_const_v<std::remove_reference_t<T>>,
+                "JavaRef reference conversions must be const.");
+  return obj.template As<DestJType>();
+}
+
+// Casts an existing JavaRef to a compatible non-owning JavaRef by value
+// without creating a new JNI reference.
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           !std::is_lvalue_reference_v<T> && internal::IsNonOwningJavaRef<T>)
+inline std::remove_cvref_t<T> FromJniType(
+    const RefType& obj JNI_ZERO_LIFETIME_BOUND) {
+  using DestJType = typename std::remove_cvref_t<T>::JavaType;
+  using SrcJType = typename RefType::JavaType;
+  static_assert(internal::IsConvertibleJObject<DestJType, SrcJType>,
+                "Cannot convert between incompatible JavaRef types.");
+  return obj.template As<DestJType>();
+}
+
+// Disallow binding an lvalue reference return to a temporary JavaRef, or
+// converting a temporary owning JavaRef (e.g. AdoptRef()) into a non-owning
+// JavaRef (which would dangle once the temporary is destroyed).
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           internal::IsNonOwningJavaRef<T> &&
+           (std::is_lvalue_reference_v<T> ||
+            !internal::IsNonOwningJavaRef<RefType>))
+void FromJniType(const RefType&&) = delete;
+
+// Legacy 2-arg forwarders for non-owning JavaRef conversions passing JNIEnv*.
+// The concrete `const JavaRef<jobject>&` overload matches type_conversions.h's
+// unconstrained V1 base template so C++20 partial ordering ranks it strictly
+// more specialized when the argument has static type `JavaRef<jobject>`.
+template <typename T>
+  requires(IsJavaRef<T> && internal::IsNonOwningJavaRef<T>)
+inline decltype(auto) FromJniType(JNIEnv* env,
+                                  const JavaRef<jobject>& obj
+                                      JNI_ZERO_LIFETIME_BOUND) {
+  return FromJniType<T>(obj);
+}
+
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           !std::same_as<RefType, JavaRef<jobject>> &&
+           internal::IsNonOwningJavaRef<T>)
+inline decltype(auto) FromJniType(JNIEnv* env,
+                                  const RefType& obj JNI_ZERO_LIFETIME_BOUND) {
+  return FromJniType<T>(obj);
+}
+
+// Converts an existing JavaRef to an owning JavaRef (ScopedJavaLocalRef or
+// ScopedJavaGlobalRef). Moving an rvalue owning ref into a compatible ref of
+// the same kind transfers ownership without creating a new JNI reference; all
+// other conversions create a new JNI reference of the requested kind.
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           !internal::IsNonOwningJavaRef<T>)
+inline std::remove_cvref_t<T> FromJniType(RefType&& obj) {
+  using DecayedT = std::remove_cvref_t<T>;
+  using DestJType = typename DecayedT::JavaType;
+  using SrcJType = typename std::remove_cvref_t<RefType>::JavaType;
+  static_assert(internal::IsConvertibleJObject<DestJType, SrcJType>,
+                "Cannot convert between incompatible JavaRef types.");
+  static_assert(!std::same_as<DecayedT, LeakedJavaGlobalRef<DestJType>>,
+                "Cannot convert to LeakedJavaGlobalRef; use "
+                "ScopedJavaLocalRef or ScopedJavaGlobalRef.");
+  if constexpr (!std::same_as<DecayedT, LeakedJavaGlobalRef<DestJType>>) {
+    return DecayedT(std::forward<RefType>(obj));
+  }
+}
+
+// Legacy 2-arg forwarders for owning JavaRef conversions passing JNIEnv*.
 template <typename T>
   requires(IsJavaRef<T> && !internal::IsNonOwningJavaRef<T>)
-inline T FromJniType(JNIEnv* env, const JavaRef<jobject>& obj) {
-  return static_cast<T>(obj);
+inline std::remove_cvref_t<T> FromJniType(JNIEnv* env,
+                                          const JavaRef<jobject>& obj) {
+  internal::AssumeThreadEnv(env);
+  return FromJniType<T>(obj);
 }
 
-// Identity overload for FromJniType when the destination type is a non-owning
-// JavaRef (e.g., JavaRef<T> or const JavaRef<T>&). Lifetime-bound so returning
-// a non-owning JavaRef from a @CalledByNative method fails to compile.
-template <typename T>
-  requires internal::IsNonOwningJavaRef<T>
-inline T FromJniType(JNIEnv* env,
-                     const JavaRef<jobject>& obj JNI_ZERO_LIFETIME_BOUND) {
-  return static_cast<const std::remove_cvref_t<T>&>(obj);
-}
-
-// Identity overload for ToJniType when the input type is already a JavaRef.
-template <typename T>
-  requires IsJavaRef<T>
-inline decltype(auto) ToJniType(JNIEnv* env, T&& arg) {
-  return std::forward<T>(arg);
+template <typename T, typename RefType>
+  requires(IsJavaRef<T> && IsJavaRef<RefType> &&
+           !std::same_as<RefType, JavaRef<jobject>> &&
+           !internal::IsNonOwningJavaRef<T>)
+inline std::remove_cvref_t<T> FromJniType(JNIEnv* env, const RefType& obj) {
+  internal::AssumeThreadEnv(env);
+  return FromJniType<T>(obj);
 }
 
 }  // namespace jni_zero

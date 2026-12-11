@@ -245,19 +245,18 @@ _VARIANCE_REGEX = re.compile(r'^\s*(?:in|out)\s+')
 def _parse_type_params(type_resolver, value):
   if not value:
     return java_types.EMPTY_TYPE_PARAM_LIST
-  params = []
+  raw_params = []
   # E.g. <T : List<String>, out P>
   for param_str in parse_common.split_by_delimiter(value, ','):
     param_str = _VARIANCE_REGEX.sub('', param_str)
-    upper_bound_type = java_types.OBJECT
     if ':' in param_str:
       name, bound_str = param_str.split(':', 1)
-      upper_bound_type = _parse_type(type_resolver, bound_str)
+      raw_params.append((name.strip(), bound_str.strip()))
     else:
-      name = param_str
-    params.append(java_types.JavaTypeParam.make(name.strip(), upper_bound_type))
+      raw_params.append((param_str.strip(), None))
 
-  return java_types.JavaTypeParamList(params)
+  return parse_common.resolve_type_params(type_resolver, raw_params,
+                                          _parse_type)
 
 
 # E.g. names: @JniType("std::string") String

@@ -543,9 +543,8 @@ void StartShouldInterceptRequest(
       "shouldInterceptRequest");
   Java_ShouldInterceptRequestMediator_shouldInterceptRequestFromNative(
       env, obj, request,
-      base::android::ToJniCallback(
-          env, base::BindOnce(&OnShouldInterceptCallback, request_started,
-                              std::move(callback))));
+      base::android::ToJniCallback<jobject>(base::BindOnce(
+          &OnShouldInterceptCallback, request_started, std::move(callback))));
 }
 
 using HeaderInterceptorUpdates =

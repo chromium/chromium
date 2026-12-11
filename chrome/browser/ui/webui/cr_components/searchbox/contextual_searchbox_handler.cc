@@ -3053,10 +3053,9 @@ void ContextualSearchboxHandler::ShowDrivePicker(
   drive_picker_bridge_.Reset(DrivePickerBridgeJni::start(
       env, window, profile_,
       /*needsConsent=*/status != DisclaimerStatus::kAccepted,
-      base::android::ToJniCallback(
-          env, base::BindOnce(&ContextualSearchboxHandler::OnDriveFilesPicked,
-                              weak_ptr_factory_.GetWeakPtr()))
-          .As<JJniOnceCallback<JList<JDriveAttachmentMetadata>>>()));
+      base::android::ToJniCallback<JList<JDriveAttachmentMetadata>>(
+          base::BindOnce(&ContextualSearchboxHandler::OnDriveFilesPicked,
+                         weak_ptr_factory_.GetWeakPtr()))));
 }
 
 void ContextualSearchboxHandler::OnDriveFilesPicked(
@@ -3067,9 +3066,9 @@ void ContextualSearchboxHandler::OnDriveFilesPicked(
     return;
   }
   ProcessPickedDriveFiles(
-      jni_zero::FromJniCollection<std::vector<
+      jni_zero::FromJniType<std::vector<
           contextual_search::ContextualSearchSessionHandle::DriveUploadParams>>(
-          jni_zero::AttachCurrentThread(), j_files));
+          j_files.As<JCollection<jobject>>()));
 }
 
 void ContextualSearchboxHandler::ProcessPickedDriveFiles(

@@ -303,6 +303,47 @@ def make_java_type(type_resolver, *, value, parsed_value, java_class,
                              generics=generics)
 
 
+def resolve_type_params(type_resolver, raw_params, parse_type_fn):
+  """Resolves (name, bound_str) pairs into a JavaTypeParamList.
+
+  Handles self-referential and mutually-recursive bounds (e.g.
+  `class Foo<E extends Enum<E>>` or `<B extends A, A extends Foo>`) by first
+  registering placeholder type parameters so bounds can reference sibling
+  parameters, then unwrapping chained type-parameter bounds to their concrete
+  upper bound (falling back to Object on cycles).
+  """
+  # Pass 1: register placeholder type parameters (bounded by Object) so
+  # parse_type_fn can resolve bounds that reference this or sibling type params
+  # (e.g. `E extends Comparable<E>` or `B extends A`).
+  bound_resolver = type_resolver.make_method_resolver(
+      type_params=java_types.JavaTypeParamList([
+          java_types.JavaTypeParam.make(name, java_types.OBJECT)
+          for name, _ in raw_params
+      ]))
+  bounds = {
+      name: (parse_type_fn(bound_resolver, bound_str)
+             if bound_str else java_types.OBJECT)
+      for name, bound_str in raw_params
+  }
+
+  # Pass 2: follow chained type-parameter bounds (e.g. C -> B -> A -> Foo) to
+  # the underlying concrete Java type, guarding against cycles with |visited|.
+  def unwrap_bound(bound):
+    visited = set()
+    while bound.is_generic_type() and not bound.is_array():
+      target_name = bound.java_class.full_name_with_slashes
+      if target_name in visited:
+        return java_types.OBJECT
+      visited.add(target_name)
+      bound = bounds.get(target_name, bound.java_class.upper_bound_type)
+    return bound
+
+  return java_types.JavaTypeParamList([
+      java_types.JavaTypeParam.make(name, unwrap_bound(bounds[name]))
+      for name, _ in raw_params
+  ])
+
+
 _NATIVE_METHODS_INTERFACE_REGEX = re.compile(
     r'@NativeMethods[\S\s]+?'
     r'(?P<visibility>public)?\s*\binterface\s*'

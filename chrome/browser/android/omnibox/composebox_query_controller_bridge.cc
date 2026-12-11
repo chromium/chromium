@@ -79,14 +79,15 @@ template <>
 inline omnibox::InputType FromJniType<omnibox::InputType>(
     JNIEnv* env,
     const JavaRef<jobject>& val) {
-  return static_cast<omnibox::InputType>(FromJavaInteger(env, val));
+  return static_cast<omnibox::InputType>(
+      FromJniType<int32_t>(val.As<JInteger>()));
 }
 
 template <>
 inline ScopedJavaLocalRef<jobject> ToJniType<omnibox::InputType>(
     JNIEnv* env,
     const omnibox::InputType& val) {
-  return ToJavaInteger(env, std::to_underlying(val));
+  return ToJniType<JInteger>(std::to_underlying(val));
 }
 }  // namespace jni_zero
 

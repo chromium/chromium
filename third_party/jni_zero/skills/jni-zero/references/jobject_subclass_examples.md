@@ -144,7 +144,7 @@ for (jsize i = 0; i < length; ++i) {
 
 ```cpp
 for (auto str : strs.CreateView(env)) {
-  std::string s = str.ConvertTo<std::string>(env);
+  std::string s = str.ConvertTo<std::string>();
   // ...
 }
 ```

@@ -124,8 +124,7 @@ class AutofillClientProviderTest : public AutofillClientProviderBaseTest {
         }));
     test::Java_AutofillClientProviderTestUtils_setAutofillAvailability(
         base::android::AttachCurrentThread(),
-        jni_zero::ToJniType<int32_t>(base::android::AttachCurrentThread(),
-                                     static_cast<int>(availability)));
+        jni_zero::ToJniType<JInteger>(static_cast<int>(availability)));
   }
 };
 
