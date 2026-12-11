@@ -84,6 +84,9 @@ ImmersiveModeControllerMac::ImmersiveModeControllerMac(
 
 ImmersiveModeControllerMac::~ImmersiveModeControllerMac() {
   CHECK(!views::WidgetObserver::IsInObserverList());
+  if (enabled_) {
+    ClearFocusTraversableParents();
+  }
 }
 
 void ImmersiveModeControllerMac::Init(BrowserView* browser_view) {
@@ -96,6 +99,7 @@ void ImmersiveModeControllerMac::Init(BrowserView* browser_view) {
 }
 
 void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
+  CHECK(!browser_did_close_ || !enabled);
   if (enabled_ == enabled) {
     return;
   }
@@ -180,7 +184,8 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
       window->EnableImmersiveFullscreen(
           overlay_host->bridged_native_widget_id(), tab_native_widget_id_);
     }
-    browser_view_->GetWidget()->GetFocusManager()->AddFocusChangeListener(this);
+    focus_manager_observation_.Observe(
+        browser_view_->GetWidget()->GetFocusManager());
     // Set up a root FocusTraversable that handles focus cycles between overlay
     // widgets and the browser widget.
     browser_view_->GetWidget()->SetFocusTraversableParent(this);
@@ -226,19 +231,10 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
     browser_view_->overlay_widget()->SetNativeWindowProperty(
         views::NativeWidgetMacNSWindowHost::kMovedContentNSView, nullptr);
 
-    browser_view_->GetWidget()->GetFocusManager()->RemoveFocusChangeListener(
-        this);
+    focus_manager_observation_.Reset();
     focus_lock_.reset();
     // Remove the root FocusTraversable.
-    browser_view_->GetWidget()->SetFocusTraversableParent(nullptr);
-    browser_view_->GetWidget()->SetFocusTraversableParentView(nullptr);
-    browser_view_->overlay_widget()->SetFocusTraversableParent(nullptr);
-    browser_view_->overlay_widget()->SetFocusTraversableParentView(nullptr);
-    if (browser_view_->tab_overlay_widget()) {
-      browser_view_->tab_overlay_widget()->SetFocusTraversableParent(nullptr);
-      browser_view_->tab_overlay_widget()->SetFocusTraversableParentView(
-          nullptr);
-    }
+    ClearFocusTraversableParents();
   }
 }
 
@@ -267,7 +263,20 @@ gfx::Insets ImmersiveModeControllerMac::GetTabStripRegionViewInsets() {
 
 void ImmersiveModeControllerMac::BrowserDidClose(
     BrowserWindowInterface* browser) {
+  browser_did_close_ = true;
   SetEnabled(false);
+}
+
+void ImmersiveModeControllerMac::ClearFocusTraversableParents() {
+  CHECK(browser_view_);
+  for (views::Widget* widget :
+       {browser_view_->GetWidget(), browser_view_->overlay_widget(),
+        browser_view_->tab_overlay_widget()}) {
+    if (widget && widget->GetRootView()) {
+      widget->SetFocusTraversableParent(nullptr);
+      widget->SetFocusTraversableParentView(nullptr);
+    }
+  }
 }
 
 bool ImmersiveModeControllerMac::IsEnabled() const {
@@ -355,6 +364,12 @@ void ImmersiveModeControllerMac::OnDidChangeFocus(views::View* focused_before,
   } else {
     focus_lock_.reset();
   }
+}
+
+void ImmersiveModeControllerMac::OnFocusManagerDestroying(
+    views::FocusManager* focus_manager) {
+  CHECK(focus_manager_observation_.IsObservingSource(focus_manager));
+  focus_manager_observation_.Reset();
 }
 
 void ImmersiveModeControllerMac::OnViewBoundsChanged(

@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "components/remote_cocoa/common/native_widget_ns_window.mojom.h"
@@ -95,6 +96,7 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
   // views::FocusChangeListener implementation.
   void OnDidChangeFocus(views::View* focused_before,
                         views::View* focused_now) override;
+  void OnFocusManagerDestroying(views::FocusManager* focus_manager) override;
 
   // views::ViewObserver implementation
   void OnViewBoundsChanged(views::View* observed_view) override;
@@ -132,9 +134,19 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
   // Invoked when the associated browser is closed.
   void BrowserDidClose(BrowserWindowInterface* browser);
 
+  // Clears this controller as the focus traversable parent on the browser and
+  // overlay widgets, if their root views are still alive.
+  void ClearFocusTraversableParents();
+
   raw_ptr<BrowserView> browser_view_ = nullptr;  // weak
   std::unique_ptr<ImmersiveRevealedLock> focus_lock_;
   bool enabled_ = false;
+  // Set once BrowserDidClose() has run; immersive mode must not be re-enabled
+  // afterwards.
+  bool browser_did_close_ = false;
+  // Observes the browser widget's FocusManager while immersive mode is enabled.
+  base::ScopedObservation<views::FocusManager, views::FocusChangeListener>
+      focus_manager_observation_{this};
   base::ScopedObservation<views::View, views::ViewObserver>
       top_container_observation_{this};
   ImmersiveModeOverlayWidgetObserver overlay_widget_observer_{this};
