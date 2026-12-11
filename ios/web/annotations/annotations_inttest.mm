@@ -19,6 +19,7 @@
 #import "ios/web/public/annotations/annotations_text_manager.h"
 #import "ios/web/public/annotations/annotations_text_observer.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/test/js_test_util.h"
@@ -102,6 +103,7 @@ class TestAnnotationTextObserver : public AnnotationsTextObserver {
     annotations_ = annotations;
     successes_ = successes;
     failures_ = failures;
+    cancelled_ = cancelled.Clone();
   }
 
   void OnClick(WebState* web_state,
@@ -124,6 +126,7 @@ class TestAnnotationTextObserver : public AnnotationsTextObserver {
   int clicks() const { return clicks_; }
   int seq_id() const { return seq_id_; }
   const base::DictValue& metadata() const { return metadata_; }
+  const base::ListValue& cancelled() const { return cancelled_; }
   const std::string& click_data() const { return click_data_; }
   void SetAnnotations(int count) { annotations_ = count; }
   int decoration_calls() const { return decoration_calls_; }
@@ -140,6 +143,7 @@ class TestAnnotationTextObserver : public AnnotationsTextObserver {
   int decoration_calls_;
   int text_extracted_calls_;
   base::DictValue metadata_;
+  base::ListValue cancelled_;
 };
 
 }  // namespace
@@ -1069,20 +1073,22 @@ TEST_F(AnnotationTextManagerViewportTest,
   std::unique_ptr<AnnotationsJavaScriptFeature> trusted_feature =
       CreateFeatureWithTrustedCheck(/*trusted_event_check_enabled=*/true);
 
-  base::DictValue rect_dict;
-  rect_dict.Set("x", 0.0);
-  rect_dict.Set("y", 0.0);
-  rect_dict.Set("width", 10.0);
-  rect_dict.Set("height", 10.0);
+  NSDictionary* rect_dict = @{
+    @"x" : @0.0,
+    @"y" : @0.0,
+    @"width" : @10.0,
+    @"height" : @10.0,
+  };
 
-  base::DictValue dict;
-  dict.Set("command", "annotations.onClick");
-  dict.Set("data", "some_data");
-  dict.Set("rect", std::move(rect_dict));
-  dict.Set("text", "some_text");
-  dict.Set("cancel", false);
+  NSDictionary* dict = @{
+    @"command" : @"annotations.onClick",
+    @"data" : @"some_data",
+    @"rect" : rect_dict,
+    @"text" : @"some_text",
+    @"cancel" : @NO,
+  };
 
-  ScriptMessage message(std::make_unique<base::Value>(std::move(dict)),
+  ScriptMessage message(ScriptMessageValue(dict),
                         /*is_user_interacting=*/false,
                         /*is_main_frame=*/true,
                         /*request_url=*/GURL("https://chromium.test"),
@@ -1105,20 +1111,22 @@ TEST_F(AnnotationTextManagerViewportTest,
   std::unique_ptr<AnnotationsJavaScriptFeature> trusted_feature =
       CreateFeatureWithTrustedCheck(/*trusted_event_check_enabled=*/true);
 
-  base::DictValue rect_dict;
-  rect_dict.Set("x", 0.0);
-  rect_dict.Set("y", 0.0);
-  rect_dict.Set("width", 10.0);
-  rect_dict.Set("height", 10.0);
+  NSDictionary* rect_dict = @{
+    @"x" : @0.0,
+    @"y" : @0.0,
+    @"width" : @10.0,
+    @"height" : @10.0,
+  };
 
-  base::DictValue dict;
-  dict.Set("command", "annotations.onClick");
-  dict.Set("data", "some_data");
-  dict.Set("rect", std::move(rect_dict));
-  dict.Set("text", "some_text");
-  dict.Set("cancel", false);
+  NSDictionary* dict = @{
+    @"command" : @"annotations.onClick",
+    @"data" : @"some_data",
+    @"rect" : rect_dict,
+    @"text" : @"some_text",
+    @"cancel" : @NO,
+  };
 
-  ScriptMessage message(std::make_unique<base::Value>(std::move(dict)),
+  ScriptMessage message(ScriptMessageValue(dict),
                         /*is_user_interacting=*/true,
                         /*is_main_frame=*/true,
                         /*request_url=*/GURL("https://chromium.test"),
@@ -1126,6 +1134,89 @@ TEST_F(AnnotationTextManagerViewportTest,
 
   DispatchScriptMessage(trusted_feature.get(), message);
   EXPECT_EQ(1, observer()->clicks() - clicks);
+}
+
+// Tests that `annotations.onClick` is safely rejected when `rect` is missing
+// or is not a dictionary.
+TEST_F(AnnotationTextManagerViewportTest,
+       OnClickRejectedWhenRectMissingOrInvalid) {
+  ASSERT_TRUE(LoadHtml("<html><body></body></html>"));
+  ASSERT_TRUE(WaitForWebFramesCount(1));
+
+  observer()->Reset();
+  int clicks = observer()->clicks();
+
+  NSDictionary* missing_rect_dict = @{
+    @"command" : @"annotations.onClick",
+    @"data" : @"some_data",
+    @"text" : @"some_text",
+    @"cancel" : @NO,
+  };
+  ScriptMessage missing_rect_message(
+      ScriptMessageValue(missing_rect_dict),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/GURL("https://chromium.test"),
+      /*security_origin=*/url::Origin());
+  DispatchScriptMessage(AnnotationsJavaScriptFeature::GetInstance(),
+                        missing_rect_message);
+
+  NSDictionary* invalid_rect_dict = @{
+    @"command" : @"annotations.onClick",
+    @"data" : @"some_data",
+    @"rect" : @"not_a_dict",
+    @"text" : @"some_text",
+    @"cancel" : @NO,
+  };
+  ScriptMessage invalid_rect_message(
+      ScriptMessageValue(invalid_rect_dict),
+      /*is_user_interacting=*/true,
+      /*is_main_frame=*/true,
+      /*request_url=*/GURL("https://chromium.test"),
+      /*security_origin=*/url::Origin());
+  DispatchScriptMessage(AnnotationsJavaScriptFeature::GetInstance(),
+                        invalid_rect_message);
+
+  EXPECT_EQ(0, observer()->clicks() - clicks);
+}
+
+// Tests that `annotations.decoratingComplete` forwards string entries in
+// `cancelled` and ignores non-string entries.
+TEST_F(AnnotationTextManagerViewportTest,
+       DecoratingCompleteForwardsCancelledStringIds) {
+  ASSERT_TRUE(LoadHtml("<html><body></body></html>"));
+  ASSERT_TRUE(WaitForWebFramesCount(1));
+
+  observer()->Reset();
+  int decoration_calls = observer()->decoration_calls();
+
+  NSDictionary* dict = @{
+    @"command" : @"annotations.decoratingComplete",
+    @"annotations" : @3,
+    @"successes" : @1,
+    @"failures" : @2,
+    @"cancelled" : @[
+      @"cancelled_1",
+      @123,
+      [NSNull null],
+      @{@"data" : @"nested"},
+      @"cancelled_2",
+    ],
+  };
+
+  ScriptMessage message(ScriptMessageValue(dict),
+                        /*is_user_interacting=*/false,
+                        /*is_main_frame=*/true,
+                        /*request_url=*/GURL("https://chromium.test"),
+                        /*security_origin=*/url::Origin());
+
+  DispatchScriptMessage(AnnotationsJavaScriptFeature::GetInstance(), message);
+  EXPECT_EQ(1, observer()->decoration_calls() - decoration_calls);
+  ASSERT_EQ(2u, observer()->cancelled().size());
+  ASSERT_TRUE(observer()->cancelled()[0].is_string());
+  ASSERT_TRUE(observer()->cancelled()[1].is_string());
+  EXPECT_EQ("cancelled_1", observer()->cancelled()[0].GetString());
+  EXPECT_EQ("cancelled_2", observer()->cancelled()[1].GetString());
 }
 
 // Tests that `annotations.start` does not throw when
