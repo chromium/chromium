@@ -4820,6 +4820,7 @@ test("ash_pixeltests") {
     "capture_mode/capture_mode_pixeltest.cc",
     "capture_mode/capture_mode_settings_view_pixeltest.cc",
     "clipboard/views/clipboard_history_item_view_pixeltest.cc",
+    "curtain/remote_maintenance_curtain_view_pixeltest.cc",
     "fullscreen_pixeltest.cc",
     "glanceables/glanceables_pixeltest.cc",
     "glanceables/tasks/glanceables_task_view_pixeltest.cc",
