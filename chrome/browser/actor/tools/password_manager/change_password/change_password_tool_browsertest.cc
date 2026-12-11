@@ -161,6 +161,38 @@ class ChangePasswordToolBrowserTest : public ActorToolsTest {
     return true;
   }
 
+  // Navigates the main frame to `simple_iframe.html`, appends a `#main_submit`
+  // button that sets `window.mainButtonClicked = true` on click, navigates
+  // `#iframe` to `accounts.example.com/actor/change_password.html`, captures
+  // APC, and returns the subframe `RenderFrameHost` (or `nullptr` on failure).
+  [[nodiscard]] content::RenderFrameHost*
+  NavigateToSubframeWithMainFrameButton() {
+    const GURL main_url = embedded_https_test_server().GetURL(
+        "example.com", "/actor/simple_iframe.html");
+    if (!content::NavigateToURL(web_contents(), main_url)) {
+      return nullptr;
+    }
+    if (!content::ExecJs(main_frame(), R"(
+        window.mainButtonClicked = false;
+        const button = document.createElement('button');
+        button.id = 'main_submit';
+        button.textContent = 'Submit';
+        button.addEventListener('click', () => {
+          window.mainButtonClicked = true;
+        });
+        document.body.appendChild(button);
+    )")) {
+      return nullptr;
+    }
+    const GURL iframe_url = embedded_https_test_server().GetURL(
+        "accounts.example.com", "/actor/change_password.html");
+    if (!content::NavigateIframeToURL(web_contents(), "iframe", iframe_url)) {
+      return nullptr;
+    }
+    GetPageApc();
+    return content::ChildFrameAt(main_frame(), 0);
+  }
+
   MockChromePasswordChangeService* mock_password_change_service() {
     return mock_password_change_service_;
   }
@@ -953,6 +985,119 @@ IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
   ExpectOkResult(result);
   EXPECT_EQ(kDefaultNewPassword,
             EvalJs(iframe, "document.getElementById('new_password').value"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
+                       Invoke_ConfirmButtonInSameSubframe_Succeeds) {
+  const GURL main_url = embedded_https_test_server().GetURL(
+      "example.com", "/actor/simple_iframe.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_url));
+  const GURL iframe_url = embedded_https_test_server().GetURL(
+      "accounts.example.com", "/actor/change_password.html");
+  ASSERT_TRUE(
+      content::NavigateIframeToURL(web_contents(), "iframe", iframe_url));
+  GetPageApc();
+
+  content::RenderFrameHost* iframe = content::ChildFrameAt(main_frame(), 0);
+  ASSERT_NE(iframe, nullptr);
+  std::optional<DomNode> new_password_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+  std::optional<DomNode> confirm_button_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#submit");
+  ASSERT_TRUE(new_password_node);
+  ASSERT_TRUE(confirm_button_node);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          PageTarget(*confirm_button_node));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectOkResult(result);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_EQ(
+      result.Get()[0].tool_result.deprecated_action_result()->message,
+      absl::StrFormat(
+          "Filled new generated password into field with id %d. Triggered "
+          "click on confirm button with id %d.",
+          new_password_node->node_id, confirm_button_node->node_id));
+  EXPECT_EQ(kDefaultNewPassword,
+            EvalJs(iframe, "document.getElementById('new_password').value"));
+  EXPECT_EQ("click", EvalJs(iframe, "getStableEventLog()"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
+                       Invoke_ConfirmButtonInDifferentFrame_Fails) {
+  EXPECT_CALL(*mock_password_change_service(),
+              GetCredentialsProviderForActorSurface(_))
+      .Times(0);
+
+  content::RenderFrameHost* iframe = NavigateToSubframeWithMainFrameButton();
+  ASSERT_NE(iframe, nullptr);
+  std::optional<DomNode> new_password_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+  std::optional<DomNode> main_submit_node =
+      GetDomNodeOnPage(*main_frame(), "#main_submit");
+  ASSERT_TRUE(new_password_node);
+  ASSERT_TRUE(main_submit_node);
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          PageTarget(*main_submit_node));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_EQ(
+      result.Get()[0].tool_result.deprecated_action_result()->message,
+      "Confirm button must belong to the same frame as the password fields.");
+  EXPECT_EQ("",
+            EvalJs(iframe, "document.getElementById('new_password').value"));
+  EXPECT_EQ(false, EvalJs(main_frame(), "window.mainButtonClicked"));
+}
+
+IN_PROC_BROWSER_TEST_F(ChangePasswordToolBrowserTest,
+                       Invoke_ConfirmButtonCoordinateInDifferentFrame_Fails) {
+  EXPECT_CALL(*mock_password_change_service(),
+              GetCredentialsProviderForActorSurface(_))
+      .Times(0);
+
+  content::RenderFrameHost* iframe = NavigateToSubframeWithMainFrameButton();
+  ASSERT_NE(iframe, nullptr);
+  std::optional<DomNode> new_password_node =
+      GetDomNodeInSubframe(*main_frame(), *iframe, "#iframe", "#new_password");
+  ASSERT_TRUE(new_password_node);
+  gfx::Point main_submit_point =
+      gfx::ToFlooredPoint(content::GetCenterCoordinatesOfElementWithId(
+          web_contents(), "main_submit"));
+
+  std::unique_ptr<ToolRequest> request =
+      std::make_unique<ChangePasswordToolRequest>(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*current_password_field=*/std::nullopt,
+          PageTarget(*new_password_node),
+          /*confirm_new_password_field=*/std::nullopt,
+          PageTarget(main_submit_point));
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(std::move(request)), result.GetCallback());
+  ExpectErrorResult(result, mojom::ActionResultCode::kArgumentsInvalid);
+  ASSERT_EQ(result.Get().size(), 1u);
+  EXPECT_EQ(
+      result.Get()[0].tool_result.deprecated_action_result()->message,
+      "Confirm button must belong to the same frame as the password fields.");
+  EXPECT_EQ("",
+            EvalJs(iframe, "document.getElementById('new_password').value"));
+  EXPECT_EQ(false, EvalJs(main_frame(), "window.mainButtonClicked"));
 }
 
 class ChangePasswordToolCustomContainerBrowserTest

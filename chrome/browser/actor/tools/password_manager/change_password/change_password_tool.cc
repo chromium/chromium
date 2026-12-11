@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 
@@ -15,6 +16,7 @@
 #include "base/types/expected.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_proto_conversion.h"
+#include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/click_tool_request.h"
@@ -35,6 +37,7 @@
 #include "components/actor/public/mojom/actor_types.mojom-shared.h"
 #include "components/autofill/content/browser/renderer_forms_from_browser_form.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/origin_gating/core/client_tool.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
@@ -102,6 +105,39 @@ bool AreFrameOriginsAllowedByContainer(Profile& profile,
   return config_slot.value().IsActuationAllowed(target_origin, tool) &&
          (target_origin.IsSameOriginWith(main_frame_origin) ||
           config_slot.value().IsActuationAllowed(main_frame_origin, tool));
+}
+
+bool IsConfirmButtonInFrame(
+    const optimization_guide::proto::AnnotatedPageContent* last_observation,
+    ActorSurfaceHandle actor_surface_handle,
+    const PageTarget& confirm_button,
+    content::RenderFrameHost* expected_rfh) {
+  if (!expected_rfh || !expected_rfh->IsActive()) {
+    return false;
+  }
+  std::optional<optimization_guide::TargetNodeInfo> node_info =
+      FindLastObservedNodeForActionTarget(last_observation, confirm_button,
+                                          actor_surface_handle);
+  // Reject observed `<iframe>` nodes so targeting an iframe element in
+  // `expected_rfh` (or falling back to it via coordinates) cannot route a click
+  // into a same-process subframe.
+  if (!node_info || !node_info->node ||
+      node_info->node->content_attributes().has_iframe_data() ||
+      node_info->node->content_attributes().attribute_type() ==
+          optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME) {
+    return false;
+  }
+  return GetRenderFrameHostFromPageTarget(last_observation,
+                                          actor_surface_handle,
+                                          confirm_button) == expected_rfh;
+}
+
+std::string AppendErrorDetail(std::string message, std::string_view detail) {
+  if (!message.empty()) {
+    message.push_back(' ');
+  }
+  message.append(detail);
+  return message;
 }
 
 }  // namespace
@@ -220,6 +256,14 @@ mojom::ActionResultPtr ChangePasswordTool::TimeOfUseValidation(
         /*requires_page_stabilization=*/false,
         "Target frame or origin is not covered by the task policy.");
   }
+  if (confirm_button_.has_value() &&
+      !IsConfirmButtonInFrame(last_observation, actor_surface_handle_,
+                              *confirm_button_, rfh)) {
+    return MakeResult(
+        mojom::ActionResultCode::kArgumentsInvalid,
+        /*requires_page_stabilization=*/false,
+        "Confirm button must belong to the same frame as the password fields.");
+  }
 
   password_manager::ChangePasswordActionResult validation_result =
       filling_helper_.ValidateDriverAndTargetFields(*driver, main_frame_origin);
@@ -258,6 +302,37 @@ void ChangePasswordTool::OnChangePasswordFormFilled(
 
   std::string message = std::move(result.message);
   if (confirm_button_.has_value()) {
+    ActorTabData* tab_data = ActorTabData::From(actor_surface_handle_);
+    if (!tab_data) {
+      std::move(callback).Run(MakeResult(
+          mojom::ActionResultCode::kTabWentAway,
+          result.requires_page_stabilization,
+          AppendErrorDetail(
+              std::move(message),
+              "Target tab was destroyed before clicking confirm button.")));
+      return;
+    }
+    content::RenderFrameHost* rfh = target_document_.AsRenderFrameHostIfValid();
+    if (!rfh || !rfh->IsActive()) {
+      std::move(callback).Run(MakeResult(
+          mojom::ActionResultCode::kFrameWentAway,
+          result.requires_page_stabilization,
+          AppendErrorDetail(
+              std::move(message),
+              "Target frame or password manager driver is unavailable.")));
+      return;
+    }
+    if (!IsConfirmButtonInFrame(tab_data->GetLastObservedPageContent(),
+                                actor_surface_handle_, *confirm_button_, rfh)) {
+      std::move(callback).Run(MakeResult(
+          mojom::ActionResultCode::kFrameLocationChangedSinceObservation,
+          result.requires_page_stabilization,
+          AppendErrorDetail(
+              std::move(message),
+              "Confirm button must belong to the same frame as the password "
+              "fields.")));
+      return;
+    }
     tool_delegate().EnqueueFollowupAction(std::make_unique<ClickToolRequest>(
         actor_surface_handle_, *confirm_button_, mojom::ClickType::kLeft,
         mojom::ClickCount::kSingle));
