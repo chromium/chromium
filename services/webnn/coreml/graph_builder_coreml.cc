@@ -57,6 +57,7 @@
 #include "services/webnn/public/mojom/webnn_graph.mojom.h"
 #include "services/webnn/webnn_constant_operand.h"
 #include "services/webnn/webnn_utils.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/coremltools/mlmodel/format/FeatureTypes.pb.h"
 #include "third_party/coremltools/mlmodel/format/MIL.pb.h"
@@ -2269,6 +2270,78 @@ GraphBuilderCoreml::AddOperationForConcat(
         MILDataTypeToOperandType(
             GetOperandInfo(input_operand_id).mil_data_type));
   }));
+
+  // TODO(crbug.com/593686037): CoreML's libBNNS constant folding uses the size
+  // of dimension 0 as the loop bound for every outer dimension before `axis`.
+  // For `axis == 0` there are no preceding dimensions, and for `axis == 1` the
+  // only preceding dimension is dimension 0 itself, so the bound is exact. For
+  // `axis >= 2`, outer dimensions 1..axis-1 get the wrong bound, writing out of
+  // bounds when dimension 0 is larger and skipping slices (exposing
+  // uninitialized heap memory) when dimension 0 is smaller. Flatten the outer
+  // dimensions 0..axis-1 into a single dimension so `concat` executes on axis 1
+  // (or axis 0 when the outer product is 1), then reshape back.
+  if (axis >= 2) {
+    const OperandInfo& output_operand_info = GetOperandInfo(output_operand_id);
+    const base::span<const uint32_t> output_dimensions =
+        output_operand_info.dimensions;
+    CHECK_LT(axis, output_dimensions.size());
+
+    base::CheckedNumeric<uint32_t> checked_outer_size = 1;
+    for (uint32_t dim : output_dimensions.first(axis)) {
+      checked_outer_size *= dim;
+    }
+    const uint32_t outer_size = checked_outer_size.ValueOrDie();
+    CHECK_GE(outer_size, 1u);
+    const base::span<const uint32_t> inner_dimensions =
+        output_dimensions.subspan(axis + 1);
+
+    auto make_flattened_shape = [&](uint32_t concat_dim) {
+      std::vector<uint32_t> shape;
+      shape.reserve((outer_size > 1 ? 2u : 1u) + inner_dimensions.size());
+      if (outer_size > 1) {
+        shape.push_back(outer_size);
+      }
+      shape.push_back(concat_dim);
+      shape.insert(shape.end(), inner_dimensions.begin(),
+                   inner_dimensions.end());
+      return shape;
+    };
+
+    absl::flat_hash_map<OperandId, OperandId> reshaped_inputs;
+    std::vector<OperandId> flattened_input_ids;
+    flattened_input_ids.reserve(input_operand_ids.size());
+    for (OperandId input_operand_id : input_operand_ids) {
+      if (auto it = reshaped_inputs.find(input_operand_id);
+          it != reshaped_inputs.end()) {
+        flattened_input_ids.push_back(it->second);
+        continue;
+      }
+      const OperandInfo& input_operand_info = GetOperandInfo(input_operand_id);
+      CHECK_EQ(input_operand_info.dimensions.size(), output_dimensions.size());
+      std::vector<uint32_t> flattened_input_shape =
+          make_flattened_shape(input_operand_info.dimensions[axis]);
+      ASSIGN_OR_RETURN(
+          OperandId reshaped_input_id,
+          GenerateInternalOperandInfo(input_operand_info.mil_data_type,
+                                      flattened_input_shape));
+      RETURN_IF_ERROR(
+          AddOperationForReshape(input_operand_id, reshaped_input_id, block));
+      reshaped_inputs.emplace(input_operand_id, reshaped_input_id);
+      flattened_input_ids.push_back(reshaped_input_id);
+    }
+
+    std::vector<uint32_t> flattened_output_shape =
+        make_flattened_shape(output_dimensions[axis]);
+    ASSIGN_OR_RETURN(
+        OperandId flattened_output_id,
+        GenerateInternalOperandInfo(output_operand_info.mil_data_type,
+                                    flattened_output_shape));
+    RETURN_IF_ERROR(
+        AddOperationForConcat(flattened_input_ids, flattened_output_id,
+                              /*axis=*/outer_size > 1 ? 1u : 0u, block));
+    return AddOperationForReshape(flattened_output_id, output_operand_id,
+                                  block);
+  }
 
   static constexpr char kParamValues[] = "values";
   static constexpr char kParamInterleave[] = "interleave";
