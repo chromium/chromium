@@ -143,6 +143,8 @@ void OutputPresenterGL::ScheduleOverlayPlane(
 #if BUILDFLAG(IS_ANDROID)
   overlay_plane_data.desired_brightness_ratio =
       overlay_plane_candidate.desired_brightness_ratio;
+  overlay_plane_data.protected_video_type =
+      overlay_plane_candidate.protected_video_type;
 #endif
   presenter_->ScheduleOverlayPlane(std::move(overlay_image),
                                    std::move(acquire_fence),

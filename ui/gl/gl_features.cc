@@ -364,6 +364,10 @@ BASE_FEATURE(kAndroidLimitRgb565DisplayToApi32,
 BASE_FEATURE(kAndroidSurfaceControlPartialDamage,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Marks software-protected video overlays secure with
+// ASurfaceTransaction_setSecure, on OS builds that have it.
+BASE_FEATURE(kAndroidSurfaceControlSetSecure, base::FEATURE_ENABLED_BY_DEFAULT);
+
 bool PreferRGB565ResourcesForDisplay() {
   return base::SysInfo::AmountOfTotalPhysicalMemory().InMiB() <= 512 &&
          (base::android::android_info::sdk_int() <=

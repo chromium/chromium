@@ -139,6 +139,10 @@ using pASurfaceTransaction_setEnableBackPressure =
     void (*)(ASurfaceTransaction* transaction,
              ASurfaceControl* surface_control,
              bool enable_back_pressure);
+using pASurfaceTransaction_setSecure =
+    void (*)(ASurfaceTransaction* transaction,
+             ASurfaceControl* surface_control,
+             bool is_secure);
 }
 
 namespace gfx {
@@ -283,6 +287,15 @@ struct SurfaceControlMethods {
     LOAD_FUNCTION_MAYBE(main_dl_handle,
                         ASurfaceTransaction_setEnableBackPressure,
                         base::android::android_info::SDK_VERSION_S);
+    // ASurfaceTransaction_setSecure is not in a released NDK yet (expected in
+    // a future API level). Look it up without an SDK check or LOG(FATAL),
+    // because pre-release OS builds have it while reporting an older SDK
+    // level.
+    // TODO(crbug.com/390223056): Use LOAD_FUNCTION_MAYBE once the API level
+    // is final.
+    ASurfaceTransaction_setSecureFn =
+        reinterpret_cast<pASurfaceTransaction_setSecure>(
+            dlsym(main_dl_handle, "ASurfaceTransaction_setSecure"));
   }
 
   ~SurfaceControlMethods() = default;
@@ -329,6 +342,7 @@ struct SurfaceControlMethods {
       nullptr;
   pASurfaceTransaction_setEnableBackPressure
       ASurfaceTransaction_setEnableBackPressureFn = nullptr;
+  pASurfaceTransaction_setSecure ASurfaceTransaction_setSecureFn = nullptr;
 
   // TransactionStats methods.
   pASurfaceTransactionStats_getPresentFenceFd
@@ -674,6 +688,11 @@ bool SurfaceControl::SupportsSurfacelessControl() {
 bool SurfaceControl::SupportsSetEnableBackPressure() {
   return base::android::android_info::sdk_int() >=
          base::android::android_info::SDK_VERSION_S;
+}
+
+bool SurfaceControl::SupportsSetSecure() {
+  return SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn !=
+         nullptr;
 }
 
 void SurfaceControl::SetStubImplementationForTesting() {
@@ -1048,6 +1067,13 @@ void SurfaceControl::Transaction::SetEnableBackPressure(const Surface& surface,
                                                         bool enable) {
   SurfaceControlMethods::Get().ASurfaceTransaction_setEnableBackPressureFn(
       transaction_, surface.surface(), enable);
+}
+
+void SurfaceControl::Transaction::SetSecure(const Surface& surface,
+                                            bool is_secure) {
+  CHECK(SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn);
+  SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn(
+      transaction_, surface.surface(), is_secure);
 }
 
 }  // namespace gfx

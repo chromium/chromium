@@ -21,6 +21,10 @@
 #include "ui/gfx/overlay_transform.h"
 #include "ui/gfx/overlay_type.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "ui/gfx/video_types.h"
+#endif
+
 namespace gfx {
 
 struct COMPONENT_EXPORT(GFX) OverlayPlaneData {
@@ -92,6 +96,10 @@ struct COMPONENT_EXPORT(GFX) OverlayPlaneData {
   // the HDR headroom that the system compositor should provide. A value of 1
   // indicates that no HDR headroom is requested.
   float desired_brightness_ratio = 1.f;
+
+  // Content protection level for this overlay plane (e.g., kSoftwareProtected
+  // for Widevine L3 video).
+  ProtectedVideoType protected_video_type = ProtectedVideoType::kClear;
 #endif
 
   // Represents either a background of this overlay or a color of a solid color

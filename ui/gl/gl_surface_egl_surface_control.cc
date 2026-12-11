@@ -22,6 +22,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/overlay_plane_data.h"
 #include "ui/gfx/overlay_transform_utils.h"
+#include "ui/gfx/video_types.h"
 #include "ui/gl/android/scoped_a_native_window.h"
 #include "ui/gl/android/scoped_java_surface_control.h"
 #include "ui/gl/egl_util.h"
@@ -96,7 +97,9 @@ GLSurfaceEGLSurfaceControl::GLSurfaceEGLSurfaceControl(
       using_on_commit_callback_(!use_target_deadline_ &&
                                 gfx::SurfaceControl::SupportsOnCommit()),
       is_yuv_alignment_enabled_(base::FeatureList::IsEnabled(
-          features::kAndroidYuvOverlayEvenAlignment)) {}
+          features::kAndroidYuvOverlayEvenAlignment)),
+      is_set_secure_enabled_(base::FeatureList::IsEnabled(
+          features::kAndroidSurfaceControlSetSecure)) {}
 
 GLSurfaceEGLSurfaceControl::~GLSurfaceEGLSurfaceControl() {
   Destroy();
@@ -220,6 +223,10 @@ void GLSurfaceEGLSurfaceControl::CommitPendingTransaction(
     if (surface_state.visibility) {
       pending_transaction_->SetVisibility(*surface_state.surface, false);
       surface_state.visibility = false;
+    }
+    if (surface_state.is_secure) {
+      pending_transaction_->SetSecure(*surface_state.surface, false);
+      surface_state.is_secure = false;
     }
   }
 
@@ -441,6 +448,23 @@ bool GLSurfaceEGLSurfaceControl::ScheduleOverlayPlane(
   if (uninitialized || surface_state.opaque != opaque) {
     surface_state.opaque = opaque;
     pending_transaction_->SetOpaque(*surface_state.surface, opaque);
+  }
+
+  // Hardware-protected planes need no flag: their buffers use
+  // AHARDWAREBUFFER_USAGE_PROTECTED_CONTENT, which the system already keeps
+  // out of captures.
+  if (is_set_secure_enabled_) {
+    const bool is_secure = overlay_plane_data.protected_video_type ==
+                           gfx::ProtectedVideoType::kSoftwareProtected;
+    if (surface_state.is_secure != is_secure) {
+      if (!is_set_secure_supported_.has_value()) {
+        is_set_secure_supported_ = gfx::SurfaceControl::SupportsSetSecure();
+      }
+      if (*is_set_secure_supported_) {
+        surface_state.is_secure = is_secure;
+        pending_transaction_->SetSecure(*surface_state.surface, is_secure);
+      }
+    }
   }
 
   const auto& image_color_space = overlay_plane_data.color_space;

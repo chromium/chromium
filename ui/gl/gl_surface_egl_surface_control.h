@@ -98,6 +98,7 @@ class GL_EXPORT GLSurfaceEGLSurfaceControl : public Presenter {
     gfx::Rect src;
     gfx::OverlayTransform transform = gfx::OVERLAY_TRANSFORM_NONE;
     bool opaque = true;
+    bool is_secure = false;
     gfx::ColorSpace color_space;
     gfx::HDRMetadata hdr_metadata;
     float desired_brightness_ratio = 1.f;
@@ -290,6 +291,11 @@ class GL_EXPORT GLSurfaceEGLSurfaceControl : public Presenter {
   const bool use_target_deadline_;
   const bool using_on_commit_callback_;
   const bool is_yuv_alignment_enabled_;
+  // Whether software-protected overlays may be marked secure.
+  const bool is_set_secure_enabled_;
+  // Cached result of gfx::SurfaceControl::SupportsSetSecure(), queried lazily
+  // on the first transition that needs SetSecure().
+  std::optional<bool> is_set_secure_supported_;
 
   std::optional<int64_t> choreographer_vsync_id_for_next_frame_;
 
