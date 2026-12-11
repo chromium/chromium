@@ -61,6 +61,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kAndroidRemoveSetLocalFocusWorkaroundOnBaklava,
     &features::kAndroidReplayDelKeyEvent,
     &features::kAndroidRestartInputAfterHiddenStateUpdate,
+    &features::kAndroidSpeechRecognitionAudioLevels,
     &features::kAndroidSpeechRecognitionInProcessAudio,
     &features::kClankStartupOptimizations,
     &features::kStrictHighRankProcessLRU,

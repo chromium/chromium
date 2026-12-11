@@ -45,6 +45,7 @@
 #include <cmath>
 
 #include "chrome/browser/speech/speech_audio_level_observer.h"
+#include "content/public/common/content_features.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -143,6 +144,10 @@ void ChromeSpeechRecognitionManagerDelegate::OnAudioStart(int session_id) {}
 void ChromeSpeechRecognitionManagerDelegate::OnSoundStart(int session_id) {
 #if BUILDFLAG(IS_ANDROID)
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
+  if (!base::FeatureList::IsEnabled(
+          features::kAndroidSpeechRecognitionAudioLevels)) {
+    return;
+  }
   audio_level_states_[session_id].is_capturing_sound = true;
 #endif  // BUILDFLAG(IS_ANDROID)
 }
@@ -178,6 +183,10 @@ void ChromeSpeechRecognitionManagerDelegate::OnAudioLevelsChange(
 #if BUILDFLAG(IS_ANDROID)
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M162);
   if (std::isnan(volume) || std::isnan(noise_volume)) {
+    return;
+  }
+  if (!base::FeatureList::IsEnabled(
+          features::kAndroidSpeechRecognitionAudioLevels)) {
     return;
   }
 

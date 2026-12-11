@@ -171,6 +171,12 @@ public class ContentFeatureList {
                     ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS,
                     false);
 
+    public static final MutableFlagWithSafeDefault sAndroidSpeechRecognitionAudioLevels =
+            new MutableFlagWithSafeDefault(
+                    ContentFeatureMap.getInstance(),
+                    ContentFeatures.ANDROID_SPEECH_RECOGNITION_AUDIO_LEVELS,
+                    true);
+
     private static final MutableFlagWithSafeDefault sAndroidSpeechRecognitionInProcessAudio =
             new MutableFlagWithSafeDefault(
                     ContentFeatureMap.getInstance(),

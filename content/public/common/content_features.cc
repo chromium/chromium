@@ -85,6 +85,14 @@ BASE_FEATURE(kAndroidRemoveSetLocalFocusWorkaroundOnBaklava,
 // text.
 BASE_FEATURE(kAndroidReplayDelKeyEvent, base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_ANDROID)
+// Forwards live speech recognition audio RMS levels from Android's
+// SpeechRecognitionImpl to SpeechRecognitionEventListener::OnAudioLevelsChange
+// (e.g., for embedder audio-level visualizers). Kill switch for b/581955136.
+BASE_FEATURE(kAndroidSpeechRecognitionAudioLevels,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // Warm up a spare renderer after each navigation on Android.
 BASE_FEATURE(kAndroidWarmUpSpareRendererWithTimeout,
              base::FEATURE_DISABLED_BY_DEFAULT);

@@ -55,8 +55,10 @@ import org.robolectric.shadows.ShadowSpeechRecognizer;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.content.common.ContentInternalFeatures;
+import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.media.mojom.SpeechRecognitionErrorCode;
 
+import java.io.DataInputStream;
 import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1252,5 +1254,104 @@ public class SpeechRecognitionImplTest {
             inOrder.verify(mNativesMock)
                     .onRmsChanged(eq(mNativePtr), AdditionalMatchers.leq(0.05f));
         }
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatures.ANDROID_SPEECH_RECOGNITION_AUDIO_LEVELS)
+    public void testOnRmsChangedIgnoredWhenAudioLevelsFeatureDisabled() {
+        startRecognition(/* continuous= */ false, /* interimResults= */ true);
+
+        mListener.onReadyForSpeech(new Bundle());
+        mListener.onRmsChanged(4.0f);
+        mListener.onBeginningOfSpeech();
+        mListener.onRmsChanged(10.0f);
+
+        verify(mNativesMock).onAudioStart(mNativePtr);
+        verify(mNativesMock).onSoundStart(mNativePtr);
+        verify(mNativesMock, never()).onRmsChanged(any(), anyFloat());
+    }
+
+    @Test
+    @DisableFeatures(ContentFeatures.ANDROID_SPEECH_RECOGNITION_AUDIO_LEVELS)
+    public void testExternalAudioSourceSkipsPcmRmsWhenAudioLevelsFeatureDisabled()
+            throws Exception {
+        CountDownLatch allowLoudChunk = new CountDownLatch(1);
+        CountDownLatch loudChunkProcessed = new CountDownLatch(1);
+        byte[] ambientChunk = makeAlternatingPcmChunk((short) 100, 320);
+        byte[] loudChunk = makeAlternatingPcmChunk((short) 8000, 320);
+        SpeechRecognitionImpl.PcmAudioInput scriptedInput =
+                new SpeechRecognitionImpl.PcmAudioInput() {
+                    private int mStep;
+
+                    @Override
+                    public int read(byte[] buffer, int offset, int length) {
+                        byte[] chunk;
+                        switch (mStep++) {
+                            case 0:
+                                chunk = ambientChunk;
+                                break;
+                            case 1:
+                                try {
+                                    if (!allowLoudChunk.await(5, TimeUnit.SECONDS)) return 0;
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    return 0;
+                                }
+                                chunk = loudChunk;
+                                break;
+                            default:
+                                // Entering the read after loudChunk guarantees runAudioThread
+                                // finished processing and writing loudChunk.
+                                loudChunkProcessed.countDown();
+                                return 0;
+                        }
+                        int n = Math.min(chunk.length, length);
+                        System.arraycopy(chunk, 0, buffer, offset, n);
+                        return n;
+                    }
+
+                    @Override
+                    public void close() {}
+                };
+
+        grantRecordAudioPermission();
+        mSpeechRecognition.setPcmAudioInputFactoryForTesting(() -> scriptedInput);
+        try {
+            mSpeechRecognition.startRecognition(
+                    LANGUAGE, /* continuous= */ false, /* interimResults= */ true);
+            runUiThreadTaskFromAudioThread();
+            verify(mRecognizerMock).startListening(mSpeechRecognition.getIntentForTesting());
+
+            Intent intent = mSpeechRecognition.getIntentForTesting();
+            ParcelFileDescriptor readFd =
+                    intent.getParcelableExtra(
+                            RecognizerIntent.EXTRA_AUDIO_SOURCE, ParcelFileDescriptor.class);
+            assertNotNull(readFd);
+
+            try (ParcelFileDescriptor serviceReadFd = readFd.dup();
+                    DataInputStream inputStream =
+                            new DataInputStream(
+                                    new FileInputStream(serviceReadFd.getFileDescriptor()))) {
+                mListener.onReadyForSpeech(new Bundle());
+                mListener.onBeginningOfSpeech();
+                allowLoudChunk.countDown();
+                assertTrue(loudChunkProcessed.await(5, TimeUnit.SECONDS));
+
+                byte[] actualAmbient = new byte[ambientChunk.length];
+                inputStream.readFully(actualAmbient);
+                assertArrayEquals(ambientChunk, actualAmbient);
+
+                byte[] actualLoud = new byte[loudChunk.length];
+                inputStream.readFully(actualLoud);
+                assertArrayEquals(loudChunk, actualLoud);
+
+                mSpeechRecognition.stopRecognition();
+            }
+        } finally {
+            allowLoudChunk.countDown();
+        }
+
+        assertTrue(mUiThreadTasks.isEmpty());
+        verify(mNativesMock, never()).onRmsChanged(any(), anyFloat());
     }
 }

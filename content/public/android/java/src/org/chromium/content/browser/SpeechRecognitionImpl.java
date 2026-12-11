@@ -190,19 +190,24 @@ public class SpeechRecognitionImpl {
     private static final class AudioPipeSession {
         private final ParcelFileDescriptor mReadFd;
         private final ParcelFileDescriptor mWriteFd;
+        private final boolean mAudioLevelsEnabled;
         private final AtomicBoolean mReadFdClosed = new AtomicBoolean();
         private final AtomicBoolean mForwardLevels = new AtomicBoolean();
         private final AtomicBoolean mClosed = new AtomicBoolean();
 
-        private AudioPipeSession(ParcelFileDescriptor readFd, ParcelFileDescriptor writeFd) {
+        private AudioPipeSession(
+                ParcelFileDescriptor readFd,
+                ParcelFileDescriptor writeFd,
+                boolean audioLevelsEnabled) {
             mReadFd = readFd;
             mWriteFd = writeFd;
+            mAudioLevelsEnabled = audioLevelsEnabled;
         }
 
-        static @Nullable AudioPipeSession create() {
+        static @Nullable AudioPipeSession create(boolean audioLevelsEnabled) {
             try {
                 ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
-                return new AudioPipeSession(pipe[0], pipe[1]);
+                return new AudioPipeSession(pipe[0], pipe[1], audioLevelsEnabled);
             } catch (IOException e) {
                 Log.w(TAG, "Failed to create speech audio pipe", e);
                 return null;
@@ -214,7 +219,9 @@ public class SpeechRecognitionImpl {
         }
 
         void enableLevelForwarding() {
-            mForwardLevels.set(true);
+            if (mAudioLevelsEnabled) {
+                mForwardLevels.set(true);
+            }
         }
 
         /**
@@ -255,7 +262,7 @@ public class SpeechRecognitionImpl {
                     while (!mClosed.get()) {
                         int bytesRead = audioInput.read(buffer, 0, buffer.length);
                         if (bytesRead <= 0) break;
-                        if (bytesRead >= 2) {
+                        if (mAudioLevelsEnabled && bytesRead >= 2) {
                             float rms = calculatePcmRms(buffer, 0, bytesRead);
                             if (noiseRms < 0.0f) {
                                 noiseRms =
@@ -513,6 +520,7 @@ public class SpeechRecognitionImpl {
             if (mNativeSpeechRecognizerImplAndroid == null) return;
             if (mState != STATE_AWAITING_SPEECH && mState != STATE_CAPTURING_SPEECH) return;
             if (!Float.isFinite(rms)) return;
+            if (!ContentFeatureList.sAndroidSpeechRecognitionAudioLevels.isEnabled()) return;
 
             SpeechRecognitionImplJni.get().onRmsChanged(mNativeSpeechRecognizerImplAndroid, rms);
         }
@@ -841,7 +849,9 @@ public class SpeechRecognitionImpl {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && ContentFeatureList.isAndroidSpeechRecognitionInProcessAudioEnabled()
                 && hasRecordAudioPermission()) {
-            AudioPipeSession session = AudioPipeSession.create();
+            AudioPipeSession session =
+                    AudioPipeSession.create(
+                            ContentFeatureList.sAndroidSpeechRecognitionAudioLevels.isEnabled());
             if (session != null) {
                 mAudioPipeSession = session;
                 session.start(
@@ -892,6 +902,7 @@ public class SpeechRecognitionImpl {
         if (mNativeSpeechRecognizerImplAndroid == null) return;
         if (mState != STATE_AWAITING_SPEECH && mState != STATE_CAPTURING_SPEECH) return;
         if (!Float.isFinite(rmsDb)) return;
+        if (!ContentFeatureList.sAndroidSpeechRecognitionAudioLevels.isEnabled()) return;
 
         SpeechRecognitionImplJni.get().onRmsChanged(mNativeSpeechRecognizerImplAndroid, rmsDb);
     }

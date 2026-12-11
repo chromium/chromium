@@ -12,8 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "content/public/browser/speech_recognition_event_listener.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #else
 #include <string>
@@ -203,6 +205,26 @@ TEST(ChromeSpeechRecognitionManagerDelegateTest,
   listener->OnRecognitionEnd(/*session_id=*/2);
   ASSERT_EQ(5u, delegate.forwarded_updates().size());
   EXPECT_EQ(std::make_pair(2, 0.0f), delegate.forwarded_updates()[4]);
+}
+
+TEST(ChromeSpeechRecognitionManagerDelegateTest,
+     IgnoresAudioLevelsWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAndroidSpeechRecognitionAudioLevels);
+  content::BrowserTaskEnvironment task_environment;
+  constexpr float kNoise = 2.0f / 12.0f;
+
+  TestSpeechRecognitionManagerDelegate delegate;
+  content::SpeechRecognitionEventListener* listener = &delegate;
+
+  listener->OnSoundStart(/*session_id=*/1);
+  listener->OnAudioLevelsChange(/*session_id=*/1, /*volume=*/0.9f, kNoise);
+  listener->OnSoundEnd(/*session_id=*/1);
+  listener->OnAudioEnd(/*session_id=*/1);
+  listener->OnRecognitionEnd(/*session_id=*/1);
+
+  EXPECT_TRUE(delegate.forwarded_updates().empty());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

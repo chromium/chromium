@@ -13,6 +13,7 @@
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -20,6 +21,7 @@
 #include "content/public/browser/speech_recognition_event_listener.h"
 #include "content/public/browser/speech_recognition_manager.h"
 #include "content/public/browser/speech_recognition_session_config.h"
+#include "content/public/common/content_features.h"
 #include "media/mojo/mojom/speech_recognition_result.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -322,6 +324,10 @@ void SpeechRecognizerImplAndroid::OnRecognitionEndOnIOThread() {
 void SpeechRecognizerImplAndroid::OnRmsChangedOnIOThread(float rms) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
   if (state_ != STATE_CAPTURING_AUDIO || !std::isfinite(rms)) {
+    return;
+  }
+  if (!base::FeatureList::IsEnabled(
+          features::kAndroidSpeechRecognitionAudioLevels)) {
     return;
   }
   const float volume =

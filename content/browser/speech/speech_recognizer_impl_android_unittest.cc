@@ -11,9 +11,11 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/bind_post_task.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/test/mock_speech_recognition_event_listener.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -32,6 +34,9 @@ constexpr int kSessionId = 1;
 
 class SpeechRecognizerImplAndroidTest : public testing::Test {
  protected:
+  explicit SpeechRecognizerImplAndroidTest(bool enable_audio_levels = true)
+      : scoped_audio_levels_feature_(enable_audio_levels) {}
+
   void SetUp() override {
     base::test::TestFuture<void> created_future;
     GetIOThreadTaskRunner({})->PostTaskAndReply(
@@ -105,10 +110,33 @@ class SpeechRecognizerImplAndroidTest : public testing::Test {
 
   SpeechRecognizerImplAndroid* recognizer() { return recognizer_.get(); }
 
+  // Initialized before `task_environment_` starts REAL_IO_THREAD and destroyed
+  // after `task_environment_` joins it, avoiding data races on FeatureList.
+  struct ScopedAudioLevelsFeature {
+    explicit ScopedAudioLevelsFeature(bool enabled) {
+      if (enabled) {
+        feature_list.InitAndEnableFeature(
+            features::kAndroidSpeechRecognitionAudioLevels);
+      } else {
+        feature_list.InitAndDisableFeature(
+            features::kAndroidSpeechRecognitionAudioLevels);
+      }
+    }
+    base::test::ScopedFeatureList feature_list;
+  };
+
+  ScopedAudioLevelsFeature scoped_audio_levels_feature_;
   BrowserTaskEnvironment task_environment_{
       BrowserTaskEnvironment::REAL_IO_THREAD};
   NiceMock<MockSpeechRecognitionEventListener> listener_;
   scoped_refptr<SpeechRecognizerImplAndroid> recognizer_;
+};
+
+class SpeechRecognizerImplAndroidAudioLevelsDisabledTest
+    : public SpeechRecognizerImplAndroidTest {
+ protected:
+  SpeechRecognizerImplAndroidAudioLevelsDisabledTest()
+      : SpeechRecognizerImplAndroidTest(/*enable_audio_levels=*/false) {}
 };
 
 namespace {
@@ -270,6 +298,20 @@ TEST_F(SpeechRecognizerImplAndroidTest,
   SimulateAudioEnd();
   // Ignored once audio capture has ended.
   SimulateRmsChanged(4.0f);
+  FlushIOThread();
+}
+
+TEST_F(SpeechRecognizerImplAndroidAudioLevelsDisabledTest,
+       OnRmsChangedIgnoredWhenAudioLevelsFeatureDisabled) {
+  EXPECT_CALL(listener_, OnAudioStart(kSessionId)).Times(1);
+  EXPECT_CALL(listener_, OnAudioLevelsChange).Times(0);
+  EXPECT_CALL(listener_, OnAudioEnd(kSessionId)).Times(1);
+
+  SimulateAudioStart();
+  SimulateRmsChanged(0.0f);
+  SimulateRmsChanged(4.0f);
+  SimulateRmsChanged(10.0f);
+  SimulateAudioEnd();
   FlushIOThread();
 }
 
