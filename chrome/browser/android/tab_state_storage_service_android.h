@@ -7,6 +7,7 @@
 
 #include "base/android/scoped_java_ref.h"
 #include "base/functional/callback.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/tab/tab_state_storage_backend.h"
 #include "chrome/browser/tab/tab_state_storage_service.h"
@@ -19,7 +20,8 @@ namespace tabs {
 const char kTabStateStorageServiceAndroidKey[] =
     "tab_state_storage_service_android";
 
-class TabStateStorageServiceAndroid : public base::SupportsUserData::Data {
+class TabStateStorageServiceAndroid : public base::SupportsUserData::Data,
+                                      public TabStateStorageService::Observer {
  public:
   // ScopedBatchAndroid is a wrapper for TabStateStorageService::ScopedBatch
   // that allows it to be used across the JNI boundary. The destructor of
@@ -77,12 +79,20 @@ class TabStateStorageServiceAndroid : public base::SupportsUserData::Data {
 
   base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
 
+  // TabStateStorageService::Observer:
+  void OnDatabaseRazed() override;
+  void OnDatabaseRecovered() override;
+
  private:
   // A reference to the Java version of this class.
   base::android::ScopedJavaGlobalRef<jobject> java_obj_;
 
   // Not owned by this class.
   raw_ptr<TabStateStorageService> tab_state_storage_service_;
+
+  base::ScopedObservation<TabStateStorageService,
+                          TabStateStorageService::Observer>
+      observation_{this};
 };
 
 }  // namespace tabs

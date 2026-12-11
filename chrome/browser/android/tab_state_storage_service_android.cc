@@ -123,9 +123,13 @@ TabStateStorageServiceAndroid::TabStateStorageServiceAndroid(
   JNIEnv* env = base::android::AttachCurrentThread();
   java_obj_.Reset(Java_TabStateStorageService_create(
       env, reinterpret_cast<intptr_t>(this)));
+  observation_.Observe(tab_state_storage_service_);
 }
 
-TabStateStorageServiceAndroid::~TabStateStorageServiceAndroid() = default;
+TabStateStorageServiceAndroid::~TabStateStorageServiceAndroid() {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_TabStateStorageService_clearNativePtr(env, java_obj_);
+}
 
 void TabStateStorageServiceAndroid::BoostPriority() {
   tab_state_storage_service_->BoostPriority();
@@ -239,6 +243,16 @@ ScopedJavaLocalRef<jbyteArray> TabStateStorageServiceAndroid::GenerateKey(
 
 ScopedJavaLocalRef<jobject> TabStateStorageServiceAndroid::GetJavaObject() {
   return ScopedJavaLocalRef<jobject>(java_obj_);
+}
+
+void TabStateStorageServiceAndroid::OnDatabaseRazed() {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_TabStateStorageService_onDatabaseRazed(env, java_obj_);
+}
+
+void TabStateStorageServiceAndroid::OnDatabaseRecovered() {
+  JNIEnv* env = base::android::AttachCurrentThread();
+  Java_TabStateStorageService_onDatabaseRecovered(env, java_obj_);
 }
 
 // This function is declared in tab_state_storage_service.h and

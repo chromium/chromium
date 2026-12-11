@@ -17,6 +17,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/observer_list.h"
+#include "base/observer_list_types.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/tab/restore_entity_tracker.h"
 #include "chrome/browser/tab/storage_id.h"
@@ -45,6 +47,12 @@ class TabStateStorageService : public KeyedService,
                                public base::SupportsUserData,
                                public StorageIdMapping {
  public:
+  class Observer : public base::CheckedObserver {
+   public:
+    virtual void OnDatabaseRazed() {}
+    virtual void OnDatabaseRecovered() {}
+  };
+
   using LoadDataCallback = TabStateStorageBackend::OnStorageLoadedData;
   using CountTabsForWindowCallback = base::OnceCallback<void(int)>;
 
@@ -80,6 +88,12 @@ class TabStateStorageService : public KeyedService,
                          std::unique_ptr<TabStoragePackager> packager,
                          RestoreEntityTrackerFactory builder_factory);
   ~TabStateStorageService() override;
+
+  // KeyedService:
+  void Shutdown() override;
+
+  void AddObserver(Observer* observer);
+  void RemoveObserver(Observer* observer);
 
   // Boosts the priority of the database operations to USER_BLOCKING until all
   // current pending operations are complete. This should be used when it is
@@ -201,6 +215,8 @@ class TabStateStorageService : public KeyedService,
   // synchronously.
   void ApplyUpdate(UpdateOperation operation);
 
+  void OnDatabaseRecovery(bool razed);
+
   TabStateStorageBackend tab_backend_;
   std::unique_ptr<TabStoragePackager> packager_;
 
@@ -212,6 +228,8 @@ class TabStateStorageService : public KeyedService,
   absl::flat_hash_map<int32_t, StorageId> collection_handle_to_storage_id_;
 
   std::optional<OpenBatches> open_batches_;
+  bool is_shut_down_ = false;
+  base::ObserverList<Observer> observers_;
 
   base::WeakPtrFactory<TabStateStorageService> weak_ptr_factory_{this};
 };

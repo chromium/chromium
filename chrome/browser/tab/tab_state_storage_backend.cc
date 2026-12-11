@@ -15,6 +15,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/thread_pool.h"
 #include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_package.h"
@@ -55,12 +56,15 @@ TabStateStorageBackend::~TabStateStorageBackend() {
   }
 }
 
-void TabStateStorageBackend::Initialize() {
+void TabStateStorageBackend::Initialize(
+    StorageDatabaseConnection::OnRecoveryCallback on_recovery) {
   CHECK(!profile_path_.empty());
   auto connection = std::make_unique<StorageDatabaseConnection>(
       profile_path_.Append(FILE_PATH_LITERAL("Tabs"))
           .Append(FILE_PATH_LITERAL("TabDB")),
-      sql::DatabaseOptions(), sql::Database::Tag("TabStateStorage"));
+      sql::DatabaseOptions(), sql::Database::Tag("TabStateStorage"),
+      on_recovery ? base::BindPostTaskToCurrentDefault(std::move(on_recovery))
+                  : base::NullCallback());
   database_ = std::make_unique<TabStateStorageDatabase>(
       std::move(connection), support_off_the_record_data_);
   db_task_runner_->PostTaskAndReplyWithResult(

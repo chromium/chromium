@@ -14,6 +14,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/task_traits.h"
 #include "base/task/updateable_sequenced_task_runner.h"
+#include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/tab_state_storage_database.h"
 #include "chrome/browser/tab/tab_state_storage_updater.h"
 
@@ -29,7 +30,7 @@ class TabStateStorageBackend {
   TabStateStorageBackend& operator=(const TabStateStorageBackend&) = delete;
   ~TabStateStorageBackend();
 
-  void Initialize();
+  void Initialize(StorageDatabaseConnection::OnRecoveryCallback on_recovery);
 
   // Boosts the priority of the database operations to USER_BLOCKING until all
   // current pending operations are complete. This should be used when it is

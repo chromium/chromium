@@ -13,6 +13,7 @@ import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Callback;
+import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.tabs.TabStripCollection;
@@ -23,6 +24,15 @@ import java.util.List;
 @JNINamespace("tabs")
 @NullMarked
 public class TabStateStorageService {
+    /** Observer for database recovery events. */
+    public interface Observer {
+        /** Called when unrecoverable corruption caused the database to be razed. */
+        default void onDatabaseRazed() {}
+
+        /** Called when corruption recovery salvaged intact rows from the database. */
+        default void onDatabaseRecovered() {}
+    }
+
     @JniType("::tabs::TabStateStorageServiceAndroid::ScopedBatchAndroid")
     interface NativeScopedBatchAndroid extends JniTypeToken {}
 
@@ -43,15 +53,54 @@ public class TabStateStorageService {
         }
     }
 
-    private final long mNativeTabStateStorageService;
+    private long mNativeTabStateStorageService;
+    private final ObserverList<Observer> mObservers = new ObserverList<>();
 
     private TabStateStorageService(long nativeTabStateStorageService) {
         mNativeTabStateStorageService = nativeTabStateStorageService;
     }
 
     @CalledByNative
-    private static TabStateStorageService create(long nativeTabStateStorageService) {
+    static TabStateStorageService create(long nativeTabStateStorageService) {
         return new TabStateStorageService(nativeTabStateStorageService);
+    }
+
+    @CalledByNative
+    void clearNativePtr() {
+        mNativeTabStateStorageService = 0;
+        mObservers.clear();
+    }
+
+    /**
+     * Registers an observer for database recovery events.
+     *
+     * @param observer The observer to register.
+     */
+    public void addObserver(Observer observer) {
+        mObservers.addObserver(observer);
+    }
+
+    /**
+     * Unregisters an observer previously added via {@link #addObserver}.
+     *
+     * @param observer The observer to unregister.
+     */
+    public void removeObserver(Observer observer) {
+        mObservers.removeObserver(observer);
+    }
+
+    @CalledByNative
+    void onDatabaseRazed() {
+        for (Observer observer : mObservers) {
+            observer.onDatabaseRazed();
+        }
+    }
+
+    @CalledByNative
+    void onDatabaseRecovered() {
+        for (Observer observer : mObservers) {
+            observer.onDatabaseRecovered();
+        }
     }
 
     /**
@@ -59,6 +108,7 @@ public class TabStateStorageService {
      * operations are complete. This should be used when it is critical to save user data.
      */
     public void boostPriority() {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().boostPriority(mNativeTabStateStorageService);
     }
 
@@ -68,6 +118,7 @@ public class TabStateStorageService {
      * @param tab The tab to save to storage.
      */
     public void saveTabData(Tab tab) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().save(mNativeTabStateStorageService, tab);
     }
 
@@ -81,6 +132,7 @@ public class TabStateStorageService {
      */
     public void saveTabData(String windowTag, boolean isOffTheRecord, Tab tab) {
         assert !windowTag.isEmpty();
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get()
                 .saveWithMetadata(mNativeTabStateStorageService, windowTag, isOffTheRecord, tab);
     }
@@ -97,6 +149,7 @@ public class TabStateStorageService {
     public void loadAllData(
             String windowTag, boolean isOffTheRecord, Callback<StorageLoadedData> callback) {
         assert !windowTag.isEmpty();
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get()
                 .loadAllData(mNativeTabStateStorageService, windowTag, isOffTheRecord, callback);
     }
@@ -110,6 +163,7 @@ public class TabStateStorageService {
      */
     public void countTabsForWindow(
             String windowTag, boolean isOffTheRecord, Callback<Integer> callback) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get()
                 .countTabsForWindow(
                         mNativeTabStateStorageService, windowTag, isOffTheRecord, callback);
@@ -117,6 +171,7 @@ public class TabStateStorageService {
 
     /** Clears all the tabs from persistent storage. */
     public void clearState() {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().clearState(mNativeTabStateStorageService);
     }
 
@@ -126,6 +181,7 @@ public class TabStateStorageService {
      * @param windowTag The window tag to clear data for.
      */
     public void clearWindow(String windowTag) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().clearWindow(mNativeTabStateStorageService, windowTag);
     }
 
@@ -135,6 +191,7 @@ public class TabStateStorageService {
      * @param windowTags The window tags to keep.
      */
     public void clearAllWindowsExcept(List<String> windowTags) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get()
                 .clearAllWindowsExcept(mNativeTabStateStorageService, windowTags);
     }
@@ -151,6 +208,7 @@ public class TabStateStorageService {
             String windowTag,
             boolean isOffTheRecord,
             @Nullable JniPtr<TabStripCollection> tabStripCollection) {
+        if (mNativeTabStateStorageService == 0) return;
         if (tabStripCollection != null) {
             TabStateStorageServiceJni.get()
                     .clearUnusedNodesForWindow(
@@ -167,11 +225,13 @@ public class TabStateStorageService {
 
     /** Clears all the tabs for a given window from persistent storage. */
     public void printAll() {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().printAll(mNativeTabStateStorageService);
     }
 
     /** Starts a scoped batch of operations. */
     public ScopedStorageBatch createBatch() {
+        if (mNativeTabStateStorageService == 0) return () -> {};
         return new ScopedStorageBatchImpl(
                 TabStateStorageServiceJni.get().createBatch(mNativeTabStateStorageService));
     }
@@ -183,6 +243,7 @@ public class TabStateStorageService {
      * @param key The encryption key.
      */
     public void setKey(String windowTag, byte[] key) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().setKey(mNativeTabStateStorageService, windowTag, key);
     }
 
@@ -192,6 +253,7 @@ public class TabStateStorageService {
      * @param windowTag The window tag to remove the key for.
      */
     public void removeKey(String windowTag) {
+        if (mNativeTabStateStorageService == 0) return;
         TabStateStorageServiceJni.get().removeKey(mNativeTabStateStorageService, windowTag);
     }
 
@@ -202,6 +264,7 @@ public class TabStateStorageService {
      * @return The generated key.
      */
     public byte[] generateKey(String windowTag) {
+        assert mNativeTabStateStorageService != 0;
         return TabStateStorageServiceJni.get()
                 .generateKey(mNativeTabStateStorageService, windowTag);
     }

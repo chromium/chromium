@@ -18,6 +18,8 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/supports_user_data.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
@@ -287,6 +289,50 @@ std::unique_ptr<TabStateStorageDatabase> SeedAndCorruptIndexDatabase(
   }
   return recovered_db;
 }
+
+RestoreEntityTrackerFactory CreateTestTrackerFactory() {
+  return base::BindRepeating(
+      [](OnTabAssociation,
+         OnCollectionAssociation) -> std::unique_ptr<RestoreEntityTracker> {
+        return std::make_unique<TestRestoreEntityTracker>();
+      });
+}
+
+class RecordingServiceObserver : public TabStateStorageService::Observer {
+ public:
+  void OnDatabaseRazed() override { ++razed_count_; }
+  void OnDatabaseRecovered() override { ++recovered_count_; }
+
+  int razed_count() const { return razed_count_; }
+  int recovered_count() const { return recovered_count_; }
+
+ private:
+  int razed_count_ = 0;
+  int recovered_count_ = 0;
+};
+
+class UserDataObserverBridge : public base::SupportsUserData::Data,
+                               public TabStateStorageService::Observer {
+ public:
+  UserDataObserverBridge(TabStateStorageService* service,
+                         bool* destroyed_flag,
+                         RecordingServiceObserver* recording)
+      : destroyed_flag_(destroyed_flag), recording_(recording) {
+    observation_.Observe(service);
+  }
+
+  ~UserDataObserverBridge() override { *destroyed_flag_ = true; }
+
+  void OnDatabaseRazed() override { recording_->OnDatabaseRazed(); }
+  void OnDatabaseRecovered() override { recording_->OnDatabaseRecovered(); }
+
+ private:
+  raw_ptr<bool> destroyed_flag_;
+  raw_ptr<RecordingServiceObserver> recording_;
+  base::ScopedObservation<TabStateStorageService,
+                          TabStateStorageService::Observer>
+      observation_{this};
+};
 
 LoadedWindowNodes LoadWindowNodes(TabStateStorageDatabase& db,
                                   std::string_view window_tag) {
@@ -1543,6 +1589,106 @@ TEST_F(TabStateStorageServiceTest,
   EXPECT_TRUE(loaded.data->GetLoadingContext().warnings().empty());
   ASSERT_EQ(loaded.data->GetLoadedTabs().size(), 1u);
   EXPECT_EQ(loaded.data->GetLoadedTabs()[0].tab_id(), 42);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       CorruptHeader_NotifiesServiceObserverDatabaseRazed) {
+  base::ScopedTempDir db_dir;
+  {
+    std::unique_ptr<TabStateStorageDatabase> db =
+        CreateInitializedDatabase(db_dir);
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "test_window", 77);
+  }
+  ASSERT_TRUE(base::WriteFile(GetTabDbPath(db_dir),
+                              "not a valid sqlite database header"));
+
+  TabStateStorageService razed_service(
+      db_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory());
+  RecordingServiceObserver observer;
+  razed_service.AddObserver(&observer);
+
+  base::RunLoop loop;
+  razed_service.WaitForAllPendingOperations(loop.QuitClosure());
+  loop.Run();
+
+  EXPECT_EQ(observer.razed_count(), 1);
+  EXPECT_EQ(observer.recovered_count(), 0);
+  razed_service.RemoveObserver(&observer);
+  razed_service.Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       CorruptIndex_NotifiesServiceObserverDatabaseRecovered) {
+  base::ScopedTempDir db_dir;
+  {
+    std::unique_ptr<TabStateStorageDatabase> db =
+        CreateInitializedDatabase(db_dir);
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "test_window", 88);
+  }
+  ASSERT_TRUE(sql::test::CorruptIndexRootPage(GetTabDbPath(db_dir),
+                                              "nodes_window_index"));
+
+  TabStateStorageService recovered_service(
+      db_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory());
+  RecordingServiceObserver observer;
+  recovered_service.AddObserver(&observer);
+
+  EXPECT_EQ(CountTabsForWindow(recovered_service, "test_window"), 1);
+  base::RunLoop loop;
+  recovered_service.WaitForAllPendingOperations(loop.QuitClosure());
+  loop.Run();
+
+  EXPECT_EQ(observer.recovered_count(), 1);
+  EXPECT_EQ(observer.razed_count(), 0);
+
+  recovered_service.RemoveObserver(&observer);
+  recovered_service.Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       ShutdownAndDestruction_SuppressesPendingRecoveryAndDetachesUserData) {
+  base::ScopedTempDir db_dir;
+  {
+    std::unique_ptr<TabStateStorageDatabase> db =
+        CreateInitializedDatabase(db_dir);
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "test_window", 99);
+  }
+  ASSERT_TRUE(base::WriteFile(GetTabDbPath(db_dir),
+                              "not a valid sqlite database header"));
+
+  auto test_service = std::make_unique<TabStateStorageService>(
+      db_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory());
+
+  bool user_data_destroyed = false;
+  RecordingServiceObserver observer;
+  static constexpr char kTestUserDataKey[] = "test_observer_bridge";
+  test_service->SetUserData(
+      kTestUserDataKey,
+      std::make_unique<UserDataObserverBridge>(
+          test_service.get(), &user_data_destroyed, &observer));
+
+  // Shutdown suppresses pending recovery notifications while keeping UserData
+  // attached until service destruction.
+  test_service->Shutdown();
+  EXPECT_FALSE(user_data_destroyed);
+
+  base::RunLoop loop;
+  test_service->WaitForAllPendingOperations(loop.QuitClosure());
+  loop.Run();
+
+  EXPECT_EQ(observer.razed_count(), 0);
+  EXPECT_EQ(observer.recovered_count(), 0);
+  EXPECT_FALSE(user_data_destroyed);
+
+  // Destructor clears UserData so ScopedObservation detaches cleanly.
+  test_service.reset();
+  EXPECT_TRUE(user_data_destroyed);
 }
 
 }  // namespace
