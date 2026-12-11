@@ -11539,12 +11539,9 @@ void Element::SetIsInTopLayer(bool in_top_layer) {
   }
 
   if (!GetDocument().InStyleRecalc()) {
-    if (in_top_layer) {
-      // Need to force re-attachment in case the element was removed and re-
-      // added between two lifecycle updates since the overlay computed value
-      // would not change, but the layout object order may have.
-      SetForceReattachLayoutTree();
-    }
+    // Mark the element for re-attachment because its box tree position most
+    // likely changed.
+    SetForceReattachLayoutTree();
   }
 }
 
