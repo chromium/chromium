@@ -64,15 +64,15 @@ export class SearchboxGhostLoaderElement extends
       loadTimeData.getBoolean('enableCsbMotionTweaks');
   // Whether the autocomplete stop timer has triggered. If it has, we should
   // hide the ghost loader. We also show the error text in this case.
-  private accessor showErrorState: boolean = false;
+  accessor showErrorState: boolean = false;
   protected accessor showContextualSearchboxLoadingState: boolean =
       loadTimeData.getBoolean('showContextualSearchboxLoadingState');
   // What the current page content type is.
-  private accessor pageContentType: PageContentType = PageContentType.kUnknown;
+  accessor pageContentType: PageContentType = PageContentType.kUnknown;
   private accessor enableSummarizeSuggestionHint: boolean =
       loadTimeData.getBoolean('enableSummarizeSuggestionHint');
   // The number of suggestions to show in the ghost loader.
-  private accessor suggestionCount: number = 0;
+  accessor suggestionCount: number = 0;
 
   private browserProxy: BrowserProxy = BrowserProxyImpl.getInstance();
   private listenerIds: number[] = [];

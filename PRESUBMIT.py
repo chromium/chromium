@@ -6975,6 +6975,10 @@ def CheckNoDeprecatedCss(input_api, output_api):
             r'ui/webui/resources/cr_components/most_visited/.*\.css$',
             r'ui/webui/resources/cr_components/composebox/composebox_match.css$',
             r'ui/webui/resources/cr_components/searchbox/searchbox_match.css$',
+            (
+                r'^chrome/browser/resources/lens/overlay/side_panel/'
+                r'side_panel_app\.css$'
+            ),
             r'^chrome/browser/resources/new_tab_page/action_chips/action_chips\.css$',
             # Related Settings buttons clamp labels to 3 lines with an
             # ellipsis per UX spec, which requires -webkit-box.

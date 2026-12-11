@@ -22,7 +22,7 @@ suite('GhostLoaderState', () => {
 
   function getSearchboxGhostLoaderElement(): HTMLElement {
     const searchboxGhostLoaderElement =
-        lensSidePanelElement.shadowRoot!.querySelector<HTMLElement>(
+        lensSidePanelElement.shadowRoot.querySelector<HTMLElement>(
             'cr-searchbox-ghost-loader')!;
     // The ghost loader loading UI can be replaced by a different UI if
     // LensOverlayVisualSelectionUpdates is enabled. Grab the new UI if it
@@ -54,7 +54,7 @@ suite('GhostLoaderState', () => {
 
   test('hide ghost loader', async () => {
     lensSidePanelElement.makeGhostLoaderVisibleForTesting();
-    const ghostLoader = lensSidePanelElement.shadowRoot!
+    const ghostLoader = lensSidePanelElement.shadowRoot
                             .querySelector<SearchboxGhostLoaderElement>(
                                 'cr-searchbox-ghost-loader')!;
     await waitAfterNextRender(lensSidePanelElement);
@@ -67,7 +67,7 @@ suite('GhostLoaderState', () => {
   });
 
   test('input resets ghost loader loading state', async () => {
-    const ghostLoader = lensSidePanelElement.shadowRoot!
+    const ghostLoader = lensSidePanelElement.shadowRoot
                             .querySelector<SearchboxGhostLoaderElement>(
                                 'cr-searchbox-ghost-loader')!;
     ghostLoader.showErrorStateForTesting();
@@ -99,7 +99,7 @@ suite('GhostLoaderState', () => {
   });
 
   test('query autocomplete resets ghost loader loading state', async () => {
-    const ghostLoader = lensSidePanelElement.shadowRoot!
+    const ghostLoader = lensSidePanelElement.shadowRoot
                             .querySelector<SearchboxGhostLoaderElement>(
                                 'cr-searchbox-ghost-loader')!;
     ghostLoader.showErrorStateForTesting();

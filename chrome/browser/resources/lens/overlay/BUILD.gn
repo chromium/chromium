@@ -96,6 +96,7 @@ build_webui("build_overlay") {
   css_files = [
     "overlay_border_glow.css",
     "side_panel/feedback_toast.css",
+    "side_panel/side_panel_app.css",
     "side_panel/side_panel_error_page.css",
     "side_panel/side_panel_ghost_loader.css",
     "simplified_text_layer.css",

@@ -84,7 +84,7 @@ suite('Composebox', () => {
 
     await waitAfterNextRender(lensSidePanelElement);
     const composebox =
-        lensSidePanelElement.shadowRoot!.querySelector<ComposeboxElement>(
+        lensSidePanelElement.shadowRoot.querySelector<ComposeboxElement>(
             'cr-composebox');
     assertTrue(!!composebox);
 

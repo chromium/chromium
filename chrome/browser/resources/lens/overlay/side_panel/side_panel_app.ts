@@ -7,7 +7,6 @@ import './side_panel_error_page.js';
 import './feedback_toast.js';
 import '/strings.m.js';
 import '/lens/shared/searchbox_ghost_loader.js';
-import '/lens/shared/searchbox_shared_style.css.js';
 import '//resources/cr_components/composebox/composebox.js';
 import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -16,19 +15,20 @@ import '/lens/shared/searchbox/lens_searchbox.js';
 
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {ComposeboxElement} from '//resources/cr_components/composebox/composebox.js';
+import {HelpBubbleMixinLit} from '//resources/cr_components/help_bubble/help_bubble_mixin_lit.js';
 import {GlowAnimationState} from '//resources/cr_components/search/constants.js';
 import type {CrButtonElement} from '//resources/cr_elements/cr_button/cr_button.js';
 import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
+import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
+import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
+import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Url} from '//resources/mojo/url/mojom/url.mojom-webui.js';
-import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import type {LensSearchboxElement} from '/lens/shared/searchbox/lens_searchbox.js';
 import type {SearchboxGhostLoaderElement} from '/lens/shared/searchbox_ghost_loader.js';
 
-import {HelpBubbleMixin} from '../help_bubble_mixin.js';
-import {I18nMixin} from '../i18n_mixin.js';
 import {browserProxyFactory, SidePanelResultStatus} from '../lens_side_panel.mojom-webui.js';
 import type {BrowserProxy as SidePanelBrowserProxy, LensSidePanelPageHandlerInterface} from '../lens_side_panel.mojom-webui.js';
 import {PageContentType} from '../page_content_type.mojom-webui.js';
@@ -36,7 +36,8 @@ import {handleEscapeSearchbox} from '../searchbox_utils.js';
 
 import type {FeedbackToastElement} from './feedback_toast.js';
 import {PostMessageReceiver} from './post_message_communication.js';
-import {getTemplate} from './side_panel_app.html.js';
+import {getCss} from './side_panel_app.css.js';
+import {getHtml} from './side_panel_app.html.js';
 import type {SidePanelErrorPageElement} from './side_panel_error_page.js';
 import type {SidePanelGhostLoaderElement} from './side_panel_ghost_loader.js';
 
@@ -52,6 +53,7 @@ const RESHOW_FEEDBACK_TOAST_DELAY_MS = 4100;
 export interface LensSidePanelAppElement {
   $: {
     composebox: ComposeboxElement,
+    composeboxContainer: HTMLElement,
     feedbackToast: FeedbackToastElement,
     ghostLoader: SidePanelGhostLoaderElement,
     messageToast: CrToastElement,
@@ -66,238 +68,180 @@ export interface LensSidePanelAppElement {
   };
 }
 
-const LensSidePanelAppElementBase = HelpBubbleMixin(I18nMixin(PolymerElement));
+const LensSidePanelAppElementBase =
+    HelpBubbleMixinLit(I18nMixinLit(CrLitElement));
 export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   static get is() {
     return 'lens-side-panel-app';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
-      autocompleteRequestStarted: {
-        type: Boolean,
-        value: false,
-      },
+      autocompleteRequestStarted: {type: Boolean},
       enableAimSearchbox: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableAimSearchbox'),
+        reflect: true,
       },
       enableFloatingGForHeader: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableFloatingGForHeader'),
+        attribute: 'enable-floating-g-for-header',
+        reflect: true,
       },
       enableClientSideAimHeader: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableClientSideAimHeader'),
+        reflect: true,
       },
       enableLensAimSuggestions: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableLensAimSuggestions'),
+        reflect: true,
       },
       enableLensAimSuggestionsGradientBackground: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => {
-          return loadTimeData.getBoolean(
-              'enableLensAimSuggestionsGradientBackground');
-        },
+        reflect: true,
       },
       enableCsbMotionTweaks: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableCsbMotionTweaks'),
+        reflect: true,
       },
       enableVisualSelectionUpdates: {
-        reflectToAttribute: true,
         type: Boolean,
-        value: () => loadTimeData.getBoolean('enableVisualSelectionUpdates'),
+        reflect: true,
       },
       isBackArrowVisible: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
       isErrorPageVisible: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
-      },
-      /* Used to decide whether to show back arrow onFocusOut in
-         searchbox. */
-      wasBackArrowAvailable: {
-        type: Boolean,
-        value: false,
+        reflect: true,
       },
       isLoadingResults: {
         type: Boolean,
-        value: true,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      isContextualSearchbox: {
-        type: Boolean,
-        value: false,
-        reflectToAttribute: true,
-      },
-      loadingImageUrl: {
-        type: String,
-        value: loadTimeData.getString('resultsLoadingUrl'),
-        readOnly: true,
-      },
+      isContextualSearchbox: {type: Boolean},
       darkMode: {
         type: Boolean,
-        value: () => loadTimeData.getBoolean('darkMode'),
-        reflectToAttribute: true,
+        reflect: true,
       },
       isSearchboxFocused: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      suppressGhostLoader: {
-        type: Boolean,
-        value: true,
-      },
-      enableGhostLoader: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableGhostLoader'),
-      },
+      suppressGhostLoader: {type: Boolean},
       showGhostLoader: {
         type: Boolean,
-        computed: `computeShowGhostLoader(
-                enableGhostLoader,
-                isSearchboxFocused,
-                autocompleteRequestStarted,
-                showErrorState,
-                suppressGhostLoader,
-                isContextualSearchbox)`,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      showErrorState: {
-        type: Boolean,
-        value: false,
-        notify: true,
-      },
+      showErrorState: {type: Boolean},
       showLensButton: {
         type: Boolean,
-        value: () => loadTimeData.getBoolean('showLensButton'),
-        reflectToAttribute: true,
+        reflect: true,
       },
-      pageContentType: {
-        type: Number,
-        value: PageContentType.kUnknown,
-      },
+      pageContentType: {type: Number},
       /* TODO(385183449): Once WebUI preloading is implemented in the
        * side panel, update the loadTimeData for searchBoxHint in the side
        * panel WebUI constructor insteading of passing it to the
        * searchbox. */
-      placeholderText: {
-        type: String,
-        computed:
-            'computePlaceholderText(isContextualSearchbox, pageContentType)',
-      },
-      uploadProgressPercentage: {
-        type: Number,
-        value: 0,
-      },
+      placeholderText: {type: String},
+      uploadProgressPercentage: {type: Number},
       showUploadProgress: {
-        type: Number,
-        computed: 'computeShowUploadProgress(uploadProgressPercentage)',
-        reflectToAttribute: true,
+        type: Boolean,
+        reflect: true,
       },
-      toastMessage: {
-        type: String,
-        value: '',
-      },
-      searchboxSuggestionCount: {
-        type: Number,
-        value: 0,
-      },
+      toastMessage: {type: String},
+      searchboxSuggestionCount: {type: Number},
       isOnAimResults: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
-      composeboxHeight_: {
-        type: Number,
-        value: 0,
-      },
-      composeboxDropdownHeight_: {
-        type: Number,
-        value: 0,
-      },
-      maxSuggestions: {
-        type: Number,
-        value: 0,
-      },
-      isOverlayShowing: {
-        type: Boolean,
-        value: true,
-        reflectToAttribute: true,
-      },
+      composeboxHeight_: {type: Number},
+      composeboxDropdownHeight_: {type: Number},
+      maxSuggestions: {type: Number},
+      isOverlayShowing: {type: Boolean},
       isComposeboxFocused: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
     };
   }
 
-  // Whether CSB motion tweaks are enabled via feature flag.
-  declare private enableCsbMotionTweaks: boolean;
-  // Whether the visual selection updates are enabled via feature flag.
-  declare private enableVisualSelectionUpdates: boolean;
   // Public for use in browser tests.
-  declare isBackArrowVisible: boolean;
-  // Whether the user is currently focused into the searchbox.
-  declare isSearchboxFocused: boolean;
-  // Whether the composebox is currently focused.
-  declare isComposeboxFocused: boolean;
-  declare private showGhostLoader: boolean;
+  accessor isBackArrowVisible: boolean = false;
   // Whether to purposely suppress the ghost loader. Done when escaping from
   // the searchbox when there's text or when page bytes aren't successfully
   // uploaded.
-  declare suppressGhostLoader: boolean;
-  declare placeholderText: string;
-  // Whether the ghost loader should show its error state.
-  declare showErrorState: boolean;
+  accessor suppressGhostLoader: boolean = true;
+  // Whether CSB motion tweaks are enabled via feature flag.
+  protected accessor enableCsbMotionTweaks: boolean =
+      loadTimeData.getBoolean('enableCsbMotionTweaks');
+  // Whether the visual selection updates are enabled via feature flag.
+  protected accessor enableVisualSelectionUpdates: boolean =
+      loadTimeData.getBoolean('enableVisualSelectionUpdates');
   // Whether the lens button should be shown in the searchbox.
-  declare private showLensButton: boolean;
-  declare private showUploadProgress: boolean;
-  // The current progress of the page content upload.
-  declare uploadProgressPercentage: number;
-  // Whether the ghost loader is enabled via feature flag.
-  declare private enableGhostLoader: boolean;
+  protected accessor showLensButton: boolean =
+      loadTimeData.getBoolean('showLensButton');
   // The placeholder text to show in the searchbox.
-  declare private pageContentType: PageContentType;
-  // Whether this is an in flight request to autocomplete.
-  declare private autocompleteRequestStarted: boolean;
-  // Whether the AIM searchbox is enabled via feature flag.
-  declare private enableAimSearchbox: boolean;
+  protected accessor placeholderText: string = '';
+  // Whether the ghost loader should show its error state.
+  protected accessor showErrorState: boolean = false;
+  // The current progress of the page content upload.
+  protected accessor uploadProgressPercentage: number = 0;
+  // The current page content type.
+  protected accessor pageContentType: PageContentType =
+      PageContentType.kUnknown;
   // Whether the floating G for header is enabled via feature flag.
-  declare private enableFloatingGForHeader: boolean;
+  protected accessor enableFloatingGForHeader: boolean =
+      loadTimeData.getBoolean('enableFloatingGForHeader');
   // Whether the client side header is enabled via feature flag.
-  declare private enableClientSideAimHeader: boolean;
-  declare private enableLensAimSuggestions: boolean;
+  protected accessor enableClientSideAimHeader: boolean =
+      loadTimeData.getBoolean('enableClientSideAimHeader');
+  protected accessor enableLensAimSuggestions: boolean =
+      loadTimeData.getBoolean('enableLensAimSuggestions');
   // Whether the gradient background for AIM suggestions is enabled via feature
   // flag.
-  declare private enableLensAimSuggestionsGradientBackground: boolean;
-  declare private isErrorPageVisible: boolean;
+  protected accessor enableLensAimSuggestionsGradientBackground: boolean =
+      loadTimeData.getBoolean('enableLensAimSuggestionsGradientBackground');
+  protected accessor darkMode: boolean = loadTimeData.getBoolean('darkMode');
+  protected accessor toastMessage: string = '';
+  // The number of suggestions currently being shown to the user.
+  protected accessor searchboxSuggestionCount: number = 0;
+  protected accessor composeboxHeight_: number = 0;
+  protected accessor composeboxDropdownHeight_: number = 0;
+  protected accessor maxSuggestions: number = 0;
+  // Whether the visual selection overlay is currently showing.
+  protected accessor isOverlayShowing: boolean = true;
+  // Whether the user is currently focused into the searchbox.
+  private accessor isSearchboxFocused: boolean = false;
+  // Whether the composebox is currently focused.
+  private accessor isComposeboxFocused: boolean = false;
+  private accessor showGhostLoader: boolean = false;
+  private accessor showUploadProgress: boolean = false;
+  // Whether this is an in flight request to autocomplete.
+  private accessor autocompleteRequestStarted: boolean = false;
+  // Whether the AIM searchbox is enabled via feature flag.
+  private accessor enableAimSearchbox: boolean =
+      loadTimeData.getBoolean('enableAimSearchbox');
+  private accessor isErrorPageVisible: boolean = false;
   // Whether the results iframe is currently loading. This needs to be done via
   // browser because the iframe is cross-origin. Default true since the side
   // panel can open before a navigation has started.
-  declare private isLoadingResults: boolean;
-  declare private isContextualSearchbox: boolean;
-  // The URL for the loading image shown when results frame is loading a new
-  // page.
-  declare private readonly loadingImageUrl: string;
+  private accessor isLoadingResults: boolean = true;
+  private accessor isContextualSearchbox: boolean = false;
+  // Whether the results in the iframe are currently on the AIM UI.
+  private accessor isOnAimResults: boolean = false;
+
+  // Whether the ghost loader is enabled via feature flag.
+  private readonly enableGhostLoader: boolean =
+      loadTimeData.getBoolean('enableGhostLoader');
   // The animations for the progress bar. One for the progress bar width
   // increase, and one for the progress bar height decrease on results load.
   private progressBarAnimation: Animation|null = null;
@@ -314,23 +258,12 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   // The timeout ID for showing the feedback toast after an initial delay
   // after the results are loaded.
   private feedbackToastShowAfterDelayTimeoutId = -1;
-
   private browserProxy: SidePanelBrowserProxy =
       browserProxyFactory.getInstance();
-  declare private darkMode: boolean;
-  private listenerIds: number[];
+  private listenerIds: number[] = [];
   private pageHandler: LensSidePanelPageHandlerInterface;
-  declare private wasBackArrowAvailable: boolean;
-  declare private toastMessage: string;
-  // The number of suggestions currently being shown to the user.
-  declare private searchboxSuggestionCount: number;
-  // Whether the results in the iframe are currently on the AIM UI.
-  declare private isOnAimResults: boolean;
-  declare private composeboxHeight_: number;
-  declare private composeboxDropdownHeight_: number;
-  declare private maxSuggestions: number;
-  // Whether the visual selection overlay is currently showing.
-  declare private isOverlayShowing: boolean;
+  // Used to decide whether to show back arrow onFocusOut in searchbox.
+  private wasBackArrowAvailable: boolean = false;
   private eventTracker_: EventTracker = new EventTracker();
   // Watches for changes in the height of the composebox.
   private composeboxResizeObserver_: ResizeObserver|null = null;
@@ -349,13 +282,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
         });
     this.pageHandler = browserProxyFactory.getInstance().handler;
     ColorChangeUpdater.forDocument().start();
-  }
-
-  override ready() {
-    super.ready();
-
-    this.registerHelpBubble(
-        'kLensSidePanelSearchBoxElementId', this.$.searchbox);
   }
 
   override connectedCallback() {
@@ -459,8 +385,57 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     }
   }
 
-  private onBackArrowClick() {
+  override willUpdate(changedProperties: PropertyValues<this>) {
+    super.willUpdate(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('isSearchboxFocused') ||
+        changedPrivateProperties.has('autocompleteRequestStarted') ||
+        changedPrivateProperties.has('showErrorState') ||
+        changedProperties.has('suppressGhostLoader') ||
+        changedPrivateProperties.has('isContextualSearchbox')) {
+      this.showGhostLoader = this.computeShowGhostLoader();
+    }
+
+    if (changedPrivateProperties.has('isContextualSearchbox') ||
+        changedPrivateProperties.has('pageContentType')) {
+      this.placeholderText = this.computePlaceholderText();
+    }
+
+    if (changedPrivateProperties.has('uploadProgressPercentage')) {
+      this.showUploadProgress = this.uploadProgressPercentage > 0;
+    }
+  }
+
+  override firstUpdated(changedProperties: PropertyValues<this>) {
+    super.firstUpdated(changedProperties);
+    // Keep #composeboxContainer hidden with display: none during the initial
+    // render so <cr-composebox>.connectedCallback() cannot focus the input
+    // before user interaction (matching Polymer's stamping order).
+    this.$.composeboxContainer.classList.remove('initializing');
+    this.registerHelpBubble(
+        'kLensSidePanelSearchBoxElementId', this.$.searchbox);
+  }
+
+  override updated(changedProperties: PropertyValues<this>) {
+    super.updated(changedProperties);
+
+    const changedPrivateProperties =
+        changedProperties as Map<PropertyKey, unknown>;
+    if (changedPrivateProperties.has('showErrorState') ||
+        changedPrivateProperties.has('pageContentType')) {
+      this.$.searchbox.searchboxAriaDescription =
+          this.$.searchboxGhostLoader.getText();
+    }
+  }
+
+  protected onBackArrowClick() {
     this.pageHandler.popAndLoadQueryFromHistory();
+  }
+
+  protected onShowErrorStateChanged_(e: CustomEvent<{value: boolean}>) {
+    this.showErrorState = e.detail.value;
   }
 
   private onSearchboxEnter() {
@@ -557,7 +532,8 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     this.$.composebox.blur();
   }
 
-  private handleEscapeSearchbox(e: CustomEvent) {
+  protected onEscapeSearchbox(
+      e: CustomEvent<{event: KeyboardEvent, emptyInput: boolean}>) {
     handleEscapeSearchbox(this, this.$.searchbox, e);
   }
 
@@ -567,7 +543,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
   }
 
   // Called when the searchbox requests autocomplete suggestions.
-  private handleQueryAutocomplete(e: CustomEvent) {
+  private handleQueryAutocomplete(e: CustomEvent<{inputValue?: string}>) {
     // A request is only started for zero suggest, which is when the input value
     // is empty.
     this.autocompleteRequestStarted = !e.detail.inputValue;
@@ -590,7 +566,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
         shouldShowErrorPage && loadTimeData.getBoolean('enableErrorPage');
   }
 
-  private onSearchboxFocusIn_() {
+  protected onSearchboxFocusin_() {
     this.isBackArrowVisible = false;
     this.suppressGhostLoader = false;
     this.isSearchboxFocused = true;
@@ -604,7 +580,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
         this.$.searchbox.getDropdownElement());
   }
 
-  private onSearchboxFocusOut_(event: FocusEvent) {
+  protected onSearchboxFocusout_(event: FocusEvent) {
     // Ignore the blurred event if focus left one child element to enter another
     // child element.
     if (event.relatedTarget instanceof Node &&
@@ -648,16 +624,6 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     return this.pageContentType === PageContentType.kPdf ?
         this.i18n('searchBoxHintContextualPdf') :
         this.i18n('searchBoxHintContextualDefault');
-  }
-
-  private computeShowUploadProgress(): boolean {
-    return this.uploadProgressPercentage > 0;
-  }
-
-  private getSearchboxAriaDescription(): string {
-    // Get the the text from the ghost loader to add to the searchbox aria
-    // description.
-    return this.$.searchboxGhostLoader.getText();
   }
 
   private suppressGhostLoader_() {
@@ -761,7 +727,7 @@ export class LensSidePanelAppElement extends LensSidePanelAppElementBase {
     toast.show();
   }
 
-  private onHideMessageToastClick() {
+  protected onHideMessageToastClick() {
     this.$.messageToast.hide();
     if (!this.feedbackToastDismissed && this.feedbackToastShown) {
       clearTimeout(this.feedbackToastReshowTimeoutId);
@@ -832,3 +798,5 @@ window.CSS.registerProperty({
 });
 
 customElements.define(LensSidePanelAppElement.is, LensSidePanelAppElement);
+
+export type SidePanelAppElement = LensSidePanelAppElement;

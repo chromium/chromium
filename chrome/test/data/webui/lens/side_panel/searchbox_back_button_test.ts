@@ -38,8 +38,8 @@ suite('SearchboxBackButton', () => {
   test('verify clicking back button calls browser proxy', async () => {
     lensSidePanelElement.isBackArrowVisible = true;
     await waitAfterNextRender(lensSidePanelElement);
-    lensSidePanelElement.shadowRoot!.querySelector<HTMLElement>(
-                                        '#backButton')!.click();
+    lensSidePanelElement.shadowRoot.querySelector<HTMLElement>(
+                                       '#backButton')!.click();
     return handler.whenCalled('popAndLoadQueryFromHistory');
   });
 
@@ -47,12 +47,12 @@ suite('SearchboxBackButton', () => {
     pageRemote.setBackArrowVisible(true);
     await waitAfterNextRender(lensSidePanelElement);
     assertTrue(
-        isVisible(lensSidePanelElement.shadowRoot!.querySelector<HTMLElement>(
+        isVisible(lensSidePanelElement.shadowRoot.querySelector<HTMLElement>(
             '#backButton')));
     pageRemote.setBackArrowVisible(false);
     await waitAfterNextRender(lensSidePanelElement);
     assertFalse(
-        isVisible(lensSidePanelElement.shadowRoot!.querySelector<HTMLElement>(
+        isVisible(lensSidePanelElement.shadowRoot.querySelector<HTMLElement>(
             '#backButton')));
   });
 });
