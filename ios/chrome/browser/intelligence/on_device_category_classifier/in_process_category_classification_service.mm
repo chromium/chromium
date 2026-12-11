@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/intelligence/on_device_category_classifier/in_process_category_classification_service.h"
 
 #import <utility>
+#import <vector>
 
 #import "base/check.h"
 #import "base/check_op.h"
@@ -13,6 +14,7 @@
 #import "base/strings/strcat.h"
 #import "base/task/task_traits.h"
 #import "base/task/thread_pool.h"
+#import "base/types/optional_util.h"
 #import "components/keyed_service/core/service_access_type.h"
 #import "components/page_content_annotations/core/page_embeddings_common.h"
 #import "components/page_content_annotations/core/simple_page_content_verbalization.h"
@@ -21,6 +23,16 @@
 namespace {
 
 constexpr size_t kDefaultCacheCapacity = 50;
+
+std::vector<const passage_embeddings::Embedding*> ToEmbeddingPointers(
+    const std::vector<passage_embeddings::Embedding>& embeddings) {
+  std::vector<const passage_embeddings::Embedding*> ptrs;
+  ptrs.reserve(embeddings.size());
+  for (const passage_embeddings::Embedding& embedding : embeddings) {
+    ptrs.push_back(&embedding);
+  }
+  return ptrs;
+}
 
 }  // namespace
 
@@ -108,8 +120,8 @@ void InProcessCategoryClassificationService::ClassifyWithCachedEmbeddings(
 
   if (category_classifier_) {
     category_classifier_->ClassifyTextEmbeddings(
-        cached_it->second.title_url_embedding,
-        cached_it->second.passage_embeddings,
+        base::OptionalToPtr(cached_it->second.title_url_embedding),
+        ToEmbeddingPointers(cached_it->second.passage_embeddings),
         base::BindOnce(
             &InProcessCategoryClassificationService::OnCategoriesClassified,
             weak_ptr_factory_.GetWeakPtr(), url));
@@ -225,14 +237,16 @@ void InProcessCategoryClassificationService::OnGotEmbeddings(
   }
 
   // Store in-memory cached embeddings.
-  in_memory_embeddings_cache_.Put(
+  auto cached_it = in_memory_embeddings_cache_.Put(
       url, CachedEmbeddings{
-               .title_url_embedding = title_url_embedding,
-               .passage_embeddings = passage_embeddings,
+               .title_url_embedding = std::move(title_url_embedding),
+               .passage_embeddings = std::move(passage_embeddings),
            });
+  CHECK(cached_it != in_memory_embeddings_cache_.end());
 
   category_classifier_->ClassifyTextEmbeddings(
-      std::move(title_url_embedding), std::move(passage_embeddings),
+      base::OptionalToPtr(cached_it->second.title_url_embedding),
+      ToEmbeddingPointers(cached_it->second.passage_embeddings),
       base::BindOnce(
           &InProcessCategoryClassificationService::OnCategoriesClassified,
           weak_ptr_factory_.GetWeakPtr(), url));

@@ -4,6 +4,7 @@
 
 #include "components/page_content_annotations/core/category_classifier_model_handler.h"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -222,12 +223,13 @@ TEST_F(CategoryClassifierModelHandlerTest, CreateInputVector_MaxPooling) {
   SetModelMetadata(metadata);
 
   // The third passage should be ignored due to max_passages being 2.
+  const passage_embeddings::Embedding passage_1({1.0f, 0.0f, 0.0f});
+  const passage_embeddings::Embedding passage_2({0.0f, 1.0f, 0.0f});
+  const passage_embeddings::Embedding passage_3({0.0f, 0.0f, 1.0f});
+  const std::array<const passage_embeddings::Embedding*, 3> passage_embeddings =
+      {&passage_1, &passage_2, &passage_3};
   std::vector<float> input_vector = handler->ConstructInputVector(
-      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-      std::vector<passage_embeddings::Embedding>{
-          passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-          passage_embeddings::Embedding({0.0f, 1.0f, 0.0f}),
-          passage_embeddings::Embedding({0.0f, 0.0f, 1.0f})});
+      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}), passage_embeddings);
   std::vector<float> expected_input_vector = {1.0f, 0.0f, 0.0f};
   std::vector<float> max_pooled_vector = {1.0f, 1.0f, 0.0f};
   expected_input_vector.insert(expected_input_vector.end(),
@@ -280,11 +282,12 @@ TEST_F(CategoryClassifierModelHandlerTest, CreateInputVector_MeanPooling) {
       concatenation_strategy;
   SetModelMetadata(metadata);
 
+  const passage_embeddings::Embedding passage_1({1.0f, 0.0f, 0.0f});
+  const passage_embeddings::Embedding passage_2({0.0f, 1.0f, 0.0f});
+  const std::array<const passage_embeddings::Embedding*, 2> passage_embeddings =
+      {&passage_1, &passage_2};
   std::vector<float> input_vector = handler->ConstructInputVector(
-      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-      std::vector<passage_embeddings::Embedding>{
-          passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-          passage_embeddings::Embedding({0.0f, 1.0f, 0.0f})});
+      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}), passage_embeddings);
   std::vector<float> expected_input_vector = {1.0f, 0.0f, 0.0f};
   std::vector<float> mean_pooled_vector = {0.5f, 0.5f, 0.0f};
   expected_input_vector.insert(expected_input_vector.end(),
@@ -340,12 +343,13 @@ TEST_F(CategoryClassifierModelHandlerTest, CreateInputVector_MeanMaxPooling) {
   SetModelMetadata(metadata);
 
   // The third passage should be ignored due to max_passages being 2.
+  const passage_embeddings::Embedding passage_1({1.0f, 0.0f, 0.0f});
+  const passage_embeddings::Embedding passage_2({0.0f, 1.0f, 0.0f});
+  const passage_embeddings::Embedding passage_3({0.0f, 0.0f, 1.0f});
+  const std::array<const passage_embeddings::Embedding*, 3> passage_embeddings =
+      {&passage_1, &passage_2, &passage_3};
   std::vector<float> input_vector = handler->ConstructInputVector(
-      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-      std::vector<passage_embeddings::Embedding>{
-          passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}),
-          passage_embeddings::Embedding({0.0f, 1.0f, 0.0f}),
-          passage_embeddings::Embedding({0.0f, 0.0f, 1.0f})});
+      passage_embeddings::Embedding({1.0f, 0.0f, 0.0f}), passage_embeddings);
   std::vector<float> expected_input_vector = {1.0f, 0.0f, 0.0f};
   std::vector<float> expected_mean_pooled_vector = {0.5f, 0.5f, 0.0f};
   std::vector<float> expected_max_pooled_vector = {1.0f, 1.0f, 0.0f};

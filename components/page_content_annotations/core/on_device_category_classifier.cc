@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/barrier_callback.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -66,11 +67,11 @@ OnDeviceCategoryClassifier::OnDeviceCategoryClassifier(
 OnDeviceCategoryClassifier::~OnDeviceCategoryClassifier() = default;
 
 void OnDeviceCategoryClassifier::ClassifyTextEmbeddings(
-    std::optional<passage_embeddings::Embedding> title_url_embedding,
-    std::vector<passage_embeddings::Embedding> passage_embeddings,
+    const passage_embeddings::Embedding* title_url_embedding,
+    base::span<const passage_embeddings::Embedding* const> passage_embeddings,
     base::OnceCallback<void(std::vector<Category>)> callback) {
-  if (!title_url_embedding.has_value()) {
-    // Skip if the title-URL embedding is empty.
+  if (!title_url_embedding) {
+    // Skip if the title-URL embedding is absent.
     std::move(callback).Run({});
     return;
   }

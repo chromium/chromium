@@ -9,6 +9,7 @@
 #include <optional>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "components/optimization_guide/core/inference/model_handler.h"
 
 namespace passage_embeddings {
@@ -42,9 +43,12 @@ class CategoryClassifierModelHandler
   std::optional<int64_t> GetRequiredEmbedderVersion() const;
 
   // Returns the input vector to use as the input for this classifier model.
+  // All elements of `passage_embeddings` must be non-null. Input embeddings are
+  // only read synchronously during this call.
   std::vector<float> ConstructInputVector(
-      passage_embeddings::Embedding title_url_embedding,
-      std::vector<passage_embeddings::Embedding> passage_embeddings) const;
+      const passage_embeddings::Embedding& title_url_embedding,
+      base::span<const passage_embeddings::Embedding* const> passage_embeddings)
+      const;
 };
 
 }  // namespace page_content_annotations

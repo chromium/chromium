@@ -5,9 +5,13 @@
 #include "components/page_content_annotations/core/category_classifier_model_handler.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <optional>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/extend.h"
+#include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "components/optimization_guide/core/delivery/optimization_guide_model_provider.h"
@@ -21,14 +25,17 @@ namespace page_content_annotations {
 namespace {
 
 std::vector<float> GetMeanPooledVector(
-    const std::vector<passage_embeddings::Embedding>& entries) {
+    base::span<const passage_embeddings::Embedding* const> entries) {
   CHECK(!entries.empty());
+  CHECK(entries[0]);
 
-  std::vector<float> pooled_vector(entries[0].GetData().size(), 0.0f);
-  for (const auto& entry : entries) {
-    DCHECK_EQ(entry.GetData().size(), pooled_vector.size());
-    for (size_t i = 0; i < entry.GetData().size(); ++i) {
-      pooled_vector[i] += entry.GetData()[i];
+  std::vector<float> pooled_vector(entries[0]->GetData().size(), 0.0f);
+  for (const passage_embeddings::Embedding* entry : entries) {
+    CHECK(entry);
+    const std::vector<float>& data = entry->GetData();
+    DCHECK_EQ(data.size(), pooled_vector.size());
+    for (size_t i = 0; i < data.size(); ++i) {
+      pooled_vector[i] += data[i];
     }
   }
   for (float& value : pooled_vector) {
@@ -38,14 +45,17 @@ std::vector<float> GetMeanPooledVector(
 }
 
 std::vector<float> GetMaxPooledVector(
-    const std::vector<passage_embeddings::Embedding>& entries) {
+    base::span<const passage_embeddings::Embedding* const> entries) {
   CHECK(!entries.empty());
+  CHECK(entries[0]);
 
-  std::vector<float> pooled_vector(entries[0].GetData().size(), 0.0f);
-  for (const auto& entry : entries) {
-    DCHECK_EQ(entry.GetData().size(), pooled_vector.size());
-    for (size_t i = 0; i < entry.GetData().size(); ++i) {
-      pooled_vector[i] = std::max(pooled_vector[i], entry.GetData()[i]);
+  std::vector<float> pooled_vector(entries[0]->GetData().size(), 0.0f);
+  for (const passage_embeddings::Embedding* entry : entries) {
+    CHECK(entry);
+    const std::vector<float>& data = entry->GetData();
+    DCHECK_EQ(data.size(), pooled_vector.size());
+    for (size_t i = 0; i < data.size(); ++i) {
+      pooled_vector[i] = std::max(pooled_vector[i], data[i]);
     }
   }
   return pooled_vector;
@@ -78,37 +88,24 @@ CategoryClassifierModelHandler::GetRequiredEmbedderVersion() const {
 }
 
 std::vector<float> CategoryClassifierModelHandler::ConstructInputVector(
-    passage_embeddings::Embedding title_url_embedding,
-    std::vector<passage_embeddings::Embedding> passage_embeddings) const {
+    const passage_embeddings::Embedding& title_url_embedding,
+    base::span<const passage_embeddings::Embedding* const> passage_embeddings)
+    const {
   auto metadata = ParsedSupportedFeaturesForLoadedModel<
       optimization_guide::proto::CategoryClassifierMetadata>();
-  auto concatenation_strategy =
-      metadata && metadata->has_passage_embedding_concatenation_strategy()
-          ? std::make_optional(
-                metadata->passage_embedding_concatenation_strategy())
-          : std::nullopt;
-  if (!concatenation_strategy || concatenation_strategy->max_passages() <= 0 ||
-      concatenation_strategy->pooling_strategy() ==
-          optimization_guide::proto::
-              CategoryClassifierPassageEmbeddingConcatenationStrategy::
-                  POOLING_STRATEGY_UNKNOWN) {
+  if (!metadata || !metadata->has_passage_embedding_concatenation_strategy()) {
     return title_url_embedding.GetData();
   }
 
-  // Construct pooled embedding.
-  size_t embedding_size = title_url_embedding.GetData().size();
-  std::vector<float> result_vector = title_url_embedding.GetData();
-  std::vector<passage_embeddings::Embedding> passage_embedding_data;
-  for (size_t i = 0;
-       i < passage_embeddings.size() &&
-       i < static_cast<size_t>(concatenation_strategy->max_passages());
-       ++i) {
-    DCHECK_EQ(passage_embeddings[i].GetData().size(), embedding_size);
-    passage_embedding_data.push_back(std::move(passage_embeddings[i]));
+  const auto& concatenation_strategy =
+      metadata->passage_embedding_concatenation_strategy();
+  if (concatenation_strategy.max_passages() <= 0) {
+    return title_url_embedding.GetData();
   }
+
   bool needs_max = false;
   bool needs_mean = false;
-  switch (concatenation_strategy->pooling_strategy()) {
+  switch (concatenation_strategy.pooling_strategy()) {
     case optimization_guide::proto::
         CategoryClassifierPassageEmbeddingConcatenationStrategy::
             POOLING_STRATEGY_MAX: {
@@ -128,26 +125,48 @@ std::vector<float> CategoryClassifierModelHandler::ConstructInputVector(
       needs_max = true;
       break;
     }
+    case optimization_guide::proto::
+        CategoryClassifierPassageEmbeddingConcatenationStrategy::
+            POOLING_STRATEGY_UNKNOWN:
     default:
-      return result_vector;
+      return title_url_embedding.GetData();
   }
+
+  const size_t embedding_size = title_url_embedding.GetData().size();
+  const base::span<const passage_embeddings::Embedding* const>
+      truncated_passage_embeddings = passage_embeddings.first(
+          std::min(passage_embeddings.size(),
+                   static_cast<size_t>(concatenation_strategy.max_passages())));
+  if (!truncated_passage_embeddings.empty()) {
+    CHECK(truncated_passage_embeddings[0]);
+    DCHECK_EQ(truncated_passage_embeddings[0]->GetData().size(),
+              embedding_size);
+  }
+
+  // Construct pooled embedding.
+  std::vector<float> result_vector;
+  result_vector.reserve(embedding_size * (1 + static_cast<size_t>(needs_mean) +
+                                          static_cast<size_t>(needs_max)));
+  base::Extend(result_vector, title_url_embedding.GetData());
 
   // The order of mean and max pooling does matter for the mean_max pooling
   // strategy. Make sure that there is no max mean in the pooling strategy.
   // Otherwise, bad times are to be had.
   if (needs_mean) {
-    std::vector<float> mean_pooled_embedding =
-        passage_embedding_data.empty()
-            ? std::vector<float>(embedding_size, 0.0f)
-            : GetMeanPooledVector(passage_embedding_data);
-    base::Extend(result_vector, mean_pooled_embedding);
+    if (truncated_passage_embeddings.empty()) {
+      result_vector.resize(result_vector.size() + embedding_size, 0.0f);
+    } else {
+      base::Extend(result_vector,
+                   GetMeanPooledVector(truncated_passage_embeddings));
+    }
   }
   if (needs_max) {
-    std::vector<float> max_pooled_embedding =
-        passage_embedding_data.empty()
-            ? std::vector<float>(embedding_size, 0.0f)
-            : GetMaxPooledVector(passage_embedding_data);
-    base::Extend(result_vector, max_pooled_embedding);
+    if (truncated_passage_embeddings.empty()) {
+      result_vector.resize(result_vector.size() + embedding_size, 0.0f);
+    } else {
+      base::Extend(result_vector,
+                   GetMaxPooledVector(truncated_passage_embeddings));
+    }
   }
   return result_vector;
 }

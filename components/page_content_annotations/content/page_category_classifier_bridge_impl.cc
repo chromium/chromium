@@ -4,7 +4,6 @@
 
 #include "components/page_content_annotations/content/page_category_classifier_bridge_impl.h"
 
-#include <optional>
 #include <utility>
 #include <vector>
 
@@ -12,6 +11,7 @@
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "components/page_content_annotations/core/on_device_category_classifier.h"
 #include "components/page_content_annotations/core/page_embeddings_common.h"
+#include "components/passage_embeddings/core/passage_embeddings_types.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
@@ -55,20 +55,21 @@ void PageCategoryClassifierBridgeImpl::UpdateDemand() {
 void PageCategoryClassifierBridgeImpl::OnPageEmbeddingsAvailable(
     LogicalPageHandle& logical_page,
     const std::vector<PassageEmbedding>& embeddings) {
-  std::optional<passage_embeddings::Embedding> title_url_embedding;
-  std::vector<passage_embeddings::Embedding> passage_embeddings;
+  const passage_embeddings::Embedding* title_url_embedding = nullptr;
+  std::vector<const passage_embeddings::Embedding*> passage_embeddings;
+  passage_embeddings.reserve(embeddings.size());
   for (const PassageEmbedding& embedding : embeddings) {
     if (embedding.passage.second == EmbeddingPassageType::kTitleAndUrl) {
-      title_url_embedding = embedding.embedding;
+      title_url_embedding = &embedding.embedding;
     } else if (embedding.passage.second == EmbeddingPassageType::kPageContent) {
-      passage_embeddings.push_back(embedding.embedding);
+      passage_embeddings.push_back(&embedding.embedding);
     }
   }
 
   content::RenderFrameHost& main_document =
       logical_page.page().GetMainDocument();
   category_classifier_->ClassifyTextEmbeddings(
-      std::move(title_url_embedding), std::move(passage_embeddings),
+      title_url_embedding, passage_embeddings,
       base::BindOnce(&PageCategoryClassifierBridgeImpl::OnCategoriesClassified,
                      weak_ptr_factory_.GetWeakPtr(), logical_page.GetWeakPtr(),
                      main_document.GetLastCommittedURL(),

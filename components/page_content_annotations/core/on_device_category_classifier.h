@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -43,10 +44,13 @@ class OnDeviceCategoryClassifier
 
   // Classifies the categories represented by `title_url_embedding` and
   // `passage_embeddings`, invoking `callback` with the resulting category
-  // scores.
+  // scores. If `title_url_embedding` is null, `callback` is invoked
+  // synchronously with an empty vector. All elements of `passage_embeddings`
+  // must be non-null. Input embeddings are only read synchronously before this
+  // method returns.
   void ClassifyTextEmbeddings(
-      std::optional<passage_embeddings::Embedding> title_url_embedding,
-      std::vector<passage_embeddings::Embedding> passage_embeddings,
+      const passage_embeddings::Embedding* title_url_embedding,
+      base::span<const passage_embeddings::Embedding* const> passage_embeddings,
       base::OnceCallback<void(std::vector<Category>)> callback);
 
   // passage_embeddings::EmbedderMetadataObserver:
