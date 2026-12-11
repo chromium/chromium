@@ -13250,6 +13250,7 @@ from previous Chrome versions.
   <int value="-541611402" label="OfflinePagesPrefetching:enabled"/>
   <int value="-540972085" label="ManagedConfiguration:enabled"/>
   <int value="-540438054" label="DynamicAimFulfillmentRealbox:disabled"/>
+  <int value="-540309091" label="GlicContextualCuesHandleTravel:enabled"/>
   <int value="-540150399" label="TapVisualizerApp:enabled"/>
   <int value="-539515670" label="CrOSLateBootArcVmmSwap:disabled"/>
   <int value="-538448229" label="MaxUnthrottledTimeoutNestingLevel:enabled"/>
@@ -14441,6 +14442,7 @@ from previous Chrome versions.
   <int value="-195029497" label="MediaRemoting:disabled"/>
   <int value="-192962976" label="CCTResizableAlwaysShowNavBarButtons:enabled"/>
   <int value="-192919826" label="ViewsSimplifiedFullscreenUI:enabled"/>
+  <int value="-192504662" label="OnDeviceTravelClassifier:enabled"/>
   <int value="-192433738" label="AutofillEnableCardBenefits:enabled"/>
   <int value="-192389983" label="NoStatePrefetch:enabled"/>
   <int value="-191625183" label="AccessibilityReducedAnimations:enabled"/>
@@ -15458,6 +15460,7 @@ from previous Chrome versions.
   <int value="109577361" label="ForbidSyncXHRInPageDismissal:enabled"/>
   <int value="109635791" label="UseNewEtc1Decoder:disabled"/>
   <int value="110888614" label="ReduceDisplayNotifications:enabled"/>
+  <int value="110968194" label="OnDeviceTravelClassifier:disabled"/>
   <int value="111889632" label="ContextualTasksUpdatedEntryPoints:disabled"/>
   <int value="112126033"
       label="ClearInstanceInfoWhenClosedIntentionally:disabled"/>
@@ -21165,6 +21168,7 @@ from previous Chrome versions.
   <int value="1784129660" label="OmniboxDocumentProviderNoSetting:enabled"/>
   <int value="1784514956" label="QuickAnswersForMoreLocales:enabled"/>
   <int value="1784778011" label="Topics:disabled"/>
+  <int value="1784829222" label="GlicContextualCuesHandleTravel:disabled"/>
   <int value="1784982889" label="OptimizationGuideOnDeviceModel:disabled"/>
   <int value="1785093465" label="enable-document-passive-event-listeners"/>
   <int value="1785274337"

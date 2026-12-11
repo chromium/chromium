@@ -77,6 +77,10 @@ auto GetGlicVerticalSpecs() {
        page_content_annotations::CategoryType::kEducation,
        raw_ref(contextual_cueing::kEduClassifierThreshold),
        contextual_cueing::UcbTargetKey::kGlicEdu},
+      {raw_ref(features::kGlicContextualCuesHandleTravel),
+       page_content_annotations::CategoryType::kTravel,
+       raw_ref(contextual_cueing::kTravelClassifierThreshold),
+       contextual_cueing::UcbTargetKey::kGlicTravel},
   });
 }
 

@@ -185,6 +185,8 @@ BASE_FEATURE(kGlicContextualCuesHandleEdu, base::FEATURE_DISABLED_BY_DEFAULT);
 // across platforms).
 BASE_FEATURE(kGlicContextualCuesHandleShopping,
              base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE(kGlicContextualCuesHandleTravel,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicContextualCueV2ActiveUserBackoff,
              base::FEATURE_ENABLED_BY_DEFAULT);

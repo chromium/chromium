@@ -2030,6 +2030,11 @@ inline constexpr char kGlicContextualCuesHandleShoppingName[] =
 inline constexpr char kGlicContextualCuesHandleShoppingDescription[] =
     "Enables Glic contextual cues for shopping pages.";
 
+inline constexpr char kGlicContextualCuesHandleTravelName[] =
+    "Glic Contextual Cues Handle Travel";
+inline constexpr char kGlicContextualCuesHandleTravelDescription[] =
+    "Enables Glic contextual cues for travel pages.";
+
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffName[] =
     "Glic Contextual Cueing v2 Active User Backoff";
 inline constexpr char kGlicContextualCueV2ActiveUserBackoffDescription[] =
@@ -3995,6 +4000,12 @@ inline constexpr char kOnDeviceCategoryClassifierName[] =
     "On-device category classifier";
 inline constexpr char kOnDeviceCategoryClassifierDescription[] =
     "Enables the on-device category classifier.";
+
+inline constexpr char kOnDeviceTravelClassifierName[] =
+    "On-device travel classifier";
+inline constexpr char kOnDeviceTravelClassifierDescription[] =
+    "Enables registering the on-device travel category classifier. "
+    "Requires #on-device-category-classifier.";
 
 inline constexpr char kOptimizationGuideDebugLogsName[] =
     "Enable optimization guide debug logs";

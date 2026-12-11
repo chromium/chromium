@@ -10091,6 +10091,13 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(
          page_content_annotations::features::kOnDeviceCategoryClassifier)},
 
+    {"on-device-travel-classifier",
+     flag_descriptions::kOnDeviceTravelClassifierName,
+     flag_descriptions::kOnDeviceTravelClassifierDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         page_content_annotations::features::kOnDeviceTravelClassifier)},
+
     {"built-in-ai-mtp",
      flag_descriptions::kOnDeviceModelSpeculativeDecodingName,
      flag_descriptions::kOnDeviceModelSpeculativeDecodingDescription,
@@ -10615,6 +10622,10 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kGlicContextualCuesHandleShoppingDescription,
      kOsDesktop,
      FEATURE_VALUE_TYPE(features::kGlicContextualCuesHandleShopping)},
+    {"glic-contextual-cues-handle-travel",
+     flag_descriptions::kGlicContextualCuesHandleTravelName,
+     flag_descriptions::kGlicContextualCuesHandleTravelDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(features::kGlicContextualCuesHandleTravel)},
     {"glic-contextual-cue-v2-active-user-backoff",
      flag_descriptions::kGlicContextualCueV2ActiveUserBackoffName,
      flag_descriptions::kGlicContextualCueV2ActiveUserBackoffDescription,

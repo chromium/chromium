@@ -61,17 +61,26 @@ using ::page_content_annotations::PageContentAnnotationsResult;
 
 class GlicCueTargetTest : public ChromeRenderViewHostTestHarness {
  public:
-  explicit GlicCueTargetTest(bool discard_shopping_pdfs = true) {
-    feature_list_.InitWithFeaturesAndParameters(
-        {
-            {contextual_cueing::kContextualCueingV2,
-             {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
-              {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
-              {"ContextualCueingV2DiscardShoppingPdfs",
-               discard_shopping_pdfs ? "true" : "false"}}},
-            {features::kGlicContextualCuesHandleEdu, {}},
-        },
-        {});
+  explicit GlicCueTargetTest(bool discard_shopping_pdfs = true,
+                             bool enable_travel = false) {
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {contextual_cueing::kContextualCueingV2,
+         {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
+          {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
+          {"ContextualCueingV2TravelClassifierThreshold", "0.75"},
+          {"ContextualCueingV2DiscardShoppingPdfs",
+           discard_shopping_pdfs ? "true" : "false"}}},
+        {features::kGlicContextualCuesHandleEdu, {}},
+    };
+    std::vector<base::test::FeatureRef> disabled_features;
+    if (enable_travel) {
+      enabled_features.push_back({features::kGlicContextualCuesHandleTravel,
+                                  {}});
+    } else {
+      disabled_features.push_back(features::kGlicContextualCuesHandleTravel);
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                disabled_features);
   }
 
   TestingProfile::TestingFactories GetTestingFactories() const override {
@@ -318,13 +327,26 @@ TEST_F(GlicCueTargetTest, IsEligible_VerticalFeaturesDisabled) {
   }
 
   {
-    // Both Edu and Shopping disabled -> ineligible.
+    // All verticals disabled -> ineligible.
     base::test::ScopedFeatureList scoped_feature_list;
     scoped_feature_list.InitWithFeatures(
         /*enabled_features=*/{},
         /*disabled_features=*/{features::kGlicContextualCuesHandleEdu,
-                               features::kGlicContextualCuesHandleShopping});
+                               features::kGlicContextualCuesHandleShopping,
+                               features::kGlicContextualCuesHandleTravel});
+    EXPECT_FALSE(GlicCueTarget::IsAnyVerticalEnabled());
     EXPECT_FALSE(target_->IsEligible());
+  }
+
+  {
+    // Only Travel enabled -> still eligible.
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithFeatures(
+        /*enabled_features=*/{features::kGlicContextualCuesHandleTravel},
+        /*disabled_features=*/{features::kGlicContextualCuesHandleEdu,
+                               features::kGlicContextualCuesHandleShopping});
+    EXPECT_TRUE(GlicCueTarget::IsAnyVerticalEnabled());
+    EXPECT_TRUE(target_->IsEligible());
   }
 }
 #endif
@@ -530,6 +552,147 @@ TEST_F(GlicCueTargetTest, GetMatchedUcbTargetKeys_EdgeCases) {
       testing::IsEmpty());
 }
 
+TEST_F(GlicCueTargetTest, IsPageEligible_HighScoreTravel_Disabled) {
+  auto travel_result = CreateAnnotationResult(CategoryType::kTravel, 95);
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(travel_result, web_contents()),
+              testing::IsEmpty());
+
+  auto travel_and_shopping = CreateMultiAnnotationResult(
+      CategoryType::kTravel, 95, CategoryType::kShopping, 70);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(travel_and_shopping, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping));
+}
+
+class GlicCueTargetTravelEnabledTest : public GlicCueTargetTest {
+ public:
+  GlicCueTargetTravelEnabledTest()
+      : GlicCueTargetTest(/*discard_shopping_pdfs=*/true,
+                          /*enable_travel=*/true) {}
+};
+
+TEST_F(GlicCueTargetTravelEnabledTest, TravelThresholdAndNaNSafety) {
+  // Below and equal to 0.75 threshold -> ineligible.
+  EXPECT_FALSE(
+      IsPageEligible(CreateAnnotationResult(CategoryType::kTravel, 70)));
+  EXPECT_FALSE(
+      IsPageEligible(CreateAnnotationResult(CategoryType::kTravel, 75)));
+
+  // Above 0.75 threshold -> eligible with kGlicTravel.
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateAnnotationResult(CategoryType::kTravel, 85), web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // NaN Travel score is rejected cleanly.
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  auto nan_travel = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kTravel, nan}});
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(nan_travel, web_contents()),
+              testing::IsEmpty());
+}
+
+TEST_F(GlicCueTargetTravelEnabledTest,
+       GetMatchedUcbTargetKeys_TravelOrderingAndTieBreaking) {
+  // Travel higher than Shopping -> Travel first.
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kShopping, 85,
+                                      CategoryType::kTravel, 95),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+
+  // Shopping higher than Travel -> Shopping first.
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kShopping, 95,
+                                      CategoryType::kTravel, 85),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Three-way exact score tie follows table precedence: Shopping, Edu, Travel.
+  auto three_way_tie = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kTravel, 0.90f},
+       {CategoryType::kEducation, 0.90f},
+       {CategoryType::kShopping, 0.90f}});
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(three_way_tie, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Edu vs Travel score ordering (Travel > Edu and Edu > Travel).
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kEducation, 80,
+                                      CategoryType::kTravel, 95),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel,
+                           contextual_cueing::UcbTargetKey::kGlicEdu));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(
+          CreateMultiAnnotationResult(CategoryType::kEducation, 95,
+                                      CategoryType::kTravel, 80),
+          web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Duplicate Travel entries deduplicate using the max score.
+  auto duplicate_travel = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kTravel, 0.80f},
+       {CategoryType::kTravel, 0.95f},
+       {CategoryType::kShopping, 0.85f}});
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(duplicate_travel, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+}
+
+TEST_F(GlicCueTargetTravelEnabledTest, ShoppingAndTravelPdfHandling) {
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType(pdf::kPDFMimeType);
+
+  // Shopping + Travel PDF is always dropped when kDiscardShoppingPdfs is true.
+  auto shopping_and_travel_pdf = CreateMultiAnnotationResult(
+      CategoryType::kShopping, 80, CategoryType::kTravel, 95);
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(shopping_and_travel_pdf,
+                                               web_contents()),
+              testing::IsEmpty());
+
+  // Travel-only PDF remains eligible.
+  auto travel_only_pdf = CreateAnnotationResult(CategoryType::kTravel, 95);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(travel_only_pdf, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Sub-threshold Shopping + high Travel PDF remains eligible for Travel.
+  auto low_shopping_travel_pdf = CreateMultiAnnotationResult(
+      CategoryType::kShopping, 50, CategoryType::kTravel, 95);
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(low_shopping_travel_pdf,
+                                               web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Even when Shopping cues are disabled, Shopping + Travel PDFs remain
+  // discarded while Travel-only and sub-threshold-Shopping PDFs stay eligible.
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        features::kGlicContextualCuesHandleShopping);
+    EXPECT_THAT(target_->GetMatchedUcbTargetKeys(shopping_and_travel_pdf,
+                                                 web_contents()),
+                testing::IsEmpty());
+    EXPECT_THAT(
+        target_->GetMatchedUcbTargetKeys(travel_only_pdf, web_contents()),
+        testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+    EXPECT_THAT(
+        target_->GetMatchedUcbTargetKeys(low_shopping_travel_pdf,
+                                         web_contents()),
+        testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+  }
+}
+
 class GlicCueTargetDoNotDiscardShoppingPdfsTest : public GlicCueTargetTest {
  public:
   GlicCueTargetDoNotDiscardShoppingPdfsTest()
@@ -577,6 +740,30 @@ TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
                            contextual_cueing::UcbTargetKey::kGlicShopping));
 }
 
+TEST_F(GlicCueTargetDoNotDiscardShoppingPdfsTest,
+       IsPageEligible_HighScoreTravelAndShopping_Pdf) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kGlicContextualCuesHandleTravel);
+
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType(pdf::kPDFMimeType);
+
+  auto travel_higher = CreateMultiAnnotationResult(CategoryType::kTravel, 95,
+                                                   CategoryType::kShopping, 80);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(travel_higher, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+
+  auto tie = CreateMultiAnnotationResult(CategoryType::kTravel, 85,
+                                         CategoryType::kShopping, 85);
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(tie, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicTravel));
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -609,9 +796,10 @@ class GlicCueTargetAsyncTest : public ChromeRenderViewHostTestHarness {
         {{contextual_cueing::kContextualCueingV2,
           {{"ContextualCueingV2EduClassifierThreshold", "0.7"},
            {"ContextualCueingV2ShoppingClassifierThreshold", "0.6"},
+           {"ContextualCueingV2TravelClassifierThreshold", "0.75"},
            {"ContextualCueingV2MultiSourceAnnotationTimeout", "3s"}}},
          {features::kGlicContextualCuesHandleEdu, {}}},
-        {});
+        {features::kGlicContextualCuesHandleTravel});
   }
 
   TestingProfile::TestingFactories GetTestingFactories() const override {
@@ -1110,6 +1298,49 @@ TEST_F(GlicCueTargetAsyncTest, CheckEligibility_ReturnsMatchedVerticalUcbKeys) {
   const auto& ineligible_result = ineligible_future.Get();
   EXPECT_FALSE(ineligible_result.eligible);
   EXPECT_THAT(ineligible_result.ucb_keys, testing::IsEmpty());
+}
+
+TEST_F(GlicCueTargetAsyncTest, CheckEligibility_ReturnsTravelUcbKey) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kGlicContextualCuesHandleTravel);
+
+  const GURL travel_url("https://example.com/travel");
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(travel_url);
+
+  // Async cache-miss path binds kGlicTravel into the callback.
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      travel_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            travel_future.GetCallback());
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(travel_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kTravel, 0.9f}}));
+  const auto& travel_result = travel_future.Get();
+  EXPECT_TRUE(travel_result.eligible);
+  EXPECT_THAT(
+      travel_result.ucb_keys,
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Cache-hit path returns Travel ordered ahead of lower-scoring Shopping.
+  cue_tab_state_->OnPageContentAnnotated(
+      CreateVisit(travel_url),
+      PageContentAnnotationsResult::CreateCategoryResults(
+          {{CategoryType::kShopping, 0.8f}, {CategoryType::kTravel, 0.9f}}));
+  base::test::TestFuture<contextual_cueing::CueTarget::EligibilityCheckResult>
+      cached_future;
+  target_->CheckEligibility(web_contents()->GetWeakPtr(),
+                            contextual_cueing::CueIntrusiveness::kLoud,
+                            cached_future.GetCallback());
+  const auto& cached_result = cached_future.Get();
+  EXPECT_TRUE(cached_result.eligible);
+  EXPECT_THAT(
+      cached_result.ucb_keys,
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
 }
 
 TEST_F(GlicCueTargetTest, RequiresModelExecutionAndSupportsIntrusiveness) {

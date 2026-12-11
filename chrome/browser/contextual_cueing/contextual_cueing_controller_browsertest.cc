@@ -4038,7 +4038,8 @@ class ContextualCueingControllerVerticalsDisabledBrowserTest
         {kContextualCueingV2EnforceAgeRestriction,
          features::kGlicLocaleFiltering, features::kGlicWarming,
          features::kGlicContextualCuesHandleEdu,
-         features::kGlicContextualCuesHandleShopping});
+         features::kGlicContextualCuesHandleShopping,
+         features::kGlicContextualCuesHandleTravel});
   }
 
  private:
@@ -4081,7 +4082,8 @@ class ContextualCueingV2EduAndOtrTabStateBrowserTest
         {kContextualCueingV2, features::kGlic,
          features::kGlicContextualCuesHandleEdu},
         {features::kGlicLocaleFiltering, features::kGlicWarming,
-         features::kGlicContextualCuesHandleShopping});
+         features::kGlicContextualCuesHandleShopping,
+         features::kGlicContextualCuesHandleTravel});
   }
 
  private:
@@ -4115,7 +4117,8 @@ class ContextualCueingV2VerticalsDisabledTargetsBrowserTest
         {kContextualCueingV2, features::kGlic},
         {features::kGlicLocaleFiltering, features::kGlicWarming,
          features::kGlicContextualCuesHandleEdu,
-         features::kGlicContextualCuesHandleShopping});
+         features::kGlicContextualCuesHandleShopping,
+         features::kGlicContextualCuesHandleTravel});
   }
 
  private:

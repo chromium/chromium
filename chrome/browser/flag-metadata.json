@@ -5829,6 +5829,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "glic-contextual-cues-handle-travel",
+    "owners": [ "iwells@chromium.org", "sophiechang@chromium.org" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "glic-default-tab-context-setting",
     "owners": [
       "mcrouse@chromium.org",
@@ -7779,6 +7784,11 @@
     "name": "on-device-category-classifier",
     "owners": [ "sophiechang@chromium.org", "wittman@chromium.org" ],
     "expiry_milestone": 162
+  },
+  {
+    "name": "on-device-travel-classifier",
+    "owners": [ "sophiechang@chromium.org", "wittman@chromium.org" ],
+    "expiry_milestone": 165
   },
   {
     "name": "on-startup-settings-ui-desktop",
