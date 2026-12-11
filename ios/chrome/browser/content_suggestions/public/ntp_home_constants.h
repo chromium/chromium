@@ -9,15 +9,6 @@
 
 namespace ntp_home {
 
-// Enum identifying the different panels displayed on the NTP.
-enum PanelIdentifier {
-  NONE,
-  HOME_PANEL,
-  BOOKMARKS_PANEL,
-  RECENT_TABS_PANEL,
-  INCOGNITO_PANEL,
-};
-
 // Returns the accessibility identifier used by the fake omnibox.
 NSString* FakeOmniboxAccessibilityID();
 
@@ -26,13 +17,6 @@ NSString* DiscoverHeaderTitleAccessibilityID();
 
 // Returns the accessibility identifier used by the NTP logo.
 NSString* NTPLogoAccessibilityID();
-
-// Distance between the Most Visited tiles and the suggestions on iPad.
-extern const CGFloat kMostVisitedBottomMarginIPad;
-// Distance between the Most Visited tiles and the suggestions on iPhone.
-extern const CGFloat kMostVisitedBottomMarginIPhone;
-// Height of the first suggestions peeking at the bottom of the screen.
-extern const CGFloat kSuggestionPeekingHeight;
 
 // Dimension of user's identity avatar as a square image.
 extern const CGFloat kIdentityAvatarDiameter;

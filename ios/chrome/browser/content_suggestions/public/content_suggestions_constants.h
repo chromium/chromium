@@ -66,9 +66,6 @@ enum class ContentNotificationSnackbarEvent {
 // Represents the content suggestions collection view.
 extern NSString* const kContentSuggestionsCollectionIdentifier;
 
-// Represents the Learn More button in the content suggestions.
-extern NSString* const kContentSuggestionsLearnMoreIdentifier;
-
 // Represents the most visited tiles of the content suggestions.
 extern NSString* const
     kContentSuggestionsMostVisitedAccessibilityIdentifierPrefix;
