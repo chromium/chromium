@@ -4,23 +4,31 @@
 
 #include "components/page_content_annotations/content/annotate_page_content_request.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/ref_counted.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
@@ -53,6 +61,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "third_party/zlib/google/compression_utils.h"
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -62,6 +71,56 @@
 namespace page_content_annotations {
 
 namespace {
+
+// Serializes and gzip-compresses `page_content`, for keeping it in the
+// `AnnotatedPageContentRequest`'s cache. Runs on the thread pool. Returns
+// `std::nullopt` if serialization fails (e.g. proto > 2 GiB) or compression
+// fails (e.g. OOM).
+std::optional<std::string> SerializeAndCompressPageContent(
+    scoped_refptr<const RefCountedAnnotatedPageContent> page_content) {
+  base::ElapsedTimer timer;
+  std::string serialized;
+  if (!page_content->data.SerializeToString(&serialized)) {
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.PageContentExtraction.CachedContent."
+        "CompressionResult",
+        AnnotatedPageContentRequest::CachedContentCompressionResult::
+            kSerializationFailed);
+    return std::nullopt;
+  }
+  // Compress into a fresh string rather than in place on `serialized`, since
+  // `GzipCompress()` overwrites the target string without shrinking its
+  // capacity.
+  std::string compressed;
+  if (!compression::GzipCompress(serialized, &compressed) ||
+      compressed.empty()) {
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.PageContentExtraction.CachedContent."
+        "CompressionResult",
+        AnnotatedPageContentRequest::CachedContentCompressionResult::
+            kCompressionFailed);
+    return std::nullopt;
+  }
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.PageContentExtraction.CachedContent."
+      "CompressionResult",
+      AnnotatedPageContentRequest::CachedContentCompressionResult::kSuccess);
+  base::UmaHistogramCounts10000(
+      "OptimizationGuide.PageContentExtraction.CachedContent.CompressedSize",
+      base::saturated_cast<int>(compressed.size() / 1024));
+  base::UmaHistogramTimes(
+      "OptimizationGuide.PageContentExtraction.CachedContent."
+      "CompressionLatency",
+      timer.Elapsed());
+  if (!serialized.empty()) {
+    base::UmaHistogramPercentage(
+        "OptimizationGuide.PageContentExtraction.CachedContent."
+        "CompressionRatio",
+        static_cast<int>(std::min<uint64_t>(
+            100, uint64_t{compressed.size()} * 100 / serialized.size())));
+  }
+  return compressed;
+}
 
 #if BUILDFLAG(ENABLE_PDF)
 void RecordPdfPageCountMetrics(
@@ -580,10 +639,15 @@ void AnnotatedPageContentRequest::RequestAnnotatedPageContentSync(
     options.screenshot_options =
         ScreenshotOptions::ViewportOnly(std::nullopt, std::nullopt);
   }
+  base::WeakPtr<AnnotatedPageContentRequest> weak_this =
+      weak_factory_.GetWeakPtr();
   fetch_page_context_callback_.Run(
       *web_contents(), options, /*progress_listener=*/nullptr,
       base::BindOnce(&AnnotatedPageContentRequest::OnPageContextFetched,
-                     weak_factory_.GetWeakPtr(), trigger_source));
+                     weak_this, trigger_source));
+  if (!weak_this) {
+    return;
+  }
 
   if (include_inner_text_) {
     content_extraction::GetInnerText(
@@ -750,26 +814,140 @@ void AnnotatedPageContentRequest::OnPageContextFetched(
     return;
   }
 
-  // Move APC into the cache before notifying `page_content_extraction_service_`
-  // so that observers querying cached content or server upload eligibility
-  // during `OnPageContentExtracted()` see the newly extracted result.
-  cached_content_ =
+  // Fill the cache before notifying `page_content_extraction_service_` so that
+  // observers querying cached content or server upload eligibility during
+  // `OnPageContentExtracted()` see the newly extracted result.
+  cached_content_.emplace(
       ExtractedPageContentResult(GetAnnotatedPageContentPtrFromPageContent(
                                      std::move(page_content.value())),
                                  extraction_time, is_eligible_for_server_upload,
-                                 std::move(screenshot_data));
+                                 std::move(screenshot_data)));
+  scoped_refptr<const RefCountedAnnotatedPageContent> annotated_page_content =
+      cached_content_->result.page_content;
+  CHECK(annotated_page_content);
 
-  CHECK(cached_content_);
-  CHECK(cached_content_->page_content);
+  base::WeakPtr<AnnotatedPageContentRequest> weak_this =
+      weak_factory_.GetWeakPtr();
 
   page_content_extraction_service_->OnPageContentExtracted(
-      web_contents()->GetPrimaryPage(), cached_content_->page_content,
-      cached_content_->screenshot_data,
+      web_contents()->GetPrimaryPage(), annotated_page_content,
+      cached_content_->result.screenshot_data,
       get_tab_id_callback_.Run(web_contents()), extraction_time);
 
-  RecordAnnotatedPageContentMetrics(cached_content_->page_content->data);
+  if (!weak_this) {
+    return;
+  }
 
-  ResolveAllCallbacksWith(cached_content_);
+  RecordAnnotatedPageContentMetrics(annotated_page_content->data);
+
+  if (HasPendingCallbacks()) {
+    ResolveAllCallbacksWith(GetCachedContent());
+    if (!weak_this) {
+      return;
+    }
+  }
+
+  // Replace the parsed form in the cache with a compressed one, produced off
+  // the UI thread. (The cache may have been reset or replaced during the
+  // callbacks.)
+  if (cached_content_ &&
+      cached_content_->result.page_content == annotated_page_content &&
+      base::FeatureList::IsEnabled(
+          features::kPageContentExtractionCompressCache)) {
+    base::OnceCallback<std::optional<std::string>()> compress_task =
+        base::BindOnce(&SerializeAndCompressPageContent,
+                       annotated_page_content);
+    // Use `USER_VISIBLE` rather than `BEST_EFFORT` so parsed protos are
+    // compressed and freed promptly (including during startup/session restore,
+    // when `BEST_EFFORT` tasks are fenced).
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::TaskPriority::USER_VISIBLE}, std::move(compress_task),
+        base::BindOnce(&AnnotatedPageContentRequest::OnPageContentCompressed,
+                       weak_factory_.GetWeakPtr(),
+                       std::move(annotated_page_content)));
+  }
+}
+
+void AnnotatedPageContentRequest::OnPageContentCompressed(
+    scoped_refptr<const RefCountedAnnotatedPageContent> page_content,
+    std::optional<std::string> compressed) {
+  // Leave the parsed proto in place if background compression failed.
+  if (!compressed || compressed->empty()) {
+    return;
+  }
+  // Drop stale replies if the cache was cleared (e.g. on navigation) or
+  // replaced by a newer extraction while compression was in flight.
+  if (!cached_content_ ||
+      cached_content_->result.page_content != page_content) {
+    return;
+  }
+  CHECK(!cached_content_->compressed_page_content.has_value());
+  cached_content_->compressed_page_content = std::move(*compressed);
+  cached_content_->result.page_content.reset();
+}
+
+std::optional<ExtractedPageContentResult>
+AnnotatedPageContentRequest::GetCachedContent() {
+  if (!cached_content_) {
+    return std::nullopt;
+  }
+  if (cached_content_->result.page_content) {
+    return cached_content_->result;
+  }
+  if (!cached_content_->compressed_page_content) {
+    return std::nullopt;
+  }
+  CHECK(!cached_content_->compressed_page_content->empty());
+  base::ElapsedTimer timer;
+  std::string serialized;
+  if (!compression::GzipUncompress(*cached_content_->compressed_page_content,
+                                   &serialized)) {
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.PageContentExtraction.CachedContent."
+        "DecompressionResult",
+        CachedContentDecompressionResult::kDecompressionFailed);
+    cached_content_->ClearContent();
+    return std::nullopt;
+  }
+  auto parsed = base::MakeRefCounted<RefCountedAnnotatedPageContent>();
+  if (!parsed->data.ParseFromString(serialized)) {
+    base::UmaHistogramEnumeration(
+        "OptimizationGuide.PageContentExtraction.CachedContent."
+        "DecompressionResult",
+        CachedContentDecompressionResult::kParseFailed);
+    cached_content_->ClearContent();
+    return std::nullopt;
+  }
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.PageContentExtraction.CachedContent."
+      "DecompressionResult",
+      CachedContentDecompressionResult::kSuccess);
+  base::UmaHistogramTimes(
+      "OptimizationGuide.PageContentExtraction.CachedContent."
+      "DecompressionLatency",
+      timer.Elapsed());
+  ExtractedPageContentResult inflated = cached_content_->result;
+  inflated.page_content = std::move(parsed);
+  return inflated;
+}
+
+AnnotatedPageContentRequest::CachedContent::CachedContent(
+    ExtractedPageContentResult result)
+    : result(std::move(result)) {
+  CHECK(this->result.page_content);
+}
+AnnotatedPageContentRequest::CachedContent::CachedContent(
+    CachedContent&&) noexcept = default;
+AnnotatedPageContentRequest::CachedContent&
+AnnotatedPageContentRequest::CachedContent::operator=(CachedContent&&) =
+    default;
+AnnotatedPageContentRequest::CachedContent::~CachedContent() = default;
+
+void AnnotatedPageContentRequest::CachedContent::ClearContent() {
+  result.page_content.reset();
+  result.extraction_timestamp = base::Time();
+  std::vector<uint8_t>().swap(result.screenshot_data);
+  compressed_page_content.reset();
 }
 
 void AnnotatedPageContentRequest::OnInnerTextReceived(
@@ -912,22 +1090,25 @@ void AnnotatedPageContentRequest::OnPageContextEligibilityAPILoaded(
 
 std::optional<ExtractedPageContentResult>
 AnnotatedPageContentRequest::GetCachedContentAndEligibility(bool log_metrics) {
+  std::optional<ExtractedPageContentResult> result = GetCachedContent();
   if (log_metrics) {
     base::UmaHistogramBoolean(
         "OptimizationGuide.PageContentExtraction.IsCacheHit",
-        cached_content_.has_value());
+        result.has_value());
   }
-  return cached_content_;
+  return result;
 }
 
 base::Time AnnotatedPageContentRequest::GetCachedExtractionTimestamp() const {
-  return cached_content_ ? cached_content_->extraction_timestamp : base::Time();
+  return cached_content_ ? cached_content_->result.extraction_timestamp
+                         : base::Time();
 }
 
 std::optional<bool> AnnotatedPageContentRequest::GetServerUploadEligibility() {
-  return cached_content_ ? std::make_optional(
-                               cached_content_->is_eligible_for_server_upload)
-                         : std::nullopt;
+  return cached_content_
+             ? std::make_optional(
+                   cached_content_->result.is_eligible_for_server_upload)
+             : std::nullopt;
 }
 
 bool AnnotatedPageContentRequest::IsPdf() const {
@@ -1075,10 +1256,14 @@ void AnnotatedPageContentRequest::
   }
 }
 
+bool AnnotatedPageContentRequest::HasPendingCallbacks() const {
+  return !on_demand_callbacks_.empty() || !pending_content_callbacks_.empty() ||
+         !pending_eligibility_callbacks_.empty();
+}
+
 void AnnotatedPageContentRequest::ResolveAllCallbacksWith(
     const std::optional<ExtractedPageContentResult>& result) {
-  if (!on_demand_callbacks_.empty() || !pending_content_callbacks_.empty() ||
-      !pending_eligibility_callbacks_.empty()) {
+  if (HasPendingCallbacks()) {
     base::UmaHistogramCounts100(
         "OptimizationGuide.PageContentExtraction.OnDemand."
         "PendingCallbacksBatched",

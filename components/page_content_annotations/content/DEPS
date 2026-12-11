@@ -40,6 +40,7 @@ include_rules = [
     "+third_party/blink/public/mojom/content_extraction",
     "+third_party/blink/public/mojom/opengraph",
     "+third_party/skia",
+    "+third_party/zlib/google/compression_utils.h",
     "+ui/base/unowned_user_data",
     "+ui/gfx",
 ]

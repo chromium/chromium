@@ -91,6 +91,7 @@ source_set("content") {
     "//components/performance_manager/scenario_api",
     "//components/services/paint_preview_compositor/public/mojom",
     "//pdf:buildflags",
+    "//third_party/zlib/google:compression_utils",
   ]
 
   if (enable_pdf) {

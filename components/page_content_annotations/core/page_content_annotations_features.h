@@ -51,6 +51,13 @@ COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
 extern const base::FeatureParam<bool>
     kAnnotatedPageContentExcludeAdRelatedParam;
 
+// When enabled, serializes and gzip-compresses the in-memory cached
+// `AnnotatedPageContent` held by `AnnotatedPageContentRequest` on the thread
+// pool, inflating and re-parsing it on demand. Distinct from the persistent
+// SQLite `PageContentCache`.
+COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
+BASE_DECLARE_FEATURE(kPageContentExtractionCompressCache);
+
 // Enables the PageContentCache to store AnnotatedPageContent.
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
 BASE_DECLARE_FEATURE(kPageContentCache);

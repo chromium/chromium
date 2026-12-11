@@ -2702,6 +2702,84 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.CompressedSize"
+    units="KB" expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the gzip-compressed size (in KB) of a cached AnnotatedPageContent
+    proto. Recorded on a background thread pool task each time compression
+    succeeds when the PageContentExtractionCompressCache feature is enabled.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.CompressionLatency"
+    units="ms" expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the time spent serializing and gzip-compressing a cached
+    AnnotatedPageContent proto. Recorded on a background thread pool task each
+    time compression succeeds when the PageContentExtractionCompressCache
+    feature is enabled.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.CompressionRatio"
+    units="%" expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the compression ratio as compressed_size * 100 / serialized_size
+    (capped at 100%) for a cached AnnotatedPageContent proto. Recorded on a
+    background thread pool task when compression succeeds for a non-empty
+    serialized proto and the PageContentExtractionCompressCache feature is
+    enabled.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.CompressionResult"
+    enum="PageContentExtractionCachedContentCompressionResult"
+    expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the outcome of serializing and gzip-compressing a cached
+    AnnotatedPageContent proto. Recorded on a background thread pool task once
+    per compression attempt when the PageContentExtractionCompressCache feature
+    is enabled.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.DecompressionLatency"
+    units="ms" expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the time spent gzip-decompressing and parsing a compressed cached
+    AnnotatedPageContent proto. Recorded on the UI thread each time cached
+    content is inflated from its compressed form and parsing succeeds.
+  </summary>
+</histogram>
+
+<histogram
+    name="OptimizationGuide.PageContentExtraction.CachedContent.DecompressionResult"
+    enum="PageContentExtractionCachedContentDecompressionResult"
+    expires_after="2027-06-01">
+  <owner>alexmt@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the outcome of gzip-decompressing and parsing a compressed cached
+    AnnotatedPageContent proto. Recorded on the UI thread each time a caller
+    reads cached content that is stored in its compressed form.
+  </summary>
+</histogram>
+
+<histogram
     name="OptimizationGuide.PageContentExtraction.EnablementSourcePerNavigation"
     enum="PageContentExtractionEnablementSource" expires_after="2027-05-30">
   <owner>alexmt@chromium.org</owner>

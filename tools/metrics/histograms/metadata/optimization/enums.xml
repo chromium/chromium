@@ -1002,6 +1002,26 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="ContentsDeletedOnTabUpdate"/>
 </enum>
 
+<!-- LINT.IfChange(PageContentExtractionCachedContentCompressionResult) -->
+
+<enum name="PageContentExtractionCachedContentCompressionResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="SerializationFailed"/>
+  <int value="2" label="CompressionFailed"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/page_content_annotations/content/annotate_page_content_request.h:CachedContentCompressionResult) -->
+
+<!-- LINT.IfChange(PageContentExtractionCachedContentDecompressionResult) -->
+
+<enum name="PageContentExtractionCachedContentDecompressionResult">
+  <int value="0" label="Success"/>
+  <int value="1" label="DecompressionFailed"/>
+  <int value="2" label="ParseFailed"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/page_content_annotations/content/annotate_page_content_request.h:CachedContentDecompressionResult) -->
+
 <!-- LINT.IfChange(PageContentExtractionEnablementReason) -->
 
 <enum name="PageContentExtractionEnablementReason">
