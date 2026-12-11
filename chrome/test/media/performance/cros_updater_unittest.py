@@ -216,11 +216,14 @@ class EnsureLatestCanaryTest(fakes.SenderTestCase):
             return orig_dispatch(argv, **kwargs)
 
         self.run.side_effect = dispatch_with_fallback
-        with self.assertLogs(level='WARNING'):
+        with self.assertLogs(level='INFO') as logs:
             flashed = cros_updater.ensure_latest_canary(_cros_args())
 
         self.assertFalse(flashed)
         self.assertTrue(saw_testing_rsa)
+        self.assertTrue(
+            any('fell back to ChromeOS testing_rsa' in m for m in logs.output)
+        )
         self.assertTrue(
             any(
                 '/root/.ssh/authorized_keys' in cmd
@@ -361,7 +364,7 @@ class EnsureLatestCanaryTest(fakes.SenderTestCase):
             return orig_dispatch(argv, **kwargs)
 
         self.run.side_effect = dispatch_with_fallback
-        with self.assertLogs(level='WARNING'):
+        with self.assertLogs(level='INFO'):
             flashed = cros_updater.ensure_latest_canary(_cros_args())
 
         self.assertTrue(flashed)

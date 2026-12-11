@@ -145,12 +145,17 @@ class VerifyConnectivityTest(fakes.SenderTestCase):
 
         self.run.side_effect = dispatch
         transport = _ssh(allow_testing_rsa=True)
-        with self.assertLogs(level='WARNING') as logs:
+        with self.assertLogs(level='INFO') as logs:
             transport.verify_connectivity()
 
         self.assertTrue(transport.using_testing_rsa)
         self.assertTrue(
             any('fell back to ChromeOS testing_rsa' in m for m in logs.output)
+        )
+        # The expected host-key rejection is not reported as an error.
+        self.assertFalse(
+            any(m.startswith(('ERROR', 'WARNING')) for m in logs.output),
+            logs.output,
         )
 
     def test_testing_rsa_fetch_failure_raises_ssh_error(self):

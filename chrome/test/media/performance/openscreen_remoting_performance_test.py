@@ -738,12 +738,7 @@ def _run_tests(reporter):
             )
         return 0
 
-    if os.path.exists(common.RECORDINGS_DIR):
-        shutil.rmtree(common.RECORDINGS_DIR)
-    os.makedirs(common.RECORDINGS_DIR)
-    if os.path.exists(common.TRACES_DIR):
-        shutil.rmtree(common.TRACES_DIR)
-    os.makedirs(common.TRACES_DIR)
+    common.reset_output_dirs()
 
     driver = None
     tunnel_proc = None

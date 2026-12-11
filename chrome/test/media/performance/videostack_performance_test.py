@@ -13,7 +13,6 @@ and smoothness.
 import argparse
 import logging
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -319,9 +318,7 @@ def _run_tests(reporter):
     args, _ = parser.parse_known_args()
     cv = args.chrome_version
 
-    if os.path.exists(common.RECORDINGS_DIR):
-        shutil.rmtree(common.RECORDINGS_DIR)
-    os.makedirs(common.RECORDINGS_DIR)
+    common.reset_output_dirs()
 
     driver = None
     tunnel_proc = None

@@ -291,13 +291,15 @@ class SshTransport(Transport):
             command,
         ]
 
-    def run(self, command, timeout=COMMAND_TIMEOUT_SECS):
+    def run(
+        self, command, timeout=COMMAND_TIMEOUT_SECS, log_connect_error=True
+    ):
         argv = self._ssh_argv(command)
         logging.debug('Executing SSH command: %s', ' '.join(argv))
         result = subprocess.run(
             argv, capture_output=True, text=True, timeout=timeout, check=False
         )
-        if result.returncode == SSH_CONNECT_ERROR:
+        if log_connect_error and result.returncode == SSH_CONNECT_ERROR:
             logging.error(
                 'SSH to %s failed (rc=%d): %s',
                 self.host,
@@ -499,8 +501,12 @@ class SshTransport(Transport):
     def _check_ssh(self):
         """Runs a trivial command over SSH and verifies its output."""
         # `echo ok` behaves the same in cmd, PowerShell, and POSIX shells.
+        # A ChromeOS DUT rejects the host key after every reflash, so when
+        # the testing_rsa fallback is allowed that rejection is expected and
+        # is not logged as an error.
+        may_fall_back = self._allow_testing_rsa and not self.using_testing_rsa
         try:
-            result = self.run('echo ok')
+            result = self.run('echo ok', log_connect_error=not may_fall_back)
         except subprocess.TimeoutExpired as e:
             reason = f"ssh timed out after {e.timeout}s running 'echo ok'"
             raise SenderSshError(
@@ -511,11 +517,15 @@ class SshTransport(Transport):
 
         stdout = (result.stdout or '').strip()
         if (
-            self._allow_testing_rsa
+            may_fall_back
             and result.returncode == SSH_CONNECT_ERROR
             and 'Permission denied' in (result.stderr or '')
-            and not self.using_testing_rsa
         ):
+            logging.info(
+                'SSH to %s rejected %s; trying ChromeOS testing_rsa.',
+                self._destination,
+                SSH_KEY_PATH,
+            )
             self._use_testing_rsa = True
             try:
                 fallback = self.run('echo ok')
@@ -524,7 +534,7 @@ class SshTransport(Transport):
                     and (fallback.stdout or '').strip() == 'ok'
                 ):
                     _testing_rsa_hosts.add(self._cache_key)
-                    logging.warning(
+                    logging.info(
                         'SSH to %s fell back to ChromeOS testing_rsa.',
                         self._destination,
                     )

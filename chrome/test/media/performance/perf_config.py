@@ -44,6 +44,17 @@ TRACES_DIR = os.path.join(_OUTPUT_DIR, 'traces')
 INVOCATIONS_DIR = os.path.join(_OUTPUT_DIR, 'invocations')
 
 
+def reset_output_dirs() -> None:
+    """Empties RECORDINGS_DIR and TRACES_DIR, creating them if needed.
+
+    Every test copies sender files (traces, logs, resource CSVs) into these
+    directories, and scp fails if the destination directory is missing.
+    """
+    for path in (RECORDINGS_DIR, TRACES_DIR):
+        shutil.rmtree(path, ignore_errors=True)
+        os.makedirs(path)
+
+
 def _is_cros_sender(argv: list[str]) -> bool:
     """Returns whether `argv` asks for a ChromeOS sender."""
     parser = argparse.ArgumentParser(add_help=False)

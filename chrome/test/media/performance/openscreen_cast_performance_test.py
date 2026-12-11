@@ -15,7 +15,6 @@ import contextlib
 import logging
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import time
@@ -843,12 +842,7 @@ def _run_tests(reporter):
     run_vp9_tests = should_run_vp9_tests(args)
     logging.info("Should run VP9 tests: %s", run_vp9_tests)
 
-    if os.path.exists(common.RECORDINGS_DIR):
-        shutil.rmtree(common.RECORDINGS_DIR)
-    os.makedirs(common.RECORDINGS_DIR)
-    if os.path.exists(common.TRACES_DIR):
-        shutil.rmtree(common.TRACES_DIR)
-    os.makedirs(common.TRACES_DIR)
+    common.reset_output_dirs()
 
     # Fail fast if the Chromecast receiver cannot be reached over ADB.
     common.verify_receiver_connectivity(RECEIVER_IP, ADB_PATH)

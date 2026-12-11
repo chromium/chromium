@@ -372,6 +372,16 @@ class TerminateChromedriverTest(fakes.SenderTestCase):
                 _mac().terminate_chromedriver()
         self.assertEqual(self.ssh.remote_commands.count(_MAC_CHECK), 15)
 
+    def test_posix_kill_does_not_match_its_own_shell(self):
+        # `pkill -f chrome` matched the remote shell running the command and
+        # dropped the SSH session (rc=255) on the ChromeOS DUT.
+        for cls in (senders.LinuxSender, senders.CrosSender):
+            with self.subTest(cls=cls.__name__):
+                cmd = cls.TERMINATE_CHROMEDRIVER_CMD
+                self.assertNotIn('pkill -f', cmd)
+                self.assertIn('pkill -x chromedriver', cmd)
+                self.assertIn('pkill -x chrome ', cmd)
+
 
 class WaitForChromedriverTest(fakes.SenderTestCase):
     def test_ready(self):

@@ -558,8 +558,12 @@ class PosixSender(Sender):
 
     UNAME = 'uname'
     CHROMEDRIVER_CHECK_CMD = 'pgrep chromedriver'
+    # Match exact process names, not full command lines. `pkill -f chrome`
+    # also matches the shell running this command (and, for a local sender,
+    # the harness under chrome/test/), so procps versions that don't skip
+    # their ancestors kill the SSH session mid-command.
     TERMINATE_CHROMEDRIVER_CMD = (
-        'pkill -f chromedriver || true; pkill -f chrome || true'
+        'pkill -x chromedriver || true; pkill -x chrome || true'
     )
     STATUS_CMD = f'curl -s -o /dev/null -w "%{{http_code}}" {_STATUS_URL}'
 

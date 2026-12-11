@@ -43,6 +43,7 @@ from perf_config import (
     SERVER_PORT,
     TEST_SCRIPTS_ROOT,
     TRACES_DIR,
+    reset_output_dirs,
 )
 from lib.proto import measures
 import server
@@ -94,6 +95,7 @@ __all__ = [
     'make_sender',
     'measures',
     'parse_glances_csv_and_record',
+    'reset_output_dirs',
     'server',
     'setup_cros_environment',
     'verify_receiver_connectivity',
