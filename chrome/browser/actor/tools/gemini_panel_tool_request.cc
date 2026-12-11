@@ -27,8 +27,8 @@ namespace actor {
 namespace {
 
 constexpr std::string_view kPromptGeminiPanelToolDescription =
-    "Send a prmopt to the Gemini side panel in Chrome. Use this for image "
-    "generation or when the user explicitly asks to use Gemini to fulfil a "
+    "Send a prompt to the Gemini side panel in Chrome. Use this for image "
+    "generation or when the user explicitly asks to use Gemini to fulfill a "
     "task.";
 constexpr std::string_view kPromptParamDescription =
     "The request, question, or prompt to send to the Gemini side panel. Must "
