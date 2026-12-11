@@ -2268,11 +2268,13 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
        .interval = kIrrelevantInterval,
        .deadline_derived_interval = kOldDerivedInterval});
   EXPECT_THAT(result1, kHasNoMissedVsyncs);
-  EXPECT_EQ(result1.vsync_interval, kIrrelevantInterval);
-  EXPECT_EQ(result1.vsync_interval_type, VsyncIntervalType::kCurrentOsProvided);
+  EXPECT_EQ(result1.vsync_interval, kOldDerivedInterval);
+  EXPECT_EQ(result1.vsync_interval_type,
+            VsyncIntervalType::kCurrentDeadlineDerived);
 
-  // Presented 32 ms after frame 1. Should be evaluated against frame 1's
-  // deadline_derived_interval (16 ms), resulting in 1 missed VSync.
+  // Presented 32 ms after frame 1. Should be evaluated against
+  // max(16 ms, 8 ms) = 16 ms (frame 1's deadline_derived_interval), resulting
+  // in 1 missed VSync.
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(127),
                          /*last_input_generation_ts=*/MillisSinceEpoch(127),
@@ -2287,10 +2289,10 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
   EXPECT_EQ(result2.vsyncs_since_previous_frame, 2);
   EXPECT_EQ(result2.vsync_interval, kOldDerivedInterval);
   EXPECT_EQ(result2.vsync_interval_type,
-            VsyncIntervalType::kPreviousDeadlineDerived);
+            VsyncIntervalType::kBothDeadlineDerivedPreviousGreater);
 
-  // Presented 32 ms after frame 2. Should be evaluated against frame 2's
-  // deadline_derived_interval (8 ms), resulting in 3 missed VSyncs.
+  // Presented 32 ms after frame 2. Both frame 2 and frame 3 have
+  // deadline_derived_interval = 8 ms, resulting in 3 missed VSyncs.
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(159),
                          /*last_input_generation_ts=*/MillisSinceEpoch(159),
@@ -2305,7 +2307,7 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalDecrease) {
   EXPECT_EQ(result3.vsyncs_since_previous_frame, 4);
   EXPECT_EQ(result3.vsync_interval, kNewDerivedInterval);
   EXPECT_EQ(result3.vsync_interval_type,
-            VsyncIntervalType::kPreviousDeadlineDerived);
+            VsyncIntervalType::kBothDeadlineDerivedEqual);
 }
 
 TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
@@ -2323,11 +2325,13 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
        .interval = kIrrelevantInterval,
        .deadline_derived_interval = kOldDerivedInterval});
   EXPECT_THAT(result1, kHasNoMissedVsyncs);
-  EXPECT_EQ(result1.vsync_interval, kIrrelevantInterval);
-  EXPECT_EQ(result1.vsync_interval_type, VsyncIntervalType::kCurrentOsProvided);
+  EXPECT_EQ(result1.vsync_interval, kOldDerivedInterval);
+  EXPECT_EQ(result1.vsync_interval_type,
+            VsyncIntervalType::kCurrentDeadlineDerived);
 
-  // Presented 32 ms after frame 1. Should be evaluated against frame 1's
-  // deadline_derived_interval (8 ms), resulting in 3 missed VSyncs.
+  // Presented 32 ms after frame 1. Should be evaluated against
+  // max(8 ms, 16 ms) = 16 ms (frame 2's deadline_derived_interval), resulting
+  // in 1 missed VSync.
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(127),
                          /*last_input_generation_ts=*/MillisSinceEpoch(127),
@@ -2338,14 +2342,14 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
        .interval = kIrrelevantInterval,
        .deadline_derived_interval = kNewDerivedInterval});
   EXPECT_THAT(result2,
-              HasMissedVsyncs(JankReason::kMissedVsyncDuringFastScroll, 3));
-  EXPECT_EQ(result2.vsyncs_since_previous_frame, 4);
-  EXPECT_EQ(result2.vsync_interval, kOldDerivedInterval);
+              HasMissedVsyncs(JankReason::kMissedVsyncDuringFastScroll, 1));
+  EXPECT_EQ(result2.vsyncs_since_previous_frame, 2);
+  EXPECT_EQ(result2.vsync_interval, kNewDerivedInterval);
   EXPECT_EQ(result2.vsync_interval_type,
-            VsyncIntervalType::kPreviousDeadlineDerived);
+            VsyncIntervalType::kBothDeadlineDerivedCurrentGreater);
 
-  // Presented 32 ms after frame 2. Should be evaluated against frame 2's
-  // deadline_derived_interval (16 ms), resulting in 1 missed VSync.
+  // Presented 32 ms after frame 2. Both frame 2 and frame 3 have
+  // deadline_derived_interval = 16 ms, resulting in 1 missed VSync.
   ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(159),
                          /*last_input_generation_ts=*/MillisSinceEpoch(159),
@@ -2360,7 +2364,115 @@ TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalIncrease) {
   EXPECT_EQ(result3.vsyncs_since_previous_frame, 2);
   EXPECT_EQ(result3.vsync_interval, kNewDerivedInterval);
   EXPECT_EQ(result3.vsync_interval_type,
+            VsyncIntervalType::kBothDeadlineDerivedEqual);
+}
+
+TEST_F(ScrollJankV4DeciderTest,
+       DeadlineDerivedIntervalIncreaseReflectedOneVsyncLate) {
+  constexpr base::TimeDelta kFastInterval = base::Milliseconds(8);
+  constexpr base::TimeDelta kSlowInterval = base::Milliseconds(16);
+
+  // Frame 1 starts at the boundary VSync where the refresh rate drops from
+  // 125 Hz (8 ms) to 62.5 Hz (16 ms), but its frame timelines do not yet
+  // reflect the slower rate (so its `deadline_derived_interval` is still 8 ms).
+  ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(95),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(95),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
+      {.frame_time = MillisSinceEpoch(100),
+       .interval = kFastInterval,
+       .deadline_derived_interval = kFastInterval});
+  EXPECT_THAT(result1, kHasNoMissedVsyncs);
+  EXPECT_EQ(result1.vsync_interval, kFastInterval);
+  EXPECT_EQ(result1.vsync_interval_type,
+            VsyncIntervalType::kCurrentDeadlineDerived);
+
+  // Frame 2 starts and presents 16 ms after frame 1, and its frame timelines
+  // now reflect the slower 16 ms interval (one VSync after the boundary VSync).
+  // Because `max(8 ms, 16 ms) = 16 ms`, frame 2 must not be marked as janky.
+  ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(111),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(111),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(124)}},
+      {.frame_time = MillisSinceEpoch(116),
+       .interval = kSlowInterval,
+       .deadline_derived_interval = kSlowInterval});
+  EXPECT_THAT(result2, kHasNoMissedVsyncs);
+  EXPECT_EQ(result2.vsyncs_since_previous_frame, 1);
+  EXPECT_EQ(result2.vsync_interval, kSlowInterval);
+  EXPECT_EQ(result2.vsync_interval_type,
+            VsyncIntervalType::kBothDeadlineDerivedCurrentGreater);
+}
+
+TEST_F(ScrollJankV4DeciderTest, DeadlineDerivedIntervalPartiallyAvailable) {
+  constexpr base::TimeDelta kOsInterval = base::Milliseconds(16);
+  constexpr base::TimeDelta kDerivedInterval = base::Milliseconds(8);
+
+  // Frame 1: neither previous nor current deadline_derived_interval is set.
+  ScrollJankV4Result result1 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(95),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(95),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(108)}},
+      {.frame_time = MillisSinceEpoch(100), .interval = kOsInterval});
+  EXPECT_THAT(result1, kHasNoMissedVsyncs);
+  EXPECT_EQ(result1.vsync_interval, kOsInterval);
+  EXPECT_EQ(result1.vsync_interval_type, VsyncIntervalType::kCurrentOsProvided);
+
+  // Frame 2: only current deadline_derived_interval (8 ms) is set. Presented
+  // 32 ms after frame 1 -> 3 missed VSyncs.
+  ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(127),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(140)}},
+      {.frame_time = MillisSinceEpoch(132),
+       .interval = kOsInterval,
+       .deadline_derived_interval = kDerivedInterval});
+  EXPECT_THAT(result2,
+              HasMissedVsyncs(JankReason::kMissedVsyncDuringFastScroll, 3));
+  EXPECT_EQ(result2.vsyncs_since_previous_frame, 4);
+  EXPECT_EQ(result2.vsync_interval, kDerivedInterval);
+  EXPECT_EQ(result2.vsync_interval_type,
+            VsyncIntervalType::kCurrentDeadlineDerived);
+
+  // Frame 3: only previous deadline_derived_interval (8 ms) is set. Presented
+  // 32 ms after frame 2 -> 3 missed VSyncs.
+  ScrollJankV4Result result3 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(159),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(159),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(172)}},
+      {.frame_time = MillisSinceEpoch(164), .interval = kOsInterval});
+  EXPECT_THAT(result3,
+              HasMissedVsyncs(JankReason::kMissedVsyncDuringFastScroll, 3));
+  EXPECT_EQ(result3.vsyncs_since_previous_frame, 4);
+  EXPECT_EQ(result3.vsync_interval, kDerivedInterval);
+  EXPECT_EQ(result3.vsync_interval_type,
             VsyncIntervalType::kPreviousDeadlineDerived);
+
+  // Frame 4: neither previous nor current deadline_derived_interval is set.
+  // Falls back to OS-provided interval (16 ms). Presented 32 ms after frame 3
+  // -> 1 missed VSync.
+  ScrollJankV4Result result4 = decider_.DecideJankForFrameWithRealScrollUpdates(
+      ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(191),
+                         /*last_input_generation_ts=*/MillisSinceEpoch(191),
+                         /*total_raw_delta_pixels=*/5.0f),
+                    /* synthetic= */ std::nullopt, kScrollId),
+      ScrollDamage{DamagingFrame{.presentation_ts = MillisSinceEpoch(204)}},
+      {.frame_time = MillisSinceEpoch(196), .interval = kOsInterval});
+  EXPECT_THAT(result4,
+              HasMissedVsyncs(JankReason::kMissedVsyncDuringFastScroll, 1));
+  EXPECT_EQ(result4.vsyncs_since_previous_frame, 2);
+  EXPECT_EQ(result4.vsync_interval, kOsInterval);
+  EXPECT_EQ(result4.vsync_interval_type, VsyncIntervalType::kCurrentOsProvided);
 }
 
 TEST_F(ScrollJankV4DeciderTest, ZeroDeltaRealInertialFrame) {

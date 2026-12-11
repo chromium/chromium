@@ -826,7 +826,18 @@ TEST_F(ScrollJankV4RecorderTest, RealNonDamagingFrameWithInputAfterBeginFrame) {
       }));
 }
 
-TEST_F(ScrollJankV4RecorderTest, DeadlineDerivedInterval) {
+struct VsyncIntervalTypeTestCase {
+  std::string test_name;
+  VsyncIntervalType type;
+  std::string expected_proto_name;
+};
+
+class ScrollJankV4RecorderVsyncIntervalTypeTest
+    : public ScrollJankV4RecorderTest,
+      public testing::WithParamInterface<VsyncIntervalTypeTestCase> {};
+
+TEST_P(ScrollJankV4RecorderVsyncIntervalTypeTest, RecordsVsyncIntervalType) {
+  const auto& test_case = GetParam();
   trace_processor_.StartTrace("input");
 
   ScrollJankV4TracingRecorder::RecordTraceEvents(
@@ -843,7 +854,7 @@ TEST_F(ScrollJankV4RecorderTest, DeadlineDerivedInterval) {
                                   .result_id = 123},
       ScrollJankV4Result{
           .vsync_interval = base::Milliseconds(8),
-          .vsync_interval_type = VsyncIntervalType::kPreviousDeadlineDerived,
+          .vsync_interval_type = test_case.type,
           .first_scroll_update =
               ScrollJankV4Result::RealFirstScrollUpdate{
                   .actual_input_generation_ts = MillisSinceEpoch(20)},
@@ -866,12 +877,50 @@ TEST_F(ScrollJankV4RecorderTest, DeadlineDerivedInterval) {
           {"scroll_jank_v4.updates.real.first_event_latency_id", "99"},
           {"scroll_jank_v4.updates.real.total_raw_delta_pixels", "5.0"},
           {"scroll_jank_v4.updates.scroll_begin_arrival_us", "10000"},
-          {"scroll_jank_v4.vsync_interval_type", "PREVIOUS_DEADLINE_DERIVED"},
+          {"scroll_jank_v4.vsync_interval_type", test_case.expected_proto_name},
           {"scroll_jank_v4.vsync_interval_us", "8000000"},
       }));
   ExpectThatAllTraceEventsAreOnTheSameTrack();
   ExpectThatAllSubEventsAreDescendantsOfMainTraceEvent();
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ScrollJankV4RecorderVsyncIntervalTypeTest,
+    testing::Values(
+        VsyncIntervalTypeTestCase{
+            .test_name = "CurrentOsProvided",
+            .type = VsyncIntervalType::kCurrentOsProvided,
+            .expected_proto_name = "CURRENT_OS_PROVIDED",
+        },
+        VsyncIntervalTypeTestCase{
+            .test_name = "PreviousDeadlineDerived",
+            .type = VsyncIntervalType::kPreviousDeadlineDerived,
+            .expected_proto_name = "PREVIOUS_DEADLINE_DERIVED",
+        },
+        VsyncIntervalTypeTestCase{
+            .test_name = "CurrentDeadlineDerived",
+            .type = VsyncIntervalType::kCurrentDeadlineDerived,
+            .expected_proto_name = "CURRENT_DEADLINE_DERIVED",
+        },
+        VsyncIntervalTypeTestCase{
+            .test_name = "BothDeadlineDerivedEqual",
+            .type = VsyncIntervalType::kBothDeadlineDerivedEqual,
+            .expected_proto_name = "BOTH_DEADLINE_DERIVED_EQUAL",
+        },
+        VsyncIntervalTypeTestCase{
+            .test_name = "BothDeadlineDerivedPreviousGreater",
+            .type = VsyncIntervalType::kBothDeadlineDerivedPreviousGreater,
+            .expected_proto_name = "BOTH_DEADLINE_DERIVED_PREVIOUS_GREATER",
+        },
+        VsyncIntervalTypeTestCase{
+            .test_name = "BothDeadlineDerivedCurrentGreater",
+            .type = VsyncIntervalType::kBothDeadlineDerivedCurrentGreater,
+            .expected_proto_name = "BOTH_DEADLINE_DERIVED_CURRENT_GREATER",
+        }),
+    [](const testing::TestParamInfo<VsyncIntervalTypeTestCase>& info) {
+      return info.param.test_name;
+    });
 
 }  // namespace
 }  // namespace cc

@@ -192,7 +192,9 @@ class CC_EXPORT ScrollJankV4Decider {
     std::optional<base::TimeTicks> presentation_ts;
 
     // VSync interval derived from frame timelines at the start of this frame.
-    // If present, the subsequent frame will be evaluated against this interval.
+    // Used (together with the subsequent frame's `deadline_derived_interval`,
+    // taking the maximum of the two if both are present) to evaluate the
+    // subsequent frame.
     std::optional<base::TimeDelta> deadline_derived_interval;
 
     // The running delivery cut-off. At a high-level, this value represents

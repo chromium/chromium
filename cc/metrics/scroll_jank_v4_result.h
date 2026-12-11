@@ -56,13 +56,39 @@ struct ScrollJankV4Result {
   // LINT.IfChange(VsyncIntervalType)
   enum class VsyncIntervalType {
     // VSync interval that the OS provided to Chrome for the current frame (or
-    // most recently before the current frame). See
-    // `viz::BeginFrameArgs::interval`.
+    // most recently before the current frame), used because neither the
+    // previous frame nor the current frame had a deadline-derived VSync
+    // interval. See `viz::BeginFrameArgs::interval`.
     kCurrentOsProvided,
     // VSync interval which Chrome derived from possible deadlines for the
-    // previous frame. See `viz::BeginFrameArgs::deadline_derived_interval`.
+    // previous frame, used because only the previous frame had a
+    // deadline-derived VSync interval (but the current frame did not, which is
+    // very unlikely in practice). See
+    // `viz::BeginFrameArgs::deadline_derived_interval`.
     kPreviousDeadlineDerived,
-    kMaxValue = kPreviousDeadlineDerived,
+    // VSync interval which Chrome derived from possible deadlines for the
+    // current frame, used because only the current frame had a deadline-derived
+    // VSync interval (either this is the first frame in a scroll or the
+    // previous frame did not have one). See
+    // `viz::BeginFrameArgs::deadline_derived_interval`.
+    kCurrentDeadlineDerived,
+    // VSync interval which Chrome derived from possible deadlines for both the
+    // previous and current frames, which were equal. See
+    // `viz::BeginFrameArgs::deadline_derived_interval`.
+    kBothDeadlineDerivedEqual,
+    // VSync interval which Chrome derived from possible deadlines for the
+    // previous frame, used because both the previous and current frames had a
+    // deadline-derived VSync interval and the previous frame's was strictly
+    // greater (e.g. a refresh rate increase). See
+    // `viz::BeginFrameArgs::deadline_derived_interval`.
+    kBothDeadlineDerivedPreviousGreater,
+    // VSync interval which Chrome derived from possible deadlines for the
+    // current frame, used because both the previous and current frames had a
+    // deadline-derived VSync interval and the current frame's was strictly
+    // greater (e.g. a refresh rate decrease). See
+    // `viz::BeginFrameArgs::deadline_derived_interval`.
+    kBothDeadlineDerivedCurrentGreater,
+    kMaxValue = kBothDeadlineDerivedCurrentGreater,
   };
   // LINT.ThenChange(//base/tracing/protos/chrome_track_event.proto:ScrollJankV4VsyncIntervalType)
 
