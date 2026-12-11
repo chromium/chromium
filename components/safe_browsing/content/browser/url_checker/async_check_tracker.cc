@@ -4,6 +4,7 @@
 
 #include "components/safe_browsing/content/browser/url_checker/async_check_tracker.h"
 
+#include "base/check_op.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
 #include "components/safe_browsing/content/browser/interstitials/base_ui_manager.h"
@@ -82,7 +83,10 @@ AsyncCheckTracker::AsyncCheckTracker(content::WebContents* web_contents,
           kNavigationTimestampsSizeThreshold) {}
 
 AsyncCheckTracker::~AsyncCheckTracker() {
-  DeletePendingCheckers(/*excluded_navigation_id=*/std::nullopt);
+  if (!pending_checkers_.empty()) {
+    pending_checkers_.clear();
+    MaybeCallOnAllCheckersCompletedCallback();
+  }
   for (auto& observer : observers_) {
     observer.OnAsyncSafeBrowsingCheckTrackerDestructed();
   }
@@ -103,6 +107,9 @@ void AsyncCheckTracker::TransferUrlChecker(
       &AsyncCheckTracker::PendingCheckerCompleted, GetWeakPtr(), id));
   base::UmaHistogramCounts10000("SafeBrowsing.AsyncCheck.PendingCheckersSize",
                                 pending_checkers_.size());
+  if (on_checker_transferred_callback_for_testing_) {
+    std::move(on_checker_transferred_callback_for_testing_).Run();
+  }
 }
 
 void AsyncCheckTracker::PendingCheckerCompleted(
@@ -123,7 +130,7 @@ void AsyncCheckTracker::PendingCheckerCompleted(
   if (result.has_post_commit_interstitial_skipped) {
     CHECK(!result.proceed);
     if (IsNavigationPending(navigation_id)) {
-      show_interstitial_after_finish_navigation_ = true;
+      show_interstitial_after_finish_navigation_per_id_.insert(navigation_id);
     } else {
       // If the navigation has already finished, show a warning immediately.
       MaybeDisplayBlockingPage(
@@ -178,27 +185,38 @@ void AsyncCheckTracker::DidFinishNavigation(content::NavigationHandle* handle) {
       committed_navigation_timestamps_.size());
   DVLOG(1) << __func__ << " : navigation id: " << navigation_id
            << " url: " << handle->GetURL()
-           << " show_interstitial_after_finish_navigation_: "
-           << show_interstitial_after_finish_navigation_;
+           << " show_interstitial_after_finish_navigation: "
+           << show_interstitial_after_finish_navigation_per_id_.contains(
+                  navigation_id);
 
   if (!handle->IsInPrimaryMainFrame() || handle->IsSameDocument() ||
       !handle->HasCommitted()) {
+    // Clean up any state for this navigation without disturbing other active or
+    // in-flight primary main frame navigations.
+    MaybeDeleteChecker(navigation_id);
+    show_interstitial_after_finish_navigation_per_id_.erase(navigation_id);
     return;
   }
 
-  // If a new main page has committed, remove other checkers because we have
-  // navigated away.
-  DeletePendingCheckers(/*excluded_navigation_id=*/navigation_id);
+  // A new primary main frame page has committed, so remove the checker for the
+  // previously committed page if it is still pending. Retain checkers for this
+  // navigation and any other navigations that have not finished yet (for
+  // example, a navigation queued behind this commit).
+  if (last_committed_navigation_id_.has_value()) {
+    CHECK_NE(last_committed_navigation_id_.value(), navigation_id);
+    MaybeDeleteChecker(last_committed_navigation_id_.value());
+  }
+  last_committed_navigation_id_ = navigation_id;
 
-  if (!show_interstitial_after_finish_navigation_) {
+  if (!show_interstitial_after_finish_navigation_per_id_.contains(
+          navigation_id)) {
     return;
   }
-  // Reset immediately. If resource is not found, we don't retry. The resource
-  // may be removed for other reasons.
-  show_interstitial_after_finish_navigation_ = false;
+  // Erase immediately. If the resource is not found, we do not retry because
+  // it may have been removed for other reasons.
+  show_interstitial_after_finish_navigation_per_id_.erase(navigation_id);
 
-  MaybeDisplayBlockingPage(handle->GetRedirectChain(),
-                           handle->GetNavigationId());
+  MaybeDisplayBlockingPage(handle->GetRedirectChain(), navigation_id);
 }
 
 void AsyncCheckTracker::MaybeDisplayBlockingPage(
@@ -246,20 +264,6 @@ void AsyncCheckTracker::MaybeDeleteChecker(int64_t navigation_id) {
   MaybeCallOnAllCheckersCompletedCallback();
 }
 
-void AsyncCheckTracker::DeletePendingCheckers(
-    std::optional<int64_t> excluded_navigation_id) {
-  for (auto it = pending_checkers_.begin(); it != pending_checkers_.end();) {
-    if (excluded_navigation_id.has_value() &&
-        it->first == excluded_navigation_id.value()) {
-      it++;
-      continue;
-    }
-    it->second.reset();
-    it = pending_checkers_.erase(it);
-    MaybeCallOnAllCheckersCompletedCallback();
-  }
-}
-
 void AsyncCheckTracker::DeleteExpiredNavigationTimestamps() {
   base::EraseIf(committed_navigation_timestamps_,
                 [&](const auto& id_timestamp_pair) {
@@ -283,6 +287,11 @@ size_t AsyncCheckTracker::PendingCheckersSizeForTesting() {
 void AsyncCheckTracker::SetNavigationTimestampsSizeThresholdForTesting(
     size_t threshold) {
   navigation_timestamps_size_threshold_ = threshold;
+}
+
+void AsyncCheckTracker::SetOnCheckerTransferredForTesting(
+    base::OnceClosure callback) {
+  on_checker_transferred_callback_for_testing_ = std::move(callback);
 }
 
 void AsyncCheckTracker::SetOnAllCheckersCompletedForTesting(

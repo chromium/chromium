@@ -6,7 +6,11 @@
 #define COMPONENTS_SAFE_BROWSING_CONTENT_BROWSER_URL_CHECKER_ASYNC_CHECK_TRACKER_H_
 
 #include <memory>
+#include <optional>
 
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
@@ -106,6 +110,10 @@ class AsyncCheckTracker
 
   void SetNavigationTimestampsSizeThresholdForTesting(size_t threshold);
 
+  // Sets `callback` to be invoked the next time `TransferUrlChecker()` stores a
+  // checker. `callback` may be null to clear a previously registered callback.
+  void SetOnCheckerTransferredForTesting(base::OnceClosure callback);
+
   base::WeakPtr<AsyncCheckTracker> GetWeakPtr();
 
  private:
@@ -120,10 +128,6 @@ class AsyncCheckTracker
   // Deletes the pending checker in `pending_checkers_` that is keyed by
   // `navigation_id`. Does nothing if `navigation_id` is not found.
   void MaybeDeleteChecker(int64_t navigation_id);
-
-  // Deletes all pending checkers in `pending_checkers_` except the checker that
-  // is keyed by `excluded_navigation_id`.
-  void DeletePendingCheckers(std::optional<int64_t> excluded_navigation_id);
 
   // Deletes expired timestamps to avoid `committed_navigation_timestamps_`
   // getting too large.
@@ -148,13 +152,22 @@ class AsyncCheckTracker
   // Used to display a warning.
   scoped_refptr<BaseUIManager> ui_manager_;
 
-  // Pending Safe Browsing checkers on the current page, keyed by the
-  // navigation_id.
+  // Pending Safe Browsing checkers for the currently committed page and any
+  // in-flight navigations, keyed by the navigation_id.
   base::flat_map<int64_t, std::unique_ptr<UrlCheckerHolder>> pending_checkers_;
 
-  // Set to true if interstitial should be shown after DidFinishNavigation is
-  // called. Reset to false after interstitial is triggered.
-  bool show_interstitial_after_finish_navigation_ = false;
+  // Navigation IDs for which a post-commit interstitial should be shown after
+  // `DidFinishNavigation()` commits. Can be empty when no deferred
+  // interstitials are pending. Entries are removed once the interstitial is
+  // triggered or the navigation finishes.
+  base::flat_set<int64_t> show_interstitial_after_finish_navigation_per_id_;
+
+  // Navigation ID of the most recently committed cross-document primary main
+  // frame navigation. `std::nullopt` until the first such navigation commits.
+  // Used to remove the previous page's pending checker when a new primary main
+  // frame navigation commits without discarding checkers for other in-flight
+  // navigations.
+  std::optional<int64_t> last_committed_navigation_id_;
 
   // Time when a navigation is committed, keyed by the navigation_id.
   // Whether a navigation id is in the map can be used to determine if a
@@ -172,6 +185,10 @@ class AsyncCheckTracker
   // Callback that is called once all checkers are completed. Used only for
   // tests.
   base::OnceClosure on_all_checkers_completed_callback_for_testing_;
+
+  // Callback invoked once the next time `TransferUrlChecker()` stores a
+  // checker. Null in production and when unset in tests.
+  base::OnceClosure on_checker_transferred_callback_for_testing_;
 
   base::WeakPtrFactory<AsyncCheckTracker> weak_factory_{this};
 

@@ -118,6 +118,7 @@
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/commit_message_delayer.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_frame_navigation_observer.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -3090,6 +3091,104 @@ IN_PROC_BROWSER_TEST_P(
                           ->tab_strip_model()
                           ->GetActiveWebContents()
                           ->GetLastCommittedURL());
+}
+
+// Regression test for crbug.com/581340335: when a navigation to a real-time
+// flagged URL is queued behind an earlier pending-commit navigation, both
+// verdict timings (verdict arriving while queued and verdict arriving after
+// commit) still display the Safe Browsing interstitial.
+IN_PROC_BROWSER_TEST_P(SafeBrowsingBlockingPageAsyncChecksTimingTest,
+                       QueuedNavigationShowsInterstitial) {
+  EnableAsyncCheck();
+
+  const GURL initial_url = embedded_test_server()->GetURL("a.test", kEmptyPage);
+  const GURL pending_commit_url =
+      embedded_test_server()->GetURL("b.test", kEmptyPage);
+  const GURL malicious_url =
+      embedded_test_server()->GetURL("c.test", kMaliciousPage);
+
+  // Cache SAFE verdicts for `initial_url` and `pending_commit_url` so only
+  // `malicious_url` performs an uncached async real-time lookup.
+  SetupUrlRealTimeVerdictInCacheManager(initial_url, browser()->GetProfile(),
+                                        RTLookupResponse::ThreatInfo::SAFE,
+                                        /*threat_type=*/std::nullopt);
+  SetupUrlRealTimeVerdictInCacheManager(
+      pending_commit_url, browser()->GetProfile(),
+      RTLookupResponse::ThreatInfo::SAFE, /*threat_type=*/std::nullopt);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initial_url));
+
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  AsyncCheckTracker* tracker = AsyncCheckTracker::GetOrCreateForWebContents(
+      web_contents, factory_.test_safe_browsing_service()->ui_manager().get());
+  bool check_complete_after_navigation_finish = GetParam();
+
+  // Wait for `pending_commit_url` and `malicious_url` to commit (plus the
+  // deferred post-commit interstitial error page when the verdict arrives
+  // while queued).
+  content::TestNavigationObserver navigation_observer(
+      web_contents,
+      /*expected_number_of_navigations=*/
+      check_complete_after_navigation_finish ? 2 : 3);
+
+  // Hold `pending_commit_url` right before its DidCommit IPC is processed so
+  // its speculative RFH is in PENDING_COMMIT. Start `malicious_url` while it is
+  // held so `malicious_url` transfers its async checker to `AsyncCheckTracker`
+  // at `WillProcessResponse()` and queues behind `pending_commit_url`
+  // (`kBlockedByPendingCommit`).
+  content::CommitMessageDelayer commit_delayer(
+      web_contents, pending_commit_url,
+      base::BindLambdaForTesting([&](RenderFrameHost* rfh) {
+        // Wait for `BrowserUrlLoaderThrottle::WillProcessResponse()` to
+        // transfer the async checker to `AsyncCheckTracker` (navigation
+        // throttles do not run until `pending_commit_url` finishes committing).
+        base::RunLoop transfer_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        tracker->SetOnCheckerTransferredForTesting(transfer_loop.QuitClosure());
+
+        ui_test_utils::NavigateToURLWithDisposition(
+            browser(), malicious_url,
+            ui::mojom::WindowOpenDisposition::kCurrentTab,
+            ui_test_utils::BROWSER_TEST_NO_WAIT);
+        transfer_loop.Run();
+        EXPECT_EQ(tracker->PendingCheckersSizeForTesting(), 1u);
+
+        if (!check_complete_after_navigation_finish) {
+          // Deliver the DANGEROUS verdict while `malicious_url` is still queued
+          // behind `pending_commit_url`.
+          ReturnUrlRealTimeVerdictInUrlLoader(malicious_url,
+                                              /*is_unsafe=*/true);
+          SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
+              web_contents,
+              factory_.test_safe_browsing_service()->ui_manager().get(),
+              /*wait_for_load_stop=*/false);
+          EXPECT_EQ(tracker->PendingCheckersSizeForTesting(), 0u);
+        }
+      }));
+
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), pending_commit_url,
+      ui::mojom::WindowOpenDisposition::kCurrentTab,
+      ui_test_utils::BROWSER_TEST_NO_WAIT);
+  commit_delayer.Wait();
+
+  // `pending_commit_url` has now committed and resumed `malicious_url`.
+  navigation_observer.WaitForNavigationFinished();
+
+  if (check_complete_after_navigation_finish) {
+    // `malicious_url`'s checker survives `pending_commit_url`'s commit and
+    // displays the interstitial when the verdict arrives.
+    EXPECT_EQ(tracker->PendingCheckersSizeForTesting(), 1u);
+    ReturnUrlRealTimeVerdictInUrlLoader(malicious_url, /*is_unsafe=*/true);
+    SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
+        web_contents, factory_.test_safe_browsing_service()->ui_manager().get(),
+        /*wait_for_load_stop=*/true);
+  } else {
+    content::WaitForLoadStop(web_contents);
+  }
+
+  EXPECT_TRUE(
+      chrome_browser_interstitials::IsShowingInterstitial(web_contents));
 }
 
 IN_PROC_BROWSER_TEST_F(SafeBrowsingBlockingPageRealTimeUrlCheckTest,

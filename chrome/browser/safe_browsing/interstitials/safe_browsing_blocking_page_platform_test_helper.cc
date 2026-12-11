@@ -119,7 +119,8 @@ void SafeBrowsingBlockingPageTestHelper::MaybeWaitForAsyncChecksToComplete(
   // don't wait for the tracker to say the checkers size reached 0, because
   // that will never occur.
   if (tracker->PendingCheckersSizeForTesting() > 0u) {
-    base::RunLoop async_checks_completed_run_loop;
+    base::RunLoop async_checks_completed_run_loop(
+        base::RunLoop::Type::kNestableTasksAllowed);
     tracker->SetOnAllCheckersCompletedForTesting(
         async_checks_completed_run_loop.QuitClosure());
     async_checks_completed_run_loop.Run();
