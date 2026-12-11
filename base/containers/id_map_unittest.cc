@@ -275,17 +275,101 @@ TEST(IDMapTest, AssignIterator) {
     IDMap<TestObject*>::const_iterator iter1(&map);
     EXPECT_EQ(1, map.iteration_depth());
 
-    IDMap<TestObject*>::const_iterator iter2(&map);
-    EXPECT_EQ(2, map.iteration_depth());
+    {
+      IDMap<TestObject*>::const_iterator iter2(&map);
+      EXPECT_EQ(2, map.iteration_depth());
 
-    // Make sure that assigning the iterator correctly updates
-    // map's iteration depth (-1 for destruction, +1 for assignment).
-    EXPECT_EQ(2, map.iteration_depth());
+      iter2.Advance();
+      ASSERT_NE(iter1.GetCurrentKey(), iter2.GetCurrentKey());
+
+      // Assigning between two iterators on the same map leaves the map's
+      // iteration depth unchanged.
+      iter1 = iter2;
+      EXPECT_EQ(2, map.iteration_depth());
+      EXPECT_EQ(iter2.GetCurrentKey(), iter1.GetCurrentKey());
+      EXPECT_EQ(iter2.GetCurrentValue(), iter1.GetCurrentValue());
+    }
+
+    EXPECT_EQ(1, map.iteration_depth());
   }
 
   // Make sure after destroying all iterators the map's iteration depth
   // returns to initial state.
   EXPECT_EQ(0, map.iteration_depth());
+}
+
+TEST(IDMapTest, AssignIteratorDifferentMap) {
+  using Iterator = IDMap<std::unique_ptr<DestructorCounter>>::const_iterator;
+
+  int destruction_count1 = 0;
+  int destruction_count2 = 0;
+  IDMap<std::unique_ptr<DestructorCounter>> map1;
+  IDMap<std::unique_ptr<DestructorCounter>> map2;
+  const int32_t id1 =
+      map1.Add(std::make_unique<DestructorCounter>(&destruction_count1));
+  auto obj2 = std::make_unique<DestructorCounter>(&destruction_count2);
+  const DestructorCounter* obj2_ptr = obj2.get();
+  const int32_t id2 = map2.Add(std::move(obj2));
+
+  {
+    Iterator iter1(&map1);
+    EXPECT_EQ(1, map1.iteration_depth());
+
+    // Defer deletion in `map1` while `iter1` is alive.
+    map1.Remove(id1);
+    EXPECT_EQ(0, destruction_count1);
+
+    {
+      Iterator iter2(&map2);
+      EXPECT_EQ(1, map2.iteration_depth());
+
+      // Reassigning `iter1` to `map2` should decrement `map1`'s depth to 0
+      // (triggering compaction) and increment `map2`'s depth.
+      iter1 = iter2;
+      EXPECT_EQ(0, map1.iteration_depth());
+      EXPECT_EQ(1, destruction_count1);
+      EXPECT_EQ(2, map2.iteration_depth());
+      EXPECT_EQ(id2, iter1.GetCurrentKey());
+      EXPECT_EQ(obj2_ptr, iter1.GetCurrentValue());
+    }
+
+    EXPECT_EQ(1, map2.iteration_depth());
+  }
+
+  EXPECT_EQ(0, map2.iteration_depth());
+  EXPECT_EQ(0, destruction_count2);
+}
+
+TEST(IDMapTest, SelfAssignIterator) {
+  using Iterator = IDMap<std::unique_ptr<DestructorCounter>>::const_iterator;
+
+  int destruction_count = 0;
+  IDMap<std::unique_ptr<DestructorCounter>> map;
+  map.Add(std::make_unique<DestructorCounter>(&destruction_count));
+  map.Add(std::make_unique<DestructorCounter>(&destruction_count));
+
+  {
+    Iterator iter(&map);
+    EXPECT_EQ(1, map.iteration_depth());
+
+    const int32_t removed_key = iter.GetCurrentKey();
+    map.Remove(removed_key);
+    EXPECT_EQ(0, destruction_count);
+
+    // Self-assignment must not drop `iteration_depth_` to 0 (which would
+    // compact `map` and invalidate `iter`) or leak depth.
+    // Assign through a reference to avoid -Wself-assign-overloaded.
+    auto& iter_ref = iter;
+    iter = iter_ref;
+    EXPECT_EQ(1, map.iteration_depth());
+    EXPECT_EQ(0, destruction_count);
+    EXPECT_FALSE(iter.IsAtEnd());
+    EXPECT_EQ(removed_key, iter.GetCurrentKey());
+    EXPECT_EQ(nullptr, iter.GetCurrentValue());
+  }
+
+  EXPECT_EQ(0, map.iteration_depth());
+  EXPECT_EQ(1, destruction_count);
 }
 
 TEST(IDMapTest, IteratorRemainsValidWhenClearing) {

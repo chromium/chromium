@@ -178,10 +178,11 @@ class IDMap final {
       Init();
     }
 
-    const Iterator& operator=(const Iterator& iter) {
-      map_ = iter.map_;
-      iter_ = iter.iter_;
-      Init();
+    Iterator& operator=(const Iterator& iter) {
+      Iterator copy(iter);
+      using std::swap;
+      swap(map_, copy.map_);
+      swap(iter_, copy.iter_);
       return *this;
     }
 
