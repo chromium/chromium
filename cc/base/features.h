@@ -181,6 +181,11 @@ CC_BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
 CC_BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
     int,
     kThrottleRepeatedNoDamageFramesIntervalFactor2);
+// When true, |BeginMainFrameReason::kAnimation| (in addition to |kRAF|) does
+// not reset consecutive no-damage frame throttling.
+CC_BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    bool,
+    kThrottleRepeatedNoDamageFramesIncludeAnimations);
 
 // On devices with a high refresh rate, whether to throttle main (not impl)
 // frame production to 60Hz.

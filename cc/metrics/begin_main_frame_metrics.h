@@ -12,8 +12,8 @@
 
 namespace cc {
 
-// Reason that a BeginMainFrame was triggered. Used for metrics only,
-// specifically: |Compositing.BeginMainFrame.BMFReason*|.
+// Reason that a BeginMainFrame was triggered. Used for metrics
+// (|Compositing.BeginMainFrame.BMFReason*|) and no-damage frame throttling.
 enum class BeginMainFrameReason {
   // Catch-all bucket for anything unclassified.
   kOther = 0,

@@ -170,6 +170,12 @@ BASE_FEATURE_PARAM(int,
                    "repeated_no_damage_frame_throttling_factor2",
                    2);
 
+BASE_FEATURE_PARAM(bool,
+                   kThrottleRepeatedNoDamageFramesIncludeAnimations,
+                   &kThrottleRepeatedNoDamageFrames,
+                   "repeated_no_damage_frame_throttling_include_animations",
+                   false);
+
 // Enabled on Android, after a field trial showed improvements.
 BASE_FEATURE(kThrottleMainFrameTo60Hz,
 #if BUILDFLAG(IS_ANDROID)

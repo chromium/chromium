@@ -262,6 +262,11 @@ class CC_EXPORT ProxyMain : public Proxy {
   bool needs_begin_main_frame_ = false;
   BeginMainFrameReasons begin_main_frame_reason_;
   int consecutive_no_damage_main_frames_ = 0;
+  // When true, BeginMainFrameReason::kAnimation commit requests (like kRAF) do
+  // not unthrottle repeated no-damage frame throttling. Cached at construction
+  // from features::kThrottleRepeatedNoDamageFramesIncludeAnimations, since it
+  // is checked on every commit request.
+  const bool throttle_repeated_no_damage_frames_include_animations_ = false;
   viz::BeginFrameArgs last_begin_main_frame_args_;
   bool begin_impl_frame_idle_ = false;
   bool request_begin_main_frame_not_expected_ = false;

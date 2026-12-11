@@ -66,7 +66,9 @@ ProxyMain::ProxyMain(LayerTreeHost* layer_tree_host,
       deferred_final_pipeline_stage_(NO_PIPELINE_STAGE),
       started_(false),
       defer_main_frame_update_(false),
-      pause_rendering_(false) {
+      pause_rendering_(false),
+      throttle_repeated_no_damage_frames_include_animations_(
+          features::kThrottleRepeatedNoDamageFramesIncludeAnimations.Get()) {
   TRACE_EVENT0("cc", "ProxyMain::ProxyMain");
   DCHECK(task_runner_provider_);
   DCHECK(IsMainThread());
@@ -1149,7 +1151,10 @@ bool ProxyMain::SendCommitRequestToImplThreadIfNeeded(
   bool already_posted = max_requested_pipeline_stage_ != NO_PIPELINE_STAGE;
   max_requested_pipeline_stage_ =
       std::max(max_requested_pipeline_stage_, required_stage);
-  bool unthrottle_next = reason != BeginMainFrameReason::kRAF;
+  bool unthrottle_next =
+      reason != BeginMainFrameReason::kRAF &&
+      (!throttle_repeated_no_damage_frames_include_animations_ ||
+       reason != BeginMainFrameReason::kAnimation);
   // When we are throttled, we may not get the next frame immediately. This
   // means that our count of no-damage frames may be delayed. To make sure
   // we still unthrottle quickly in this case, we add 2 to our count (one for
