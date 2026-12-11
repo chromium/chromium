@@ -35,5 +35,6 @@
   testRunner.log('Event shape:')
   tracingHelper.logEventShape(candidate);
   testRunner.log(`nodeName: ${candidate.args.data.nodeName}`);
+  testRunner.log(`fetchPriorityAttr: ${candidate.args.data.fetchPriorityAttr}`);
   testRunner.completeTest();
 });

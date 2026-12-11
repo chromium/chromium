@@ -17,6 +17,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/loading_attribute.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/identifiers_factory.h"
 #include "third_party/blink/renderer/core/paint/timing/element_timing.h"
 #include "third_party/blink/renderer/core/paint/timing/image_paint_timing_detector.h"
@@ -483,6 +484,9 @@ LargestContentfulPaintCalculator::CreateWebExposedLcpCandidateTraceData(
       const AtomicString& loading_attr =
           html_image_element->FastGetAttribute(html_names::kLoadingAttr);
       value->SetString("loadingAttr", loading_attr);
+      const AtomicString& fetch_priority_attr =
+          html_image_element->FastGetAttribute(html_names::kFetchpriorityAttr);
+      value->SetString("fetchPriorityAttr", fetch_priority_attr);
     }
   } else {
     CHECK(record.IsTextRecord());
