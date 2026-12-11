@@ -1504,4 +1504,34 @@ public class CustomTabActivityTabControllerUnitTest {
         verify(env.tabModel, never()).addTab(any(), anyInt(), anyInt(), anyInt());
         verify(env.tabModelOrchestrator, never()).saveState();
     }
+
+    @Test
+    public void finishNativeInitialization_skipsAddingEarlyTab_whenReparented() {
+        env.warmUp();
+        mTabController.setUpInitialTab(null);
+        CustomTabActivityTabProvider.Observer observer =
+                spy(new CustomTabActivityTabProvider.Observer() {});
+        env.tabProvider.addObserver(observer);
+
+        verify(env.tabFromFactory, atLeastOnce()).addObserver(mTabObserverCaptor.capture());
+        List<TabObserver> observers = new ArrayList<>(mTabObserverCaptor.getAllValues());
+        for (TabObserver obs : observers) {
+            obs.onActivityAttachmentChanged(env.tabFromFactory, null);
+        }
+
+        for (TabObserver obs : observers) {
+            verify(env.tabFromFactory, atLeastOnce()).removeObserver(obs);
+        }
+        verify(env.tabObserverRegistrar).removeObserversForTab(env.tabFromFactory);
+        verify(env.customTabObserver).destroy();
+        assertNull(env.tabProvider.getTab());
+        verify(observer).onAllTabsClosed();
+
+        clearInvocations(env.tabFactory);
+        mTabController.finishNativeInitialization();
+
+        verify(env.tabModel, never()).addTab(any(), anyInt(), anyInt(), anyInt());
+        verify(env.tabFactory, never()).createTab(any(), any(), any());
+        verify(env.tabModelSelector).markTabStateInitialized();
+    }
 }

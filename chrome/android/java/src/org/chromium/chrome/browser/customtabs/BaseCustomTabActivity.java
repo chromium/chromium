@@ -919,6 +919,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                     new TwaIntentHandlingStrategy(customTabIntentHandlingStrategy, controller);
         }
 
+        getCustomTabActivityNavigationController().setFinishHandler(this::handleFinishAndClose);
+
         mCustomTabIntentHandler =
                 new CustomTabIntentHandler(
                         getCustomTabActivityTabProvider(),
@@ -926,8 +928,6 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                         customTabIntentHandlingStrategy,
                         this,
                         getCustomTabMinimizationManagerHolder());
-
-        getCustomTabActivityNavigationController().setFinishHandler(this::handleFinishAndClose);
 
         mBackPressManager.setFallbackOnBackPressed(this::handleBackPressed);
         mBackPressManager.addHandler(

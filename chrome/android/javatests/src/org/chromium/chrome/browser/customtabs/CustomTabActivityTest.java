@@ -127,6 +127,7 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.WarmupManager;
+import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
 import org.chromium.chrome.browser.browserservices.SessionDataHolder;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
@@ -165,6 +166,7 @@ import org.chromium.chrome.browser.tab.TabCreationState;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab.TabObserver;
 import org.chromium.chrome.browser.tab.TabTestUtils;
+import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelObserver;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.test.ScreenShooter;
@@ -1458,6 +1460,79 @@ public class CustomTabActivityTest {
         mCustomTabActivityTestRule.launchActivity(intent);
 
         helper.waitForNext();
+    }
+
+    /**
+     * Regression test for b/595475709: when an early-created Custom Tab is reparented to another
+     * activity before {@code finishNativeInitialization()} runs, {@code CustomTabActivity} must
+     * finish cleanly without re-inserting the reparented tab into its {@code TabModel}.
+     */
+    @Test
+    @SmallTest
+    public void testEarlyTabReparentedBeforeFinishNativeInit() {
+        mChromeTabbedActivityTestRule.startOnBlankPage();
+        ChromeTabbedActivity cta = mChromeTabbedActivityTestRule.getActivity();
+
+        AtomicReference<Tab> reparentedTabRef = new AtomicReference<>();
+        ActivityStateListener listener =
+                (activity, state) -> {
+                    if (!(activity instanceof CustomTabActivity cctActivity)) return;
+                    if (state != ActivityState.CREATED) return;
+                    cctActivity
+                            .getLifecycleDispatcher()
+                            .register(
+                                    new InflationObserver() {
+                                        @Override
+                                        public void onPreInflationStartup() {}
+
+                                        @Override
+                                        public void onPostInflationStartup() {
+                                            Tab earlyCreatedTab = cctActivity.getActivityTab();
+                                            assertNotNull(earlyCreatedTab);
+                                            assertFalse(
+                                                    cctActivity.didFinishNativeInitialization());
+                                            ReparentingTask.from(earlyCreatedTab).detach();
+                                            ReparentingTask.from(earlyCreatedTab)
+                                                    .finish(
+                                                            cta.getCompositorViewHolderForTesting(),
+                                                            cta.getWindowAndroid(),
+                                                            cta.getTabCreator(false)
+                                                                    .createDefaultTabDelegateFactory(),
+                                                            /* finalizeCallback= */ null);
+                                            cta.getTabModelSelector()
+                                                    .getModel(false)
+                                                    .addTab(
+                                                            earlyCreatedTab,
+                                                            TabModel.INVALID_TAB_INDEX,
+                                                            TabLaunchType.FROM_REPARENTING,
+                                                            TabCreationState.LIVE_IN_FOREGROUND);
+                                            reparentedTabRef.set(earlyCreatedTab);
+                                        }
+                                    });
+                };
+
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> ApplicationStatus.registerStateListenerForAllActivities(listener));
+        try {
+            CustomTabActivity cctActivity =
+                    mCustomTabActivityTestRule.launchActivity(createMinimalCustomTabIntent());
+            ApplicationTestUtils.waitForActivityState(cctActivity, Stage.DESTROYED);
+
+            Tab reparentedTab = reparentedTabRef.get();
+            assertNotNull(reparentedTab);
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> {
+                        assertFalse(reparentedTab.isDestroyed());
+                        assertEquals(
+                                reparentedTab,
+                                cta.getTabModelSelector()
+                                        .getModel(false)
+                                        .getTabById(reparentedTab.getId()));
+                    });
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(
+                    () -> ApplicationStatus.unregisterActivityStateListener(listener));
+        }
     }
 
     /** Tests that calling warmup() is optional without prerendering. */

@@ -116,6 +116,9 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     @Nullable private final CustomTabResumeManager mResumeManager;
     @MonotonicNonNull private CookiesFetcher mCookiesFetcher;
     private @Nullable TabObserver mClientDataHeaderObserver;
+    private @Nullable Tab mEarlyCreatedTab;
+    private @Nullable TabObserver mEarlyTabObserver;
+    private boolean mIsEarlyTabRemoved;
     private final CallbackController mCallbackController = new CallbackController();
 
     public CustomTabActivityTabController(
@@ -532,16 +535,71 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                 || checkIfTabReparentingParamsExistForIntent(mIntent)) {
             mTabModelInitializer.initializeTabModels();
 
+            Tab earlyCreatedTab;
             if (hiddenTab == null) {
-                Tab tab = createTab();
-                mTabProvider.setInitialTab(tab, getTabCreationMode(tab, TabCreationMode.EARLY));
+                earlyCreatedTab = createTab();
+                mTabProvider.setInitialTab(
+                        earlyCreatedTab,
+                        getTabCreationMode(earlyCreatedTab, TabCreationMode.EARLY));
             } else {
                 // A speculated hidden tab is never a reparented tab, so clear any stale
                 // EXTRA_SKIP_LOAD_ON_REPARENTING to make sure the initial URL still loads.
                 IntentUtils.safeRemoveExtra(mIntent, IntentHandler.EXTRA_SKIP_LOAD_ON_REPARENTING);
                 mTabProvider.setInitialTab(hiddenTab, TabCreationMode.HIDDEN);
                 initializeTab(hiddenTab, /* isHiddenTab= */ true, /* isBackgroundTab= */ false);
+                earlyCreatedTab = hiddenTab;
             }
+            observeEarlyTab(earlyCreatedTab);
+        }
+    }
+
+    private void observeEarlyTab(Tab earlyCreatedTab) {
+        mEarlyCreatedTab = earlyCreatedTab;
+        mEarlyTabObserver =
+                new TabObserver() {
+                    @Override
+                    public void onActivityAttachmentChanged(
+                            Tab tab, @Nullable WindowAndroid window) {
+                        if (window == null) {
+                            handleEarlyTabRemoved(tab);
+                        }
+                    }
+
+                    @Override
+                    public void onDestroyed(Tab tab) {
+                        handleEarlyTabRemoved(tab);
+                    }
+                };
+        earlyCreatedTab.addObserver(mEarlyTabObserver);
+    }
+
+    private void removeEarlyTabObserver() {
+        if (mEarlyCreatedTab != null && mEarlyTabObserver != null) {
+            mEarlyCreatedTab.removeObserver(mEarlyTabObserver);
+        }
+        mEarlyCreatedTab = null;
+        mEarlyTabObserver = null;
+    }
+
+    /**
+     * Cleans up observers and detaches an early-created tab from {@link mTabProvider} as soon as it
+     * is detached or destroyed before native tab-model initialization completes.
+     *
+     * <p>Immediate cleanup prevents {@code BaseCustomTabActivity#destroyTabModels()} from
+     * destroying a reparented tab, prevents CCT observers from leaking onto the live Chrome tab,
+     * keeps {@code AllTabObserver} add/remove ordering intact, and finishes the now-empty activity
+     * via {@code onAllTabsClosed()}.
+     */
+    private void handleEarlyTabRemoved(Tab tab) {
+        removeEarlyTabObserver();
+        if (mClientDataHeaderObserver != null) {
+            tab.removeObserver(mClientDataHeaderObserver);
+        }
+        mTabObserverRegistrar.removeObserversForTab(tab);
+        mCustomTabObserver.destroy();
+        mIsEarlyTabRemoved = true;
+        if (mTabProvider.getTab() == tab) {
+            mTabProvider.removeTab();
         }
     }
 
@@ -572,6 +630,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     @Override
     @SuppressWarnings("NullAway")
     public void destroy() {
+        removeEarlyTabObserver();
         mCallbackController.destroy();
         if (mCookiesFetcher != null) {
             mCookiesFetcher.destroy();
@@ -643,10 +702,28 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         TabModelSelectorBase tabModelSelector = tabModelOrchestrator.getTabModelSelector();
         assumeNonNull(tabModelSelector);
 
+        if (mIsEarlyTabRemoved) {
+            tabModelSelector.markTabStateInitialized();
+            return;
+        }
+
+        Tab earlyCreatedTab = mTabProvider.getTab();
+        // Fallback guard in case the early-created tab was destroyed or reparented before native
+        // initialization completed without firing our temporary observer first.
+        if (earlyCreatedTab != null
+                && (earlyCreatedTab.isDestroyed()
+                        || earlyCreatedTab.isDetachedFromActivity()
+                        || earlyCreatedTab.getWindowAndroid() != mWindowAndroid)) {
+            handleEarlyTabRemoved(earlyCreatedTab);
+            tabModelSelector.markTabStateInitialized();
+            return;
+        }
+
         TabModel tabModel = tabModelSelector.getModel(mIntentDataProvider.isOffTheRecord());
         tabModel.addObserver(mTabObserverRegistrar);
 
         finalizeCreatingTab(tabModelOrchestrator, tabModel);
+        removeEarlyTabObserver();
         Tab tab = mTabProvider.getTab();
         assert tab != null;
         assert mTabProvider.getInitialTabCreationMode() != TabCreationMode.NONE;
