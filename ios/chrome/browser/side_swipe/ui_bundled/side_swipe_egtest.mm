@@ -64,6 +64,12 @@ const CGFloat kEdgeSwipeStartY = 0.5;
 
 // Tests that swiping horizontally on the top toolbar is changing tab.
 - (void)testSideSwipeTopToolbar {
+  if ([ChromeEarlGrey isDuoFoldedLayout] &&
+      [ChromeEarlGrey isUnfocusedOmniboxAtBottom]) {
+    EARL_GREY_TEST_SKIPPED(
+        @"The primary toolbar has zero height with bottom omnibox in the "
+        @"iPhone Duo folded layout.");
+  }
   [self checkSideSwipeOnToolbarMatcher:PrimaryToolbar()];
 }
 
@@ -92,8 +98,11 @@ const CGFloat kEdgeSwipeStartY = 0.5;
   chrome_test_util::GREYAssertErrorNil(
       [MetricsAppInterface expectCount:1 forUserAction:kBackUserAction]);
 
-  // Edge swipe forward to the web page.
-  [[EarlGrey selectElementWithMatcher:NTPCollectionView()]
+  // Edge swipe forward to the web page. Swipe on the key window rather than
+  // `NTPCollectionView()` so the gesture starts at the trailing screen edge
+  // even when the NTP is horizontally inset (e.g. next to the iPhone Duo
+  // vertical sidebar).
+  [[EarlGrey selectElementWithMatcher:grey_keyWindow()]
       performAction:grey_swipeFastInDirectionWithStartPoint(
                         kGREYDirectionLeft, kRightEdgeSwipeStartX,
                         kEdgeSwipeStartY)];
