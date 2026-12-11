@@ -68,6 +68,7 @@
 #import "ios/chrome/browser/shared/ui/table_view/table_view_navigation_controller_constants.h"
 #import "ios/chrome/browser/shared/ui/util/pasteboard_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/account_preview_data_service_factory.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
@@ -98,6 +99,7 @@
                                       ReadingListListViewControllerAudience,
                                       ReadingListListViewControllerDelegate,
                                       ReadingListMenuProvider,
+                                      SharingCoordinatorDelegate,
                                       SigninPromoViewConsumer,
                                       SigninPromoViewMediatorDelegate,
                                       UIAdaptivePresentationControllerDelegate>
@@ -272,8 +274,7 @@
   _itemFactory.accessibilityDelegate = nil;
   _itemFactory = nil;
 
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
 
   [_reminderNotificationsCoordinator stop];
   _reminderNotificationsCoordinator = nil;
@@ -715,13 +716,23 @@
       [[SharingParams alloc] initWithURL:URL
                                    title:title
                                 scenario:SharingScenario::ReadingListEntry];
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = [[SharingCoordinator alloc]
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:self.tableViewController
                          browser:self.browser
                           params:params
                       sourceItem:view];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
+}
+
+// Stops and releases `self.sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  SharingCoordinator* coordinator = self.sharingCoordinator;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  self.sharingCoordinator = nil;
 }
 
 // Returns YES if the user cannot turn on sync for enterprise policy reasons.
@@ -741,6 +752,13 @@
         IDS_IOS_SIGNIN_PROMO_REVIEW_READING_LIST_SETTINGS);
   }
   return l10n_util::GetNSString(IDS_IOS_SIGNIN_PROMO_READING_LIST);
+}
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(self.sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
 }
 
 #pragma mark - ReadingListListItemFactoryDelegate

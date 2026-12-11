@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #import "base/check.h"
+#import "base/check_op.h"
 #import "base/ios/ios_util.h"
 #import "components/history/core/browser/browsing_history_service.h"
 #import "components/sync/service/sync_service.h"
@@ -24,11 +25,12 @@
 #import "ios/chrome/browser/shared/model/browser/browser_observer_bridge.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 
-@interface BaseHistoryCoordinator () {
+@interface BaseHistoryCoordinator () <SharingCoordinatorDelegate> {
   // Provides delegate bridge instance for `_browsingHistoryDriver`.
   std::unique_ptr<IOSBrowsingHistoryDriverDelegateBridge>
       _browsingHistoryDriverDelegate;
@@ -120,8 +122,7 @@
 }
 
 - (void)dismissWithCompletion:(ProceduralBlock)completionHandler {
-  [_sharingCoordinator stop];
-  _sharingCoordinator = nil;
+  [self stopSharingCoordinator];
 
   if (_browserObserver) {
     _browserObserver.reset();
@@ -247,7 +248,21 @@
   }];
 }
 
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(_sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
+}
+
 #pragma mark - Private
+
+// Stops and releases `_sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  _sharingCoordinator.delegate = nil;
+  [_sharingCoordinator stop];
+  _sharingCoordinator = nil;
+}
 
 // Triggers the URL sharing flow for the given `URL` and `title`, with the
 // origin `view` representing the UI component for that URL.
@@ -258,12 +273,13 @@
       [[SharingParams alloc] initWithURL:URL
                                    title:title
                                 scenario:SharingScenario::HistoryEntry];
-  [_sharingCoordinator stop];
+  [self stopSharingCoordinator];
   _sharingCoordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:self.viewController
                                                      browser:self.browser
                                                       params:params
                                                   sourceItem:view];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 

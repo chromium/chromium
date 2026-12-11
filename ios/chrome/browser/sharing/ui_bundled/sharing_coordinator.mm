@@ -34,6 +34,7 @@
 #import "ios/chrome/browser/sharing/ui_bundled/qr_generator/qr_generator_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/share_download_overlay_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/share_file_download_metrics.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_utils.h"
 #import "ios/web/public/download/crw_web_view_download.h"
@@ -271,7 +272,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
 - (void)start {
   SceneState* sceneState = self.sceneState;
   if (sceneState && IsSceneBackgrounded(sceneState.activationLevel)) {
-    [self stop];
+    [self requestStop];
     return;
   }
 
@@ -279,7 +280,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
   web::WebState* activeWebState = webStateList->GetActiveWebState();
   const BOOL sharingCurrentPageOrFile = IsSharingCurrentPageOrFile(self.params);
   if (sharingCurrentPageOrFile && !HasCommittedVisibleURL(activeWebState)) {
-    [self stop];
+    [self requestStop];
     return;
   }
 
@@ -365,12 +366,14 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
 - (void)webState:(web::WebState*)webState
     didFinishNavigation:(web::NavigationContext*)navigationContext {
   if (navigationContext->HasCommitted()) {
-    [self stop];
+    [self requestStop];
   }
 }
 
 - (void)webStateDestroyed:(web::WebState*)webState {
-  [self stop];
+  _webStateObservation.reset();
+  _webStateObserverBridge.reset();
+  [self requestStop];
 }
 
 #pragma mark - SceneStateObserver
@@ -378,7 +381,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
 - (void)sceneState:(SceneState*)sceneState
     transitionedToActivationLevel:(SceneActivationLevel)level {
   if (IsSceneBackgrounded(level)) {
-    [self stop];
+    [self requestStop];
   }
 }
 
@@ -390,7 +393,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
   if (status.active_web_state_change()) {
     if (!_originatingWebState ||
         _originatingWebState.get() != status.new_active_web_state) {
-      [self stop];
+      [self requestStop];
     }
   }
 }
@@ -400,7 +403,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
     webStateList->RemoveObserver(_webStateListObserverBridge.get());
     _webStateListObserverBridge.reset();
   }
-  [self stop];
+  [self requestStop];
 }
 
 #pragma mark - QRGenerationCommands
@@ -424,6 +427,14 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
 }
 
 #pragma mark - Private Methods
+
+// Requests that the delegate stop and release this coordinator.
+- (void)requestStop {
+  if (_stopped) {
+    return;
+  }
+  [self.delegate sharingCoordinatorShouldStop:self];
+}
 
 - (void)startDownloadForWebState:(web::WebState*)webState
             destinationDirectory:(NSString*)destinationDirectory {
@@ -452,7 +463,7 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
   web::WebState* activeWebState =
       self.browser->GetWebStateList()->GetActiveWebState();
   if (!_originatingWebState || _originatingWebState.get() != activeWebState) {
-    [self stop];
+    [self requestStop];
     return;
   }
 
@@ -540,18 +551,18 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
           /*user_justification=*/std::nullopt);
     }
 
-    [self startActivityService];
+    // Clean up analysis resources before starting the activity service, which
+    // may synchronously request teardown and deallocate `self`.
+    [self cleanUpAnalysisResources];
     UMA_HISTOGRAM_ENUMERATION(kOpenInDownloadHistogram,
                               OpenInDownloadResult::kSucceeded);
+    [self startActivityService];
   } else {
-    [self stop];
+    [self cleanUpAnalysisResources];
     UMA_HISTOGRAM_ENUMERATION(kOpenInDownloadHistogram,
                               OpenInDownloadResult::kCanceled);
+    [self requestStop];
   }
-
-  // Always clean up the resources at the end when the download and scanning is
-  // complete.
-  [self cleanUpAnalysisResources];
 }
 
 // Removes `self.overlay` from the top view of the application.
@@ -614,9 +625,9 @@ bool IsSharingCurrentPageOrFile(SharingParams* params) {
     return;
   }
   [self stopDisplayDownloadOverlay];
-  [self startActivityService];
   UMA_HISTOGRAM_ENUMERATION(kOpenInDownloadHistogram,
                             OpenInDownloadResult::kFailed);
+  [self startActivityService];
 }
 
 #pragma mark - ShareDownloadOverlayCommands

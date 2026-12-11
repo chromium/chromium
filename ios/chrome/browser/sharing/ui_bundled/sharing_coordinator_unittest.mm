@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/sharing/model/share_file_download_tab_helper.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activity_service_presentation.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/canonical_url_retriever.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
@@ -50,6 +51,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_observer_bridge.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -74,6 +76,30 @@ constexpr char kExamplePDFURL[] = "https://example.com/test.pdf";
 - (void)startDownloadFromWebState:(web::WebState*)webState;
 @end
 
+// Test delegate that stops `coordinator` when teardown is requested and counts
+// stop requests. Optionally owns `ownedCoordinator` and releases it on stop to
+// exercise synchronous deallocation.
+@interface FakeSharingCoordinatorDelegate
+    : NSObject <SharingCoordinatorDelegate>
+@property(nonatomic, assign) int stopRequestCount;
+@property(nonatomic, strong) SharingCoordinator* ownedCoordinator;
+@end
+
+@implementation FakeSharingCoordinatorDelegate
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  self.stopRequestCount++;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  if (self.ownedCoordinator == coordinator) {
+    self.ownedCoordinator = nil;
+  }
+}
+
+@end
+
 // Test fixture for testing SharingCoordinator.
 class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
  protected:
@@ -86,6 +112,7 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
 
   void SetUp() override {
     BookmarkIOSUnitTestSupport::SetUp();
+    delegate_ = [[FakeSharingCoordinatorDelegate alloc] init];
     scene_state_ = [[SceneState alloc] init];
     scene_state_.activationLevel = SceneActivationLevelForegroundActive;
     browser_ = std::make_unique<TestBrowser>(profile_, scene_state_);
@@ -163,11 +190,13 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
   SharingCoordinator* CreateCoordinator(SharingParams* params = nil) {
     SharingParams* sharing_params =
         params ?: [[SharingParams alloc] initWithScenario:test_scenario_];
-    return [[SharingCoordinator alloc]
+    SharingCoordinator* coordinator = [[SharingCoordinator alloc]
         initWithBaseViewController:base_view_controller_
                            browser:browser_.get()
                             params:sharing_params
                         sourceItem:fake_origin_view_];
+    coordinator.delegate = delegate_;
+    return coordinator;
   }
 
   // Appends and activates a `FakeWebState` configured for page sharing.
@@ -258,6 +287,7 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
 
   base::test::ScopedFeatureList scoped_feature_list_;
   ScopedKeyWindow scoped_key_window_;
+  FakeSharingCoordinatorDelegate* delegate_;
   SceneState* scene_state_;
   UIViewController* base_view_controller_;
   id presented_partial_mock_;
@@ -525,14 +555,7 @@ TEST_F(SharingCoordinatorTest, Start_TabSwitchDuringDownloadCancelsShare) {
   url_value_ = base::Value("https://example.com/test.pdf");
   SetupForFileDownload();
 
-  SharingParams* params =
-      [[SharingParams alloc] initWithScenario:test_scenario_];
-
-  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                          params:params
-                      sourceItem:fake_origin_view_];
+  SharingCoordinator* coordinator = CreateCoordinator();
 
   id vc_partial_mock = OCMPartialMock(base_view_controller_);
   [[vc_partial_mock reject] presentViewController:[OCMArg any]
@@ -549,6 +572,7 @@ TEST_F(SharingCoordinatorTest, Start_TabSwitchDuringDownloadCancelsShare) {
   // Finish the download.
   [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(vc_partial_mock);
   [coordinator stop];
 }
@@ -559,14 +583,7 @@ TEST_F(SharingCoordinatorTest, Start_TabSwitchDuringScanningCancelsShare) {
   url_value_ = base::Value("https://example.com/test.pdf");
   SetupForFileDownload();
 
-  SharingParams* params =
-      [[SharingParams alloc] initWithScenario:test_scenario_];
-
-  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                          params:params
-                      sourceItem:fake_origin_view_];
+  SharingCoordinator* coordinator = CreateCoordinator();
 
   id vc_partial_mock = OCMPartialMock(base_view_controller_);
   [[vc_partial_mock reject] presentViewController:[OCMArg any]
@@ -583,6 +600,7 @@ TEST_F(SharingCoordinatorTest, Start_TabSwitchDuringScanningCancelsShare) {
   auto other_web_state = std::make_unique<web::FakeWebState>();
   AppendNewWebState(std::move(other_web_state));
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(vc_partial_mock);
   [coordinator stop];
 }
@@ -593,14 +611,7 @@ TEST_F(SharingCoordinatorTest, Start_TabStayOnDifferentTabCancelsShare) {
   url_value_ = base::Value("https://example.com/test.pdf");
   SetupForFileDownload();
 
-  SharingParams* params =
-      [[SharingParams alloc] initWithScenario:test_scenario_];
-
-  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                          params:params
-                      sourceItem:fake_origin_view_];
+  SharingCoordinator* coordinator = CreateCoordinator();
 
   id vc_partial_mock = OCMPartialMock(base_view_controller_);
   [[vc_partial_mock reject] presentViewController:[OCMArg any]
@@ -619,6 +630,7 @@ TEST_F(SharingCoordinatorTest, Start_TabStayOnDifferentTabCancelsShare) {
   // Finish the download.
   [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(vc_partial_mock);
   [coordinator stop];
 }
@@ -732,19 +744,14 @@ TEST_F(SharingCoordinatorTest, WebStateListDestroyed) {
   url_value_ = base::Value("https://example.com/test.pdf");
   SetupForFileDownload();
 
-  SharingParams* params =
-      [[SharingParams alloc] initWithScenario:test_scenario_];
-
-  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
-      initWithBaseViewController:base_view_controller_
-                         browser:browser_.get()
-                          params:params
-                      sourceItem:fake_origin_view_];
+  SharingCoordinator* coordinator = CreateCoordinator();
 
   [coordinator start];
 
   // Destroy the WebStateList by deleting the browser.
   browser_.reset();
+
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
 
   // Stopping or deallocating the coordinator should not crash.
   [coordinator stop];
@@ -767,6 +774,7 @@ TEST_F(SharingCoordinatorTest, Start_CommittedNavigationDuringDownloadCancels) {
   [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
   DrainCurrentSequence();
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -785,6 +793,7 @@ TEST_F(SharingCoordinatorTest, Start_UncommittedNavigationAtStartCancels) {
   [coordinator start];
   DrainCurrentSequence();
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -806,6 +815,7 @@ TEST_F(SharingCoordinatorTest,
       dismissViewControllerAnimated:YES
                          completion:[OCMArg any]]);
   FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/false);
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
 
   // Recreate the mock to replace the reject with an expectation for committed
@@ -816,6 +826,7 @@ TEST_F(SharingCoordinatorTest,
                                                           completion:nil]);
   FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/true);
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -843,6 +854,7 @@ TEST_F(SharingCoordinatorTest,
 
   FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/true);
 
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -860,6 +872,7 @@ TEST_F(SharingCoordinatorTest, Start_WhileBackgroundedCancelsShare) {
   [coordinator start];
   DrainCurrentSequence();
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -882,6 +895,7 @@ TEST_F(SharingCoordinatorTest, BackgroundDuringDownload_CancelsShare) {
   [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
   DrainCurrentSequence();
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
@@ -904,6 +918,7 @@ TEST_F(SharingCoordinatorTest,
       dismissViewControllerAnimated:YES
                          completion:[OCMArg any]]);
   scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+  EXPECT_EQ(delegate_.stopRequestCount, 0);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
 
   [base_view_controller_mock stopMocking];
@@ -912,7 +927,64 @@ TEST_F(SharingCoordinatorTest,
                                                           completion:nil]);
   scene_state_.activationLevel = SceneActivationLevelBackground;
 
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
   [base_view_controller_mock stopMocking];
   [coordinator stop];
+}
+
+// Tests that destroying the originating `WebState` unregisters its observer
+// cleanly even when no delegate is set, and requests teardown when a delegate
+// is set.
+TEST_F(SharingCoordinatorTest, WebStateDestroyed_UnregistersAndRequestsStop) {
+  AppendWebStateForPageShare(GURL(kExampleURL));
+  SharingCoordinator* coordinator = CreateCoordinator();
+  coordinator.delegate = nil;
+
+  [coordinator start];
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+  [coordinator stop];
+
+  web::FakeWebState* web_state = AppendWebStateForPageShare(GURL(kExampleURL));
+  SharingCoordinator* delegated_coordinator = CreateCoordinator();
+  [delegated_coordinator start];
+  // Invoke `-webStateDestroyed:` directly because `CloseWebStateAt` notifies
+  // `WebStateListObserving` first, which tears down the coordinator before the
+  // `WebState` is destroyed.
+  [static_cast<id<CRWWebStateObserver>>(delegated_coordinator)
+      webStateDestroyed:web_state];
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
+}
+
+// Tests that synchronously stopping and releasing `SharingCoordinator` inside
+// `-sharingCoordinatorShouldStop:` does not cause a use-after-free during
+// `-start` or navigation teardown.
+TEST_F(SharingCoordinatorTest,
+       DelegateReleasesCoordinatorSynchronously_DeallocatesCleanly) {
+  web::FakeWebState* web_state = AppendWebStateForPageShare(GURL(kOtherURL));
+  web_state->SetLastCommittedURL(GURL(kExampleURL));
+
+  __weak SharingCoordinator* weak_coordinator = nil;
+  @autoreleasepool {
+    delegate_.ownedCoordinator = CreateCoordinator();
+    weak_coordinator = delegate_.ownedCoordinator;
+    [delegate_.ownedCoordinator start];
+  }
+  EXPECT_EQ(delegate_.stopRequestCount, 1);
+  EXPECT_EQ(weak_coordinator, nil);
+
+  // Repeat for a committed navigation callback after `-start`.
+  web_state->SetLastCommittedURL(GURL(kOtherURL));
+  @autoreleasepool {
+    delegate_.ownedCoordinator = CreateCoordinator();
+    weak_coordinator = delegate_.ownedCoordinator;
+    [delegate_.ownedCoordinator start];
+    FinishNavigation(web_state, GURL(kExampleURL), /*committed=*/true);
+  }
+  EXPECT_EQ(delegate_.stopRequestCount, 2);
+  EXPECT_EQ(weak_coordinator, nil);
 }

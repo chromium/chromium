@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
 
 #import "base/callback_list.h"
+#import "base/check_op.h"
 #import "base/feature_list.h"
 #import "base/metrics/field_trial_params.h"
 #import "base/metrics/histogram_functions.h"
@@ -170,6 +171,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -225,6 +227,7 @@
                                      ProfileStateObserver,
                                      SafariDataImportChildCoordinatorDelegate,
                                      SceneStateObserver,
+                                     SharingCoordinatorDelegate,
                                      TabGridStateObserving> {
   // Observes changes in the IdentityManager.
   std::unique_ptr<signin::IdentityManagerObserverBridge>
@@ -1446,12 +1449,13 @@
                                    title:title
                                 scenario:SharingScenario::MostVisitedEntry];
   UIViewController* baseVC = [self activeViewController];
-  [_sharingCoordinator stop];
+  [self stopSharingCoordinator];
   _sharingCoordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:baseVC
                                                      browser:self.browser
                                                       params:params
                                                   sourceItem:view];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 
@@ -2026,6 +2030,13 @@
   [self stopAccountMenuCoordinator];
 }
 
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(_sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
+}
+
 #pragma mark - Private
 
 // Notifies `TipsManagerIOS` that the user engaged with AI Mode.
@@ -2110,6 +2121,7 @@
 }
 
 - (void)stopSharingCoordinator {
+  _sharingCoordinator.delegate = nil;
   [_sharingCoordinator stop];
   _sharingCoordinator = nil;
 }

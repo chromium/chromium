@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/sharing/ui_bundled/qr_generator/qr_generator_coordinator.h"
 
+#import "base/check_op.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
 #import "base/strings/sys_string_conversions.h"
@@ -11,6 +12,7 @@
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activity_service_presentation.h"
 #import "ios/chrome/browser/sharing/ui_bundled/qr_generator/qr_generator_view_controller.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_scenario.h"
 #import "ios/chrome/common/ui/elements/popover_label_view_controller.h"
@@ -18,7 +20,8 @@
 #import "net/base/apple/url_conversions.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
-@interface QRGeneratorCoordinator () <QRGeneratorViewControllerDelegate> {
+@interface QRGeneratorCoordinator () <QRGeneratorViewControllerDelegate,
+                                      SharingCoordinatorDelegate> {
   // URL of a page to generate a QR code for.
   GURL _URL;
 }
@@ -88,8 +91,7 @@
   self.viewController = nil;
   self.learnMoreViewController = nil;
 
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
 
   [super stop];
 }
@@ -113,13 +115,15 @@
                                      title:imageTitle
                                   scenario:SharingScenario::QRCodeImage];
   // Configure the image sharing scenario.
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = [[SharingCoordinator alloc]
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:self.viewController
                          browser:self.browser
                           params:params
                       sourceItem:self.viewController.primaryActionButton];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
 }
 
 - (void)QRGeneratorViewControllerDidTapLearnMore:
@@ -137,6 +141,23 @@
   [self.viewController presentViewController:self.learnMoreViewController
                                     animated:YES
                                   completion:nil];
+}
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(self.sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
+}
+
+#pragma mark - Private
+
+// Stops and releases `self.sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  SharingCoordinator* coordinator = self.sharingCoordinator;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  self.sharingCoordinator = nil;
 }
 
 @end

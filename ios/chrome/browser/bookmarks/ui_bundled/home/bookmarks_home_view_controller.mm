@@ -9,6 +9,7 @@
 #import <utility>
 
 #import "base/apple/foundation_util.h"
+#import "base/check_op.h"
 #import "base/containers/to_vector.h"
 #import "base/i18n/message_formatter.h"
 #import "base/ios/ios_util.h"
@@ -93,6 +94,7 @@
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -171,6 +173,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
     BookmarksHomeConsumer,
     BookmarkTableCellTitleEditDelegate,
     SceneStateObserver,
+    SharingCoordinatorDelegate,
     TableViewURLDragDataSource,
     TableViewURLDropDelegate,
     UIGestureRecognizerDelegate,
@@ -318,8 +321,7 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   [self dismissActionSheetCoordinator];
   _bookmarkModel = nullptr;
   _bookmarkModelBridge.reset();
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
 }
 
 - (BOOL)canDismiss {
@@ -1408,6 +1410,13 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
   [self setTableViewEditing:NO];
 }
 
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(self.sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
+}
+
 #pragma mark - BookmarkModelBridgeObserver
 
 - (void)bookmarkModelLoaded {
@@ -2302,13 +2311,23 @@ BookmarkNodeIDSet GetBookmarkNodeIDSet(
                                    title:title
                                 scenario:SharingScenario::BookmarkEntry];
   UIView* cellView = [self.tableView cellForRowAtIndexPath:indexPath];
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator =
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:self
                                                      browser:_browser.get()
                                                       params:params
                                                   sourceItem:cellView];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
+}
+
+// Stops and releases `self.sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  SharingCoordinator* coordinator = self.sharingCoordinator;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  self.sharingCoordinator = nil;
 }
 
 // Returns whether the incognito mode is forced.

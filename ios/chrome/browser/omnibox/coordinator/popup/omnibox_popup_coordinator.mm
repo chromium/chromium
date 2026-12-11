@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_coordinator.h"
 
+#import "base/check_op.h"
 #import "base/feature_list.h"
 #import "base/memory/raw_ptr.h"
 #import "components/favicon/core/large_icon_service.h"
@@ -47,6 +48,7 @@
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
 #import "ui/base/device_form_factor.h"
@@ -58,7 +60,8 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
 }  // namespace
 
 @interface OmniboxPopupCoordinator () <OmniboxPopupMediatorProtocolProvider,
-                                       OmniboxPopupMediatorSharingDelegate>
+                                       OmniboxPopupMediatorSharingDelegate,
+                                       SharingCoordinatorDelegate>
 
 @property(nonatomic, strong) OmniboxPopupViewController* popupViewController;
 @property(nonatomic, strong) OmniboxPopupMediator* mediator;
@@ -180,8 +183,7 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
   [_omniboxDebuggerMediator disconnect];
   _omniboxDebuggerMediator = nil;
 
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
 
   [self.popupViewController disconnect];
   self.popupViewController = nil;
@@ -242,16 +244,33 @@ const int64_t kMaxFaviconDownloadBytes = 1024 * 1024 * 5;
       initWithURL:URL
             title:title
          scenario:SharingScenario::OmniboxMostVisitedEntry];
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = [[SharingCoordinator alloc]
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:self.popupViewController
                          browser:self.browser
                           params:params
                       sourceItem:originView];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
+}
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(self.sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
 }
 
 #pragma mark - private
+
+// Stops and releases `self.sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  SharingCoordinator* coordinator = self.sharingCoordinator;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  self.sharingCoordinator = nil;
+}
 
 - (void)setupDebug {
   DCHECK(experimental_flags::IsOmniboxDebuggingEnabled());

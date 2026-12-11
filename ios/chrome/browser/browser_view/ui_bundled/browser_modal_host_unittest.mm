@@ -107,6 +107,7 @@
 #import "ios/chrome/browser/shared/public/commands/web_content_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/store_kit/model/store_kit_coordinator.h"
 #import "ios/chrome/browser/store_kit/model/store_kit_coordinator_delegate.h"
@@ -339,6 +340,56 @@ TEST_F(BrowserModalHostTest, ShowShareSheet) {
   // Check that fullscreen is exited and `-start` has been called.
   EXPECT_OCMOCK_VERIFY(mock_fullscreen_handler);
   EXPECT_OCMOCK_VERIFY(classMock);
+}
+
+// Tests that `BrowserModalHost` stops and clears `SharingCoordinator` when the
+// coordinator requests teardown via its delegate.
+TEST_F(BrowserModalHostTest, ShowShareSheet_DelegateShouldStop) {
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  id<FullscreenCommands> mock_fullscreen_handler =
+      OCMProtocolMock(@protocol(FullscreenCommands));
+  [dispatcher startDispatchingToTarget:mock_fullscreen_handler
+                           forProtocol:@protocol(FullscreenCommands)];
+
+  UIView* source = [[UIView alloc] init];
+
+  OCMockObject* class_mock = OCMClassMock([SharingCoordinator class]);
+  SharingCoordinator* mock_sharing_coordinator =
+      static_cast<SharingCoordinator*>(class_mock);
+  absl::Cleanup cleanup = [&] {
+    [modal_host_ clearPresentedState];
+    [class_mock stopMocking];
+  };
+
+  OCMExpect([static_cast<id>(class_mock) alloc])
+      .andReturn(mock_sharing_coordinator);
+  OCMExpect([mock_sharing_coordinator initWithBaseViewController:[OCMArg any]
+                                                         browser:browser_.get()
+                                                          params:[OCMArg any]
+                                                      sourceItem:source])
+      .ignoringNonObjectArgs()
+      .andReturn(mock_sharing_coordinator);
+  __block id<SharingCoordinatorDelegate> delegate = nil;
+  OCMExpect(
+      [mock_sharing_coordinator setDelegate:AssignValueToVariable(delegate)]);
+  OCMExpect([mock_sharing_coordinator start]);
+
+  id<ActivityServiceCommands> handler =
+      HandlerForProtocol(dispatcher, ActivityServiceCommands);
+  [handler showShareSheetFromShareButton:source];
+  ASSERT_EQ(static_cast<id>(delegate), modal_host_);
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  OCMExpect([mock_sharing_coordinator setDelegate:nil]);
+  OCMExpect([mock_sharing_coordinator stop]);
+  [delegate sharingCoordinatorShouldStop:mock_sharing_coordinator];
+  EXPECT_OCMOCK_VERIFY(class_mock);
+
+  // Verify the coordinator reference was cleared so subsequent teardown does
+  // not stop it again.
+  OCMReject([mock_sharing_coordinator stop]);
+  [modal_host_ clearPresentedState];
+  EXPECT_OCMOCK_VERIFY(class_mock);
 }
 
 // Tests that `-showShareSheet` exits legacy `FullscreenController` fullscreen

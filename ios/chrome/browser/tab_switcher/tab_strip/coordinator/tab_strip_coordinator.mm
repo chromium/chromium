@@ -45,6 +45,7 @@
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message_action.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -75,6 +76,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 }  // namespace
 
 @interface TabStripCoordinator () <CreateOrEditTabGroupCoordinatorDelegate,
+                                   SharingCoordinatorDelegate,
                                    TabStripCommands,
                                    TabStripGroupRemovalCommands,
                                    TabStripMediatorDelegate>
@@ -176,8 +178,7 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 - (void)stop {
   [self hideTabStripGroupCreation];
   [self stopTabGroupRemovalCoordinator];
-  [_sharingCoordinator stop];
-  _sharingCoordinator = nil;
+  [self stopSharingCoordinator];
   [self.contextMenuHelper disconnect];
   self.contextMenuHelper = nil;
   [self.mediator disconnect];
@@ -225,12 +226,13 @@ constexpr CGFloat kFacePileAvatarSize = 16;
       [[SharingParams alloc] initWithURL:item.URL
                                    title:item.title
                                 scenario:SharingScenario::TabStripItem];
-  [_sharingCoordinator stop];
+  [self stopSharingCoordinator];
   _sharingCoordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
                           params:params
                       sourceItem:originView];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 
@@ -401,6 +403,13 @@ constexpr CGFloat kFacePileAvatarSize = 16;
   _createTabGroupCoordinator = nil;
 }
 
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(_sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
+}
+
 #pragma mark - TabStripMediatorDelegate
 
 - (id<FacePileProviding>)facePileProviderForGroupID:(const std::string&)groupID
@@ -433,6 +442,13 @@ constexpr CGFloat kFacePileAvatarSize = 16;
 }
 
 #pragma mark - Private
+
+// Stops and releases `_sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  _sharingCoordinator.delegate = nil;
+  [_sharingCoordinator stop];
+  _sharingCoordinator = nil;
+}
 
 // Records metrics on confirmed tab strip group actions and stops the
 // confirmation coordinator.

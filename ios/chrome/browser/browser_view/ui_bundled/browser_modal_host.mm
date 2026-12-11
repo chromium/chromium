@@ -8,6 +8,7 @@
 
 #import "base/check.h"
 #import "base/check_deref.h"
+#import "base/check_op.h"
 #import "base/feature_list.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
@@ -186,6 +187,7 @@
 #import "ios/chrome/browser/shared/ui/util/top_view_controller.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -272,6 +274,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                                 SendTabToSelfCommands,
                                 SendTabToSelfCoordinatorDelegate,
                                 SharedTabGroupLastTabAlertCommands,
+                                SharingCoordinatorDelegate,
                                 StoreKitCoordinatorDelegate,
                                 SyncPresenterCommands,
                                 SyncedSetUpCommands,
@@ -507,6 +510,7 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 // Stops the sharing sheet.
 - (void)stopSharingSheet {
+  _sharingCoordinator.delegate = nil;
   [_sharingCoordinator stop];
   _sharingCoordinator = nil;
 }
@@ -827,12 +831,13 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
         referencedViewUnderName:kShareButtonGuide];
   }
 
-  [_sharingCoordinator stop];
+  [self stopSharingSheet];
   _sharingCoordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:_baseViewController
                                                      browser:_browser
                                                       params:params
                                                   sourceItem:shareButton];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 
@@ -865,12 +870,13 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
   UIView* originView = [LayoutGuideCenterForBrowser(_browser)
       referencedViewUnderName:kToolsMenuGuide];
-  [_sharingCoordinator stop];
+  [self stopSharingSheet];
   _sharingCoordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:_baseViewController
                                                      browser:_browser
                                                       params:params
                                                   sourceItem:originView];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 
@@ -882,13 +888,14 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                           additionalText:command.selectedText
                                 scenario:SharingScenario::SharedHighlight];
 
-  [_sharingCoordinator stop];
+  [self stopSharingSheet];
   _sharingCoordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser
                           params:params
                       sourceView:command.sourceView
                       sourceRect:command.sourceRect];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
 }
 
@@ -898,14 +905,22 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
             title:command.title
          scenario:SharingScenario::ShareInWebContextMenu];
 
-  [_sharingCoordinator stop];
+  [self stopSharingSheet];
   _sharingCoordinator = [[SharingCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser
                           params:params
                       sourceView:command.sourceView
                       sourceRect:command.sourceRect];
+  _sharingCoordinator.delegate = self;
   [_sharingCoordinator start];
+}
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(_sharingCoordinator, coordinator);
+  [self stopSharingSheet];
 }
 
 #pragma mark - ActorOverlayCommands

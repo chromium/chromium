@@ -6,6 +6,7 @@
 
 #import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
+#import "base/check_op.h"
 #import "base/memory/raw_ptr.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
@@ -99,6 +100,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_coordinator_delegate.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/session_sync_service_factory.h"
@@ -184,6 +186,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
                                   InactiveTabsCoordinatorDelegate,
                                   SceneStateObserver,
                                   SendTabToSelfCoordinatorDelegate,
+                                  SharingCoordinatorDelegate,
                                   TabContextMenuDelegate,
                                   TabGridCommands,
                                   TabGridTransitionLayoutProviding,
@@ -710,6 +713,14 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
 #pragma mark - Private
 
+// Stops and releases `self.sharingCoordinator`.
+- (void)stopSharingCoordinator {
+  SharingCoordinator* coordinator = self.sharingCoordinator;
+  coordinator.delegate = nil;
+  [coordinator stop];
+  self.sharingCoordinator = nil;
+}
+
 // Handles the completion of a guided tour step.
 - (void)guidedTourStepCompleted {
   [_guidedTourBubbleCoordinator stop];
@@ -1207,8 +1218,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   _viewController.handler = nil;
   _viewController.geminiHandler = nil;
   _viewController = nil;
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
   [self.sendTabToSelfCoordinator stop];
   self.sendTabToSelfCoordinator = nil;
   [self.incognitoBrowser->GetCommandDispatcher() stopDispatchingToTarget:self];
@@ -1377,13 +1387,15 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
       initWithURLs:URLs
           scenario:SharingScenario::TabGridSelectionMode];
 
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator =
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:_viewController
                                                      browser:self.regularBrowser
                                                       params:params
                                                   sourceItem:buttonAnchor];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
 }
 
 - (void)dismissActionSheetCoordinator {
@@ -1393,8 +1405,7 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
 
 - (void)dismissPopovers {
   [self dismissActionSheetCoordinator];
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator = nil;
+  [self stopSharingCoordinator];
   [self.sendTabToSelfCoordinator stop];
   self.sendTabToSelfCoordinator = nil;
   [self.pageActionMenuCoordinator stop];
@@ -1569,13 +1580,15 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   SharingParams* params = [[SharingParams alloc] initWithURL:URL
                                                        title:title
                                                     scenario:scenario];
-  [self.sharingCoordinator stop];
-  self.sharingCoordinator =
+  [self stopSharingCoordinator];
+  SharingCoordinator* coordinator =
       [[SharingCoordinator alloc] initWithBaseViewController:_viewController
                                                      browser:self.regularBrowser
                                                       params:params
                                                   sourceItem:view];
-  [self.sharingCoordinator start];
+  coordinator.delegate = self;
+  self.sharingCoordinator = coordinator;
+  [coordinator start];
 }
 
 - (void)removeSessionAtTableSectionWithIdentifier:(NSInteger)sectionIdentifier {
@@ -1731,6 +1744,13 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
         [weakSelf.sendTabToSelfCoordinator start];
       },
       _viewController);
+}
+
+#pragma mark - SharingCoordinatorDelegate
+
+- (void)sharingCoordinatorShouldStop:(SharingCoordinator*)coordinator {
+  CHECK_EQ(self.sharingCoordinator, coordinator);
+  [self stopSharingCoordinator];
 }
 
 #pragma mark - SendTabToSelfCoordinatorDelegate

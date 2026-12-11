@@ -10,12 +10,16 @@
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
 @protocol ActivityServiceCommands;
+@protocol SharingCoordinatorDelegate;
 @class SharingParams;
 class Browser;
 
 // Coordinator of sharing scenarios. Its default scenario is to share the
 // current tab's URL.
 @interface SharingCoordinator : ChromeCoordinator
+
+// Delegate for requesting teardown from the parent.
+@property(nonatomic, weak) id<SharingCoordinatorDelegate> delegate;
 
 // Creates a coordinator configured to share the current tab's URL using the
 // base `viewController`, a `browser`, `params` with all the necessary values
