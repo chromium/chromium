@@ -19,8 +19,6 @@
 #import "components/variations/service/variations_service.h"
 #import "ios/chrome/browser/account_settings/model/ios_account_setting_service_factory.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_factory.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/metrics/model/google_groups_manager_factory.h"
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_eligibility_service_factory.h"
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_first_run_service_factory.h"
@@ -102,12 +100,6 @@ bool CanPerformAutofillAiAction(ProfileIOS* profile,
 bool IsAmbientAutofillEnabled(ProfileIOS* profile) {
   CHECK(profile);
   if (profile->IsOffTheRecord()) {
-    return false;
-  }
-
-  // Check Gemini First Run state before any pcontext features.
-  const PrefService* prefs = profile->GetPrefs();
-  if (!prefs || !gemini::DidUserConsentToGemini(prefs)) {
     return false;
   }
 

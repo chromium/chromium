@@ -81,8 +81,6 @@ source_set("model") {
     "//ios/chrome/browser/autofill/autofill_ai/public",
     "//ios/chrome/browser/autofill/resources",
     "//ios/chrome/browser/history/model",
-    "//ios/chrome/browser/intelligence/bwg/utils:constants",
-    "//ios/chrome/browser/intelligence/bwg/utils:prefs",
     "//ios/chrome/browser/metrics/model:google_groups_updater",
     "//ios/chrome/browser/optimization_guide/model",
     "//ios/chrome/browser/personal_context/model",

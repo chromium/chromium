@@ -4,9 +4,12 @@
 
 #include "components/personal_context/core/personal_context_eligibility_service_impl.h"
 
+#include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/i18n/language_tag.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -16,11 +19,9 @@
 #include "components/account_settings/account_settings.h"
 #include "components/account_settings/account_settings_features.h"
 #include "components/account_settings/mock_account_setting_service.h"
-#if !BUILDFLAG(IS_IOS)
-#include "components/glic/glic_pref_names.h"
-#endif
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/personal_context/core/gemini_consent_provider.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
 #include "components/personal_context/core/personal_context_eligibility_service_impl_test_api.h"
 #include "components/personal_context/core/personal_context_features.h"
@@ -36,12 +37,21 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace personal_context {
 namespace {
 
+using testing::NiceMock;
 using testing::Return;
+
+class MockGeminiConsentProvider : public GeminiConsentProvider {
+ public:
+  MOCK_METHOD(void, AddObserver, (Observer*), (override));
+  MOCK_METHOD(void, RemoveObserver, (Observer*), (override));
+  MOCK_METHOD(bool, HasGeminiConsent, (), (const, override));
+};
 
 MATCHER_P(AccountSettingWithName, name, "") {
   return std::string(arg.name) == name;
@@ -104,20 +114,25 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
   void CreateService(const std::string& country_code,
                      const base::i18n::LanguageTag& locale =
                          base::i18n::GetKnownLanguageTag("en-US"),
-                     bool is_supported_glic_provider = true) {
+                     bool is_supported_glic_provider = true,
+                     std::optional<bool> has_gemini_consent = true) {
+    std::unique_ptr<NiceMock<MockGeminiConsentProvider>>
+        gemini_consent_provider;
+    if (has_gemini_consent.has_value()) {
+      gemini_consent_provider =
+          std::make_unique<NiceMock<MockGeminiConsentProvider>>();
+      ON_CALL(*gemini_consent_provider, HasGeminiConsent)
+          .WillByDefault(Return(*has_gemini_consent));
+    }
+    mock_gemini_consent_provider_ = gemini_consent_provider.get();
     service_ = std::make_unique<PersonalContextEligibilityServiceImpl>(
         &mock_account_settings_service_, identity_test_env_.identity_manager(),
         &pref_service_, GeoIpCountryCode(base::ToUpperASCII(country_code)),
-        locale, is_supported_glic_provider);
+        locale, std::move(gemini_consent_provider), is_supported_glic_provider);
   }
 
   void SetPrefs() {
     personal_context::prefs::RegisterProfilePrefs(pref_service_.registry());
-#if !BUILDFLAG(IS_IOS)
-    pref_service_.registry()->RegisterIntegerPref(
-        ::glic::prefs::kGlicCompletedFre,
-        std::to_underlying(::glic::prefs::FreStatus::kCompleted));
-#endif
     pref_service_.registry()->RegisterIntegerPref(
         optimization_guide::prefs::kFindAndFillWithGeminiSettings,
         std::to_underlying(optimization_guide::EnterprisePolicyValue::kAllow));
@@ -141,10 +156,11 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
   base::test::ScopedFeatureList scoped_feature_list_{
       features::kPersonalContextLogNonEligibilityUma};
   sync_preferences::TestingPrefServiceSyncable pref_service_;
-  testing::NiceMock<account_settings::MockAccountSettingService>
+  NiceMock<account_settings::MockAccountSettingService>
       mock_account_settings_service_;
   base::HistogramTester histogram_tester_;
   std::unique_ptr<PersonalContextEligibilityServiceImpl> service_;
+  raw_ptr<MockGeminiConsentProvider> mock_gemini_consent_provider_ = nullptr;
 };
 
 // Verifies that the debug override feature correctly forces the enablement
@@ -240,12 +256,27 @@ TEST_F(PersonalContextEligibilityServiceImplTest, DisabledWhenManaged) {
 // `AccountSettingService` is missing.
 TEST_F(PersonalContextEligibilityServiceImplTest,
        DisabledWhenAccountSettingsServiceNotAvailable) {
-  service_ = std::make_unique<PersonalContextEligibilityServiceImpl>(
+  PersonalContextEligibilityServiceImpl service_without_account_settings(
       nullptr, identity_test_env_.identity_manager(), &pref_service_,
-      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"));
+      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"),
+      std::make_unique<NiceMock<MockGeminiConsentProvider>>());
+
+  EXPECT_EQ(service_without_account_settings.GetEligibilityState(),
+            PersonalContextEligibilityState::kDisabledNotEligible);
+}
+
+// Verifies that the service fails safe (disabled and uninitialized) if the
+// `GeminiConsentProvider` is missing.
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       DisabledWhenGeminiConsentProviderNotAvailable) {
+  CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
+                /*is_supported_glic_provider=*/true,
+                /*has_gemini_consent=*/std::nullopt);
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
+  EXPECT_FALSE(service().IsInitialized());
+  EXPECT_FALSE(service().IsEligibleForEncryption());
 }
 
 // Verifies that the service is disabled if no specific context sources
@@ -439,21 +470,6 @@ TEST_P(PersonalContextEligibilityServiceImplLocaleTest, CheckLocaleEnablement) {
   }
 }
 
-#if !BUILDFLAG(IS_IOS)
-TEST_F(PersonalContextEligibilityServiceImplTest,
-       DisabledWhenGlicFreNotCompleted) {
-  pref_service_.SetInteger(
-      ::glic::prefs::kGlicCompletedFre,
-      std::to_underlying(::glic::prefs::FreStatus::kNotStarted));
-
-  EXPECT_EQ(service().GetEligibilityState(),
-            PersonalContextEligibilityState::kDisabledNotEligible);
-
-  histogram_tester().ExpectBucketCount(
-      "Autofill.PersonalContext.NonEligibilityReason",
-      PersonalContextNonEligibilityReason::kNotGlicFirstRun, 1);
-}
-
 TEST_F(PersonalContextEligibilityServiceImplTest,
        NotifiedWhenGlicFreStatusChanges) {
   MockPersonalContextEligibilityServiceObserver observer;
@@ -463,26 +479,85 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
               OnEligibilityStateChanged(
                   PersonalContextEligibilityState::kDisabledNotEligible));
 
-  pref_service_.SetInteger(
-      ::glic::prefs::kGlicCompletedFre,
-      std::to_underlying(::glic::prefs::FreStatus::kNotStarted));
+  ON_CALL(*mock_gemini_consent_provider_, HasGeminiConsent)
+      .WillByDefault(Return(false));
+  service().OnGeminiConsentChanged();
 
   service().RemoveObserver(&observer);
 }
-#endif  // !BUILDFLAG(IS_IOS)
+
+// Verifies that `GeminiConsentProvider` gates eligibility and encryption on
+// Gemini consent, logs `kNotGlicFirstRun` when unconsented, and notifies
+// observers dynamically when consent changes.
+TEST_F(PersonalContextEligibilityServiceImplTest,
+       GeminiConsentProviderTransitions) {
+  base::HistogramTester custom_histogram_tester;
+
+  CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
+                /*is_supported_glic_provider=*/true,
+                /*has_gemini_consent=*/false);
+
+  EXPECT_EQ(service().GetEligibilityState(),
+            PersonalContextEligibilityState::kDisabledNotEligible);
+  EXPECT_EQ(service().GetNonEligibilityReason(),
+            PersonalContextNonEligibilityReason::kNotGlicFirstRun);
+  EXPECT_FALSE(service().IsEligibleForEncryption());
+  custom_histogram_tester.ExpectUniqueSample(
+      "Autofill.PersonalContext.NonEligibilityReason",
+      PersonalContextNonEligibilityReason::kNotGlicFirstRun, 1);
+
+  testing::StrictMock<MockPersonalContextEligibilityServiceObserver> observer;
+  base::ScopedObservation<PersonalContextEligibilityService,
+                          PersonalContextEligibilityService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(&service());
+
+  // Granting Gemini consent transitions the service to eligible and notifies
+  // observers.
+  EXPECT_CALL(observer, OnEligibilityStateChanged(
+                            PersonalContextEligibilityState::kEligible));
+  EXPECT_CALL(observer, OnEncryptionEligibilityChanged(true));
+  ON_CALL(*mock_gemini_consent_provider_, HasGeminiConsent)
+      .WillByDefault(Return(true));
+  service().OnGeminiConsentChanged();
+
+  EXPECT_EQ(service().GetEligibilityState(),
+            PersonalContextEligibilityState::kEligible);
+  EXPECT_EQ(service().GetNonEligibilityReason(),
+            PersonalContextNonEligibilityReason::kEligible);
+  EXPECT_TRUE(service().IsEligibleForEncryption());
+  custom_histogram_tester.ExpectBucketCount(
+      "Autofill.PersonalContext.NonEligibilityReason",
+      PersonalContextNonEligibilityReason::kEligible, 1);
+
+  // Revoking Gemini consent transitions the service back to ineligible with
+  // `kNotGlicFirstRun` and notifies observers.
+  EXPECT_CALL(observer,
+              OnEligibilityStateChanged(
+                  PersonalContextEligibilityState::kDisabledNotEligible));
+  EXPECT_CALL(observer, OnEncryptionEligibilityChanged(false));
+  ON_CALL(*mock_gemini_consent_provider_, HasGeminiConsent)
+      .WillByDefault(Return(false));
+  service().OnGeminiConsentChanged();
+
+  EXPECT_EQ(service().GetEligibilityState(),
+            PersonalContextEligibilityState::kDisabledNotEligible);
+  EXPECT_EQ(service().GetNonEligibilityReason(),
+            PersonalContextNonEligibilityReason::kNotGlicFirstRun);
+  EXPECT_FALSE(service().IsEligibleForEncryption());
+  custom_histogram_tester.ExpectBucketCount(
+      "Autofill.PersonalContext.NonEligibilityReason",
+      PersonalContextNonEligibilityReason::kNotGlicFirstRun, 2);
+}
 
 // Verifies that a profile whose Gemini in Chrome provider doesn't support
 // Personal Context (e.g. Gemini Enterprise) is ineligible, even though every
-// other requirement is met, including the consumer Glic FRE (set up in the test
-// fixture).
+// other requirement is met, including Gemini consent.
 TEST_F(PersonalContextEligibilityServiceImplTest,
        DisabledForUnsupportedGlicProvider) {
-#if !BUILDFLAG(IS_IOS)
-  ASSERT_EQ(pref_service_.GetInteger(::glic::prefs::kGlicCompletedFre),
-            std::to_underlying(::glic::prefs::FreStatus::kCompleted));
-#endif
   CreateService("us", base::i18n::GetKnownLanguageTag("en-US"),
                 /*is_supported_glic_provider=*/false);
+  ASSERT_TRUE(mock_gemini_consent_provider_->HasGeminiConsent());
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
@@ -533,14 +608,7 @@ TEST_F(PersonalContextEligibilityServiceImplTest,
   UpdatePrimaryAccount();
 #endif
   service().OnAccountSettingsLoaded();
-#if !BUILDFLAG(IS_IOS)
-  pref_service_.SetInteger(
-      ::glic::prefs::kGlicCompletedFre,
-      std::to_underlying(::glic::prefs::FreStatus::kNotStarted));
-  pref_service_.SetInteger(
-      ::glic::prefs::kGlicCompletedFre,
-      std::to_underlying(::glic::prefs::FreStatus::kCompleted));
-#endif
+  service().OnGeminiConsentChanged();
 
   EXPECT_EQ(service().GetEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);

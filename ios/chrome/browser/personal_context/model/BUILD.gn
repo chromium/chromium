@@ -4,19 +4,26 @@
 
 source_set("eligibility_service_factory") {
   sources = [
+    "ios_gemini_consent_provider.h",
+    "ios_gemini_consent_provider.mm",
     "ios_personal_context_eligibility_service_factory.h",
     "ios_personal_context_eligibility_service_factory.mm",
+  ]
+  public_deps = [
+    "//components/personal_context/core",
+    "//components/prefs",
   ]
   deps = [
     "//base",
     "//base/i18n:language_tag",
     "//components/account_settings",
     "//components/application_locale_storage",
-    "//components/personal_context/core",
     "//components/signin/public/identity_manager",
     "//components/variations/service",
     "//ios/chrome/browser/account_settings/model",
+    "//ios/chrome/browser/intelligence/bwg/utils:prefs",
     "//ios/chrome/browser/shared/model/application_context",
+    "//ios/chrome/browser/shared/model/prefs:pref_names",
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
     "//ios/chrome/browser/signin/model",
@@ -49,6 +56,7 @@ source_set("model") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "ios_gemini_consent_provider_unittest.mm",
     "ios_personal_context_eligibility_service_factory_unittest.mm",
     "ios_personal_context_service_factory_unittest.mm",
   ]
@@ -58,8 +66,11 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//components/autofill/core/common",
     "//components/personal_context/core",
+    "//components/sync_preferences:test_support",
+    "//ios/chrome/browser/intelligence/bwg/utils:prefs",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/public/test",
+    "//testing/gmock",
     "//testing/gtest",
   ]
 }

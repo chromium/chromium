@@ -11,3 +11,9 @@ include_rules = [
   "+ios/chrome/browser/sync/model/device_info_sync_service_factory.h",
   # keep-sorted end
 ]
+
+specific_include_rules = {
+  "^ios_gemini_consent_provider(_unittest)?\\.mm$": [
+    "+ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h",
+  ],
+}

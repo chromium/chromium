@@ -97,7 +97,6 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_availability.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/metrics/model/google_groups_manager_factory.h"
 #import "ios/chrome/browser/metrics/model/ios_profile_metrics_service_factory.h"
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service.h"
@@ -410,13 +409,6 @@ ChromeAutofillClientIOS::GetRemoteModelExecutor() {
 
 PersonalContextEligibilityState
 ChromeAutofillClientIOS::GetPersonalContextEligibilityState() const {
-  if (!profile_) {
-    return PersonalContextEligibilityState::kDisabledNotEligible;
-  }
-  const PrefService* prefs = profile_->GetPrefs();
-  if (!prefs || !gemini::DidUserConsentToGemini(prefs)) {
-    return PersonalContextEligibilityState::kDisabledNotEligible;
-  }
   PersonalContextEligibilityService* service =
       GetPersonalContextEligibilityService();
   return service ? service->GetEligibilityState()

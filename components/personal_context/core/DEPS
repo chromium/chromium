@@ -1,6 +1,5 @@
 include_rules = [
   "+components/account_settings",
-  "+components/glic",
   "+components/keyed_service/core",
   "+components/optimization_guide/core",
   "+components/pref_registry",

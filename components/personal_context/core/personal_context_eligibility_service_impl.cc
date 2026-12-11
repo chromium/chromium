@@ -4,6 +4,7 @@
 
 #include "components/personal_context/core/personal_context_eligibility_service_impl.h"
 
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -16,11 +17,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
-#include "build/build_config.h"
 #include "components/account_settings/account_setting_service.h"
-#if !BUILDFLAG(IS_IOS)
-#include "components/glic/glic_pref_names.h"
-#endif
 #include "components/optimization_guide/core/feature_registry/enterprise_policy_registry.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/personal_context/core/personal_context_debug_features.h"
@@ -131,25 +128,24 @@ SatisfiesAccountSettingRequirements(
   return std::pair{true, std::nullopt};
 }
 
-// Checks whether all requirements for PrefService state are met.
+// Checks whether all requirements for PrefService and Gemini consent state are
+// met.
 [[nodiscard]] std::pair<bool,
                         std::optional<PersonalContextNonEligibilityReason>>
 SatisfiesPrefsRequirements(const PrefService* pref_service,
+                           const GeminiConsentProvider* gemini_consent_provider,
                            std::string* debug_message = nullptr) {
-  if (!pref_service) {
-    MaybeOutputReason(debug_message, "Pref service not available.");
+  if (!pref_service || !gemini_consent_provider) {
+    MaybeOutputReason(debug_message,
+                      "Pref service or Gemini consent provider not available.");
     return std::pair{false, std::nullopt};
   }
 
-#if !BUILDFLAG(IS_IOS)
-  const glic::prefs::FreStatus fre_status = static_cast<glic::prefs::FreStatus>(
-      pref_service->GetInteger(::glic::prefs::kGlicCompletedFre));
-  if (fre_status != glic::prefs::FreStatus::kCompleted) {
-    MaybeOutputReason(debug_message, "GLIC FRE not completed.");
+  if (!gemini_consent_provider->HasGeminiConsent()) {
+    MaybeOutputReason(debug_message, "Gemini consent not granted.");
     return std::pair{false,
                      PersonalContextNonEligibilityReason::kNotGlicFirstRun};
   }
-#endif
 
   const int policy_value = pref_service->GetInteger(
       optimization_guide::prefs::kFindAndFillWithGeminiSettings);
@@ -202,12 +198,14 @@ PersonalContextEligibilityServiceImpl::PersonalContextEligibilityServiceImpl(
     PrefService* pref_service,
     GeoIpCountryCode country_code,
     base::i18n::LanguageTag locale,
+    std::unique_ptr<GeminiConsentProvider> gemini_consent_provider,
     bool is_supported_glic_provider)
     : account_settings_service_(account_settings_service),
       identity_manager_(identity_manager),
       pref_service_(pref_service),
       country_code_(std::move(country_code)),
       locale_(std::move(locale)),
+      gemini_consent_provider_(std::move(gemini_consent_provider)),
       is_supported_glic_provider_(is_supported_glic_provider) {
   if (account_settings_service_) {
     account_settings_observation_.Observe(account_settings_service_);
@@ -215,6 +213,10 @@ PersonalContextEligibilityServiceImpl::PersonalContextEligibilityServiceImpl(
   }
   if (identity_manager) {
     identity_manager_observer_.Observe(identity_manager);
+  }
+  if (gemini_consent_provider_) {
+    gemini_consent_provider_observation_.Observe(
+        gemini_consent_provider_.get());
   }
   if (pref_service_) {
     if (pref_service_->GetInitializationStatus() ==
@@ -224,13 +226,6 @@ PersonalContextEligibilityServiceImpl::PersonalContextEligibilityServiceImpl(
           weak_ptr_factory_.GetWeakPtr()));
     }
     pref_registrar_.Init(pref_service_);
-#if !BUILDFLAG(IS_IOS)
-    pref_registrar_.Add(
-        ::glic::prefs::kGlicCompletedFre,
-        base::BindRepeating(
-            &PersonalContextEligibilityServiceImpl::UpdateEligibilityState,
-            base::Unretained(this)));
-#endif
     pref_registrar_.Add(
         optimization_guide::prefs::kFindAndFillWithGeminiSettings,
         base::BindRepeating(
@@ -281,6 +276,9 @@ PersonalContextEligibilityServiceImpl::GetNonEligibilityReason() const {
 
 bool PersonalContextEligibilityServiceImpl::AreDependentServicesInitialized()
     const {
+  if (!gemini_consent_provider_) {
+    return false;
+  }
   if (!pref_service_ || pref_service_->GetInitializationStatus() ==
                             PrefService::INITIALIZATION_STATUS_WAITING) {
     return false;
@@ -304,9 +302,9 @@ PersonalContextEligibilityServiceImpl::ComputeEligibilityState() {
   // given to consumer Gemini in Chrome (`kGlicCompletedFre`) doesn't carry
   // over to Gemini Enterprise.
   if (!is_supported_glic_provider_) {
-    return std::pair{kDisabledNotEligible,
-                     PersonalContextNonEligibilityReason::
-                         kUnsupportedGlicProvider};
+    return std::pair{
+        kDisabledNotEligible,
+        PersonalContextNonEligibilityReason::kUnsupportedGlicProvider};
   }
 
   if (auto [satisfied, reason] =
@@ -347,8 +345,8 @@ PersonalContextEligibilityServiceImpl::ComputeEligibilityState() {
     return std::pair{kDisabledNotEligible, reason};
   }
 
-  if (auto [satisfied, reason] =
-          SatisfiesPrefsRequirements(pref_service_.get());
+  if (auto [satisfied, reason] = SatisfiesPrefsRequirements(
+          pref_service_.get(), gemini_consent_provider_.get());
       !satisfied) {
     return std::pair{kDisabledNotEligible, reason};
   }
@@ -485,6 +483,10 @@ void PersonalContextEligibilityServiceImpl::OnAccountSettingDataUpdated(
 
 void PersonalContextEligibilityServiceImpl::OnAccountSettingsLoaded() {
   UpdateContextSourcesState();
+  UpdateEligibilityState();
+}
+
+void PersonalContextEligibilityServiceImpl::OnGeminiConsentChanged() {
   UpdateEligibilityState();
 }
 

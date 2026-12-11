@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_eligibility_service_factory.h"
 
+#import <memory>
 #import <string>
 #import <utility>
 
@@ -14,6 +15,7 @@
 #import "components/personal_context/core/personal_context_eligibility_service_impl.h"
 #import "components/variations/service/variations_service.h"
 #import "ios/chrome/browser/account_settings/model/ios_account_setting_service_factory.h"
+#import "ios/chrome/browser/personal_context/model/ios_gemini_consent_provider.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
@@ -58,5 +60,6 @@ IOSPersonalContextEligibilityServiceFactory::BuildServiceInstanceFor(
   return std::make_unique<
       personal_context::PersonalContextEligibilityServiceImpl>(
       account_settings_service, identity_manager, profile.GetPrefs(),
-      GetCountryCodeFromVariations(), std::move(locale));
+      GetCountryCodeFromVariations(), std::move(locale),
+      std::make_unique<IOSGeminiConsentProvider>(profile.GetPrefs()));
 }

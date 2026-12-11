@@ -14,6 +14,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/account_settings/account_setting_service_factory.h"
+#include "chrome/browser/personal_context/chrome_gemini_consent_provider.h"
 #include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -70,7 +71,8 @@ std::unique_ptr<KeyedService> BuildEligibilityService(
   return std::make_unique<PersonalContextEligibilityServiceImpl>(
       AccountSettingServiceFactory::GetForProfile(profile),
       IdentityManagerFactory::GetForProfile(profile), profile->GetPrefs(),
-      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"));
+      GeoIpCountryCode("US"), base::i18n::GetKnownLanguageTag("en-US"),
+      std::make_unique<ChromeGeminiConsentProvider>(profile->GetPrefs()));
 }
 
 class PersonalContextEligibilityServiceImplTest : public testing::Test {

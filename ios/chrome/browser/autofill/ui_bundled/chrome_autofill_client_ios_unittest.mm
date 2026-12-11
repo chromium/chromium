@@ -60,7 +60,6 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/intelligence/proto_wrappers/page_context_extractor_java_script_feature.h"
 #import "ios/chrome/browser/personal_context/model/ios_personal_context_eligibility_service_factory.h"
@@ -164,8 +163,8 @@ class ChromeAutofillClientIOSTest : public PlatformTest {
           auto service = std::make_unique<
               testing::NiceMock<MockPersonalContextEligibilityService>>();
           ON_CALL(*service, GetEligibilityState())
-              .WillByDefault(
-                  testing::Return(PersonalContextEligibilityState::kEligible));
+              .WillByDefault(testing::Return(
+                  PersonalContextEligibilityState::kDisabledNotEligible));
           return service;
         }));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
@@ -1026,19 +1025,23 @@ TEST_F(ChromeAutofillClientIOSTest,
   EXPECT_OCMOCK_VERIFY(mock_form_input_accessory_handler);
 }
 
-// Test that `GetPersonalContextEligibilityState` requires Gemini consent.
-TEST_F(ChromeAutofillClientIOSTest,
-       GetPersonalContextEligibilityStateRequiresConsent) {
+// Test that `GetPersonalContextEligibilityState` delegates to
+// `PersonalContextEligibilityService`.
+TEST_F(ChromeAutofillClientIOSTest, GetPersonalContextEligibilityState) {
+  auto* mock_eligibility_service =
+      static_cast<MockPersonalContextEligibilityService*>(
+          IOSPersonalContextEligibilityServiceFactory::GetForProfile(
+              profile()));
+  ASSERT_TRUE(mock_eligibility_service);
+
   EXPECT_EQ(client().GetPersonalContextEligibilityState(),
             PersonalContextEligibilityState::kDisabledNotEligible);
 
-  gemini::UpdateUserConsentPrefs(true, profile()->GetPrefs());
+  ON_CALL(*mock_eligibility_service, GetEligibilityState())
+      .WillByDefault(
+          testing::Return(PersonalContextEligibilityState::kEligible));
   EXPECT_EQ(client().GetPersonalContextEligibilityState(),
             PersonalContextEligibilityState::kEligible);
-
-  gemini::UpdateUserConsentPrefs(false, profile()->GetPrefs());
-  EXPECT_EQ(client().GetPersonalContextEligibilityState(),
-            PersonalContextEligibilityState::kDisabledNotEligible);
 }
 
 // Tests that `ShowAutofillSuggestions`, `UpdateAutofillSuggestions`, and
