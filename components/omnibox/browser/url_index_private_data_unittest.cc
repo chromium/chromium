@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "components/history/core/browser/history_database.h"
@@ -111,6 +112,11 @@ class URLIndexPrivateDataTest : public testing::Test {
       const history::HistoryDatabase::RecentVisitsMap& batch_visits) {
     return target->IndexRowWithPreFetchedVisits(row, scheme_allowlist_,
                                                 batch_visits);
+  }
+
+  // Calls the private `URLIndexPrivateData::HistoryIDsForTerm()`.
+  HistoryIDSet HistoryIDsForTerm(const std::u16string& term) {
+    return data_->HistoryIDsForTerm(term);
   }
 
   // Inserts a default SearchTermCacheItem into the search term cache.
@@ -455,6 +461,36 @@ TEST_F(URLIndexPrivateDataTest, RepeatedCharactersInWord) {
   auto o_it = char_word_map().find(u'o');
   ASSERT_NE(o_it, char_word_map().end());
   EXPECT_EQ(1u, o_it->second.count(google_word_id));
+}
+
+// --- HistoryIDsForTerm ---
+
+TEST_F(URLIndexPrivateDataTest, HistoryIDsForTermUnionsAcrossWords) {
+  // Each word is in a different, overlapping set of rows, so the result is
+  // only correct if the IDs of every matching word are merged and deduped:
+  //   alpha:  1 2 3
+  //   apple:    2 3 4 5
+  //   banana:         5 6 7
+  //   mango:            6 7 8
+  const struct {
+    history::URLID id;
+    const char* path;
+  } kRows[] = {
+      {1, "alpha"},        {2, "alpha/apple"},  {3, "alpha/apple"},
+      {4, "apple"},        {5, "apple/banana"}, {6, "banana/mango"},
+      {7, "banana/mango"}, {8, "mango"},        {9, "xyz"},
+  };
+  for (const auto& row : kRows) {
+    ASSERT_TRUE(IndexRow(MakeRow("http://site" + base::NumberToString(row.id) +
+                                     ".com/" + row.path,
+                                 row.id)));
+  }
+
+  // All four words contain 'a'.
+  EXPECT_EQ(HistoryIDSet({1, 2, 3, 4, 5, 6, 7, 8}), HistoryIDsForTerm(u"a"));
+  // Only "banana" and "mango" contain "an".
+  EXPECT_EQ(HistoryIDSet({5, 6, 7, 8}), HistoryIDsForTerm(u"an"));
+  EXPECT_TRUE(HistoryIDsForTerm(u"zzz").empty());
 }
 
 // --- Cache invalidation ---

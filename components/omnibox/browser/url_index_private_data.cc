@@ -619,7 +619,12 @@ HistoryIDSet URLIndexPrivateData::HistoryIDsForTerm(
                     word_history_id_set.end());
     }
   }
-  HistoryIDSet history_id_set(buffer.begin(), buffer.end());
+  // `buffer` is often large and mostly duplicates. Sorting it with
+  // `std::ranges::sort()` and then removing duplicates is much faster than
+  // `HistoryIDSet`'s own sort (https://crbug.com/582918598).
+  std::ranges::sort(buffer);
+  buffer.erase(std::ranges::unique(buffer).begin(), buffer.end());
+  HistoryIDSet history_id_set(base::sorted_unique, std::move(buffer));
 
   // Record a new cache entry for this word if the term is longer than
   // a single character.
