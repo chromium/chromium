@@ -4,8 +4,6 @@
 
 #import "ios/chrome/browser/composebox/eg_tests/composebox_egtest_util.h"
 
-#import <UIKit/UIKit.h>
-
 #import "ios/chrome/browser/composebox/shared/ui/composebox_ui_constants.h"
 #import "ios/chrome/browser/tab_picker/ui/tab_picker_ui_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/test/tabs_egtest_util.h"
@@ -70,11 +68,8 @@ void SelectTabInTabPickerWithTitle(NSString* title) {
                toReferenceAttribute:kGREYLayoutAttributeBottom
                          multiplier:1.0
                            constant:0.0];
-  id<GREYMatcher> nav_bar_matcher = grey_allOf(
-      grey_kindOfClass([UINavigationBar class]),
-      grey_descendant(grey_allOf(chrome_test_util::NavigationBarCancelButton(),
-                                 grey_sufficientlyVisible(), nil)),
-      nil);
+  id<GREYMatcher> nav_bar_matcher =
+      grey_accessibilityID(kTabPickerNavigationBarAccessibilityIdentifier);
   id<GREYMatcher> tab_matcher = grey_allOf(
       TabWithTitle(title), grey_layout(@[ below_nav_bar ], nav_bar_matcher),
       grey_minimumVisiblePercent(0.8), nil);

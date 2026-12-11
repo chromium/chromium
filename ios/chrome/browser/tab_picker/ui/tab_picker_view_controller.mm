@@ -46,6 +46,8 @@
   [_gridViewController didMoveToParentViewController:self];
   _gridViewController.view.accessibilityIdentifier =
       kTabPickerCollectionViewAccessibilityIdentifier;
+  self.navigationController.navigationBar.accessibilityIdentifier =
+      kTabPickerNavigationBarAccessibilityIdentifier;
 
   [self configureNavigationBarIfNeeded];
 

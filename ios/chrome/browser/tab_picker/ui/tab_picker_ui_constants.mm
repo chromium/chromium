@@ -8,3 +8,5 @@ NSString* const kTabPickerCollectionViewAccessibilityIdentifier =
     @"kTabPickerCollectionViewAccessibilityIdentifier";
 NSString* const kTabPickerEmptyStateViewAccessibilityIdentifier =
     @"kTabPickerEmptyStateViewAccessibilityIdentifier";
+NSString* const kTabPickerNavigationBarAccessibilityIdentifier =
+    @"kTabPickerNavigationBarAccessibilityIdentifier";
