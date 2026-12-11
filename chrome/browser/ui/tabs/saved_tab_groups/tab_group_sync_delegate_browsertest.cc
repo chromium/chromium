@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -19,8 +20,11 @@
 #include "chrome/browser/sync/data_type_store_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_web_contents_listener.h"
@@ -64,6 +68,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/views/view_utils.h"
 #include "url/gurl.h"
@@ -1320,6 +1325,106 @@ IN_PROC_BROWSER_TEST_F(
   ToastController* const toast_controller = ToastController::From(browser());
   ASSERT_NE(nullptr, toast_controller);
   EXPECT_EQ(std::nullopt, toast_controller->GetCurrentToastId());
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       PickUpCujOpenSavedTabGroup) {
+  std::vector<ui::CustomElementEventType> events;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kPickUpEnteredViaSavedTabGroupEventId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting([&events](ui::TrackedElement*) {
+            events.push_back(kPickUpEnteredViaSavedTabGroupEventId);
+          }));
+
+  chrome::AddTabAt(browser(), GURL("about:blank"), 1, /*foreground=*/false);
+  LocalTabGroupID local_id = browser()->tab_strip_model()->AddToNewGroup({1});
+  WaitUntilCallbackReceived();
+  const SavedTabGroup* saved_group = model_->Get(local_id);
+  ASSERT_TRUE(saved_group);
+  const base::Uuid saved_guid = saved_group->saved_guid();
+
+  // Non-revisit opening sources must not emit Pick Up CUJ events.
+  for (OpeningSource source : {OpeningSource::kOpenedFromTabRestore,
+                               OpeningSource::kAutoOpenedFromSync}) {
+    browser()->tab_strip_model()->CloseAllTabsInGroup(local_id);
+    std::optional<LocalTabGroupID> reopened =
+        SavedTabGroupUtils::OpenSavedTabGroup(browser(), saved_guid, source);
+    ASSERT_TRUE(reopened.has_value());
+    local_id = *reopened;
+  }
+  EXPECT_THAT(events, testing::IsEmpty());
+
+  // Revisit UI open emits the Saved Tab Group entry event.
+  browser()->tab_strip_model()->CloseAllTabsInGroup(local_id);
+  ASSERT_TRUE(SavedTabGroupUtils::OpenSavedTabGroup(
+                  browser(), saved_guid, OpeningSource::kOpenedFromRevisitUi)
+                  .has_value());
+  EXPECT_THAT(events,
+              testing::ElementsAre(kPickUpEnteredViaSavedTabGroupEventId));
+}
+
+IN_PROC_BROWSER_TEST_F(TabGroupSyncDelegateBrowserTest,
+                       PickUpCujOpenGroupInNewWindow) {
+  chrome::AddTabAt(browser(), GURL("about:blank"), 1, /*foreground=*/false);
+  LocalTabGroupID local_id = browser()->tab_strip_model()->AddToNewGroup({1});
+  WaitUntilCallbackReceived();
+  const SavedTabGroup* saved_group = model_->Get(local_id);
+  ASSERT_TRUE(saved_group);
+  const base::Uuid saved_guid = saved_group->saved_guid();
+
+  browser()->tab_strip_model()->CloseAllTabsInGroup(local_id);
+
+  const ui::ElementContext source_context =
+      BrowserElements::From(browser())->GetContext();
+  std::vector<ui::CustomElementEventType> source_events;
+  std::vector<std::pair<ui::ElementContext, ui::CustomElementEventType>>
+      all_events;
+  std::vector<ui::ElementTracker::Subscription> subscriptions;
+  for (ui::CustomElementEventType event_id :
+       {kPickUpEnteredViaSavedTabGroupEventId, kPickUpCompletedEventId,
+        kPickUpExitedQuickBounceEventId}) {
+    subscriptions.push_back(
+        ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+            event_id, source_context,
+            base::BindLambdaForTesting(
+                [&source_events, event_id](ui::TrackedElement*) {
+                  source_events.push_back(event_id);
+                })));
+    subscriptions.push_back(
+        ui::ElementTracker::GetElementTracker()
+            ->AddCustomEventInAnyContextCallback(
+                event_id, base::BindLambdaForTesting(
+                              [&all_events, event_id](ui::TrackedElement* el) {
+                                all_events.emplace_back(el->context(),
+                                                        event_id);
+                              })));
+  }
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  SavedTabGroupUtils::OpenOrMoveGroupToNewWindow(browser(), saved_guid,
+                                                 service_);
+  BrowserWindowInterface* const dest_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(dest_browser);
+  ASSERT_NE(dest_browser, browser());
+
+  EXPECT_THAT(source_events, testing::IsEmpty());
+
+  chrome::AddTabAt(dest_browser, GURL("about:blank"), -1,
+                   /*foreground=*/true);
+
+  const ui::ElementContext dest_context =
+      BrowserElements::From(dest_browser)->GetContext();
+  std::vector<ui::CustomElementEventType> dest_events;
+  for (const auto& [ctx, event_id] : all_events) {
+    if (ctx == dest_context) {
+      dest_events.push_back(event_id);
+    }
+  }
+  EXPECT_THAT(dest_events,
+              testing::ElementsAre(kPickUpEnteredViaSavedTabGroupEventId,
+                                   kPickUpExitedQuickBounceEventId));
 }
 
 }  // namespace

@@ -17,6 +17,7 @@
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/favicon/core/history_ui_favicon_request_handler.h"
 #include "components/favicon_base/favicon_types.h"
@@ -200,9 +201,12 @@ bool OpenForeignSessionTab(BrowserWindowInterface* browser,
     return false;
   }
   base::RecordAction(user_action);
-  SessionRestore::RestoreForeignSessionTab(
-      browser->GetTabStripModel()->GetActiveWebContents(), *session_tab,
-      disposition);
+  content::WebContents* const web_contents =
+      SessionRestore::RestoreForeignSessionTab(
+          browser->GetTabStripModel()->GetActiveWebContents(), *session_tab,
+          disposition);
+  PickUpCujController::NotifyRevisit(
+      PickUpCujController::EntryPoint::kRecentTabs, web_contents);
   return true;
 }
 

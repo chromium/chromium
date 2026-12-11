@@ -473,6 +473,7 @@ if (!is_android) {
     public = [ "browser_tabrestore.h" ]
     public_deps = [
       "//base",
+      "//chrome/browser/ui/tabs:pick_up_cuj_controller",
       "//components/sessions",
     ]
   }
@@ -579,10 +580,12 @@ if (!is_android) {
     deps = [
       ":browser_commands",
       ":browser_live_tab_context",
+      ":browser_tabrestore",
       "//base",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/sessions",
       "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/tabs:pick_up_cuj_controller",
       "//components/sessions",
     ]
   }
@@ -1756,6 +1759,7 @@ if (!is_android) {
       ":browser_actions",
       ":browser_command_controller",
       ":browser_commands",
+      ":browser_element_identifiers",
       ":browser_instant_controller",
       ":browser_manager_service",
       ":browser_tabrestore",
@@ -1801,10 +1805,12 @@ if (!is_android) {
       "//chrome/browser/ui/dialogs:browser_dialogs",
       "//chrome/browser/ui/exclusive_access",
       "//chrome/browser/ui/fullscreen",
+      "//chrome/browser/ui/interaction",
       "//chrome/browser/ui/performance_controls/test_support",
       "//chrome/browser/ui/search",
       "//chrome/browser/ui/signin",
       "//chrome/browser/ui/startup",
+      "//chrome/browser/ui/tabs:tab_enums",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs/saved_tab_groups:test_support",
       "//chrome/browser/ui/views/frame:browser_view_header",
@@ -1836,6 +1842,7 @@ if (!is_android) {
       "//components/prefs",
       "//components/saved_tab_groups/public",
       "//components/sessions",
+      "//components/tab_groups",
       "//components/tabs:public",
       "//components/user_manager",
       "//components/zoom",

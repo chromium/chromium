@@ -114,6 +114,7 @@ source_set("impl") {
     "//chrome/browser/ui/page_action:icon_type",
     "//chrome/browser/ui/sessions:session_tab_group_utils",
     "//chrome/browser/ui/tabs",
+    "//chrome/browser/ui/tabs:pick_up_cuj_controller",
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
@@ -288,6 +289,7 @@ source_set("browser_tests") {
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/interaction",
     "//ui/views",
     "//url",
   ]

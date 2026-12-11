@@ -33,8 +33,10 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder_test_helper.h"
@@ -76,6 +78,7 @@
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 
@@ -1220,4 +1223,69 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   ASSERT_GT(model.GetItemCount(), 4u);
   EXPECT_EQ(ui::MenuModel::TYPE_COMMAND, model.GetTypeAt(4));
   EXPECT_TRUE(model.GetMinorIconAt(4).IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    RecentTabsSubMenuModelWithoutOtherDeviceTabsInAppMenuTest,
+    PickUpCujLocalAndForeignTabRestore) {
+  Init();
+  EnableSync();
+
+  std::vector<ui::CustomElementEventType> events;
+  const ui::ElementContext context =
+      BrowserElements::From(browser())->GetContext();
+  std::vector<ui::ElementTracker::Subscription> subscriptions;
+  for (ui::CustomElementEventType event_id :
+       {kPickUpEnteredViaRecentTabsEventId,
+        kPickUpEnteredViaReopenClosedTabEventId}) {
+    subscriptions.push_back(
+        ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+            event_id, context,
+            base::BindLambdaForTesting(
+                [&events, event_id](ui::TrackedElement*) {
+                  events.push_back(event_id);
+                })));
+  }
+
+  // Close a local tab and register a synced foreign device tab.
+  AddTabToBrowser(GURL("http://foo/local"));
+  browser()->tab_strip_model()->CloseWebContentsAt(
+      browser()->tab_strip_model()->active_index(),
+      TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+
+  RecentTabsBuilderTestHelper recent_tabs_builder;
+  recent_tabs_builder.AddSession();
+  recent_tabs_builder.AddWindow(0);
+  recent_tabs_builder.AddTab(0, 0);
+  RegisterRecentTabs(&recent_tabs_builder);
+
+  RecentTabsSubMenuModel model(nullptr, browser());
+
+  // Restore the local recently closed tab.
+  std::optional<size_t> local_tab_index;
+  for (size_t i = 0; i < model.GetItemCount(); ++i) {
+    if (model.GetTypeAt(i) == ui::MenuModel::TYPE_COMMAND &&
+        model.GetCommandIdAt(i) >= AppMenuModel::kMinRecentTabsCommandId &&
+        model.IsEnabledAt(i)) {
+      local_tab_index = i;
+      break;
+    }
+  }
+  ASSERT_TRUE(local_tab_index.has_value());
+  model.ActivatedAt(*local_tab_index);
+  EXPECT_THAT(events, ElementsAre(kPickUpEnteredViaRecentTabsEventId));
+  events.clear();
+
+  // Restore a synced foreign device tab from the device submenu.
+  ui::MenuModel* device_submenu = nullptr;
+  for (size_t i = 0; i < model.GetItemCount(); ++i) {
+    if (model.GetTypeAt(i) == ui::MenuModel::TYPE_SUBMENU) {
+      device_submenu = model.GetSubmenuModelAt(i);
+      break;
+    }
+  }
+  ASSERT_TRUE(device_submenu);
+  ASSERT_GT(device_submenu->GetItemCount(), 0u);
+  device_submenu->ActivatedAt(0);
+  EXPECT_THAT(events, ElementsAre(kPickUpEnteredViaRecentTabsEventId));
 }

@@ -2421,11 +2421,10 @@ IN_PROC_BROWSER_TEST_F(TabRestoreTest, RestoredWindowHasNewGroupIds) {
       browser_created_observer->Wait();
   ASSERT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
 
-  // We will opt to open the saved group instead of individually restoring all
-  // of the tabs in the group one at a time. Because of this, RestoreEntryById
-  // will only return one tab as being restored.
+  // RestoreEntryById returns both the ungrouped tab and the tabs belonging to
+  // the reopened saved group.
   ASSERT_TRUE(restored_window_tabs.has_value());
-  ASSERT_EQ(1u, restored_window_tabs->size());
+  ASSERT_EQ(3u, restored_window_tabs->size());
 
   ASSERT_NE(second_browser, third_browser);
   ASSERT_EQ(3, third_browser->GetTabStripModel()->count());

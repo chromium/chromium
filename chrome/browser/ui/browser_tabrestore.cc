@@ -7,8 +7,10 @@
 #include <map>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
+#include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_tab_restore_data.h"
@@ -27,6 +29,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui_browser/webui_browser.h"
 #include "chrome/common/buildflags.h"
+#include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/content/content_serialized_navigation_builder.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_group.h"
@@ -331,6 +334,26 @@ WebContents* ReplaceRestoredTab(
   LoadRestoredTabIfVisible(browser, raw_web_contents);
 
   return raw_web_contents;
+}
+
+void NotifyRestoredPickUpRevisit(
+    PickUpCujController::EntryPoint entry_point,
+    base::span<sessions::LiveTab* const> restored_tabs) {
+  std::vector<base::WeakPtr<sessions::LiveTab>> weak_tabs;
+  weak_tabs.reserve(restored_tabs.size());
+  for (sessions::LiveTab* live_tab : restored_tabs) {
+    if (live_tab) {
+      weak_tabs.push_back(live_tab->GetWeakPtr());
+    }
+  }
+  for (const base::WeakPtr<sessions::LiveTab>& weak_tab : weak_tabs) {
+    if (!weak_tab) {
+      continue;
+    }
+    PickUpCujController::NotifyRevisit(
+        entry_point, &static_cast<sessions::ContentLiveTab*>(weak_tab.get())
+                          ->GetWebContents());
+  }
 }
 
 }  // namespace chrome

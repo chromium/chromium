@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <vector>
+
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/user_metrics.h"
@@ -11,8 +13,10 @@
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"
+#include "chrome/browser/ui/browser_tabrestore.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
 
@@ -121,7 +125,10 @@ void RestoreTab(BrowserWindowInterface* browser) {
     // This can destroy the browser if the last tabs there are in a group and
     // are moved to a different browser as part of the restore. Do not attempt
     // to access `browser` after this.
-    service->RestoreMostRecentEntry(live_tab_context);
+    const std::vector<sessions::LiveTab*> restored_tabs =
+        service->RestoreMostRecentEntry(live_tab_context);
+    NotifyRestoredPickUpRevisit(
+        PickUpCujController::EntryPoint::kReopenClosedTab, restored_tabs);
     return;
   }
 

@@ -6,22 +6,31 @@
 
 #include <map>
 #include <string>
+#include <vector>
 
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/sessions/tab_restore_service_load_waiter.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/chrome_test_path_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/saved_tab_groups/public/tab_group_sync_service.h"
+#include "components/sessions/core/live_tab.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
@@ -31,7 +40,10 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_observer_test_utils.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/common/page_state/page_state.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 using BrowserTabRestoreTest = InProcessBrowserTest;
@@ -286,4 +298,141 @@ IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest, DelegateRestoreTabDisposition) {
 
   // Previously active tab should have visible disposition.
   CheckVisbility(added_browser2->GetTabStripModel(), active_tab_index);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest, PickUpCujReopenClosedTab) {
+  TabRestoreServiceLoadWaiter load_waiter(
+      TabRestoreServiceFactory::GetForProfile(browser()->GetProfile()));
+  load_waiter.Wait();
+
+  std::vector<ui::CustomElementEventType> events;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kPickUpEnteredViaReopenClosedTabEventId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting([&events](ui::TrackedElement*) {
+            events.push_back(kPickUpEnteredViaReopenClosedTabEventId);
+          }));
+
+  // Calling RestoreTab with no closed entries must not emit Pick Up events.
+  chrome::RestoreTab(browser());
+  EXPECT_THAT(events, testing::IsEmpty());
+
+  // Reopen a closed tab.
+  const GURL test_page = chrome_test_utils::GetTestUrl(
+      base::FilePath(),
+      base::FilePath(FILE_PATH_LITERAL("tab-restore-visibility.html")));
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), test_page, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  TabStripModel* const tab_strip = browser()->GetTabStripModel();
+  tab_strip->CloseWebContentsAt(tab_strip->active_index(),
+                                TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+  chrome::RestoreTab(browser());
+  EXPECT_THAT(events,
+              testing::ElementsAre(kPickUpEnteredViaReopenClosedTabEventId));
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest,
+                       NotifyRestoredPickUpRevisitIgnoresNullAndClosedSibling) {
+  // Null LiveTab entries must safely no-op.
+  std::vector<sessions::LiveTab*> null_tabs = {nullptr};
+  chrome::NotifyRestoredPickUpRevisit(
+      PickUpCujController::EntryPoint::kReopenClosedTab, null_tabs);
+
+  // Closing a sibling restored tab inside an ElementTracker callback must not
+  // UAF subsequent entries in the restored tab span.
+  const GURL test_page = chrome_test_utils::GetTestUrl(
+      base::FilePath(),
+      base::FilePath(FILE_PATH_LITERAL("tab-restore-visibility.html")));
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), test_page, ui::mojom::WindowOpenDisposition::kNewWindow,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  BrowserWindowInterface* const second_browser =
+      GetLastActiveBrowserWindowInterfaceWithAnyProfile();
+  ASSERT_NE(second_browser, browser());
+  ui_test_utils::NavigateToURLWithDisposition(
+      second_browser, test_page,
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  second_browser->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_EQ(2, second_browser->GetTabStripModel()->count());
+
+  CloseBrowserSynchronously(second_browser);
+
+  bool closed_sibling = false;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kPickUpEnteredViaReopenClosedTabEventId,
+              base::BindLambdaForTesting([&](ui::TrackedElement*) {
+                BrowserWindowInterface* const restored =
+                    GetLastActiveBrowserWindowInterfaceWithAnyProfile();
+                if (restored && restored != browser() &&
+                    restored->GetTabStripModel()->count() > 1) {
+                  restored->GetTabStripModel()->CloseWebContentsAt(
+                      1, TabCloseTypes::CLOSE_NONE);
+                  closed_sibling = true;
+                }
+              }));
+
+  chrome::RestoreTab(browser());
+  EXPECT_TRUE(closed_sibling);
+}
+
+IN_PROC_BROWSER_TEST_F(BrowserTabRestoreTest, PickUpCujReopenClosedSavedGroup) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  TabRestoreServiceLoadWaiter load_waiter(
+      TabRestoreServiceFactory::GetForProfile(browser()->GetProfile()));
+  load_waiter.Wait();
+
+  tab_groups::TabGroupSyncService* const sync_service =
+      tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+          browser()->GetProfile());
+  ASSERT_TRUE(sync_service);
+
+  std::vector<ui::CustomElementEventType> events;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kPickUpEnteredViaReopenClosedTabEventId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting([&events](ui::TrackedElement*) {
+            events.push_back(kPickUpEnteredViaReopenClosedTabEventId);
+          }));
+
+  const GURL test_page =
+      embedded_test_server()->GetURL("/tab-restore-visibility.html");
+  TabStripModel* const tab_strip = browser()->GetTabStripModel();
+
+  // 2-tab closed saved group.
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), test_page, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), test_page, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  const tab_groups::TabGroupId two_tab_group = tab_strip->AddToNewGroup({1, 2});
+  ASSERT_TRUE(sync_service->GetGroup(two_tab_group).has_value());
+
+  tab_strip->CloseAllTabsInGroup(two_tab_group);
+  ASSERT_EQ(1, tab_strip->count());
+  chrome::RestoreTab(browser());
+  EXPECT_THAT(events,
+              testing::ElementsAre(kPickUpEnteredViaReopenClosedTabEventId));
+  events.clear();
+
+  // 1-tab closed saved group (must activate on reopen so dwell tracking
+  // starts).
+  ui_test_utils::NavigateToURLWithDisposition(
+      browser(), test_page, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  const int single_tab_index = tab_strip->count() - 1;
+  const tab_groups::TabGroupId one_tab_group =
+      tab_strip->AddToNewGroup({single_tab_index});
+  ASSERT_TRUE(sync_service->GetGroup(one_tab_group).has_value());
+
+  tab_strip->CloseAllTabsInGroup(one_tab_group);
+  chrome::RestoreTab(browser());
+  EXPECT_THAT(events,
+              testing::ElementsAre(kPickUpEnteredViaReopenClosedTabEventId));
 }

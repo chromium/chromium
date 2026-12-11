@@ -438,6 +438,11 @@ sessions::LiveTab* BrowserLiveTabContext::AddRestoredTab(
       group_id = tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
           browser, saved_group_id.value(),
           tab_groups::OpeningSource::kOpenedFromTabRestore);
+      if (group_id.has_value() && select &&
+          original_session_type == sessions::tab_restore::Type::GROUP) {
+        tab_groups::SavedTabGroupUtils::FocusFirstTabOrWindowInOpenGroup(
+            group_id.value());
+      }
     }
 
     if (is_restoring_group_or_window) {

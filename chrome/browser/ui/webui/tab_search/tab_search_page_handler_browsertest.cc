@@ -35,10 +35,12 @@
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_ui_controller/browser_ui_controller.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/features.h"
@@ -80,6 +82,7 @@
 #include "content/public/test/test_web_ui.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/base_window.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/gfx/color_utils.h"
@@ -2240,6 +2243,89 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
   handler()->OnTabEvents(events);
   page_.receiver_.FlushForTesting();
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       PickUpCujSwitchAndRecentlyClosed) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser2(), tab_url2_, kTabName2);
+  AddTabWithTitle(browser2(), tab_url3_, kTabName3);
+
+  std::vector<ui::CustomElementEventType> window1_events;
+  std::vector<ui::CustomElementEventType> window2_events;
+  std::vector<ui::ElementTracker::Subscription> subscriptions;
+  auto subscribe = [&](BrowserWindowInterface* bwi,
+                       std::vector<ui::CustomElementEventType>& out) {
+    const ui::ElementContext context = BrowserElements::From(bwi)->GetContext();
+    for (ui::CustomElementEventType event_id :
+         {kPickUpEnteredViaTabSearchEventId,
+          kPickUpEnteredViaReopenClosedTabEventId}) {
+      subscriptions.push_back(
+          ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+              event_id, context,
+              base::BindLambdaForTesting([&out, event_id](ui::TrackedElement*) {
+                out.push_back(event_id);
+              })));
+    }
+  };
+  subscribe(browser1(), window1_events);
+  subscribe(browser2(), window2_events);
+
+  // SwitchToTab targeting another window emits kTabSearch on the target window.
+  auto switch_info = tab_search::mojom::SwitchToTabInfo::New();
+  switch_info->tab_id =
+      browser2()->tab_strip_model()->GetTabAtIndex(0)->GetHandle().raw_value();
+  handler()->SwitchToTab(std::move(switch_info), base::DoNothing());
+  EXPECT_THAT(window1_events, testing::IsEmpty());
+  EXPECT_THAT(window2_events,
+              testing::ElementsAre(kPickUpEnteredViaTabSearchEventId));
+
+  // OpenRecentlyClosedEntry emits kTabSearch only (never kReopenClosedTab).
+  browser1()->tab_strip_model()->CloseWebContentsAt(
+      browser1()->tab_strip_model()->active_index(),
+      TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+  sessions::TabRestoreService* const tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(browser1()->GetProfile());
+  ASSERT_TRUE(tab_restore_service);
+  ASSERT_FALSE(tab_restore_service->entries().empty());
+  handler()->OpenRecentlyClosedEntry(
+      tab_restore_service->entries().front()->id.id(), base::DoNothing());
+  EXPECT_THAT(window1_events,
+              testing::ElementsAre(kPickUpEnteredViaTabSearchEventId));
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       SwitchToTabHandlesTabClosedDuringActivation) {
+  AddTabWithTitle(browser2(), tab_url2_, kTabName2);
+  AddTabWithTitle(browser2(), tab_url3_, kTabName3);
+
+  views::Widget* const browser2_widget =
+      views::Widget::GetWidgetForNativeWindow(
+          browser2()->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(browser2_widget);
+  browser2_widget->OnNativeWidgetActivationChanged(/*active=*/false);
+  ASSERT_FALSE(browser2()->IsActive());
+
+  const tabs::TabHandle target_handle =
+      browser2()->tab_strip_model()->GetTabAtIndex(0)->GetHandle();
+  bool closed_in_callback = false;
+  base::CallbackListSubscription activation_sub =
+      browser2()->RegisterDidBecomeActive(
+          base::BindLambdaForTesting([&](BrowserWindowInterface* bwi) {
+            const int index =
+                bwi->GetTabStripModel()->GetIndexOfTab(target_handle);
+            ASSERT_NE(TabStripModel::kNoTab, index);
+            bwi->GetTabStripModel()->CloseWebContentsAt(
+                index, TabCloseTypes::CLOSE_NONE);
+            closed_in_callback = true;
+          }));
+
+  auto switch_info = tab_search::mojom::SwitchToTabInfo::New();
+  switch_info->tab_id = target_handle.raw_value();
+  handler()->SwitchToTab(std::move(switch_info), base::DoNothing());
+
+  EXPECT_TRUE(closed_in_callback);
+  EXPECT_EQ(nullptr, target_handle.Get());
 }
 
 #if BUILDFLAG(IS_CHROMEOS)

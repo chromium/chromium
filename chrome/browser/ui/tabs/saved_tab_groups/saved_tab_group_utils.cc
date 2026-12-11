@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_metrics.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_action_context_desktop.h"
 #include "chrome/browser/ui/tabs/tab_copy_links_helper.h"
@@ -205,13 +206,52 @@ std::optional<ResolvedLocalTabGroup> ResolveOpenLocalTabGroup(
                  : std::nullopt;
 }
 
+std::optional<tab_groups::LocalTabGroupID> OpenSavedTabGroupImpl(
+    BrowserWindowInterface* browser,
+    const base::Uuid& saved_group_guid,
+    tab_groups::OpeningSource opening_source,
+    tab_groups::TabGroupSyncService* tab_group_service,
+    bool focus_on_open,
+    bool notify_revisit) {
+  if (!tab_group_service) {
+    if (!browser) {
+      return std::nullopt;
+    }
+    tab_group_service = tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+        browser->GetProfile());
+    if (!tab_group_service) {
+      return std::nullopt;
+    }
+  }
+
+  std::optional<tab_groups::LocalTabGroupID> opened_group_id =
+      tab_group_service->OpenTabGroup(
+          saved_group_guid,
+          std::make_unique<tab_groups::TabGroupActionContextDesktop>(
+              browser, opening_source, focus_on_open));
+
+  if (notify_revisit && opened_group_id.has_value() &&
+      opening_source == tab_groups::OpeningSource::kOpenedFromRevisitUi) {
+    if (BrowserWindowInterface* const target_browser =
+            tab_groups::SavedTabGroupUtils::GetBrowserWithTabGroupId(
+                *opened_group_id)) {
+      PickUpCujController::NotifyRevisit(
+          PickUpCujController::EntryPoint::kSavedTabGroup,
+          target_browser->GetTabStripModel()->GetActiveWebContents());
+    }
+  }
+
+  return opened_group_id;
+}
+
 // Resolves `group_id` to an open local tab group and its owning browser,
 // opening a closed saved group in `browser` if needed.
 std::optional<ResolvedLocalTabGroup> ResolveOrOpenLocalTabGroup(
     const tab_groups::EitherGroupID& group_id,
     BrowserWindowInterface* browser,
     tab_groups::TabGroupSyncService* tab_group_service,
-    bool focus_on_open = false) {
+    bool focus_on_open = false,
+    bool notify_revisit = true) {
   if (std::optional<ResolvedLocalTabGroup> resolved =
           ResolveOpenLocalTabGroup(group_id, tab_group_service)) {
     return resolved;
@@ -227,10 +267,9 @@ std::optional<ResolvedLocalTabGroup> ResolveOrOpenLocalTabGroup(
       saved_group->saved_tabs().empty()) {
     return std::nullopt;
   }
-  std::optional<tab_groups::LocalTabGroupID> opened_id =
-      tab_groups::SavedTabGroupUtils::OpenSavedTabGroup(
-          browser, *uuid, tab_groups::OpeningSource::kOpenedFromRevisitUi,
-          tab_group_service, focus_on_open);
+  std::optional<tab_groups::LocalTabGroupID> opened_id = OpenSavedTabGroupImpl(
+      browser, *uuid, tab_groups::OpeningSource::kOpenedFromRevisitUi,
+      tab_group_service, focus_on_open, notify_revisit);
   if (!opened_id.has_value()) {
     return std::nullopt;
   }
@@ -547,8 +586,11 @@ void SavedTabGroupUtils::OpenOrMoveGroupToNewWindow(
     }
   }
 
-  std::optional<ResolvedLocalTabGroup> resolved =
-      ResolveOrOpenLocalTabGroup(group_id, browser, tab_group_service);
+  const bool was_closed =
+      !ResolveOpenLocalTabGroup(group_id, tab_group_service).has_value();
+  std::optional<ResolvedLocalTabGroup> resolved = ResolveOrOpenLocalTabGroup(
+      group_id, browser, tab_group_service, /*focus_on_open=*/false,
+      /*notify_revisit=*/!was_closed);
   if (!resolved) {
     return;
   }
@@ -558,6 +600,14 @@ void SavedTabGroupUtils::OpenOrMoveGroupToNewWindow(
   // Move the open group to a new browser window.
   resolved->browser->GetTabStripModel()->delegate()->MoveGroupToNewWindow(
       resolved->local_group_id);
+  if (was_closed) {
+    if (BrowserWindowInterface* const target_browser =
+            GetBrowserWithTabGroupId(resolved->local_group_id)) {
+      PickUpCujController::NotifyRevisit(
+          PickUpCujController::EntryPoint::kSavedTabGroup,
+          target_browser->GetTabStripModel()->GetActiveWebContents());
+    }
+  }
 }
 
 // static
@@ -581,23 +631,9 @@ SavedTabGroupUtils::OpenSavedTabGroup(BrowserWindowInterface* browser,
                                       OpeningSource opening_source,
                                       TabGroupSyncService* tab_group_service,
                                       bool focus_on_open) {
-  if (!tab_group_service) {
-    if (!browser) {
-      return std::nullopt;
-    }
-    tab_group_service =
-        TabGroupSyncServiceFactory::GetForProfile(browser->GetProfile());
-    if (!tab_group_service) {
-      return std::nullopt;
-    }
-  }
-
-  std::optional<LocalTabGroupID> opened_group_id =
-      tab_group_service->OpenTabGroup(
-          saved_group_guid, std::make_unique<TabGroupActionContextDesktop>(
-                                browser, opening_source, focus_on_open));
-
-  return opened_group_id;
+  return OpenSavedTabGroupImpl(browser, saved_group_guid, opening_source,
+                               tab_group_service, focus_on_open,
+                               /*notify_revisit=*/true);
 }
 
 // static

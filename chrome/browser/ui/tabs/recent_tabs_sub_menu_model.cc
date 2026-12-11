@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <set>
+#include <vector>
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
@@ -29,12 +31,14 @@
 #include "chrome/browser/sync/session_sync_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"
+#include "chrome/browser/ui/browser_tabrestore.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
 #include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
@@ -346,6 +350,7 @@ void RecentTabsSubMenuModel::ExecuteCommand(int command_id, int event_flags) {
   ui::mojom::WindowOpenDisposition disposition = ui::DispositionFromEventFlags(
       event_flags, ui::mojom::WindowOpenDisposition::kNewForegroundTab);
 
+  std::optional<std::vector<sessions::LiveTab*>> restored_tabs;
   if (IsCommandType(CommandType::Tab, command_id)) {
     const TabItems& tab_items = *GetTabVectorForCommandId(command_id);
     const TabItem& item = tab_items.at(command_id);
@@ -356,7 +361,8 @@ void RecentTabsSubMenuModel::ExecuteCommand(int command_id, int event_flags) {
     if (item.session_tag.empty()) {  // Restore tab of local session.
       base::RecordAction(
           base::UserMetricsAction("WrenchMenu_OpenRecentTabFromLocal"));
-      service->RestoreEntryById(context, item.tab_id, disposition);
+      restored_tabs =
+          service->RestoreEntryById(context, item.tab_id, disposition);
     } else {  // Restore tab of session from other devices.
       if (!remote_tabs_menu_util::OpenForeignSessionTab(
               browser_, GetOpenTabsUIDelegate(), item.session_tag, item.tab_id,
@@ -367,20 +373,25 @@ void RecentTabsSubMenuModel::ExecuteCommand(int command_id, int event_flags) {
     }
   } else if (IsCommandType(CommandType::Window, command_id)) {
     base::RecordAction(base::UserMetricsAction("WrenchMenu_OpenRecentWindow"));
-    service->RestoreEntryById(context, local_window_items_.at(command_id),
-                              disposition);
+    restored_tabs = service->RestoreEntryById(
+        context, local_window_items_.at(command_id), disposition);
   } else if (IsCommandType(CommandType::Group, command_id)) {
     base::RecordAction(base::UserMetricsAction("WrenchMenu_OpenRecentGroup"));
-    service->RestoreEntryById(context, local_group_items_.at(command_id),
-                              disposition);
+    restored_tabs = service->RestoreEntryById(
+        context, local_group_items_.at(command_id), disposition);
   } else if (IsCommandType(CommandType::Split, command_id)) {
     base::RecordAction(base::UserMetricsAction("WrenchMenu_OpenRecentSplit"));
-    service->RestoreEntryById(context, local_split_items_.at(command_id),
-                              disposition);
+    restored_tabs = service->RestoreEntryById(
+        context, local_split_items_.at(command_id), disposition);
   } else {
     CHECK(IsCommandType(CommandType::Submenu, command_id) ||
           IsCommandType(CommandType::OtherDevice, command_id));
     return;
+  }
+
+  if (restored_tabs) {
+    chrome::NotifyRestoredPickUpRevisit(
+        PickUpCujController::EntryPoint::kRecentTabs, *restored_tabs);
   }
 
   if (log_menu_metrics_callback_) {

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -21,9 +22,11 @@
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"
+#include "chrome/browser/ui/browser_tabrestore.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/tabs/pick_up_cuj_controller.h"
 #include "chrome/browser/ui/tabs/recent_tabs_builder.h"
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/remote_tabs_menu_util.h"
@@ -157,7 +160,11 @@ void RecentTabsDynamicMenu::ExecuteRestoreEntry(
   if (!live_context) {
     return;
   }
-  service->RestoreEntryById(live_context, id, disposition);
+  if (std::optional<std::vector<sessions::LiveTab*>> restored_tabs =
+          service->RestoreEntryById(live_context, id, disposition)) {
+    chrome::NotifyRestoredPickUpRevisit(
+        PickUpCujController::EntryPoint::kRecentTabs, *restored_tabs);
+  }
 }
 
 void RecentTabsDynamicMenu::ExecuteRecentSplit(
