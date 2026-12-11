@@ -8926,23 +8926,44 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_INSTALL_DIALOG_CANCEL" desc="Placeholder label of the button that cancels installing the agent extension." translateable="false">
           Cancel
         </message>
-        <message name="IDS_AGENTS_TASK_PERMISSION_TITLE" desc="Placeholder title of the dialog that asks the user whether an agent may start a task with access to some tabs and sites." translateable="false">
+        <message name="IDS_AGENTS_TASK_PERMISSION_TITLE" desc="Placeholder title of the dialog that asks the user whether an agent may start a task when no specific open tabs are requested." translateable="false">
           Allow <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph> to start this task?
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_TABS_TITLE" desc="Placeholder title of the dialog that asks the user whether an agent may access selected open tabs." translateable="false">
+          Allow <ph name="AGENT_NAME">$1<ex>Example Agent</ex></ph> to access your open tabs?
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_TABS_SUBTITLE" desc="Placeholder subtitle explaining how to pick read-only or read-and-write access per tab in the agent task permission dialog." translateable="false">
+          Choose Read only or Read &amp; write on each selected tab.
         </message>
         <message name="IDS_AGENTS_TASK_PERMISSION_TASK_HEADER" desc="Placeholder header above the agent-provided task title in the agent task permission dialog." translateable="false">
           Task
         </message>
-        <message name="IDS_AGENTS_TASK_PERMISSION_WRITE_TABS_HEADER" desc="Placeholder header above the list of tabs the agent asks to read and control in the agent task permission dialog." translateable="false">
-          Tabs to read and control
+        <message name="IDS_AGENTS_TASK_PERMISSION_TABS_HEADER" desc="Placeholder header above the interactive list of requested open tabs in the agent task permission dialog." translateable="false">
+          Your open tabs
         </message>
-        <message name="IDS_AGENTS_TASK_PERMISSION_READ_TABS_HEADER" desc="Placeholder header above the list of tabs the agent asks to read but not control in the agent task permission dialog." translateable="false">
-          Tabs to read only
+        <message name="IDS_AGENTS_TASK_PERMISSION_ACCESS_READ_ONLY" desc="Placeholder dropdown option granting read-only access to a tab in the agent task permission dialog." translateable="false">
+          Read only
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_ACCESS_READ_WRITE" desc="Placeholder dropdown option granting read and write access to a tab in the agent task permission dialog." translateable="false">
+          Read &amp; write
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_ACCESS_MIXED" desc="Placeholder access summary when selected tabs include both read-only and read-and-write permissions." translateable="false">
+          Read only &amp; Read &amp; write
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_ACCESS_COMBOBOX_NAME" desc="Placeholder accessible name for the per-tab access-level dropdown in the agent task permission dialog." translateable="false">
+          Access level for <ph name="TAB_TITLE">$1<ex>Flight search</ex></ph>
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_SUMMARY_NONE" desc="Placeholder footer summary when zero tabs are checked in the agent task permission dialog." translateable="false">
+          No tabs selected
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_SELECTED_TABS" desc="Placeholder count of checked tabs in the agent task permission dialog footer summary." translateable="false">
+          {COUNT, plural, =1 {1 tab selected} other {# tabs selected}}
+        </message>
+        <message name="IDS_AGENTS_TASK_PERMISSION_SUMMARY_WITH_ACCESS" desc="Placeholder footer summary combining the selected tab count and access mode in the agent task permission dialog." translateable="false">
+          <ph name="TAB_COUNT">$1<ex>4 tabs selected</ex></ph> · <ph name="ACCESS_LEVEL">$2<ex>Read only</ex></ph>
         </message>
         <message name="IDS_AGENTS_TASK_PERMISSION_ORIGINS_HEADER" desc="Placeholder header above the list of sites the agent asks to navigate to in the agent task permission dialog." translateable="false">
           Sites the agent can open
-        </message>
-        <message name="IDS_AGENTS_TASK_PERMISSION_TAB_ENTRY" desc="Placeholder entry for one tab in the agent task permission dialog: the tab's title followed by its site." translateable="false">
-          <ph name="TAB_TITLE">$1<ex>Flight search</ex></ph> (<ph name="ORIGIN">$2<ex>https://airline.example</ex></ph>)
         </message>
         <message name="IDS_AGENTS_TASK_PERMISSION_FOOTNOTE" desc="Placeholder note at the bottom of the agent task permission dialog explaining the scope of the access." translateable="false">
           New tabs that the agent opens are also allowed. Access ends when the task stops.

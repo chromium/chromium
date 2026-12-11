@@ -12,6 +12,7 @@
 
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
@@ -39,6 +40,7 @@
 #include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -54,6 +56,15 @@ namespace {
 using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
+
+void CollectComboboxes(views::View* view, std::vector<views::Combobox*>& out) {
+  if (auto* combobox = views::AsViewClass<views::Combobox>(view)) {
+    out.push_back(combobox);
+  }
+  for (views::View* child : view->children()) {
+    CollectComboboxes(child, out);
+  }
+}
 
 void CollectLabelTexts(const views::View* view,
                        std::vector<std::u16string>& texts) {
@@ -107,16 +118,22 @@ class AgentTaskPermissionDialogBrowserTest
   enum class DialogAction { kAccept, kCancel, kClose };
 
   // Registers an observer that performs `action` on the next
-  // `AgentTaskPermissionDialog` shown, sets `*dialog_shown` to true, and
-  // optionally captures its rendered label text into `*dialog_text`.
+  // `AgentTaskPermissionDialog` shown, sets `*dialog_shown` to true,
+  // optionally captures its rendered label text into `*dialog_text`, and
+  // optionally runs `before_action` on the widget before accepting/canceling.
   std::unique_ptr<views::AnyWidgetObserver> ObserveNextPermissionDialog(
       DialogAction action,
       bool* dialog_shown,
-      std::string* dialog_text = nullptr) {
+      std::string* dialog_text = nullptr,
+      base::OnceCallback<void(views::Widget*)> before_action = {}) {
     auto observer = std::make_unique<views::AnyWidgetObserver>(
         views::test::AnyWidgetTestPasskey{});
-    observer->set_shown_callback(base::BindLambdaForTesting(
-        [action, dialog_shown, dialog_text](views::Widget* widget) {
+    auto shared_before =
+        std::make_shared<base::OnceCallback<void(views::Widget*)>>(
+            std::move(before_action));
+    observer->set_shown_callback(
+        base::BindLambdaForTesting([action, dialog_shown, dialog_text,
+                                    shared_before](views::Widget* widget) {
           if (widget->GetName() != "AgentTaskPermissionDialog") {
             return;
           }
@@ -130,8 +147,12 @@ class AgentTaskPermissionDialogBrowserTest
               FROM_HERE,
               base::BindOnce(
                   [](base::WeakPtr<views::Widget> weak_widget,
-                     DialogAction dialog_action) {
+                     DialogAction dialog_action,
+                     base::OnceCallback<void(views::Widget*)> pre_action) {
                     ASSERT_TRUE(weak_widget);
+                    if (pre_action) {
+                      std::move(pre_action).Run(weak_widget.get());
+                    }
                     switch (dialog_action) {
                       case DialogAction::kAccept:
                         weak_widget->widget_delegate()
@@ -149,7 +170,7 @@ class AgentTaskPermissionDialogBrowserTest
                         break;
                     }
                   },
-                  widget->GetWeakPtr(), action));
+                  widget->GetWeakPtr(), action, std::move(*shared_before)));
         }));
     return observer;
   }
@@ -354,6 +375,55 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
                         })",
                                                        tab_id)));
   EXPECT_TRUE(prompt_called);
+
+  const Agent* agent = GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
+  EXPECT_THAT(
+      agent->conversations[0].active_task->permissions.allowed_write_tabs,
+      IsEmpty());
+  EXPECT_THAT(
+      agent->conversations[0].active_task->permissions.allowed_read_tabs,
+      ElementsAre(tab_handle));
+}
+
+IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
+                       StartTaskHonorsPerTabAccessDowngradeInDialog) {
+  const extensions::Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Trip', status: 'ongoing', lastActivityTime: 1000}
+  ])"));
+
+  content::WebContents* tab_contents = GetActiveWebContents();
+  ASSERT_NE(nullptr, tab_contents);
+  const int tab_id = extensions::ExtensionTabUtil::GetTabId(tab_contents);
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(tab_contents);
+  ASSERT_NE(nullptr, tab);
+  const tabs::TabHandle tab_handle = tab->GetHandle();
+
+  bool dialog_shown = false;
+  auto observer = ObserveNextPermissionDialog(
+      DialogAction::kAccept, &dialog_shown, /*dialog_text=*/nullptr,
+      base::BindOnce([](views::Widget* widget) {
+        std::vector<views::Combobox*> comboboxes;
+        CollectComboboxes(widget->GetRootView(), comboboxes);
+        ASSERT_EQ(1u, comboboxes.size());
+        // Downgrade from Read & write (1) to Read only (0).
+        EXPECT_EQ(1u, comboboxes[0]->GetSelectedIndex());
+        comboboxes[0]->SetSelectedRow(0u);
+      }));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
+                                    base::StringPrintf(R"('c1', {
+                          title: 'Book flight',
+                          permissions: {allowedWriteTabs: [%d]}
+                        })",
+                                                       tab_id)));
+  EXPECT_TRUE(dialog_shown);
 
   const Agent* agent = GetAgent(extension->id());
   ASSERT_NE(nullptr, agent);

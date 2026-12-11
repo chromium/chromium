@@ -22,8 +22,12 @@
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/events/test/test_event.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
+#include "ui/views/controls/button/checkbox.h"
+#include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/test/button_test_api.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
@@ -39,6 +43,7 @@ using ::testing::ElementsAre;
 using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Not;
+using ::testing::UnorderedElementsAre;
 
 constexpr int32_t kWriteTabId = 1;
 constexpr int32_t kReadTabId = 2;
@@ -66,7 +71,16 @@ AgentTaskPermissionRequest CreateRequest() {
   return request;
 }
 
-// Appends the text of every label under `view` to `texts`.
+template <typename T>
+void CollectViewsOfType(views::View* view, std::vector<T*>& out) {
+  if (auto* typed = views::AsViewClass<T>(view)) {
+    out.push_back(typed);
+  }
+  for (views::View* child : view->children()) {
+    CollectViewsOfType(child, out);
+  }
+}
+
 void CollectLabelTexts(const views::View* view,
                        std::vector<std::u16string>& texts) {
   if (const auto* label = views::AsViewClass<views::Label>(view)) {
@@ -145,6 +159,22 @@ class AgentTaskPermissionDialogTest : public ChromeViewsTestBase {
     return texts;
   }
 
+  std::string GetAllDialogText() const {
+    return base::UTF16ToUTF8(base::JoinString(GetDialogLabelTexts(), u"\n"));
+  }
+
+  std::vector<views::Checkbox*> GetTabCheckboxes() const {
+    std::vector<views::Checkbox*> checkboxes;
+    CollectViewsOfType(dialog_widget_->GetRootView(), checkboxes);
+    return checkboxes;
+  }
+
+  std::vector<views::Combobox*> GetTabComboboxes() const {
+    std::vector<views::Combobox*> comboboxes;
+    CollectViewsOfType(dialog_widget_->GetRootView(), comboboxes);
+    return comboboxes;
+  }
+
   void OnDecision(AgentTaskPermissionResult result) {
     results_.push_back(std::move(result));
   }
@@ -218,17 +248,89 @@ TEST_F(AgentTaskPermissionDialogTest, DefaultButtonIsDeny) {
   CloseDialogNow();
 }
 
-TEST_F(AgentTaskPermissionDialogTest, ShowsTabsAndSitesWithTheirOrigins) {
+TEST_F(AgentTaskPermissionDialogTest, ShowsStructuredTabsAndSites) {
   ShowDialog(CreateRequest());
 
-  const std::string all_text =
-      base::UTF16ToUTF8(base::JoinString(GetDialogLabelTexts(), u"\n"));
+  const std::string all_text = GetAllDialogText();
+  EXPECT_THAT(all_text, HasSubstr("Your open tabs"));
   EXPECT_THAT(all_text, HasSubstr("Book a flight"));
-  EXPECT_THAT(all_text, HasSubstr("Flight search (https://airline.example)"));
-  EXPECT_THAT(all_text, HasSubstr("Calendar (https://calendar.example)"));
+  EXPECT_THAT(all_text, HasSubstr("Flight search"));
+  EXPECT_THAT(all_text, HasSubstr("airline.example"));
+  EXPECT_THAT(all_text, HasSubstr("Calendar"));
+  EXPECT_THAT(all_text, HasSubstr("calendar.example"));
+  EXPECT_THAT(all_text, HasSubstr("2 tabs selected"));
+  EXPECT_THAT(all_text, HasSubstr("Read only & Read & write"));
   EXPECT_THAT(all_text, HasSubstr("https://hotel.example"));
 
   CloseDialogNow();
+}
+
+TEST_F(AgentTaskPermissionDialogTest,
+       UncheckingTabExcludesItAndUpdatesSummary) {
+  ShowDialog(CreateRequest());
+
+  std::vector<views::Checkbox*> checkboxes = GetTabCheckboxes();
+  std::vector<views::Combobox*> comboboxes = GetTabComboboxes();
+  ASSERT_EQ(2u, checkboxes.size());
+  ASSERT_EQ(2u, comboboxes.size());
+
+  // Uncheck the first (write) tab.
+  views::test::ButtonTestApi(checkboxes[0]).NotifyClick(ui::test::TestEvent());
+  EXPECT_FALSE(checkboxes[0]->GetChecked());
+  EXPECT_FALSE(comboboxes[0]->GetEnabled());
+  EXPECT_TRUE(comboboxes[1]->GetEnabled());
+  EXPECT_THAT(GetAllDialogText(), HasSubstr("1 tab selected"));
+  EXPECT_THAT(GetAllDialogText(), HasSubstr("Read only"));
+  EXPECT_THAT(GetAllDialogText(), Not(HasSubstr("Read only & Read & write")));
+
+  AcceptDialogAndWait();
+
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kAllowed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs,
+              ElementsAre(tabs::TabHandle(kReadTabId)));
+}
+
+TEST_F(AgentTaskPermissionDialogTest,
+       ChangingAccessLevelMovesTabBetweenReadAndWrite) {
+  ShowDialog(CreateRequest());
+
+  std::vector<views::Combobox*> comboboxes = GetTabComboboxes();
+  ASSERT_EQ(2u, comboboxes.size());
+  EXPECT_EQ(1u, comboboxes[0]->GetSelectedIndex());
+  EXPECT_EQ(0u, comboboxes[1]->GetSelectedIndex());
+
+  // Downgrade the write tab to Read only (index 0).
+  comboboxes[0]->SetSelectedRow(0u);
+  EXPECT_THAT(GetAllDialogText(),
+              HasSubstr("2 tabs selected \xC2\xB7 Read only"));
+
+  AcceptDialogAndWait();
+
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kAllowed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs,
+              UnorderedElementsAre(tabs::TabHandle(kWriteTabId),
+                                   tabs::TabHandle(kReadTabId)));
+}
+
+TEST_F(AgentTaskPermissionDialogTest, UncheckingAllTabsShowsEmptySummary) {
+  ShowDialog(CreateRequest());
+
+  std::vector<views::Checkbox*> checkboxes = GetTabCheckboxes();
+  ASSERT_EQ(2u, checkboxes.size());
+  views::test::ButtonTestApi(checkboxes[0]).NotifyClick(ui::test::TestEvent());
+  views::test::ButtonTestApi(checkboxes[1]).NotifyClick(ui::test::TestEvent());
+  EXPECT_THAT(GetAllDialogText(), HasSubstr("No tabs selected"));
+
+  AcceptDialogAndWait();
+
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kAllowed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs, IsEmpty());
 }
 
 // Agent-supplied text is untrusted, so it is truncated to keep the rest of the
@@ -247,9 +349,10 @@ TEST_F(AgentTaskPermissionDialogTest, TruncatesLongAgentText) {
       base::UTF16ToUTF8(base::JoinString(texts, u"\n"));
   EXPECT_THAT(all_text, Not(HasSubstr(base::UTF16ToUTF8(long_title))));
   EXPECT_THAT(all_text, Not(HasSubstr(base::UTF16ToUTF8(long_description))));
-  EXPECT_THAT(all_text, HasSubstr("Line 1 Line 2 (https://airline.example)"));
+  EXPECT_THAT(all_text, HasSubstr("Line 1 Line 2"));
   for (const std::u16string& text : texts) {
-    EXPECT_LE(text.size(), kMaxTaskDescriptionLength + 1) << text;
+    EXPECT_LE(text.size(), kMaxTaskTitleLength + kMaxTaskDescriptionLength + 1)
+        << text;
   }
 
   CloseDialogNow();
