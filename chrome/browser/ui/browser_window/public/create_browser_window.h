@@ -146,7 +146,7 @@ struct BrowserWindowCreateParams {
 
   // Supply a custom BrowserWindow implementation, to be used instead of the
   // default. Intended for testing.
-  raw_ptr<BrowserWindow, DanglingUntriaged> window = nullptr;
+  raw_ptr<BrowserWindow> window = nullptr;
 
   // User-set title of this browser window, if there is one.
   std::string user_title;

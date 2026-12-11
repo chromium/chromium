@@ -282,7 +282,9 @@ Browser::Browser(BrowserWindowCreateParams params)
                                             KeepAliveRestartOption::DISABLED)) {
   const bool user_gesture = params.from_user_gesture;
   const bool in_tab_dragging = params.in_tab_dragging;
-  BrowserWindow* const custom_window = params.window;
+  // Clear `params.window` before moving `params` into `init_state_` so
+  // `BrowserInitState` does not retain a raw_ptr that outlives `window_`.
+  BrowserWindow* const custom_window = std::exchange(params.window, nullptr);
 
   // Constructed first so that downstream features and window setup (e.g.
   // BrowserWindowFeatures and the window sizer) can query the creation and

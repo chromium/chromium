@@ -9,7 +9,6 @@
 #include "base/feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -387,7 +386,7 @@ void TestBrowserWindow::SetCloseCallback(base::OnceClosure close_callback) {
 }
 
 void TestBrowserWindow::OnBrowserCreated(BrowserWindowInterface* browser) {
-  if (BrowserInitState::From(browser)->create_params().window == this) {
+  if (browser->GetWindow() == this) {
     browser_ = browser;
     browser_collection_observation_.Reset();
   }
