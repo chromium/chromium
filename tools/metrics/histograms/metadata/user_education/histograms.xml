@@ -123,6 +123,7 @@ chromium-metrics-reviews@google.com.
 <variants name="WhatsNewModule">
   <variant name="archive"
       summary="the permanent module for What's New archive"/>
+  <variant name="ChroMenuSearch" summary="the module for Chrome menu search"/>
   <variant name="ContextualTasks" summary="the module for contextual tasks"/>
   <variant name="FamilyLink" summary="the module for Family Link"/>
   <variant name="GANslate" summary="the module for GANslate"/>
