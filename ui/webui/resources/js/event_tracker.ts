@@ -22,16 +22,17 @@ export class EventTracker {
    * @param capture Whether to invoke during the capture phase. Defaults to
    *     false.
    */
-  add(target: EventTarget, eventType: string,
-      listener: EventListener|((p: any) => void), capture: boolean = false) {
-    const h = {
+  add<T extends Event = Event>(
+      target: EventTarget, eventType: string, listener: (e: T) => void,
+      capture: boolean = false) {
+    const h: EventTrackerEntry = {
       target: target,
       eventType: eventType,
-      listener: listener,
+      listener: listener as EventListener,
       capture: capture,
     };
     this.listeners_.push(h);
-    target.addEventListener(eventType, listener, capture);
+    target.addEventListener(eventType, h.listener, capture);
   }
 
   /**
@@ -73,6 +74,6 @@ export class EventTracker {
 interface EventTrackerEntry {
   target: EventTarget;
   eventType: string;
-  listener: EventListener|(() => void);
+  listener: EventListener;
   capture: boolean;
 }

@@ -799,7 +799,6 @@ template("build_webui") {
         # TODO(crbug.com/494464740): Fix all violations below and turn on this
         # check by default.
         "//chrome/browser/resources/print_preview",
-        "//ui/webui/resources/js",
       ]
 
       if (!is_ash_webui && filter_include([ get_label_info(":lint_ts", "dir") ],
