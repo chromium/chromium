@@ -4,16 +4,23 @@
 
 #include "ui/compositor/layer_owner.h"
 
+#include <memory>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/null_task_runner.h"
+#include "base/time/time.h"
 #include "cc/animation/animation.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_animation_element.h"
 #include "ui/compositor/layer_animation_observer.h"
+#include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
 #include "ui/compositor/layer_delegate.h"
 #include "ui/compositor/layer_textured.h"
@@ -281,6 +288,30 @@ class RecreateNestedOwner : public LayerOwner::Observer {
   raw_ptr<LayerOwner> owner_;
 };
 
+class CallbackAnimationObserver : public LayerAnimationObserver {
+ public:
+  explicit CallbackAnimationObserver(base::OnceClosure callback)
+      : callback_(std::move(callback)) {}
+  CallbackAnimationObserver(const CallbackAnimationObserver&) = delete;
+  CallbackAnimationObserver& operator=(const CallbackAnimationObserver&) =
+      delete;
+
+  void OnLayerAnimationEnded(LayerAnimationSequence* sequence) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+  void OnLayerAnimationAborted(LayerAnimationSequence* sequence) override {
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+  void OnLayerAnimationScheduled(LayerAnimationSequence* sequence) override {}
+
+ private:
+  base::OnceClosure callback_;
+};
+
 }  // namespace
 
 TEST_F(LayerOwnerDeathTest, DeleteInOnLayerRecreated) {
@@ -293,6 +324,53 @@ TEST_F(LayerOwnerDeathTest, RecreateNested) {
   LayerOwnerForTesting owner(std::make_unique<LayerTextured>());
   RecreateNestedOwner observer(&owner);
   EXPECT_DEATH_IF_SUPPORTED(owner.RecreateLayer(), "");
+}
+
+TEST_F(LayerOwnerDeathTest, DeleteLayerDuringRecreateLayer) {
+  gfx::ScopedAnimationDurationScaleMode duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+
+  enum class Action {
+    kDeleteChild,
+    kDeleteSibling,
+    kDeleteNewLayer,
+  };
+
+  for (auto action : {Action::kDeleteChild, Action::kDeleteSibling,
+                      Action::kDeleteNewLayer}) {
+    SCOPED_TRACE(::testing::Message() << "action=" << static_cast<int>(action));
+
+    LayerOwnerForTesting owner(std::make_unique<LayerTextured>());
+    auto child1 = std::make_unique<LayerTextured>();
+    auto child2 = std::make_unique<LayerTextured>();
+    owner.layer()->Add(child1.get());
+    owner.layer()->Add(child2.get());
+
+    CallbackAnimationObserver observer(base::BindLambdaForTesting([&]() {
+      switch (action) {
+        case Action::kDeleteChild:
+          child1.reset();
+          break;
+        case Action::kDeleteSibling:
+          child2.reset();
+          break;
+        case Action::kDeleteNewLayer:
+          owner.DestroyLayerForTesting();
+          break;
+      }
+    }));
+
+    LayerAnimator* animator = child1->GetAnimator();
+    animator->set_disable_timer_for_test(true);
+    auto sequence = std::make_unique<LayerAnimationSequence>(
+        LayerAnimationElement::CreateBoundsElement({50, 50}, base::Seconds(1)));
+    sequence->AddObserver(&observer);
+    animator->StartAnimation(sequence.release());
+    ASSERT_TRUE(animator->is_animating());
+
+    EXPECT_CHECK_DEATH_WITH(owner.RecreateLayer(), "delete_block_count_");
+    animator->RemoveObserver(&observer);
+  }
 }
 
 // Test if recreating a layer in OnLayerBoundsChanged will not

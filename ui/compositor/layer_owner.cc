@@ -67,10 +67,15 @@ std::unique_ptr<Layer> LayerOwner::RecreateLayer() {
     return old_layer;
   }
 
+  // Ban deleting `old_layer` (e.g., in OnLayerRecreated) while owned here.
+  Layer::ScopedDeleteBlocker old_layer_blocker(old_layer.get());
+
   LayerDelegate* old_delegate = old_layer->delegate();
   old_layer->set_delegate(nullptr);
 
   SetLayer(old_layer->Clone());
+  // Ban deleting `layer_` from child-migration or OnLayerRecreated callbacks.
+  Layer::ScopedDeleteBlocker new_layer_blocker(layer_);
 
   if (old_layer->parent()) {
     // Install new layer as a sibling of the old layer, stacked below it.
@@ -84,13 +89,15 @@ std::unique_ptr<Layer> LayerOwner::RecreateLayer() {
 
   // Migrate all the child layers over to the new layer. Copy the list because
   // the items are removed during iteration.
-  std::vector<raw_ptr<ui::Layer, DanglingUntriaged>> children_copy =
-      old_layer->children();
-  for (std::vector<raw_ptr<ui::Layer, DanglingUntriaged>>::const_iterator it =
-           children_copy.begin();
-       it != children_copy.end(); ++it) {
-    ui::Layer* child = *it;
-    layer_->Add(child);
+  if (!old_layer->children().empty()) {
+    std::vector<raw_ptr<ui::Layer, DanglingUntriaged>> children_copy =
+        old_layer->children();
+    // Ban deleting migrating children from animation or scale-factor callbacks
+    // triggered by `layer_->Add(child)`.
+    Layer::ScopedDeleteBlocker children_blocker(children_copy);
+    for (ui::Layer* child : children_copy) {
+      layer_->Add(child);
+    }
   }
 
   // Install the delegate last so that the delegate isn't notified as we copy
