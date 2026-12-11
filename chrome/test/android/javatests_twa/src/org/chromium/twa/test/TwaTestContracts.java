@@ -55,8 +55,8 @@ public final class TwaTestContracts {
             "org.chromium.twa.test.EXTRA_RAW_EXTRAS_TO_INJECT";
     public static final String EXTRA_REMOVE_TWA_LAUNCH_EXTRA =
             "org.chromium.twa.test.EXTRA_REMOVE_TWA_LAUNCH_EXTRA";
-    public static final String EXTRA_NEGATIVE_FILE_URI_STRING =
-            "org.chromium.twa.test.EXTRA_NEGATIVE_FILE_URI_STRING";
+    public static final String EXTRA_NEGATIVE_FILE_URI_STRINGS =
+            "org.chromium.twa.test.EXTRA_NEGATIVE_FILE_URI_STRINGS";
     // TestTwaLauncherActivity declares its own taskAffinity ("org.chromium.twa.test.trampoline"),
     // and the launched TWA remains on top of that task after the trampoline finishes. Harness
     // launches should pass Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_MULTIPLE_TASK

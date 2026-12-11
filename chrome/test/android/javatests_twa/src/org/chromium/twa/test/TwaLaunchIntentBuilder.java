@@ -135,27 +135,36 @@ final class TwaLaunchIntentBuilder {
                                 & (Intent.FLAG_GRANT_READ_URI_PERMISSION
                                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             }
-        } else if (extraFileUris != null) {
-            builder.setFileHandlingData(new FileHandlingData(extraFileUris));
-            if (hasExplicitGrantFlags) {
-                if (explicitGrantFlags != 0) {
-                    clipGrantUris.addAll(extraFileUris);
-                    clipGrantFlags |= explicitGrantFlags;
-                }
-            } else {
-                clipGrantUris.addAll(extraFileUris);
-                clipGrantFlags |=
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | (incoming.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            }
         } else {
-            String negativeFileUriString =
-                    incoming.getStringExtra(TwaTestContracts.EXTRA_NEGATIVE_FILE_URI_STRING);
-            if (!TextUtils.isEmpty(negativeFileUriString)) {
-                allowFileUri = true;
-                builder.setFileHandlingData(
-                        new FileHandlingData(
-                                Collections.singletonList(Uri.parse(negativeFileUriString))));
+            List<Uri> launchUris = new ArrayList<>();
+            if (extraFileUris != null) {
+                launchUris.addAll(extraFileUris);
+                if (hasExplicitGrantFlags) {
+                    if (explicitGrantFlags != 0) {
+                        clipGrantUris.addAll(extraFileUris);
+                        clipGrantFlags |= explicitGrantFlags;
+                    }
+                } else {
+                    clipGrantUris.addAll(extraFileUris);
+                    clipGrantFlags |=
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                    | (incoming.getFlags()
+                                            & Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                }
+            }
+            ArrayList<String> negativeFileUriStrings =
+                    incoming.getStringArrayListExtra(
+                            TwaTestContracts.EXTRA_NEGATIVE_FILE_URI_STRINGS);
+            if (negativeFileUriStrings != null) {
+                for (String uriString : negativeFileUriStrings) {
+                    if (uriString != null && !uriString.isEmpty()) {
+                        allowFileUri = true;
+                        launchUris.add(Uri.parse(uriString));
+                    }
+                }
+            }
+            if (extraFileUris != null || allowFileUri) {
+                builder.setFileHandlingData(new FileHandlingData(launchUris));
             }
         }
 
