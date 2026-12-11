@@ -6,6 +6,7 @@
 
 #include "base/lazy_instance.h"
 #include "base/memory/scoped_refptr.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/pref_names.h"
 #include "extensions/common/api/types.h"
 #include "extensions/common/extension.h"
@@ -41,6 +42,10 @@ ContentSettingsService::GetFactoryInstance() {
 void ContentSettingsService::OnExtensionLoaded(
     content::BrowserContext* browser_context,
     const Extension* extension) {
+  // Sync incognito access before enabling so rules are not exposed with stale
+  // incognito state (`util::SetIsIncognitoEnabled()` reloads the extension).
+  content_settings_store_->SetExtensionIncognitoState(
+      extension->id(), util::IsIncognitoEnabled(extension, browser_context));
   content_settings_store_->SetExtensionState(extension->id(), true);
 }
 
@@ -49,6 +54,9 @@ void ContentSettingsService::OnExtensionUnloaded(
     const Extension* extension,
     UnloadedExtensionReason reason) {
   content_settings_store_->SetExtensionState(extension->id(), false);
+  // Reset incognito access so reloading or re-enabling does not briefly expose
+  // stale incognito state before `OnExtensionLoaded()` runs.
+  content_settings_store_->SetExtensionIncognitoState(extension->id(), false);
 }
 
 void ContentSettingsService::OnShutdown(ExtensionRegistry* registry) {

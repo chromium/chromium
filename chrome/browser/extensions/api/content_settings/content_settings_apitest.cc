@@ -542,8 +542,9 @@ class ExtensionContentSettingsIncognitoApiTest
   TestExtensionDir test_extension_dir_;
 };
 
-// Tests whether an extension's incognito session-only camera setting still
-// applies in incognito after the user disallows the extension in incognito.
+// Tests that an extension's incognito session-only camera setting stops
+// applying in incognito after the user disallows the extension in incognito.
+// Regression test for crbug.com/517632791.
 IN_PROC_BROWSER_TEST_F(
     ExtensionContentSettingsIncognitoApiTest,
     IncognitoSessionOnlyCameraSettingAfterIncognitoDisabled) {
@@ -571,8 +572,51 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_NO_FATAL_FAILURE(
       SetIsIncognitoEnabledAndWait(extension_id, /*enabled=*/false));
 
-  // Currently `ContentSettingsStore` does not gate incognito reads on the
-  // extension's incognito-enabled state, so the rule still applies.
+  // Disabling incognito access hides the extension's incognito rule, so the
+  // setting falls back to the default ask value.
+  EXPECT_EQ(CONTENT_SETTING_ASK,
+            GetCameraSetting(otr_profile,
+                             GURL("https://incognito-profile.example/")));
+}
+
+// Tests that re-enabling incognito access during the same incognito session
+// restores a previously hidden incognito session-only camera rule without the
+// extension setting it again. This mirrors how `ExtensionPrefValueMap` hides,
+// rather than deletes, an extension's incognito preferences.
+IN_PROC_BROWSER_TEST_F(
+    ExtensionContentSettingsIncognitoApiTest,
+    IncognitoSessionOnlyCameraSettingRestoredOnIncognitoReenabled) {
+  // Load an extension allowed in incognito and open an incognito session.
+  const Extension* extension = LoadIncognitoContentSettingsExtension();
+  ASSERT_TRUE(extension);
+  const ExtensionId extension_id = extension->id();
+  content::WebContents* otr_contents =
+      PlatformOpenURLOffTheRecord(profile(), GURL("about:blank"));
+  ASSERT_TRUE(otr_contents);
+  Profile* otr_profile =
+      profile()->GetPrimaryOTRProfile(/*create_if_needed=*/false);
+  ASSERT_TRUE(otr_profile);
+
+  // Set a session-only camera allow rule and verify disabling incognito access
+  // hides it.
+  ASSERT_NO_FATAL_FAILURE(
+      SetCameraAllowSetting(extension_id, "https://incognito-profile.example/*",
+                            "incognito_session_only"));
+  ASSERT_EQ(CONTENT_SETTING_ALLOW,
+            GetCameraSetting(otr_profile,
+                             GURL("https://incognito-profile.example/")));
+  ASSERT_NO_FATAL_FAILURE(
+      SetIsIncognitoEnabledAndWait(extension_id, /*enabled=*/false));
+  ASSERT_EQ(CONTENT_SETTING_ASK,
+            GetCameraSetting(otr_profile,
+                             GURL("https://incognito-profile.example/")));
+
+  // Re-enable incognito access in the same incognito session without the
+  // extension setting the rule again.
+  ASSERT_NO_FATAL_FAILURE(
+      SetIsIncognitoEnabledAndWait(extension_id, /*enabled=*/true));
+
+  // Because the rule was hidden rather than deleted, it applies again.
   EXPECT_EQ(CONTENT_SETTING_ALLOW,
             GetCameraSetting(otr_profile,
                              GURL("https://incognito-profile.example/")));

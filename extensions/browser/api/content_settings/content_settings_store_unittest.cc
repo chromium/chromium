@@ -100,8 +100,12 @@ class ContentSettingsStoreTest : public ::testing::Test {
   }
 
  protected:
-  void RegisterExtension(const std::string& ext_id) {
+  void RegisterExtension(const std::string& ext_id,
+                         bool is_incognito_enabled = false) {
     store_->RegisterExtension(ext_id, timer_.GetNext(), true);
+    if (is_incognito_enabled) {
+      store_->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/true);
+    }
   }
 
   ContentSettingsStore* store() {
@@ -258,7 +262,7 @@ TEST_F(ContentSettingsStoreTest, GetRuleDisabledExtensionIncognito) {
   GURL url("http://www.youtube.com");
   ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
   std::string ext_id("my_extension");
-  RegisterExtension(ext_id);
+  RegisterExtension(ext_id, /*is_incognito_enabled=*/true);
 
   // Set incognito setting.
   store()->SetExtensionContentSetting(
@@ -276,6 +280,294 @@ TEST_F(ContentSettingsStoreTest, GetRuleDisabledExtensionIncognito) {
   EXPECT_EQ(CONTENT_SETTING_DEFAULT,
             GetContentSettingFromStore(store(), url, url,
                                        ContentSettingsType::COOKIES, true));
+}
+
+// Tests that `GetRuleIterator()` gates incognito rules on incognito access and
+// notifies observers when incognito state changes for an enabled extension.
+// - Registered extensions fail closed for incognito reads.
+// - Toggling incognito shows or hides both incognito buckets and notifies.
+// - Regular rules stay visible when incognito access is disabled.
+// Regression test for crbug.com/517632791.
+TEST_F(ContentSettingsStoreTest, GetRuleIteratorIncognitoGating) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string ext_id("my_extension");
+  RegisterExtension(ext_id);
+
+  // Add one rule to each bucket before enabling incognito on the entry.
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kRegular);
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kIncognitoPersistent);
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+
+  // New entries default to incognito disabled, so incognito iteration is empty.
+  EXPECT_TRUE(GetSettingsForOneTypeFromStore(
+                  store(), ContentSettingsType::COOKIES, /*incognito=*/true)
+                  .empty());
+
+  ::testing::StrictMock<MockContentSettingsStoreObserver> observer;
+  store()->AddObserver(&observer);
+
+  // Enabling incognito exposes both incognito buckets and notifies observers.
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/true));
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/true);
+  // Setting the same state again does not notify observers.
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/true);
+  Mock::VerifyAndClear(&observer);
+  std::vector<std::unique_ptr<content_settings::Rule>> rules =
+      GetSettingsForOneTypeFromStore(store(), ContentSettingsType::COOKIES,
+                                     /*incognito=*/true);
+  ASSERT_EQ(2u, rules.size());
+  CheckRule(std::move(rules[0]), pattern, pattern, CONTENT_SETTING_ALLOW);
+  CheckRule(std::move(rules[1]), pattern, pattern, CONTENT_SETTING_BLOCK);
+
+  // Disabling incognito hides both incognito buckets and keeps regular rules.
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/true));
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/false);
+  Mock::VerifyAndClear(&observer);
+  EXPECT_TRUE(GetSettingsForOneTypeFromStore(
+                  store(), ContentSettingsType::COOKIES, /*incognito=*/true)
+                  .empty());
+  EXPECT_EQ(1u, GetSettingsForOneTypeFromStore(
+                    store(), ContentSettingsType::COOKIES, /*incognito=*/false)
+                    .size());
+
+  // Changing incognito state while the extension is disabled does not notify,
+  // but persists the new state for when the extension is re-enabled.
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/false));
+  store()->SetExtensionState(ext_id, /*is_enabled=*/false);
+  Mock::VerifyAndClear(&observer);
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/true);
+  EXPECT_TRUE(GetSettingsForOneTypeFromStore(
+                  store(), ContentSettingsType::COOKIES, /*incognito=*/true)
+                  .empty());
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/false));
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/true));
+  store()->SetExtensionState(ext_id, /*is_enabled=*/true);
+  Mock::VerifyAndClear(&observer);
+  EXPECT_EQ(2u, GetSettingsForOneTypeFromStore(
+                    store(), ContentSettingsType::COOKIES, /*incognito=*/true)
+                    .size());
+  store()->RemoveObserver(&observer);
+}
+
+// Tests that `GetRule()` gates both persistent and session-only incognito
+// rules on incognito access, returning `CONTENT_SETTING_DEFAULT` when
+// disallowed.
+// - Registered extensions fail closed for `GetRule(..., incognito=true)`.
+// - Enabling incognito exposes `kIncognitoPersistent` and
+//   `kIncognitoSessionOnly` rules.
+// - Disabling incognito hides them again without affecting `kRegular` rules.
+TEST_F(ContentSettingsStoreTest, GetRuleIncognitoGating) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string ext_id("my_extension");
+  RegisterExtension(ext_id);
+
+  // Add a regular rule and a persistent incognito rule before enabling
+  // incognito access.
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kRegular);
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kIncognitoPersistent);
+  EXPECT_EQ(CONTENT_SETTING_DEFAULT,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/true));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/false));
+
+  // Enabling incognito exposes the persistent rule; adding a session-only
+  // rule overrides it.
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/true);
+  EXPECT_EQ(CONTENT_SETTING_BLOCK,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/true));
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/true));
+
+  // Disabling incognito hides both incognito rules while keeping regular rules.
+  store()->SetExtensionIncognitoState(ext_id, /*is_incognito_enabled=*/false);
+  EXPECT_EQ(CONTENT_SETTING_DEFAULT,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/true));
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::COOKIES,
+                                       /*incognito=*/false));
+}
+
+// Tests that a newer extension disallowed in incognito does not mask an older
+// extension that is allowed in incognito. Regression test for
+// crbug.com/517632791.
+TEST_F(ContentSettingsStoreTest, IncognitoPrecedenceSkipsDisallowedExtension) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string older_ext("older_extension");
+  const std::string newer_ext("newer_extension");
+
+  // Register an older and newer extension with conflicting session-only rules.
+  RegisterExtension(older_ext, /*is_incognito_enabled=*/true);
+  RegisterExtension(newer_ext, /*is_incognito_enabled=*/true);
+  store()->SetExtensionContentSetting(
+      older_ext, pattern, pattern, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  store()->SetExtensionContentSetting(
+      newer_ext, pattern, pattern, ContentSettingsType::MEDIASTREAM_CAMERA,
+      CONTENT_SETTING_BLOCK, ChromeSettingScope::kIncognitoSessionOnly);
+  ASSERT_EQ(CONTENT_SETTING_BLOCK,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       /*incognito=*/true));
+
+  // Disallow the newer extension in incognito so reads fall through to older.
+  store()->SetExtensionIncognitoState(newer_ext,
+                                      /*is_incognito_enabled=*/false);
+  EXPECT_EQ(CONTENT_SETTING_ALLOW,
+            GetContentSettingFromStore(store(), url, url,
+                                       ContentSettingsType::MEDIASTREAM_CAMERA,
+                                       /*incognito=*/true));
+  std::vector<std::unique_ptr<content_settings::Rule>> rules =
+      GetSettingsForOneTypeFromStore(store(),
+                                     ContentSettingsType::MEDIASTREAM_CAMERA,
+                                     /*incognito=*/true);
+  ASSERT_EQ(1u, rules.size());
+  CheckRule(std::move(rules[0]), pattern, pattern, CONTENT_SETTING_ALLOW);
+}
+
+// Tests observer notifications emitted by `SetExtensionState()`.
+// - Setting the same enabled state emits zero notifications.
+// - Changing enabled state while incognito is disallowed notifies only regular
+//   observers, not incognito observers.
+TEST_F(ContentSettingsStoreTest, SetExtensionStateNotifications) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string ext_id("my_extension");
+
+  // Register an enabled extension with incognito disallowed and rules in both
+  // regular and incognito scopes.
+  RegisterExtension(ext_id);
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kRegular);
+  store()->SetExtensionContentSetting(
+      ext_id, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+
+  ::testing::StrictMock<MockContentSettingsStoreObserver> observer;
+  store()->AddObserver(&observer);
+
+  // Re-enabling an already-enabled extension emits zero notifications.
+  store()->SetExtensionState(ext_id, /*is_enabled=*/true);
+  Mock::VerifyAndClear(&observer);
+
+  // Disabling the extension notifies only regular observers because incognito
+  // is disallowed. Disabling it a second time emits zero notifications.
+  EXPECT_CALL(observer, OnContentSettingChanged(ext_id, /*incognito=*/false));
+  store()->SetExtensionState(ext_id, /*is_enabled=*/false);
+  store()->SetExtensionState(ext_id, /*is_enabled=*/false);
+  Mock::VerifyAndClear(&observer);
+  store()->RemoveObserver(&observer);
+}
+
+// Tests that `UnregisterExtension()` notifies incognito observers only when the
+// unregistered extension was allowed in incognito.
+TEST_F(ContentSettingsStoreTest, UnregisterExtensionIncognitoNotification) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string ext_disallowed("ext_disallowed");
+  const std::string ext_allowed("ext_allowed");
+
+  // Register two enabled extensions with incognito rules, one disallowed and
+  // one allowed in incognito.
+  RegisterExtension(ext_disallowed, /*is_incognito_enabled=*/false);
+  store()->SetExtensionContentSetting(
+      ext_disallowed, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  RegisterExtension(ext_allowed, /*is_incognito_enabled=*/true);
+  store()->SetExtensionContentSetting(
+      ext_allowed, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+
+  ::testing::StrictMock<MockContentSettingsStoreObserver> observer;
+  store()->AddObserver(&observer);
+
+  // Unregistering the incognito-disallowed extension emits zero notifications.
+  store()->UnregisterExtension(ext_disallowed);
+  Mock::VerifyAndClear(&observer);
+
+  // Unregistering the incognito-allowed extension notifies incognito observers.
+  EXPECT_CALL(observer,
+              OnContentSettingChanged(ext_allowed, /*incognito=*/true));
+  store()->UnregisterExtension(ext_allowed);
+  Mock::VerifyAndClear(&observer);
+  store()->RemoveObserver(&observer);
+}
+
+// Tests observer notifications emitted by `SetExtensionIncognitoState()`:
+// - Toggling incognito on an enabled extension with only
+//   `kIncognitoSessionOnly` rules notifies `incognito=true` observers.
+// - Toggling incognito on an enabled extension with only `kRegular` rules
+//   emits zero notifications.
+// - Toggling incognito on an unregistered extension emits zero notifications.
+TEST_F(ContentSettingsStoreTest, SetExtensionIncognitoStateNotifications) {
+  const GURL url("https://example.com/");
+  const ContentSettingsPattern pattern = ContentSettingsPattern::FromURL(url);
+  const std::string ext_session("ext_session");
+  const std::string ext_regular("ext_regular");
+
+  // Register two enabled extensions: one with only a session-only incognito
+  // rule and one with only a regular rule.
+  RegisterExtension(ext_session);
+  store()->SetExtensionContentSetting(
+      ext_session, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kIncognitoSessionOnly);
+  RegisterExtension(ext_regular);
+  store()->SetExtensionContentSetting(
+      ext_regular, pattern, pattern, ContentSettingsType::COOKIES,
+      CONTENT_SETTING_ALLOW, ChromeSettingScope::kRegular);
+
+  ::testing::StrictMock<MockContentSettingsStoreObserver> observer;
+  store()->AddObserver(&observer);
+
+  // Enabling and disabling incognito for the session-only extension each emit
+  // one incognito notification even when `kIncognitoPersistent` is empty.
+  EXPECT_CALL(observer,
+              OnContentSettingChanged(ext_session, /*incognito=*/true));
+  store()->SetExtensionIncognitoState(ext_session,
+                                      /*is_incognito_enabled=*/true);
+  Mock::VerifyAndClear(&observer);
+
+  EXPECT_CALL(observer,
+              OnContentSettingChanged(ext_session, /*incognito=*/true));
+  store()->SetExtensionIncognitoState(ext_session,
+                                      /*is_incognito_enabled=*/false);
+  Mock::VerifyAndClear(&observer);
+
+  // Toggling incognito for an extension with only regular rules or an
+  // unregistered extension emits zero notifications.
+  store()->SetExtensionIncognitoState(ext_regular,
+                                      /*is_incognito_enabled=*/true);
+  store()->SetExtensionIncognitoState("unregistered",
+                                      /*is_incognito_enabled=*/true);
+  Mock::VerifyAndClear(&observer);
+  store()->RemoveObserver(&observer);
 }
 
 TEST_F(ContentSettingsStoreTest, SetFromList) {

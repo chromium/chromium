@@ -52,6 +52,9 @@ struct ContentSettingsStore::ExtensionEntry {
   base::Time install_time;
   // Whether extension is enabled in the profile.
   bool enabled;
+  // Whether the extension is allowed in incognito mode. Defaults to false so
+  // an extension that is registered but not yet loaded fails closed.
+  bool incognito_enabled = false;
   // Content settings.
   OriginValueMap settings;
   // Persistent incognito content settings.
@@ -86,6 +89,9 @@ std::unique_ptr<RuleIterator> ContentSettingsStore::GetRuleIterator(
 
     std::unique_ptr<RuleIterator> rule_it;
     if (incognito) {
+      if (!entry->incognito_enabled) {
+        continue;
+      }
       rule_it = entry->incognito_session_only_settings.GetRuleIterator(type);
       if (rule_it)
         iterators.push_back(std::move(rule_it));
@@ -118,6 +124,9 @@ std::unique_ptr<content_settings::Rule> ContentSettingsStore::GetRule(
     }
 
     if (off_the_record) {
+      if (!entry->incognito_enabled) {
+        continue;
+      }
       {
         base::AutoLock lock(entry->incognito_session_only_settings.GetLock());
         result = entry->incognito_session_only_settings.GetRule(
@@ -260,6 +269,18 @@ void ContentSettingsStore::UnregisterExtension(
     NotifyOfContentSettingChanged(ext_id, true);
 }
 
+// static
+bool ContentSettingsStore::HasIncognitoSettings(const ExtensionEntry& entry) {
+  {
+    base::AutoLock map_lock(entry.incognito_persistent_settings.GetLock());
+    if (!entry.incognito_persistent_settings.empty()) {
+      return true;
+    }
+  }
+  base::AutoLock map_lock(entry.incognito_session_only_settings.GetLock());
+  return !entry.incognito_session_only_settings.empty();
+}
+
 void ContentSettingsStore::ShouldNotifyForEntry(const ExtensionEntry& entry,
                                                 bool* notify,
                                                 bool* notify_incognito) {
@@ -267,14 +288,7 @@ void ContentSettingsStore::ShouldNotifyForEntry(const ExtensionEntry& entry,
     base::AutoLock map_lock(entry.settings.GetLock());
     *notify = !entry.settings.empty();
   }
-  {
-    base::AutoLock map_lock(entry.incognito_persistent_settings.GetLock());
-    *notify_incognito = !entry.incognito_persistent_settings.empty();
-  }
-  if (!*notify_incognito) {
-    base::AutoLock map_lock(entry.incognito_session_only_settings.GetLock());
-    *notify_incognito = !entry.incognito_session_only_settings.empty();
-  }
+  *notify_incognito = entry.incognito_enabled && HasIncognitoSettings(entry);
 }
 
 void ContentSettingsStore::SetExtensionState(
@@ -284,8 +298,9 @@ void ContentSettingsStore::SetExtensionState(
   {
     base::AutoLock lock(lock_);
     ExtensionEntry* entry = FindEntry(ext_id);
-    if (!entry)
+    if (!entry || entry->enabled == is_enabled) {
       return;
+    }
 
     ShouldNotifyForEntry(*entry, &notify, &notify_incognito);
     entry->enabled = is_enabled;
@@ -294,6 +309,27 @@ void ContentSettingsStore::SetExtensionState(
     NotifyOfContentSettingChanged(ext_id, false);
   if (notify_incognito)
     NotifyOfContentSettingChanged(ext_id, true);
+}
+
+void ContentSettingsStore::SetExtensionIncognitoState(
+    const std::string& ext_id,
+    bool is_incognito_enabled) {
+  bool notify_incognito = false;
+  {
+    base::AutoLock lock(lock_);
+    ExtensionEntry* entry = FindEntry(ext_id);
+    if (!entry || entry->incognito_enabled == is_incognito_enabled) {
+      return;
+    }
+
+    entry->incognito_enabled = is_incognito_enabled;
+    if (entry->enabled) {
+      notify_incognito = HasIncognitoSettings(*entry);
+    }
+  }
+  if (notify_incognito) {
+    NotifyOfContentSettingChanged(ext_id, /*incognito=*/true);
+  }
 }
 
 OriginValueMap* ContentSettingsStore::GetValueMap(const std::string& ext_id,

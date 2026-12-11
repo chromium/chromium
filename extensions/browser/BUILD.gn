@@ -1065,6 +1065,7 @@ source_set("unit_tests") {
   sources = [
     "api/alarms/alarms_api_unittest.cc",
     "api/api_resource_manager_unittest.cc",
+    "api/content_settings/content_settings_service_unittest.cc",
     "api/content_settings/content_settings_store_unittest.cc",
     "api/content_settings/content_settings_unittest.cc",
     "api/cookies/cookies_helpers_unittest.cc",
