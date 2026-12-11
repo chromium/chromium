@@ -177,7 +177,8 @@ class NativeInputMethodEngineObserver : public InputMethodEngineObserver,
   void OnConnectionFactoryBound(bool bound);
 
   void ConnectToImeService(const std::string& engine_id);
-  void DisconnectFromImeService();
+  void ResetEngineConnection();
+  void OnInputEngineManagerDisconnected();
 
   void HandleOnFocusAsyncForNativeMojoEngine(
       const std::string& engine_id,

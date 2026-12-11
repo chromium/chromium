@@ -550,10 +550,6 @@ MultiWordSuggestionType ToUmaSuggestionType(
   }
 }
 
-void OnError() {
-  LOG(ERROR) << "IME Service connection error";
-}
-
 InputFieldContext CreateInputFieldContext(
     const AssistiveSuggesterSwitch::EnabledSuggestions& enabled_suggestions) {
   return InputFieldContext{
@@ -756,13 +752,13 @@ void NativeInputMethodEngineObserver::ConnectToImeService(
     auto* ime_manager = InputMethodManager::Get();
     ime_manager->ConnectInputEngineManager(
         remote_manager_.BindNewPipeAndPassReceiver());
-    remote_manager_.set_disconnect_handler(base::BindOnce(&OnError));
+    remote_manager_.set_disconnect_handler(base::BindOnce(
+        &NativeInputMethodEngineObserver::OnInputEngineManagerDisconnected,
+        base::Unretained(this)));
   }
 
   // Deactivate any existing engine.
-  connection_factory_.reset();
-  input_method_.reset();
-  host_receiver_.reset();
+  ResetEngineConnection();
 
   remote_manager_->InitializeConnectionFactory(
       connection_factory_.BindNewPipeAndPassReceiver(),
@@ -784,12 +780,22 @@ void NativeInputMethodEngineObserver::ConnectToImeService(
       base::BindOnce([](bool) {}));
 }
 
-void NativeInputMethodEngineObserver::DisconnectFromImeService() {
-  // Release all Mojo connections to the IME service process.
+void NativeInputMethodEngineObserver::ResetEngineConnection() {
+  // Release active engine connections while keeping remote_manager_ bound so
+  // InitializeConnectionFactory() calls stay FIFO-ordered on a single pipe.
+  // remote_manager_ is reset in OnInputEngineManagerDisconnected() on service
+  // teardown or crash.
   connection_factory_.reset();
-  remote_manager_.reset();
   input_method_.reset();
   host_receiver_.reset();
+}
+
+void NativeInputMethodEngineObserver::OnInputEngineManagerDisconnected() {
+  if (IsInputMethodBound()) {
+    LOG(ERROR) << "IME Service connection error";
+  }
+  ResetEngineConnection();
+  remote_manager_.reset();
 }
 
 void NativeInputMethodEngineObserver::OnFocusAck(
@@ -843,14 +849,14 @@ void NativeInputMethodEngineObserver::OnActivate(const std::string& engine_id) {
          (is_login_screen ||
           (!IsPhysicalKeyboardAutocorrectEnabled(prefs_, engine_id) &&
            !IsPredictiveWritingEnabled(prefs_, engine_id))))) {
-      DisconnectFromImeService();
+      ResetEngineConnection();
     } else {
       ConnectToImeService(engine_id);
     }
     return;
   }
 
-  DisconnectFromImeService();
+  ResetEngineConnection();
 
   // It is possible that the extension has missed changes to the input
   // method options because the options were changed while it was sleeping.
@@ -1077,7 +1083,7 @@ void NativeInputMethodEngineObserver::OnReset(const std::string& engine_id) {
 
 void NativeInputMethodEngineObserver::OnDeactivated(
     const std::string& engine_id) {
-  DisconnectFromImeService();
+  ResetEngineConnection();
   ime_base_observer_->OnDeactivated(engine_id);
 }
 

@@ -10,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/ash/browser_delegate/browser_controller_impl.h"
 #include "chrome/browser/ash/input_method/autocorrect_prefs.h"
@@ -97,6 +98,8 @@ class MockInputMethod : public ime::mojom::InputMethod {
   void Bind(
       mojo::PendingAssociatedReceiver<ime::mojom::InputMethod> receiver,
       mojo::PendingAssociatedRemote<ime::mojom::InputMethodHost> pending_host) {
+    receiver_.reset();
+    host.reset();
     receiver_.Bind(std::move(receiver));
     host.Bind(std::move(pending_host));
   }
@@ -210,6 +213,7 @@ class FakeConnectionFactory : public ime::mojom::ConnectionFactory {
   }
 
   void Bind(mojo::PendingReceiver<ime::mojom::ConnectionFactory> receiver) {
+    connection_factory_.reset();
     connection_factory_.Bind(std::move(receiver));
   }
 
@@ -254,7 +258,15 @@ class TestInputMethodManager : public MockInputMethodManager {
 
   void ConnectInputEngineManager(
       mojo::PendingReceiver<ime::mojom::InputEngineManager> receiver) override {
+    ++connect_input_engine_manager_call_count_;
+    receiver_.reset();
     receiver_.Bind(std::move(receiver));
+  }
+
+  void DisconnectInputEngineManager() { receiver_.reset(); }
+
+  int connect_input_engine_manager_call_count() const {
+    return connect_input_engine_manager_call_count_;
   }
 
   ImeKeyboard* GetImeKeyboard() override { return &ime_keyboard_; }
@@ -263,6 +275,7 @@ class TestInputMethodManager : public MockInputMethodManager {
   FakeImeKeyboard ime_keyboard_;
   TestInputEngineManager test_input_engine_manager_;
   mojo::Receiver<ime::mojom::InputEngineManager> receiver_;
+  int connect_input_engine_manager_call_count_ = 0;
 };
 
 class NativeInputMethodEngineTest : public ::testing::Test {
@@ -442,6 +455,46 @@ TEST_F(NativeInputMethodEngineTest, EnableInitializesConnection) {
 
   EXPECT_TRUE(engine.IsConnectedForTesting());
   EXPECT_TRUE(mock_input_method.host.is_bound());
+}
+
+// Verifies that Disable()/Enable() cycles reuse the same InputEngineManager
+// pipe, and that disconnecting the pipe resets state so a later Enable() binds
+// a fresh pipe.
+TEST_F(NativeInputMethodEngineTest, ReusesInputEngineManagerUntilDisconnected) {
+  TestingProfile testing_profile;
+  SetEmptyPrefs(testing_profile);
+  SetInputMethodOptions(testing_profile, /*autocorrect_enabled=*/true,
+                        /*predictive_writing_enabled=*/false);
+
+  testing::StrictMock<MockInputMethod> mock_input_method;
+  ScopedInputMethodManagerForTesting<TestInputMethodManager>
+      input_method_manager(&mock_input_method);
+  NativeInputMethodEngine engine;
+  engine.Initialize(std::make_unique<StubInputMethodEngineObserver>(),
+                    /*extension_id=*/"", &testing_profile);
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();
+  EXPECT_TRUE(engine.IsConnectedForTesting());
+  EXPECT_EQ(input_method_manager->connect_input_engine_manager_call_count(), 1);
+
+  engine.Disable();
+  EXPECT_FALSE(engine.IsConnectedForTesting());
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();
+  EXPECT_TRUE(engine.IsConnectedForTesting());
+  EXPECT_EQ(input_method_manager->connect_input_engine_manager_call_count(), 1);
+
+  // Simulating IME service teardown/crash should reset and reconnect on Enable.
+  input_method_manager->DisconnectInputEngineManager();
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !engine.IsConnectedForTesting(); }));
+
+  engine.Enable(kEngineIdUs);
+  engine.FlushForTesting();
+  EXPECT_TRUE(engine.IsConnectedForTesting());
+  EXPECT_EQ(input_method_manager->connect_input_engine_manager_call_count(), 2);
 }
 
 TEST_F(NativeInputMethodEngineTest, FocusCallsRightMojoFunctions) {
@@ -1341,6 +1394,9 @@ TEST_F(NativeInputMethodEngineWithRenderViewHostTest,
       test_recorder.GetEntriesByName("InputMethod.NonCompliantApi");
   ukm::TestAutoSetUkmRecorder::ExpectEntryMetric(
       entries[0], "NonCompliantOperation", 1);  // kSetCompositionText
+
+  // Clear global IMEBridge focus state before destroying `ime`.
+  ime.SetFocusedTextInputClient(nullptr);
 }
 
 }  // namespace
