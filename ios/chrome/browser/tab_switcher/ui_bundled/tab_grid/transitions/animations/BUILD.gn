@@ -29,7 +29,6 @@ source_set("animations") {
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid:grid_ui_constants",
     "//ios/chrome/common/ui/colors",
-    "//ios/chrome/common/ui/util",
   ]
 }
 
@@ -41,8 +40,10 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/shared/ui/elements",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/test:test_support",
+    "//ios/chrome/test/app:test_support",
     "//testing/gtest",
     "//third_party/ocmock",
     "//ui/base:test_support",

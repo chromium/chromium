@@ -20,6 +20,7 @@
                    shouldScaleTopToolbar:(BOOL)shouldScaleTopToolbar
                                incognito:(BOOL)incognito
                         topToolbarHidden:(BOOL)topToolbarHidden
+                              sideInsets:(UIEdgeInsets)sideInsets
                           commandHandler:(id<TabGridCommands>)handler {
   self = [super init];
   if (self) {
@@ -37,6 +38,7 @@
     _shouldScaleTopToolbar = shouldScaleTopToolbar;
     _incognito = incognito;
     _topToolbarHidden = topToolbarHidden;
+    _sideInsets = sideInsets;
     _handler = handler;
   }
   return self;

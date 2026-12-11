@@ -13,7 +13,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_utils.h"
-#import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
 @implementation TabToGridAnimation {
   // The animation parameters for the current animation.
@@ -43,20 +42,30 @@
   UIView* pinnedTabsView = _animationParameters.pinnedTabs.view;
   BOOL isActiveCellPinned = _animationParameters.activeCellPinned;
   BOOL isTopToolbarHidden = _animationParameters.topToolbarHidden;
+  UIEdgeInsets sideInsets = _animationParameters.sideInsets;
 
-  // Ratio of destination frame width over the current frame width.
+  // Only the content area, beside the vertical sidebar's columns, is zoomed
+  // into the grid cell.
+  CGRect bounds = animatedView.bounds;
+  CGRect contentRect = TabGridAnimationContentRect(bounds, sideInsets);
+  CGFloat contentX = CGRectGetMinX(contentRect);
+  CGFloat contentWidth = CGRectGetWidth(contentRect);
+
+  // Ratio of destination frame width over the current content width.
   CGFloat destinationOverCurrentFrameRatio =
-      destinationFrame.size.width / animatedView.frame.size.width;
+      destinationFrame.size.width / contentWidth;
 
   // Create top toolbar background view, add the snapshot to it and insert them
   // into the animated view, correctly positioned.
   UIView* topToolbarBackground = CreateToolbarSnapshotBackgroundView(
-      topToolbarSnapshotView, animatedView, isIncognito, NO, CGRectZero);
+      topToolbarSnapshotView, animatedView, isIncognito, NO, CGRectZero,
+      contentX);
 
   // Create bottom toolbar background view, add the snapshot to it and insert
   // them into the animated view, correctly positioned.
   UIView* bottomToolbarBackground = CreateToolbarSnapshotBackgroundView(
-      bottomToolbarSnapshotView, animatedView, isIncognito, YES, originFrame);
+      bottomToolbarSnapshotView, animatedView, isIncognito, YES, originFrame,
+      contentX);
 
   // Add the content snapshot to animated view.
   TopAlignedImageView* contentImageView = [[TopAlignedImageView alloc] init];
@@ -65,9 +74,9 @@
   [animatedView addSubview:contentImageView];
 
   // Create and set the content snapshot's frame.
-  CGRect imageViewOriginFrame = CGRectMake(
-      0, topToolbarHeight, originFrame.size.width, contentSnapshot.size.height);
-  contentImageView.frame = imageViewOriginFrame;
+  contentImageView.frame = TabGridAnimationSnapshotFrame(
+      contentRect, originFrame.size.width, contentSnapshot.size.width,
+      topToolbarHeight, contentSnapshot.size.height);
 
   // Needed so that the contentImageView's innerImageView frame is not
   // CGRectZero when the animation starts.
@@ -78,23 +87,24 @@
   // and apply the new aspect ratio during the animation.
   int gridCellCornerRadius =
       kGridCellCornerRadius / destinationOverCurrentFrameRatio;
-  CGFloat bottomCrop = ((animatedView.frame.size.height - topToolbarHeight) *
+  CGFloat bottomCrop = ((bounds.size.height - topToolbarHeight) *
                         destinationOverCurrentFrameRatio) -
                        destinationFrame.size.height;
 
   UIBezierPath* croppedToolbarPath =
       CreateTabGridAnimationRoundedRectPathWithInsets(
-          animatedView.frame, bottomCrop / destinationOverCurrentFrameRatio,
+          bounds, sideInsets, bottomCrop / destinationOverCurrentFrameRatio,
           topToolbarHeight, gridCellCornerRadius);
 
   // Create new path that follows device corner radius, and doesn't crop the
-  // toolbars.
+  // toolbars. It excludes the columns from the start, so that the browser's
+  // vertical sidebar doesn't zoom with the content and the tab grid's one shows
+  // through instead.
   UIBezierPath* noCropPath =
-      [UIBezierPath bezierPathWithRoundedRect:animatedView.bounds
-                                 cornerRadius:DeviceCornerRadius()];
+      TabGridAnimationContentPath(bounds, sideInsets, DeviceCornerRadius());
 
   // Set the mask on the animated view.
-  CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(animatedView.frame);
+  CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(bounds);
   mask.path = croppedToolbarPath.CGPath;
   animatedView.layer.mask = mask;
 
@@ -110,15 +120,9 @@
   [animatedView.layer.mask addAnimation:animation forKey:@"maskAnimation"];
 
   // Active tab grid blur animation setup.
-  UIVisualEffectView* activeGridBlurView = nil;
-  if (!UIAccessibilityIsReduceTransparencyEnabled()) {
-    activeGridBlurView = [[UIVisualEffectView alloc]
-        initWithEffect:[UIBlurEffect effectWithStyle:kTabGridBlurStyle]];
-    activeGridBlurView.translatesAutoresizingMaskIntoConstraints = NO;
-    [animatedView.superview insertSubview:activeGridBlurView
-                             belowSubview:animatedView];
-    AddSameConstraints(activeGridBlurView.superview, activeGridBlurView);
-  }
+  UIVisualEffectView* activeGridBlurView = AddTabGridAnimationBlurView(
+      animatedView, [UIBlurEffect effectWithStyle:kTabGridBlurStyle],
+      sideInsets);
 
   [animatedView.superview setNeedsLayout];
   [animatedView.superview layoutIfNeeded];
@@ -150,9 +154,11 @@
         destinationOverCurrentFrameRatio, destinationOverCurrentFrameRatio);
 
     // Compensate for mask height difference, translate scaled animated view to
-    // be top-aligned with the originFrame.
+    // be top-aligned with the destinationFrame, and so that the content area's
+    // left edge is on the destinationFrame's one.
     CGRect newFrame = animatedView.frame;
     newFrame.origin = destinationFrame.origin;
+    newFrame.origin.x -= contentX * destinationOverCurrentFrameRatio;
     newFrame.origin.y -= topToolbarHeight * destinationOverCurrentFrameRatio;
     animatedView.frame = newFrame;
   };

@@ -56,6 +56,12 @@
 // Whether the top toolbar is hidden during the animation.
 @property(nonatomic, assign, readonly) BOOL topToolbarHidden;
 
+// The left and right insets of the content area in `animatedView`: the
+// vertical sidebar's column on a folded iPhone Duo, zero elsewhere. The
+// animations only zoom the content area and keep `animatedView` masked out of
+// the columns, so that the sidebar stays still.
+@property(nonatomic, assign, readonly) UIEdgeInsets sideInsets;
+
 // The command handler that conforms to the TabGridCommands protocol.
 @property(nonatomic, weak, readonly) id<TabGridCommands> handler;
 
@@ -73,6 +79,7 @@
                    shouldScaleTopToolbar:(BOOL)shouldScaleTopToolbar
                                incognito:(BOOL)incognito
                         topToolbarHidden:(BOOL)topToolbarHidden
+                              sideInsets:(UIEdgeInsets)sideInsets
                           commandHandler:(id<TabGridCommands>)handler
     NS_DESIGNATED_INITIALIZER;
 

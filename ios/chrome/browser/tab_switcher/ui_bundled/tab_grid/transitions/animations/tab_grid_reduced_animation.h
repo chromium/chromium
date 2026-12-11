@@ -13,8 +13,13 @@
 // from the center of the screen.
 @interface TabGridReducedAnimation : NSObject <TabGridTransitionAnimation>
 
+// `sideInsets` are the left and right insets of the content area in
+// `animatedView`: the vertical sidebar's column on a folded iPhone Duo, zero
+// elsewhere. The column is masked out during the animation, so that the
+// browser's vertical sidebar doesn't scale or fade with the content.
 - (instancetype)initWithAnimatedView:(UIView*)animatedView
                       beingPresented:(BOOL)beingPresented
+                          sideInsets:(UIEdgeInsets)sideInsets
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

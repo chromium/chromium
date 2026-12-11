@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_handler.h"
 
+#import <algorithm>
+
 #import "base/check.h"
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/browser_layout_state.h"
@@ -13,6 +15,7 @@
 #import "ios/chrome/browser/shared/ui/util/named_guide.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
+#import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/grid_to_tab_animation.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_reduced_animation.h"
@@ -144,6 +147,7 @@ enum class TabGridTransitionType {
   }
 
   CGRect contentAreaFrame = [self contentAreaFrame];
+  UIEdgeInsets sideInsets = [self contentAreaSideInsets];
 
   // No top toolbar snapshot for regular browser NTPs in grid to tab
   // animations. `shouldHideTopToolbar` is not directly used here as the
@@ -157,7 +161,8 @@ enum class TabGridTransitionType {
   if (!shouldSkipTopToolbarSnapshot) {
     _topToolbarSnapshotView =
         [self snapshotOfViewPortionAboveRect:browserLayout.view
-                                  middleRect:contentAreaFrame];
+                                  middleRect:contentAreaFrame
+                                  sideInsets:sideInsets];
   }
 
   CHECK(_browserLayoutState, base::NotFatalUntil::M155);
@@ -165,7 +170,8 @@ enum class TabGridTransitionType {
       _browserLayoutState.toolbarPosition == ToolbarPosition::kBottom) {
     _bottomToolbarSnapshotView =
         [self snapshotOfViewPortionBelowRect:browserLayout.view
-                                  middleRect:contentAreaFrame];
+                                  middleRect:contentAreaFrame
+                                  sideInsets:sideInsets];
   }
 }
 
@@ -353,8 +359,8 @@ enum class TabGridTransitionType {
       animation = [[TabGridReducedAnimation alloc]
           initWithAnimatedView:_params->browser_layout_view_controller.view
                 beingPresented:_params->direction ==
-                               TabGridTransitionDirection::
-                                   kFromTabGridToBrowser];
+                               TabGridTransitionDirection::kFromTabGridToBrowser
+                    sideInsets:[self contentAreaSideInsets]];
       break;
     }
 
@@ -422,16 +428,21 @@ enum class TabGridTransitionType {
           shouldScaleTopToolbar:scaleTopToolbar
                       incognito:_incognito
                topToolbarHidden:topToolbarHidden
+                     sideInsets:[self contentAreaSideInsets]
                  commandHandler:_params->handler];
 }
 
-// Returns a snapshot of the portion of the view that is above the given rect.
+// Returns a snapshot of the portion of the view that is above the given rect,
+// without the `sideInsets` columns.
 - (UIView*)snapshotOfViewPortionAboveRect:(UIView*)view
-                               middleRect:(CGRect)rect {
+                               middleRect:(CGRect)rect
+                               sideInsets:(UIEdgeInsets)sideInsets {
   if (view != nil && rect.origin.y > 0) {
     // `topRect` starts from the origin of the view, and ends at the top of
-    // `rect`.
-    CGRect topRect = CGRectMake(0, 0, view.bounds.size.width, rect.origin.y);
+    // `rect`. It excludes the vertical sidebar's column, which stays still
+    // during the transition.
+    CGRect topRect = UIEdgeInsetsInsetRect(
+        CGRectMake(0, 0, view.bounds.size.width, rect.origin.y), sideInsets);
     return [view resizableSnapshotViewFromRect:topRect
                             afterScreenUpdates:YES
                                  withCapInsets:UIEdgeInsetsZero];
@@ -440,18 +451,21 @@ enum class TabGridTransitionType {
   return nil;
 }
 
-// Returns a snapshot of the portion of the view that is below the given rect.
+// Returns a snapshot of the portion of the view that is below the given rect,
+// without the `sideInsets` columns.
 - (UIView*)snapshotOfViewPortionBelowRect:(UIView*)view
-                               middleRect:(CGRect)rect {
+                               middleRect:(CGRect)rect
+                               sideInsets:(UIEdgeInsets)sideInsets {
   CGSize viewSize = view.bounds.size;
   CGFloat middleRectBottom = CGRectGetMaxY(rect);
   CGFloat bottomHeight = viewSize.height - middleRectBottom;
 
   if (bottomHeight > 0) {
     // `bottomRect` start at the bottom of `rect` and ends at the bottom of
-    // `view`.
-    CGRect bottomRect =
-        CGRectMake(0, middleRectBottom, viewSize.width, bottomHeight);
+    // `view`. It excludes the vertical sidebar's column, like `topRect` above.
+    CGRect bottomRect = UIEdgeInsetsInsetRect(
+        CGRectMake(0, middleRectBottom, viewSize.width, bottomHeight),
+        sideInsets);
     return [view resizableSnapshotViewFromRect:bottomRect
                             afterScreenUpdates:YES
                                  withCapInsets:UIEdgeInsetsZero];
@@ -476,6 +490,31 @@ enum class TabGridTransitionType {
   NamedGuide* contentAreaGuide = [browserLayout contentAreaGuide];
   return [contentAreaGuide.owningView convertRect:contentAreaGuide.layoutFrame
                                            toView:browserLayout.view];
+}
+
+// Returns the left and right insets of the content area in the browser
+// layout's view. The content area guide is beside the vertical sidebar's
+// column on a folded iPhone Duo (see `-updateVerticalSidebarInsets` in
+// `BrowserViewController`), so these are the column's insets, and zero
+// elsewhere. The transition only zooms the content area, so the column stays
+// still.
+- (UIEdgeInsets)contentAreaSideInsets {
+  if (!IsDuoVerticalBarSupported()) {
+    return UIEdgeInsetsZero;
+  }
+  CGRect contentAreaFrame = [self contentAreaFrame];
+  CGRect bounds = _params->browser_layout_view_controller.view.bounds;
+  if (CGRectIsEmpty(contentAreaFrame) || CGRectIsEmpty(bounds)) {
+    return UIEdgeInsetsZero;
+  }
+  CGFloat left = std::max<CGFloat>(
+      0, CGRectGetMinX(contentAreaFrame) - CGRectGetMinX(bounds));
+  CGFloat right = std::max<CGFloat>(
+      0, CGRectGetMaxX(bounds) - CGRectGetMaxX(contentAreaFrame));
+  if (left + right >= CGRectGetWidth(bounds)) {
+    return UIEdgeInsetsZero;
+  }
+  return UIEdgeInsetsMake(0, left, 0, right);
 }
 
 @end

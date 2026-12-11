@@ -10,7 +10,39 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_parameters.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/animations/tab_grid_animation_utils.h"
-#import "ios/chrome/common/ui/util/constraints_ui_util.h"
+
+namespace {
+
+// Relative start time of the vertical sidebar columns' fade-in, which lasts
+// until the end of the main animation.
+constexpr CGFloat kColumnsFadeInRelativeStartTime = 0.8;
+
+// Returns a mask sublayer covering the `side_insets` columns of `bounds`, or
+// nil if there is no column. It reveals the browser's vertical sidebar when
+// opaque.
+CAShapeLayer* CreateColumnsMaskLayer(CGRect bounds, UIEdgeInsets side_insets) {
+  if (!TabGridAnimationHasColumns(side_insets)) {
+    return nil;
+  }
+  UIBezierPath* path = [UIBezierPath bezierPath];
+  CGRect column;
+  CGRect remainder;
+  if (side_insets.left > 0) {
+    CGRectDivide(bounds, &column, &remainder, side_insets.left, CGRectMinXEdge);
+    [path appendPath:[UIBezierPath bezierPathWithRect:column]];
+  }
+  if (side_insets.right > 0) {
+    CGRectDivide(bounds, &column, &remainder, side_insets.right,
+                 CGRectMaxXEdge);
+    [path appendPath:[UIBezierPath bezierPathWithRect:column]];
+  }
+  CAShapeLayer* layer = [CAShapeLayer layer];
+  layer.frame = bounds;
+  layer.path = path.CGPath;
+  return layer;
+}
+
+}  // namespace
 
 @implementation GridToTabAnimation {
   // The animation parameters for the current animation.
@@ -36,47 +68,57 @@
       _animationParameters.bottomToolbarSnapshotView;
   UIView* activeGridView = _animationParameters.activeGrid.view;
   UIView* pinnedTabsView = _animationParameters.pinnedTabs.view;
+  UIImage* contentSnapshot = _animationParameters.contentSnapshot;
   BOOL isActiveCellPinned = _animationParameters.activeCellPinned;
   BOOL isIncognito = _animationParameters.incognito;
+  UIEdgeInsets sideInsets = _animationParameters.sideInsets;
 
   // Ensure the browser view is "reset".
   animatedView.transform = CGAffineTransformIdentity;
   animatedView.frame = destinationFrame;
 
-  // Ratio of the origin frame width over the destination frame width.
+  // Only the content area, beside the vertical sidebar's columns, is zoomed
+  // from the grid cell.
+  CGRect bounds = animatedView.bounds;
+  CGRect contentRect = TabGridAnimationContentRect(bounds, sideInsets);
+  CGFloat contentX = CGRectGetMinX(contentRect);
+  CGFloat contentWidth = CGRectGetWidth(contentRect);
+
+  // Ratio of the origin frame width over the destination content width.
   CGFloat originOverDestinationFrameRatio =
-      originFrame.size.width / destinationFrame.size.width;
+      originFrame.size.width / contentWidth;
 
   // Create top toolbar background view, add the snapshot to it and insert them
   // into the animated view, correctly positioned.
   UIView* topToolbarBackground = CreateToolbarSnapshotBackgroundView(
-      topToolbarSnapshotView, animatedView, isIncognito, NO, CGRectZero);
+      topToolbarSnapshotView, animatedView, isIncognito, NO, CGRectZero,
+      contentX);
 
   // Create bottom toolbar background view, add the snapshot to it and insert
   // them into the animated view, correctly positioned.
   UIView* bottomToolbarBackground = CreateToolbarSnapshotBackgroundView(
       bottomToolbarSnapshotView, animatedView, isIncognito, YES,
-      destinationFrame);
+      destinationFrame, contentX);
 
   // Add the content snapshot to the animated view.
   TopAlignedImageView* contentImageView = [[TopAlignedImageView alloc] init];
-  contentImageView.image = _animationParameters.contentSnapshot;
+  contentImageView.image = contentSnapshot;
   contentImageView.alpha = 1;
   [animatedView addSubview:contentImageView];
 
   // Create and set the content snapshot's frame.
   CGFloat originFrameAspectRatio =
       originFrame.size.width / originFrame.size.height;
-  CGRect imageViewOriginFrame =
-      CGRectMake(0, topToolbarHeight, destinationFrame.size.width,
-                 destinationFrame.size.width / originFrameAspectRatio);
+  CGRect imageViewOriginFrame = TabGridAnimationSnapshotFrame(
+      contentRect, destinationFrame.size.width, contentSnapshot.size.width,
+      topToolbarHeight, contentWidth / originFrameAspectRatio);
   contentImageView.frame = imageViewOriginFrame;
 
   // Create the content snapshot's destination frame.
-  CGRect imageViewDestinationFrame = CGRectMake(
-      0, topToolbarHeight, destinationFrame.size.width,
+  CGRect imageViewDestinationFrame = imageViewOriginFrame;
+  imageViewDestinationFrame.size.height =
       destinationFrame.size.height -
-          (topToolbarHeight + _animationParameters.bottomToolbarHeight));
+      (topToolbarHeight + _animationParameters.bottomToolbarHeight);
 
   // Needed so that the contentImageView's innerImageView frame is not
   // CGRectZero when the animation starts.
@@ -93,18 +135,37 @@
 
   UIBezierPath* croppedToolbarsPath =
       CreateTabGridAnimationRoundedRectPathWithInsets(
-          animatedView.frame, bottomCrop / originOverDestinationFrameRatio,
+          bounds, sideInsets, bottomCrop / originOverDestinationFrameRatio,
           topToolbarHeight, gridCellCornerRadius);
 
   // Create new path that follows device corner radius, and doesn't crop the
-  // toolbars.
+  // toolbars. It still excludes the columns, so that the browser's vertical
+  // sidebar doesn't zoom with the content.
   UIBezierPath* noCropPath =
-      [UIBezierPath bezierPathWithRoundedRect:animatedView.bounds
-                                 cornerRadius:DeviceCornerRadius()];
+      TabGridAnimationContentPath(bounds, sideInsets, DeviceCornerRadius());
 
   // Set the mask on the animated view.
-  CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(animatedView.frame);
+  CAShapeLayer* mask = CreateTabGridAnimationMaskWithFrame(bounds);
   animatedView.layer.mask = mask;
+
+  // Fade the browser's vertical sidebar in over the tab grid's one, which
+  // shows through the columns until then, at the end of the animation. The
+  // completion then removes the mask.
+  CAShapeLayer* columnsMask = CreateColumnsMaskLayer(bounds, sideInsets);
+  if (columnsMask) {
+    // The path animation below ends before the main animation does: keep the
+    // columns out of the model path, so that only `columnsMask` reveals them.
+    mask.path = noCropPath.CGPath;
+    [mask addSublayer:columnsMask];
+    // The fade-in is delayed with key times: on a sublayer of a mask, an
+    // animation delayed with a `beginTime` doesn't start before the completion.
+    CAKeyframeAnimation* columnsFadeIn =
+        [CAKeyframeAnimation animationWithKeyPath:@"opacity"];
+    columnsFadeIn.values = @[ @0, @0, @1 ];
+    columnsFadeIn.keyTimes = @[ @0, @(kColumnsFadeInRelativeStartTime), @1 ];
+    columnsFadeIn.duration = kGridToTabAnimationDuration;
+    [columnsMask addAnimation:columnsFadeIn forKey:@"columnsFadeIn"];
+  }
 
   // Animate the mask "removal", and from the grid cell corner radius to the
   // device corner radius.
@@ -120,14 +181,8 @@
   [animatedView.layer.mask addAnimation:animation forKey:@"maskAnimation"];
 
   // Active tab grid blur animation setup.
-  UIVisualEffectView* activeGridBlurView = nil;
-  if (!UIAccessibilityIsReduceTransparencyEnabled()) {
-    activeGridBlurView = [[UIVisualEffectView alloc] initWithEffect:nil];
-    activeGridBlurView.translatesAutoresizingMaskIntoConstraints = NO;
-    [animatedView.superview insertSubview:activeGridBlurView
-                             belowSubview:animatedView];
-    AddSameConstraints(activeGridBlurView.superview, activeGridBlurView);
-  }
+  UIVisualEffectView* activeGridBlurView =
+      AddTabGridAnimationBlurView(animatedView, /*effect=*/nil, sideInsets);
 
   [animatedView.superview setNeedsLayout];
   [animatedView.superview layoutIfNeeded];
@@ -151,9 +206,11 @@
   bottomToolbarSnapshotView.alpha = 0.5;
 
   // Compensate for mask height difference, translate scaled animated view to be
-  // top-aligned with the originFrame.
+  // top-aligned with the originFrame, and so that the content area's left edge
+  // is on the originFrame's one.
   CGRect translatedNewFrame = animatedView.frame;
   translatedNewFrame.origin = originFrame.origin;
+  translatedNewFrame.origin.x -= contentX * originOverDestinationFrameRatio;
   translatedNewFrame.origin.y -=
       topToolbarHeight * originOverDestinationFrameRatio;
   animatedView.frame = translatedNewFrame;
