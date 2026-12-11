@@ -12,6 +12,10 @@
 
 class PrefRegistrySimple;
 
+namespace base {
+class CommandLine;
+}  // namespace base
+
 namespace browser_shutdown {
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -152,6 +156,15 @@ enum class ShutdownTrigger {
 void SetShutdownTrigger(ShutdownTrigger trigger);
 
 ShutdownTrigger GetShutdownTriggerForTesting();
+
+// Returns true when `ChromeBrowserMainPartsAsh::PostDestroyThreads()` can
+// terminate the process immediately after `ShutdownPhase::kDone`, skipping
+// `AtExitManager`, `exit()` handlers, and static destructors. Must be called
+// while `MetricsService` is still active so `kExitAtShutdownDone` activates in
+// UMA.
+bool ShouldTerminateAtShutdownDone(bool is_integration_test,
+                                   int result_code,
+                                   const base::CommandLine& command_line);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 // There are various situations where the browser process should continue to

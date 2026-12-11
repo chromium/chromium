@@ -32,6 +32,7 @@
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -43,6 +44,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/path_service.h"
+#include "base/process/process.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
 #include "base/system/sys_info.h"
@@ -52,6 +54,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/branding_buildflags.h"
+#include "build/chromeos_buildflags.h"
 #include "build/config/chromebox_for_meetings/buildflags.h"  // PLATFORM_CFM
 #include "build/config/cuttlefish/buildflags.h"  // PLATFORM_CUTTLEFISH
 #include "build/config/squid/buildflags.h"       // PLATFORM_SQUID
@@ -340,6 +343,10 @@
 #include "chrome/browser/ash/printing/local_printer_impl.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS_DEVICE)
+#include "components/crash/core/app/crashpad.h"
+#endif  // BUILDFLAG(IS_CHROMEOS_DEVICE)
+
 namespace ash {
 
 namespace {
@@ -390,6 +397,12 @@ void ShillSetPropertyErrorCallback(std::string_view property_name,
                                    const std::string& error_message) {
   NET_LOG(ERROR) << "Failed to set shill property " << property_name
                  << ", error:" << error_name << ", message: " << error_message;
+}
+
+void RecordLogoutDone() {
+  BootTimesRecorder* const boot_times_recorder = BootTimesRecorder::Get();
+  boot_times_recorder->AddLogoutTimeMarker("LogoutDone", false);
+  boot_times_recorder->WriteLogoutTimes();
 }
 
 }  // namespace
@@ -698,10 +711,9 @@ ChromeBrowserMainPartsAsh::ChromeBrowserMainPartsAsh(bool is_integration_test,
                   base::PassKey<ChromeBrowserMainPartsAsh>())) {}
 
 ChromeBrowserMainPartsAsh::~ChromeBrowserMainPartsAsh() {
-  // To be precise, logout (browser shutdown) is not yet done, but the
-  // remaining work is negligible, hence we say LogoutDone here.
-  BootTimesRecorder::Get()->AddLogoutTimeMarker("LogoutDone", false);
-  BootTimesRecorder::Get()->WriteLogoutTimes();
+  // Fallback for teardown paths that do not terminate at
+  // `ShutdownPhase::kDone` (such as tests, sanitizers, or kill-switch runs).
+  RecordLogoutDone();
 }
 
 // content::BrowserMainParts and ChromeBrowserMainExtraParts overrides ---------
@@ -1746,6 +1758,14 @@ void ChromeBrowserMainPartsAsh::PostMainMessageLoopRun() {
   browser_shutdown::SetShutdownPhase(
       browser_shutdown::ShutdownPhase::kAshPreShell);
 
+  // Cache while `MetricsService` is still active (before
+  // `ChromeBrowserMainParts::PostMainMessageLoopRun()` calls
+  // `MetricsService::Stop()`) so `kExitAtShutdownDone` activates in UMA before
+  // `PostDestroyThreads()` runs.
+  exit_at_shutdown_done_ = browser_shutdown::ShouldTerminateAtShutdownDone(
+      is_integration_test(), result_code(),
+      *base::CommandLine::ForCurrentProcess());
+
   video_conference_manager_client_.reset();
 
   apn_migrator_.reset();
@@ -2084,6 +2104,17 @@ void ChromeBrowserMainPartsAsh::PostDestroyThreads() {
   attestation::AttestationFeatures::Shutdown();
 
   browser_shutdown::SetShutdownPhase(browser_shutdown::ShutdownPhase::kDone);
+
+  if (exit_at_shutdown_done_) {
+    browser_shutdown::RecordShutdownMetrics();
+    RecordLogoutDone();
+#if BUILDFLAG(IS_CHROMEOS_DEVICE)
+    // Normal teardown deletes the crashpad ready file from `AtExitManager`.
+    crash_reporter::DeleteCrashpadIsReadyFile();
+#endif  // BUILDFLAG(IS_CHROMEOS_DEVICE)
+    base::Process::TerminateCurrentProcessImmediately(
+        content::RESULT_CODE_NORMAL_EXIT);
+  }
 }
 
 }  //  namespace ash

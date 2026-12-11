@@ -121,6 +121,7 @@ source_set("impl") {
     sources += [ "application_lifetime_chromeos.cc" ]
     deps += [
       "//ash/constants",
+      "//base:sanitizer_buildflags",
       "//chrome/browser/ash/boot_times_recorder",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_strip",
@@ -276,7 +277,13 @@ if (!is_android) {
 
     if (is_chromeos) {
       sources += [ "application_lifetime_chromeos_unittest.cc" ]
-      deps += [ "//components/crash/core/common:crash_key" ]
+      deps += [
+        "//ash/constants",
+        "//base:clang_profiling_buildflags",
+        "//base:sanitizer_buildflags",
+        "//components/crash/core/common:crash_key",
+        "//content/public/common",
+      ]
     }
 
     if (!is_android && !is_chromeos) {

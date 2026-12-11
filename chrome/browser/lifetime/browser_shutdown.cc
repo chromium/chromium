@@ -63,12 +63,19 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
+#include "base/sanitizer_buildflags.h"
 #include "chrome/browser/ash/boot_times_recorder/boot_times_recorder.h"
 #include "chrome/browser/lifetime/application_lifetime_chromeos.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck
 #include "chrome/browser/ui/tabs/tab_strip_model.h"  // nogncheck
+#include "content/public/common/result_codes.h"
+#include "partition_alloc/buildflags.h"
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+#include "base/allocator/partition_alloc_features.h"
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
@@ -529,6 +536,32 @@ void SetShutdownTrigger(ShutdownTrigger trigger) {
 ShutdownTrigger GetShutdownTriggerForTesting() {
   CheckAccessedOnCorrectThread();
   return g_shutdown_trigger;
+}
+
+bool ShouldTerminateAtShutdownDone(bool is_integration_test,
+                                   int result_code,
+                                   const base::CommandLine& command_line) {
+  CheckAccessedOnCorrectThread();
+  if constexpr (BUILDFLAG(USING_SANITIZER) || BUILDFLAG(USE_CLANG_COVERAGE)) {
+    return false;
+  }
+  // Check `--test-type` in addition to `is_integration_test` because spawned
+  // browser-test child processes pass `--test-type` with
+  // `is_integration_test == false`.
+  if (is_integration_test || command_line.HasSwitch(switches::kTestType) ||
+      result_code != content::RESULT_CODE_NORMAL_EXIT ||
+      !HasShutdownStarted()) {
+    return false;
+  }
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+  // Stand down when DanglingPointerDetector is active so `AtExitManager` still
+  // runs `CheckDanglingRawPtrBufferEmpty` (mirroring `MakeFreeNoOp()`).
+  if (base::FeatureList::IsEnabled(
+          base::features::kPartitionAllocDanglingPtr)) {
+    return false;
+  }
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+  return base::FeatureList::IsEnabled(ash::features::kExitAtShutdownDone);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

@@ -137,6 +137,8 @@ class ChromeBrowserMainParts : public content::BrowserMainParts {
   // Avoid writing test-only conditions in product code if at all possible.
   bool is_integration_test() const { return is_integration_test_; }
 
+  int result_code() const { return result_code_; }
+
  private:
   class ProfileInitManager;
   friend class ChromeBrowserMainPartsTestApi;

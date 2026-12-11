@@ -311,6 +311,12 @@ class ChromeBrowserMainPartsAsh : public ChromeBrowserMainPartsLinux {
   // early, this will be false during PostMainMessageLoopRun(), etc.
   // Used to prevent shutting down classes that were not initialized.
   bool pre_profile_init_called_ = false;
+
+  // Cached before `MetricsService::Stop()` (called later in
+  // `ChromeBrowserMainParts::PostMainMessageLoopRun()`) so
+  // `PostDestroyThreads()` can respect `kExitAtShutdownDone` without activating
+  // trials after UMA stops.
+  bool exit_at_shutdown_done_ = false;
   std::unique_ptr<SigninProfileHandler> signin_profile_handler_;
 
   std::unique_ptr<policy::LockToSingleUserManager> lock_to_single_user_manager_;

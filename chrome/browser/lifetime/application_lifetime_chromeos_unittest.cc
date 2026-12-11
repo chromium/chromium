@@ -6,14 +6,26 @@
 
 #include <string>
 
+#include "ash/constants/ash_features.h"
+#include "base/clang_profiling_buildflags.h"
+#include "base/command_line.h"
+#include "base/sanitizer_buildflags.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chromeos/ash/components/dbus/dbus_thread_manager.h"
 #include "components/crash/core/common/crash_key.h"
+#include "content/public/common/content_switches.h"
+#include "content/public/common/result_codes.h"
 #include "content/public/test/browser_task_environment.h"
+#include "partition_alloc/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+#include "base/allocator/partition_alloc_features.h"
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
 
 namespace chrome {
 
@@ -148,6 +160,62 @@ TEST_F(ApplicationLifetimeChromeosTest,
   histogram_tester.ExpectUniqueSample("Shutdown.ChromeOS.TabsAtShutdown", 0, 1);
   histogram_tester.ExpectUniqueSample("Shutdown.ChromeOS.RenderersAtShutdown",
                                       0, 1);
+}
+
+TEST_F(ApplicationLifetimeChromeosTest, ShouldTerminateAtShutdownDone) {
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+  base::test::ScopedFeatureList disable_dangling;
+  disable_dangling.InitAndDisableFeature(
+      base::features::kPartitionAllocDanglingPtr);
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+
+  const base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+
+  // False before shutdown has started.
+  EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+      /*is_integration_test=*/false, content::RESULT_CODE_NORMAL_EXIT,
+      command_line));
+
+  browser_shutdown::OnShutdownStarting(
+      browser_shutdown::ShutdownType::kEndSession);
+
+  // False for integration tests, test switches, or non-normal exit codes.
+  EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+      /*is_integration_test=*/true, content::RESULT_CODE_NORMAL_EXIT,
+      command_line));
+  EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+      /*is_integration_test=*/false, content::RESULT_CODE_KILLED,
+      command_line));
+
+  base::CommandLine test_command_line(base::CommandLine::NO_PROGRAM);
+  test_command_line.AppendSwitchASCII(switches::kTestType, "browser");
+  EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+      /*is_integration_test=*/false, content::RESULT_CODE_NORMAL_EXIT,
+      test_command_line));
+
+  {
+    base::test::ScopedFeatureList disable_exit;
+    disable_exit.InitAndDisableFeature(ash::features::kExitAtShutdownDone);
+    EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+        /*is_integration_test=*/false, content::RESULT_CODE_NORMAL_EXIT,
+        command_line));
+  }
+
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+  {
+    base::test::ScopedFeatureList enable_dangling;
+    enable_dangling.InitAndEnableFeature(
+        base::features::kPartitionAllocDanglingPtr);
+    EXPECT_FALSE(browser_shutdown::ShouldTerminateAtShutdownDone(
+        /*is_integration_test=*/false, content::RESULT_CODE_NORMAL_EXIT,
+        command_line));
+  }
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
+
+  EXPECT_EQ(browser_shutdown::ShouldTerminateAtShutdownDone(
+                /*is_integration_test=*/false, content::RESULT_CODE_NORMAL_EXIT,
+                command_line),
+            !BUILDFLAG(USING_SANITIZER) && !BUILDFLAG(USE_CLANG_COVERAGE));
 }
 
 }  // namespace chrome

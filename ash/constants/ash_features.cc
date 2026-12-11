@@ -559,6 +559,10 @@ BASE_FEATURE(kEphemeralNetworkPolicies,
 BASE_FEATURE(kESimEmptyActivationCodeSupported,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Terminates the ChromeOS browser process immediately once ShutdownPhase::kDone
+// is reached, skipping exit-time destructors and AtExitManager.
+BASE_FEATURE(kExitAtShutdownDone, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enable or disable use of ordinal (unaccelerated) motion by Exo clients.
 BASE_FEATURE(kExoOrdinalMotion, base::FEATURE_DISABLED_BY_DEFAULT);
 
