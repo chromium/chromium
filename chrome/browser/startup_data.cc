@@ -256,7 +256,9 @@ base::FilePath StartupData::GetProfileBaseNameForStartup(
 
   base::FilePath command_line_profile =
       profiles::GetProfileDirFromCommandLine(command_line, user_data_dir);
-  if (!command_line_profile.empty()) {
+  if (!command_line_profile.empty() &&
+      !profiles::IsProfileDirectoryEphemeralOrDeleted(local_state,
+                                                      command_line_profile)) {
     return command_line_profile;
   }
 

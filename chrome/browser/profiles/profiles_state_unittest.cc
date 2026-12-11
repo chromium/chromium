@@ -5,6 +5,7 @@
 #include "chrome/browser/profiles/profiles_state.h"
 
 #include <string>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
@@ -17,6 +18,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/common/chrome_constants.h"
@@ -35,11 +37,11 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/shared_preferences/shared_preferences_manager.h"
+#include "base/json/values_util.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #include "chrome/browser/startup_data.h"
 #else
-#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/signin/signin_util.h"
 #endif
 
@@ -274,6 +276,7 @@ class GetLastUsedProfileBaseNameTest : public testing::Test {
     local_state_.registry()->RegisterStringPref(prefs::kProfileLastUsed,
                                                 std::string());
     local_state_.registry()->RegisterDictionaryPref(prefs::kProfileAttributes);
+    local_state_.registry()->RegisterListPref(prefs::kProfilesDeleted);
 #if BUILDFLAG(IS_ANDROID)
     feature_list_.InitAndEnableFeature(chrome::android::kAndroidMultiprofile);
 #endif
@@ -284,9 +287,12 @@ class GetLastUsedProfileBaseNameTest : public testing::Test {
     local_state_.SetString(prefs::kProfileLastUsed, base_name);
   }
 
-  void AddKnownProfile(const std::string& base_name) {
+  void AddKnownProfile(const std::string& base_name,
+                       bool is_ephemeral = false) {
+    base::DictValue entry;
+    entry.Set(ProfileAttributesEntry::kProfileIsEphemeral, is_ephemeral);
     ScopedDictPrefUpdate(&local_state_, prefs::kProfileAttributes)
-        ->Set(base_name, base::DictValue());
+        ->Set(base_name, std::move(entry));
   }
 
   base::FilePath GetLastUsedProfileBaseName() {
@@ -294,6 +300,11 @@ class GetLastUsedProfileBaseNameTest : public testing::Test {
   }
 
 #if BUILDFLAG(IS_ANDROID)
+  void MarkProfileDeleted(const std::string& base_name) {
+    ScopedListPrefUpdate(&local_state_, prefs::kProfilesDeleted)
+        ->Append(base::FilePathToValue(base::FilePath::FromASCII(base_name)));
+  }
+
   void TestProfileBaseNameForStartupImpl(
       bool multiprofile_enabled,
       const std::string& command_line_profile,
@@ -350,6 +361,60 @@ TEST_F(GetLastUsedProfileBaseNameTest,
             profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
 }
 
+TEST_F(GetLastUsedProfileBaseNameTest, IsProfileDirectoryEphemeralOrDeleted) {
+  AddKnownProfile(kProfile1, /*is_ephemeral=*/false);
+  AddKnownProfile("EphemeralProfile", /*is_ephemeral=*/true);
+  // Dotted directory names must be looked up literally, not as dotted paths.
+  AddKnownProfile("Profile.1", /*is_ephemeral=*/true);
+  ScopedDictPrefUpdate(&local_state_, prefs::kProfileAttributes)
+      ->Set("EmptyEntryProfile", base::DictValue());
+  base::DictValue non_bool_entry;
+  non_bool_entry.Set(ProfileAttributesEntry::kProfileIsEphemeral, "true");
+  ScopedDictPrefUpdate(&local_state_, prefs::kProfileAttributes)
+      ->Set("NonBoolEntryProfile", std::move(non_bool_entry));
+  MarkProfileDeleted("DeletedProfile");
+
+  auto is_ephemeral_or_deleted = [&](const char* base_name) {
+    return profiles::IsProfileDirectoryEphemeralOrDeleted(
+        local_state_, base::FilePath::FromASCII(base_name));
+  };
+
+  EXPECT_FALSE(is_ephemeral_or_deleted(kProfile1));
+  EXPECT_FALSE(is_ephemeral_or_deleted("EmptyEntryProfile"));
+  EXPECT_FALSE(is_ephemeral_or_deleted("NonBoolEntryProfile"));
+  EXPECT_FALSE(is_ephemeral_or_deleted("UnknownProfile"));
+  EXPECT_TRUE(is_ephemeral_or_deleted("EphemeralProfile"));
+  EXPECT_TRUE(is_ephemeral_or_deleted("Profile.1"));
+  EXPECT_TRUE(is_ephemeral_or_deleted("DeletedProfile"));
+
+  // The initial ('Default') profile is never treated as ephemeral or deleted.
+  AddKnownProfile(chrome::kInitialProfile, /*is_ephemeral=*/true);
+  MarkProfileDeleted(chrome::kInitialProfile);
+  EXPECT_FALSE(is_ephemeral_or_deleted(chrome::kInitialProfile));
+}
+
+// Ephemeral secondary profiles are deleted at startup, so they can't be used
+// as the startup profile.
+TEST_F(GetLastUsedProfileBaseNameTest,
+       AndroidForStartupIgnoresEphemeralProfile) {
+  SetLastUsedProfile(kProfile1);
+  AddKnownProfile(kProfile1, /*is_ephemeral=*/true);
+
+  EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
+            profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
+}
+
+// Profiles pending deletion are deleted at startup, so they can't be used as
+// the startup profile.
+TEST_F(GetLastUsedProfileBaseNameTest, AndroidForStartupIgnoresDeletedProfile) {
+  SetLastUsedProfile(kProfile1);
+  AddKnownProfile(kProfile1);
+  MarkProfileDeleted(kProfile1);
+
+  EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
+            profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
+}
+
 TEST_F(GetLastUsedProfileBaseNameTest, AndroidStartsWithLastUsedProfile) {
   TestProfileBaseNameForStartupImpl(/*multiprofile_enabled=*/true,
                                     /*command_line_profile=*/std::string(),
@@ -392,6 +457,40 @@ TEST_F(GetLastUsedProfileBaseNameTest,
   }
 }
 
+TEST_F(GetLastUsedProfileBaseNameTest,
+       AndroidIgnoresEphemeralAndDeletedCommandLineProfiles) {
+  SetLastUsedProfile(kProfile1);
+  AddKnownProfile(kProfile1);
+  AddKnownProfile("EphemeralProfile", /*is_ephemeral=*/true);
+  MarkProfileDeleted("DeletedProfile");
+
+  auto startup_profile_for_switch = [&](const std::string& switch_value) {
+    base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+    command_line.AppendSwitchASCII(switches::kProfileDirectory, switch_value);
+    return StartupData::GetProfileBaseNameForStartup(local_state_, command_line,
+                                                     base::FilePath());
+  };
+
+  // Ephemeral and deleted secondary profiles (even if already removed from
+  // `kProfileAttributes`) fall through to the last used profile.
+  EXPECT_EQ(base::FilePath::FromASCII(kProfile1),
+            startup_profile_for_switch("EphemeralProfile"));
+  EXPECT_EQ(base::FilePath::FromASCII(kProfile1),
+            startup_profile_for_switch("DeletedProfile"));
+
+  // The initial ('Default') profile is always allowed on Android.
+  AddKnownProfile(chrome::kInitialProfile, /*is_ephemeral=*/true);
+  MarkProfileDeleted(chrome::kInitialProfile);
+  EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
+            startup_profile_for_switch(chrome::kInitialProfile));
+
+  // If both the command-line profile and the last used profile are ephemeral or
+  // pending deletion, startup falls back to the initial ('Default') profile.
+  AddKnownProfile(kProfile1, /*is_ephemeral=*/true);
+  EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
+            startup_profile_for_switch("DeletedProfile"));
+}
+
 void GetLastUsedProfileBaseNameTest::TestProfileBaseNameForStartupImpl(
     bool multiprofile_enabled,
     const std::string& command_line_profile,
@@ -422,6 +521,7 @@ class LastUsedProfileBaseNameTest : public testing::Test {
         TestingBrowserProcess::GetGlobal()->local_state();
     local_state->ClearPref(prefs::kProfileLastUsed);
     local_state->ClearPref(prefs::kProfileAttributes);
+    local_state->ClearPref(prefs::kProfilesDeleted);
   }
 
   void TearDown() override {
@@ -431,6 +531,7 @@ class LastUsedProfileBaseNameTest : public testing::Test {
         TestingBrowserProcess::GetGlobal()->local_state();
     local_state->ClearPref(prefs::kProfileLastUsed);
     local_state->ClearPref(prefs::kProfileAttributes);
+    local_state->ClearPref(prefs::kProfilesDeleted);
   }
 
   // Returns a new instance each time, since it holds a local JNI reference.
@@ -460,6 +561,35 @@ TEST_F(LastUsedProfileBaseNameTest, SetLastUsedProfileWritesBaseName) {
 TEST_F(LastUsedProfileBaseNameTest,
        SetLastUsedProfileWritesInitialProfileForUnknownProfile) {
   TestSetLastUsedProfileWritesBaseNameImpl(/*profile_exists=*/false);
+}
+
+TEST_F(LastUsedProfileBaseNameTest,
+       SetLastUsedProfileWritesInitialProfileForEphemeralOrDeletedProfile) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  // Ephemeral secondary profile falls back to initial profile in SharedPrefs.
+  ScopedDictPrefUpdate(local_state, prefs::kProfileAttributes)
+      ->Set(kProfile1, base::DictValue().Set(
+                           ProfileAttributesEntry::kProfileIsEphemeral, true));
+  profiles::SetLastUsedProfile(base::FilePath::FromASCII(kProfile1));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+
+  // Non-ephemeral secondary profile listed in `kProfilesDeleted` also falls
+  // back to initial profile in SharedPrefs.
+  ScopedDictPrefUpdate(local_state, prefs::kProfileAttributes)
+      ->Set(kProfile1, base::DictValue());
+  ScopedListPrefUpdate(local_state, prefs::kProfilesDeleted)
+      ->Append(base::FilePathToValue(base::FilePath::FromASCII(kProfile1)));
+  profiles::SetLastUsedProfile(base::FilePath::FromASCII(kProfile1));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
 }
 
 void LastUsedProfileBaseNameTest::TestSetLastUsedProfileWritesBaseNameImpl(

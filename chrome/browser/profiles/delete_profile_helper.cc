@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/delete_profile_helper.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <utility>
@@ -340,7 +341,6 @@ void DeleteProfileHelper::CleanUpEphemeralProfiles() {
   base::FilePath last_used_profile_base_name =
       profile_manager_->GetLastUsedProfileBaseName();
   bool last_active_profile_deleted = false;
-  base::FilePath new_profile_path;
   std::vector<base::FilePath> profiles_to_delete;
   ProfileAttributesStorage& storage =
       profile_manager_->GetProfileAttributesStorage();
@@ -348,13 +348,13 @@ void DeleteProfileHelper::CleanUpEphemeralProfiles() {
       storage.GetAllProfilesAttributes();
   for (ProfileAttributesEntry* entry : entries) {
     base::FilePath profile_path = entry->GetPath();
-    if (entry->IsEphemeral()) {
-      profiles_to_delete.push_back(profile_path);
-      RemoveFromLastActiveProfilesPrefList(profile_path);
-      if (profile_path.BaseName() == last_used_profile_base_name)
-        last_active_profile_deleted = true;
-    } else if (new_profile_path.empty()) {
-      new_profile_path = profile_path;
+    if (!entry->IsEphemeral() || IsProtectedProfilePath(profile_path)) {
+      continue;
+    }
+    profiles_to_delete.push_back(profile_path);
+    RemoveFromLastActiveProfilesPrefList(profile_path);
+    if (profile_path.BaseName() == last_used_profile_base_name) {
+      last_active_profile_deleted = true;
     }
   }
 
@@ -363,10 +363,23 @@ void DeleteProfileHelper::CleanUpEphemeralProfiles() {
   if (last_active_profile_deleted ||
       (entries.size() == profiles_to_delete.size() &&
        !profiles_to_delete.empty())) {
-    if (new_profile_path.empty())
-      new_profile_path = profile_manager_->GenerateNextProfileDirectoryPath();
-
+#if BUILDFLAG(IS_ANDROID)
+    // On Android, the initial ('Default') profile is never deleted and
+    // `StartupData` already fell back to it before `PreProfileInit()`. Always
+    // rewrite `prefs::kProfileLastUsed` to 'Default' (matching
+    // `FindFallbackProfilePath()`) rather than picking an arbitrary secondary
+    // profile or generating a new directory.
+    profiles::SetLastUsedProfile(
+        base::FilePath::FromASCII(chrome::kInitialProfile));
+#else
+    auto it =
+        std::ranges::find_if_not(entries, &ProfileAttributesEntry::IsEphemeral);
+    base::FilePath new_profile_path =
+        it != entries.end()
+            ? (*it)->GetPath()
+            : profile_manager_->GenerateNextProfileDirectoryPath();
     profiles::SetLastUsedProfile(new_profile_path.BaseName());
+#endif
   }
 
   for (const base::FilePath& profile_path : profiles_to_delete) {

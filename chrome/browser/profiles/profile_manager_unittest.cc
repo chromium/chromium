@@ -2199,6 +2199,151 @@ TEST_F(ProfileManagerMultiProfileTest,
   EXPECT_TRUE(IsProfileDirectoryMarkedForDeletion(path_2));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+// With `kAndroidMultiprofile` enabled, `CleanUpEphemeralProfiles()` must
+// rewrite a stale ephemeral `kProfileLastUsed` pref to `Default` (even when
+// another non-ephemeral secondary profile exists and `Default` is not in
+// `ProfileAttributesStorage`) and update Android SharedPreferences.
+TEST_F(ProfileManagerMultiProfileTest,
+       CleanUpEphemeralProfilesUpdatesLastUsedProfile) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  const base::FilePath ephemeral_path =
+      profile_manager->user_data_dir().AppendASCII("Profile 1");
+  ProfileAttributesInitParams ephemeral_params;
+  ephemeral_params.profile_path = ephemeral_path;
+  ephemeral_params.profile_name = u"Profile 1";
+  ephemeral_params.is_ephemeral = true;
+  storage.AddProfile(std::move(ephemeral_params));
+  ASSERT_TRUE(base::CreateDirectory(ephemeral_path));
+
+  // Omit `Default` from `ProfileAttributesStorage` so the non-Android path
+  // would deterministically pick `Profile 2`, proving Android always falls back
+  // to `Default`.
+  const base::FilePath secondary_path =
+      profile_manager->user_data_dir().AppendASCII("Profile 2");
+  ProfileAttributesInitParams secondary_params;
+  secondary_params.profile_path = secondary_path;
+  secondary_params.profile_name = u"Profile 2";
+  storage.AddProfile(std::move(secondary_params));
+  ASSERT_TRUE(base::CreateDirectory(secondary_path));
+
+  local_state->SetString(prefs::kProfileLastUsed, "Profile 1");
+  GetSharedPrefs().WriteString(
+      profiles::kLastUsedProfileBaseNameSharedPreferenceKey, "Profile 1");
+
+  profile_manager->GetDeleteProfileHelper().CleanUpEphemeralProfiles();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(base::DirectoryExists(ephemeral_path));
+  EXPECT_EQ(nullptr, storage.GetProfileAttributesWithPath(ephemeral_path));
+  EXPECT_TRUE(base::DirectoryExists(secondary_path));
+  EXPECT_NE(nullptr, storage.GetProfileAttributesWithPath(secondary_path));
+  EXPECT_EQ(chrome::kInitialProfile,
+            local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(ProfileManagerMultiProfileTest,
+       CleanUpEphemeralProfilesAllEphemeralSetsDefault) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  const base::FilePath ephemeral_path =
+      profile_manager->user_data_dir().AppendASCII("Profile 1");
+  ProfileAttributesInitParams ephemeral_params;
+  ephemeral_params.profile_path = ephemeral_path;
+  ephemeral_params.profile_name = u"Profile 1";
+  ephemeral_params.is_ephemeral = true;
+  storage.AddProfile(std::move(ephemeral_params));
+  ASSERT_TRUE(base::CreateDirectory(ephemeral_path));
+
+  local_state->SetString(prefs::kProfileLastUsed, "Other");
+  GetSharedPrefs().WriteString(
+      profiles::kLastUsedProfileBaseNameSharedPreferenceKey, "Other");
+
+  profile_manager->GetDeleteProfileHelper().CleanUpEphemeralProfiles();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(base::DirectoryExists(ephemeral_path));
+  EXPECT_EQ(chrome::kInitialProfile,
+            local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(ProfileManagerMultiProfileTest,
+       CleanUpEphemeralProfilesPreservesNonEphemeralLastUsedProfile) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+
+  const base::FilePath ephemeral_path =
+      profile_manager->user_data_dir().AppendASCII("Profile 1");
+  ProfileAttributesInitParams ephemeral_params;
+  ephemeral_params.profile_path = ephemeral_path;
+  ephemeral_params.profile_name = u"Profile 1";
+  ephemeral_params.is_ephemeral = true;
+  storage.AddProfile(std::move(ephemeral_params));
+  ASSERT_TRUE(base::CreateDirectory(ephemeral_path));
+
+  const base::FilePath secondary_path =
+      profile_manager->user_data_dir().AppendASCII("Profile 2");
+  ProfileAttributesInitParams secondary_params;
+  secondary_params.profile_path = secondary_path;
+  secondary_params.profile_name = u"Profile 2";
+  storage.AddProfile(std::move(secondary_params));
+  ASSERT_TRUE(base::CreateDirectory(secondary_path));
+
+  local_state->SetString(prefs::kProfileLastUsed, "Profile 2");
+  GetSharedPrefs().WriteString(
+      profiles::kLastUsedProfileBaseNameSharedPreferenceKey, "Profile 2");
+
+  profile_manager->GetDeleteProfileHelper().CleanUpEphemeralProfiles();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_FALSE(base::DirectoryExists(ephemeral_path));
+  EXPECT_EQ("Profile 2", local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ("Profile 2",
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(ProfileManagerMultiProfileTest,
+       CleanUpEphemeralProfilesSkipsInitialProfile) {
+  ProfileManager* profile_manager = g_browser_process->profile_manager();
+  ProfileAttributesStorage& storage =
+      profile_manager->GetProfileAttributesStorage();
+
+  const base::FilePath default_path =
+      profile_manager->user_data_dir().AppendASCII(chrome::kInitialProfile);
+  ProfileAttributesInitParams default_params;
+  default_params.profile_path = default_path;
+  default_params.profile_name = u"Default";
+  default_params.is_ephemeral = true;
+  storage.AddProfile(std::move(default_params));
+  ASSERT_TRUE(base::CreateDirectory(default_path));
+
+  profile_manager->GetDeleteProfileHelper().CleanUpEphemeralProfiles();
+  content::RunAllTasksUntilIdle();
+
+  EXPECT_TRUE(base::DirectoryExists(default_path));
+  EXPECT_NE(nullptr, storage.GetProfileAttributesWithPath(default_path));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(ProfileManagerMultiProfileTest,
        DeleteSecondaryProfileWhilePendingDestruction) {

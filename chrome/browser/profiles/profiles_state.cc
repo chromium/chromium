@@ -4,6 +4,7 @@
 
 #include "chrome/browser/profiles/profiles_state.h"
 
+#include <algorithm>
 #include <string>
 
 #include "base/check.h"
@@ -43,6 +44,8 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/shared_preferences/shared_preferences_manager.h"
+#include "base/json/values_util.h"
+#include "base/values.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
 #else
@@ -56,7 +59,6 @@
 #include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/components/kiosk/kiosk_utils.h"
 #else
-#include <algorithm>
 #include <optional>
 #include <string_view>
 
@@ -91,6 +93,24 @@ bool IsMultipleProfilesEnabled() {
 #endif
 }
 
+#if BUILDFLAG(IS_ANDROID)
+bool IsProfileDirectoryEphemeralOrDeleted(const PrefService& local_state,
+                                          const base::FilePath& base_name) {
+  if (base_name.value() == chrome::kInitialProfile) {
+    return false;
+  }
+  if (const base::DictValue* entry =
+          local_state.GetDict(prefs::kProfileAttributes)
+              .FindDict(base_name.AsUTF8Unsafe());
+      entry && entry->FindBool(ProfileAttributesEntry::kProfileIsEphemeral)
+                   .value_or(false)) {
+    return true;
+  }
+  return std::ranges::contains(local_state.GetList(prefs::kProfilesDeleted),
+                               base::FilePathToValue(base_name));
+}
+#endif
+
 base::FilePath GetDefaultProfileDir(const base::FilePath& user_data_dir) {
   base::FilePath default_profile_dir(user_data_dir);
   default_profile_dir =
@@ -116,9 +136,11 @@ base::FilePath GetLastUsedProfileBaseNameForStartup(
   }
   base::FilePath base_name = GetLastUsedProfileBaseName(local_state);
   // The startup profile is chosen from this value, so require a
-  // `ProfileAttributesStorage` entry. This also rejects deleted profiles and
-  // values that are not profile directory names, such as "..".
-  if (!DoesProfileExist(local_state, base_name)) {
+  // `ProfileAttributesStorage` entry and reject secondary profiles that are
+  // ephemeral or deleted. Values that are not profile directory names, such as
+  // "..", are also rejected since they have no entry.
+  if (!DoesProfileExist(local_state, base_name) ||
+      IsProfileDirectoryEphemeralOrDeleted(local_state, base_name)) {
     return initial_profile;
   }
   return base_name;
@@ -221,7 +243,8 @@ void SetLastUsedProfile(const base::FilePath& profile_dir) {
   // whose base name `StartupData` writes at startup.
   if (IsMultipleProfilesEnabled()) {
     // Record the profile that Chrome will start with, which falls back to the
-    // initial profile if `profile_dir` isn't a known profile.
+    // initial profile if `profile_dir` isn't a known profile or is an
+    // ephemeral/deleted secondary profile.
     WriteLastUsedProfileBaseName(
         GetLastUsedProfileBaseNameForStartup(*local_state));
   }

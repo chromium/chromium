@@ -40,6 +40,14 @@ namespace profiles {
 bool IsMultipleProfilesEnabled();
 
 #if BUILDFLAG(IS_ANDROID)
+// Returns whether `base_name` is a secondary profile marked ephemeral in
+// `prefs::kProfileAttributes` or listed in `prefs::kProfilesDeleted`. These
+// directories are swept during startup cleanup and must not be selected as the
+// startup profile. Always returns false for the initial ('Default') profile,
+// which is never deleted on Android.
+bool IsProfileDirectoryEphemeralOrDeleted(const PrefService& local_state,
+                                          const base::FilePath& base_name);
+
 // The Java SharedPreferences key that holds the base name of the profile that
 // Chrome is expected to start with, so that Java can read it before native is
 // initialized. Must match
@@ -54,9 +62,9 @@ void WriteLastUsedProfileBaseName(const base::FilePath& base_name);
 
 // Returns the base name of the last used profile to start Chrome with on
 // Android. Falls back to the initial profile if AndroidMultiprofile is
-// disabled, if none is recorded, if it names the system profile, or unless the
-// name has an entry in `ProfileAttributesStorage` (`prefs::kProfileAttributes`
-// in `local_state`).
+// disabled, if none is recorded, if it names the system profile, if the name
+// has no entry in `ProfileAttributesStorage` (`prefs::kProfileAttributes` in
+// `local_state`), or if `IsProfileDirectoryEphemeralOrDeleted()` is true.
 base::FilePath GetLastUsedProfileBaseNameForStartup(
     const PrefService& local_state);
 
