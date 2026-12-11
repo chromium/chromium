@@ -59,6 +59,7 @@
 #include "content/common/features.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view_mac_delegate.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/page_visibility_state.h"
@@ -504,10 +505,11 @@ class MockRenderWidgetHostImpl : public RenderWidgetHostImpl {
                            base::SafeRef<SiteInstanceGroup> site_instance_group,
                            int32_t routing_id,
                            bool for_frame_widget,
-                           FrameTree* frame_tree = nullptr)
+                           FrameTree* frame_tree = nullptr,
+                           bool self_owned = false)
       : RenderWidgetHostImpl(
             frame_tree,
-            /*self_owned=*/false,
+            self_owned,
             DefaultFrameSinkId(*site_instance_group, routing_id),
             delegate,
             std::move(site_instance_group),
@@ -1608,6 +1610,89 @@ TEST_F(RenderWidgetHostViewMacTest, LostFocusAndGotFocusOnSetActive) {
   EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus()).Times(0);
   rwhv_mac_->SetActive(true);
   testing::Mock::VerifyAndClearExpectations(host_.get());
+}
+
+TEST_F(RenderWidgetHostViewMacTest, DestroyDuringGotFocusOnSetActive) {
+  EXPECT_CALL(*host_, Focus()).Times(::testing::AnyNumber());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus());
+  [window_ makeFirstResponder:rwhv_mac_->GetInProcessNSView()];
+  testing::Mock::VerifyAndClearExpectations(host_.get());
+
+  EXPECT_CALL(*host_, Focus());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus()).WillOnce([&]() {
+    rwhv_mac_.ExtractAsDangling()->DestroyOrDefer();
+  });
+  rwhv_mac_->SetActive(true);
+}
+
+TEST_F(RenderWidgetHostViewMacTest, DestroyDuringLostFocusOnSetActive) {
+  EXPECT_CALL(*host_, Blur());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetLostFocus()).WillOnce([&]() {
+    rwhv_mac_.ExtractAsDangling()->DestroyOrDefer();
+  });
+  rwhv_mac_->SetActive(false);
+}
+
+TEST_F(RenderWidgetHostViewMacTest,
+       DestroyDuringGotFocusOnFirstResponderChanged) {
+  EXPECT_CALL(*host_, Focus());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus()).WillOnce([&]() {
+    rwhv_mac_.ExtractAsDangling()->DestroyOrDefer();
+  });
+  [window_ makeFirstResponder:rwhv_mac_->GetInProcessNSView()];
+}
+
+TEST_F(RenderWidgetHostViewMacTest, RequestShutdownDuringGotFocusOnSetActive) {
+  auto* self_owned_host = new MockRenderWidgetHostImpl(
+      &delegate_, site_instance_group_->GetSafeRef(),
+      process_host_->GetNextRoutingID(), /*for_frame_widget=*/true,
+      &contents()->GetPrimaryFrameTree(), /*self_owned=*/true);
+  self_owned_host->set_owner_delegate(&mock_owner_delegate_);
+  auto* view = new RenderWidgetHostViewMac(self_owned_host);
+  [window_.contentView addSubview:view->GetInProcessNSView()];
+
+  class DestructionObserver : public RenderWidgetHostObserver {
+   public:
+    DestructionObserver(RenderWidgetHost* host,
+                        base::RunLoop* run_loop,
+                        bool* destroyed)
+        : host_(host), run_loop_(run_loop), destroyed_(destroyed) {
+      host_->AddObserver(this);
+    }
+    ~DestructionObserver() override {
+      if (host_) {
+        host_->RemoveObserver(this);
+      }
+    }
+    void RenderWidgetHostDestroyed(RenderWidgetHost* widget_host) override {
+      host_->RemoveObserver(this);
+      host_ = nullptr;
+      *destroyed_ = true;
+      run_loop_->Quit();
+    }
+
+   private:
+    raw_ptr<RenderWidgetHost> host_;
+    raw_ptr<base::RunLoop> run_loop_;
+    raw_ptr<bool> destroyed_;
+  };
+
+  base::RunLoop run_loop;
+  bool destroyed = false;
+  DestructionObserver observer(self_owned_host, &run_loop, &destroyed);
+
+  EXPECT_CALL(*self_owned_host, Focus()).Times(::testing::AnyNumber());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus());
+  [window_ makeFirstResponder:view->GetInProcessNSView()];
+  testing::Mock::VerifyAndClearExpectations(self_owned_host);
+
+  EXPECT_CALL(*self_owned_host, Focus());
+  EXPECT_CALL(mock_owner_delegate_, RenderWidgetGotFocus()).WillOnce([&]() {
+    view->RequestShutdown();
+  });
+  view->SetActive(true);
+  run_loop.Run();
+  EXPECT_TRUE(destroyed);
 }
 
 TEST_F(RenderWidgetHostViewMacTest, LastWheelEventLatencyInfoExists) {

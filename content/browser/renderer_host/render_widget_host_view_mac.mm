@@ -1847,13 +1847,20 @@ void RenderWidgetHostViewMac::ShutdownHost() {
 }
 
 void RenderWidgetHostViewMac::SetActive(bool active) {
+  auto weak_this = RenderWidgetHostViewBase::GetWeakPtr();
   if (host()) {
     UpdateActiveState(active);
+    if (!weak_this) {
+      return;
+    }
     if (active) {
-      if (HasFocus())
+      if (HasFocus()) {
         host()->GotFocus();
+        if (!weak_this) {
+          return;
+        }
+      }
     } else {
-      auto weak_this = weak_factory_.GetWeakPtr();
       host()->LostFocus();
       if (!weak_this) {
         return;
@@ -2066,9 +2073,17 @@ void RenderWidgetHostViewMac::OnFirstResponderChanged(bool is_first_responder) {
   //   - When the widget is currently focused. The widget can be the main
   //   frame's widget, or a guest view's widget.
   //   This prevents duplicate LostFocus notifications.
+  if (destroy_pending()) {
+    return;
+  }
+
+  auto weak_this = RenderWidgetHostViewBase::GetWeakPtr();
   if (is_first_responder_) {
     if (IsHeadless() || is_getting_focus_ || is_window_key_) {
       host()->GotFocus();
+      if (!weak_this) {
+        return;
+      }
       SetTextInputActive(true);
     }
   } else {
@@ -2078,6 +2093,9 @@ void RenderWidgetHostViewMac::OnFirstResponderChanged(bool is_first_responder) {
         host()->delegate()->GetRenderWidgetHostWithPageFocus()->is_focused();
     if (IsHeadless() || has_focused_widget) {
       SetTextInputActive(false);
+      if (!weak_this) {
+        return;
+      }
       host()->LostFocus();
     }
   }

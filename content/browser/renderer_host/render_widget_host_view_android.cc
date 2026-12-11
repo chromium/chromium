@@ -945,7 +945,11 @@ void RenderWidgetHostViewAndroid::GotFocus() {
   if (destroy_pending()) {
     return;
   }
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   host()->GotFocus();
+  if (!weak_this) {
+    return;
+  }
   OnFocusInternal();
 }
 

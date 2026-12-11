@@ -424,9 +424,12 @@ void WebContentsViewAndroid::RenderViewHostChanged(RenderViewHost* old_host,
     auto* rwhva = static_cast<RenderWidgetHostViewAndroid*>(rwhv);
     rwhva->UpdateNativeViewTree(&view_, parent_for_web_page_widgets_.get());
     SetFocus(view_.HasFocus());
-    rwhva->ResetOverscrollController();
-    if (overscroll_refresh_handler_) {
-      rwhva->OnOverscrollRefreshHandlerAvailable();
+    rwhva = GetRenderWidgetHostViewAndroid();
+    if (rwhva) {
+      rwhva->ResetOverscrollController();
+      if (overscroll_refresh_handler_) {
+        rwhva->OnOverscrollRefreshHandlerAvailable();
+      }
     }
   }
 }

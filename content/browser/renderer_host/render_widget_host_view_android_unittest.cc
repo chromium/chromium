@@ -32,6 +32,7 @@
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/test/mock_render_widget_host_delegate.h"
+#include "content/test/stub_render_widget_host_owner_delegate.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
 #include "mojo/public/cpp/system/functions.h"
@@ -2394,6 +2395,62 @@ TEST_F(RenderWidgetHostViewAndroidTest, DeferredTeardownSafety) {
     manager->SetNeedsAnimate();
     manager->OnSelectionEvent(ui::SELECTION_HANDLES_SHOWN);
   }
+}
+
+// Verifies that if host()->GotFocus() re-entrantly destroys the view during
+// RenderWidgetHostViewAndroid::GotFocus(), it returns without touching `this`.
+TEST_F(RenderWidgetHostViewAndroidTest, DestroyDuringGotFocus) {
+  class DestroyingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    explicit DestroyingOwnerDelegate(base::OnceClosure on_got_focus)
+        : on_got_focus_(std::move(on_got_focus)) {}
+    void RenderWidgetGotFocus() override {
+      if (on_got_focus_) {
+        std::move(on_got_focus_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_got_focus_;
+  };
+
+  RenderWidgetHostViewAndroid* rwhva = render_widget_host_view_android();
+  DestroyingOwnerDelegate owner_delegate(base::BindLambdaForTesting([&]() {
+    rwhva->host()->set_owner_delegate(nullptr);
+    ResetViewForTesting();
+    rwhva->DestroyOrDefer();
+  }));
+  rwhva->host()->set_owner_delegate(&owner_delegate);
+
+  rwhva->GotFocus();
+}
+
+// Verifies that if host()->LostFocus() re-entrantly destroys the view during
+// RenderWidgetHostViewAndroid::LostFocus(), it returns without touching `this`.
+TEST_F(RenderWidgetHostViewAndroidTest, DestroyDuringLostFocus) {
+  class DestroyingOwnerDelegate : public StubRenderWidgetHostOwnerDelegate {
+   public:
+    explicit DestroyingOwnerDelegate(base::OnceClosure on_lost_focus)
+        : on_lost_focus_(std::move(on_lost_focus)) {}
+    void RenderWidgetLostFocus() override {
+      if (on_lost_focus_) {
+        std::move(on_lost_focus_).Run();
+      }
+    }
+
+   private:
+    base::OnceClosure on_lost_focus_;
+  };
+
+  RenderWidgetHostViewAndroid* rwhva = render_widget_host_view_android();
+  DestroyingOwnerDelegate owner_delegate(base::BindLambdaForTesting([&]() {
+    rwhva->host()->set_owner_delegate(nullptr);
+    ResetViewForTesting();
+    rwhva->DestroyOrDefer();
+  }));
+  rwhva->host()->set_owner_delegate(&owner_delegate);
+
+  rwhva->LostFocus();
 }
 
 // OS-level keyboard capture on Android also captures system shortcuts such as
