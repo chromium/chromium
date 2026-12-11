@@ -17,6 +17,7 @@
 #include "partition_alloc/in_slot_metadata.h"
 #include "partition_alloc/internal/partition_page_internal.h"
 #include "partition_alloc/internal/partition_root_internal_forward.h"
+#include "partition_alloc/internal/quarantine_coordinator_internal.h"
 #include "partition_alloc/internal/reservation_offset_table_internal.h"
 #include "partition_alloc/internal/thread_cache_internal.h"
 #include "partition_alloc/partition_address_space.h"
@@ -671,48 +672,6 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeNoHooksImmediateInternal(
   }
 #endif  // PA_BUILDFLAG(USE_PARTITION_COOKIE)
 
-#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-  if (brp_enabled()) [[likely]] {
-    auto* ref_count =
-        internal::InSlotMetadataPointer(slot_start, size_details.slot_size());
-    // If there are no more references to the allocation, it can be freed
-    // immediately. Otherwise, defer the operation and zap the memory to turn
-    // potential use-after-free issues into unexploitable crashes. Zapping must
-    // complete before we clear kMemoryHeldByAllocatorBit in
-    // ReleaseFromAllocator(), otherwise another thread may allocate and start
-    // using the slot in the middle of zapping.
-    bool was_zapped = false;
-    if (!ref_count->IsAliveWithNoKnownRefs()) [[unlikely]] {
-      was_zapped = true;
-      QuarantineForBrp(slot_span, slot_start);
-
-      if constexpr (ContainsFlags(flags, FreeFlags::kSchedulerLoopQuarantine)) {
-        // This flag is read in `FreeAfterBRPQuarantine()`, which only runs for
-        // slots that a raw_ptr still references at this point
-        // (`!ref_count->IsAliveWithNoKnownRefs()` above). It must be set before
-        // calling ReleaseFromAllocator(); once allocator ownership is released,
-        // concurrent raw_ptr destructors may trigger FreeAfterBRPQuarantine and
-        // re-tag or re-allocate the slot immediately.
-        ref_count->SetQuarantineRequest();
-      }
-    }
-
-    if (!(ref_count->ReleaseFromAllocator(slot_start.StripTag(), slot_span)))
-        [[unlikely]] {
-      PA_CHECK(was_zapped);
-      total_size_of_brp_quarantined_bytes.fetch_add(
-          slot_span->GetSlotSizeForBookkeeping(), std::memory_order_relaxed);
-      total_count_of_brp_quarantined_slots_.fetch_add(
-          1, std::memory_order_relaxed);
-      cumulative_size_of_brp_quarantined_bytes_.fetch_add(
-          slot_span->GetSlotSizeForBookkeeping(), std::memory_order_relaxed);
-      cumulative_count_of_brp_quarantined_slots_.fetch_add(
-          1, std::memory_order_relaxed);
-      return;
-    }
-  }
-#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-
   if constexpr (ContainsFlags(flags, FreeFlags::kIntendedLeak)) {
     // Must not enable `thread_cache` and `brp` to use `kIntendedLeak`.
     PA_CHECK(!settings_.with_thread_cache);
@@ -729,32 +688,8 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeNoHooksImmediateInternal(
     return;  // Leak
   }
 
-  // memset() can be really expensive.
-#if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
-  if constexpr (ContainsFlags(
-                    flags,
-                    FreeFlags::kSchedulerLoopQuarantineForSanitizedObject)) {
-    internal::DebugMemset(slot_start.ToObject(), internal::kFreedByte,
-                          GetSlotUsableSize(size_details, slot_span));
-  } else {
-    internal::DebugMemset(slot_start.ToObject(), internal::kFreedByte,
-                          slot_span->GetUtilizedSlotSize());
-  }
-#endif  // PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
-
-  if constexpr (ContainsFlags(flags, FreeFlags::kSchedulerLoopQuarantine)) {
-    return SchedulerLoopQuarantine(slot_start, slot_span, size_details);
-  } else if constexpr (ContainsFlags(
-                           flags,
-                           FreeFlags::
-                               kSchedulerLoopQuarantineForSanitizedObject)) {
-    scheduler_loop_quarantine_for_sanitized_object_.Quarantine(
-        internal::PartitionAllocQuarantineTraits::QuarantineUnit(
-            slot_start, slot_span, size_details));
-    return;
-  }
-
-  RawFreeWithThreadCache(slot_start, size_details, slot_span);
+  internal::QuarantineCoordinator::QuarantineOrFree<flags>(
+      this, slot_start, slot_span, size_details);
 }
 
 template <FreeFlags flags, FreeHint... Hint>
@@ -783,58 +718,6 @@ PA_ALWAYS_INLINE void PartitionRoot::FreeNoHooksImmediate(
   FreeNoHooksImmediateInternal<flags>(slot_start, slot_span, size_details,
                                       hint...);
 }
-
-#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-// static
-PA_ALWAYS_INLINE void PartitionRoot::FreeAfterBRPQuarantine(
-    SlotAddressAndSize slot_and_size) {
-  auto* slot_span =
-      internal::SlotSpanMetadata::FromSlotStart(slot_and_size.slot_start);
-  auto* root = PartitionRoot::FromSlotSpanMetadata(slot_span);
-  // Currently, InSlotMetadata is allocated when BRP is used.
-  PA_CHECK(root->brp_enabled());
-  PA_CHECK(slot_and_size.size == slot_span->bucket->slot_size);
-  SlotStart tagged_slot_start =
-      root->ShouldTagSlotsOfSize(slot_and_size.size)
-          ? slot_and_size.slot_start.LoadTagFromMemory()
-          : slot_and_size.slot_start.WithoutTag();
-  internal::InSlotMetadata* metadata =
-      internal::InSlotMetadataPointer(tagged_slot_start, slot_and_size.size);
-  PA_CHECK(!metadata->IsAlive() && !metadata->HasNonZeroRefs());
-
-  // Iterating over the entire slot can be really expensive.
-#if PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
-  auto hook = PartitionAllocHooks::GetQuarantineOverrideHook();
-  // If we have a hook the object segment is not necessarily filled
-  // with |kQuarantinedByte|.
-  if (!hook) [[likely]] {
-    unsigned char* object = tagged_slot_start.ToObject();
-    for (size_t i = 0; i < root->GetSlotUsableSize(slot_span); ++i) {
-      PA_UNSAFE_TODO(PA_DCHECK(object[i] == internal::kQuarantinedByte));
-    }
-  }
-  internal::DebugMemset(tagged_slot_start.ToObject(), internal::kFreedByte,
-                        slot_span->GetUtilizedSlotSize());
-#endif  // PA_BUILDFLAG(EXPENSIVE_DCHECKS_ARE_ON)
-
-  root->total_size_of_brp_quarantined_bytes.fetch_sub(
-      slot_span->GetSlotSizeForBookkeeping(), std::memory_order_relaxed);
-  root->total_count_of_brp_quarantined_slots_.fetch_sub(
-      1, std::memory_order_relaxed);
-
-  auto size_details = internal::BucketSizeDetails(
-      SizeToBucketIndex(slot_and_size.size, root->GetBucketDistribution()),
-      slot_and_size.size);
-
-  // `FreeFlags::kSchedulerLoopQuarantine` was used for the original `Free()`
-  // call. Send the allocation to yet another quarantine.
-  if (metadata->PopQuarantineRequest()) {
-    root->SchedulerLoopQuarantine(tagged_slot_start, slot_span, size_details);
-  } else {
-    root->RawFreeWithThreadCache(tagged_slot_start, size_details, slot_span);
-  }
-}
-#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
 
 PA_ALWAYS_INLINE void PartitionRoot::FreeInSlotSpan(
     SlotStart slot_start,

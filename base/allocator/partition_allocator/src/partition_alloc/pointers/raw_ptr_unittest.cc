@@ -2597,7 +2597,7 @@ TEST_F(BackupRefPtrTest, WriteAfterFree) {
         // Write something different from |kQuarantinedByte|.
         *ptr = kPayload;
         // Write-after-Free should lead to crash
-        // on |PartitionRoot::FreeAfterBRPQuarantine|.
+        // on |QuarantineCoordinator::ReleaseRawPtrRef|.
         ptr = nullptr;
       },
       "");

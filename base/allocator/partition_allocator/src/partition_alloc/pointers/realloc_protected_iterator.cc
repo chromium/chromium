@@ -12,6 +12,7 @@
 #include "partition_alloc/address_pool_manager_bitmap.h"
 #include "partition_alloc/in_slot_metadata.h"
 #include "partition_alloc/internal/partition_root_internal.h"  // nogncheck
+#include "partition_alloc/internal/quarantine_coordinator_internal.h"  // nogncheck
 #include "partition_alloc/partition_address_space.h"
 #include "partition_alloc/partition_alloc_base/check.h"
 #include "partition_alloc/partition_root.h"
@@ -60,9 +61,8 @@ void UnwrapBackingSlot(
   // reading zapped memory, crash now.
   PA_BASE_CHECK(metadata->IsAlive());
 
-  if (metadata->ReleaseFromUnprotectedPtr()) {
-    partition_alloc::PartitionRoot::FreeAfterBRPQuarantine(*slot);
-  }
+  partition_alloc::internal::QuarantineCoordinator::ReleaseRawPtrRef<
+      /*AllowDangling=*/true>(*slot);
 #endif
 }
 

@@ -79,6 +79,7 @@ struct SlotSpanMetadata;
 struct PartitionDirectMapExtent;
 class InSlotMetadata;
 class FreelistEntry;
+class QuarantineCoordinator;
 class ThreadCache;
 
 }  // namespace partition_alloc::internal
@@ -561,12 +562,6 @@ class alignas(internal::kPartitionCachelineSize)
       internal::BucketSizeDetails size_details,
       Hint... hint);
 
-#if PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-  // Actual free operation on BRP dequarantine.
-  PA_ALWAYS_INLINE static void FreeAfterBRPQuarantine(
-      SlotAddressAndSize slot_and_size);
-#endif  // PA_BUILDFLAG(ENABLE_BACKUP_REF_PTR_SUPPORT)
-
   // Since this is primarily used internally, it does not check for
   // Checked Span's "smuggled requested size" (4 bytes), returning the
   // _entire_ usable size of the slot. This is fine for
@@ -1013,6 +1008,7 @@ class alignas(internal::kPartitionCachelineSize)
 
   std::atomic<uint64_t> intended_leak_size_;
 
+  friend class internal::QuarantineCoordinator;
   friend class internal::ThreadCache;
   template <internal::QuarantineTarget>
   friend class internal::BatchFreeQueue;

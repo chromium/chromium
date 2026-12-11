@@ -270,8 +270,8 @@ component("raw_ptr") {
       "pointers/raw_ptr_backup_ref_impl.h",
     ]
 
-    # Depends on FreeAfterBRPQuarantine(). Is it possible to make
-    # FreeAfterBRPQuarantine() PA_NOINLINE like FreeNoInline?
+    # Depends on QuarantineCoordinator::ReleaseRawPtrRef(). Is it possible to
+    # make it PA_NOINLINE like FreeNoInline?
     deps += [ ":internal_headers" ]
   } else if (use_raw_ptr_hookable_impl) {
     sources += [
@@ -436,6 +436,7 @@ if (is_clang_or_gcc) {
       "internal/partition_root_internal.h",
       "internal/partition_root_internal_forward.h",
       "internal/partition_superpage_extent_entry_internal.h",
+      "internal/quarantine_coordinator_internal.h",
       "internal/reservation_offset_table_internal.h",
       "internal/thread_cache_internal.h",
     ]

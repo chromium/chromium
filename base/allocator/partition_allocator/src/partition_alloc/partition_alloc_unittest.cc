@@ -29,6 +29,7 @@
 #include "partition_alloc/dangling_raw_ptr_checks.h"
 #include "partition_alloc/in_slot_metadata.h"
 #include "partition_alloc/internal/partition_root_internal.h"
+#include "partition_alloc/internal/quarantine_coordinator_internal.h"
 #include "partition_alloc/memory_reclaimer.h"
 #include "partition_alloc/page_allocator_constants.h"
 #include "partition_alloc/partition_address_space.h"
@@ -5920,7 +5921,7 @@ TEST_P(PartitionAllocTest, RefCountBasic) {
   EXPECT_TRUE(in_slot_metadata->ReleaseFromUnprotectedPtr());
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr1));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
   uint64_t* ptr3 =
       static_cast<uint64_t*>(allocator.root()->Alloc(alloc_size, type_name));
   PA_EXPECT_PTR_EQ(ptr1, ptr3);
@@ -6321,7 +6322,7 @@ void PartitionAllocTest::RunRefCountReallocSubtest(size_t orig_size,
 
     auto slot_info = partition_alloc::SlotAddressAndSize::FromBRPPool(
         tagging::StripTag(ptr1));
-    PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+    QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
   }
 
   allocator.root()->Free(ptr2);
@@ -6507,7 +6508,7 @@ TEST_P(UnretainedDanglingRawPtrTest, UnretainedDanglingPtrShouldReport) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 #if !PA_BUILDFLAG(HAS_64_BIT_POINTERS)
@@ -6588,7 +6589,7 @@ TEST_P(PartitionAllocDeathTest, AcquireRefCountOverflow) {
   allocator.root()->Free(ptr);
 }
 
-// `FreeAfterBRPQuarantine()` must not reclaim a slot that is still allocated.
+// `OnRefCountZeroForTesting()` must not reclaim a slot that is still allocated.
 TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnAllocatedSlot) {
   if (!UseBRPPool()) {
     return;
@@ -6599,12 +6600,13 @@ TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnAllocatedSlot) {
   ASSERT_TRUE(ptr);
   auto slot_info = SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
 
-  EXPECT_DEATH(PartitionRoot::FreeAfterBRPQuarantine(slot_info), "");
+  EXPECT_DEATH(
+      internal::QuarantineCoordinator::OnRefCountZeroForTesting(slot_info), "");
 
   allocator.root()->Free(ptr);
 }
 
-// `FreeAfterBRPQuarantine()` must not reclaim a freed slot that a `raw_ptr`
+// `OnRefCountZeroForTesting()` must not reclaim a freed slot that a `raw_ptr`
 // still references.
 TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnReferencedSlot) {
   if (!UseBRPPool()) {
@@ -6623,10 +6625,11 @@ TEST_P(PartitionAllocDeathTest, FreeAfterBRPQuarantineOnReferencedSlot) {
   allocator.root()->Free(ptr);
   EXPECT_FALSE(in_slot_metadata->IsAlive());
 
-  EXPECT_DEATH(PartitionRoot::FreeAfterBRPQuarantine(slot_info), "");
+  EXPECT_DEATH(
+      internal::QuarantineCoordinator::OnRefCountZeroForTesting(slot_info), "");
 
   EXPECT_TRUE(in_slot_metadata->ReleaseFromUnprotectedPtr());
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  internal::QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // `SlotAddressAndSize::FromBRPPool()` must reject an address in the first
@@ -6740,7 +6743,7 @@ TEST_P(PartitionAllocTest, DanglingPtr) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // Allocate memory, and reference it from 3
@@ -6788,7 +6791,7 @@ TEST_P(PartitionAllocTest, DanglingDanglingPtr) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // When 'free' is called, it remain one raw_ptr<> and one
@@ -6827,7 +6830,7 @@ TEST_P(PartitionAllocTest, DanglingMixedReleaseRawPtrFirst) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // When 'free' is called, it remain one raw_ptr<> and one
@@ -6868,7 +6871,7 @@ TEST_P(PartitionAllocTest, DanglingMixedReleaseDanglingPtrFirst) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // When 'free' is called, it remains one
@@ -6912,7 +6915,7 @@ TEST_P(PartitionAllocTest, DanglingPtrUsedToAcquireNewRawPtr) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // Same as 'DanglingPtrUsedToAcquireNewRawPtr', but release the
@@ -6955,7 +6958,7 @@ TEST_P(PartitionAllocTest, DanglingPtrUsedToAcquireNewRawPtrVariant) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // Acquire a raw_ptr<T>, and release it before freeing memory. In the
@@ -6995,7 +6998,7 @@ TEST_P(PartitionAllocTest, RawPtrReleasedBeforeFree) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 }
 
 // Similar to `PartitionAllocTest.DanglingPtr`, but using
@@ -7056,7 +7059,7 @@ TEST_P(PartitionAllocTest, DanglingPtrReleaseToSchedulerLoopQuarantine) {
 
   auto slot_info =
       partition_alloc::SlotAddressAndSize::FromBRPPool(tagging::StripTag(ptr));
-  PartitionRoot::FreeAfterBRPQuarantine(slot_info);
+  QuarantineCoordinator::OnRefCountZeroForTesting(slot_info);
 
   EXPECT_TRUE(branch.IsQuarantined(ptr));
   branch.Purge();
