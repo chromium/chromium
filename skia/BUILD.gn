@@ -857,6 +857,9 @@ source_set("rust_jpeg_ffi_cpp") {
   public += skia_encode_rust_jpeg_public
   sources = skia_codec_rust_jpeg
   sources += skia_encode_rust_jpeg_srcs
+  if (skia_support_xmp) {
+    defines = [ "SK_CODEC_DECODES_JPEG_GAINMAPS" ]
+  }
   public_deps = [
     ":rust_common_ffi_cpp",
     ":skia_core_public_headers",

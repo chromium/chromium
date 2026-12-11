@@ -59,7 +59,8 @@ class SnapshotCountingReader final : public SegmentReader {
 
   size_t size() const override { return reader_->size(); }
   base::span<const uint8_t> GetSomeData(size_t position) const override {
-    auto data = reader_->GetSomeData(position);
+    ++read_count_;
+    const auto data = reader_->GetSomeData(position);
     return data.first(std::min(data.size(), max_segment_size_));
   }
   sk_sp<const SkData> GetAsSkData() const override {
@@ -67,12 +68,14 @@ class SnapshotCountingReader final : public SegmentReader {
     return reader_->GetAsSkData();
   }
   unsigned snapshot_count() const { return snapshot_count_; }
+  unsigned read_count() const { return read_count_; }
 
  private:
   ~SnapshotCountingReader() override = default;
   const scoped_refptr<SegmentReader> reader_;
   const size_t max_segment_size_;
   mutable unsigned snapshot_count_ = 0;
+  mutable unsigned read_count_ = 0;
 };
 
 struct LosslessTestCase {
@@ -1521,6 +1524,50 @@ TEST(JPEGImageDecoderTest, ExifDensityWithRustEnabled) {
   EXPECT_EQ(test_decoder->DensityCorrectedSize(), gfx::Size(32, 32));
 }
 
+TEST(JPEGImageDecoderTest, RustMetadataDoesNotSnapshotInput) {
+  for (bool has_exif : {false, true}) {
+    SCOPED_TRACE(has_exif);
+    auto data = has_exif
+                    ? ReadFileToSharedBuffer(kDecodersTestingDir,
+                                             "green-exif-ifd-last.jpg")
+                    : ReadFileToSharedBuffer("/images/resources/green.jpg");
+    ASSERT_TRUE(data);
+    for (const auto& desired_size : {gfx::Size(), gfx::Size(8, 8)}) {
+      SCOPED_TRACE(desired_size.ToString());
+      auto reference = CreateJPEGDecoder(ImageDecoder::kNoDecodedImageByteLimit,
+                                         desired_size);
+      reference->SetData(data, true);
+      ASSERT_TRUE(reference->IsSizeAvailable());
+      for (bool complete : {false, true}) {
+        SCOPED_TRACE(complete);
+        auto reader = base::MakeRefCounted<SnapshotCountingReader>(
+            SegmentReader::CreateFromSharedBuffer(data), 17);
+        JpegRustImageDecoder decoder(
+            ImageDecoder::kAlphaNotPremultiplied,
+            ColorBehavior::kTransformToSRGB, cc::AuxImage::kDefault,
+            ImageDecoder::kNoDecodedImageByteLimit, desired_size);
+        decoder.SetData(reader, complete);
+        ASSERT_TRUE(decoder.IsSizeAvailable());
+        EXPECT_EQ(decoder.DecodedSize(), reference->DecodedSize());
+        EXPECT_EQ(decoder.Orientation(), reference->Orientation());
+        EXPECT_EQ(decoder.DensityCorrectedSize(),
+                  reference->DensityCorrectedSize());
+        EXPECT_EQ(reader->snapshot_count(), 0u);
+
+        SkGainmapInfo info;
+        info.fDisplayRatioHdr = 123.f;
+        scoped_refptr<SegmentReader> gainmap_data = reader;
+        const unsigned reads = reader->read_count();
+        EXPECT_FALSE(decoder.GetGainmapInfoAndData(info, gainmap_data));
+        EXPECT_EQ(info.fDisplayRatioHdr, 123.f);
+        EXPECT_EQ(gainmap_data.get(), reader.get());
+        EXPECT_EQ(reader->read_count(), reads);
+        EXPECT_EQ(reader->snapshot_count(), 0u);
+      }
+    }
+  }
+}
+
 TEST(JPEGImageDecoderTest, SupportedSizesSquare) {
   const char* jpeg_file = "/images/resources/gracehopper.jpg";  // 256x256
   scoped_refptr<SharedBuffer> data = ReadFileToSharedBuffer(jpeg_file);
@@ -2751,6 +2798,75 @@ TEST(JPEGImageDecoderTest, RustGainmapWaitsForCompleteInput) {
   ASSERT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
   EXPECT_EQ(HashBitmap(frame->Bitmap()), expected_hash);
   EXPECT_FALSE(decoder->Failed());
+}
+
+TEST(JPEGImageDecoderTest, RustGainmapDoesNotSnapshotContainer) {
+  auto data = ReadFileToSharedBuffer("/images/resources/gainmap-trattore0.jpg");
+  ASSERT_TRUE(data);
+  auto reader = base::MakeRefCounted<SnapshotCountingReader>(
+      SegmentReader::CreateFromSharedBuffer(data), 17);
+  auto decoder = CreateRustJPEGDecoder();
+  decoder->SetData(reader, true);
+  ASSERT_TRUE(decoder->IsSizeAvailable());
+  EXPECT_EQ(reader->snapshot_count(), 0u);
+
+  SkGainmapInfo info;
+  scoped_refptr<SegmentReader> gainmap_data;
+  ASSERT_TRUE(decoder->GetGainmapInfoAndData(info, gainmap_data));
+  EXPECT_NEAR(info.fDisplayRatioHdr, 2.718f, 1.0e-3f);
+  EXPECT_EQ(gainmap_data.get(), reader.get());
+  ASSERT_TRUE(decoder->GetGainmapInfoAndData(info, gainmap_data));
+  EXPECT_EQ(reader->snapshot_count(), 0u);
+
+  JpegRustImageDecoder gainmap_decoder(
+      ImageDecoder::kAlphaNotPremultiplied, ColorBehavior::kTransformToSRGB,
+      cc::AuxImage::kGainmap, ImageDecoder::kNoDecodedImageByteLimit);
+  gainmap_decoder.SetData(gainmap_data, true);
+  ASSERT_TRUE(gainmap_decoder.IsSizeAvailable());
+  EXPECT_EQ(gainmap_decoder.Size(), gfx::Size(33, 25));
+  ImageFrame* frame = gainmap_decoder.DecodeFrameBufferAtIndex(0);
+  ASSERT_TRUE(frame);
+  EXPECT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
+  EXPECT_FALSE(gainmap_decoder.Failed());
+  EXPECT_EQ(reader->snapshot_count(), 0u);
+
+  frame = decoder->DecodeFrameBufferAtIndex(0);
+  ASSERT_TRUE(frame);
+  EXPECT_EQ(frame->GetStatus(), ImageFrame::kFrameComplete);
+  EXPECT_FALSE(decoder->Failed());
+  EXPECT_EQ(reader->snapshot_count(), 0u);
+}
+
+TEST(JPEGImageDecoderTest, RustGainmapQueryRetriesWithoutSnapshots) {
+  const Vector<char> bytes =
+      ReadFile("/images/resources/gainmap-trattore0.jpg");
+  ASSERT_FALSE(bytes.empty());
+  auto reader = base::MakeRefCounted<SnapshotCountingReader>(
+      SegmentReader::CreateFromSharedBuffer(
+          SharedBuffer::Create(base::span(bytes).first(bytes.size() - 1))),
+      17);
+  auto decoder = CreateRustJPEGDecoder();
+  decoder->SetData(reader, false);
+  ASSERT_TRUE(decoder->IsSizeAvailable());
+
+  SkGainmapInfo info;
+  info.fDisplayRatioHdr = 123.f;
+  scoped_refptr<SegmentReader> gainmap_data = reader;
+  EXPECT_FALSE(decoder->GetGainmapInfoAndData(info, gainmap_data));
+  EXPECT_EQ(info.fDisplayRatioHdr, 123.f);
+  EXPECT_EQ(gainmap_data.get(), reader.get());
+  EXPECT_FALSE(decoder->Failed());
+  EXPECT_EQ(reader->snapshot_count(), 0u);
+
+  auto complete_reader = base::MakeRefCounted<SnapshotCountingReader>(
+      SegmentReader::CreateFromSharedBuffer(
+          SharedBuffer::Create(base::span(bytes))),
+      17);
+  decoder->SetData(complete_reader, true);
+  ASSERT_TRUE(decoder->GetGainmapInfoAndData(info, gainmap_data));
+  EXPECT_NEAR(info.fDisplayRatioHdr, 2.718f, 1.0e-3f);
+  EXPECT_EQ(gainmap_data.get(), complete_reader.get());
+  EXPECT_EQ(complete_reader->snapshot_count(), 0u);
 }
 
 TEST(JPEGImageDecoderTest, RustGainmapRejectsMissingOrTruncatedImage) {

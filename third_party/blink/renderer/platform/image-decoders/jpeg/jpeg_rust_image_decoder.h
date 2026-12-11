@@ -49,6 +49,7 @@ class PLATFORM_EXPORT JpegRustImageDecoder final : public SkiaImageDecoderBase {
   std::unique_ptr<SkCodec> CreateCompleteInputCodec(SkCodec::Result*) const;
 
   SkYUVAPixmapInfo yuva_pixmap_info_;
+  sk_sp<const SkData> exif_data_;
   scoped_refptr<SegmentReader> gainmap_data_;
   Vector<SkISize> supported_decode_sizes_;
   gfx::Size decoded_size_;
@@ -56,6 +57,7 @@ class PLATFORM_EXPORT JpegRustImageDecoder final : public SkiaImageDecoderBase {
   // Input state at codec creation; not updated by later SetData() calls.
   bool codec_input_complete_ = false;
   bool retried_complete_input_ = false;
+  bool has_mpf_ = false;
 };
 
 }  // namespace blink

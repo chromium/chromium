@@ -15,7 +15,7 @@
 #include "third_party/skia/experimental/rust_jpeg/decoder/SkJpegRustDecoder.h"
 #include "third_party/skia/include/core/SkData.h"
 #include "third_party/skia/include/core/SkStream.h"
-#include "third_party/skia/include/private/SkJpegMetadataDecoder.h"
+#include "third_party/skia/include/private/SkGainmapInfo.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 
 namespace blink {
@@ -65,18 +65,20 @@ void JpegRustImageDecoder::OnSetData(scoped_refptr<SegmentReader> data) {
         SkiaImageDecoderBase::OnSetData(nullptr);
         return;
       }
-      auto encoded_data = data->GetAsSkData();
-      if (!encoded_data) {
+      auto stream = std::make_unique<SegmentStream>();
+      stream->SetReader(data);
+      SkGainmapInfo gainmap_info;
+      std::unique_ptr<SkStream> gainmap_stream;
+      if (!SkJpegRustDecoder::FindGainmapImage(std::move(stream), &gainmap_info,
+                                               &gainmap_stream)) {
         SetFailed();
         return;
       }
-      auto metadata_decoder = SkJpegMetadataDecoder::Make(encoded_data);
-      if (!metadata_decoder) {
-        SetFailed();
-        return;
+      auto gainmap_data = gainmap_stream->getData();
+      if (!gainmap_data && gainmap_stream->hasLength()) {
+        gainmap_data = SkData::MakeFromStream(gainmap_stream.get(),
+                                              gainmap_stream->getLength());
       }
-      auto [gainmap_data, gainmap_info] =
-          metadata_decoder->findGainmapImage(encoded_data);
       if (!gainmap_data) {
         SetFailed();
         return;
@@ -187,22 +189,16 @@ SkYUVColorSpace JpegRustImageDecoder::GetYUVColorSpace() const {
 bool JpegRustImageDecoder::GetGainmapInfoAndData(
     SkGainmapInfo& out_gainmap_info,
     scoped_refptr<SegmentReader>& out_gainmap_data) const {
-  if (!data_) {
+  if (!data_ || !has_mpf_) {
     return false;
   }
 
-  sk_sp<const SkData> encoded_data = data_->GetAsSkData();
-  if (!encoded_data) {
-    return false;
-  }
-  auto metadata_decoder = SkJpegMetadataDecoder::Make(encoded_data);
-  if (!metadata_decoder) {
-    return false;
-  }
-
-  auto [gainmap_data, gainmap_info] =
-      metadata_decoder->findGainmapImage(encoded_data);
-  if (!gainmap_data) {
+  auto stream = std::make_unique<SegmentStream>();
+  stream->SetReader(data_);
+  SkGainmapInfo gainmap_info;
+  std::unique_ptr<SkStream> gainmap_stream;
+  if (!SkJpegRustDecoder::FindGainmapImage(std::move(stream), &gainmap_info,
+                                           &gainmap_stream)) {
     return false;
   }
   out_gainmap_info = gainmap_info;
@@ -239,6 +235,8 @@ std::unique_ptr<SkCodec> JpegRustImageDecoder::OnCreateSkCodec(
       }
       return nullptr;
     }
+    exif_data_ = std::move(metadata.fExifData);
+    has_mpf_ = metadata.fHasMpf;
   }
   return codec;
 }
@@ -304,17 +302,8 @@ void JpegRustImageDecoder::OnSkCodecCreated() {
     }
   }
   decoded_size_ = gfx::SkISizeToSize(supported_decode_sizes_.back());
-  DCHECK(data_);
-  sk_sp<const SkData> encoded_data = data_->GetAsSkData();
-  DCHECK(encoded_data);
-
-  auto metadata_decoder = SkJpegMetadataDecoder::Make(encoded_data);
-  DCHECK(metadata_decoder);
-  // The base already applied SkCodec's EXIF orientation. Reuse the legacy JPEG
-  // helper to also compute Blink's density-corrected size; assigning the same
-  // orientation again is harmless.
-  ApplyExifMetadata(metadata_decoder->getExifMetadata(/*copyData=*/false).get(),
-                    decoded_size_);
+  ApplyExifMetadata(exif_data_.get(), decoded_size_);
+  exif_data_.reset();
 }
 
 }  // namespace blink
