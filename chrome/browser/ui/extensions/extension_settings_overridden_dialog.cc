@@ -35,7 +35,6 @@
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
-#include "extensions/browser/install_prefs_helper.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_features.h"
@@ -95,20 +94,17 @@ bool ShouldShowForSimpleOverrideExtension(
   }
 
   // Always read from the original profile so regular and off-the-record
-  // sessions evaluate grandfathering against the same persisted timestamps.
+  // sessions evaluate prompt suppression against the same persisted state.
   Profile* original_profile = profile.GetOriginalProfile();
-  const base::Time enforcement_time = original_profile->GetPrefs()->GetTime(
-      extensions::simple_override_confirmation::
-          kBeginConfirmationTimestampPref);
-  if (enforcement_time.is_null()) {
+  if (!original_profile->GetPrefs()->GetBoolean(
+          extensions::simple_override_confirmation::
+              kMarkedExistingSearchOverrideExtensions)) {
+    // Fail safe if the startup snapshot has not run yet.
     return false;
   }
 
-  const base::Time install_time = extensions::GetFirstInstallTime(
-      extensions::ExtensionPrefs::Get(original_profile), extension.id());
-
-  // Prompt only for extensions installed at or after enforcement began.
-  return !install_time.is_null() && install_time >= enforcement_time;
+  return !extensions::simple_override_confirmation::IsSearchAckSuppressed(
+      *original_profile, extension.id());
 }
 
 }  // namespace
@@ -184,7 +180,7 @@ bool ExtensionSettingsOverriddenDialog::ShouldShow() {
   }
 
   // Historically, "Simple Overrides" were exempt from this dialog. We are
-  // removing that exemption, but we grandfather in extensions installed
+  // removing that exemption, but we continue to exempt extensions installed
   // before the policy change was enabled to prevent spamming existing users.
   // See bug: https://crbug.com/463711704.
   if (simple_overrides::IsSimpleOverrideExtension(*extension)) {

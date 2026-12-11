@@ -1291,6 +1291,8 @@ constexpr char kPrintingOAuth2AuthorizationServers[] =
 // Deprecated 12/2026.
 constexpr char kSimpleOverrideBeginConfirmationTimestampV1[] =
     "extensions.simple_override_begin_confirmation_timestamp";
+constexpr char kSimpleOverrideBeginConfirmationTimestampV2[] =
+    "extensions.simple_override_begin_confirmation_timestamp_v2";
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 // Deprecated 12/2026.
@@ -1909,6 +1911,8 @@ void RegisterProfilePrefsForMigration(
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // Deprecated 12/2026.
   registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestampV1,
+                             base::Time());
+  registry->RegisterTimePref(kSimpleOverrideBeginConfirmationTimestampV2,
                              base::Time());
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -3511,6 +3515,7 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // Added 12/2026.
   profile_prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestampV1);
+  profile_prefs->ClearPref(kSimpleOverrideBeginConfirmationTimestampV2);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
   // Added 12/2026.

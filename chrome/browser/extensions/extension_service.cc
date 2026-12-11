@@ -363,10 +363,6 @@ void ExtensionService::Init() {
   CHECK_EQ(registry_->enabled_extensions().size(), 0u,
            base::NotFatalUntil::M161);
 
-  // Initialize or clear the confirmation enforcement timestamp before any
-  // startup extension installations run.
-  simple_override_confirmation::InitializeTimestamp(*profile_);
-
   component_loader_->LoadAll();
   bool load_saved_extensions = true;
   bool load_command_line_extensions =
@@ -997,6 +993,10 @@ void ExtensionService::OnInstalledExtensionsLoaded() {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
   PolicyDseNtpOverrideMetricsReporter::ReportMetrics(profile_);
 #endif
+
+  // Snapshot pre-existing search-overriding extensions before command-line,
+  // delayed, or external installations run.
+  simple_override_confirmation::MarkPreExistingExtensions(*profile_);
 }
 
 void ExtensionService::OnDeveloperModePrefChanged() {
