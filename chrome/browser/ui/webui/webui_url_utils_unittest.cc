@@ -36,16 +36,16 @@ class TestWebUIConfig : public content::WebUIConfig {
 
 }  // namespace
 
-TEST(WebUIURLUtilsTest, TopChromeProcessLockHostIsTopChromeWebUIURL) {
+TEST(WebUIURLUtilsTest, TopChromeProcessLockHostUsesTopChromeWebUIProcess) {
   content::ScopedWebUIConfigRegistration registration(
       std::make_unique<TestWebUIConfig>(content::kChromeUIScheme, "foo",
                                         chrome::kChromeUITopChromeDomain));
 
-  EXPECT_TRUE(IsTopChromeWebUIURL(GURL("chrome://foo/")));
-  EXPECT_TRUE(IsTopChromeWebUIURL(GURL("chrome://foo/path.html?query")));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(GURL("chrome://foo/")));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(GURL("chrome://foo/path.html?query")));
 }
 
-TEST(WebUIURLUtilsTest, OtherProcessLockHostIsNotTopChromeWebUIURL) {
+TEST(WebUIURLUtilsTest, OtherProcessLockHostDoesNotUseTopChromeWebUIProcess) {
   content::ScopedWebUIConfigRegistration no_lock_host_registration(
       std::make_unique<TestWebUIConfig>(content::kChromeUIScheme,
                                         "foo.top-chrome"));
@@ -53,21 +53,22 @@ TEST(WebUIURLUtilsTest, OtherProcessLockHostIsNotTopChromeWebUIURL) {
       std::make_unique<TestWebUIConfig>(content::kChromeUIScheme,
                                         "bar.top-chrome", "bar"));
 
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("chrome://foo.top-chrome/")));
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("chrome://bar.top-chrome/")));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL("chrome://foo.top-chrome/")));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL("chrome://bar.top-chrome/")));
 }
 
-TEST(WebUIURLUtilsTest, UntrustedWebUIIsNotTopChromeWebUIURL) {
+TEST(WebUIURLUtilsTest, UntrustedWebUIDoesNotUseTopChromeWebUIProcess) {
   content::ScopedWebUIConfigRegistration registration(
       std::make_unique<TestWebUIConfig>(content::kChromeUIUntrustedScheme,
                                         "foo.top-chrome"));
 
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("chrome-untrusted://foo.top-chrome/")));
+  EXPECT_FALSE(
+      UsesTopChromeWebUIProcess(GURL("chrome-untrusted://foo.top-chrome/")));
 }
 
-TEST(WebUIURLUtilsTest, UnregisteredURLIsNotTopChromeWebUIURL) {
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("chrome://foo.top-chrome/")));
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("chrome://top-chrome/")));
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL("https://foo.top-chrome/")));
-  EXPECT_FALSE(IsTopChromeWebUIURL(GURL()));
+TEST(WebUIURLUtilsTest, UnregisteredURLDoesNotUseTopChromeWebUIProcess) {
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL("chrome://foo.top-chrome/")));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL("chrome://top-chrome/")));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL("https://foo.top-chrome/")));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(GURL()));
 }

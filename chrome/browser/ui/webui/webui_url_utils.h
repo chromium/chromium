@@ -13,6 +13,6 @@ class GURL;
 // (see `TopChromeWebUIConfig::ProcessModel`). Returns false for WebUIs that
 // are locked to their own site URL, which includes all `chrome-untrusted://`
 // WebUIs.
-bool IsTopChromeWebUIURL(const GURL& url);
+bool UsesTopChromeWebUIProcess(const GURL& url);
 
 #endif  // CHROME_BROWSER_UI_WEBUI_WEBUI_URL_UTILS_H_

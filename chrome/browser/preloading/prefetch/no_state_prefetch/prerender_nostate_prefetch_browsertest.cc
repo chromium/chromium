@@ -1780,7 +1780,7 @@ void NoStatePrefetchBrowserTest::RunServiceWorkerInterceptTest(
       bool non_sw_process = false;
       iter.GetCurrentValue()->ForEachRenderFrameHost(
           [&non_sw_process](content::RenderFrameHost* rfh) {
-            if (IsTopChromeWebUIURL(rfh->GetLastCommittedURL())) {
+            if (UsesTopChromeWebUIProcess(rfh->GetLastCommittedURL())) {
               non_sw_process = true;
             }
           });

@@ -1684,7 +1684,7 @@ bool IsWebUIBundledCodeCacheEnabledForSite(const GURL& site_url) {
   if (!base::FeatureList::IsEnabled(features::kWebUIBundledCodeCache)) {
     return false;
   }
-  if (::IsTopChromeWebUIURL(site_url)) {
+  if (UsesTopChromeWebUIProcess(site_url)) {
     return true;
   }
 #if BUILDFLAG(ENABLE_WEBUI_GENERATE_CODE_CACHE) && !BUILDFLAG(IS_ANDROID) && \
@@ -2986,7 +2986,7 @@ bool ChromeContentBrowserClient::ShouldUrlUseApplicationIsolationLevel(
 }
 
 bool ChromeContentBrowserClient::IsTopChromeWebUIURL(const GURL& url) {
-  return ::IsTopChromeWebUIURL(url);
+  return UsesTopChromeWebUIProcess(url);
 }
 
 bool ChromeContentBrowserClient::IsMultiCaptureAllowed(
@@ -6086,7 +6086,7 @@ ChromeContentBrowserClient::GetDevToolsBackgroundServiceExpirations(
 std::optional<base::TimeDelta>
 ChromeContentBrowserClient::GetSpareRendererDelayForSiteURL(
     const GURL& site_url) {
-  if (::IsTopChromeWebUIURL(site_url)) {
+  if (UsesTopChromeWebUIProcess(site_url)) {
     // Experiments have shown that delaying 2s brings the most significant
     // improvements to Top Chrome WebUIs. See crbug.com/41490050.
     return base::Seconds(2);

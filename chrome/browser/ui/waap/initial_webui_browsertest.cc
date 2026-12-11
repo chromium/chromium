@@ -310,7 +310,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                        Flag_NonTopChromeCommittedFirst) {
   // 1) Navigate to non-TopChrome WebUI in a new WebContents.
   GURL url(chrome::kChromeUIVersionURL);
-  EXPECT_FALSE(IsTopChromeWebUIURL(url));
+  EXPECT_FALSE(UsesTopChromeWebUIProcess(url));
   EXPECT_FALSE(IsForInitialWebUI(browser()->GetProfile(), url));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents =
       CreateAndNavigateWebContents(url, nullptr);
@@ -321,7 +321,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
 
   // 2) Navigate to initial WebUI in a new WebContents.
   GURL url2(chrome::kChromeUIWebUIToolbarURL);
-  EXPECT_TRUE(IsTopChromeWebUIURL(url2));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(url2));
   EXPECT_TRUE(IsForInitialWebUI(browser()->GetProfile(), url2));
   WebUIToolbarInitializer initializer(browser());
 
@@ -362,7 +362,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                        InitialWebUIProcessSharing) {
   // 1) Navigate to initial WebUI in a new WebContents.
   GURL url(chrome::kChromeUIWebUIToolbarURL);
-  EXPECT_TRUE(IsTopChromeWebUIURL(url));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(url));
   WebUIToolbarInitializer initializer(browser());
   std::unique_ptr<content::WebContents> initial_webui_web_contents =
       CreateAndNavigateWebContents(url, &initializer);
@@ -375,7 +375,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   // 2) Navigate to another TopChrome WebUI (but not Initial WebUI) in a new
   // WebContents.
   GURL url2(chrome::kChromeUITabSearchURL);
-  EXPECT_TRUE(IsTopChromeWebUIURL(url2));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(url2));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents =
       CreateAndNavigateWebContents(url2, nullptr);
 
@@ -399,7 +399,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
 
   // 4) Navigate to another non-Initial TopChrome WebUI in a new WebContents.
   GURL url3(chrome::kChromeUIReadLaterURL);
-  EXPECT_TRUE(IsTopChromeWebUIURL(url3));
+  EXPECT_TRUE(UsesTopChromeWebUIProcess(url3));
   std::unique_ptr<content::WebContents> non_initial_webui_web_contents2 =
       CreateAndNavigateWebContents(url3, nullptr);
 

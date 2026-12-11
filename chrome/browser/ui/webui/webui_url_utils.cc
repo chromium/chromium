@@ -8,7 +8,7 @@
 #include "content/public/browser/webui_config_map.h"
 #include "url/gurl.h"
 
-bool IsTopChromeWebUIURL(const GURL& url) {
+bool UsesTopChromeWebUIProcess(const GURL& url) {
   return content::WebUIConfigMap::GetInstance().GetProcessLockHost(url) ==
          chrome::kChromeUITopChromeDomain;
 }

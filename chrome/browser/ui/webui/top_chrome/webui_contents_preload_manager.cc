@@ -71,7 +71,7 @@ void SetMacDelegateOptionsForURL(content::WebContents* web_contents,
   // dedicated-process and other untrusted Top Chrome WebUIs (e.g. Compose,
   // Data Sharing, Lens side panel) should also use `BrowserUIDefaults()`.
   const bool use_browser_ui_defaults =
-      IsTopChromeWebUIURL(url) ||
+      UsesTopChromeWebUIProcess(url) ||
       (url.SchemeIs(content::kChromeUIUntrustedScheme) &&
        url.host() == chrome::kChromeUIUntrustedReadAnythingSidePanelHost);
   ChromeRenderWidgetHostViewMacDelegateOptions::Set(
