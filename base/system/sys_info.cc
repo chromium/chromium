@@ -211,8 +211,7 @@ bool DetectLowEndDevice() {
   ByteSize ram_size = SysInfo::AmountOfTotalPhysicalMemory();
 #if BUILDFLAG(IS_ANDROID)
   if (FeatureList::GetInstance() == nullptr) {
-    ByteSize threshold = MiB(checked_cast<unsigned>(
-        base::android::GetCachedLowMemoryDeviceThresholdMb()));
+    ByteSize threshold = base::android::GetCachedLowMemoryDeviceThreshold();
     if (threshold > ByteSize(0)) {
       return ram_size > ByteSize(0) && ram_size <= threshold;
     }

@@ -6,7 +6,11 @@
 
 #include <jni.h>
 
+#include <cstdint>
+
 #include "base/android/jni_android.h"
+#include "base/byte_size.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/process/process_metrics.h"
 #include "base/sys_utils_jni/SysUtils_jni.h"
 #include "base/system/sys_info.h"
@@ -38,9 +42,10 @@ static void JNI_SysUtils_LogPageFaultCountToTracing(JNIEnv* env) {
   TRACE_EVENT_END("memory", "minor", counts.minor, "major", counts.major);
 }
 
-int GetCachedLowMemoryDeviceThresholdMb() {
+ByteSize GetCachedLowMemoryDeviceThreshold() {
   JNIEnv* env = AttachCurrentThread();
-  return static_cast<int>(Java_SysUtils_getLowMemoryDeviceThresholdMb(env));
+  return MiB(
+      checked_cast<uint64_t>(Java_SysUtils_getLowMemoryDeviceThresholdMb(env)));
 }
 
 bool IsProcessInBackground() {

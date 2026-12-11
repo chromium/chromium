@@ -6,12 +6,13 @@
 #define BASE_ANDROID_SYS_UTILS_H_
 
 #include "base/base_export.h"
+#include "base/byte_size.h"
 
 namespace base::android {
 
-// Returns the RAM thresholds below which a device is considered low-RAM,
-// obtained from a feature param
-BASE_EXPORT int GetCachedLowMemoryDeviceThresholdMb();
+// Returns the RAM threshold below which a device is considered low-RAM,
+// obtained from a feature param.
+BASE_EXPORT ByteSize GetCachedLowMemoryDeviceThreshold();
 
 // Queries ActivityManager and checks if the process importance is Cached or
 // below.
