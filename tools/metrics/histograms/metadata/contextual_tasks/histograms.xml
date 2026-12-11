@@ -1270,6 +1270,42 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="ContextualTasks.SidePanel.ShownDuration.{EntryPoint}"
+    units="ms" expires_after="2027-12-10">
+  <owner>dianaou@chromium.org</owner>
+  <owner>chrome-contextual-tasks-eng@google.com</owner>
+  <summary>
+    Measures how long the contextual tasks side panel was visible (capped at 1
+    hour), for panels opened via {EntryPoint}. Timing starts when the side panel
+    becomes visible and the sample is recorded when it stops being visible, e.g.
+    when it is closed, replaced by another side panel, or hidden by switching to
+    a tab that doesn't show it. Unlike ContextualTasks.Session.Duration, time
+    that the panel spends hidden in the background is not counted. Uses the same
+    bucketing as SidePanel.ContextualTasks.ShownDuration and, like that
+    histogram, is not recorded when the browser window is closed while the side
+    panel is visible.
+  </summary>
+  <token key="EntryPoint">
+    <variant name="AbaOnRamp" summary="the ABA search journey contextual cue"/>
+    <variant name="AiModeLinkClick"
+        summary="a link click from full tab AI Mode"/>
+    <variant name="AioToCobr" summary="an AI Overview link"/>
+    <variant name="AskGoogle"
+        summary="an Ask Google entry point (page context menu, app menu or
+                 homework action chip)"/>
+    <variant name="ContextualCue" summary="a contextual cue"/>
+    <variant name="EphemeralToolbarButton"
+        summary="the ephemeral (unpinned) toolbar button"/>
+    <variant name="LensOverlay" summary="the Lens overlay"/>
+    <variant name="Omnibox" summary="an omnibox entry point"/>
+    <variant name="Other"
+        summary="an entry point without a dedicated variant, or an unknown
+                 entry point (e.g. a panel restored with its tab)"/>
+    <variant name="PermanentToolbarButton"
+        summary="the permanent (pinned) toolbar button"/>
+  </token>
+</histogram>
+
 <histogram name="ContextualTasks.SidePanel.TimeFromLastLinkClickToClose"
     units="ms" expires_after="2027-06-18">
   <owner>nguyenbryan@google.com</owner>

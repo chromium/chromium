@@ -27,6 +27,7 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -3331,7 +3332,9 @@ void ContextualTasksSidePanelCoordinator::OnSurfaceStateChanged(
       permission_controller_->SetActiveWebContents(GetActiveWebContents());
       permission_controller_->RefreshContentSettingsIcons();
     }
+    StartShownDurationSegment();
   } else if (state == ContextualTasksPanelHost::SurfaceState::kClosed) {
+    RecordShownDurationSegment();
     if (permission_controller_) {
       permission_controller_->InvalidateChipTokens();
       // Deactivate on surface close to cover side panel replacement (such as
@@ -3404,6 +3407,52 @@ void ContextualTasksSidePanelCoordinator::OnSurfaceStateChanged(
   observers_.Notify(
       &ContextualTasksPanelController::Observer::OnSurfaceStateChanged, state,
       reason);
+}
+
+std::optional<std::string_view>
+ContextualTasksSidePanelCoordinator::GetActiveTaskEntryPointMetricVariant() {
+  content::WebContents* active_web_contents = GetActiveWebContents();
+  if (!active_web_contents) {
+    return std::nullopt;
+  }
+  const WebContentsCacheItem* cache_item =
+      GetWebContentsCacheItemForWebContents(active_web_contents);
+  if (!cache_item) {
+    return std::nullopt;
+  }
+  return GetEntryPointMetricVariant(cache_item->entry_point,
+                                    cache_item->entry_source);
+}
+
+void ContextualTasksSidePanelCoordinator::StartShownDurationSegment() {
+  // The host can report `kVisible` more than once for the same visible
+  // segment. Keep timing from the first one.
+  if (!shown_duration_segment_start_ticks_.is_null()) {
+    return;
+  }
+
+  std::optional<std::string_view> variant =
+      GetActiveTaskEntryPointMetricVariant();
+  if (!variant) {
+    return;
+  }
+
+  shown_duration_segment_variant_ = *variant;
+  shown_duration_segment_start_ticks_ = base::TimeTicks::Now();
+}
+
+void ContextualTasksSidePanelCoordinator::RecordShownDurationSegment() {
+  if (shown_duration_segment_start_ticks_.is_null()) {
+    return;
+  }
+
+  // Uses the same bucketing as `SidePanel.ContextualTasks.ShownDuration` so the
+  // two can be compared.
+  base::UmaHistogramLongTimes(
+      base::StrCat({"ContextualTasks.SidePanel.ShownDuration.",
+                    shown_duration_segment_variant_}),
+      base::TimeTicks::Now() - shown_duration_segment_start_ticks_);
+  shown_duration_segment_start_ticks_ = base::TimeTicks();
 }
 
 void ContextualTasksSidePanelCoordinator::MoveTaskUiToNewTab() {

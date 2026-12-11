@@ -545,6 +545,27 @@ class ContextualTasksSidePanelCoordinator
   };
   std::optional<ClosingMetrics> closing_metrics_;
 
+  // Returns the `{EntryPoint}` variant of the active task, or nullopt if the
+  // panel has no active task.
+  std::optional<std::string_view> GetActiveTaskEntryPointMetricVariant();
+
+  // Starts timing a visible segment of the panel, attributed to the entry point
+  // of the active task. Does nothing if a segment is already being timed or if
+  // the panel has no active task.
+  void StartShownDurationSegment();
+
+  // Records the duration of the visible segment being timed, if any, to
+  // `ContextualTasks.SidePanel.ShownDuration.{EntryPoint}`.
+  void RecordShownDurationSegment();
+
+  // When the visible segment being timed started. Null if the panel isn't
+  // being timed, e.g. because it's not visible.
+  base::TimeTicks shown_duration_segment_start_ticks_;
+
+  // The `{EntryPoint}` variant that the visible segment being timed is
+  // attributed to.
+  std::string_view shown_duration_segment_variant_;
+
   // Tabs on which the panel was closed while the tab stays associated with its
   // task, so that the panel stays open on other tabs of the same task. Only
   // used when `ShouldScopeSidePanelStateToTab()` is true.

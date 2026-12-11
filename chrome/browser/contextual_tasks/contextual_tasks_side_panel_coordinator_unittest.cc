@@ -8415,6 +8415,123 @@ TEST_F(ContextualTasksSidePanelCoordinatorPermissionTest,
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationRecordedByEntryPointWhenPanelCloses) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  task_environment_.FastForwardBy(base::Seconds(12));
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", 0);
+
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", base::Seconds(12), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.Other", 0);
+
+  // A second close without the panel becoming visible again records nothing.
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationFallsBackToEntrySource) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
+      /*use_no_animation=*/false, /*open_time_ticks=*/std::nullopt,
+      ContextualTasksPanelController::EntrySource::kEphemeralToolbarButton);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(7));
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kSystemAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.EphemeralToolbarButton",
+      base::Seconds(7), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationIgnoresDuplicateVisibleNotifications) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(3));
+
+  // A repeated `kVisible` must not restart the timer.
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(2));
+
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", base::Seconds(5), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationNotRecordedOnDestruction) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(4));
+
+  // Matches `SidePanel.ContextualTasks.ShownDuration`, which isn't recorded
+  // when the window is closed while the panel is visible.
+  mock_panel_host_ = nullptr;
+  coordinator_.reset();
+
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", 0);
+}
+
 TEST(ContextualTasksSidePanelCoordinatorEntryPointMetricVariantTest,
      MapsEntryPointToVariant) {
   using EntrySource = ContextualTasksPanelController::EntrySource;
