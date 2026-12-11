@@ -609,6 +609,7 @@ component("base") {
       "AudioUnit.framework",
       "AVFAudio.framework",
       "Carbon.framework",
+      "CoreGraphics.framework",
       "CoreVideo.framework",
       "Foundation.framework",
       "IOKit.framework",
@@ -1120,6 +1121,7 @@ test("ui_base_unittests") {
       "cocoa/command_dispatcher_unittest.mm",
       "cocoa/constrained_window/constrained_window_animation_unittest.mm",
       "cocoa/defaults_utils_unittest.mm",
+      "cocoa/drag_coordinator_unittest.mm",
       "cocoa/menu_utils_unittest.mm",
       "cocoa/nsmenu_additions_unittest.mm",
       "cocoa/nsmenuitem_additions_unittest.mm",
@@ -1129,6 +1131,7 @@ test("ui_base_unittests") {
       "test/view_tree_validator_unittest.mm",
     ]
     frameworks = [
+      "AppKit.framework",
       "Foundation.framework",
       "UniformTypeIdentifiers.framework",
     ]

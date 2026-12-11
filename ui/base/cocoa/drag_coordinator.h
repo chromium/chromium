@@ -5,6 +5,10 @@
 #ifndef UI_BASE_COCOA_DRAG_COORDINATOR_H_
 #define UI_BASE_COCOA_DRAG_COORDINATOR_H_
 
+#include <cstdint>
+#include <optional>
+#include <utility>
+
 #include "base/component_export.h"
 
 @class NSView;
@@ -55,6 +59,41 @@ void SetDragSessionInProgress(NSView* responsible_view);
 // for it.
 COMPONENT_EXPORT(UI_BASE)
 void CancelDragSessionInProgressForView(NSView* owning_view);
+
+// Records an unconsumed left mouse press on `target_view` for one subsequent
+// drag initiation in an ancestor view; `nil` clears state. Main run loop only.
+COMPONENT_EXPORT(UI_BASE)
+void RecordLeftMousePressForDrag(NSView* target_view);
+
+// Clears any recorded left mouse press so it cannot start a drag. Main run
+// loop only.
+COMPONENT_EXPORT(UI_BASE)
+void ClearLeftMousePressForDrag();
+
+// Clears the recorded left mouse press if its target is `view` or a descendant
+// of `view`. Passing `nil` is a no-op. Main run loop only.
+COMPONENT_EXPORT(UI_BASE)
+void ClearLeftMousePressForDragForView(NSView* view);
+
+// Returns true and clears the recorded press if the left button is down, OS
+// down/up counters match, and the target is a non-hidden descendant of (or
+// equal to) `view` in its original visible, non-miniaturized window. Does not
+// check pointer location; callers must validate drag location separately.
+// Clears any stale or invalid press; passing `nil` or an unrelated `view`
+// returns false without clearing a valid press. Main run loop only.
+COMPONENT_EXPORT(UI_BASE)
+bool ConsumeLeftMousePressForDrag(NSView* view);
+
+// Overrides `NSEvent.pressedMouseButtons` in tests (`std::nullopt` restores
+// AppKit). Main run loop only.
+COMPONENT_EXPORT(UI_BASE)
+void SetPressedMouseButtonsForTesting(std::optional<uint32_t> buttons);
+
+// Overrides CoreGraphics `{left_down_count, left_up_count}` session counters in
+// tests (`std::nullopt` restores CoreGraphics). Main run loop only.
+COMPONENT_EXPORT(UI_BASE)
+void SetMouseEventCountersForTesting(
+    std::optional<std::pair<uint32_t, uint32_t>> counters);
 
 }  // namespace ui
 
