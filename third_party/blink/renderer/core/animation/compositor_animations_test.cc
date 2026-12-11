@@ -3363,9 +3363,9 @@ TEST_P(AnimationCompositorAnimationsTest, NativePaintWorkletProperties) {
   Animation* animation =
       target->GetElementAnimations()->Animations().begin()->key;
   EXPECT_EQ(
-      Animation::NativePaintWorkletProperties::kBackgroundColorPaintWorklet |
-          Animation::NativePaintWorkletProperties::kClipPathPaintWorklet,
-      animation->GetNativePaintWorkletReasons());
+      Animation::DeferredCompositingProperty::kBackgroundColorPaintWorklet |
+          Animation::DeferredCompositingProperty::kClipPathPaintWorklet,
+      animation->GetDeferredCompositingReasons());
   // Support multiple NPW-based properties on the same animation.
   EXPECT_EQ(CompositorAnimations::kNoFailure,
             animation->CheckCanStartAnimationOnCompositor(
@@ -3379,8 +3379,8 @@ TEST_P(AnimationCompositorAnimationsTest, NativePaintWorkletProperties) {
   target = GetElementById("target2");
   animation = target->GetElementAnimations()->Animations().begin()->key;
   EXPECT_EQ(
-      Animation::NativePaintWorkletProperties::kBackgroundColorPaintWorklet,
-      animation->GetNativePaintWorkletReasons());
+      Animation::DeferredCompositingProperty::kBackgroundColorPaintWorklet,
+      animation->GetDeferredCompositingReasons());
   EXPECT_EQ(CompositorAnimations::kNoFailure,
             animation->CheckCanStartAnimationOnCompositor(
                 GetDocument().View()->GetPaintArtifactCompositor(),
@@ -3392,8 +3392,8 @@ TEST_P(AnimationCompositorAnimationsTest, NativePaintWorkletProperties) {
 
   target = GetElementById("target3");
   animation = target->GetElementAnimations()->Animations().begin()->key;
-  EXPECT_EQ(Animation::NativePaintWorkletProperties::kClipPathPaintWorklet,
-            animation->GetNativePaintWorkletReasons());
+  EXPECT_EQ(Animation::DeferredCompositingProperty::kClipPathPaintWorklet,
+            animation->GetDeferredCompositingReasons());
   EXPECT_EQ(CompositorAnimations::kNoFailure,
             animation->CheckCanStartAnimationOnCompositor(
                 GetDocument().View()->GetPaintArtifactCompositor(),
@@ -3467,8 +3467,8 @@ TEST_P(AnimationCompositorAnimationsTest, NativePaintWorkletForcedColorsMode) {
   Element* target = GetElementById("target");
   Animation* animation =
       target->GetElementAnimations()->Animations().begin()->key;
-  EXPECT_EQ(Animation::NativePaintWorkletProperties::kNoPaintWorklet,
-            animation->GetNativePaintWorkletReasons());
+  EXPECT_EQ(Animation::DeferredCompositingProperty::kNoPaintWorklet,
+            animation->GetDeferredCompositingReasons());
   EXPECT_EQ(CompositorAnimations::kUnsupportedCSSProperty,
             animation->CheckCanStartAnimationOnCompositor(
                 GetDocument().View()->GetPaintArtifactCompositor(),
@@ -3663,12 +3663,12 @@ TEST_P(AnimationCompositorAnimationsTest,
       target3->GetElementAnimations()->Animations().begin()->key;
 
   EXPECT_EQ(
-      Animation::NativePaintWorkletProperties::kBackgroundColorPaintWorklet,
-      animation->GetNativePaintWorkletReasons());
-  EXPECT_EQ(Animation::NativePaintWorkletProperties::kNoPaintWorklet,
-            animation2->GetNativePaintWorkletReasons());
-  EXPECT_EQ(Animation::NativePaintWorkletProperties::kClipPathPaintWorklet,
-            animation3->GetNativePaintWorkletReasons());
+      Animation::DeferredCompositingProperty::kBackgroundColorPaintWorklet,
+      animation->GetDeferredCompositingReasons());
+  EXPECT_EQ(Animation::DeferredCompositingProperty::kNoPaintWorklet,
+            animation2->GetDeferredCompositingReasons());
+  EXPECT_EQ(Animation::DeferredCompositingProperty::kClipPathPaintWorklet,
+            animation3->GetDeferredCompositingReasons());
 
   EXPECT_EQ(CompositorAnimations::kNoFailure,
             animation->CheckCanStartAnimationOnCompositor(

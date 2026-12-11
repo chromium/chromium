@@ -402,9 +402,9 @@ Animation* ClipPathPaintDefinition::GetAnimationIfCompositable(
   DCHECK(compositable_animation->Affects(*element, GetCSSPropertyClipPath()));
 
   if (element->GetDocument().NeedsLayoutTreeUpdate()) {
-    if (NativePaintWorkletData* npw_data =
-            element_animations->GetClipPathNpwData()) {
-      npw_data->DeferCompositingDecision();
+    if (DeferredCompositingData* deferred_compositing_data =
+            element_animations->GetClipPathDeferredCompositingData()) {
+      deferred_compositing_data->DeferCompositingDecision();
     }
     return nullptr;
   }

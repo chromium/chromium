@@ -34,8 +34,8 @@
 #include "base/gtest_prod_util.h"
 #include "third_party/blink/renderer/core/animation/css/css_animations.h"
 #include "third_party/blink/renderer/core/animation/css/css_image_animations.h"
+#include "third_party/blink/renderer/core/animation/deferred_compositing_data.h"
 #include "third_party/blink/renderer/core/animation/effect_stack.h"
-#include "third_party/blink/renderer/core/animation/native_paint_worklet_data.h"
 #include "third_party/blink/renderer/core/animation/worklet_animation_base.h"
 #include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/core/css/properties/css_bitset.h"
@@ -61,7 +61,7 @@ class CORE_EXPORT ElementAnimations final
   ElementAnimations& operator=(const ElementAnimations&) = delete;
   ~ElementAnimations();
 
-  using CompositedPaintStatus = NativePaintWorkletData::CompositedPaintStatus;
+  using CompositedPaintStatus = DeferredCompositingData::CompositedPaintStatus;
 
   // Animations that are currently active for this element, their effects will
   // be applied during a style recalc. CSS Transitions are included in this
@@ -117,7 +117,7 @@ class CORE_EXPORT ElementAnimations final
   void RecalcCompositedStatusForKeyframeChange(
       Element& element,
       const ComputedStyle& new_style,
-      Animation::NativePaintWorkletReasons properties,
+      Animation::DeferredCompositingReasons properties,
       bool force_update);
   void RecalcCompositedStatus(Element* element,
                               Animation::CompositorPendingReason reason);
@@ -125,32 +125,41 @@ class CORE_EXPORT ElementAnimations final
   // TODO(crbug.com/1301961): Consider converting to an array or flat map of
   // fields for paint properties that can be composited.
 
-  NativePaintWorkletData* EnsureBackgroundColorNpwData(Element* element);
-  NativePaintWorkletData* GetBackgroundColorNpwData() {
-    return background_color_npw_data_;
+  DeferredCompositingData* EnsureBackgroundColorDeferredCompositingData(
+      Element* element);
+  DeferredCompositingData* GetBackgroundColorDeferredCompositingData() {
+    return background_color_deferred_compositing_data_;
   }
 
   CompositedPaintStatus CompositedBackgroundColorStatus() {
-    return background_color_npw_data_
-               ? background_color_npw_data_->GetCompositedPaintStatus()
+    return background_color_deferred_compositing_data_
+               ? background_color_deferred_compositing_data_
+                     ->GetCompositedPaintStatus()
                : CompositedPaintStatus::kNoAnimation;
   }
 
   bool SetCompositedBackgroundColorStatus(CompositedPaintStatus status);
 
   Animation* PaintWorkletClipPathAnimation() {
-    return clip_path_npw_data_ ? clip_path_npw_data_->GetAnimation() : nullptr;
+    return clip_path_deferred_compositing_data_
+               ? clip_path_deferred_compositing_data_->GetAnimation()
+               : nullptr;
   }
 
   CompositedPaintStatus CompositedClipPathStatus() {
-    return clip_path_npw_data_ ? clip_path_npw_data_->GetCompositedPaintStatus()
-                               : CompositedPaintStatus::kNoAnimation;
+    return clip_path_deferred_compositing_data_
+               ? clip_path_deferred_compositing_data_
+                     ->GetCompositedPaintStatus()
+               : CompositedPaintStatus::kNoAnimation;
   }
 
   bool SetCompositedClipPathStatus(CompositedPaintStatus status);
 
-  NativePaintWorkletData* EnsureClipPathNpwData(Element* element);
-  NativePaintWorkletData* GetClipPathNpwData() { return clip_path_npw_data_; }
+  DeferredCompositingData* EnsureClipPathDeferredCompositingData(
+      Element* element);
+  DeferredCompositingData* GetClipPathDeferredCompositingData() {
+    return clip_path_deferred_compositing_data_;
+  }
 
   // Properties whose animated value a descendant inherits, which the
   // compositor cannot keep in sync.
@@ -177,7 +186,7 @@ class CORE_EXPORT ElementAnimations final
   void Trace(Visitor*) const override;
 
  protected:
-  bool SetCompositedPaintStatus(Member<NativePaintWorkletData>& data,
+  bool SetCompositedPaintStatus(Member<DeferredCompositingData>& data,
                                 CompositedPaintStatus status);
 
  private:
@@ -186,8 +195,8 @@ class CORE_EXPORT ElementAnimations final
   CSSImageAnimations css_image_animations_;
   AnimationCountedSet animations_;
   WorkletAnimationSet worklet_animations_;
-  Member<NativePaintWorkletData> background_color_npw_data_;
-  Member<NativePaintWorkletData> clip_path_npw_data_;
+  Member<DeferredCompositingData> background_color_deferred_compositing_data_;
+  Member<DeferredCompositingData> clip_path_deferred_compositing_data_;
   AnimatedSourceBitset unsupported_inherited_properties_;
 
   // When an Element is being animated, its entire style will be dirtied every

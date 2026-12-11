@@ -122,15 +122,15 @@ bool IsTransformRelatedCSSProperty(const PropertyHandle property) {
          property.GetCSSProperty().IDEquals(CSSPropertyID::kTranslate);
 }
 
-bool HasNativePaintWorketReason(
-    Animation::NativePaintWorkletReasons npw_reasons,
-    Animation::NativePaintWorkletProperties property) {
+bool HasDeferredCompositingReason(
+    Animation::DeferredCompositingReasons deferred_compositing_reasons,
+    Animation::DeferredCompositingProperty property) {
   if (RuntimeEnabledFeatures::ConcurrentNativePaintWorkletsEnabled()) {
-    return npw_reasons & property;
+    return deferred_compositing_reasons & property;
   }
   // By default, only a single property can be animated on the compositor
   // thread within a single animation.
-  return npw_reasons == property;
+  return deferred_compositing_reasons == property;
 }
 
 bool HasIncompatibleAnimations(const Element& target_element,
@@ -363,12 +363,13 @@ CompositorAnimations::CheckCanStartEffectOnCompositor(
     }
 
     // Presently native paint worklets only work with monotonic timelines.
-    Animation::NativePaintWorkletReasons npw_reasons =
-        Animation::NativePaintWorkletProperties::kNoPaintWorklet;
+    Animation::DeferredCompositingReasons deferred_compositing_reasons =
+        Animation::DeferredCompositingProperty::kNoPaintWorklet;
     if (animation_to_add) {
       AnimationTimeline* timeline = animation_to_add->TimelineInternal();
       if (timeline && timeline->IsMonotonicallyIncreasing()) {
-        npw_reasons = animation_to_add->GetNativePaintWorkletReasons();
+        deferred_compositing_reasons =
+            animation_to_add->GetDeferredCompositingReasons();
       }
     }
 
@@ -378,9 +379,10 @@ CompositorAnimations::CheckCanStartEffectOnCompositor(
       switch (property.GetCSSProperty().PropertyID()) {
         case CSSPropertyID::kBackgroundColor: {
           NativePaintImageGenerator* generator = nullptr;
-          if (HasNativePaintWorketReason(
-                  npw_reasons, Animation::NativePaintWorkletProperties::
-                                   kBackgroundColorPaintWorklet)) {
+          if (HasDeferredCompositingReason(
+                  deferred_compositing_reasons,
+                  Animation::DeferredCompositingProperty::
+                      kBackgroundColorPaintWorklet)) {
             generator = target_element.GetDocument()
                             .GetFrame()
                             ->GetBackgroundColorPaintImageGenerator();
@@ -394,9 +396,10 @@ CompositorAnimations::CheckCanStartEffectOnCompositor(
 
         case CSSPropertyID::kClipPath: {
           NativePaintImageGenerator* generator = nullptr;
-          if (HasNativePaintWorketReason(
-                  npw_reasons, Animation::NativePaintWorkletProperties::
-                                   kClipPathPaintWorklet)) {
+          if (HasDeferredCompositingReason(
+                  deferred_compositing_reasons,
+                  Animation::DeferredCompositingProperty::
+                      kClipPathPaintWorklet)) {
             DCHECK(RuntimeEnabledFeatures::CompositeClipPathAnimationEnabled());
             generator = target_element.GetDocument()
                             .GetFrame()
@@ -635,7 +638,7 @@ bool CompositorAnimations::CompositorPropertyAnimationsHaveNoEffect(
   // when the deferred image for the paint worklet is constructed.  If no ID
   // has been assigned yet, it may be because the element is outside the paint
   // apron. The animation should not run on the compositor until painted.
-  if (animation_to_add && animation_to_add->GetNativePaintWorkletReasons() !=
+  if (animation_to_add && animation_to_add->GetDeferredCompositingReasons() !=
                               Animation::kNoPaintWorklet) {
     if (!layout_object || !layout_object->FirstFragment().HasUniqueId()) {
       return true;

@@ -7,9 +7,9 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
 #include "third_party/blink/renderer/core/animation/compositor_animation_color_curve.h"
+#include "third_party/blink/renderer/core/animation/deferred_compositing_data.h"
 #include "third_party/blink/renderer/core/animation/document_timeline.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
-#include "third_party/blink/renderer/core/animation/native_paint_worklet_data.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_token_list.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -375,21 +375,24 @@ TEST_F(CompositorAnimationCurveTest,
           sibling_animation, CSSPropertyName(CSSPropertyID::kBackgroundColor));
   ASSERT_TRUE(initial_sibling_curve);
 
-  NativePaintWorkletData* npw_data =
-      target->EnsureElementAnimations().EnsureBackgroundColorNpwData(target);
-  npw_data->SetStatus(
-      NativePaintWorkletData::CompositedPaintStatus::kComposited);
-  npw_data->SetAnimation(target_animation);
-  npw_data->SetAnimationCurve(std::move(target_curve));
-  npw_data->SetNeedsKeyframeSnapshot();
+  DeferredCompositingData* deferred_compositing_data =
+      target->EnsureElementAnimations()
+          .EnsureBackgroundColorDeferredCompositingData(target);
+  deferred_compositing_data->SetStatus(
+      DeferredCompositingData::CompositedPaintStatus::kComposited);
+  deferred_compositing_data->SetAnimation(target_animation);
+  deferred_compositing_data->SetAnimationCurve(std::move(target_curve));
+  deferred_compositing_data->SetNeedsKeyframeSnapshot();
 
-  NativePaintWorkletData* sibling_npw_data =
-      sibling->EnsureElementAnimations().EnsureBackgroundColorNpwData(sibling);
-  sibling_npw_data->SetStatus(
-      NativePaintWorkletData::CompositedPaintStatus::kComposited);
-  sibling_npw_data->SetAnimation(sibling_animation);
-  sibling_npw_data->SetAnimationCurve(std::move(initial_sibling_curve));
-  sibling_npw_data->SetNeedsKeyframeSnapshot();
+  DeferredCompositingData* sibling_deferred_compositing_data =
+      sibling->EnsureElementAnimations()
+          .EnsureBackgroundColorDeferredCompositingData(sibling);
+  sibling_deferred_compositing_data->SetStatus(
+      DeferredCompositingData::CompositedPaintStatus::kComposited);
+  sibling_deferred_compositing_data->SetAnimation(sibling_animation);
+  sibling_deferred_compositing_data->SetAnimationCurve(
+      std::move(initial_sibling_curve));
+  sibling_deferred_compositing_data->SetNeedsKeyframeSnapshot();
 
   // Reassigning `target`'s slot marks slot assignment (and layout tree update)
   // dirty without immediately detaching `target`. `GetAnimationCurve()` marks
@@ -398,25 +401,25 @@ TEST_F(CompositorAnimationCurveTest,
   // tree.
   target->setAttribute(html_names::kSlotAttr, AtomicString("b"));
 
-  EXPECT_FALSE(npw_data->GetAnimationCurve());
-  EXPECT_FALSE(sibling_npw_data->GetAnimationCurve());
+  EXPECT_FALSE(deferred_compositing_data->GetAnimationCurve());
+  EXPECT_FALSE(sibling_deferred_compositing_data->GetAnimationCurve());
   EXPECT_TRUE(GetDocument().IsSlotAssignmentDirty());
   EXPECT_TRUE(target->GetComputedStyle());
-  EXPECT_EQ(npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNotComposited);
-  EXPECT_EQ(sibling_npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNotComposited);
-  EXPECT_FALSE(npw_data->NeedsKeyframeSnapshotUpdate());
+  EXPECT_EQ(deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNotComposited);
+  EXPECT_EQ(sibling_deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNotComposited);
+  EXPECT_FALSE(deferred_compositing_data->NeedsKeyframeSnapshotUpdate());
 
   // Running the microtask checkpoint resets status to `kNeedsRepaint` and
   // invalidates paint. After style and layout clean slot assignments, `target`
   // detaches (`kNoAnimation`) while `sibling` remains slotted in
   // `kNeedsRepaint` awaiting a fresh paint decision.
   GetDocument().GetAgent().event_loop()->PerformMicrotaskCheckpoint();
-  EXPECT_EQ(npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNeedsRepaint);
-  EXPECT_EQ(sibling_npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNeedsRepaint);
+  EXPECT_EQ(deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNeedsRepaint);
+  EXPECT_EQ(sibling_deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNeedsRepaint);
   EXPECT_TRUE(sibling->GetLayoutObject()->ShouldDoFullPaintInvalidation());
 
   wrapper->classList().add({"updated"}, ASSERT_NO_EXCEPTION);
@@ -424,10 +427,10 @@ TEST_F(CompositorAnimationCurveTest,
       DocumentUpdateReason::kTest);
   EXPECT_FALSE(GetDocument().NeedsLayoutTreeUpdate());
   EXPECT_FALSE(target->GetComputedStyle());
-  EXPECT_EQ(npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNoAnimation);
-  EXPECT_EQ(sibling_npw_data->GetCompositedPaintStatus(),
-            NativePaintWorkletData::CompositedPaintStatus::kNeedsRepaint);
+  EXPECT_EQ(deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNoAnimation);
+  EXPECT_EQ(sibling_deferred_compositing_data->GetCompositedPaintStatus(),
+            DeferredCompositingData::CompositedPaintStatus::kNeedsRepaint);
 
   UpdateAllLifecyclePhasesForTest();
   scoped_refptr<CompositorAnimationColorCurve> sibling_curve =

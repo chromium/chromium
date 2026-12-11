@@ -249,13 +249,13 @@ bool MaybeHasNativeBackgroundPainter(Node* node) {
     return false;
   }
 
-  NativePaintWorkletData* npw_data =
-      element_animations->GetBackgroundColorNpwData();
-  if (!npw_data) {
+  DeferredCompositingData* deferred_compositing_data =
+      element_animations->GetBackgroundColorDeferredCompositingData();
+  if (!deferred_compositing_data) {
     return false;
   }
 
-  switch (npw_data->GetCompositedPaintStatus()) {
+  switch (deferred_compositing_data->GetCompositedPaintStatus()) {
     case ElementAnimations::CompositedPaintStatus::kComposited:
     case ElementAnimations::CompositedPaintStatus::kNeedsRepaint:
       return true;
@@ -271,21 +271,21 @@ bool NeedsForcedUpdateForBackgroundPainter(Node* node,
   Element* element = To<Element>(node);
   ElementAnimations* element_animations = element->GetElementAnimations();
   CHECK(element_animations);
-  NativePaintWorkletData* npw_data =
-      element_animations->GetBackgroundColorNpwData();
-  CHECK(npw_data);
-  if (npw_data->NeedsKeyframeSnapshotUpdate()) {
+  DeferredCompositingData* deferred_compositing_data =
+      element_animations->GetBackgroundColorDeferredCompositingData();
+  CHECK(deferred_compositing_data);
+  if (deferred_compositing_data->NeedsKeyframeSnapshotUpdate()) {
     return true;
   }
 
-  if (npw_data->GetCompositedPaintStatus() ==
+  if (deferred_compositing_data->GetCompositedPaintStatus() ==
       ElementAnimations::CompositedPaintStatus::kNeedsRepaint) {
     // Requires a fresh compositing decision.
     return true;
   }
 
   if (background_color_changed) {
-    const Animation* animation = npw_data->GetAnimation();
+    const Animation* animation = deferred_compositing_data->GetAnimation();
     CHECK(animation);
     if (!animation->effect()->Progress().has_value()) {
       // Color change due to a style update while the animation is not in

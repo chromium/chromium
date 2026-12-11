@@ -878,7 +878,7 @@ void KeyframeEffect::DetachTarget(Animation* animation) {
         effect_target_->GetElementAnimations();
     element_animations->Animations().erase(animation);
     if (RuntimeEnabledFeatures::SyncCrossDocumentAnimationTimingEnabled() &&
-        animation->GetNativePaintWorkletReasons() !=
+        animation->GetDeferredCompositingReasons() !=
             Animation::kNoPaintWorklet) {
       element_animations->RecalcCompositedStatus(
           effect_target_,

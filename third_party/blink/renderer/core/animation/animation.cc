@@ -901,22 +901,23 @@ bool Animation::PreCommit(
   // For example, a box with a background-color animation that is outside the
   // paint apron, might be still in the kNeedsRepaint state. Once painted, the
   // animation may be able to start on the compositor.
-  NativePaintWorkletReasons npw_reasons = GetNativePaintWorkletReasons();
-  if (!compositor_state_ &&
-      npw_reasons != NativePaintWorkletProperties::kNoPaintWorklet) {
+  DeferredCompositingReasons deferred_compositing_reasons =
+      GetDeferredCompositingReasons();
+  if (!compositor_state_ && deferred_compositing_reasons !=
+                                DeferredCompositingProperty::kNoPaintWorklet) {
     KeyframeEffect* keyframe_effect = DynamicTo<KeyframeEffect>(content_.Get());
     Element* target =
         keyframe_effect ? keyframe_effect->EffectTarget() : nullptr;
     ElementAnimations* element_animations =
         target ? target->GetElementAnimations() : nullptr;
     if (element_animations) {
-      if (NativePaintWorkletData* npw_data =
-              element_animations->GetBackgroundColorNpwData()) {
-        npw_data->NotifyNotComposited(this);
+      if (DeferredCompositingData* deferred_compositing_data =
+              element_animations->GetBackgroundColorDeferredCompositingData()) {
+        deferred_compositing_data->NotifyNotComposited(this);
       }
-      if (NativePaintWorkletData* npw_data =
-              element_animations->GetClipPathNpwData()) {
-        npw_data->NotifyNotComposited(this);
+      if (DeferredCompositingData* deferred_compositing_data =
+              element_animations->GetClipPathDeferredCompositingData()) {
+        deferred_compositing_data->NotifyNotComposited(this);
       }
     }
   }
@@ -1479,10 +1480,10 @@ void Animation::setEffect(AnimationEffect* new_effect) {
       old_target = keyframe_effect->target();
     }
     if (new_target != old_target &&
-        prior_native_paint_worklet_reasons_ != Animation::kNoPaintWorklet) {
+        prior_deferred_compositing_reasons_ != Animation::kNoPaintWorklet) {
       // Next call to UpdateCompositedPaintStatus will update the start of the
       // old target as well as the new.
-      prior_native_paint_worklet_target_ = old_target;
+      prior_deferred_compositing_target_ = old_target;
     }
   }
 
@@ -2796,12 +2797,12 @@ void Animation::StartAnimationOnCompositor(
           timeline()->IsMonotonicallyIncreasing(), boundary_aligned);
 }
 
-Animation::NativePaintWorkletReasons Animation::GetNativePaintWorkletReasons()
+Animation::DeferredCompositingReasons Animation::GetDeferredCompositingReasons()
     const {
-  if (native_paint_worklet_reasons_) {
-    return native_paint_worklet_reasons_.value();
+  if (deferred_compositing_reasons_) {
+    return deferred_compositing_reasons_.value();
   }
-  NativePaintWorkletReasons reasons = kNoPaintWorklet;
+  DeferredCompositingReasons reasons = kNoPaintWorklet;
   if (const KeyframeEffect* keyframe_effect =
           DynamicTo<KeyframeEffect>(effect())) {
     // Suppress composited background color animations when in forced colors
@@ -2823,7 +2824,7 @@ Animation::NativePaintWorkletReasons Animation::GetNativePaintWorkletReasons()
       reasons |= kClipPathPaintWorklet;
     }
   }
-  native_paint_worklet_reasons_ = reasons;
+  deferred_compositing_reasons_ = reasons;
   return reasons;
 }
 
@@ -3413,8 +3414,8 @@ void Animation::UpdateIfNecessary() {
 }
 
 void Animation::EffectInvalidated() {
-  prior_native_paint_worklet_reasons_ = native_paint_worklet_reasons_;
-  native_paint_worklet_reasons_ = std::nullopt;
+  prior_deferred_compositing_reasons_ = deferred_compositing_reasons_;
+  deferred_compositing_reasons_ = std::nullopt;
 
   SetOutdated();
   UpdateFinishedState(UpdateType::kContinuous, NotificationType::kAsync);
@@ -3999,26 +4000,26 @@ void Animation::UpdateCompositedPaintStatus(CompositorPendingReason reason) {
   // Calling Animation::setEffect can result in a change to the animation
   // effect target. In such cases, we need to update the composited paint
   // status on the old target.
-  if (prior_native_paint_worklet_target_) {
+  if (prior_deferred_compositing_target_) {
     ElementAnimations* element_animations =
-        prior_native_paint_worklet_target_->GetElementAnimations();
+        prior_deferred_compositing_target_->GetElementAnimations();
     if (element_animations) {
       // Possible to not have element animations on the old target if the
       // effect change introduced ahead of a style update.
       element_animations->RecalcCompositedStatus(
-          prior_native_paint_worklet_target_, reason);
+          prior_deferred_compositing_target_, reason);
     }
-    prior_native_paint_worklet_target_ = nullptr;
+    prior_deferred_compositing_target_ = nullptr;
   }
 
-  if (GetNativePaintWorkletReasons() == Animation::kNoPaintWorklet) {
-    if (!prior_native_paint_worklet_reasons_ ||
-        prior_native_paint_worklet_reasons_ == Animation::kNoPaintWorklet) {
+  if (GetDeferredCompositingReasons() == Animation::kNoPaintWorklet) {
+    if (!prior_deferred_compositing_reasons_ ||
+        prior_deferred_compositing_reasons_ == Animation::kNoPaintWorklet) {
       return;
     }
   }
 
-  prior_native_paint_worklet_reasons_ = GetNativePaintWorkletReasons();
+  prior_deferred_compositing_reasons_ = GetDeferredCompositingReasons();
 
   KeyframeEffect* keyframe_effect = DynamicTo<KeyframeEffect>(content_.Get());
   if (!keyframe_effect) {
@@ -4050,7 +4051,7 @@ void Animation::Trace(Visitor* visitor) const {
   visitor->Trace(compositor_animation_);
   visitor->Trace(style_dependent_range_start_);
   visitor->Trace(style_dependent_range_end_);
-  visitor->Trace(prior_native_paint_worklet_target_);
+  visitor->Trace(prior_deferred_compositing_target_);
   visitor->Trace(triggers_);
   visitor->Trace(compositing_decision_);
   EventTarget::Trace(visitor);

@@ -1,9 +1,9 @@
-// Copyright 2026 The Chromium Authors. All rights reserved.
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_NATIVE_PAINT_WORKLET_DATA_H_
-#define THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_NATIVE_PAINT_WORKLET_DATA_H_
+#ifndef THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_DEFERRED_COMPOSITING_DATA_H_
+#define THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_DEFERRED_COMPOSITING_DATA_H_
 
 #include "base/memory/ref_counted.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
@@ -13,12 +13,18 @@
 
 namespace blink {
 
-class CORE_EXPORT NativePaintWorkletData
-    : public GarbageCollected<NativePaintWorkletData> {
+class ComputedStyle;
+class Element;
+
+// Tracks paint status and the cached animation curve for one property using
+// deferred compositing on an `Element`. Lazily created and owned by
+// `ElementAnimations` when an animation targets that property.
+class CORE_EXPORT DeferredCompositingData
+    : public GarbageCollected<DeferredCompositingData> {
  public:
-  NativePaintWorkletData(Element* element,
-                         Animation::NativePaintWorkletProperties property)
-      : element_(element), npw_property_(property) {}
+  DeferredCompositingData(Element* element,
+                          Animation::DeferredCompositingProperty property)
+      : element_(element), deferred_compositing_property_(property) {}
 
   enum class CompositedPaintStatus {
     // A fresh compositing decision is required for an animated property.
@@ -55,8 +61,8 @@ class CORE_EXPORT NativePaintWorkletData
   }
 
   bool UpdateCompositedPaintStatus(
-      Animation::NativePaintWorkletReasons aggregated_reasons,
-      Animation::NativePaintWorkletReasons overlapping_reasons);
+      Animation::DeferredCompositingReasons aggregated_reasons,
+      Animation::DeferredCompositingReasons overlapping_reasons);
 
   bool SetStatus(CompositedPaintStatus status);
 
@@ -67,7 +73,7 @@ class CORE_EXPORT NativePaintWorkletData
 
   void SetAnimation(Animation* animation);
 
-  Animation* GetAnimation() const { return animation_; }
+  Animation* GetAnimation() { return animation_; }
 
   scoped_refptr<CompositorAnimationCurve> GetAnimationCurve();
 
@@ -76,7 +82,7 @@ class CORE_EXPORT NativePaintWorkletData
     needs_keyframes_snapshot_update_ = false;
   }
 
-  bool NeedsKeyframeSnapshotUpdate() {
+  bool NeedsKeyframeSnapshotUpdate() const {
     return needs_keyframes_snapshot_update_;
   }
 
@@ -103,8 +109,9 @@ class CORE_EXPORT NativePaintWorkletData
   void ResetDeferredCompositingDecision();
   void TriggerPaintInvalidation();
 
+  // TODO(crbug.com/595677956): Pack fields to reduce object size.
   WeakMember<Element> element_;
-  Animation::NativePaintWorkletProperties npw_property_;
+  Animation::DeferredCompositingProperty deferred_compositing_property_;
   CompositedPaintStatus composited_paint_status_ =
       CompositedPaintStatus::kNoAnimation;
   bool update_triggers_paint_property_update_ = false;
@@ -116,4 +123,4 @@ class CORE_EXPORT NativePaintWorkletData
 
 }  // namespace blink
 
-#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_NATIVE_PAINT_WORKLET_DATA_H_
+#endif  // THIRD_PARTY_BLINK_RENDERER_CORE_ANIMATION_DEFERRED_COMPOSITING_DATA_H_

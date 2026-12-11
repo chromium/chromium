@@ -53,8 +53,8 @@ void ElementAnimations::Trace(Visitor* visitor) const {
   visitor->Trace(effect_stack_);
   visitor->Trace(animations_);
   visitor->Trace(worklet_animations_);
-  visitor->Trace(background_color_npw_data_);
-  visitor->Trace(clip_path_npw_data_);
+  visitor->Trace(background_color_deferred_compositing_data_);
+  visitor->Trace(clip_path_deferred_compositing_data_);
   NodeRareDataField::Trace(visitor);
 }
 
@@ -95,7 +95,7 @@ bool ElementAnimations::HasCompositedPaintWorkletAnimation() {
 void ElementAnimations::RecalcCompositedStatusForKeyframeChange(
     Element& element,
     const ComputedStyle& new_style,
-    Animation::NativePaintWorkletReasons properties,
+    Animation::DeferredCompositingReasons properties,
     bool force_update) {
   // Usually kInStyleRecalc or kInLayout, but sometimes SMIL can cause updates
   // post-style/layout, and on FinishedParsing. See crbug.com/523313381.
@@ -115,44 +115,49 @@ void ElementAnimations::RecalcCompositedStatusForKeyframeChange(
     return;
   }
 
-  if (background_color_npw_data_ &&
+  if (background_color_deferred_compositing_data_ &&
       (properties & Animation::kBackgroundColorPaintWorklet)) {
-    background_color_npw_data_->MaybeSetNeedsKeyframeSnapshot(
+    background_color_deferred_compositing_data_->MaybeSetNeedsKeyframeSnapshot(
         element, new_style, force_update);
   }
-  if (clip_path_npw_data_ && (properties & Animation::kClipPathPaintWorklet)) {
-    clip_path_npw_data_->MaybeSetNeedsKeyframeSnapshot(element, new_style,
-                                                       force_update);
+  if (clip_path_deferred_compositing_data_ &&
+      (properties & Animation::kClipPathPaintWorklet)) {
+    clip_path_deferred_compositing_data_->MaybeSetNeedsKeyframeSnapshot(
+        element, new_style, force_update);
   }
 }
 
-NativePaintWorkletData* ElementAnimations::EnsureBackgroundColorNpwData(
+DeferredCompositingData*
+ElementAnimations::EnsureBackgroundColorDeferredCompositingData(
     Element* element) {
-  if (!background_color_npw_data_) {
-    background_color_npw_data_ = MakeGarbageCollected<NativePaintWorkletData>(
-        element, Animation::kBackgroundColorPaintWorklet);
+  if (!background_color_deferred_compositing_data_) {
+    background_color_deferred_compositing_data_ =
+        MakeGarbageCollected<DeferredCompositingData>(
+            element, Animation::kBackgroundColorPaintWorklet);
   }
-  return background_color_npw_data_;
+  return background_color_deferred_compositing_data_;
 }
 
-NativePaintWorkletData* ElementAnimations::EnsureClipPathNpwData(
-    Element* element) {
-  if (!clip_path_npw_data_) {
-    clip_path_npw_data_ = MakeGarbageCollected<NativePaintWorkletData>(
-        element, Animation::kClipPathPaintWorklet);
-    clip_path_npw_data_->SetUpdateTriggersPaintPropertyUpdate(true);
+DeferredCompositingData*
+ElementAnimations::EnsureClipPathDeferredCompositingData(Element* element) {
+  if (!clip_path_deferred_compositing_data_) {
+    clip_path_deferred_compositing_data_ =
+        MakeGarbageCollected<DeferredCompositingData>(
+            element, Animation::kClipPathPaintWorklet);
+    clip_path_deferred_compositing_data_->SetUpdateTriggersPaintPropertyUpdate(
+        true);
   }
-  return clip_path_npw_data_;
+  return clip_path_deferred_compositing_data_;
 }
 
 void ElementAnimations::RecalcCompositedStatus(
     Element* element,
     Animation::CompositorPendingReason pending_reason) {
-  Animation::NativePaintWorkletReasons reasons = Animation::kNoPaintWorklet;
+  Animation::DeferredCompositingReasons reasons = Animation::kNoPaintWorklet;
   // Multiple animations targeting the same property cannot be composited as
   // the compositor does not support composite-ordering. The overlapping_reasons
   // flag is used to catch this condition.
-  Animation::NativePaintWorkletReasons overlapping_reasons =
+  Animation::DeferredCompositingReasons overlapping_reasons =
       Animation::kNoPaintWorklet;
   for (auto& entry : Animations()) {
     const Animation* animation = entry.key;
@@ -170,22 +175,23 @@ void ElementAnimations::RecalcCompositedStatus(
       }
     }
 
-    Animation::NativePaintWorkletReasons reasons_to_add =
-        entry.key->GetNativePaintWorkletReasons();
+    Animation::DeferredCompositingReasons reasons_to_add =
+        entry.key->GetDeferredCompositingReasons();
 
     overlapping_reasons |= reasons & reasons_to_add;
     reasons |= reasons_to_add;
 
     if (reasons_to_add & Animation::kBackgroundColorPaintWorklet) {
-      EnsureBackgroundColorNpwData(element)->SetAnimation(entry.key);
+      EnsureBackgroundColorDeferredCompositingData(element)->SetAnimation(
+          entry.key);
     }
     if (reasons_to_add & Animation::kClipPathPaintWorklet) {
-      EnsureClipPathNpwData(element)->SetAnimation(entry.key);
+      EnsureClipPathDeferredCompositingData(element)->SetAnimation(entry.key);
     }
   }
 
-  if (background_color_npw_data_) {
-    background_color_npw_data_->UpdateCompositedPaintStatus(
+  if (background_color_deferred_compositing_data_) {
+    background_color_deferred_compositing_data_->UpdateCompositedPaintStatus(
         reasons, overlapping_reasons);
     if (pending_reason ==
         Animation::CompositorPendingReason::kPendingEffectChange) {
@@ -193,11 +199,11 @@ void ElementAnimations::RecalcCompositedStatus(
       // on a different animation from the one animating background color.
       // Recalc compositedStatus could take the animation instead of the
       // element as a parameter to remedy.
-      background_color_npw_data_->SetAnimationCurve(nullptr);
+      background_color_deferred_compositing_data_->SetAnimationCurve(nullptr);
     }
   }
 
-  if (clip_path_npw_data_) {
+  if (clip_path_deferred_compositing_data_) {
     DocumentLifecycle::LifecycleState state =
         element->GetDocument().Lifecycle().GetState();
     CompositedPaintStatus status = CompositedClipPathStatus();
@@ -210,13 +216,13 @@ void ElementAnimations::RecalcCompositedStatus(
                     << "lifecycle";
       base::debug::DumpWithoutCrashing();
     }
-    clip_path_npw_data_->UpdateCompositedPaintStatus(reasons,
-                                                     overlapping_reasons);
+    clip_path_deferred_compositing_data_->UpdateCompositedPaintStatus(
+        reasons, overlapping_reasons);
   }
 }
 
 bool ElementAnimations::SetCompositedPaintStatus(
-    Member<NativePaintWorkletData>& data,
+    Member<DeferredCompositingData>& data,
     CompositedPaintStatus status) {
   bool result = false;
   // ClipPathClipper::Fallback... and possibly other call sites set the paint
@@ -235,12 +241,13 @@ bool ElementAnimations::SetCompositedPaintStatus(
 
 bool ElementAnimations::SetCompositedClipPathStatus(
     CompositedPaintStatus status) {
-  return SetCompositedPaintStatus(clip_path_npw_data_, status);
+  return SetCompositedPaintStatus(clip_path_deferred_compositing_data_, status);
 }
 
 bool ElementAnimations::SetCompositedBackgroundColorStatus(
     CompositedPaintStatus status) {
-  return SetCompositedPaintStatus(background_color_npw_data_, status);
+  return SetCompositedPaintStatus(background_color_deferred_compositing_data_,
+                                  status);
 }
 
 void ElementAnimations::CancelCompositedAnimationsAffectingProperties(

@@ -141,9 +141,9 @@ void DowngradeBackgroundColorAnimation(Node* node) {
   ElementAnimations* element_animations = element->GetElementAnimations();
   for (auto& entry : element_animations->Animations()) {
     Animation& animation = *entry.key;
-    if (animation.GetNativePaintWorkletReasons() &
-        static_cast<Animation::NativePaintWorkletReasons>(
-            Animation::NativePaintWorkletProperties::
+    if (animation.GetDeferredCompositingReasons() &
+        static_cast<Animation::DeferredCompositingReasons>(
+            Animation::DeferredCompositingProperty::
                 kBackgroundColorPaintWorklet)) {
       if (animation.HasActiveAnimationsOnCompositor()) {
         animation.SetCompositorPending(

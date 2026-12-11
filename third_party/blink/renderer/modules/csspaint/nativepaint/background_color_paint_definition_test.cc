@@ -60,9 +60,10 @@ class FakeBackgroundColorPaintImageGenerator
     layout_object->GetMutableForPainting().FirstFragment().EnsureId();
     ElementAnimations* element_animations =
         To<Element>(node)->GetElementAnimations();
-    NativePaintWorkletData* npw_data =
-        element_animations->GetBackgroundColorNpwData();
-    if (!npw_data || !npw_data->GetAnimationCurve()) {
+    DeferredCompositingData* deferred_compositing_data =
+        element_animations->GetBackgroundColorDeferredCompositingData();
+    if (!deferred_compositing_data ||
+        !deferred_compositing_data->GetAnimationCurve()) {
       return nullptr;
     }
     return BitmapImage::CreateForTesting();
@@ -117,10 +118,10 @@ class BackgroundColorPaintDefinitionTest : public RenderingTest {
       Animation* animation) {
     Element* element = To<KeyframeEffect>(animation->effect())->EffectTarget();
     ElementAnimations* element_animations = element->GetElementAnimations();
-    NativePaintWorkletData* npw_data =
-        element_animations->GetBackgroundColorNpwData();
+    DeferredCompositingData* deferred_compositing_data =
+        element_animations->GetBackgroundColorDeferredCompositingData();
     scoped_refptr<CompositorAnimationCurve> curve =
-        npw_data->GetAnimationCurve();
+        deferred_compositing_data->GetAnimationCurve();
     if (!curve) {
       return nullptr;
     }
@@ -1408,10 +1409,10 @@ TEST_F(BackgroundColorPaintDefinitionTest,
   Element* element = GetElementById("target");
   ElementAnimations* element_animations = element->GetElementAnimations();
   ASSERT_TRUE(element_animations);
-  NativePaintWorkletData* npw_data =
-      element_animations->GetBackgroundColorNpwData();
-  ASSERT_TRUE(npw_data);
-  EXPECT_FALSE(npw_data->NeedsKeyframeSnapshotUpdate());
+  DeferredCompositingData* deferred_compositing_data =
+      element_animations->GetBackgroundColorDeferredCompositingData();
+  ASSERT_TRUE(deferred_compositing_data);
+  EXPECT_FALSE(deferred_compositing_data->NeedsKeyframeSnapshotUpdate());
 
   // First style recalc changes color without running paint. The keyframe
   // snapshot update should remain deferred until paint / curve retrieval.
@@ -1420,7 +1421,7 @@ TEST_F(BackgroundColorPaintDefinitionTest,
       CSSPropertyName(CSSPropertyID::kColor).ToAtomicString(), "rgb(1, 2, 3)",
       "", ASSERT_NO_EXCEPTION);
   GetDocument().UpdateStyleAndLayoutTree();
-  EXPECT_TRUE(npw_data->NeedsKeyframeSnapshotUpdate());
+  EXPECT_TRUE(deferred_compositing_data->NeedsKeyframeSnapshotUpdate());
 
   // A subsequent style recalc for another property before paint must not
   // prematurely evaluate or clear the deferred keyframe snapshot update.
@@ -1429,10 +1430,10 @@ TEST_F(BackgroundColorPaintDefinitionTest,
       CSSPropertyName(CSSPropertyID::kWidth).ToAtomicString(), "120px", "",
       ASSERT_NO_EXCEPTION);
   GetDocument().UpdateStyleAndLayoutTree();
-  EXPECT_TRUE(npw_data->NeedsKeyframeSnapshotUpdate());
+  EXPECT_TRUE(deferred_compositing_data->NeedsKeyframeSnapshotUpdate());
 
   UpdateAllLifecyclePhasesForTest();
-  EXPECT_FALSE(npw_data->NeedsKeyframeSnapshotUpdate());
+  EXPECT_FALSE(deferred_compositing_data->NeedsKeyframeSnapshotUpdate());
   Animation* animation = GetAnimation(element);
   ASSERT_TRUE(animation);
   scoped_refptr<CompositorAnimationColorCurve> curve = ColorCurve(animation);

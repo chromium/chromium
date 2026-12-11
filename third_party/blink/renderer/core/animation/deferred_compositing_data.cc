@@ -1,10 +1,13 @@
-// Copyright 2026 The Chromium Authors. All rights reserved.
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "third_party/blink/renderer/core/animation/native_paint_worklet_data.h"
+#include "third_party/blink/renderer/core/animation/deferred_compositing_data.h"
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "third_party/blink/renderer/core/animation/animation.h"
+#include "third_party/blink/renderer/core/animation/compositor_animations.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -17,22 +20,22 @@ namespace blink {
 
 namespace {
 
-NativePaintWorkletData::CompositedPaintStatus
-CalculateStatusFromNativePaintReasons(
-    Animation::NativePaintWorkletReasons animation_type,
-    Animation::NativePaintWorkletReasons aggregated_reasons,
-    Animation::NativePaintWorkletReasons overlapping_reasons) {
+DeferredCompositingData::CompositedPaintStatus
+CalculateStatusFromDeferredCompositingReasons(
+    Animation::DeferredCompositingReasons animation_type,
+    Animation::DeferredCompositingReasons aggregated_reasons,
+    Animation::DeferredCompositingReasons overlapping_reasons) {
   if (animation_type & aggregated_reasons) {
     return animation_type & overlapping_reasons
-               ? NativePaintWorkletData::CompositedPaintStatus::kNotComposited
-               : NativePaintWorkletData::CompositedPaintStatus::kNeedsRepaint;
+               ? DeferredCompositingData::CompositedPaintStatus::kNotComposited
+               : DeferredCompositingData::CompositedPaintStatus::kNeedsRepaint;
   }
-  return NativePaintWorkletData::CompositedPaintStatus::kNoAnimation;
+  return DeferredCompositingData::CompositedPaintStatus::kNoAnimation;
 }
 
 }  // namespace
 
-bool NativePaintWorkletData::SetStatus(CompositedPaintStatus status) {
+bool DeferredCompositingData::SetStatus(CompositedPaintStatus status) {
   bool changed = composited_paint_status_ != status;
   composited_paint_status_ = status;
   if (status == CompositedPaintStatus::kNotComposited ||
@@ -47,7 +50,7 @@ bool NativePaintWorkletData::SetStatus(CompositedPaintStatus status) {
   return changed;
 }
 
-void NativePaintWorkletData::TriggerPaintInvalidation() {
+void DeferredCompositingData::TriggerPaintInvalidation() {
   if (element_ && element_->GetLayoutObject()) {
     element_->GetLayoutObject()->SetShouldDoFullPaintInvalidation();
     if (update_triggers_paint_property_update_) {
@@ -56,7 +59,7 @@ void NativePaintWorkletData::TriggerPaintInvalidation() {
   }
 }
 
-void NativePaintWorkletData::DeferCompositingDecision() {
+void DeferredCompositingData::DeferCompositingDecision() {
   if (composited_paint_status_ == CompositedPaintStatus::kNoAnimation) {
     return;
   }
@@ -67,11 +70,11 @@ void NativePaintWorkletData::DeferCompositingDecision() {
   }
   defer_compositing_decision_scheduled_ = true;
   element_->GetDocument().GetAgent().event_loop()->EnqueueMicrotask(
-      BindOnce(&NativePaintWorkletData::ResetDeferredCompositingDecision,
+      BindOnce(&DeferredCompositingData::ResetDeferredCompositingDecision,
                WrapWeakPersistent(this)));
 }
 
-void NativePaintWorkletData::ResetDeferredCompositingDecision() {
+void DeferredCompositingData::ResetDeferredCompositingDecision() {
   defer_compositing_decision_scheduled_ = false;
   if (!element_ || !element_->isConnected()) {
     return;
@@ -84,12 +87,11 @@ void NativePaintWorkletData::ResetDeferredCompositingDecision() {
       element_, Animation::CompositorPendingReason::kPendingUpdate);
 }
 
-bool NativePaintWorkletData::UpdateCompositedPaintStatus(
-    Animation::NativePaintWorkletReasons aggregated_reasons,
-    Animation::NativePaintWorkletReasons overlapping_reasons) {
-  NativePaintWorkletData::CompositedPaintStatus status =
-      CalculateStatusFromNativePaintReasons(npw_property_, aggregated_reasons,
-                                            overlapping_reasons);
+bool DeferredCompositingData::UpdateCompositedPaintStatus(
+    Animation::DeferredCompositingReasons aggregated_reasons,
+    Animation::DeferredCompositingReasons overlapping_reasons) {
+  CompositedPaintStatus status = CalculateStatusFromDeferredCompositingReasons(
+      deferred_compositing_property_, aggregated_reasons, overlapping_reasons);
   bool changed = SetStatus(status);
   if (changed) {
     TriggerPaintInvalidation();
@@ -98,7 +100,7 @@ bool NativePaintWorkletData::UpdateCompositedPaintStatus(
   return changed;
 }
 
-void NativePaintWorkletData::NotifyNotComposited(Animation* animation) {
+void DeferredCompositingData::NotifyNotComposited(Animation* animation) {
   if (GetAnimation() != animation) {
     return;
   }
@@ -117,7 +119,7 @@ void NativePaintWorkletData::NotifyNotComposited(Animation* animation) {
   }
 }
 
-void NativePaintWorkletData::MaybeSetNeedsKeyframeSnapshot(
+void DeferredCompositingData::MaybeSetNeedsKeyframeSnapshot(
     const Element& element,
     const ComputedStyle& new_style,
     bool forced_update) {
@@ -132,7 +134,7 @@ void NativePaintWorkletData::MaybeSetNeedsKeyframeSnapshot(
   }
 }
 
-void NativePaintWorkletData::SetNeedsKeyframeSnapshot() {
+void DeferredCompositingData::SetNeedsKeyframeSnapshot() {
   if (animation_curve_ && !animation_curve_->HasStyleDependency()) {
     return;
   }
@@ -145,7 +147,7 @@ void NativePaintWorkletData::SetNeedsKeyframeSnapshot() {
   needs_keyframes_snapshot_update_ = true;
 }
 
-void NativePaintWorkletData::SetAnimation(Animation* animation) {
+void DeferredCompositingData::SetAnimation(Animation* animation) {
   if (animation_ != animation) {
     animation_ = animation;
     SetAnimationCurve(nullptr);
@@ -153,7 +155,7 @@ void NativePaintWorkletData::SetAnimation(Animation* animation) {
 }
 
 scoped_refptr<CompositorAnimationCurve>
-NativePaintWorkletData::GetAnimationCurve() {
+DeferredCompositingData::GetAnimationCurve() {
   if (!animation_curve_ || !animation_ || !element_ ||
       !element_->GetComputedStyle()) {
     return nullptr;
@@ -206,7 +208,7 @@ NativePaintWorkletData::GetAnimationCurve() {
   return updated;
 }
 
-void NativePaintWorkletData::Trace(Visitor* visitor) const {
+void DeferredCompositingData::Trace(Visitor* visitor) const {
   visitor->Trace(element_);
   visitor->Trace(animation_);
 }
