@@ -1,8 +1,7 @@
 ---
 name: code-review
 description: >-
-  Does a thorough Chromium owners code review of specified changes or a
-  specific Gerrit CL.
+  Use if asked to review code changes, including a Gerrit CL.
 ---
 
 # Chromium Code Review
