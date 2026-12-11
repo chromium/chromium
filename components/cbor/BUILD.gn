@@ -2,10 +2,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/rust/rust_api_from_cpp.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 
 if (is_ios) {
   import("//build/config/ios/bundle_data_from_filelist.gni")
+}
+
+config("cbor_implementation") {
+  visibility = [ ":*" ]
+  defines = [ "CBOR_IMPLEMENTATION" ]
 }
 
 source_set("cbor_headers") {
@@ -22,6 +28,25 @@ source_set("cbor_headers") {
   public_deps = [ "//base" ]
 }
 
+source_set("cbor_headers_impl") {
+  visibility = [
+    ":*",
+    "//components/cbor/rust/wrapper:*",
+  ]
+  public_configs = [ ":cbor_implementation" ]
+  public_deps = [ ":cbor_headers" ]
+}
+
+rust_api_from_cpp("cbor_rs_api") {
+  visibility = [ "//components/cbor/rust/wrapper:*" ]
+  bindings_target = ":cbor_headers_impl"
+  public_headers = [
+    "reader.h",
+    "values.h",
+  ]
+  root_namespaces = [ "cbor" ]
+}
+
 source_set("cbor_rust_impl") {
   visibility = [ ":*" ]
   public = []
@@ -30,13 +55,13 @@ source_set("cbor_rust_impl") {
     "writer.cc",
   ]
 
-  defines = [ "CBOR_IMPLEMENTATION" ]
+  configs += [ ":cbor_implementation" ]
 
   deps = [
-    ":cbor_headers",
+    ":cbor_headers_impl",
     "//base",
     "//build/rust/crubit",
-    "//components/cbor/rust:cbor_rust_bindings",
+    "//components/cbor/rust/wrapper:wrapper_bindings",
   ]
 }
 
@@ -46,7 +71,7 @@ component("cbor") {
     "values.cc",
   ]
 
-  defines = [ "CBOR_IMPLEMENTATION" ]
+  configs += [ ":cbor_implementation" ]
 
   public_deps = [
     ":cbor_headers",

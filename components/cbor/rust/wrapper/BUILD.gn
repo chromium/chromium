@@ -1,0 +1,46 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/rust/rust_api_from_cpp.gni")
+import("//build/rust/rust_static_library.gni")
+
+source_set("wrapper_functions") {
+  visibility = [ ":*" ]
+  sources = [
+    "functions.cc",
+    "functions.h",
+  ]
+  public_deps = [
+    "//base",
+    "//components/cbor:cbor_headers_impl",
+  ]
+}
+
+rust_api_from_cpp("wrapper_functions_rs_api") {
+  visibility = [ ":*" ]
+  bindings_target = ":wrapper_functions"
+  public_headers = [ "functions.h" ]
+  bindings_deps = [ "//components/cbor:cbor_rs_api" ]
+  root_namespaces = [ "cbor::rust" ]
+}
+
+rust_static_library("wrapper") {
+  visibility = [
+    ":*",
+    "//components/cbor:*",
+  ]
+  crate_root = "lib.rs"
+  sources = [ crate_root ]
+  deps = [
+    ":wrapper_functions_rs_api",
+    "//build/rust/crubit:forward_declare",
+    "//components/cbor:cbor_rs_api",
+    "//components/cbor/rust:cbor",
+  ]
+  cpp_api_from_rust = {
+    target_name = "wrapper_bindings"
+    cpp_namespace = "cbor::rust"
+    bindings_deps = [ "//components/cbor:cbor_rs_api" ]
+  }
+}

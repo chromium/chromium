@@ -48,10 +48,13 @@ mod writer;
 pub use constants::MAX_DEPTH;
 pub use reader::{
     parse, parse_prefix, read_array_header, read_bytestring, read_bytestring_header,
-    read_complete_bytestring, Config, Error,
+    read_complete_bytestring, ArrayVisitor, Config, Error, MapVisitor, ValueVisitor,
 };
 pub use values::{Map, MapEntry, MapKey, Value};
-pub use writer::write;
+pub use writer::{
+    encode_array_header, encode_bool, encode_bytestring, encode_int, encode_invalid_utf8,
+    encode_map_header, encode_null, encode_string, encode_undefined, write,
+};
 
 // This code assumes that `usize` fits in a `u64` because it uses `as u64` in a
 // couple of places.

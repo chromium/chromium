@@ -20,6 +20,12 @@
 
 namespace cbor {
 
+class Value;
+
+namespace rust {
+void set_invalid_utf8(Value& out, std::string_view val);
+}  // namespace rust
+
 // A class for Concise Binary Object Representation (CBOR) values.
 // This does not support indefinite-length encodings.
 class CBOR_EXPORT Value {
@@ -163,14 +169,16 @@ class CBOR_EXPORT Value {
 
  private:
   friend class Reader;
+  friend void rust::set_invalid_utf8(Value& out, std::string_view val);
 
   struct invalid_utf8_t final {
     constexpr explicit invalid_utf8_t() = default;
   };
   static constexpr invalid_utf8_t invalid_utf8;
 
-  // This constructor creates `INVALID_UTF8` values, which only
-  // `Reader` and `InvalidUTF8StringValueForTesting()` may do.
+  // This constructor creates `INVALID_UTF8` values, which only `Reader`,
+  // `rust::set_invalid_utf8()`, and `InvalidUTF8StringValueForTesting()` may
+  // do.
   Value(invalid_utf8_t, base::span<const uint8_t> in_bytes);
 
   using Storage = std::variant<Null,

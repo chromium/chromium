@@ -9,13 +9,13 @@
 #include <algorithm>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/bit_cast.h"
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
-#include "base/containers/to_vector.h"
 #include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
@@ -28,33 +28,11 @@
 #include "build/build_config.h"
 #include "components/cbor/constants.h"
 #include "components/cbor/experiment_metrics.h"
-#include "components/cbor/rust/cbor_rust.h"
+#include "components/cbor/rust/wrapper/wrapper.h"
 
 namespace cbor {
 
 BASE_FEATURE(kUseRustCborParser, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#define ASSERT_DECODER_ERROR_EQ(cpp_err, rust_err)                   \
-  static_assert(std::to_underlying(Reader::DecoderError::cpp_err) == \
-                std::to_underlying(cbor::rust::Error::Tag::rust_err))
-// LINT.IfChange(DecoderErrorAsserts)
-ASSERT_DECODER_ERROR_EQ(UNSUPPORTED_MAJOR_TYPE, UnsupportedMajorType);
-ASSERT_DECODER_ERROR_EQ(UNKNOWN_ADDITIONAL_INFO, UnknownAdditionalInfo);
-ASSERT_DECODER_ERROR_EQ(INCOMPLETE_CBOR_DATA, IncompleteCborData);
-ASSERT_DECODER_ERROR_EQ(INCORRECT_MAP_KEY_TYPE, IncorrectMapKeyType);
-ASSERT_DECODER_ERROR_EQ(TOO_MUCH_NESTING, TooMuchNesting);
-ASSERT_DECODER_ERROR_EQ(INVALID_UTF8, InvalidUtf8);
-ASSERT_DECODER_ERROR_EQ(EXTRANEOUS_DATA, ExtraneousData);
-ASSERT_DECODER_ERROR_EQ(NON_MINIMAL_CBOR_ENCODING, NonMinimalCborEncoding);
-ASSERT_DECODER_ERROR_EQ(UNSUPPORTED_SIMPLE_VALUE, UnsupportedSimpleValue);
-ASSERT_DECODER_ERROR_EQ(UNSUPPORTED_FLOATING_POINT_VALUE,
-                        UnsupportedFloatingPointValue);
-ASSERT_DECODER_ERROR_EQ(OUT_OF_RANGE_INTEGER_VALUE, OutOfRangeIntegerValue);
-ASSERT_DECODER_ERROR_EQ(UNKNOWN_ERROR, UnknownError);
-ASSERT_DECODER_ERROR_EQ(OUT_OF_ORDER_OR_DUPLICATE_KEY,
-                        OutOfOrderOrDuplicateKey);
-// LINT.ThenChange(//components/cbor/reader.h:DecoderError,//components/cbor/rust/reader.rs:Error)
-#undef ASSERT_DECODER_ERROR_EQ
 
 static_assert(Reader::kCBORMaxDepth == cbor::rust::MAX_DEPTH);
 
@@ -190,62 +168,6 @@ Reader::Reader(base::span<const uint8_t> data)
 Reader::~Reader() = default;
 
 // static
-Value Reader::ConvertRustMapKeyToCpp(const cbor::rust::MapKey& rust_key) {
-  if (const auto* v = rs::get_if<cbor::rust::MapKey::Int>(&rust_key)) {
-    return Value(v->__field0);
-  }
-  if (const auto* v = rs::get_if<cbor::rust::MapKey::String>(&rust_key)) {
-    return Value(v->__field0.to_string_view());
-  }
-  if (const auto* v = rs::get_if<cbor::rust::MapKey::Bytestring>(&rust_key)) {
-    return Value(v->__field0.to_span());
-  }
-  if (const auto* v = rs::get_if<cbor::rust::MapKey::InvalidUtf8>(&rust_key)) {
-    // Unreachable when parsing (`allow_invalid_utf8` does not apply to map
-    // keys); exists so `Writer` can encode test-only `INVALID_UTF8` keys.
-    return Value(Value::invalid_utf8, v->__field0.to_span());
-  }
-  NOTREACHED();
-}
-
-// static
-Value Reader::ConvertRustValueToCpp(const cbor::rust::Value& rust_val) {
-  if (const auto* v = rs::get_if<cbor::rust::Value::Int>(&rust_val)) {
-    return Value(v->__field0);
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::Boolean>(&rust_val)) {
-    return Value(v->__field0);
-  }
-  if (rs::holds_alternative<cbor::rust::Value::Null>(rust_val)) {
-    return Value(Value::null);
-  }
-  if (rs::holds_alternative<cbor::rust::Value::Undefined>(rust_val)) {
-    return Value(Value::undefined);
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::Bytestring>(&rust_val)) {
-    return Value(v->__field0.to_span());
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::String>(&rust_val)) {
-    return Value(v->__field0.to_string_view());
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::InvalidUtf8>(&rust_val)) {
-    return Value(Value::invalid_utf8, v->__field0.to_span());
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::Array>(&rust_val)) {
-    return Value(base::ToVector(v->__field0, ConvertRustValueToCpp));
-  }
-  if (const auto* v = rs::get_if<cbor::rust::Value::Map>(&rust_val)) {
-    return Value(Value::MapValue(
-        base::sorted_unique,
-        base::ToVector(v->__field0.as_slice().to_span(), [](const auto& entry) {
-          return std::pair(ConvertRustMapKeyToCpp(entry.key),
-                           ConvertRustValueToCpp(entry.value));
-        })));
-  }
-  NOTREACHED();
-}
-
-// static
 std::optional<Value> Reader::Read(base::span<uint8_t const> data,
                                   DecoderError* error_code_out,
                                   int max_nesting_level) {
@@ -286,30 +208,28 @@ std::optional<Value> Reader::Read(base::span<uint8_t const> data,
   }
 
   if (use_rust) {
-    cbor::rust::Config rust_config;
-    rust_config.allow_invalid_utf8 = config.allow_invalid_utf8;
-    rust_config.max_nesting_level = config.max_nesting_level;
-
+    Value out(Value::null);
     rs::SliceRef<const uint8_t> remaining(data);
-    auto result = config.num_bytes_consumed
-                      ? rust_config.parse_prefix(remaining)
-                      : rust_config.parse(remaining);
+    auto result =
+        config.num_bytes_consumed
+            ? cbor::rust::decode_cbor_prefix(remaining,
+                                             config.allow_invalid_utf8,
+                                             config.max_nesting_level, out)
+            : cbor::rust::decode_cbor(remaining, config.allow_invalid_utf8,
+                                      config.max_nesting_level, out);
 
     if (config.num_bytes_consumed) {
       *config.num_bytes_consumed = data.size() - remaining.size();
     }
 
     if (!result.has_value()) {
-      // The static_cast is currently safe because the enum values in
-      // cbor::Reader::DecoderError are initialized by the values of
-      // cbor::rust::Error.
-      error_code_out = static_cast<DecoderError>(result.err().tag);
+      error_code_out = result.err();
       return std::nullopt;
     }
 
     error_code_out = DecoderError::CBOR_NO_ERROR;
 
-    return ConvertRustValueToCpp(*result);
+    return out;
   }
 
   Reader reader(data);

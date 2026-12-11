@@ -6,8 +6,10 @@
 
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -19,7 +21,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "components/cbor/constants.h"
 #include "components/cbor/experiment_metrics.h"
-#include "components/cbor/rust/cbor_rust.h"
+#include "components/cbor/rust/wrapper/wrapper.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace cbor {
@@ -66,107 +68,69 @@ bool ShouldUseRustWriter(std::optional<bool> use_rust) {
              : base::FeatureList::IsEnabled(kUseRustCborWriter);
 }
 
-// Converts `node` (or map `key`) into a `cbor::rust::Value` / `MapKey`
-// borrowing string and byte payloads from `node`. The returned value must not
-// outlive `node`.
-std::optional<cbor::rust::MapKey> ConvertCppMapKeyToRust(
-    const Value& key LIFETIME_BOUND,
-    const int max_nesting_level,
-    const bool allow_invalid_utf8) {
+[[nodiscard]] bool EncodeCBORWithRust(ValueView node,
+                                      int max_nesting_level,
+                                      bool allow_invalid_utf8,
+                                      rs::Vec<uint8_t>& out) {
   if (max_nesting_level < 0) {
-    return std::nullopt;
+    return false;
   }
-  return key.Visit(absl::Overload{
-      [](int64_t v) { return cbor::rust::MapKey::Int::Make(v); },
-      [](const Value::BinaryValue& v) {
-        return cbor::rust::MapKey::Bytestring::Make(
-            rs::SliceRef<const uint8_t>(v));
-      },
-      [](const std::string& v) {
-        auto str_ref = rs::StrRef::FromUtf8(v);
-        CHECK(str_ref.has_value());
-        return cbor::rust::MapKey::String::Make(*str_ref);
-      },
+
+  return node.Visit(absl::Overload{
       [&](const Value::InvalidUTF8& v) {
         if (!allow_invalid_utf8) {
           NOTREACHED() << constants::kUnsupportedMajorType;
         }
-        return cbor::rust::MapKey::InvalidUtf8::Make(
-            rs::SliceRef<const uint8_t>(v.bytes));
+        cbor::rust::encode_invalid_utf8(out, v.bytes);
+        return true;
       },
-      [](const auto&) -> cbor::rust::MapKey { NOTREACHED(); },
-  });
-}
-
-std::optional<cbor::rust::Value> ConvertCppValueToRust(
-    ValueView node LIFETIME_BOUND,
-    const int max_nesting_level,
-    const bool allow_invalid_utf8) {
-  if (max_nesting_level < 0) {
-    return std::nullopt;
-  }
-
-  return node.Visit(absl::Overload{
-      [&](const Value::InvalidUTF8& v) -> std::optional<cbor::rust::Value> {
-        if (!allow_invalid_utf8) {
-          NOTREACHED() << constants::kUnsupportedMajorType;
-        }
-        return cbor::rust::Value::InvalidUtf8::Make(
-            rs::SliceRef<const uint8_t>(v.bytes));
+      [&](int64_t v) {
+        cbor::rust::encode_int(out, v);
+        return true;
       },
-      [](int64_t v) -> std::optional<cbor::rust::Value> {
-        return cbor::rust::Value::Int::Make(v);
+      [&](base::span<const uint8_t> bytes) {
+        cbor::rust::encode_bytestring(out, bytes);
+        return true;
       },
-      [](base::span<const uint8_t> v) -> std::optional<cbor::rust::Value> {
-        return cbor::rust::Value::Bytestring::Make(
-            rs::SliceRef<const uint8_t>(v));
-      },
-      [](std::string_view v) -> std::optional<cbor::rust::Value> {
-        auto str_ref = rs::StrRef::FromUtf8(v);
+      [&](std::string_view string) {
+        auto str_ref = rs::StrRef::FromUtf8(string);
         CHECK(str_ref.has_value());
-        return cbor::rust::Value::String::Make(*str_ref);
+        cbor::rust::encode_string(out, *str_ref);
+        return true;
       },
-      [&](base::span<const Value> array) -> std::optional<cbor::rust::Value> {
-        rs::Vec<cbor::rust::Value> items;
-        items.reserve(array.size());
+      [&](base::span<const Value> array) {
+        cbor::rust::encode_array_header(out, array.size());
         for (const Value& elem : array) {
-          std::optional<cbor::rust::Value> converted = ConvertCppValueToRust(
-              elem, max_nesting_level - 1, allow_invalid_utf8);
-          if (!converted) {
-            return std::nullopt;
+          if (!EncodeCBORWithRust(elem, max_nesting_level - 1,
+                                  allow_invalid_utf8, out)) {
+            return false;
           }
-          items.push_back(*std::move(converted));
         }
-        return cbor::rust::Value::Array::Make(std::move(items));
+        return true;
       },
-      [&](const Value::MapValue& map) -> std::optional<cbor::rust::Value> {
-        rs::Vec<cbor::rust::MapEntry> entries;
-        entries.reserve(map.size());
-        for (const auto& [cpp_key, cpp_value] : map) {
-          std::optional<cbor::rust::MapKey> key = ConvertCppMapKeyToRust(
-              cpp_key, max_nesting_level - 1, allow_invalid_utf8);
-          if (!key) {
-            return std::nullopt;
+      [&](const Value::MapValue& map) {
+        cbor::rust::encode_map_header(out, map.size());
+        for (const auto& [key, value] : map) {
+          if (!EncodeCBORWithRust(key, max_nesting_level - 1,
+                                  allow_invalid_utf8, out) ||
+              !EncodeCBORWithRust(value, max_nesting_level - 1,
+                                  allow_invalid_utf8, out)) {
+            return false;
           }
-          std::optional<cbor::rust::Value> value = ConvertCppValueToRust(
-              cpp_value, max_nesting_level - 1, allow_invalid_utf8);
-          if (!value) {
-            return std::nullopt;
-          }
-          entries.emplace_back(*std::move(key), *std::move(value));
         }
-        // `Value::MapValue` is already sorted in canonical CBOR order.
-        return cbor::rust::Value::Map::Make(
-            cbor::rust::Map::from_sorted_vec_unchecked(std::move(entries)));
+        return true;
       },
-      [](bool v) -> std::optional<cbor::rust::Value> {
-        return cbor::rust::Value::Boolean::Make(v);
+      [&](bool v) {
+        cbor::rust::encode_bool(out, v);
+        return true;
       },
-      [](Value::Null) -> std::optional<cbor::rust::Value> {
-        return cbor::rust::Value::Null::Make();
+      [&](Value::Null) {
+        cbor::rust::encode_null(out);
+        return true;
       },
-      [](Value::Undefined) -> std::optional<cbor::rust::Value> {
-        return cbor::rust::Value::Undefined::Make();
+      [&](Value::Undefined) {
+        cbor::rust::encode_undefined(out);
+        return true;
       },
   });
 }
@@ -188,14 +152,13 @@ std::optional<std::vector<uint8_t>> Writer::Write(ValueView node,
   }
 
   if (use_rust) {
-    std::optional<cbor::rust::Value> rust_val = ConvertCppValueToRust(
-        node, config.max_nesting_level, config.allow_invalid_utf8_for_testing);
-    if (!rust_val) {
+    rs::Vec<uint8_t> cbor;
+    if (!EncodeCBORWithRust(node, config.max_nesting_level,
+                            config.allow_invalid_utf8_for_testing, cbor)) {
       return std::nullopt;
     }
-    rs::Vec<uint8_t> out = cbor::rust::write(*rust_val);
-    output_size = out.size();
-    return std::vector<uint8_t>(out.begin(), out.end());
+    output_size = cbor.size();
+    return std::vector<uint8_t>(std::from_range, cbor);
   }
 
   std::vector<uint8_t> cbor;

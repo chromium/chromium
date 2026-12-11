@@ -16,11 +16,6 @@
 #include "components/cbor/cbor_export.h"
 #include "components/cbor/values.h"
 
-// TODO(crbug.com/536539387): Once Crubit fixes -Wnullability-completeness, we
-// can include cbor_rust.h in reader.h instead of reader.cc and assign the
-// values of DecoderError directly from the Rust Tag enum.
-// Included in reader.cc instead: #include "components/cbor/rust/cbor_rust.h"
-
 // Concise Binary Object Representation (CBOR) decoder as defined by
 // https://tools.ietf.org/html/rfc7049. This decoder only accepts canonical CBOR
 // as defined by section 3.9.
@@ -65,16 +60,8 @@ namespace cbor {
 
 CBOR_EXPORT BASE_DECLARE_FEATURE(kUseRustCborParser);
 
-namespace rust {
-struct MapKey;
-struct Value;
-}  // namespace rust
-
 class CBOR_EXPORT Reader {
  public:
-  // TODO(crbug.com/536539387): Once Crubit fixes -Wnullability-completeness, we
-  // can include cbor_rust.h in reader.h and assign the values of DecoderError
-  // directly from the Rust Tag enum.
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
   enum class DecoderError {
@@ -95,7 +82,7 @@ class CBOR_EXPORT Reader {
     // 13 was DUPLICATE_KEY.
     UNKNOWN_ERROR = 14,
     OUT_OF_ORDER_OR_DUPLICATE_KEY = 15,
-    // LINT.ThenChange(//components/cbor/rust/reader.rs:Error,//components/cbor/reader.cc:DecoderErrorAsserts,//tools/metrics/histograms/metadata/cbor/enums.xml:CBORDecoderError)
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/cbor/enums.xml:CBORDecoderError)
     kMaxValue = OUT_OF_ORDER_OR_DUPLICATE_KEY,
   };
 
@@ -215,10 +202,6 @@ class CBOR_EXPORT Reader {
   bool IsEncodingMinimal(uint8_t additional_bytes, uint64_t uint_data);
 
   DecoderError GetErrorCode() { return error_code_; }
-
-  // Members of `Reader` to access the private `INVALID_UTF8` `Value` ctor.
-  static Value ConvertRustMapKeyToCpp(const cbor::rust::MapKey& rust_key);
-  static Value ConvertRustValueToCpp(const cbor::rust::Value& rust_val);
 
   size_t num_bytes_remaining() const { return rest_.size(); }
 

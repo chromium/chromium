@@ -34,6 +34,53 @@ pub(crate) fn write_header(out: &mut Vec<u8>, major_type: u8, arg: u64) {
     out.extend_from_slice(&value_bytes[8 - num_bytes..]);
 }
 
+pub fn encode_int(out: &mut Vec<u8>, val: i64) {
+    if val >= 0 {
+        write_header(out, MAJOR_TYPE_UNSIGNED_INT, val as u64);
+    } else {
+        write_header(out, MAJOR_TYPE_NEGATIVE_INT, !val as u64);
+    }
+}
+
+pub fn encode_bytestring(out: &mut Vec<u8>, bytes: &[u8]) {
+    write_header(out, MAJOR_TYPE_BYTE_STRING, bytes.len() as u64);
+    out.extend_from_slice(bytes);
+}
+
+pub fn encode_string(out: &mut Vec<u8>, s: &str) {
+    write_header(out, MAJOR_TYPE_TEXT_STRING, s.len() as u64);
+    out.extend_from_slice(s.as_bytes());
+}
+
+pub fn encode_invalid_utf8(out: &mut Vec<u8>, bytes: &[u8]) {
+    write_header(out, MAJOR_TYPE_TEXT_STRING, bytes.len() as u64);
+    out.extend_from_slice(bytes);
+}
+
+pub fn encode_array_header(out: &mut Vec<u8>, len: usize) {
+    write_header(out, MAJOR_TYPE_ARRAY, len as u64);
+}
+
+pub fn encode_map_header(out: &mut Vec<u8>, len: usize) {
+    write_header(out, MAJOR_TYPE_MAP, len as u64);
+}
+
+pub fn encode_bool(out: &mut Vec<u8>, val: bool) {
+    write_header(
+        out,
+        MAJOR_TYPE_SIMPLE_VALUE,
+        if val { SIMPLE_VALUE_TRUE } else { SIMPLE_VALUE_FALSE } as u64,
+    );
+}
+
+pub fn encode_null(out: &mut Vec<u8>) {
+    write_header(out, MAJOR_TYPE_SIMPLE_VALUE, SIMPLE_VALUE_NULL as u64);
+}
+
+pub fn encode_undefined(out: &mut Vec<u8>) {
+    write_header(out, MAJOR_TYPE_SIMPLE_VALUE, SIMPLE_VALUE_UNDEFINED as u64);
+}
+
 /// write serialises a Value to a new CBOR byte vector.
 pub fn write(val: &Value) -> Vec<u8> {
     let mut ret = Vec::new();
@@ -44,43 +91,27 @@ pub fn write(val: &Value) -> Vec<u8> {
 /// append_value appends a serialisation of a Value to `out`.
 pub(crate) fn append_value(val: &Value, out: &mut Vec<u8>) {
     match val {
-        Value::Int(v) if *v >= 0 => write_header(out, MAJOR_TYPE_UNSIGNED_INT, *v as u64),
-        Value::Int(v) => write_header(out, MAJOR_TYPE_NEGATIVE_INT, !v as u64),
-        Value::Bytestring(s) => {
-            write_header(out, MAJOR_TYPE_BYTE_STRING, s.len() as u64);
-            out.extend_from_slice(s);
-        }
-        Value::String(s) => {
-            write_header(out, MAJOR_TYPE_TEXT_STRING, s.len() as u64);
-            out.extend_from_slice(s.as_bytes());
-        }
+        Value::Int(v) => encode_int(out, *v),
+        Value::Bytestring(s) => encode_bytestring(out, s),
+        Value::String(s) => encode_string(out, s),
         Value::Array(a) => {
-            write_header(out, MAJOR_TYPE_ARRAY, a.len() as u64);
+            encode_array_header(out, a.len());
             for elem in a {
                 append_value(elem, out);
             }
         }
         Value::Map(m) => {
-            write_header(out, MAJOR_TYPE_MAP, m.len() as u64);
+            encode_map_header(out, m.len());
 
             for entry in m {
                 append_map_key(&entry.key, out);
                 append_value(&entry.value, out);
             }
         }
-        Value::Boolean(b) => write_header(
-            out,
-            MAJOR_TYPE_SIMPLE_VALUE,
-            if *b { SIMPLE_VALUE_TRUE } else { SIMPLE_VALUE_FALSE } as u64,
-        ),
-        Value::Null => write_header(out, MAJOR_TYPE_SIMPLE_VALUE, SIMPLE_VALUE_NULL as u64),
-        Value::Undefined => {
-            write_header(out, MAJOR_TYPE_SIMPLE_VALUE, SIMPLE_VALUE_UNDEFINED as u64)
-        }
-        Value::InvalidUtf8(bytes) => {
-            write_header(out, MAJOR_TYPE_TEXT_STRING, bytes.len() as u64);
-            out.extend_from_slice(bytes);
-        }
+        Value::Boolean(b) => encode_bool(out, *b),
+        Value::Null => encode_null(out),
+        Value::Undefined => encode_undefined(out),
+        Value::InvalidUtf8(bytes) => encode_invalid_utf8(out, bytes),
     }
 }
 

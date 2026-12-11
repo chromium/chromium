@@ -7,28 +7,22 @@ use alloc::vec::Vec;
 use crate::constants::*;
 use crate::values::{Map, MapEntry, MapKey, Value};
 
-// LINT.IfChange(Error)
-#[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
-    UnsupportedMajorType = 1,
-    UnknownAdditionalInfo = 2,
-    IncompleteCborData = 3,
-    IncorrectMapKeyType = 4,
-    TooMuchNesting = 5,
-    InvalidUtf8 = 6,
-    ExtraneousData = 7,
-    // 8 was OutOfOrderKey.
-    NonMinimalCborEncoding = 9,
-    UnsupportedSimpleValue = 10,
-    UnsupportedFloatingPointValue = 11,
-    OutOfRangeIntegerValue = 12,
-    // 13 was DuplicateKey.
-    UnknownError = 14,
-    OutOfOrderOrDuplicateKey = 15,
+    UnsupportedMajorType,
+    UnknownAdditionalInfo,
+    IncompleteCborData,
+    IncorrectMapKeyType,
+    TooMuchNesting,
+    InvalidUtf8,
+    ExtraneousData,
+    NonMinimalCborEncoding,
+    UnsupportedSimpleValue,
+    UnsupportedFloatingPointValue,
+    OutOfRangeIntegerValue,
+    UnknownError,
+    OutOfOrderOrDuplicateKey,
 }
-// LINT.ThenChange(//components/cbor/reader.h:DecoderError,
-// //components/cbor/reader.cc:DecoderErrorAsserts)
 
 impl Error {
     pub const fn to_str(self) -> &'static str {
@@ -74,7 +68,6 @@ impl core::fmt::Display for Error {
     }
 }
 
-#[repr(C)]
 #[derive(Clone, Copy)]
 pub struct Config {
     pub allow_invalid_utf8: bool,
@@ -93,18 +86,55 @@ impl Default for Config {
 }
 
 impl Config {
+    /// Parses `input` as a single complete CBOR value using this configuration
+    /// and a `ValueVisitor`, failing with `Error::ExtraneousData` if trailing
+    /// bytes remain.
+    ///
+    /// Fails immediately with `Error::TooMuchNesting` without inspecting
+    /// `input` if `self.max_nesting_level > MAX_DEPTH`.
+    pub fn parse_with_visitor<'a, V: ValueVisitor<'a>>(
+        self,
+        mut input: &'a [u8],
+        visitor: V,
+    ) -> Result<(), Error> {
+        self.parse_prefix_with_visitor(&mut input, visitor)?;
+        if input.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::ExtraneousData)
+        }
+    }
+
+    /// Parses a single CBOR value from the start of `data` using this
+    /// configuration and a `ValueVisitor`, advancing `data` past the consumed
+    /// bytes. Leaves `data` unconsumed on error.
+    ///
+    /// Fails immediately with `Error::TooMuchNesting` without inspecting `data`
+    /// if `self.max_nesting_level > MAX_DEPTH`.
+    pub fn parse_prefix_with_visitor<'a, V: ValueVisitor<'a>>(
+        self,
+        data: &mut &'a [u8],
+        visitor: V,
+    ) -> Result<(), Error> {
+        if self.max_nesting_level > MAX_DEPTH {
+            return Err(Error::TooMuchNesting);
+        }
+        let mut remaining = *data;
+        let decoder = Decoder { allow_invalid_utf8: self.allow_invalid_utf8 };
+        decoder.parse_value_with_visitor(&mut remaining, self.max_nesting_level, visitor)?;
+        *data = remaining;
+        Ok(())
+    }
+
     /// Parses `input` as a single complete CBOR value using this configuration,
     /// failing with `Error::ExtraneousData` if trailing bytes remain.
     ///
     /// Fails immediately with `Error::TooMuchNesting` without inspecting
     /// `input` if `self.max_nesting_level > MAX_DEPTH`.
-    pub fn parse<'a>(self, mut input: &'a [u8]) -> Result<Value<'a>, Error> {
-        let value = self.parse_prefix(&mut input)?;
-        if input.is_empty() {
-            Ok(value)
-        } else {
-            Err(Error::ExtraneousData)
-        }
+    pub fn parse<'a>(self, input: &'a [u8]) -> Result<Value<'a>, Error> {
+        let mut value = Value::Null;
+        self.parse_with_visitor(input, &mut value)?;
+        Ok(value)
     }
 
     /// Parses a single CBOR value from the start of `data` using this
@@ -114,14 +144,109 @@ impl Config {
     /// Fails immediately with `Error::TooMuchNesting` without inspecting `data`
     /// if `self.max_nesting_level > MAX_DEPTH`.
     pub fn parse_prefix<'a>(self, data: &mut &'a [u8]) -> Result<Value<'a>, Error> {
-        if self.max_nesting_level > MAX_DEPTH {
-            return Err(Error::TooMuchNesting);
-        }
-        let mut remaining = *data;
-        let decoder = Decoder { allow_invalid_utf8: self.allow_invalid_utf8 };
-        let value = decoder.parse_value(&mut remaining, self.max_nesting_level)?;
-        *data = remaining;
+        let mut value = Value::Null;
+        self.parse_prefix_with_visitor(data, &mut value)?;
         Ok(value)
+    }
+}
+
+pub trait ValueVisitor<'a>: Sized {
+    type ArrayVisitor: ArrayVisitor<'a>;
+    type MapVisitor: MapVisitor<'a>;
+
+    fn visit_int(self, val: i64);
+    fn visit_bytestring(self, val: &'a [u8]);
+    fn visit_string(self, val: &'a str);
+    fn visit_invalid_utf8(self, val: &'a [u8]);
+    fn visit_bool(self, val: bool);
+    fn visit_null(self);
+    fn visit_undefined(self);
+    fn visit_array(self) -> Self::ArrayVisitor;
+    fn visit_map(self) -> Self::MapVisitor;
+}
+
+pub trait ArrayVisitor<'a>: Sized {
+    type ElementVisitor<'b>: ValueVisitor<'a>
+    where
+        Self: 'b;
+
+    fn visit_element(&mut self) -> Self::ElementVisitor<'_>;
+}
+
+pub trait MapVisitor<'a>: Sized {
+    type ValueVisitor<'b>: ValueVisitor<'a>
+    where
+        Self: 'b;
+
+    fn visit_entry(&mut self, key: MapKey<'a>) -> Self::ValueVisitor<'_>;
+    fn finish(self);
+}
+
+pub struct ValueMapVisitor<'b, 'a> {
+    target: &'b mut Value<'a>,
+    entries: Vec<MapEntry<'a>>,
+}
+
+impl<'b, 'a> ValueVisitor<'a> for &'b mut Value<'a> {
+    type ArrayVisitor = &'b mut Vec<Value<'a>>;
+    type MapVisitor = ValueMapVisitor<'b, 'a>;
+
+    fn visit_int(self, val: i64) {
+        *self = Value::Int(val);
+    }
+    fn visit_bytestring(self, val: &'a [u8]) {
+        *self = Value::Bytestring(val);
+    }
+    fn visit_string(self, val: &'a str) {
+        *self = Value::String(val);
+    }
+    fn visit_invalid_utf8(self, val: &'a [u8]) {
+        *self = Value::InvalidUtf8(val);
+    }
+    fn visit_bool(self, val: bool) {
+        *self = Value::Boolean(val);
+    }
+    fn visit_null(self) {
+        *self = Value::Null;
+    }
+    fn visit_undefined(self) {
+        *self = Value::Undefined;
+    }
+    fn visit_array(self) -> Self::ArrayVisitor {
+        *self = Value::Array(Vec::new());
+        let Value::Array(vec) = self else {
+            unreachable!();
+        };
+        vec
+    }
+    fn visit_map(self) -> Self::MapVisitor {
+        ValueMapVisitor { target: self, entries: Vec::new() }
+    }
+}
+
+impl<'a> ArrayVisitor<'a> for &mut Vec<Value<'a>> {
+    type ElementVisitor<'b>
+        = &'b mut Value<'a>
+    where
+        Self: 'b;
+
+    fn visit_element(&mut self) -> Self::ElementVisitor<'_> {
+        self.push_mut(Value::Null)
+    }
+}
+
+impl<'a> MapVisitor<'a> for ValueMapVisitor<'_, 'a> {
+    type ValueVisitor<'b>
+        = &'b mut Value<'a>
+    where
+        Self: 'b;
+
+    fn visit_entry(&mut self, key: MapKey<'a>) -> Self::ValueVisitor<'_> {
+        &mut self.entries.push_mut(MapEntry { key, value: Value::Null }).value
+    }
+
+    fn finish(self) {
+        *self.target = Value::Map(Map::from_sorted_vec_unchecked(self.entries));
     }
 }
 
@@ -206,31 +331,59 @@ struct Decoder {
 }
 
 impl Decoder {
-    fn parse_value<'a>(
+    fn parse_value_with_visitor<'a, V: ValueVisitor<'a>>(
         &self,
         data: &mut &'a [u8],
         remaining_depth: usize,
-    ) -> Result<Value<'a>, Error> {
+        visitor: V,
+    ) -> Result<(), Error> {
         match Self::read_header(data)? {
-            Header::Int(val) => Ok(Value::Int(val)),
+            Header::Int(val) => {
+                visitor.visit_int(val);
+                Ok(())
+            }
             Header::ByteString(len) => {
-                Self::read_complete_bytestring(data, len).map(Value::Bytestring)
+                let bytes = Self::read_complete_bytestring(data, len)?;
+                visitor.visit_bytestring(bytes);
+                Ok(())
             }
             Header::TextString(len) => {
                 let bytes = Self::read_complete_bytestring(data, len)?;
                 match core::str::from_utf8(bytes) {
-                    Ok(s) => Ok(Value::String(s)),
-                    Err(_) if self.allow_invalid_utf8 => Ok(Value::InvalidUtf8(bytes)),
+                    Ok(s) => {
+                        visitor.visit_string(s);
+                        Ok(())
+                    }
+                    Err(_) if self.allow_invalid_utf8 => {
+                        visitor.visit_invalid_utf8(bytes);
+                        Ok(())
+                    }
                     Err(_) => Err(Error::InvalidUtf8),
                 }
             }
-            Header::Array(num_elements) => self.parse_array(data, num_elements, remaining_depth),
-            Header::Map(num_elements) => self.parse_map(data, num_elements, remaining_depth),
+            Header::Array(num_elements) => {
+                self.parse_array(data, num_elements, remaining_depth, visitor.visit_array())
+            }
+            Header::Map(num_elements) => {
+                self.parse_map(data, num_elements, remaining_depth, visitor.visit_map())
+            }
             Header::SimpleValue(info) => match info {
-                SIMPLE_VALUE_FALSE => Ok(Value::Boolean(false)),
-                SIMPLE_VALUE_TRUE => Ok(Value::Boolean(true)),
-                SIMPLE_VALUE_NULL => Ok(Value::Null),
-                SIMPLE_VALUE_UNDEFINED => Ok(Value::Undefined),
+                SIMPLE_VALUE_FALSE => {
+                    visitor.visit_bool(false);
+                    Ok(())
+                }
+                SIMPLE_VALUE_TRUE => {
+                    visitor.visit_bool(true);
+                    Ok(())
+                }
+                SIMPLE_VALUE_NULL => {
+                    visitor.visit_null();
+                    Ok(())
+                }
+                SIMPLE_VALUE_UNDEFINED => {
+                    visitor.visit_undefined();
+                    Ok(())
+                }
                 SIMPLE_VALUE_FLOAT_16..=SIMPLE_VALUE_FLOAT_64 => {
                     Err(Error::UnsupportedFloatingPointValue)
                 }
@@ -239,53 +392,58 @@ impl Decoder {
         }
     }
 
-    fn parse_array<'a>(
+    fn parse_array<'a, V: ArrayVisitor<'a>>(
         &self,
         data: &mut &'a [u8],
         num_elements: u64,
         remaining_depth: usize,
-    ) -> Result<Value<'a>, Error> {
+        mut visitor: V,
+    ) -> Result<(), Error> {
         if num_elements == 0 {
-            return Ok(Value::Array(Vec::new()));
+            return Ok(());
         }
         let Some(child_depth) = remaining_depth.checked_sub(1) else {
             return Err(Error::TooMuchNesting);
         };
-        let mut ret = Vec::new();
         for _ in 0..num_elements {
-            ret.push(self.parse_value(data, child_depth)?);
+            let elem_visitor = visitor.visit_element();
+            self.parse_value_with_visitor(data, child_depth, elem_visitor)?;
         }
-        Ok(Value::Array(ret))
+        Ok(())
     }
 
-    fn parse_map<'a>(
+    fn parse_map<'a, V: MapVisitor<'a>>(
         &self,
         data: &mut &'a [u8],
         num_elements: u64,
         remaining_depth: usize,
-    ) -> Result<Value<'a>, Error> {
+        mut visitor: V,
+    ) -> Result<(), Error> {
         if num_elements == 0 {
-            return Ok(Value::Map(Map::new()));
+            visitor.finish();
+            return Ok(());
         }
         let Some(child_depth) = remaining_depth.checked_sub(1) else {
             return Err(Error::TooMuchNesting);
         };
-        let mut ret: Vec<MapEntry> = Vec::new();
+        let mut prev_key: Option<MapKey<'a>> = None;
 
         for _ in 0..num_elements {
             let key = Self::parse_map_key(data)?;
 
-            if let Some(previous) = ret.last()
-                && previous.key >= key
+            if let Some(previous) = prev_key
+                && previous >= key
             {
                 return Err(Error::OutOfOrderOrDuplicateKey);
             }
+            prev_key = Some(key);
 
-            let value = self.parse_value(data, child_depth)?;
-
-            ret.push(MapEntry { key, value });
+            let value_visitor = visitor.visit_entry(key);
+            self.parse_value_with_visitor(data, child_depth, value_visitor)?;
         }
-        Ok(Value::Map(Map::from_sorted_vec_unchecked(ret)))
+
+        visitor.finish();
+        Ok(())
     }
 
     fn parse_map_key<'a>(data: &mut &'a [u8]) -> Result<MapKey<'a>, Error> {

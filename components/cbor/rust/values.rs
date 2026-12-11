@@ -12,11 +12,8 @@ use crate::writer;
 ///
 /// Integers are mapped to `i64` despite CBOR having 65-bit integers. CBOR
 /// integers outside the range of an `i64` result in an error during parsing.
-/// Byte strings are returned as `Bytes`s in order to avoid copies.
-///
-/// `Default` is derived because Crubit requires it to generate a C++ move
-/// constructor; `Null` is the natural empty value.
-#[derive(Debug, PartialEq, Clone, Default)]
+/// Byte strings are returned as slices in order to avoid copies.
+#[derive(Debug, PartialEq, Clone)]
 pub enum Value<'a> {
     Int(i64),
     Bytestring(&'a [u8]),
@@ -24,7 +21,6 @@ pub enum Value<'a> {
     Array(Vec<Value<'a>>),
     Map(Map<'a>),
     Boolean(bool),
-    #[default]
     Null,
     Undefined,
     InvalidUtf8(&'a [u8]),
@@ -48,13 +44,11 @@ impl<'a> From<MapKey<'a>> for Value<'a> {
             MapKey::Int(val) => Self::Int(val),
             MapKey::Bytestring(bytes) => Self::Bytestring(bytes),
             MapKey::String(text) => Self::String(text),
-            MapKey::InvalidUtf8(bytes) => Self::InvalidUtf8(bytes),
         }
     }
 }
 
-#[repr(C)]
-#[derive(Debug, PartialEq, Clone, Default)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct MapEntry<'a> {
     pub key: MapKey<'a>,
     pub value: Value<'a>,
@@ -148,16 +142,6 @@ pub enum MapKey<'a> {
     Int(i64),
     Bytestring(&'a [u8]),
     String(&'a str),
-    /// Test-only `Value::Type::INVALID_UTF8` key from C++; encoded as a text
-    /// string.
-    InvalidUtf8(&'a [u8]),
-}
-
-/// Required by Crubit to generate a C++ move constructor.
-impl Default for MapKey<'_> {
-    fn default() -> Self {
-        Self::Int(0)
-    }
 }
 
 impl<'a> MapKey<'a> {
@@ -167,7 +151,6 @@ impl<'a> MapKey<'a> {
             Self::Int(v) => (MAJOR_TYPE_NEGATIVE_INT, !*v as u64, None),
             Self::Bytestring(b) => (MAJOR_TYPE_BYTE_STRING, b.len() as u64, Some(b)),
             Self::String(s) => (MAJOR_TYPE_TEXT_STRING, s.len() as u64, Some(s.as_bytes())),
-            Self::InvalidUtf8(b) => (MAJOR_TYPE_TEXT_STRING, b.len() as u64, Some(b)),
         }
     }
 }
