@@ -4,7 +4,9 @@
 
 #include "components/enterprise/connectors/core/connectors_manager_base.h"
 
+#include "base/feature_list.h"
 #include "base/json/json_reader.h"
+#include "base/memory/raw_ref.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/enterprise/connectors/core/analysis_settings.h"
 #include "components/enterprise/connectors/core/connectors_prefs.h"
@@ -379,53 +381,74 @@ TEST_F(ConnectorsManagerBaseNetworkRequestTest,
 #endif  // !BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(IS_ANDROID)
-TEST_F(ConnectorsManagerBaseTest,
-       BulkDataEntryDisabledWithoutFeatureOnAndroid) {
+// On Android, the paste and file upload connectors roll out behind feature
+// flags. While the flag is off, a set policy must not produce any settings.
+struct AndroidFlagGatedConnector {
+  AnalysisConnector connector;
+  const char* pref;
+  raw_ref<const base::Feature> feature;
+};
+
+class ConnectorsManagerBaseAndroidFlagTest
+    : public ConnectorsManagerBaseTest,
+      public testing::WithParamInterface<AndroidFlagGatedConnector> {
+ protected:
+  AnalysisConnector connector() const { return GetParam().connector; }
+  const char* pref() const { return GetParam().pref; }
+  const base::Feature& feature() const { return *GetParam().feature; }
+};
+
+TEST_P(ConnectorsManagerBaseAndroidFlagTest, DisabledWithoutFeature) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kEnableBulkDataEntryAndroid);
+  scoped_feature_list.InitAndDisableFeature(feature());
   TestConnectorsManagerBase manager(pref_service(), GetServiceProviderConfig());
-  ScopedConnectorPref scoped_pref(pref_service(), kOnBulkDataEntryPref,
+  ScopedConnectorPref scoped_pref(pref_service(), pref(),
                                   kNormalFileDownloadedSettingsPref);
 
-  EXPECT_FALSE(
-      manager.IsAnalysisConnectorEnabled(AnalysisConnector::BULK_DATA_ENTRY));
-  EXPECT_FALSE(manager
-                   .GetAnalysisSettings(GURL("https://foo.com"),
-                                        AnalysisConnector::BULK_DATA_ENTRY)
+  EXPECT_FALSE(manager.IsAnalysisConnectorEnabled(connector()));
+  EXPECT_FALSE(manager.GetAnalysisSettings(GURL("https://foo.com"), connector())
                    .has_value());
-  EXPECT_TRUE(
-      manager
-          .GetAnalysisServiceProviderNames(AnalysisConnector::BULK_DATA_ENTRY)
-          .empty());
+  EXPECT_TRUE(manager.GetAnalysisServiceProviderNames(connector()).empty());
   EXPECT_TRUE(manager.GetAnalysisConnectorsSettingsForTesting().empty());
 }
 
-TEST_F(ConnectorsManagerBaseTest, BulkDataEntryEnabledWithFeatureOnAndroid) {
-  base::test::ScopedFeatureList scoped_feature_list(
-      kEnableBulkDataEntryAndroid);
+TEST_P(ConnectorsManagerBaseAndroidFlagTest, EnabledWithFeature) {
+  base::test::ScopedFeatureList scoped_feature_list(feature());
   TestConnectorsManagerBase manager(pref_service(), GetServiceProviderConfig());
   ASSERT_TRUE(manager.GetAnalysisConnectorsSettingsForTesting().empty());
 
   {
-    ScopedConnectorPref scoped_pref(pref_service(), kOnBulkDataEntryPref,
+    ScopedConnectorPref scoped_pref(pref_service(), pref(),
                                     kNormalFileDownloadedSettingsPref);
 
+    EXPECT_TRUE(manager.IsAnalysisConnectorEnabled(connector()));
     EXPECT_TRUE(
-        manager.IsAnalysisConnectorEnabled(AnalysisConnector::BULK_DATA_ENTRY));
-    EXPECT_TRUE(manager
-                    .GetAnalysisSettings(GURL("https://foo.com"),
-                                         AnalysisConnector::BULK_DATA_ENTRY)
-                    .has_value());
+        manager.GetAnalysisSettings(GURL("https://foo.com"), connector())
+            .has_value());
     EXPECT_EQ(std::vector<std::string>{"google"},
-              manager.GetAnalysisServiceProviderNames(
-                  AnalysisConnector::BULK_DATA_ENTRY));
+              manager.GetAnalysisServiceProviderNames(connector()));
   }
 
   // Pref observation clears the cache when the pref is cleared.
-  EXPECT_FALSE(
-      manager.IsAnalysisConnectorEnabled(AnalysisConnector::BULK_DATA_ENTRY));
+  EXPECT_FALSE(manager.IsAnalysisConnectorEnabled(connector()));
   EXPECT_TRUE(manager.GetAnalysisConnectorsSettingsForTesting().empty());
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ConnectorsManagerBaseAndroidFlagTest,
+    testing::Values(
+        AndroidFlagGatedConnector{AnalysisConnector::BULK_DATA_ENTRY,
+                                  kOnBulkDataEntryPref,
+                                  raw_ref(kEnableBulkDataEntryAndroid)},
+        AndroidFlagGatedConnector{
+            AnalysisConnector::FILE_ATTACHED, kOnFileAttachedPref,
+            raw_ref(kEnableFileAttachedEnterpriseScanOnClank)}),
+    [](const testing::TestParamInfo<AndroidFlagGatedConnector>& info) {
+      return info.param.connector == AnalysisConnector::BULK_DATA_ENTRY
+                 ? "BulkDataEntry"
+                 : "FileAttached";
+    });
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace enterprise_connectors

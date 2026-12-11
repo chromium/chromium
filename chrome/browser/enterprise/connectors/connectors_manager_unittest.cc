@@ -104,7 +104,9 @@ class ConnectorsManagerTest : public testing::Test {
   ConnectorsManagerTest()
       : profile_manager_(TestingBrowserProcess::GetGlobal()) {
 #if BUILDFLAG(IS_ANDROID)
-    scoped_feature_list_.InitAndEnableFeature(kEnableBulkDataEntryAndroid);
+    scoped_feature_list_.InitWithFeatures(
+        {kEnableBulkDataEntryAndroid, kEnableFileAttachedEnterpriseScanOnClank},
+        {});
 #endif
     EXPECT_TRUE(profile_manager_.SetUp());
     profile_ = profile_manager_.CreateTestingProfile("test-user");

@@ -246,6 +246,12 @@ std::string ConnectorsService::GetManagementDomain() {
          !base::FeatureList::IsEnabled(kEnableBulkDataEntryAndroid))) {
       continue;
     }
+    if (std::string_view(scope_pref) == kOnFileAttachedScopePref &&
+        (GetPrefs()->GetList(kOnFileAttachedPref).empty() ||
+         !base::FeatureList::IsEnabled(
+             kEnableFileAttachedEnterpriseScanOnClank))) {
+      continue;
+    }
 #endif
     std::optional<DmToken> dm_token = GetDmToken(scope_pref);
     if (dm_token.has_value()) {

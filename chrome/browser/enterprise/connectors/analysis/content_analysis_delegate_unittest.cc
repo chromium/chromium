@@ -186,6 +186,7 @@ class BaseTest : public testing::Test {
             kDlpScanPastedImages,
 #if BUILDFLAG(IS_ANDROID)
             kEnableBulkDataEntryAndroid,
+            kEnableFileAttachedEnterpriseScanOnClank,
 #endif
         },
         /*disabled_features=*/{});

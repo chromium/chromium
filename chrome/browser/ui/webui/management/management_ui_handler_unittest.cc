@@ -21,6 +21,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/with_feature_override.h"
 #include "base/values.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/policy/dm_token_utils.h"
@@ -1993,24 +1994,32 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
   policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
 
   info = handler_.GetThreatProtectionInfo(profile_);
+#if BUILDFLAG(IS_ANDROID)
+  // The file upload and paste connectors roll out behind feature flags on
+  // Android and are only disclosed while their flag is on.
+  const bool file_attached_disclosed = base::FeatureList::IsEnabled(
+      enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank);
+  const bool bulk_data_entry_disclosed = base::FeatureList::IsEnabled(
+      enterprise_connectors::kEnableBulkDataEntryAndroid);
+#else
+  const bool file_attached_disclosed = true;
+  const bool bulk_data_entry_disclosed = true;
+#endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_CHROMEOS)
   const size_t expected_size = 9u;
 #elif BUILDFLAG(IS_ANDROID)
-  const size_t expected_size =
-      base::FeatureList::IsEnabled(
-          enterprise_connectors::kEnableBulkDataEntryAndroid)
-          ? 6u
-          : 5u;
+  const size_t expected_size = 4u + (file_attached_disclosed ? 1u : 0u) +
+                               (bulk_data_entry_disclosed ? 1u : 0u);
 #else
   const size_t expected_size = 8u;
-#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(expected_size, info.FindList("info")->size());
   EXPECT_EQ(
       l10n_util::GetStringUTF16(IDS_MANAGEMENT_THREAT_PROTECTION_DESCRIPTION),
       base::UTF8ToUTF16(*info.FindString("description")));
 
   base::ListValue expected_info;
-  {
+  if (file_attached_disclosed) {
     base::DictValue value;
     value.Set("title", kManagementOnFileAttachedEvent);
     value.Set("permission", kManagementOnFileAttachedVisibleData);
@@ -2022,21 +2031,13 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
     value.Set("permission", kManagementOnFileDownloadedVisibleData);
     expected_info.Append(std::move(value));
   }
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          enterprise_connectors::kEnableBulkDataEntryAndroid)) {
+  if (bulk_data_entry_disclosed) {
     base::DictValue value;
     value.Set("title", kManagementOnBulkDataEntryEvent);
     value.Set("permission", kManagementOnBulkDataEntryVisibleData);
     expected_info.Append(std::move(value));
   }
-#else
-  {
-    base::DictValue value;
-    value.Set("title", kManagementOnBulkDataEntryEvent);
-    value.Set("permission", kManagementOnBulkDataEntryVisibleData);
-    expected_info.Append(std::move(value));
-  }
+#if !BUILDFLAG(IS_ANDROID)
   {
     base::DictValue value;
     value.Set("title", kManagementOnDataCopiedEvent);
@@ -2081,6 +2082,39 @@ TEST_F(ManagementUIHandlerTests, ThreatReportingInfo) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
+class ManagementUIHandlerFileAttachedAndroidTest
+    : public base::test::WithFeatureOverride,
+      public ManagementUIHandlerTests {
+ public:
+  ManagementUIHandlerFileAttachedAndroidTest()
+      : base::test::WithFeatureOverride(
+            enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank) {}
+};
+
+// The file upload connector is only disclosed while its flag is on.
+TEST_P(ManagementUIHandlerFileAttachedAndroidTest, ThreatReportingInfo) {
+  ResetTestConfig();
+  ASSERT_TRUE(SetUpProfileAndHandler());
+
+  policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("fake-token"));
+  enterprise_connectors::test::SetAnalysisConnector(
+      profile_->GetPrefs(), enterprise_connectors::FILE_ATTACHED,
+      "[{\"service_provider\":\"google\"}]");
+
+  base::DictValue info = handler_.GetThreatProtectionInfo(profile_);
+  base::ListValue expected_info;
+  if (IsParamFeatureEnabled()) {
+    expected_info.Append(
+        base::DictValue()
+            .Set("title", kManagementOnFileAttachedEvent)
+            .Set("permission", kManagementOnFileAttachedVisibleData));
+  }
+  EXPECT_EQ(expected_info, *info.FindList("info"));
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    ManagementUIHandlerFileAttachedAndroidTest);
+
 TEST_F(ManagementUIHandlerTests,
        ThreatReportingInfo_BulkDataEntryAndroidDisabled) {
   base::test::ScopedFeatureList scoped_feature_list;

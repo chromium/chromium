@@ -373,8 +373,13 @@ class FilesRequestHandlerTest : public BaseTest {
         kBlockingScansForDlpAndMalware);
 
     scoped_feature_list_.InitWithFeatures(
-        {safe_browsing::kEnhancedFieldsForSecOps,
-         enterprise_connectors::kEnableCancelUploadOnContentAnalysis},
+        {
+            safe_browsing::kEnhancedFieldsForSecOps,
+            enterprise_connectors::kEnableCancelUploadOnContentAnalysis,
+#if BUILDFLAG(IS_ANDROID)
+            enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank,
+#endif
+        },
         {});
     histogram_tester_ = std::make_unique<base::HistogramTester>();
   }

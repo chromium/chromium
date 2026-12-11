@@ -6,10 +6,13 @@
 
 #include <tuple>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -51,7 +54,6 @@
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "base/strings/strcat.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/ash/settings/device_settings_service.h"
 #include "chromeos/ash/components/dbus/session_manager/fake_session_manager_client.h"
@@ -392,14 +394,22 @@ TEST_F(ConnectorsServiceTest, RealtimeURLCheck) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
+struct DomainAndroidTestParam {
+  AnalysisConnector connector;
+  raw_ref<const base::Feature> feature;
+  bool enabled;
+};
+
+// The paste and file upload connectors only contribute the management domain
+// on Android while their feature flag is on.
 class ConnectorsServiceDomainAndroidTest
     : public ConnectorsServiceTestBase,
-      public testing::WithParamInterface<bool> {
+      public testing::WithParamInterface<DomainAndroidTestParam> {
  public:
   ConnectorsServiceDomainAndroidTest()
       : ConnectorsServiceTestBase("test-user") {
-    scoped_feature_list_.InitWithFeatureState(kEnableBulkDataEntryAndroid,
-                                              GetParam());
+    scoped_feature_list_.InitWithFeatureState(*GetParam().feature,
+                                              GetParam().enabled);
   }
 
   void SetUp() override {
@@ -442,8 +452,8 @@ class ConnectorsServiceDomainAndroidTest
       machine_policy_manager_;
 };
 
-TEST_P(ConnectorsServiceDomainAndroidTest, BulkDataEntryManagementDomain) {
-  test::SetAnalysisConnector(profile_->GetPrefs(), BULK_DATA_ENTRY,
+TEST_P(ConnectorsServiceDomainAndroidTest, ManagementDomain) {
+  test::SetAnalysisConnector(profile_->GetPrefs(), GetParam().connector,
                              R"({
                                "service_provider": "google",
                                "enable": [{"url_list": ["*"], "tags": ["dlp"]}]
@@ -451,10 +461,30 @@ TEST_P(ConnectorsServiceDomainAndroidTest, BulkDataEntryManagementDomain) {
                              /*machine_scope=*/true);
 
   auto* service = ConnectorsServiceFactory::GetForBrowserContext(profile_);
-  EXPECT_EQ(GetParam() ? "example.com" : "", service->GetManagementDomain());
+  EXPECT_EQ(GetParam().enabled ? "example.com" : "",
+            service->GetManagementDomain());
 }
 
-INSTANTIATE_TEST_SUITE_P(, ConnectorsServiceDomainAndroidTest, testing::Bool());
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ConnectorsServiceDomainAndroidTest,
+    testing::Values(
+        DomainAndroidTestParam{BULK_DATA_ENTRY,
+                               raw_ref(kEnableBulkDataEntryAndroid), false},
+        DomainAndroidTestParam{BULK_DATA_ENTRY,
+                               raw_ref(kEnableBulkDataEntryAndroid), true},
+        DomainAndroidTestParam{
+            FILE_ATTACHED, raw_ref(kEnableFileAttachedEnterpriseScanOnClank),
+            false},
+        DomainAndroidTestParam{
+            FILE_ATTACHED, raw_ref(kEnableFileAttachedEnterpriseScanOnClank),
+            true}),
+    [](const testing::TestParamInfo<DomainAndroidTestParam>& info) {
+      return base::StrCat({info.param.connector == BULK_DATA_ENTRY
+                               ? "BulkDataEntry"
+                               : "FileAttached",
+                           info.param.enabled ? "Enabled" : "Disabled"});
+    });
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
