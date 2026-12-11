@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_MEDIA_CAPTURE_SCREENSHOT_CAPTURE_REQUEST_IMPL_H_
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/time/time.h"
@@ -63,6 +64,29 @@ CONTENT_EXPORT void
 SetRetainNativeScreenCaptureSessionCallbackForTesting(  // IN-TEST
     RetainNativeScreenCaptureSessionCallbackForTesting callback);
 #endif  // !BUILDFLAG(IS_IOS)
+
+#if BUILDFLAG(IS_MAC)
+// Scoped override of the `base::mac::MacOSVersion()` value checked by
+// `CreateRetainedNativeScreenCaptureSession()` for testing. Passing
+// `std::nullopt` restores the host's real OS version for the lifetime of this
+// object; destroying it restores whatever override (if any) was active before.
+// Instances must be constructed and destroyed on `BrowserThread::UI` (whenever
+// `BrowserThread::UI` is initialized) in reverse construction (LIFO) order so
+// overlapping lifetimes cannot clobber an outer override.
+class CONTENT_EXPORT ScopedMacOSVersionOverrideForTesting {
+ public:
+  explicit ScopedMacOSVersionOverrideForTesting(
+      std::optional<int> macos_version);
+  ScopedMacOSVersionOverrideForTesting(
+      const ScopedMacOSVersionOverrideForTesting&) = delete;
+  ScopedMacOSVersionOverrideForTesting& operator=(
+      const ScopedMacOSVersionOverrideForTesting&) = delete;
+  ~ScopedMacOSVersionOverrideForTesting();
+
+ private:
+  const std::optional<int> previous_version_;
+};
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace content::desktop_capture
 

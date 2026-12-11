@@ -4,6 +4,7 @@
 
 #include "content/browser/media/capture/screenshot_capture_request_impl.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -24,6 +25,7 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/feature_list.h"
+#include "base/mac/mac_util.h"
 #include "content/browser/media/capture/native_screen_capture_picker_mac.h"
 #include "media/base/media_switches.h"
 #endif
@@ -31,6 +33,22 @@
 namespace content::desktop_capture {
 
 namespace {
+
+#if BUILDFLAG(IS_MAC)
+// Minimum macOS version supporting native picker session caching. Keep in sync
+// with `MaybeCreateNativeScreenCapturePicker()` in
+// `content/browser/media/capture/native_screen_capture_picker.cc` and
+// `ShouldUseSCContentSharingPicker()` in
+// `chrome/browser/media/webrtc/desktop_media_picker_utils.cc`.
+constexpr int kMinMacOSVersionForSessionCache = 26'04'00;
+
+constinit std::optional<int> g_macos_version_override;
+
+int GetMacOSVersionForSessionCache() {
+  return g_macos_version_override.has_value() ? *g_macos_version_override
+                                              : base::mac::MacOSVersion();
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 class ScreenshotCaptureRequestImpl : public ScreenshotCaptureRequest {
  public:
@@ -175,6 +193,24 @@ void SetRetainNativeScreenCaptureSessionCallbackForTesting(  // IN-TEST
   current = std::move(callback);
 }
 
+#if BUILDFLAG(IS_MAC)
+ScopedMacOSVersionOverrideForTesting::ScopedMacOSVersionOverrideForTesting(
+    std::optional<int> macos_version)
+    : previous_version_(
+          std::exchange(g_macos_version_override, macos_version)) {
+  if (BrowserThread::IsThreadInitialized(BrowserThread::UI)) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+  }
+}
+
+ScopedMacOSVersionOverrideForTesting::~ScopedMacOSVersionOverrideForTesting() {
+  if (BrowserThread::IsThreadInitialized(BrowserThread::UI)) {
+    CHECK_CURRENTLY_ON(BrowserThread::UI);
+  }
+  g_macos_version_override = previous_version_;
+}
+#endif  // BUILDFLAG(IS_MAC)
+
 std::unique_ptr<ScreenshotCaptureRequest> CreateScreenshotCaptureRequest(
     DesktopMediaID source,
     base::OnceCallback<void(const ::SkBitmap&)> callback) {
@@ -224,8 +260,10 @@ CreateRetainedNativeScreenCaptureSession(DesktopMediaID source,
     return testing_callback.Run(source, idle_timeout);
   }
 #if BUILDFLAG(IS_MAC)
-  // Window sessions are never cached; only screen sessions can be retained.
+  // Window sessions are never cached; only screen sessions on macOS 26.4+ can
+  // be retained.
   if (source.type != DesktopMediaID::TYPE_SCREEN ||
+      GetMacOSVersionForSessionCache() < kMinMacOSVersionForSessionCache ||
       !base::FeatureList::IsEnabled(
           media::kMacNativeScreenCapturePickerSessionCache)) {
     return nullptr;

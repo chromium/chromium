@@ -35,6 +35,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "content/browser/media/capture/native_screen_capture_picker.h"
 #include "content/browser/media/capture/native_screen_capture_picker_mac.h"
+#include "content/browser/media/capture/screenshot_capture_request_impl.h"
 #include "media/base/media_switches.h"
 #endif
 
@@ -514,12 +515,14 @@ class MacRetainedNativeScreenCaptureSessionFallbackTest : public testing::Test {
 
 TEST_F(MacRetainedNativeScreenCaptureSessionFallbackTest,
        ReturnsNullWithoutPickerInstance) {
+  ScopedMacOSVersionOverrideForTesting macos_version(26'04'00);
   EXPECT_FALSE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
                                                 kIdleTimeout));
 }
 
 TEST_F(MacRetainedNativeScreenCaptureSessionFallbackTest,
        ReturnsNullWhenSessionCannotBeRetained) {
+  ScopedMacOSVersionOverrideForTesting macos_version(26'04'00);
   std::unique_ptr<NativeScreenCapturePicker> picker =
       CreateNativeScreenCapturePickerMac();
   if (!picker) {

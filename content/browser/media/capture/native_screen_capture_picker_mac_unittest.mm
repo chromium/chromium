@@ -18,6 +18,7 @@
 
 #include "base/apple/scoped_objc_class_swizzler.h"
 #include "base/functional/callback_helpers.h"
+#include "base/mac/mac_util.h"
 #include "base/no_destructor.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/test/bind.h"
@@ -27,6 +28,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "content/browser/media/capture/native_screen_capture_picker.h"
+#include "content/browser/media/capture/screenshot_capture_request_impl.h"
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/test/browser_task_environment.h"
 #include "media/base/media_switches.h"
@@ -2084,14 +2086,16 @@ class MacRetainedNativeScreenCaptureSessionDisabledTest
 TEST_F(MacRetainedNativeScreenCaptureSessionDisabledTest,
        ReturnsNullWhenFeatureDisabled) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
     DesktopMediaID source(DesktopMediaID::TYPE_SCREEN, session_id);
     source.id_type = DesktopMediaID::IdType::kNativePickerSession;
 
     // `RetainNativeScreenCaptureSession()` returns nullptr when
-    // `kMacNativeScreenCapturePickerSessionCache` is disabled, even when a
-    // valid screen session with a filter exists.
+    // `kMacNativeScreenCapturePickerSessionCache` is disabled, even on macOS
+    // 26.4+ when a valid screen session with a filter exists.
     EXPECT_FALSE(desktop_capture::RetainNativeScreenCaptureSession(
         source, kTestIdleTimeout));
   }
@@ -2136,6 +2140,8 @@ class MacRetainedNativeScreenCaptureSessionTest
 TEST_F(MacRetainedNativeScreenCaptureSessionTest,
        WindowSessionReturnsNullEvenWithValidFilter) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_WINDOW, /*window_id=*/101);
     const DesktopMediaID window_source =
@@ -2151,6 +2157,8 @@ TEST_F(MacRetainedNativeScreenCaptureSessionTest,
 TEST_F(MacRetainedNativeScreenCaptureSessionTest,
        RetainsScreenSessionCapturesRepeatedlyAndReleasesOnDestruction) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
     const DesktopMediaID source =
@@ -2187,6 +2195,8 @@ TEST_F(MacRetainedNativeScreenCaptureSessionTest,
 TEST_F(MacRetainedNativeScreenCaptureSessionTest,
        DestroyingCaptureRequestDropsCallback) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
     const DesktopMediaID source =
@@ -2217,6 +2227,8 @@ TEST_F(MacRetainedNativeScreenCaptureSessionTest,
 TEST_F(MacRetainedNativeScreenCaptureSessionTest,
        EvictedSessionDeliversEmptyBitmapAsynchronously) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
     const DesktopMediaID source =
@@ -2256,6 +2268,8 @@ TEST_F(MacRetainedNativeScreenCaptureSessionTest,
 TEST_F(MacRetainedNativeScreenCaptureSessionTest,
        InFlightRequestOutlivesSessionHandle) {
   if (@available(macOS 14.0, *)) {
+    desktop_capture::ScopedMacOSVersionOverrideForTesting macos_version(
+        26'04'00);
     const DesktopMediaID::Id session_id =
         OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
     const DesktopMediaID source =
@@ -2280,6 +2294,59 @@ TEST_F(MacRetainedNativeScreenCaptureSessionTest,
     task_environment_.FastForwardBy(kScreenshotFadeOutDelay);
     ASSERT_TRUE(future.IsReady());
     EXPECT_TRUE(future.Get().drawsNothing());
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       BelowMacOS26_4ReturnsNullEvenWithValidSession) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+
+    for (const int version : {15'04'00, 26'00'00, 26'03'99}) {
+      SCOPED_TRACE(version);
+      desktop_capture::ScopedMacOSVersionOverrideForTesting below_min(version);
+      EXPECT_FALSE(desktop_capture::RetainNativeScreenCaptureSession(
+          source, kTestIdleTimeout));
+    }
+
+    // The rejected attempts leave the session untouched, so it can still be
+    // retained on macOS 26.4.
+    {
+      desktop_capture::ScopedMacOSVersionOverrideForTesting min_version(
+          26'04'00);
+      EXPECT_TRUE(desktop_capture::RetainNativeScreenCaptureSession(
+          source, kTestIdleTimeout));
+    }
+
+    // Later macOS releases also succeed.
+    const DesktopMediaID::Id later_session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID later_source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, later_session_id);
+    {
+      desktop_capture::ScopedMacOSVersionOverrideForTesting newer_version(
+          27'00'00);
+      EXPECT_TRUE(desktop_capture::RetainNativeScreenCaptureSession(
+          later_source, kTestIdleTimeout));
+    }
+  }
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionTest,
+       UsesHostMacOSVersionByDefault) {
+  if (@available(macOS 14.0, *)) {
+    const DesktopMediaID::Id session_id =
+        OpenPickerAndSelect(DesktopMediaID::TYPE_SCREEN);
+    const DesktopMediaID source =
+        MakeNativePickerSource(DesktopMediaID::TYPE_SCREEN, session_id);
+
+    std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
+        session = desktop_capture::RetainNativeScreenCaptureSession(
+            source, kTestIdleTimeout);
+    EXPECT_EQ(session != nullptr, base::mac::MacOSVersion() >= 26'04'00);
   }
 }
 
