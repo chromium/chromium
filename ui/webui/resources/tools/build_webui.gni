@@ -297,6 +297,14 @@ template("build_webui") {
       in_files = invoker.entrypoint_html_files
     }
 
+    generated_file("import_map_metadata") {
+      visibility = [ ":generate_import_map" ]
+      walk_deps = [ ":build_ts" ]
+      data_keys = [ "webui_import_map_entries" ]
+      output_conversion = "json"
+      outputs = [ "$target_gen_dir/import_map_metadata.json" ]
+    }
+
     generate_import_map("generate_import_map") {
       visibility = [
         ":$generate_grd_target_name",
@@ -306,7 +314,11 @@ template("build_webui") {
       out_folder = entrypoints_with_importmap_dir
       in_files = invoker.entrypoint_html_files
       out_manifest = "${target_gen_dir}/generate_import_map_manifest.json"
-      deps = [ ":preprocess_entrypoint_html_files" ]
+      metadata_file = "$target_gen_dir/import_map_metadata.json"
+      deps = [
+        ":import_map_metadata",
+        ":preprocess_entrypoint_html_files",
+      ]
       manifest_files = []
       if (has_shared_mojo_dep) {
         deps += [ "//ui/webui/resources/mojo:mojo_manifest" ]
@@ -587,6 +599,23 @@ template("build_webui") {
       if (enable_source_maps) {
         visibility += [ ":merge_source_maps" ]
       }
+      if (defined(invoker.entrypoint_html_files)) {
+        visibility += [ ":import_map_metadata" ]
+      }
+    }
+
+    if (defined(invoker.import_map_serve_prefix)) {
+      assert(
+          composite && !defined(invoker.entrypoint_html_files),
+          "import_map_serve_prefix requires ts_composite = true and cannot be used with entrypoint_html_files.")
+      assert(
+          filter_include([ invoker.import_map_serve_prefix ], [ "*/" ]) != [],
+          "import_map_serve_prefix must end with '/'.")
+      _self_repo_dir = rebase_path(target_gen_dir, root_gen_dir)
+      metadata = {
+        webui_import_map_entries =
+            [ "${_self_repo_dir}/|${invoker.import_map_serve_prefix}" ]
+      }
     }
 
     if (defined(invoker.ts_tsconfig_base)) {
@@ -819,9 +848,12 @@ template("build_webui") {
         excludes += invoker.optimize_webui_excludes
       }
 
+      _self_repo_dir = rebase_path(target_gen_dir, root_gen_dir)
+      external_paths = []
       if (defined(invoker.optimize_webui_external_paths)) {
-        external_paths = invoker.optimize_webui_external_paths
+        external_paths += invoker.optimize_webui_external_paths
       }
+      external_paths += [ "${_self_repo_dir}/|${input}/" ]
 
       deps = [ ":build_ts" ]
       external_paths_manifests = []

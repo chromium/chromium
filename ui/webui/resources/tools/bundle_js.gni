@@ -120,12 +120,18 @@ template("bundle_js") {
     if (!is_chrome_untrusted) {
       external_paths += [ "chrome://resources/lit/v3_0/|$lit_path" ]
     }
-    external_paths += [ "//resources/lit/v3_0/|$lit_path" ]
+    external_paths += [
+      "//resources/lit/v3_0/|$lit_path",
+      "third_party/lit/v3_0/|$lit_path",
+    ]
 
     if (!is_chrome_untrusted) {
       external_paths += [ "chrome://resources/|$resources_path" ]
     }
-    external_paths += [ "//resources/|$resources_path" ]
+    external_paths += [
+      "//resources/|$resources_path",
+      "ui/webui/resources/|$resources_path",
+    ]
 
     if (defined(invoker.external_paths_manifests) &&
         invoker.external_paths_manifests != []) {

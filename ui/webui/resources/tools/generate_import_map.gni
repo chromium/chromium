@@ -40,11 +40,15 @@ template("generate_import_map") {
     }
     outputs += [ "$out_folder/test_loader.html" ]
 
+    self_repo_dir = rebase_path(target_gen_dir, root_gen_dir)
+
     args = [
              "--in_folder",
              rebase_path(in_folder, root_build_dir),
              "--out_folder",
              rebase_path(out_folder, root_build_dir),
+             "--self_repo_dir",
+             self_repo_dir,
              "--in_files",
            ] + invoker.in_files
 
@@ -53,6 +57,17 @@ template("generate_import_map") {
       args += [
         "--out_manifest",
         rebase_path(invoker.out_manifest, root_build_dir),
+      ]
+    }
+
+    if (defined(invoker.metadata_file)) {
+      assert(
+          defined(invoker.deps) && invoker.deps != [],
+          "generate_import_map() requires 'deps' when 'metadata_file' is set.")
+      inputs += [ invoker.metadata_file ]
+      args += [
+        "--metadata_file",
+        rebase_path(invoker.metadata_file, root_build_dir),
       ]
     }
 

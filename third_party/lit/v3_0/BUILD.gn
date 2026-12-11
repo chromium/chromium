@@ -198,6 +198,11 @@ ts_library("build_ts") {
   ]
   tsconfig_base = "tsconfig_base.json"
   composite = true
+  metadata = {
+    webui_import_map_entries = [
+      "third_party/lit/v3_0/lit.rollup.js|//resources/lit/v3_0/lit.rollup.js",
+    ]
+  }
   in_files = [
     "cr_lit_element.ts",
     "deduping_mixin.ts",

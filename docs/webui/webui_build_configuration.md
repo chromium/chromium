@@ -774,7 +774,14 @@ generate_mojo_manifest("my_mojo_manifest") {
 ### **generate_import_map**
 
 This rule injects a `<script type="importmap">` tag into a WebUI's entrypoint
-HTML file(s) and generates a matching `test_loader.html` in `out_folder`.
+HTML file(s) and generates a matching `test_loader.html` in `out_folder`. The
+generated import map automatically maps `'${self_repo_dir}/'` (the target's
+repository-relative directory) to `'/'`, in addition to any entries from
+`metadata_file` and `manifest_files`. In `build_webui()`, transitive
+`webui_import_map_entries` GN metadata (e.g. from shared `build_webui()`
+targets setting `import_map_serve_prefix`, `//third_party/lit/v3_0:build_ts`,
+and `//third_party/d3:library`) is collected automatically via `generated_file`
+and passed through `metadata_file`.
 
 #### **Arguments**
 ```
@@ -787,6 +794,10 @@ out_manifest: Optional parameter. Output path for a JSON manifest listing
               `out_folder` as `base_dir` and the generated HTML files (including
               `test_loader.html`) as `files`, suitable for passing to
               `generate_grd()`'s `manifest_files`.
+metadata_file: Optional parameter. Path to a JSON file containing a list of
+               `"<import_path>|<target_url>"` entries (e.g. produced by GN
+               `generated_file()` collecting `webui_import_map_entries` metadata
+               from transitive dependencies). Requires `deps`.
 manifest_files: Optional parameter. List of manifest files whose entries should
                 be added to the import map. Each `<import_path_prefix>/<file>`
                 (or `<file>`) entry is mapped to `<serve_path_prefix>/<file>`
@@ -994,6 +1005,15 @@ grd_prefix: See |grd_prefix| in generate_grd(). Required parameter.
 grd_resource_path_prefix: See |resource_path_prefix| in generate_grd() and
                           |grd_resource_path_prefix| in generate_zip(). Optional
                           parameter.
+import_map_serve_prefix: Optional URL prefix (ending with `/`, e.g.
+                         `"//resources/cr_elements/"` or `"/shared/settings/"`)
+                         under which this shared library's compiled JS files are
+                         served at runtime. Attaches
+                         `webui_import_map_entries` GN metadata to `:build_ts`
+                         mapping `<repo_dir>/` to this prefix so consuming
+                         WebUIs automatically include it in their import map.
+                         Requires `ts_composite = true` and cannot be used with
+                         `entrypoint_html_files`.
 html_to_wrapper_template: See |template| in html_to_wrapper().
 html_to_wrapper_scheme: See |scheme| in html_to_wrapper().
 extra_grdp_deps: List of external generate_grd() targets that generate .grdp

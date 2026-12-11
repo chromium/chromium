@@ -16,6 +16,7 @@ template("ts_library") {
                              "tsconfig_base",
                              "path_mappings_file",
                              "manifest_excludes",
+                             "metadata",
                              "testonly",
                              "visibility",
                            ])

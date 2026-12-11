@@ -69,6 +69,7 @@ class BundleJsTest(unittest.TestCase):
       '//resources|%s' % resources_path,
       'chrome://resources|%s' % resources_path,
       'chrome-untrusted://resources|%s' % resources_path,
+      'ui/webui/resources/|%s' % resources_path,
       # Test case where an exact URL is redirected, not just a prefix.
       'some-fake-scheme://foo/baz.js|%s'
       % os.path.abspath(os.path.join(custom_dir_baz, 'baz.js')),
@@ -443,6 +444,63 @@ class BundleJsTest(unittest.TestCase):
       ]
       + (extra_args or [])
     )
+
+  # Tests bundling a UI that uses repo-relative imports for both shared
+  # resources (`ui/webui/resources/...`) and its own files
+  # (`chrome/browser/resources/fake_ui/...`), including deduplication against
+  # `./` imports and excluding by either repo-relative or root-relative path.
+  def testBundleWithRepoPaths(self):
+    input_path = os.path.relpath(
+      os.path.join(_HERE_DIR, 'tests', 'bundle_js', 'src'), _CWD
+    ).replace('\\', '/')
+    extra_args = self._get_external_paths_args() + [
+      f'chrome/browser/resources/fake_ui/|{input_path}/',
+    ]
+
+    self._run_bundle_with_dir(
+      input_path,
+      self._out_folder,
+      'repo_paths_ui.js',
+      extra_args + ['--exclude', 'ui/webui/resources/bar_resource.js'],
+    )
+
+    self._check_bundle_output(
+      'repo_paths_ui.rollup.js', 'repo_paths_ui.rollup.js'
+    )
+    depfile_d = self._read_out_file('depfile.d')
+    self._check_dep_file(
+      ['src/repo_paths_dep.js', 'resources/foo_resource.js'],
+      depfile_d,
+    )
+    self.assertNotIn('strings.m.js', depfile_d)
+    self.assertNotIn('resources/bar_resource.js', depfile_d)
+
+    # Verify excluding a self-repo file by either root-relative or
+    # repo-relative path externalizes both its repo-relative and './' imports,
+    # and excluding a shared resource by `//resources/` URL also externalizes
+    # its `ui/webui/resources/` import.
+    for dep_exclude in [
+      'repo_paths_dep.js',
+      'chrome/browser/resources/fake_ui/repo_paths_dep.js',
+    ]:
+      self._run_bundle_with_dir(
+        input_path,
+        self._out_folder,
+        'repo_paths_ui.js',
+        extra_args + ['--exclude', '//resources/bar_resource.js', dep_exclude],
+      )
+      output_js = self._read_out_file('repo_paths_ui.rollup.js')
+      self.assertIn(
+        "import 'chrome/browser/resources/fake_ui/repo_paths_dep.js';",
+        output_js,
+      )
+      self.assertIn("import './repo_paths_dep.js';", output_js)
+      self.assertIn("import 'ui/webui/resources/bar_resource.js';", output_js)
+      self.assertNotIn('Hello from src/repo_paths_dep.js', output_js)
+      self.assertNotIn('Hello from resources/bar_resource.js', output_js)
+      depfile_d = self._read_out_file('depfile.d')
+      self.assertNotIn('repo_paths_dep.js', depfile_d)
+      self.assertNotIn('bar_resource.js', depfile_d)
 
   # Tests exact full-file external_paths (both from --external_paths_manifests
   # and --external_paths), cross-alias deduplication and exclusion, exact-over-

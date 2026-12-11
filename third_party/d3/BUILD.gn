@@ -17,4 +17,8 @@ generate_grd("build_grdp") {
 ts_library("library") {
   composite = true
   definitions = [ "d3.d.ts" ]
+  metadata = {
+    webui_import_map_entries =
+        [ "third_party/d3/d3.min.js|//resources/d3/d3.min.js" ]
+  }
 }

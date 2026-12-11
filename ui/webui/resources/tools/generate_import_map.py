@@ -32,6 +32,12 @@ _IMPORTMAP_TEMPLATE = '<script type="importmap">%(import_map)s</script>\n'
 _CWD = os.getcwd()
 
 
+def _is_valid_target_url(url):
+  return url != '//' and url.startswith(
+    ('/', './', '../', 'chrome://', 'chrome-untrusted://')
+  )
+
+
 def _iter_manifest_imports(manifest_path):
   with open(manifest_path, 'r', encoding='utf-8') as f:
     data = json.load(f)
@@ -41,9 +47,9 @@ def _iter_manifest_imports(manifest_path):
     )
     raw_serve_prefix = entry.get('serve_path_prefix', '').replace('\\', '/')
     if raw_serve_prefix:
-      assert raw_serve_prefix != '//' and raw_serve_prefix.startswith(
-        ('/', './', '../', 'chrome://', 'chrome-untrusted://')
-      ), f'Invalid serve_path_prefix: {raw_serve_prefix}'
+      assert _is_valid_target_url(raw_serve_prefix), (
+        f'Invalid serve_path_prefix: {raw_serve_prefix}'
+      )
     serve_path_prefix = raw_serve_prefix.rstrip('/')
     for file_name in entry['files']:
       file_name = file_name.replace('\\', '/').lstrip('/')
@@ -70,8 +76,24 @@ def _add_import_mapping(imports, import_path, target_url):
   imports[import_path] = target_url
 
 
+def _add_metadata_entries(imports, entries):
+  for entry in entries:
+    assert '|' in entry, f'Invalid metadata entry: {entry}'
+    import_path, target_url = entry.split('|', 1)
+    assert import_path and target_url, f'Invalid metadata entry: {entry}'
+    assert _is_valid_target_url(target_url), (
+      f'Invalid metadata target_url: {target_url}'
+    )
+    assert not import_path.endswith('/') or target_url.endswith('/'), (
+      f'Invalid metadata entry (prefix target must end with "/"): {entry}'
+    )
+    _add_import_mapping(imports, import_path, target_url)
+
+
 def main(argv):
   parser = argparse.ArgumentParser()
+  parser.add_argument('--self_repo_dir', required=True)
+  parser.add_argument('--metadata_file')
   parser.add_argument('--manifest_files', nargs='*', default=[])
   parser.add_argument('--in_files', nargs='+', required=True)
   parser.add_argument('--in_folder', required=True)
@@ -82,7 +104,16 @@ def main(argv):
   in_folder = os.path.normpath(os.path.join(_CWD, args.in_folder))
   out_folder = os.path.normpath(os.path.join(_CWD, args.out_folder))
 
+  self_repo_dir = args.self_repo_dir.replace('\\', '/').strip('/')
+  assert self_repo_dir and self_repo_dir != '.', (
+    f'Invalid self_repo_dir: {args.self_repo_dir}'
+  )
   import_map = {'imports': {}}
+  _add_import_mapping(import_map['imports'], f'{self_repo_dir}/', '/')
+  if args.metadata_file:
+    metadata_path = os.path.normpath(os.path.join(_CWD, args.metadata_file))
+    with open(metadata_path, 'r', encoding='utf-8') as f:
+      _add_metadata_entries(import_map['imports'], json.load(f))
   for manifest in args.manifest_files:
     manifest_path = os.path.normpath(os.path.join(_CWD, manifest))
     for import_path, target_url in _iter_manifest_imports(manifest_path):

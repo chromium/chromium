@@ -12,6 +12,9 @@ import unittest
 import generate_import_map
 
 _HERE_DIR = os.path.dirname(__file__)
+_DEFAULT_IMPORTS = {
+  'chrome/browser/resources/foo/': '/',
+}
 
 
 class GenerateImportMapTest(unittest.TestCase):
@@ -73,6 +76,21 @@ class GenerateImportMapTest(unittest.TestCase):
         f,
       )
 
+    metadata_file = os.path.join(self._temp_dir, 'import_map_metadata.json')
+    with open(metadata_file, 'w', encoding='utf-8') as f:
+      json.dump(
+        [
+          'ui/webui/resources/js/|//resources/js/',
+          # Duplicate entries collected from transitive GN metadata should
+          # deduplicate cleanly.
+          'ui/webui/resources/js/|//resources/js/',
+          'third_party/lit/v3_0/lit.rollup.js|'
+          '//resources/lit/v3_0/lit.rollup.js',
+          'third_party/d3/d3.min.js|//resources/d3/d3.min.js',
+        ],
+        f,
+      )
+
     out_manifest = os.path.join(self._temp_dir, 'out_manifest.json')
     generate_import_map.main(
       [
@@ -80,11 +98,15 @@ class GenerateImportMapTest(unittest.TestCase):
         in_dir,
         '--out_folder',
         out_dir,
+        '--self_repo_dir',
+        'chrome/browser/resources/foo',
         '--in_files',
         'index.html',
         'sub/dialog.html',
         '--out_manifest',
         out_manifest,
+        '--metadata_file',
+        metadata_file,
         '--manifest_files',
         shared_manifest,
         page_manifest,
@@ -96,6 +118,12 @@ class GenerateImportMapTest(unittest.TestCase):
     expected_map = json.dumps(
       {
         'imports': {
+          **_DEFAULT_IMPORTS,
+          'ui/webui/resources/js/': '//resources/js/',
+          'third_party/lit/v3_0/lit.rollup.js': (
+            '//resources/lit/v3_0/lit.rollup.js'
+          ),
+          'third_party/d3/d3.min.js': '//resources/d3/d3.min.js',
           'url/mojom/url.mojom-webui.js': (
             '//resources/mojo/url/mojom/url.mojom-webui.js'
           ),
@@ -184,6 +212,8 @@ class GenerateImportMapTest(unittest.TestCase):
         in_dir,
         '--out_folder',
         out_dir,
+        '--self_repo_dir',
+        'chrome/browser/resources/foo',
         '--in_files',
         'index.html',
         '--manifest_files',
@@ -192,7 +222,12 @@ class GenerateImportMapTest(unittest.TestCase):
     )
 
     expected_map = json.dumps(
-      {'imports': {'chrome/browser/foo/bar.js': '/bar.js'}}
+      {
+        'imports': {
+          **_DEFAULT_IMPORTS,
+          'chrome/browser/foo/bar.js': '/bar.js',
+        }
+      }
     )
     with open(os.path.join(out_dir, 'index.html'), 'r', encoding='utf-8') as f:
       out_html = f.read()
@@ -224,6 +259,8 @@ class GenerateImportMapTest(unittest.TestCase):
           in_dir,
           '--out_folder',
           out_dir,
+          '--self_repo_dir',
+          'chrome/browser/resources/foo',
           '--in_files',
           'index.html',
           '--manifest_files',
@@ -249,6 +286,8 @@ class GenerateImportMapTest(unittest.TestCase):
           in_dir,
           '--out_folder',
           out_dir,
+          '--self_repo_dir',
+          'chrome/browser/resources/foo',
           '--in_files',
           'index.html',
         ]
@@ -300,6 +339,8 @@ class GenerateImportMapTest(unittest.TestCase):
           in_dir,
           '--out_folder',
           out_dir,
+          '--self_repo_dir',
+          'chrome/browser/resources/foo',
           '--in_files',
           'index.html',
           '--manifest_files',
@@ -330,6 +371,8 @@ class GenerateImportMapTest(unittest.TestCase):
         in_dir,
         '--out_folder',
         out_dir,
+        '--self_repo_dir',
+        'chrome/browser/resources/foo',
         '--in_files',
         'index.html',
       ]
@@ -338,7 +381,8 @@ class GenerateImportMapTest(unittest.TestCase):
     with open(os.path.join(out_dir, 'index.html'), 'r', encoding='utf-8') as f:
       out_html = f.read()
 
-    importmap_tag = '<script type="importmap">{"imports": {}}</script>'
+    default_map = json.dumps({'imports': _DEFAULT_IMPORTS})
+    importmap_tag = f'<script type="importmap">{default_map}</script>'
     self.assertIn(importmap_tag, out_html)
     self.assertLess(
       out_html.index('<base href="chrome://foo">'),
@@ -371,6 +415,8 @@ class GenerateImportMapTest(unittest.TestCase):
         in_dir,
         '--out_folder',
         out_dir,
+        '--self_repo_dir',
+        'chrome/browser/resources/foo',
         '--in_files',
         'index.html',
       ]
@@ -379,7 +425,8 @@ class GenerateImportMapTest(unittest.TestCase):
     with open(os.path.join(out_dir, 'index.html'), 'r', encoding='utf-8') as f:
       out_html = f.read()
 
-    importmap_tag = '<script type="importmap">{"imports": {}}</script>'
+    default_map = json.dumps({'imports': _DEFAULT_IMPORTS})
+    importmap_tag = f'<script type="importmap">{default_map}</script>'
     self.assertIn(importmap_tag, out_html)
     self.assertLess(
       out_html.index('<link rel="stylesheet" href="app.css">'),
@@ -389,6 +436,82 @@ class GenerateImportMapTest(unittest.TestCase):
       out_html.index(importmap_tag),
       out_html.index('<link rel="modulepreload" href="screens.js">'),
     )
+
+  def testInvalidSelfRepoDirFails(self):
+    in_dir = os.path.join(self._temp_dir, 'in')
+    out_dir = os.path.join(self._temp_dir, 'out')
+    os.makedirs(in_dir)
+
+    with open(os.path.join(in_dir, 'index.html'), 'w', encoding='utf-8') as f:
+      f.write('<!DOCTYPE html><html><head></head></html>')
+
+    for invalid_dir in ['', '/', '.']:
+      with self.assertRaisesRegex(AssertionError, 'Invalid self_repo_dir'):
+        generate_import_map.main(
+          [
+            '--in_folder',
+            in_dir,
+            '--out_folder',
+            out_dir,
+            '--self_repo_dir',
+            invalid_dir,
+            '--in_files',
+            'index.html',
+          ]
+        )
+
+    conflict_metadata = os.path.join(self._temp_dir, 'conflict_metadata.json')
+    with open(conflict_metadata, 'w', encoding='utf-8') as f:
+      json.dump(['ui/webui/resources/js/|//resources/js/'], f)
+    with self.assertRaisesRegex(AssertionError, 'Conflicting import map'):
+      generate_import_map.main(
+        [
+          '--in_folder',
+          in_dir,
+          '--out_folder',
+          out_dir,
+          '--self_repo_dir',
+          'ui/webui/resources/js',
+          '--metadata_file',
+          conflict_metadata,
+          '--in_files',
+          'index.html',
+        ]
+      )
+
+    invalid_metadata = os.path.join(self._temp_dir, 'invalid_metadata.json')
+    invalid_cases = [
+      ('missing_separator', 'Invalid metadata entry'),
+      ('|//resources/a.js', 'Invalid metadata entry'),
+      ('a.js|', 'Invalid metadata entry'),
+      (
+        'chrome/browser/resources/settings_shared/|shared/settings/',
+        'Invalid metadata target_url',
+      ),
+      ('a.js|//', 'Invalid metadata target_url'),
+      (
+        'ui/webui/resources/js/|//resources/js',
+        'prefix target must end with "/"',
+      ),
+    ]
+    for invalid_entry, expected_error in invalid_cases:
+      with open(invalid_metadata, 'w', encoding='utf-8') as f:
+        json.dump([invalid_entry], f)
+      with self.assertRaisesRegex(AssertionError, expected_error):
+        generate_import_map.main(
+          [
+            '--in_folder',
+            in_dir,
+            '--out_folder',
+            out_dir,
+            '--self_repo_dir',
+            'chrome/browser/resources/foo',
+            '--metadata_file',
+            invalid_metadata,
+            '--in_files',
+            'index.html',
+          ]
+        )
 
 
 if __name__ == '__main__':
