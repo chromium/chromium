@@ -878,10 +878,9 @@ void WebContentsViewAura::EndDrag(
 
   std::optional<gfx::PointF> client_loc;
   std::optional<gfx::PointF> screen_loc;
-  if (drag_started) {
-    aura::Window* window = GetContentNativeView();
-    CHECK(window);
-
+  // Deferred completion can outlive either view needed to map coordinates.
+  if (aura::Window* window = drag_started ? GetContentNativeView() : nullptr;
+      window && (!source_rwh || source_rwh->GetView())) {
     screen_loc = gfx::PointF(display::Screen::Get()->GetCursorScreenPoint());
     gfx::PointF client_point = *screen_loc;
     aura::client::ScreenPositionClient* screen_position_client =
@@ -902,15 +901,15 @@ void WebContentsViewAura::EndDrag(
               static_cast<RenderWidgetHostViewBase*>(source_rwh->GetView()),
               &*client_loc);
     }
+  }
 
-    if (op != DragOperation::kNone) {
-      // TODO(crbug.com/467379870): Implement in non-aura platforms.
-      base::UmaHistogramEnumeration(
-          "Event.DragDrop.Surface",
-          (dropped_in_this_web_contents_
-               ? DragAndDropSurface::kDragBrowserDropSamePage
-               : DragAndDropSurface::kDragBrowserDropOutOfPage));
-    }
+  if (drag_started && op != DragOperation::kNone) {
+    // TODO(crbug.com/467379870): Implement in non-aura platforms.
+    base::UmaHistogramEnumeration(
+        "Event.DragDrop.Surface",
+        dropped_in_this_web_contents_
+            ? DragAndDropSurface::kDragBrowserDropSamePage
+            : DragAndDropSurface::kDragBrowserDropOutOfPage);
   }
 
   web_contents_->DragSourceEndedAt(client_loc, screen_loc, op, source_rwh);
@@ -921,7 +920,7 @@ void WebContentsViewAura::EndDrag(
 void WebContentsViewAura::EndDragAfterNativeLoop(
     base::WeakPtr<RenderWidgetHostImpl> source_rwh_weak_ptr,
     DragOperation op) {
-  if (!drag_in_progress_) {
+  if (!end_drag_runner_session_id_) {
     EndDrag(std::move(source_rwh_weak_ptr), op, /*drag_started=*/true);
     return;
   }
@@ -929,7 +928,16 @@ void WebContentsViewAura::EndDragAfterNativeLoop(
   end_drag_runner_.ReplaceClosure(base::BindOnce(
       &WebContentsViewAura::EndDrag, weak_ptr_factory_.GetWeakPtr(),
       std::move(source_rwh_weak_ptr), op, /*drag_started=*/true));
-  end_drag_runner_session_id_ = drag_session_id_;
+}
+
+base::ScopedClosureRunner
+WebContentsViewAura::ReleaseSourceSessionWithoutPendingDrop() {
+  if (!end_drag_runner_session_id_ ||
+      pending_drop_session_ids_.contains(*end_drag_runner_session_id_)) {
+    return {};
+  }
+  end_drag_runner_session_id_.reset();
+  return std::move(end_drag_runner_);
 }
 
 void WebContentsViewAura::InstallOverscrollControllerDelegate(
@@ -1335,6 +1343,7 @@ void WebContentsViewAura::StartDragging(
   }
 
   drag_security_info_.OnDragInitiated(source_rwh, drop_data);
+  dropped_in_this_web_contents_ = false;
 
   ui::TouchSelectionController* selection_controller = GetSelectionController();
   if (selection_controller)
@@ -1600,7 +1609,6 @@ void WebContentsViewAura::DragEnteredCallback(
     return;
   }
   drag_in_progress_ = true;
-  dropped_in_this_web_contents_ = false;
   if (!target) {
     return;
   }
@@ -1657,9 +1665,26 @@ void WebContentsViewAura::DragEnteredCallback(
 }
 
 void WebContentsViewAura::OnDragEntered(const ui::DropTargetEvent& event) {
-  ++drag_session_id_;
+  const uint64_t drag_session_id = ++drag_session_id_;
+  drag_in_progress_ = false;
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  // Even an ignored replacement can supersede a target without an exit.
+  base::ScopedClosureRunner scoped_end_drag_runner =
+      ReleaseSourceSessionWithoutPendingDrop();
+  if (scoped_end_drag_runner) {
+    scoped_end_drag_runner.RunAndReset();
+    if (!weak_this || drag_session_id != drag_session_id_) {
+      return;
+    }
+  }
   if (web_contents_->ShouldIgnoreInputEvents()) {
     return;
+  }
+
+  // Only a native target entry during this source drag can defer its end.
+  // A late hit-test reply from an older external drop is not a new entry.
+  if (drag_security_info_.did_initiate() && !end_drag_runner_session_id_) {
+    end_drag_runner_session_id_ = drag_session_id;
   }
 
   std::unique_ptr<DropData> drop_data = std::make_unique<DropData>();
@@ -1671,6 +1696,9 @@ void WebContentsViewAura::OnDragEntered(const ui::DropTargetEvent& event) {
     drag_dest_delegate_->OnReceiveDragData(event.data());
   }
 
+  if (!weak_this || drag_session_id != drag_session_id_) {
+    return;
+  }
   DropMetadata drop_metadata(event);
   web_contents_->GetRenderWidgetHostAtPointAsynchronously(
       web_contents_->GetRenderViewHost()->GetWidget()->GetView(),
@@ -1780,6 +1808,8 @@ void WebContentsViewAura::OnDragExited() {
   if (web_contents_->ShouldIgnoreInputEvents()) {
     // Don't compute the results of exiting, but clean up the flag to avoid
     // hanging the renderer process. See crbug.com/434130454.
+    base::ScopedClosureRunner scoped_end_drag_runner =
+        ReleaseSourceSessionWithoutPendingDrop();
     ++drag_session_id_;
     drag_in_progress_ = false;
     return;
@@ -1790,8 +1820,17 @@ void WebContentsViewAura::OnDragExited() {
 void WebContentsViewAura::CompleteDragExit() {
   ++drag_session_id_;
   drag_in_progress_ = false;
+  // Leave callbacks can enter a replacement target. Once that happens this
+  // exit must not clear its state or release its source reservation.
+  const auto exit_is_current = [view = weak_ptr_factory_.GetWeakPtr(),
+                                session = drag_session_id_] {
+    return view && view->drag_session_id_ == session;
+  };
 
   web_contents_->PreHandleDragExit();
+  if (!exit_is_current()) {
+    return;
+  }
 
   if (current_rwh_for_drag_ && !web_contents_->IsBeingDestroyed() &&
       current_rvh_for_drag_ ==
@@ -1805,25 +1844,29 @@ void WebContentsViewAura::CompleteDragExit() {
 
   if (drag_dest_delegate_) {
     drag_dest_delegate_->OnDragLeave();
+    if (!exit_is_current()) {
+      return;
+    }
   }
 
   current_drag_data_.reset();
+  base::ScopedClosureRunner scoped_end_drag_runner =
+      ReleaseSourceSessionWithoutPendingDrop();
 }
 
 void WebContentsViewAura::OnDropExit(uint64_t drag_session_id) {
-  if (base::FeatureList::IsEnabled(features::kAuraDragDropSessionId)) {
-    if (drag_session_id == drag_session_id_) {
+  if (drag_session_id == drag_session_id_) {
+    if (base::FeatureList::IsEnabled(features::kAuraDragDropSessionId)) {
       ++drag_session_id_;
-      drag_in_progress_ = false;
     }
-    if (end_drag_runner_session_id_ == drag_session_id) {
-      end_drag_runner_session_id_.reset();
-      auto end_drag_runner = std::move(end_drag_runner_);
-    }
-    return;
+    drag_in_progress_ = false;
   }
-  drag_in_progress_ = false;
-  auto end_drag_runner = std::move(end_drag_runner_);
+  pending_drop_session_ids_.erase(drag_session_id);
+  if (end_drag_runner_session_id_ == drag_session_id) {
+    // EndDrag can synchronously re-enter or destroy this view.
+    base::ScopedClosureRunner scoped_end_drag_runner =
+        ReleaseSourceSessionWithoutPendingDrop();
+  }
 }
 
 // PerformDropCallback() is called once the user releases the mouse button
@@ -1877,16 +1920,11 @@ void WebContentsViewAura::PerformDropCallback(
     DropMetadata drop_metadata,
     uint64_t drag_session_id,
     std::unique_ptr<ui::OSExchangeData> data,
+    base::ScopedClosureRunner drop_exit_cleanup,
     base::WeakPtr<RenderWidgetHostViewBase> target,
     std::optional<gfx::PointF> transformed_pt) {
-  // Exit callback to make sure |drag_in_progress_| is flipped on exit and
-  // |end_drag_runner_| is run after OnGotVirtualFilesAsTempFiles finishes.
-  base::ScopedClosureRunner drop_exit_cleanup(
-      base::BindOnce(&WebContentsViewAura::OnDropExit,
-                     weak_ptr_factory_.GetWeakPtr(), drag_session_id));
-
-  if (base::FeatureList::IsEnabled(features::kAuraDragDropSessionId) &&
-      drag_session_id != drag_session_id_) {
+  // Never re-enter an exited target or consume a replacement target's data.
+  if (drag_session_id != drag_session_id_) {
     return;
   }
 
@@ -1984,8 +2022,7 @@ void WebContentsViewAura::GotModifiedDropDataFromDelegate(
     }
 
     // The drop not being continued requires this to cleanup the drag data.
-    if (!base::FeatureList::IsEnabled(features::kAuraDragDropSessionId) ||
-        drop_context.drag_session_id == drag_session_id_) {
+    if (drop_context.drag_session_id == drag_session_id_) {
       CompleteDragExit();
     }
 
@@ -1998,9 +2035,14 @@ void WebContentsViewAura::GotModifiedDropDataFromDelegate(
 
 aura::client::DragDropDelegate::DropCallback
 WebContentsViewAura::GetDropCallback(const ui::DropTargetEvent& event) {
-  if (web_contents_->ShouldIgnoreInputEvents())
-    return base::DoNothing();
+  if (web_contents_->ShouldIgnoreInputEvents()) {
+    // Drop clients need not send an exit after requesting a callback.
+    return base::DoNothingWithBoundArgs(base::ScopedClosureRunner(
+        base::BindOnce(&WebContentsViewAura::OnDropExit,
+                       weak_ptr_factory_.GetWeakPtr(), drag_session_id_)));
+  }
   const uint64_t drag_session_id = drag_session_id_;
+  pending_drop_session_ids_.insert(drag_session_id);
   base::ScopedClosureRunner drop_cancel_cleanup(
       base::BindOnce(&WebContentsViewAura::OnDropCancelled,
                      weak_ptr_factory_.GetWeakPtr(), drag_session_id));
@@ -2014,7 +2056,9 @@ WebContentsViewAura::GetDropCallback(const ui::DropTargetEvent& event) {
 void WebContentsViewAura::CompleteDrop(OnPerformingDropContext drop_context) {
   web_contents_->Focus();
 
-  dropped_in_this_web_contents_ = true;
+  if (end_drag_runner_session_id_ == drop_context.drag_session_id) {
+    dropped_in_this_web_contents_ = true;
+  }
   // Drops that originated in a renderer process will be reported by the
   // drag initiator.
   if (!drop_context.drop_data->did_originate_from_renderer) {
@@ -2027,9 +2071,7 @@ void WebContentsViewAura::CompleteDrop(OnPerformingDropContext drop_context) {
   drop_context.target_rwh.get()->DragTargetDrop(
       *drop_context.drop_data, drop_context.transformed_pt.value(),
       drop_context.screen_pt, key_modifiers, base::DoNothing());
-  if (drag_dest_delegate_ &&
-      (!base::FeatureList::IsEnabled(features::kAuraDragDropSessionId) ||
-       drop_context.drag_session_id == drag_session_id_)) {
+  if (drag_dest_delegate_ && drop_context.drag_session_id == drag_session_id_) {
     drag_dest_delegate_->OnDrop();
   }
 
@@ -2049,8 +2091,14 @@ void WebContentsViewAura::PerformDropOrExitDrag(
     std::unique_ptr<ui::OSExchangeData> data,
     ui::mojom::DragOperation& output_drag_op,
     std::unique_ptr<ui::LayerTreeOwner> drag_image_layer_owner) {
-  if (base::FeatureList::IsEnabled(features::kAuraDragDropSessionId) &&
-      drag_session_id != drag_session_id_) {
+  // Bind `OnDropExit()` before asynchronous hit-testing and transfer it into
+  // `PerformDropCallback()` so that if the targeting layer discards the
+  // callback without invoking it, pending-drop ownership is still cleared.
+  base::ScopedClosureRunner drop_exit_cleanup(
+      base::BindOnce(&WebContentsViewAura::OnDropExit,
+                     weak_ptr_factory_.GetWeakPtr(), drag_session_id));
+  drop_cancel_cleanup.ReplaceClosure(base::DoNothing());
+  if (drag_session_id != drag_session_id_) {
     output_drag_op = ui::mojom::DragOperation::kNone;
     return;
   }
@@ -2066,21 +2114,17 @@ void WebContentsViewAura::PerformDropOrExitDrag(
       drop_metadata.localized_location,
       base::BindOnce(&WebContentsViewAura::PerformDropCallback,
                      weak_ptr_factory_.GetWeakPtr(), drop_metadata,
-                     drag_session_id, std::move(data)));
-  drop_cancel_cleanup.ReplaceClosure(base::DoNothing());
+                     drag_session_id, std::move(data),
+                     std::move(drop_exit_cleanup)));
 }
 
 void WebContentsViewAura::OnDropCancelled(uint64_t drag_session_id) {
-  base::ScopedClosureRunner drop_exit_cleanup;
-  if (base::FeatureList::IsEnabled(features::kAuraDragDropSessionId)) {
-    drop_exit_cleanup.ReplaceClosure(
-        base::BindOnce(&WebContentsViewAura::OnDropExit,
-                       weak_ptr_factory_.GetWeakPtr(), drag_session_id));
-    if (drag_session_id != drag_session_id_) {
-      return;
-    }
+  base::ScopedClosureRunner drop_exit_cleanup(
+      base::BindOnce(&WebContentsViewAura::OnDropExit,
+                     weak_ptr_factory_.GetWeakPtr(), drag_session_id));
+  if (drag_session_id == drag_session_id_) {
+    CompleteDragExit();
   }
-  CompleteDragExit();
 }
 
 void WebContentsViewAura::RegisterDropCallbackForTesting(
@@ -2107,7 +2151,6 @@ void WebContentsViewAura::OnGotVirtualFilesAsTempFiles(
     // drop was initiated or the render widget host has changed or it is not a
     // valid target.
     const bool is_current_session =
-        !base::FeatureList::IsEnabled(features::kAuraDragDropSessionId) ||
         drop_context.drag_session_id == drag_session_id_;
     if (!drop_observer->drop_allowed() || !target_rwh ||
         !drag_security_info_.IsValidDragTarget(target_rwh) ||

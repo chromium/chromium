@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback_helpers.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -140,6 +141,10 @@ class CONTENT_EXPORT WebContentsViewAura
   };
 
   friend class WebContentsViewAuraTest;
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraDragExitTest,
+                           HandlesDeferredSourceDrag);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropCleanupTest,
+                           PendingDropRetainsDeferredSourceDragOnExit);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraTest, StartDraggingBlockedByPolicy);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraTest,
                            StartDraggingUsesUserBrowserContext);
@@ -244,6 +249,22 @@ class CONTENT_EXPORT WebContentsViewAura
                            OldDropCompletionDoesNotEndNewDrag);
   FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,
                            OldDropTargetingReplyDoesNotEndNewDrag);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraSessionIdTest,
+                           DiscardedDropTargetingCallbackClearsPendingDrop);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraMissingViewTest,
+                           EndDragOmitsCoordinates);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           TargetEntryDuringLeavePreservesNewSession);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           ExternalDropTargetingDuringSourceLoop);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           RejectedExternalDropPreservesNewSource);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           StaleDropDoesNotReportReplacementOperation);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           NewerDropDoesNotEndOlderSource);
+  FRIEND_TEST_ALL_PREFIXES(WebContentsViewAuraPendingDropIsolationTest,
+                           StaleDropTargetingBeforeNativeLoopReturns);
 
   class WindowObserver;
 
@@ -262,6 +283,11 @@ class CONTENT_EXPORT WebContentsViewAura
   void EndDragAfterNativeLoop(
       base::WeakPtr<RenderWidgetHostImpl> source_rwh_weak_ptr,
       ui::mojom::DragOperation op);
+
+  // Releases the session's reservation even if the native loop has not yet
+  // installed a runner. A pending drop keeps ownership until it finishes.
+  [[nodiscard]] base::ScopedClosureRunner
+  ReleaseSourceSessionWithoutPendingDrop();
 
   void InstallOverscrollControllerDelegate(RenderWidgetHostViewAura* view);
 
@@ -393,9 +419,12 @@ class CONTENT_EXPORT WebContentsViewAura
                            std::unique_ptr<DropData> drop_data,
                            base::WeakPtr<RenderWidgetHostViewBase> target,
                            std::optional<gfx::PointF> transformed_pt);
+  // `drop_exit_cleanup` runs OnDropExit() on destruction, even if targeting
+  // discards this callback. A pending drop takes ownership until it finishes.
   void PerformDropCallback(DropMetadata drop_metadata,
                            uint64_t drag_session_id,
                            std::unique_ptr<ui::OSExchangeData> data,
+                           base::ScopedClosureRunner drop_exit_cleanup,
                            base::WeakPtr<RenderWidgetHostViewBase> target,
                            std::optional<gfx::PointF> transformed_pt);
 
@@ -468,10 +497,14 @@ class CONTENT_EXPORT WebContentsViewAura
   // done to send dragend event in EndDrag function.
   base::ScopedClosureRunner end_drag_runner_;
 
-  // Identifies the session that owns `end_drag_runner_`. A source drag may
+  // Reserved on native target entry, before `end_drag_runner_` is installed.
+  // Identifies the session that owns source completion. A source drag may
   // remain pending after a newer target drag starts, so stale drop cleanup runs
   // only its matching runner without clearing the newer drag's state.
   std::optional<uint64_t> end_drag_runner_session_id_;
+
+  // Multiple target sessions can have asynchronous drop cleanup in flight.
+  base::flat_set<uint64_t> pending_drop_session_ids_;
 
   std::unique_ptr<aura::Window> window_;
 
