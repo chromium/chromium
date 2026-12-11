@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
@@ -184,7 +185,9 @@ bool TabSearchBubbleHost::ShowTabSearchBubble(
   TRACE_EVENT0("ui", "TabSearchBubbleHost::ShowTabSearchBubble");
   base::trace_event::EmitNamedTrigger("show-tab-search-bubble");
 
-  if (webui_bubble_manager_->GetBubbleWidget()) {
+  if (webui_bubble_manager_->GetBubbleWidget() ||
+      BrowserWindowFullscreenController::IsLockedFullscreen(
+          browser_window_interface_)) {
     return false;
   }
 

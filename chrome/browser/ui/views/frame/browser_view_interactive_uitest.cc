@@ -8,8 +8,10 @@
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/history/history_service_factory.h"
@@ -105,10 +107,14 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_controller.h"
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_utils.h"
 #include "chrome/browser/ui/views/animations/organizer_panel_animations.h"
+#include "chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h"
+#include "chrome/browser/ui/views/bubble/webui_bubble_manager.h"
 #include "chrome/browser/ui/views/frame/multi_contents_background_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_drop_target_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
+#include "chrome/browser/ui/views/tab_search_bubble_host.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "content/public/common/drop_data.h"
 #include "ui/actions/actions.h"
@@ -1629,5 +1635,144 @@ IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenOrganizerPanelTestChromeOS,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          BrowserViewLockedFullscreenOrganizerPanelTestChromeOS,
+                         testing::Bool());
+
+namespace {
+
+class BrowserViewLockedFullscreenTabSearchBubbleTestChromeOS
+    : public BrowserViewLockedFullscreenTestChromeOS {
+ public:
+  BrowserViewLockedFullscreenTabSearchBubbleTestChromeOS() {
+    // Without preloading, the bubble stays hidden until its WebUI loads,
+    // which the pending-bubble test relies on.
+    tab_search_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{},
+        /*disabled_features=*/{organizer_panel::kOrganizerPanel,
+                               features::kPreloadTopChromeWebUI});
+  }
+
+ protected:
+  TabSearchBubbleHost* tab_search_host() {
+    return browser_view()->GetTabSearchBubbleHost();
+  }
+
+  WebUIBubbleManager* bubble_manager() {
+    TabSearchBubbleHost* host = tab_search_host();
+    return host ? host->webui_bubble_manager_for_testing() : nullptr;
+  }
+
+  void ShowTabSearchBubble() {
+    ASSERT_TRUE(tab_search_host()->ShowTabSearchBubble());
+    ASSERT_TRUE(bubble_manager()->GetBubbleWidget());
+    bubble_manager()->bubble_view_for_testing()->ShowUI();
+    ASSERT_TRUE(bubble_manager()->GetBubbleWidget()->IsVisible());
+  }
+
+  void WaitForTabSearchBubbleClosed() {
+    ASSERT_TRUE(base::test::RunUntil(
+        [this]() { return bubble_manager()->GetBubbleWidget() == nullptr; }));
+  }
+
+  void CloseTabSearchBubbleAndWait() {
+    tab_search_host()->CloseTabSearchBubble();
+    WaitForTabSearchBubbleClosed();
+  }
+
+ private:
+  base::test::ScopedFeatureList tab_search_feature_list_;
+};
+
+}  // namespace
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTabSearchBubbleTestChromeOS,
+                       ClosesTabSearchBubbleInLockedFullscreen) {
+  ASSERT_FALSE(organizer_panel::IsOrganizerPanelFeatureEnabled());
+  ASSERT_TRUE(tab_search_host());
+  ASSERT_TRUE(bubble_manager());
+
+  auto* const browser_actions = BrowserActions::From(browser());
+  ASSERT_TRUE(browser_actions);
+  actions::ActionItem* const tab_search_action =
+      actions::ActionManager::Get().FindAction(
+          kActionTabSearch, browser_actions->root_action_item());
+  ASSERT_TRUE(tab_search_action);
+  EXPECT_TRUE(tab_search_action->GetEnabled());
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TAB_SEARCH));
+
+  // Non-trusted pinning keeps Tab Search available.
+  PinWindow(/*trusted=*/false);
+  EXPECT_TRUE(tab_search_action->GetEnabled());
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TAB_SEARCH));
+  ShowTabSearchBubble();
+  CloseTabSearchBubbleAndWait();
+  UnpinWindow(/*trusted=*/false);
+
+  // Entering locked fullscreen closes a visible Tab Search bubble and blocks
+  // reopening through commands, actions, or direct host calls.
+  ShowTabSearchBubble();
+
+  PinWindow(/*trusted=*/true);
+  if (views::Widget* widget = bubble_manager()->GetBubbleWidget()) {
+    EXPECT_TRUE(widget->IsClosed());
+  }
+  WaitForTabSearchBubbleClosed();
+  EXPECT_FALSE(tab_search_action->GetEnabled());
+  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_TAB_SEARCH));
+
+  chrome::ExecuteCommand(browser(), IDC_TAB_SEARCH);
+  EXPECT_EQ(nullptr, bubble_manager()->GetBubbleWidget());
+  chrome::ShowTabSearch(browser());
+  EXPECT_EQ(nullptr, bubble_manager()->GetBubbleWidget());
+  tab_search_action->InvokeAction();
+  EXPECT_EQ(nullptr, bubble_manager()->GetBubbleWidget());
+  EXPECT_FALSE(tab_search_host()->ShowTabSearchBubble());
+  EXPECT_EQ(nullptr, bubble_manager()->GetBubbleWidget());
+
+  // Exiting locked fullscreen restores opening the Tab Search bubble.
+  UnpinWindow(/*trusted=*/true);
+  EXPECT_TRUE(tab_search_action->GetEnabled());
+  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_TAB_SEARCH));
+  ShowTabSearchBubble();
+  CloseTabSearchBubbleAndWait();
+}
+
+IN_PROC_BROWSER_TEST_P(BrowserViewLockedFullscreenTabSearchBubbleTestChromeOS,
+                       ClosesPendingHiddenTabSearchBubbleInLockedFullscreen) {
+  ASSERT_FALSE(organizer_panel::IsOrganizerPanelFeatureEnabled());
+  ASSERT_TRUE(tab_search_host());
+  ASSERT_TRUE(bubble_manager());
+
+  // Create a hidden Tab Search bubble (as while the WebUI is still loading).
+  ASSERT_TRUE(tab_search_host()->ShowTabSearchBubble());
+  ASSERT_TRUE(bubble_manager()->GetBubbleWidget());
+  ASSERT_FALSE(bubble_manager()->GetBubbleWidget()->IsVisible());
+  base::WeakPtr<WebUIBubbleDialogView> bubble_view =
+      bubble_manager()->bubble_view_for_testing();
+  WebUIContentsWrapper* const contents_wrapper =
+      bubble_manager()->GetContentsWrapper();
+  ASSERT_TRUE(bubble_view);
+  ASSERT_TRUE(contents_wrapper);
+
+  PinWindow(/*trusted=*/true);
+  if (views::Widget* widget = bubble_manager()->GetBubbleWidget()) {
+    EXPECT_TRUE(widget->IsClosed());
+  }
+  EXPECT_EQ(nullptr, contents_wrapper->GetHost().get());
+
+  // Late ShowUI() arriving after lock entry must not show the bubble.
+  contents_wrapper->ShowUI();
+  if (bubble_view) {
+    bubble_view->ShowUI();
+  }
+  if (views::Widget* widget = bubble_manager()->GetBubbleWidget()) {
+    EXPECT_FALSE(widget->IsVisible());
+  }
+  WaitForTabSearchBubbleClosed();
+
+  UnpinWindow(/*trusted=*/true);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         BrowserViewLockedFullscreenTabSearchBubbleTestChromeOS,
                          testing::Bool());
 #endif  // BUILDFLAG(IS_CHROMEOS)

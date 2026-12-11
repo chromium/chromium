@@ -1527,6 +1527,9 @@ void BrowserCommandController::UpdateCommandsForLockedFullscreenMode() {
       UpdateTabSwitchingCommandState();
       UpdateCommandsForFind();
     }
+    if (auto* browser_window = window()) {
+      browser_window->CloseTabSearchBubble();
+    }
     if (auto* const action = FindAction(kActionSidePanelShowGlic, browser_)) {
       action->SetVisible(false);
     }
