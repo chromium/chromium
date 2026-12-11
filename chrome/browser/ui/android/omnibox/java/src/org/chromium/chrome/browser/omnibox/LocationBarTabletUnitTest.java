@@ -957,14 +957,15 @@ public class LocationBarTabletUnitTest {
         GradientDrawable unfocusedRect = background.getBackgroundGradient();
 
         @ColorInt
-        int expectedIncognitoColor = mResourceProvider.getTabletToolbarTextBoxBackgroundColor();
+        int expectedIncognitoColor =
+                mActivity.getColor(R.color.toolbar_text_box_background_incognito);
         assertEquals(expectedIncognitoColor, unfocusedRect.getColor().getDefaultColor());
 
         updateVisualsForState(BrandedColorScheme.APP_DEFAULT);
         background = (LocationBarBackgroundDrawable) mLocationBarTablet.getBackground();
         unfocusedRect = background.getBackgroundGradient();
         @ColorInt
-        int expectedAppDefaultColor = mResourceProvider.getTabletToolbarTextBoxBackgroundColor();
+        int expectedAppDefaultColor = mActivity.getColor(R.color.toolbar_text_box_bg_color);
         assertEquals(expectedAppDefaultColor, unfocusedRect.getColor().getDefaultColor());
     }
 
@@ -1051,7 +1052,7 @@ public class LocationBarTabletUnitTest {
         mLocationBarTablet.setShowFocusRing(false);
         assertNull(mLocationBarTablet.getForeground());
         @ColorInt
-        int expectedNormalColor = mResourceProvider.getTabletToolbarTextBoxBackgroundColor();
+        int expectedNormalColor = mActivity.getColor(R.color.toolbar_text_box_background_incognito);
         assertEquals(expectedNormalColor, unfocusedRect.getColor().getDefaultColor());
     }
 

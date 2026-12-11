@@ -325,14 +325,6 @@ public class AutocompleteEditText extends EditTextWithLeading
         }
     }
 
-    /**
-     * Returns the length of the autocomplete text currently displayed, zero if none is currently
-     * displayed.
-     */
-    public int getAutocompleteLength() {
-        return mModel == null ? 0 : mModel.getAutocompleteTextLength();
-    }
-
     @Override
     protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
         super.onTextChanged(text, start, lengthBefore, lengthAfter);

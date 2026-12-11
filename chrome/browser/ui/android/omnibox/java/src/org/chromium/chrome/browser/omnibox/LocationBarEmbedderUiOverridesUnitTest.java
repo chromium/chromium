@@ -45,13 +45,13 @@ public class LocationBarEmbedderUiOverridesUnitTest {
 
     @Test
     public void testSideUiStateProviderSupplier_notifiedOnSet() {
-        assertNull(mUiOverrides.getSideUiStateProvider());
+        assertNull(mUiOverrides.getSideUiStateProviderSupplier().get());
         mUiOverrides.getSideUiStateProviderSupplier().addSyncObserverAndCallIfNonNull(mObserver1);
         verify(mObserver1, never()).onResult(any());
 
         mUiOverrides.setSideUiStateProvider(mSideUiStateProvider);
         verify(mObserver1).onResult(mSideUiStateProvider);
-        assertEquals(mSideUiStateProvider, mUiOverrides.getSideUiStateProvider());
+        assertEquals(mSideUiStateProvider, mUiOverrides.getSideUiStateProviderSupplier().get());
     }
 
     @Test

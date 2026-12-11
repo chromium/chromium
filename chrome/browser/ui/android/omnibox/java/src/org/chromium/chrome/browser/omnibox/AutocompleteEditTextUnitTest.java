@@ -318,7 +318,6 @@ public class AutocompleteEditTextUnitTest {
     private void assertTexts(String userText, String autocompleteText, String additionalText) {
         assertEquals(userText, mAutocomplete.getTextWithoutAutocomplete());
         assertEquals(userText + autocompleteText, mAutocomplete.getTextWithAutocomplete());
-        assertEquals(autocompleteText.length(), mAutocomplete.getAutocompleteLength());
         assertEquals(!TextUtils.isEmpty(autocompleteText), mAutocomplete.hasAutocomplete());
         String additionalTextStr = mAutocomplete.getAdditionalText();
         assertEquals(additionalText, additionalTextStr != null ? additionalTextStr : "");

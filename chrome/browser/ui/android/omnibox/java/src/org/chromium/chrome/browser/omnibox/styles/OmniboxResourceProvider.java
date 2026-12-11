@@ -520,17 +520,6 @@ public class OmniboxResourceProvider implements ComponentCallbacks2 {
     }
 
     /**
-     * Returns the background color for the toolbar pill for tablets. Because tablets always ignore
-     * any branded theme, can collapse to if incog or not.
-     */
-    public @ColorInt int getTabletToolbarTextBoxBackgroundColor() {
-        return mCache.getColor(
-                isIncognito()
-                        ? R.color.toolbar_text_box_background_incognito
-                        : R.color.toolbar_text_box_bg_color);
-    }
-
-    /**
      * Returns the toolbar background color when the omnibox is focused and the suggestions dropdown
      * list is scrolled.
      */

@@ -486,13 +486,6 @@ public class SpannableAutocompleteEditTextModel
     }
 
     @Override
-    public int getAutocompleteTextLength() {
-        return mCurrentState.getAutocompleteText() != null
-                ? mCurrentState.getAutocompleteText().length()
-                : 0;
-    }
-
-    @Override
     public @Nullable String getAdditionalText() {
         return mCurrentState.getAdditionalText();
     }

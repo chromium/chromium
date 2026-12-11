@@ -131,11 +131,6 @@ public class LocationBarEmbedderUiOverrides {
         return this;
     }
 
-    /** Returns the {@link SideUiStateProvider}. */
-    public @Nullable SideUiStateProvider getSideUiStateProvider() {
-        return mSideUiStateProviderSupplier.get();
-    }
-
     /**
      * Specify the {@link SideUiStateProvider}.
      *

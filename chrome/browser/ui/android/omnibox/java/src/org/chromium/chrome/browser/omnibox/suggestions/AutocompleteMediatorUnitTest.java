@@ -280,7 +280,6 @@ public class AutocompleteMediatorUnitTest {
                 .doReturn(mSideUiStateProviderSupplier)
                 .when(mUiOverrides)
                 .getSideUiStateProviderSupplier();
-        lenient().doReturn(mSideUiStateProvider).when(mUiOverrides).getSideUiStateProvider();
 
         mMediator = createMediator();
         mMediator

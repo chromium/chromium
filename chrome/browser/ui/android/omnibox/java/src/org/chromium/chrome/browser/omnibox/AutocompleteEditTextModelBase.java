@@ -179,12 +179,6 @@ public interface AutocompleteEditTextModelBase {
     String getTextWithoutAutocomplete();
 
     /**
-     * Returns the length of the autocomplete text currently displayed, zero if none is currently
-     * displayed.
-     */
-    int getAutocompleteTextLength();
-
-    /**
      * Returns the additional text presented in the omnibox, indicating the destination of the
      * default match.
      */

@@ -969,7 +969,6 @@ public class LocationBarMediatorUnitTest {
 
     @Test
     public void testOnSuggestionsChanged_notifiesLayoutEvenWhenInputNull() {
-        assertNull(mMediator.getCurrentInput());
         mMediator.onSuggestionsChanged(null, /* hasSuggestions= */ false);
         verify(mLocationBarLayout).onSuggestionsChanged(/* hasSuggestions= */ false);
     }
