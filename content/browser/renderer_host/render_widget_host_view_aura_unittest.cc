@@ -8503,7 +8503,8 @@ TEST_F(RenderWidgetHostViewAuraWithViewHarnessTest,
   context_menu_params.source_type = ui::mojom::MenuSourceType::kMouse;
   contents()->ShowContextMenu(
       *contents()->GetRenderViewHost()->GetMainRenderFrameHost(),
-      mojo::NullAssociatedRemote(), context_menu_params);
+      mojo::NullAssociatedRemote(), context_menu_params,
+      /*coords_transformed_to_root=*/true);
   EXPECT_TRUE(delegate_ptr->context_menu_request_received());
   EXPECT_EQ(delegate_ptr->context_menu_source_type(),
             ui::mojom::MenuSourceType::kMouse);
@@ -8516,7 +8517,8 @@ TEST_F(RenderWidgetHostViewAuraWithViewHarnessTest,
   context_menu_params.source_type = ui::mojom::MenuSourceType::kTouch;
   contents()->ShowContextMenu(
       *contents()->GetRenderViewHost()->GetMainRenderFrameHost(),
-      mojo::NullAssociatedRemote(), context_menu_params);
+      mojo::NullAssociatedRemote(), context_menu_params,
+      /*coords_transformed_to_root=*/true);
   EXPECT_TRUE(delegate_ptr->context_menu_request_received());
 
   // A context menu request with the `MenuSourceType::kLongTap` source type
@@ -8527,7 +8529,8 @@ TEST_F(RenderWidgetHostViewAuraWithViewHarnessTest,
   context_menu_params.source_type = ui::mojom::MenuSourceType::kLongTap;
   contents()->ShowContextMenu(
       *contents()->GetRenderViewHost()->GetMainRenderFrameHost(),
-      mojo::NullAssociatedRemote(), context_menu_params);
+      mojo::NullAssociatedRemote(), context_menu_params,
+      /*coords_transformed_to_root=*/true);
   EXPECT_TRUE(delegate_ptr->context_menu_request_received());
 
   // A context menu request with the `MenuSourceType::kLongPress` source type
@@ -8538,7 +8541,8 @@ TEST_F(RenderWidgetHostViewAuraWithViewHarnessTest,
   context_menu_params.source_type = ui::mojom::MenuSourceType::kLongPress;
   contents()->ShowContextMenu(
       *contents()->GetRenderViewHost()->GetMainRenderFrameHost(),
-      mojo::NullAssociatedRemote(), context_menu_params);
+      mojo::NullAssociatedRemote(), context_menu_params,
+      /*coords_transformed_to_root=*/true);
   EXPECT_TRUE(delegate_ptr->context_menu_request_received());
 
   RenderViewHostFactory::set_is_real_render_view_host(false);

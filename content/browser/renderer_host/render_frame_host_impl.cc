@@ -5,6 +5,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -3810,6 +3811,13 @@ void RenderFrameHostImpl::GetSerializedHtmlWithLocalLinks(
 
 void RenderFrameHostImpl::SetWantErrorMessageStackTrace() {
   GetAssociatedLocalFrame()->SetWantErrorMessageStackTrace();
+}
+
+void RenderFrameHostImpl::UpdateContextMenuRootPoint(
+    const gfx::Point& root_point) {
+  if (context_menu_location_) {
+    context_menu_location_->root_point = root_point;
+  }
 }
 
 std::optional<gfx::Point>
@@ -10681,10 +10689,15 @@ void RenderFrameHostImpl::ShowContextMenu(
   const gfx::Point original_point(validated_params.x, validated_params.y);
   gfx::PointF transformed_point_f;
   // If hit-test data is unavailable, show the menu at the renderer's point
-  // rather than suppressing it, since most menu items do not use position.
-  if (root_view &&
+  // rather than suppressing it (since most menu items do not use position),
+  // unless a permission prompt is active and we cannot verify non-occlusion.
+  const bool transformed_to_root =
+      root_view &&
       view->TransformPointToCoordSpaceForView(
-          gfx::PointF(original_point), root_view, &transformed_point_f)) {
+          gfx::PointF(original_point), root_view, &transformed_point_f) &&
+      std::isfinite(transformed_point_f.x()) &&
+      std::isfinite(transformed_point_f.y());
+  if (transformed_to_root) {
     const gfx::Point root_point = gfx::ToRoundedPoint(transformed_point_f);
     validated_params.x = root_point.x();
     validated_params.y = root_point.y();
@@ -10710,12 +10723,17 @@ void RenderFrameHostImpl::ShowContextMenu(
       blink::DOMNodeIdType(validated_params.interest_for_node_id)};
 
   // Cache coordinates so actions from this menu act where the user clicked.
+  // Restore the previous location if the delegate suppresses the menu.
+  const std::optional<ContextMenuLocation> previous_location =
+      context_menu_location_;
   context_menu_location_ = {
       .root_point = gfx::Point(validated_params.x, validated_params.y),
       .local_point = original_point};
 
-  delegate_->ShowContextMenu(*this, std::move(context_menu_client),
-                             validated_params);
+  if (!delegate_->ShowContextMenu(*this, std::move(context_menu_client),
+                                  validated_params, transformed_to_root)) {
+    context_menu_location_ = previous_location;
+  }
 }
 
 void RenderFrameHostImpl::DidLoadResourceFromMemoryCache(

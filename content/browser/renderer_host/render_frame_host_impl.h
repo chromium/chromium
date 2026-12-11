@@ -1069,6 +1069,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // `has_potentially_trustworthy_unique_origin_`) is potentially trustworthy.
   bool IsLastCommittedOriginPotentiallyTrustworthy() const;
 
+  // Updates the cached root-space coordinates for the active context menu
+  // after container clamping so downstream actions hit the cache.
+  void UpdateContextMenuRootPoint(const gfx::Point& root_point);
+
   // Get HTML data for this RenderFrame by serializing contents on the renderer
   // side and replacing all links to both same-site and cross-site resources
   // with paths to local copies as specified by |url_map| and |frame_token_map|.
