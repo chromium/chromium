@@ -92,7 +92,6 @@ source_set("unit_tests") {
 
   deps = [
     ":tab",
-    "//chrome/test:test_support",
     "//components/tabs:test_support",
     "//testing/gmock",
     "//testing/gtest",
@@ -107,8 +106,9 @@ source_set("browser_tests") {
   deps = [
     ":tab",
     "//chrome/browser/media/webrtc",
+    "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/tabs:tab",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
   ]
 }

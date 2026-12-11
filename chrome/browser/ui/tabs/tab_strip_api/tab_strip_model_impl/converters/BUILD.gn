@@ -43,7 +43,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui:tab_ui_helper",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs/alert:tab_alert",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//components/browser_apis/tab_strip/types",
     "//components/tabs:public",
     "//content/test:test_support",
