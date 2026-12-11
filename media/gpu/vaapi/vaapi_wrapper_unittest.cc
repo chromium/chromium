@@ -6,6 +6,7 @@
 
 #include <va/va.h>
 
+#include "build/build_config.h"
 #include "media/gpu/vaapi/vaapi_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -261,5 +262,160 @@ TEST(VaapiEncodeFramerateTest, SupportsMaxResolutionBelow720p) {
   const auto tiers = GetEncodeFramerateAndResolutions(min_res, max_res, 90000);
   EXPECT_THAT(tiers, testing::ElementsAre(EncodeFramerateAndResolution{
                          gfx::Size(640, 480), 75}));
+}
+
+TEST(VaapiWrapperBlockedDriverTest, BlocksAV1DecodeOnVulnerableIntelIHD) {
+  constexpr const char* kBlockedVendorStrings[] = {
+      "Intel iHD driver - 1.0.0",
+      "Intel iHD driver for Intel(R) Gen Graphics - 20.1.1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 22.3.1",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.1.1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.1.1+dfsg1-1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.1.2 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.3 (abc1234)",
+  };
+
+  for (const char* vendor : kBlockedVendorStrings) {
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#endif
+  }
+}
+
+TEST(VaapiWrapperBlockedDriverTest, BlocksAV1DecodeOnUnparseableIntelIHD) {
+  constexpr const char* kUnparseableVendorStrings[] = {
+      "Intel iHD driver",
+      "Intel iHD driver for Intel(R) Gen Graphics - ",
+      "Intel iHD driver for Intel(R) Gen Graphics - unknown ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 9876abcd ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 20220101 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.1.1-rc1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4.pre ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4-rc1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4~rc1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4rc1 ()",
+  };
+
+  for (const char* vendor : kUnparseableVendorStrings) {
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_TRUE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#endif
+  }
+}
+
+TEST(VaapiWrapperBlockedDriverTest, AllowsAV1DecodeOnPatchedIntelIHD) {
+  constexpr const char* kAllowedVendorStrings[] = {
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4 (c099f945)",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4+dfsg1-1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4-1ubuntu1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4.1 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.2.5 ()",
+      "Intel iHD driver for Intel(R) Gen Graphics - 24.0 ()",
+      ("Intel iHD driver for Intel(R) Gen Graphics - 24.2.3 (Full Feature "
+       "Build)"),
+      "Intel iHD driver for Intel(R) Gen Graphics - 25.3.3 (foo - bar)",
+      "Intel iHD driver - 23.2.4 ()",
+  };
+
+  for (const char* vendor : kAllowedVendorStrings) {
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecode, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#if BUILDFLAG(IS_CHROMEOS)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile0, vendor))
+        << vendor;
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile1, vendor))
+        << vendor;
+#if VA_CHECK_VERSION(1, 23, 0)
+    EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+        VaapiWrapper::kDecodeProtected, VAProfileAV1Profile2, vendor))
+        << vendor;
+#endif
+#endif
+  }
+}
+
+TEST(VaapiWrapperBlockedDriverTest, IntelIHDBlockScopedToAV1Decode) {
+  constexpr char kVulnerableIHD[] =
+      "Intel iHD driver for Intel(R) Gen Graphics - 23.1.1 ()";
+
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kDecode, VAProfileH264Main, kVulnerableIHD));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kDecode, VAProfileVP9Profile0, kVulnerableIHD));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kEncodeConstantBitrate, VAProfileAV1Profile0,
+      kVulnerableIHD));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kEncodeConstantQuantizationParameter, VAProfileAV1Profile0,
+      kVulnerableIHD));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kVideoProcess, VAProfileNone, kVulnerableIHD));
+
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kDecode, VAProfileAV1Profile0,
+      "Mesa Gallium driver 22.0.0 for AMD Radeon Graphics"));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kDecode, VAProfileAV1Profile0,
+      "Intel i965 driver for Intel(R) Coffee Lake - 2.4.1"));
+  EXPECT_FALSE(VaapiWrapper::IsBlockedDriverForTesting(
+      VaapiWrapper::kDecode, VAProfileAV1Profile0,
+      "Chromium fake libva driver"));
 }
 }  // namespace media

@@ -18,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <vector>
 
 #include "base/atomic_ref_count.h"
@@ -323,6 +324,11 @@ class MEDIA_GPU_EXPORT VaapiWrapper
   // Returns the list of supported profiles and entrypoints for a given |mode|.
   static std::map<VAProfile, std::vector<VAEntrypoint>>
   GetSupportedConfigurationsForCodecModeForTesting(CodecMode mode);
+
+  // Returns true if |va_profile| is blocked in |mode| for |va_vendor_string|.
+  static bool IsBlockedDriverForTesting(CodecMode mode,
+                                        VAProfile va_profile,
+                                        std::string_view va_vendor_string);
 
   static VAEntrypoint GetDefaultVaEntryPoint(CodecMode mode, VAProfile profile);
 

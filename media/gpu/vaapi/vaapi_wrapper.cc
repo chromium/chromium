@@ -20,6 +20,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -396,7 +397,7 @@ uint32_t SharedImageFormatToVAFourCC(viz::SharedImageFormat format) {
 }
 
 media::VAImplementation VendorStringToImplementationType(
-    const std::string& va_vendor_string) {
+    std::string_view va_vendor_string) {
   if (va_vendor_string.starts_with("Mesa Gallium driver")) {
     return media::VAImplementation::kMesaGallium;
   } else if (va_vendor_string.starts_with("Intel i965 driver")) {
@@ -773,7 +774,7 @@ bool IsLowPowerIntelProcessor() {
 bool IsModeDecoding(VaapiWrapper::CodecMode mode) {
   return mode == VaapiWrapper::CodecMode::kDecode
 #if BUILDFLAG(IS_CHROMEOS)
-         || VaapiWrapper::CodecMode::kDecodeProtected
+         || mode == VaapiWrapper::CodecMode::kDecodeProtected
 #endif
       ;
 }
@@ -900,9 +901,73 @@ bool IsVAProfileSupported(VAProfile va_profile, bool is_encoding) {
       &decltype(kMediaToVAProfileMap)::value_type::second);
 }
 
+// Parses the driver version from an Intel iHD VA-API vendor string such as
+// "Intel iHD driver for Intel(R) Gen Graphics - 23.2.4 ()" or
+// "Intel iHD driver - 2.0.0".
+std::optional<base::Version> ParseIntelIHDDriverVersion(
+    std::string_view va_vendor_string) {
+  constexpr std::string_view kSeparator = " - ";
+  const size_t sep_pos = va_vendor_string.find(kSeparator);
+
+  if (sep_pos == std::string_view::npos) {
+    return std::nullopt;
+  }
+
+  std::string_view version_part = base::TrimWhitespaceASCII(
+      va_vendor_string.substr(sep_pos + kSeparator.size()), base::TRIM_LEADING);
+  const size_t version_end = version_part.find_first_not_of("0123456789.");
+  if (version_end != std::string_view::npos) {
+    const char delim = version_part[version_end];
+    if (!base::IsAsciiWhitespace(delim) && delim != '(' && delim != '+' &&
+        delim != '-') {
+      return std::nullopt;
+    }
+    // Reject pre-release suffixes like "-rc1" while allowing distro revisions
+    // like "-1ubuntu1".
+    if (delim == '-' && (version_end + 1 >= version_part.size() ||
+                         !base::IsAsciiDigit(version_part[version_end + 1]))) {
+      return std::nullopt;
+    }
+  }
+  base::Version version(version_part.substr(0, version_end));
+  if (!version.IsValid() || version.components().size() < 2) {
+    return std::nullopt;
+  }
+  return version;
+}
+
+bool IsIntelIHDAV1DecodeBlocked(std::string_view va_vendor_string) {
+  if (VendorStringToImplementationType(va_vendor_string) !=
+      VAImplementation::kIntelIHD) {
+    return false;
+  }
+  // Older Intel iHD drivers (< 23.2.4) allocate only 512 AV1 tile parameter
+  // entries without validating cumulative tile counts across VA buffers,
+  // leading to a heap buffer overflow (crbug.com/556576976,
+  // crbug.com/592297884).
+  const base::Version kMinSafeIntelIHDVersion({23, 2, 4});
+  const std::optional<base::Version> version =
+      ParseIntelIHDDriverVersion(va_vendor_string);
+  return !version || *version < kMinSafeIntelIHDVersion;
+}
+
 bool IsBlockedDriver(VaapiWrapper::CodecMode mode,
                      VAProfile va_profile,
-                     const std::string& va_vendor_string) {
+                     std::string_view va_vendor_string) {
+  const bool is_decoding = IsModeDecoding(mode);
+  const bool is_av1 = va_profile == VAProfileAV1Profile0 ||
+                      va_profile == VAProfileAV1Profile1
+#if VA_CHECK_VERSION(1, 23, 0)
+                      || va_profile == VAProfileAV1Profile2
+#endif
+      ;
+  const bool is_iHD_blocked = IsIntelIHDAV1DecodeBlocked(va_vendor_string);
+  if (is_decoding && is_av1 && is_iHD_blocked) {
+    VLOGF(1) << "Blocking AV1 decode on outdated or unparseable iHD driver: "
+             << va_vendor_string;
+    return true;
+  }
+
   if (!IsModeEncoding(mode)) {
     return false;
   }
@@ -2293,6 +2358,14 @@ VaapiWrapper::GetSupportedConfigurationsForCodecModeForTesting(CodecMode mode) {
         supported_profile.va_entrypoint);
   }
   return configurations;
+}
+
+// static
+bool VaapiWrapper::IsBlockedDriverForTesting(
+    CodecMode mode,
+    VAProfile va_profile,
+    std::string_view va_vendor_string) {
+  return IsBlockedDriver(mode, va_profile, va_vendor_string);
 }
 
 // static
