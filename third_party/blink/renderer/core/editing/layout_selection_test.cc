@@ -6,10 +6,13 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_shadow_root_init.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/selection_template.h"
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/html/html_style_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_cursor.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/core/layout/layout_text.h"
@@ -1330,6 +1333,32 @@ TEST_F(LayoutSelectionTest, ComputeSelectionStatusNullOptOffsetsDoNotCrash) {
         Selection().ComputeLayoutSelectionStatus(*foo_layout);
     EXPECT_LE(status.start, status.end);
   }
+}
+
+// Verifies that page activation changes flush dirty slot assignments before
+// traversing the flat tree (guarded by DCHECK(IsFlatTreeClean(node))).
+TEST_F(LayoutSelectionTest,
+       InvalidateStyleAndPaintForSelectionWithDirtySlotAssignment) {
+  Selection().SetSelection(
+      SetSelectionTextToBody(
+          "^foo<div id='host'><template data-mode=open><slot></slot>"
+          "</template><span id='slotted'>bar</span></div>|"),
+      SetSelectionOptions());
+  Selection().CommitAppearanceIfNeeded();
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* slotted = GetElementById("slotted");
+  ASSERT_TRUE(slotted);
+  LayoutObject* slotted_text = slotted->firstChild()->GetLayoutObject();
+  ASSERT_TRUE(slotted_text);
+  EXPECT_FALSE(slotted_text->ShouldInvalidateSelection());
+
+  Element* host = GetElementById("host");
+  host->appendChild(GetDocument().CreateRawElement(html_names::kSpanTag));
+  ASSERT_TRUE(GetDocument().IsSlotAssignmentDirty());
+
+  Selection().PageActivationChanged();
+  EXPECT_TRUE(slotted_text->ShouldInvalidateSelection());
 }
 
 }  // namespace blink

@@ -23,6 +23,7 @@
 
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
 #include "third_party/blink/renderer/core/editing/editing_utilities.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
@@ -1024,6 +1025,15 @@ void LayoutSelection::InvalidateStyleAndPaintForSelection() {
   if (paint_range_->IsNull())
     return;
 
+  Document& document = frame_selection_->GetDocument();
+  // VisitSelectedInclusiveDescendantsOf() traverses the flat tree and requires
+  // up-to-date slot assignments. Page activation or focus changes can invoke
+  // this before Document::UpdateStyleAndLayoutTree(), so flush any dirty slot
+  // assignments first.
+  if (document.IsSlotAssignmentDirty()) {
+    document.GetSlotAssignmentEngine().RecalcSlotAssignments();
+  }
+
   class InvalidatingVisitor {
     STACK_ALLOCATED();
 
@@ -1055,8 +1065,7 @@ void LayoutSelection::InvalidateStyleAndPaintForSelection() {
       layout_object->SetShouldInvalidateSelection();
     }
   } visitor;
-  VisitSelectedInclusiveDescendantsOf(frame_selection_->GetDocument(),
-                                      &visitor);
+  VisitSelectedInclusiveDescendantsOf(document, &visitor);
 }
 
 void LayoutSelection::Trace(Visitor* visitor) const {
