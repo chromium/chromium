@@ -10,6 +10,7 @@
 #include "google_apis/common/time_util.h"
 #include "google_apis/tasks/tasks_api_task_status.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace google_apis::tasks {
 
@@ -158,6 +159,72 @@ TEST(TasksApiResponseTypesTest, CreatesTasksWithNextPageTokenFromResponse) {
   const auto tasks = Tasks::CreateFrom(*raw_tasks);
   ASSERT_TRUE(tasks);
   EXPECT_EQ(tasks->next_page_token(), "qwerty");
+}
+
+TEST(TasksApiResponseTypesTest, IgnoresInvalidOrNonHttpOrHttpsWebViewLink) {
+  ASSERT_FALSE(GURL("https://").is_valid());
+  ASSERT_TRUE(GURL("https://").SchemeIsHTTPOrHTTPS());
+
+  const auto raw_tasks = JSONReader::Read(R"json(
+      {
+        "kind": "tasks#tasks",
+        "items": [
+          {
+            "id": "chrome_scheme",
+            "webViewLink": "chrome://settings"
+          },
+          {
+            "id": "file_scheme",
+            "webViewLink": "file:///path/to/file"
+          },
+          {
+            "id": "javascript_scheme",
+            "webViewLink": "javascript:alert(1)"
+          },
+          {
+            "id": "invalid_https",
+            "webViewLink": "https://"
+          },
+          {
+            "id": "http_scheme",
+            "webViewLink": "http://tasks.google.com/task/id123"
+          },
+          {
+            "id": "https_scheme",
+            "webViewLink": "https://tasks.google.com/task/id456"
+          }
+        ]
+      })json",
+                                          base::JSON_PARSE_CHROMIUM_EXTENSIONS);
+  ASSERT_TRUE(raw_tasks);
+
+  const auto tasks = Tasks::CreateFrom(*raw_tasks);
+  ASSERT_TRUE(tasks);
+  ASSERT_EQ(tasks->items().size(), 6u);
+
+  EXPECT_EQ(tasks->items()[0]->id(), "chrome_scheme");
+  EXPECT_FALSE(tasks->items()[0]->web_view_link().is_valid());
+  EXPECT_TRUE(tasks->items()[0]->web_view_link().is_empty());
+
+  EXPECT_EQ(tasks->items()[1]->id(), "file_scheme");
+  EXPECT_FALSE(tasks->items()[1]->web_view_link().is_valid());
+  EXPECT_TRUE(tasks->items()[1]->web_view_link().is_empty());
+
+  EXPECT_EQ(tasks->items()[2]->id(), "javascript_scheme");
+  EXPECT_FALSE(tasks->items()[2]->web_view_link().is_valid());
+  EXPECT_TRUE(tasks->items()[2]->web_view_link().is_empty());
+
+  EXPECT_EQ(tasks->items()[3]->id(), "invalid_https");
+  EXPECT_FALSE(tasks->items()[3]->web_view_link().is_valid());
+  EXPECT_TRUE(tasks->items()[3]->web_view_link().is_empty());
+
+  EXPECT_EQ(tasks->items()[4]->id(), "http_scheme");
+  EXPECT_EQ(tasks->items()[4]->web_view_link(),
+            "http://tasks.google.com/task/id123");
+
+  EXPECT_EQ(tasks->items()[5]->id(), "https_scheme");
+  EXPECT_EQ(tasks->items()[5]->web_view_link(),
+            "https://tasks.google.com/task/id456");
 }
 
 TEST(TasksApiResponseTypesTest, ConvertsTaskLinks) {

@@ -5,9 +5,11 @@
 #include "ash/glanceables/tasks/glanceables_tasks_view.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "ash/api/tasks/fake_tasks_client.h"
+#include "ash/api/tasks/tasks_types.h"
 #include "ash/glanceables/common/glanceables_list_footer_view.h"
 #include "ash/glanceables/common/glanceables_util.h"
 #include "ash/glanceables/common/glanceables_view_id.h"
@@ -26,6 +28,7 @@
 #include "base/test/gtest_tags.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
+#include "base/time/time.h"
 #include "components/account_id/account_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/event_constants.h"
@@ -41,6 +44,7 @@
 #include "ui/views/view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 namespace ash {
 
@@ -777,6 +781,78 @@ TEST_F(GlanceablesTasksViewTest, ShowTasksWebUIFromEditInBrowserView) {
   // Simulate that the widget is hidden safely after opening a browser window.
   view()->GetWidget()->Hide();
   EXPECT_FALSE(view()->GetWidget()->GetNativeWindow()->IsVisible());
+}
+
+TEST_F(GlanceablesTasksViewTest,
+       ShowTasksWebUIFromEditInBrowserViewWithNonHttpWebViewLink) {
+  base::UserActionTester user_actions;
+  tasks_client()->AddTask(
+      "TaskListID3",
+      std::make_unique<api::Task>("TaskItemWithNonHttpLink", "Task Title",
+                                  /*due=*/std::nullopt,
+                                  /*completed=*/false, /*has_subtasks=*/false,
+                                  /*has_email_link=*/false, /*has_notes=*/false,
+                                  /*updated=*/base::Time::Now(),
+                                  /*web_view_link=*/GURL("chrome://settings"),
+                                  api::Task::OriginSurfaceType::kRegular));
+  MenuSelectionAt(2);
+  view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  ASSERT_EQ(GetTaskItemsContainerView()->children().size(), 1u);
+  const auto* const title_label = views::AsViewClass<views::Label>(
+      GetTaskItemsContainerView()->children()[0]->GetViewByID(
+          std::to_underlying(GlanceablesViewId::kTaskItemTitleLabel)));
+  ASSERT_TRUE(title_label);
+
+  GestureTapOn(title_label);
+  view()->GetWidget()->LayoutRootViewIfNecessary();
+  const auto* const edit_in_browser_button = GetEditInBrowserButton();
+  ASSERT_TRUE(edit_in_browser_button);
+  EXPECT_TRUE(edit_in_browser_button->GetVisible());
+
+  GestureTapOn(edit_in_browser_button);
+  EXPECT_EQ(new_window_delegate()->GetLastOpenedUrl(),
+            "https://tasks.google.com/");
+  EXPECT_EQ(1, user_actions.GetActionCount(
+                   "Glanceables_Tasks_LaunchTasksApp_EditInGoogleTasksButton"));
+}
+
+TEST_F(GlanceablesTasksViewTest,
+       ShowTasksWebUIFromEditInBrowserViewWithInvalidHttpsWebViewLink) {
+  const GURL invalid_https_url("https://");
+  ASSERT_FALSE(invalid_https_url.is_valid());
+  ASSERT_TRUE(invalid_https_url.SchemeIsHTTPOrHTTPS());
+
+  base::UserActionTester user_actions;
+  tasks_client()->AddTask(
+      "TaskListID3",
+      std::make_unique<api::Task>("TaskItemWithInvalidHttpsLink", "Task Title",
+                                  /*due=*/std::nullopt,
+                                  /*completed=*/false, /*has_subtasks=*/false,
+                                  /*has_email_link=*/false, /*has_notes=*/false,
+                                  /*updated=*/base::Time::Now(),
+                                  /*web_view_link=*/invalid_https_url,
+                                  api::Task::OriginSurfaceType::kRegular));
+  MenuSelectionAt(2);
+  view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  ASSERT_EQ(GetTaskItemsContainerView()->children().size(), 1u);
+  const auto* const title_label = views::AsViewClass<views::Label>(
+      GetTaskItemsContainerView()->children()[0]->GetViewByID(
+          std::to_underlying(GlanceablesViewId::kTaskItemTitleLabel)));
+  ASSERT_TRUE(title_label);
+
+  GestureTapOn(title_label);
+  view()->GetWidget()->LayoutRootViewIfNecessary();
+  const auto* const edit_in_browser_button = GetEditInBrowserButton();
+  ASSERT_TRUE(edit_in_browser_button);
+  EXPECT_TRUE(edit_in_browser_button->GetVisible());
+
+  GestureTapOn(edit_in_browser_button);
+  EXPECT_EQ(new_window_delegate()->GetLastOpenedUrl(),
+            "https://tasks.google.com/");
+  EXPECT_EQ(1, user_actions.GetActionCount(
+                   "Glanceables_Tasks_LaunchTasksApp_EditInGoogleTasksButton"));
 }
 
 TEST_F(GlanceablesTasksViewTest, ComboboxAccessibleActiveDescendantId) {

@@ -393,11 +393,10 @@ std::unique_ptr<GlanceablesTaskView> GlanceablesTasksView::CreateTaskView(
                           base::Unretained(this), task_list_id),
       base::BindRepeating(&GlanceablesTasksView::SaveTask,
                           base::Unretained(this), task_list_id),
-      base::BindRepeating(
-          &GlanceablesTasksView::ActionButtonPressed, base::Unretained(this),
-          TasksLaunchSource::kEditInGoogleTasksButton,
-          task && task->web_view_link.is_valid() ? task->web_view_link
-                                                 : GURL(kTasksManagementPage)),
+      base::BindRepeating(&GlanceablesTasksView::ActionButtonPressed,
+                          base::Unretained(this),
+                          TasksLaunchSource::kEditInGoogleTasksButton,
+                          task ? task->web_view_link : GURL()),
       base::BindRepeating(&GlanceablesTasksView::ShowErrorMessageWithType,
                           base::Unretained(this)));
   if (task) {
@@ -636,8 +635,13 @@ void GlanceablesTasksView::ActionButtonPressed(TasksLaunchSource source,
     RecordUserWithNoTasksRedictedToTasksUI();
   }
   RecordTasksLaunchSource(source);
+  // Keep the HTTP(S) check at the `OpenUrl()` call site rather than relying
+  // solely on API response parsing.
+  const GURL url = target_url.is_valid() && target_url.SchemeIsHTTPOrHTTPS()
+                       ? target_url
+                       : GURL(kTasksManagementPage);
   NewWindowDelegate::GetInstance()->OpenUrl(
-      target_url, NewWindowDelegate::OpenUrlFrom::kUserInteraction,
+      url, NewWindowDelegate::OpenUrlFrom::kUserInteraction,
       NewWindowDelegate::Disposition::kNewForegroundTab);
 }
 

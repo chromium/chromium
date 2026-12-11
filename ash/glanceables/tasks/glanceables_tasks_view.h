@@ -112,7 +112,8 @@ class ASH_EXPORT GlanceablesTasksView
                            bool completed);
 
   // Handles press behavior for icons that are used to open Google Tasks in the
-  // browser.
+  // browser. Falls back to `kTasksManagementPage` unless `target_url` is a
+  // valid HTTP(S) URL.
   void ActionButtonPressed(TasksLaunchSource source, const GURL& target_url);
 
   // Saves the task (either creates or updates the existing one).

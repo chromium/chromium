@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/json/json_value_converter.h"
 #include "base/logging.h"
@@ -68,8 +69,12 @@ bool ConvertTaskLinkType(std::string_view input, TaskLink::Type* output) {
   return true;
 }
 
+// `webViewLink` comes from the API response, so only valid HTTP(S) links are
+// kept.
 bool ConvertTaskWebViewLink(std::string_view input, GURL* output) {
-  *output = GURL(input);
+  GURL url(input);
+  *output =
+      url.is_valid() && url.SchemeIsHTTPOrHTTPS() ? std::move(url) : GURL();
   return true;
 }
 
