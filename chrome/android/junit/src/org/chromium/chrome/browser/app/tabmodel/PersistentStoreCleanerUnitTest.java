@@ -56,6 +56,7 @@ import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 /** Unit tests for {@link PersistentStoreCleaner}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -121,6 +122,7 @@ public class PersistentStoreCleanerUnitTest {
         when(mTabContentManager.isDestroyed()).thenReturn(false);
 
         when(mTabWindowManager.getArchivedTabModelSelector()).thenReturn(mArchivedTabModelSelector);
+        when(mTabWindowManager.getArchivedTabIdSnapshot()).thenReturn(null);
         when(mTabWindowManager.getAllTabModelSelectors())
                 .thenReturn(Collections.singletonList(mTabModelSelector));
         when(mTabWindowManager.getCustomTabsTabModelSelectors())
@@ -505,6 +507,7 @@ public class PersistentStoreCleanerUnitTest {
     public void testCleanUnusedWindows_OnlyArchivedSelector_AbortsWithoutDeletingData() {
         when(mTabWindowManager.isAllTabStateInitialized()).thenReturn(true);
         when(mTabWindowManager.getArchivedTabModelSelector()).thenReturn(mArchivedTabModelSelector);
+        when(mTabWindowManager.getArchivedTabIdSnapshot()).thenReturn(null);
         when(mTabWindowManager.getAllTabModelSelectors()).thenReturn(Collections.emptyList());
         when(mTabWindowManager.getCustomTabsTabModelSelectors())
                 .thenReturn(Collections.emptyList());
@@ -811,6 +814,26 @@ public class PersistentStoreCleanerUnitTest {
         verify(mPersistencePolicy).clearAllWindowsExceptFor(mWindowTagsCaptor.capture());
         assertArrayEquals(
                 new String[] {TabWindowManager.ARCHIVED_WINDOW_TAG, "1", "Custom_7"},
+                mWindowTagsCaptor.getValue().toArray());
+    }
+
+    @Test
+    public void testScheduleCleanUnusedData_ArchivedSelectorNull_UsesSnapshotWhenAvailable() {
+        ArchivedTabModelOrchestrator.setInstanceForTesting(/* instance= */ null);
+        TabArchiveSettings.getInstance().setArchivedTabCount(/* count= */ 1);
+        when(mTabWindowManager.isAllTabStateInitialized()).thenReturn(true);
+        when(mTabWindowManager.getArchivedTabModelSelector()).thenReturn(null);
+        when(mTabWindowManager.getArchivedTabIdSnapshot()).thenReturn(Set.of(ARCHIVED_TAB_ID));
+
+        mCleaner.scheduleCleanUnusedData(mTabContentManager);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        verify(mTabContentManager).removeAllTabThumbnailsExceptForIds(mTabIdsCaptor.capture());
+        assertArrayEquals(
+                new int[] {TAB_ID, CUSTOM_TAB_ID, ARCHIVED_TAB_ID}, mTabIdsCaptor.getValue());
+        verify(mTabStateStorageService).clearAllWindowsExcept(mWindowTagsCaptor.capture());
+        assertArrayEquals(
+                new String[] {TabWindowManager.ARCHIVED_WINDOW_TAG, "1", "Custom_2"},
                 mWindowTagsCaptor.getValue().toArray());
     }
 }

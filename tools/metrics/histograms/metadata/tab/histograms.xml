@@ -2295,6 +2295,17 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Tabs.ArchivedTabCleanupGate" enum="ArchivedTabCleanupGate"
+    expires_after="2027-06-11">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    [Android] Records which archived-tab authority gate evaluated a tab state or
+    thumbnail deletion check in TabWindowManagerImpl. Recorded on every call to
+    canTabStateBeDeleted and canTabThumbnailBeDeleted.
+  </summary>
+</histogram>
+
 <histogram name="Tabs.ArchivedTabRestored.TabCount" units="count"
     expires_after="2027-05-30">
   <owner>wylieb@google.com</owner>
@@ -4000,14 +4011,19 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="Tabs.TabStateCleanupAbortedByArchive" enum="Boolean"
+<histogram name="Tabs.TabStateCleanupAbortedByArchive2" enum="Boolean"
     expires_after="2027-06-11">
   <owner>wylieb@google.com</owner>
   <owner>clank-tab-dev@google.com</owner>
   <summary>
-    Records when a tab is marked as not ready for cleanup because it could
-    possibly be an archived tab. This enum tracks the case specifically for tab
-    state cleanup.
+    Records whether a non-incognito tab state file is marked as not ready for
+    cleanup because archived tab state is unknown. Emitted on every
+    non-incognito canTabStateBeDeleted check; records true when archived tab
+    state is unknown (neither an initialized live archived selector nor an
+    in-memory teardown snapshot is available), and false when either an
+    initialized live archived selector or an in-memory teardown snapshot is
+    available. Incognito tab state files are exempt and not recorded here. This
+    enum tracks the case specifically for tab state cleanup.
   </summary>
 </histogram>
 
@@ -4237,13 +4253,20 @@ chromium-metrics-reviews@google.com.
   <token key="TabModelOrchestratorType" variants="TabModelOrchestratorType"/>
 </histogram>
 
-<histogram name="Tabs.TabThumbnailCleanupAbortedByArchive" enum="Boolean"
+<histogram name="Tabs.TabThumbnailCleanupAbortedByArchive2" enum="Boolean"
     expires_after="2027-06-11">
   <owner>wylieb@google.com</owner>
   <owner>clank-tab-dev@google.com</owner>
   <summary>
-    Records when a tab is marked as not ready for cleanup because it could
-    possibly be an archived tab. This enum tracks the case specifically for tab
+    Records whether a tab thumbnail is marked as not ready for cleanup because
+    archived tab state is unknown. Emitted on every canTabThumbnailBeDeleted
+    check; records true when archived tab state is unknown (neither an
+    initialized live archived selector nor an in-memory teardown snapshot is
+    available), and false when either an initialized live archived selector or
+    an in-memory teardown snapshot is available. Replaces the prior un-versioned
+    histogram because TabbedModeTabPersistencePolicy now checks
+    canTabThumbnailBeDeleted directly rather than gating behind
+    canTabStateBeDeleted. This enum tracks the case specifically for tab
     thumbnail cleanup.
   </summary>
 </histogram>

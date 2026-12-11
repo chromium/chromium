@@ -53,6 +53,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/android/java/src/org/chromium/chrome/browser/compositor/layouts/phone/AnimationFreezeChecker.java:AnimationState) -->
 
+<!-- LINT.IfChange(ArchivedTabCleanupGate) -->
+
+<enum name="ArchivedTabCleanupGate">
+  <int value="0" label="Live archived selector"/>
+  <int value="1" label="Teardown snapshot"/>
+  <int value="2" label="Unknown (aborted)"/>
+  <int value="3" label="Incognito exempt"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/tabwindow/internal/android/java/src/org/chromium/chrome/browser/tabwindow/TabWindowManagerImpl.java:ArchivedTabCleanupGate) -->
+
 <!-- LINT.IfChange(AttemptFastKillForDiscardResult) -->
 
 <enum name="AttemptFastKillForDiscardResult">

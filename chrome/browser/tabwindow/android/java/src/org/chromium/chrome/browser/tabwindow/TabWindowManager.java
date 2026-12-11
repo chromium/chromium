@@ -245,20 +245,49 @@ public interface TabWindowManager {
      */
     ProfileTabWindowLookup forProfile(Profile profile);
 
-    /** Returns whether the tab with the given id can safely be deleted. */
-    boolean canTabStateBeDeleted(@TabId int tabId);
+    /**
+     * Returns whether the tab state file for the tab with the given id can safely be deleted.
+     *
+     * @param tabId The ID of the tab in question.
+     * @param isIncognito Whether the tab state file is for an incognito tab.
+     */
+    boolean canTabStateBeDeleted(@TabId int tabId, boolean isIncognito);
 
-    /** Returns whether the tab with the given id can safely be deleted. */
+    /** Returns whether the thumbnail for the tab with the given id can safely be deleted. */
     boolean canTabThumbnailBeDeleted(@TabId int tabId);
 
     /**
-     * Returns whether tab state and thumbnail cleanup can safely run (archived tab model
-     * initialized and no window recreation or reload pending).
+     * Returns whether tab state and thumbnail cleanup can safely run (archived tab state known via
+     * an initialized archived selector or teardown snapshot, and no window recreation or reload
+     * pending).
      */
     boolean isCleanupReady();
 
-    /** Sets the given archived {@link TabModelSelector} singleton instance. */
+    /**
+     * Sets the given archived {@link TabModelSelector} singleton instance and clears any stored
+     * teardown snapshot. Teardown callers should use {@link #onArchivedTabModelSelectorDestroyed}
+     * instead of passing {@code null} here.
+     */
     void setArchivedTabModelSelector(@Nullable TabModelSelector archivedTabModelSelector);
+
+    /**
+     * Notifies this manager that the archived {@link TabModelSelector} is being destroyed,
+     * optionally handing off a snapshot of archived tab IDs so cleanup checks can continue without
+     * retaining or re-instantiating the selector.
+     *
+     * @param selector The archived {@link TabModelSelector} being destroyed; if it does not match
+     *     the currently registered archived selector, this call is a no-op.
+     * @param archivedTabIdSnapshot Snapshot of all tab IDs in the archived selector at teardown, or
+     *     {@code null} if the archived state could not be safely snapshotted.
+     */
+    void onArchivedTabModelSelectorDestroyed(
+            TabModelSelector selector, @Nullable Set<@TabId Integer> archivedTabIdSnapshot);
+
+    /**
+     * Returns an unmodifiable snapshot of archived tab IDs saved on teardown when no archived
+     * {@link TabModelSelector} is currently attached, or {@code null} if unavailable.
+     */
+    @Nullable Set<@TabId Integer> getArchivedTabIdSnapshot();
 
     /**
      * Starts to initialize tab models for all windows with data. Some may be headless.

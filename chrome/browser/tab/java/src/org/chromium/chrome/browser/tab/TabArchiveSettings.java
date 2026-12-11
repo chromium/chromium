@@ -100,8 +100,8 @@ public class TabArchiveSettings {
     public static void setInstanceForTesting(@Nullable TabArchiveSettings instance) {
         ThreadUtils.assertOnUiThread();
         if (sInstance != null && sInstance != instance && sInstance.mPrefsManager != null) {
-            sInstance.resetSettingsForTesting();
             sInstance.destroy();
+            sInstance.resetSettingsForTesting();
         }
         sInstance = instance;
         ResettersForTesting.register(TabArchiveSettings::resetForTesting);
@@ -112,8 +112,10 @@ public class TabArchiveSettings {
                 () -> {
                     if (sInstance != null) {
                         if (sInstance.mPrefsManager != null) {
-                            sInstance.resetSettingsForTesting();
+                            // Destroy before resetting prefs so mPrefsListener does not post a
+                            // UI_DEFAULT task during ResettersForTesting after PostTask teardown.
                             sInstance.destroy();
+                            sInstance.resetSettingsForTesting();
                         }
                         sInstance = null;
                     }

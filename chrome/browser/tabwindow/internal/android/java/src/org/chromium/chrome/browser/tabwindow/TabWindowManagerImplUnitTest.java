@@ -1213,52 +1213,52 @@ public class TabWindowManagerImplUnitTest {
 
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabStateCleanupAbortedByArchive", true);
+                        "Tabs.TabStateCleanupAbortedByArchive2", true);
         // First check if a non-existent tab can be deleted when the archived tab model is
         // null.
-        assertFalse(mSubject.canTabStateBeDeleted(0));
+        assertFalse(mSubject.canTabStateBeDeleted(0, /* isIncognito= */ false));
         histogramWatcher.assertExpected();
 
         // Next set the archived tab model, but simulate like it hasn't finished loading.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabStateCleanupAbortedByArchive", true);
+                        "Tabs.TabStateCleanupAbortedByArchive2", true);
         mSubject.setArchivedTabModelSelector(mArchivedTabModelSelector);
         doReturn(false).when(mArchivedTabModelSelector).isTabStateInitialized();
-        assertFalse(mSubject.canTabStateBeDeleted(0));
+        assertFalse(mSubject.canTabStateBeDeleted(0, /* isIncognito= */ false));
         histogramWatcher.assertExpected();
 
         // Next simulate the archived tab model being loaded. This should call through to
         // #getTabById, but there is no tab.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabStateCleanupAbortedByArchive", false);
+                        "Tabs.TabStateCleanupAbortedByArchive2", false);
         doReturn(true).when(mArchivedTabModelSelector).isTabStateInitialized();
-        assertTrue(mSubject.canTabStateBeDeleted(0));
+        assertTrue(mSubject.canTabStateBeDeleted(0, /* isIncognito= */ false));
         histogramWatcher.assertExpected();
 
         // Now a tab exists, so it shouldn't be deletable.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabStateCleanupAbortedByArchive", false);
+                        "Tabs.TabStateCleanupAbortedByArchive2", false);
         Tab tab1 = selector0.addMockTab();
-        assertFalse(mSubject.canTabStateBeDeleted(tab1.getId()));
+        assertFalse(mSubject.canTabStateBeDeleted(tab1.getId(), /* isIncognito= */ false));
         histogramWatcher.assertExpected();
 
         // Simulate moving it to the archived model.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabStateCleanupAbortedByArchive", false);
+                        "Tabs.TabStateCleanupAbortedByArchive2", false);
         doReturn(tab1).when(mArchivedTabModelSelector).getTabById(tab1.getId());
         selector0.closeTab(
                 TabClosureParams.closeTab(tab1).allowUndo(/* allowUndo= */ false).build());
-        assertFalse(mSubject.canTabStateBeDeleted(tab1.getId()));
+        assertFalse(mSubject.canTabStateBeDeleted(tab1.getId(), /* isIncognito= */ false));
         histogramWatcher.assertExpected();
 
         // Tabs in other profiles (incognito or a distinct regular profile) must also prevent
         // deletion.
         Tab incognitoTab = selector0.addMockIncognitoTab();
-        assertFalse(mSubject.canTabStateBeDeleted(incognitoTab.getId()));
+        assertFalse(mSubject.canTabStateBeDeleted(incognitoTab.getId(), /* isIncognito= */ true));
 
         final @TabId int otherProfileTabId = 456;
         mAsyncTabParamsManager.add(
@@ -1269,7 +1269,7 @@ public class TabWindowManagerImplUnitTest {
                         /* shouldReload= */ false,
                         /* finalizeCallback= */ null,
                         /* recreationToken= */ AsyncTabParams.NO_RECREATION_TOKEN));
-        assertFalse(mSubject.canTabStateBeDeleted(otherProfileTabId));
+        assertFalse(mSubject.canTabStateBeDeleted(otherProfileTabId, /* isIncognito= */ false));
 
         destroyActivity(activityController0);
     }
@@ -1295,7 +1295,7 @@ public class TabWindowManagerImplUnitTest {
 
         var histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabThumbnailCleanupAbortedByArchive", true);
+                        "Tabs.TabThumbnailCleanupAbortedByArchive2", true);
         // First check if a non-existent tab can be deleted when the archived tab model is
         // null.
         assertFalse(mSubject.canTabThumbnailBeDeleted(0));
@@ -1304,7 +1304,7 @@ public class TabWindowManagerImplUnitTest {
         // Next set the archived tab model, but simulate like it hasn't finished loading.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabThumbnailCleanupAbortedByArchive", true);
+                        "Tabs.TabThumbnailCleanupAbortedByArchive2", true);
         mSubject.setArchivedTabModelSelector(mArchivedTabModelSelector);
         doReturn(false).when(mArchivedTabModelSelector).isTabStateInitialized();
         assertFalse(mSubject.canTabThumbnailBeDeleted(0));
@@ -1314,7 +1314,7 @@ public class TabWindowManagerImplUnitTest {
         // #getTabById, but there is no tab.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabThumbnailCleanupAbortedByArchive", false);
+                        "Tabs.TabThumbnailCleanupAbortedByArchive2", false);
         doReturn(true).when(mArchivedTabModelSelector).isTabStateInitialized();
         assertTrue(mSubject.canTabThumbnailBeDeleted(0));
         histogramWatcher.assertExpected();
@@ -1322,7 +1322,7 @@ public class TabWindowManagerImplUnitTest {
         // Now a tab exists, so it shouldn't be deletable.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabThumbnailCleanupAbortedByArchive", false);
+                        "Tabs.TabThumbnailCleanupAbortedByArchive2", false);
         Tab tab1 = selector0.addMockTab();
         assertFalse(mSubject.canTabThumbnailBeDeleted(tab1.getId()));
         histogramWatcher.assertExpected();
@@ -1330,7 +1330,7 @@ public class TabWindowManagerImplUnitTest {
         // Simulate moving it to the archived model.
         histogramWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
-                        "Tabs.TabThumbnailCleanupAbortedByArchive", false);
+                        "Tabs.TabThumbnailCleanupAbortedByArchive2", false);
         doReturn(tab1).when(mArchivedTabModelSelector).getTabById(tab1.getId());
         selector0.closeTab(
                 TabClosureParams.closeTab(tab1).allowUndo(/* allowUndo= */ false).build());
@@ -2147,17 +2147,17 @@ public class TabWindowManagerImplUnitTest {
         activityController0.recreate();
         ShadowLooper.runUiThreadTasks();
         assertFalse(mSubject.isAllTabStateInitialized());
-        assertFalse(mSubject.canTabStateBeDeleted(999));
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         assertFalse(mSubject.canTabThumbnailBeDeleted(999));
         MockTabModelSelector recreatedSelector = requestMockSelector(activityController0.get(), 0);
-        assertFalse(mSubject.canTabStateBeDeleted(999));
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         recreatedSelector.markTabStateInitialized();
         ShadowLooper.runUiThreadTasks();
 
         assertSame(selector1, mSubject.getTabModelSelectorById(1));
         assertSame(archivedSelector, mSubject.getArchivedTabModelSelector());
         assertTrue(mSubject.isAllTabStateInitialized());
-        assertTrue(mSubject.canTabStateBeDeleted(999));
+        assertTrue(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         assertTrue(mSubject.canTabThumbnailBeDeleted(999));
         verify(observer, never()).onTabStateInitialized();
         verify(observer).onAllTabModelStateInitialized();
@@ -2250,7 +2250,7 @@ public class TabWindowManagerImplUnitTest {
         destroyActivity(activityController1);
         ShadowLooper.runUiThreadTasks();
         assertSame(archivedSelector, mSubject.getArchivedTabModelSelector());
-        assertFalse(mSubject.canTabStateBeDeleted(999));
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
 
         activityController0 = createActivity();
         MockTabModelSelector reparentedSelector0 =
@@ -2262,11 +2262,11 @@ public class TabWindowManagerImplUnitTest {
                 TabWindowManagerImpl.RECREATION_GRACE_PERIOD_MS, TimeUnit.MILLISECONDS);
         TabModelSelector headlessSelector1 = mSubject.getTabModelSelectorById(1);
         assertNotNull(headlessSelector1);
-        assertFalse(mSubject.canTabStateBeDeleted(999));
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         reparentedSelector0.markTabStateInitialized();
         ((MockTabModelSelector) headlessSelector1).markTabStateInitialized();
         assertTrue(mSubject.isAllTabStateInitialized());
-        assertTrue(mSubject.canTabStateBeDeleted(999));
+        assertTrue(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         verify(mTabModelSelectorFactory, never()).buildHeadlessSelector(eq(0), any());
         verify(mDestroyable, never()).destroy();
 
@@ -2297,7 +2297,7 @@ public class TabWindowManagerImplUnitTest {
         assertSame(headlessSelector1, mSubject.getTabModelSelectorById(1));
         assertSame(archivedSelector, mSubject.getArchivedTabModelSelector());
         assertFalse(mSubject.isAllTabStateInitialized());
-        assertFalse(mSubject.canTabStateBeDeleted(999));
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         assertFalse(mSubject.canTabThumbnailBeDeleted(999));
         verify(mDestroyable, never()).destroy();
 
@@ -2306,7 +2306,7 @@ public class TabWindowManagerImplUnitTest {
         assertTrue(mSubject.getAllTabModelSelectors().isEmpty());
         assertSame(archivedSelector, mSubject.getArchivedTabModelSelector());
         assertFalse(mSubject.isAllTabStateInitialized());
-        assertTrue(mSubject.canTabStateBeDeleted(999));
+        assertTrue(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
         assertTrue(mSubject.canTabThumbnailBeDeleted(999));
         verify(mDestroyable).destroy();
 
@@ -2643,6 +2643,187 @@ public class TabWindowManagerImplUnitTest {
         mSubject.destroy();
         verify(observer, times(1)).onAllWindowsDestroyed();
         destroyActivity(activityController2);
+    }
+
+    @Test
+    public void testArchivedTeardownSnapshot_GuardsCleanupAndIgnoresNonOwner() {
+        MockTabModelSelector archivedSelector = setupRecreateSubject();
+        ActivityController<Activity> activityController = createActivity();
+        MockTabModelSelector regularSelector = requestMockSelector(activityController.get(), 0);
+        mSubject.keepAllTabModelsLoaded(Set.of(0), mProfile);
+        regularSelector.markTabStateInitialized();
+
+        assertNull(mSubject.getArchivedTabIdSnapshot());
+
+        // Non-owner destruction notification is a no-op: keeps live selector and installs no
+        // snapshot.
+        MockTabModelSelector staleOtherSelector =
+                new MockTabModelSelector(
+                        mProfile, mIncognitoProfile, 0, 0, null, TabModelType.ARCHIVED);
+        mSubject.onArchivedTabModelSelectorDestroyed(staleOtherSelector, Set.of(42));
+        assertSame(archivedSelector, mSubject.getArchivedTabModelSelector());
+        assertNull(mSubject.getArchivedTabIdSnapshot());
+
+        // Owner destruction installs snapshot and nulls the archived selector.
+        mSubject.onArchivedTabModelSelectorDestroyed(archivedSelector, Set.of(101));
+        assertNull(mSubject.getArchivedTabModelSelector());
+        assertEquals(Set.of(101), mSubject.getArchivedTabIdSnapshot());
+        assertTrue(mSubject.isCleanupReady());
+
+        var snapshotAllowedWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.SNAPSHOT)
+                        .expectBooleanRecord("Tabs.TabStateCleanupAbortedByArchive2", false)
+                        .build();
+        assertTrue(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
+        snapshotAllowedWatcher.assertExpected();
+
+        var snapshotBlockedWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecordTimes(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.SNAPSHOT,
+                                2)
+                        .expectBooleanRecord("Tabs.TabStateCleanupAbortedByArchive2", false)
+                        .expectBooleanRecord("Tabs.TabThumbnailCleanupAbortedByArchive2", false)
+                        .build();
+        assertFalse(mSubject.canTabStateBeDeleted(101, /* isIncognito= */ false));
+        assertFalse(mSubject.canTabThumbnailBeDeleted(101));
+        snapshotBlockedWatcher.assertExpected();
+
+        destroyActivity(activityController);
+    }
+
+    @Test
+    public void testArchivedTeardownSnapshot_ClearsOnUninitializedReinitAndAllWindowsDestroyed() {
+        MockTabModelSelector archivedSelector = setupRecreateSubject();
+        ActivityController<Activity> activityController = createActivity();
+        MockTabModelSelector regularSelector = requestMockSelector(activityController.get(), 0);
+        mSubject.keepAllTabModelsLoaded(Set.of(0), mProfile);
+        regularSelector.markTabStateInitialized();
+
+        mSubject.onArchivedTabModelSelectorDestroyed(archivedSelector, Set.of(101));
+        assertEquals(Set.of(101), mSubject.getArchivedTabIdSnapshot());
+
+        // Re-attaching an uninitialized selector clears the snapshot and blocks cleanup until
+        // initialization completes.
+        MockTabModelSelector uninitSelector =
+                new MockTabModelSelector(
+                        mProfile, mIncognitoProfile, 0, 0, null, TabModelType.ARCHIVED);
+        mSubject.setArchivedTabModelSelector(uninitSelector);
+        assertNull(mSubject.getArchivedTabIdSnapshot());
+        assertFalse(mSubject.isCleanupReady());
+
+        var unknownWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.UNKNOWN_ABORTED)
+                        .expectBooleanRecord("Tabs.TabStateCleanupAbortedByArchive2", true)
+                        .build();
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
+        unknownWatcher.assertExpected();
+
+        uninitSelector.markTabStateInitialized();
+        assertNull(mSubject.getArchivedTabIdSnapshot());
+        var liveWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.LIVE_SELECTOR)
+                        .expectBooleanRecord("Tabs.TabStateCleanupAbortedByArchive2", false)
+                        .build();
+        assertTrue(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
+        liveWatcher.assertExpected();
+
+        // Teardown snapshot is cleared when all windows are destroyed.
+        mSubject.onArchivedTabModelSelectorDestroyed(uninitSelector, Set.of(202));
+        assertEquals(Set.of(202), mSubject.getArchivedTabIdSnapshot());
+        destroyActivity(activityController);
+        assertNull(mSubject.getArchivedTabIdSnapshot());
+        var postResetWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.UNKNOWN_ABORTED)
+                        .expectBooleanRecord("Tabs.TabStateCleanupAbortedByArchive2", true)
+                        .build();
+        assertFalse(mSubject.canTabStateBeDeleted(999, /* isIncognito= */ false));
+        postResetWatcher.assertExpected();
+    }
+
+    @Test
+    public void testWarmRelaunch_WithArchivedSnapshot_MarksAllTabStateInitialized() {
+        MockTabModelSelector archivedSelector = setupRecreateSubject();
+        ActivityController<OtherActivity> unrelatedController =
+                Robolectric.buildActivity(OtherActivity.class).setup();
+        ActivityController<Activity> activityController0 = createActivity();
+        MockTabModelSelector selector0 = requestMockSelector(activityController0.get(), 0);
+        mSubject.keepAllTabModelsLoaded(Set.of(0), mProfile);
+        selector0.markTabStateInitialized();
+        assertTrue(mSubject.isAllTabStateInitialized());
+
+        // Teardown archived selector with snapshot, then destroy the tabbed activity while an
+        // unrelated activity remains alive so resetLoadedTabModelsState(false) preserves the
+        // snapshot while resetting mAllTabState to UNINITIALIZED.
+        mSubject.onArchivedTabModelSelectorDestroyed(archivedSelector, Set.of(101));
+        destroyActivity(activityController0);
+        assertFalse(mSubject.isAllTabStateInitialized());
+        assertEquals(Set.of(101), mSubject.getArchivedTabIdSnapshot());
+
+        // Warm relaunch without re-attaching an archived selector transitions UNINITIALIZED ->
+        // INITIALIZED once the relaunched tabbed selector initializes.
+        ActivityController<Activity> relaunchController = createActivity();
+        MockTabModelSelector relaunchSelector = requestMockSelector(relaunchController.get(), 0);
+        mSubject.keepAllTabModelsLoaded(Set.of(0), mProfile);
+        relaunchSelector.markTabStateInitialized();
+        assertTrue(mSubject.isAllTabStateInitialized());
+
+        destroyActivity(relaunchController);
+        unrelatedController.pause().stop().destroy();
+    }
+
+    @Test
+    public void testCanTabStateBeDeleted_IncognitoExempt_ThumbnailsStillProtected() {
+        ActivityController<Activity> activityController = createActivity();
+        MockTabModelSelector regularSelector = requestMockSelector(activityController.get(), 0);
+        regularSelector.markTabStateInitialized();
+
+        // Unknown archive state: incognito tab state is deletable without recording
+        // TabStateCleanupAbortedByArchive2, whereas thumbnail for the same ID is aborted.
+        var incognitoWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.INCOGNITO_EXEMPT)
+                        .expectNoRecords("Tabs.TabStateCleanupAbortedByArchive2")
+                        .build();
+        assertTrue(mSubject.canTabStateBeDeleted(555, /* isIncognito= */ true));
+        incognitoWatcher.assertExpected();
+
+        var thumbnailUnknownWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Tabs.ArchivedTabCleanupGate",
+                                TabWindowManagerImpl.ArchivedTabCleanupGate.UNKNOWN_ABORTED)
+                        .expectBooleanRecord("Tabs.TabThumbnailCleanupAbortedByArchive2", true)
+                        .build();
+        assertFalse(mSubject.canTabThumbnailBeDeleted(555));
+        thumbnailUnknownWatcher.assertExpected();
+
+        // Even when a teardown snapshot contains ID 555, incognito state is deletable while the
+        // shared thumbnail remains protected.
+        MockTabModelSelector archivedSelector =
+                new MockTabModelSelector(
+                        mProfile, mIncognitoProfile, 0, 0, null, TabModelType.ARCHIVED);
+        mSubject.setArchivedTabModelSelector(archivedSelector);
+        mSubject.onArchivedTabModelSelectorDestroyed(archivedSelector, Set.of(555));
+        assertTrue(mSubject.canTabStateBeDeleted(555, /* isIncognito= */ true));
+        assertFalse(mSubject.canTabThumbnailBeDeleted(555));
+
+        destroyActivity(activityController);
     }
 
     private static class TaskIdActivity extends Activity {

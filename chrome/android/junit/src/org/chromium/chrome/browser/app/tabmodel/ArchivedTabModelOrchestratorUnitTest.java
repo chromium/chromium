@@ -16,6 +16,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -30,6 +31,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -75,7 +77,9 @@ import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
@@ -1428,6 +1432,99 @@ public class ArchivedTabModelOrchestratorUnitTest {
         // Subsequent recurring declutter pass on the same recreated orchestrator still archives.
         orchestrator.doDeclutterPass(recreatedOrch);
         verify(mMockTabArchiver).doArchivePass(recreatedOrch.getTabModelSelector());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testPerformTeardown_SnapshotsArchivedTabIdsAfterSaveState() {
+        TabWindowManager mockTabWindowManager = mock(TabWindowManager.class);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mockTabWindowManager);
+
+        // Non-empty archived model snapshots all tab IDs after saveState().
+        ArchivedTabModelOrchestrator orchestrator =
+                ArchivedTabModelOrchestrator.getForProfile(mMockProfile);
+        TabModelSelectorBase selector =
+                initOrchestratorForTeardownTest(
+                        orchestrator, /* tabStateInitialized= */ true, 101, 202);
+
+        orchestrator.performTeardownForTesting();
+
+        InOrder inOrder = inOrder(mMockTabPersistentStore, mockTabWindowManager);
+        inOrder.verify(mMockTabPersistentStore).saveState();
+        inOrder.verify(mockTabWindowManager)
+                .onArchivedTabModelSelectorDestroyed(selector, Set.of(101, 202));
+
+        // Empty initialized archived model snapshots an empty non-null Set, NOT null.
+        ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
+        clearInvocations(mockTabWindowManager, mMockTabPersistentStore);
+        ArchivedTabModelOrchestrator emptyOrchestrator =
+                ArchivedTabModelOrchestrator.getForProfile(mMockProfile);
+        TabModelSelectorBase emptySelector =
+                initOrchestratorForTeardownTest(emptyOrchestrator, /* tabStateInitialized= */ true);
+
+        emptyOrchestrator.performTeardownForTesting();
+
+        verify(mockTabWindowManager)
+                .onArchivedTabModelSelectorDestroyed(emptySelector, Collections.emptySet());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ARCHIVED_TABS_TEARDOWN)
+    public void testPerformTeardown_MidRestoreOrStaleOwner_PassesNullSnapshot() {
+        TabWindowManager mockTabWindowManager = mock(TabWindowManager.class);
+        TabWindowManagerSingleton.setTabWindowManagerForTesting(mockTabWindowManager);
+
+        // Case 1: Mid-restore (tab state not initialized) -> null snapshot.
+        ArchivedTabModelOrchestrator midRestoreOrchestrator =
+                ArchivedTabModelOrchestrator.getForProfile(mMockProfile);
+        TabModelSelectorBase midRestoreSelector =
+                initOrchestratorForTeardownTest(
+                        midRestoreOrchestrator, /* tabStateInitialized= */ false, 101);
+
+        midRestoreOrchestrator.performTeardownForTesting();
+
+        verify(mMockTabPersistentStore, never()).saveState();
+        verify(mockTabWindowManager).onArchivedTabModelSelectorDestroyed(midRestoreSelector, null);
+
+        // Case 2: Stale non-owner instance -> null snapshot and no saveState().
+        ArchivedTabModelOrchestrator.destroyProfileKeyedMap();
+        clearInvocations(mockTabWindowManager, mMockTabPersistentStore);
+        ArchivedTabModelOrchestrator activeOrchestrator =
+                ArchivedTabModelOrchestrator.getForProfile(mMockProfile);
+        ArchivedTabModelOrchestrator staleOrchestrator =
+                new ArchivedTabModelOrchestrator(mMockProfile);
+        TabModelSelectorBase staleSelector =
+                initOrchestratorForTeardownTest(
+                        staleOrchestrator, /* tabStateInitialized= */ true, 101);
+
+        staleOrchestrator.performTeardownForTesting();
+
+        verify(mMockTabPersistentStore, never()).saveState();
+        verify(mockTabWindowManager).onArchivedTabModelSelectorDestroyed(staleSelector, null);
+        assertSame(
+                activeOrchestrator,
+                ArchivedTabModelOrchestrator.getIfInstantiatedForProfile(mMockProfile));
+    }
+
+    private TabModelSelectorBase initOrchestratorForTeardownTest(
+            ArchivedTabModelOrchestrator orchestrator, boolean tabStateInitialized, int... tabIds) {
+        MockTabModel archivedModel = new MockTabModel(mMockProfile, /* delegate= */ null);
+        for (int tabId : tabIds) {
+            archivedModel.addTab(tabId);
+        }
+        TabModelSelectorBase selector = mock(TabModelSelectorBase.class);
+        when(selector.getModels()).thenReturn(List.of(archivedModel));
+        when(selector.isTabStateInitialized()).thenReturn(tabStateInitialized);
+        orchestrator.initForTesting(
+                selector,
+                mMockTabPersistentStore,
+                mMockTabPersistencePolicy,
+                mMockShadowTabPersistentStore);
+        orchestrator.markTabModelsInitialized();
+        if (tabStateInitialized) {
+            orchestrator.setTabStateInitializedForTesting(true);
+        }
+        return selector;
     }
 
     private static class UnarchiveUndoTestFixture {

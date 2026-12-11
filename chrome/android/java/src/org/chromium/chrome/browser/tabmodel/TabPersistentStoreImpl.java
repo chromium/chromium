@@ -1119,8 +1119,8 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             migrateNextTabIfApplicable(nextNumMigration);
         }
 
-        // If the tab can't be found in any selector, then cleanup it's data.
-        if (mTabWindowManager.canTabStateBeDeleted(tab.getId())) {
+        // If the tab can't be found in any selector, then cleanup its data.
+        if (mTabWindowManager.canTabStateBeDeleted(tab.getId(), tab.isIncognito())) {
             cleanupPersistentData(tab.getId(), tab.isIncognito());
         }
     }

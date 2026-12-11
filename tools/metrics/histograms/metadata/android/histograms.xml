@@ -7294,8 +7294,9 @@ chromium-metrics-reviews@google.com.
     persistent-data cleanup (on startup tab-restore completion and permanent
     window deletion via cleanupInstanceState()) with an initialized,
     non-destroyed TabContentManager attached. Recorded only when
-    TabWindowManager#isCleanupReady() is true (archived and window tab model
-    selectors initialized and no window recreation pending).
+    TabWindowManager#isCleanupReady() is true (archived tab state known via an
+    initialized archived selector or teardown snapshot, window tab model
+    selectors initialized, and no window recreation pending).
   </summary>
 </histogram>
 
@@ -7309,8 +7310,9 @@ chromium-metrics-reviews@google.com.
     (on startup tab-restore completion and permanent window deletion via
     cleanupInstanceState()) with an initialized, non-destroyed TabContentManager
     attached. Recorded only when TabWindowManager#isCleanupReady() is true
-    (archived and window tab model selectors initialized and no window
-    recreation pending).
+    (archived tab state known via an initialized archived selector or teardown
+    snapshot, window tab model selectors initialized, and no window recreation
+    pending).
   </summary>
 </histogram>
 

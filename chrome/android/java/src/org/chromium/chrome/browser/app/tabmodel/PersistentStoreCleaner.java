@@ -384,18 +384,27 @@ public class PersistentStoreCleaner implements Destroyable {
             }
         }
 
+        @Nullable Set<@TabId Integer> archivedTabIdSnapshot =
+                archivedTabModelSelector == null
+                        ? tabWindowManager.getArchivedTabIdSnapshot()
+                        : null;
+        if (archivedTabIdSnapshot != null) {
+            tabIds.addAll(archivedTabIdSnapshot);
+        }
+
         TabArchiveSettings archiveSettings = TabArchiveSettings.getInstance();
         // Check if there are any archived tabs either tracked in persistent settings or in
         // memory, or if the persisted archived tab count has not yet been initialized on upgrade.
-        // If hasArchivedTabs is true but archivedTabModelSelector is null (e.g. before deferred
-        // startup or on a brand new lease where models haven't been created yet), thumbnail pruning
-        // is safely deferred to prevent deleting thumbnails of archived tabs whose IDs are not yet
+        // If hasArchivedTabs is true and both archivedTabModelSelector and the teardown snapshot
+        // from tabWindowManager.getArchivedTabIdSnapshot() are null (e.g. before deferred startup
+        // or on a brand new lease where models haven't been created yet), thumbnail pruning is
+        // safely deferred to prevent deleting thumbnails of archived tabs whose IDs are not yet
         // loaded in memory.
         boolean hasArchivedTabs =
                 !archiveSettings.hasArchivedTabCountBeenSet()
                         || archiveSettings.getArchivedTabCount() > 0
                         || ArchivedTabModelOrchestrator.isInstantiatedForProfile(mProfile);
-        if (!hasArchivedTabs || archivedTabModelSelector != null) {
+        if (!hasArchivedTabs || archivedTabModelSelector != null || archivedTabIdSnapshot != null) {
             deleteAllTabDataExceptFor(validManager, tabIds);
         }
         deleteAllWindowsExceptFor(windowTags);

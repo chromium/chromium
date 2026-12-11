@@ -629,8 +629,9 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
                             TabStateFileManager.parseInfoFromFilename(fileName);
                     if (data != null) {
                         int tabId = data.first;
-                        if (shouldDeleteTabFile(tabId, tabWindowManager)) {
-                            storedTabDataToDelete.addTabStateFileInfo(tabId, data.second);
+                        boolean isIncognito = data.second;
+                        if (shouldDeleteTabFile(tabId, isIncognito, tabWindowManager)) {
+                            storedTabDataToDelete.addTabStateFileInfo(tabId, isIncognito);
                         }
                     }
                 }
@@ -649,8 +650,12 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
                     @TabId int tabId = mThumbnailFileCounts.keyAt(i);
                     int fileCount = mThumbnailFileCounts.valueAt(i);
                     totalFileCount += fileCount;
-                    if (shouldDeleteTabFile(tabId, tabWindowManager)) {
-                        mTabContentManager.removeTabThumbnail(tabId);
+                    // Check TabWindowManager#canTabThumbnailBeDeleted here so orphanFileCount only
+                    // counts deletable thumbnails, and pass forceRemoval=true to avoid re-checking
+                    // and double-recording cleanup histograms inside TabContentManager.
+                    if (!mOtherTabIds.get(tabId)
+                            && tabWindowManager.canTabThumbnailBeDeleted(tabId)) {
+                        mTabContentManager.removeTabThumbnail(tabId, /* forceRemoval= */ true);
                         orphanFileCount += fileCount;
                     }
                 }
@@ -663,9 +668,11 @@ public class TabbedModeTabPersistencePolicy implements TabPersistencePolicy {
             clearCleanupTask(this);
         }
 
-        private boolean shouldDeleteTabFile(int tabId, TabWindowManager tabWindowManager) {
+        private boolean shouldDeleteTabFile(
+                int tabId, boolean isIncognito, TabWindowManager tabWindowManager) {
             assumeNonNull(mOtherTabIds);
-            return tabWindowManager.canTabStateBeDeleted(tabId) && !mOtherTabIds.get(tabId);
+            return tabWindowManager.canTabStateBeDeleted(tabId, isIncognito)
+                    && !mOtherTabIds.get(tabId);
         }
 
         @Override
