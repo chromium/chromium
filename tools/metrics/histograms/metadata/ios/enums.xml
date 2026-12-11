@@ -457,6 +457,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Unknown"/>
   <int value="1" label="Education"/>
   <int value="2" label="Shopping"/>
+  <int value="3" label="Travel"/>
 </enum>
 
 <!-- LINT.ThenChange(//ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h:IOSContextualCueCategory) -->

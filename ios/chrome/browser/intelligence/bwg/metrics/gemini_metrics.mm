@@ -10,6 +10,7 @@
 #import "base/metrics/histogram_functions.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/notreached.h"
 #import "components/contextual_cueing/contextual_cueing_enums.h"
 #import "components/optimization_guide/core/hints/optimization_guide_decision.h"
 #import "components/page_content_annotations/core/page_content_annotation_type.h"
@@ -52,9 +53,8 @@ IOSGeminiAspectRatioBucket GetAspectRatioBucket(double aspect_ratio) {
   return IOSGeminiAspectRatioBucket::kVeryWide;
 }
 
-// Returns the category-specific interaction histogram name for `category`, or
-// std::nullopt if no histogram is defined yet.
-std::optional<std::string_view> ContextualCueInteractionCategoryHistogram(
+// Returns the category-specific interaction histogram name for `category`.
+std::string_view ContextualCueInteractionCategoryHistogram(
     page_content_annotations::CategoryType category) {
   switch (category) {
     case page_content_annotations::CategoryType::kEducation:
@@ -62,8 +62,9 @@ std::optional<std::string_view> ContextualCueInteractionCategoryHistogram(
     case page_content_annotations::CategoryType::kShopping:
       return kContextualCueInteractionShoppingHistogram;
     case page_content_annotations::CategoryType::kTravel:
-      return std::nullopt;
+      return kContextualCueInteractionTravelHistogram;
   }
+  NOTREACHED();
 }
 
 }  // namespace
@@ -293,6 +294,9 @@ const char kContextualCueInteractionEducationHistogram[] =
 
 const char kContextualCueInteractionShoppingHistogram[] =
     "IOS.ContextualCueing.CueInteraction.Category.Shopping";
+
+const char kContextualCueInteractionTravelHistogram[] =
+    "IOS.ContextualCueing.CueInteraction.Category.Travel";
 
 const char kContextualCueShownLatencyHistogram[] =
     "IOS.ContextualCueing.CueShownLatency";
@@ -974,8 +978,7 @@ void RecordContextualCueShown(
         cue_category = IOSContextualCueCategory::kShopping;
         break;
       case page_content_annotations::CategoryType::kTravel:
-        // Travel cue metrics are not wired up on iOS yet; fall back to
-        // kUnknown.
+        cue_category = IOSContextualCueCategory::kTravel;
         break;
     }
   }
@@ -1011,10 +1014,7 @@ void RecordContextualCueInteraction(
   }
 
   if (category.has_value()) {
-    if (std::optional<std::string_view> histogram =
-            ContextualCueInteractionCategoryHistogram(*category);
-        histogram.has_value()) {
-      base::UmaHistogramEnumeration(*histogram, interaction);
-    }
+    base::UmaHistogramEnumeration(
+        ContextualCueInteractionCategoryHistogram(*category), interaction);
   }
 }

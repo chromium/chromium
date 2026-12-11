@@ -644,7 +644,7 @@ TEST_F(GeminiMetricsTest, RecordContextualCueShown) {
                                       contextual_cueing::CueFormFactor::kChip,
                                       2);
   histogram_tester_.ExpectBucketCount(kContextualCueShownCategoryHistogram,
-                                      IOSContextualCueCategory::kUnknown, 2);
+                                      IOSContextualCueCategory::kTravel, 1);
   histogram_tester_.ExpectTotalCount(kContextualCueFormFactorShownHistogram, 4);
   histogram_tester_.ExpectTotalCount(kContextualCueShownCategoryHistogram, 4);
   histogram_tester_.ExpectTotalCount(kContextualCueShownLatencyHistogram, 1);
@@ -708,7 +708,9 @@ TEST_F(GeminiMetricsTest, RecordContextualCueInteraction) {
   histogram_tester_.ExpectBucketCount(
       kContextualCueInteractionOmniboxChipHistogram,
       contextual_cueing::ContextualCueingInteraction::kCueClicked, 2);
-  histogram_tester_.ExpectTotalCount("", 0);
+  histogram_tester_.ExpectBucketCount(
+      kContextualCueInteractionTravelHistogram,
+      contextual_cueing::ContextualCueingInteraction::kCueClicked, 1);
   histogram_tester_.ExpectTotalCount(kContextualCueInteractionHistogram, 5);
   histogram_tester_.ExpectTotalCount(kContextualCueInteractionInfobarHistogram,
                                      2);
@@ -717,5 +719,7 @@ TEST_F(GeminiMetricsTest, RecordContextualCueInteraction) {
   histogram_tester_.ExpectTotalCount(
       kContextualCueInteractionEducationHistogram, 1);
   histogram_tester_.ExpectTotalCount(kContextualCueInteractionShoppingHistogram,
+                                     1);
+  histogram_tester_.ExpectTotalCount(kContextualCueInteractionTravelHistogram,
                                      1);
 }

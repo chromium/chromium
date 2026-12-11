@@ -1235,6 +1235,8 @@ chromium-metrics-reviews@google.com.
         summary="contextual cues classified as Education"/>
     <variant name=".Category.Shopping"
         summary="contextual cues classified as Shopping"/>
+    <variant name=".Category.Travel"
+        summary="contextual cues classified as Travel"/>
     <variant name=".Infobar"
         summary="contextual cues shown as an infobar banner"/>
     <variant name=".OmniboxChip"

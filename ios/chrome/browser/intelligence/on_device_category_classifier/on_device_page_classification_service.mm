@@ -302,15 +302,15 @@ void OnDevicePageClassificationService::OnCategoriesClassified(
 
   for (const page_content_annotations::Category& category : categories) {
     int64_t score = base::ClampRound(category.score * 100);
-    int64_t noisy_score =
-        page_content_annotations::GenerateRapporNoisedScore(category.score);
     switch (category.category_type) {
       case page_content_annotations::CategoryType::kEducation:
         base::UmaHistogramPercentage(
             "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
             "EducationScore",
             score);
-        builder.SetCategoryClassifier_EducationScore(noisy_score);
+        builder.SetCategoryClassifier_EducationScore(
+            page_content_annotations::GenerateRapporNoisedScore(
+                category.score));
         has_ukm = true;
         break;
       case page_content_annotations::CategoryType::kShopping:
@@ -318,11 +318,19 @@ void OnDevicePageClassificationService::OnCategoriesClassified(
             "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
             "ShoppingScore",
             score);
-        builder.SetCategoryClassifier_ShoppingScore(noisy_score);
+        builder.SetCategoryClassifier_ShoppingScore(
+            page_content_annotations::GenerateRapporNoisedScore(
+                category.score));
         has_ukm = true;
         break;
       case page_content_annotations::CategoryType::kTravel:
-        builder.SetCategoryClassifier_TravelScore(noisy_score);
+        base::UmaHistogramPercentage(
+            "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+            "TravelScore",
+            score);
+        builder.SetCategoryClassifier_TravelScore(
+            page_content_annotations::GenerateRapporNoisedScore(
+                category.score));
         has_ukm = true;
         break;
     }

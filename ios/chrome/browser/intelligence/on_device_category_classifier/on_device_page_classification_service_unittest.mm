@@ -8,6 +8,7 @@
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "components/optimization_guide/core/delivery/test_optimization_guide_model_provider.h"
@@ -25,6 +26,7 @@
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "services/metrics/public/cpp/ukm_builders.h"
+#import "services/metrics/public/cpp/ukm_source_id.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -180,6 +182,7 @@ TEST_F(OnDevicePageClassificationServiceTest,
   EXPECT_TRUE(future.Get().has_value());
 }
 
+// Fake classifier service that immediately returns configured categories.
 class FakeInProcessCategoryClassificationService
     : public InProcessCategoryClassificationService {
  public:
@@ -257,4 +260,82 @@ TEST_F(OnDevicePageClassificationServiceTest,
   fake_in_process.Shutdown();
 }
 
+// Tests that ClassifyWebState records CategoryClassifier.TravelScore UMA
+// without emitting sibling score histograms, while still recording UMA and UKM
+// for Education and Shopping alongside Travel.
+TEST_F(OnDevicePageClassificationServiceTest,
+       ClassifyWebStateRecordsTravelScoreHistogram) {
+  optimization_guide::TestOptimizationGuideModelProvider model_provider;
+  FakeInProcessCategoryClassificationService fake_in_process(&model_provider);
+  fake_in_process.set_categories(
+      {{page_content_annotations::CategoryType::kTravel, 0.7f}});
+
+  const GURL url("https://example.com/");
+  fake_in_process.SetCachedEmbeddingsForTesting(
+      url, InProcessCategoryClassificationService::CachedEmbeddings{});
+
+  OnDevicePageClassificationService local_service(&fake_in_process);
+  auto web_state = std::make_unique<web::FakeWebState>();
+  web_state->SetBrowserState(profile_.get());
+  web_state->SetCurrentURL(url);
+
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
+  base::test::TestFuture<
+      const std::optional<std::vector<page_content_annotations::Category>>&>
+      future;
+  local_service.ClassifyWebState(web_state.get(), future.GetCallback());
+  EXPECT_TRUE(future.Get().has_value());
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier.TravelScore",
+      70, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "EducationScore",
+      0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "ShoppingScore",
+      0);
+
+  // Also verify Education and Shopping record both UMA and UKM alongside
+  // Travel.
+  fake_in_process.set_categories(
+      {{page_content_annotations::CategoryType::kEducation, 0.5f},
+       {page_content_annotations::CategoryType::kShopping, 0.8f},
+       {page_content_annotations::CategoryType::kTravel, 0.7f}});
+  base::test::TestFuture<
+      const std::optional<std::vector<page_content_annotations::Category>>&>
+      mixed_future;
+  local_service.ClassifyWebState(web_state.get(), mixed_future.GetCallback());
+  EXPECT_TRUE(mixed_future.Get().has_value());
+
+  local_service.Shutdown();
+  fake_in_process.Shutdown();
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "EducationScore",
+      50, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "ShoppingScore",
+      80, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier.TravelScore",
+      70, 2);
+  auto ukm_entries = test_ukm_recorder.GetEntriesByName(
+      ukm::builders::PageContentAnnotations2::kEntryName);
+  ASSERT_EQ(ukm_entries.size(), 2u);
+  EXPECT_TRUE(ukm::TestUkmRecorder::EntryHasMetric(
+      ukm_entries[1].get(), ukm::builders::PageContentAnnotations2::
+                                kCategoryClassifier_EducationScoreName));
+  EXPECT_TRUE(ukm::TestUkmRecorder::EntryHasMetric(
+      ukm_entries[1].get(), ukm::builders::PageContentAnnotations2::
+                                kCategoryClassifier_ShoppingScoreName));
+  EXPECT_TRUE(ukm::TestUkmRecorder::EntryHasMetric(
+      ukm_entries[1].get(), ukm::builders::PageContentAnnotations2::
+                                kCategoryClassifier_TravelScoreName));
+}
 }  // namespace

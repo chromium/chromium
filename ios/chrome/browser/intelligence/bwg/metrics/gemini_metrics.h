@@ -819,6 +819,9 @@ extern const char kContextualCueInteractionEducationHistogram[];
 // UMA histogram key for IOS.ContextualCueing.CueInteraction.Category.Shopping.
 extern const char kContextualCueInteractionShoppingHistogram[];
 
+// UMA histogram key for IOS.ContextualCueing.CueInteraction.Category.Travel.
+extern const char kContextualCueInteractionTravelHistogram[];
+
 // UMA histogram key for IOS.ContextualCueing.CueShownLatency.
 extern const char kContextualCueShownLatencyHistogram[];
 
@@ -831,7 +834,8 @@ enum class IOSContextualCueCategory {
   kUnknown = 0,
   kEducation = 1,
   kShopping = 2,
-  kMaxValue = kShopping,
+  kTravel = 3,
+  kMaxValue = kTravel,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/ios/enums.xml:IOSContextualCueCategory)
 
