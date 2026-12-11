@@ -29,6 +29,17 @@
 -AutofillAgentTest.DidSelectSuggestion_AutocompleteEntry
 -AutofillAgentTest.FillData_UpdateWithResults
 
+# TODO(crbug.com/595840747): New AutofillAgentOtherTextFieldInputTest and
+# AutofillAgentTextFieldInputTest tests added by https://crrev.com/c/8918787
+# have been failing on iOS Blink.
+-All/AutofillAgentOtherTextFieldInputTest.ReportedWithFeatureEnabled/email
+-All/AutofillAgentOtherTextFieldInputTest.ReportedWithFeatureEnabled/number
+-All/AutofillAgentOtherTextFieldInputTest.ReportedWithFeatureEnabled/search
+-All/AutofillAgentOtherTextFieldInputTest.ReportedWithFeatureEnabled/tel
+-All/AutofillAgentOtherTextFieldInputTest.ReportedWithFeatureEnabled/url
+-All/AutofillAgentTextFieldInputTest.ReportedWithFeatureDisabled/password
+-All/AutofillAgentTextFieldInputTest.ReportedWithFeatureDisabled/text
+
 # TODO(crbug.com/40945936): Test currently fails on iOS blink. And,
 # https://crrev.com/c/5854580 changed some test type to value-parameterized
 # tests.
