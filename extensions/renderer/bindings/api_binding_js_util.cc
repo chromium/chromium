@@ -9,6 +9,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/values.h"
 #include "content/public/renderer/v8_value_converter.h"
+#include "extensions/renderer/bindings/api_binding_util.h"
 #include "extensions/renderer/bindings/api_event_handler.h"
 #include "extensions/renderer/bindings/api_request_handler.h"
 #include "extensions/renderer/bindings/api_signature.h"
@@ -146,6 +147,9 @@ void APIBindingJSUtil::CreateCustomEvent(gin::Arguments* arguments,
   v8::Isolate* isolate = arguments->isolate();
   v8::HandleScope handle_scope(isolate);
   v8::Local<v8::Context> context = arguments->GetHolderCreationContext();
+  if (!binding::IsContextValidOrThrowError(context)) {
+    return;
+  }
 
   std::string event_name;
   if (!v8_event_name->IsUndefined()) {

@@ -186,10 +186,7 @@ v8::Local<v8::Object> APIEventHandler::CreateEventInstance(
   // TODO(devlin): This could be avoided if gin::CreateHandle could take a
   // context directly.
   v8::Context::Scope context_scope(context);
-
-  APIEventPerContextData* data = APIEventPerContextData::GetFrom(
-      context, CreatePerContextData::kCreateIfMissing);
-  DCHECK(!data->emitters.contains(event_name));
+  CHECK(binding::IsContextValid(context));
 
   APIEventListeners::ListenersUpdated updated =
       notify_on_change ? listeners_changed_ : base::DoNothing();
@@ -210,6 +207,11 @@ v8::Local<v8::Object> APIEventHandler::CreateEventInstance(
       std::move(listeners), exception_handler_);
   v8::Local<v8::Object> emitter_object =
       emitter->GetWrapper(isolate).ToLocalChecked();
+  CHECK(binding::IsContextValid(context));
+  APIEventPerContextData* data = APIEventPerContextData::GetFrom(
+      context, CreatePerContextData::kCreateIfMissing);
+  CHECK(data);
+  CHECK(!data->emitters.contains(event_name));
   data->emitters[event_name] = v8::Global<v8::Object>(isolate, emitter_object);
 
   return emitter_object;
@@ -218,8 +220,7 @@ v8::Local<v8::Object> APIEventHandler::CreateEventInstance(
 v8::Local<v8::Object> APIEventHandler::CreateAnonymousEventInstance(
     v8::Local<v8::Context> context) {
   v8::Context::Scope context_scope(context);
-  APIEventPerContextData* data = APIEventPerContextData::GetFrom(
-      context, CreatePerContextData::kCreateIfMissing);
+  CHECK(binding::IsContextValid(context));
   bool supports_filters = false;
 
   // Anonymous events are not tracked, and thus don't need a name or a context
@@ -237,6 +238,10 @@ v8::Local<v8::Object> APIEventHandler::CreateAnonymousEventInstance(
       std::move(listeners), exception_handler_);
   v8::Local<v8::Object> emitter_object =
       emitter->GetWrapper(isolate).ToLocalChecked();
+  CHECK(binding::IsContextValid(context));
+  APIEventPerContextData* data = APIEventPerContextData::GetFrom(
+      context, CreatePerContextData::kCreateIfMissing);
+  CHECK(data);
   data->anonymous_emitters.emplace_back(isolate, emitter_object);
   return emitter_object;
 }

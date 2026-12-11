@@ -412,4 +412,37 @@ TEST_F(APIBindingJSUtilUnittest, TestValidateCustomSignature) {
       expected_error);
 }
 
+TEST_F(APIBindingJSUtilUnittest,
+       TestCreateCustomEventAfterContextInvalidation) {
+  v8::HandleScope handle_scope(isolate());
+  v8::Local<v8::Context> context = MainContext();
+  v8::Local<v8::Object> v8_util = CreateUtil();
+
+  v8::Local<v8::Function> create_anonymous_event =
+      FunctionFromString(context,
+                         "(function(util) { return "
+                         "util.createCustomEvent(undefined, false, false); })");
+  v8::Local<v8::Function> create_named_event = FunctionFromString(
+      context,
+      "(function(util) { return util.createCustomEvent('alpha.alphaEvent', "
+      "false, false); })");
+
+  v8::Local<v8::Value> args[] = {v8_util};
+  v8::Local<v8::Value> anonymous_event =
+      RunFunction(create_anonymous_event, context, std::size(args), args);
+  EXPECT_TRUE(anonymous_event->IsObject());
+  v8::Local<v8::Value> named_event =
+      RunFunction(create_named_event, context, std::size(args), args);
+  EXPECT_TRUE(named_event->IsObject());
+
+  DisposeContext(context);
+
+  constexpr char kInvalidatedError[] =
+      "Uncaught Error: Extension context invalidated.";
+  RunFunctionAndExpectError(create_anonymous_event, context, std::size(args),
+                            args, kInvalidatedError);
+  RunFunctionAndExpectError(create_named_event, context, std::size(args), args,
+                            kInvalidatedError);
+}
+
 }  // namespace extensions
