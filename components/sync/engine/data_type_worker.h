@@ -64,7 +64,10 @@ enum class PasswordNotesStateForUMA {
   // rare
   // to happen.
   kSetOnlyInBackupButCorrupted = 3,
-  kMaxValue = kSetOnlyInBackupButCorrupted,
+  // Similar to kSetOnlyInBackup, but the backup was encrypted with a different
+  // key than `encrypted` (or had an empty key name), so the backup was ignored.
+  kSetOnlyInBackupWithDifferentKey = 4,
+  kMaxValue = kSetOnlyInBackupWithDifferentKey,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncPasswordNotesStateInUpdate)
 

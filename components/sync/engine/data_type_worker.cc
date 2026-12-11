@@ -260,7 +260,18 @@ bool DecryptPasswordSpecifics(const Cryptographer& cryptographer,
     LogPasswordNotesState(PasswordNotesStateForUMA::kUnset);
     return true;
   }
-  // It is guaranteed that if `encrypted()` is decryptable, then
+  // Require both blobs to be encrypted with the same non-empty key name.
+  // Because `NigoriKeyBag` retains older keys across passphrase transitions,
+  // decrypting a backup encrypted under a different key than `encrypted` could
+  // combine payloads across encryption boundaries. Ignore only the backup
+  // rather than dropping the entire password update.
+  if (in.encrypted().key_name().empty() ||
+      in.encrypted().key_name() != in.encrypted_notes_backup().key_name()) {
+    LogPasswordNotesState(
+        PasswordNotesStateForUMA::kSetOnlyInBackupWithDifferentKey);
+    return true;
+  }
+  // Since both blobs share the same key name and `encrypted()` is decryptable,
   // `encrypted_notes_backup()` must be decryptable too. Failure to decrypt
   // `encrypted_notes_backup()` indicates a data corruption.
   if (!cryptographer.Decrypt(in.encrypted_notes_backup(),
@@ -270,10 +281,6 @@ bool DecryptPasswordSpecifics(const Cryptographer& cryptographer,
     return false;
   }
   LogPasswordNotesState(PasswordNotesStateForUMA::kSetOnlyInBackup);
-  // TODO(crbug.com/40225853): Properly handle the case when both blobs are
-  // decryptable but with different keys. Ideally the password should be
-  // re-uploaded potentially by setting needs_reupload boolean in
-  // UpdateResponseData or EntityData.
   return true;
 }
 

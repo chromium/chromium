@@ -1754,6 +1754,9 @@ chromium-metrics-reviews@google.com.
   <int value="2" label="Notes field is set only in the backup"/>
   <int value="3"
       label="Notes field is set only in the backup but not decryptable"/>
+  <int value="4"
+      label="Notes field is set only in the backup with a different
+             encryption key"/>
 </enum>
 
 <!-- LINT.ThenChange(/components/sync/engine/data_type_worker.h:SyncPasswordNotesStateInUpdate) -->
