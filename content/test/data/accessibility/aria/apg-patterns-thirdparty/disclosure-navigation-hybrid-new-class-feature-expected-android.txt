@@ -1,6 +1,6 @@
 android.webkit.WebView focusable focused interesting name='Example Disclosure Navigation Menu with Top-Level Links'
 ++android.view.View
-++++android.accessibility.role.Banner
+++++android.accessibility.role.Banner role_description='banner'
 ++++++android.widget.TextView interesting name='Mythical University'
 ++++++android.widget.TextView interesting name='Using a disclosure + link pattern for navigation'
 ++++com.google.android.material.navigation.NavigationView role_description='navigation' container_title='Mythical University'

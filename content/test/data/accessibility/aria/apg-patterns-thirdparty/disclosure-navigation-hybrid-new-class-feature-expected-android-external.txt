@@ -1,6 +1,6 @@
 WebView supplementalDescription:"Example Disclosure Navigation Menu with Top-Level Links" focusable focused actions:[CLEAR_FOCUS, AX_FOCUS] bundle:[chromeRole="rootWebArea"]
 ++View viewIdResName:"ex1" actions:[AX_FOCUS] bundle:[chromeRole="genericContainer"]
-++++Banner actions:[AX_FOCUS] bundle:[chromeRole="header"]
+++++Banner actions:[AX_FOCUS] bundle:[chromeRole="header", roleDescription="banner"]
 ++++++TextView text:"Mythical University" viewIdResName:"id_website_title" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="genericContainer"]
 ++++++TextView text:"Using a disclosure + link pattern for navigation" actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="genericContainer"]
 ++++NavigationView containerTitle:"Mythical University" actions:[AX_FOCUS] bundle:[chromeRole="navigation", roleDescription="navigation"]

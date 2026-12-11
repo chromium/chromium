@@ -4633,4 +4633,57 @@ TEST_F(BrowserAccessibilityAndroidTest,
   }
 }
 
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkHeaderClassNameAndRoleDescription) {
+  ui::AXNodeData header;
+  header.id = 2;
+  header.role = ax::mojom::Role::kHeader;
+
+  ui::AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {header.id};
+
+  std::unique_ptr<ui::BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManagerAndroid::Create(
+          MakeAXTreeUpdateForTesting(root, header), node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+  auto* node = static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+  ASSERT_NE(nullptr, node);
+
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {}, {features::kAccessibilityMapToNewLandmarkClassNames,
+             features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames},
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions});
+    EXPECT_STREQ(ui::kAXBannerClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityMapToNewLandmarkClassNames,
+         features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {});
+    EXPECT_STREQ(ui::kAXBannerClassname, node->GetClassName());
+    EXPECT_EQ(u"", node->GetAndroidRoleDescription());
+  }
+  {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures(
+        {features::kAccessibilityDeprecateLandmarkRoleDescriptions},
+        {features::kAccessibilityMapToNewLandmarkClassNames});
+    EXPECT_STREQ(ui::kAXViewClassname, node->GetClassName());
+    EXPECT_EQ(u"banner", node->GetAndroidRoleDescription());
+  }
+}
+
 }  // namespace content

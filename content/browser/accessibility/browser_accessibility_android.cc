@@ -1772,9 +1772,10 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
       // Default is IDS_AX_ROLE_FIGURE.
       return GetLocalizedString(IDS_AX_ROLE_GRAPHIC);
     case ax::mojom::Role::kHeader:
-      // Default is IDS_AX_ROLE_HEADER. When new classNames are enabled, the
-      // role is conveyed by the Banner className instead.
-      return features::IsAccessibilityMapToNewClassNamesEnabled()
+      // Default is IDS_AX_ROLE_HEADER. Keep roleDescription populated when
+      // new landmark classNames are enabled until the deprecation flag is
+      // also enabled.
+      return features::ShouldDeprecateLandmarkRoleDescriptions()
                  ? std::u16string()
                  : GetLocalizedString(IDS_AX_ROLE_BANNER);
     case ax::mojom::Role::kMenuItemCheckBox:
