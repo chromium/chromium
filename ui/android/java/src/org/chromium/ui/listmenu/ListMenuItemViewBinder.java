@@ -261,35 +261,42 @@ public class ListMenuItemViewBinder {
         } else if (propertyKey == ListMenuItemProperties.CHECKABLE
                 || propertyKey == ListMenuItemProperties.CHECKED
                 || propertyKey == ListMenuItemProperties.POSITION) {
-            view.setAccessibilityDelegate(
-                    new View.AccessibilityDelegate() {
-                        @Override
-                        public void onInitializeAccessibilityNodeInfo(
-                                View host, AccessibilityNodeInfo info) {
-                            super.onInitializeAccessibilityNodeInfo(host, info);
-                            info.setCheckable(true);
-                            info.setChecked(
-                                    model.containsKey(ListMenuItemProperties.CHECKED)
-                                            && model.get(ListMenuItemProperties.CHECKED));
-                            // Note: `info.setCheckable` and `info.setChecked` are applied
-                            // to both checkable items and radio buttons.
-                            // We use the presence of the POSITION property to determine if a
-                            // checkable item should identify specifically as a RadioButton.
-                            // A checkable item acts as a RadioButton if and only
-                            // if it provides a POSITION.
-                            if (model.containsKey(ListMenuItemProperties.POSITION)) {
-                                info.setClassName(RadioButton.class.getName());
-                                int position = model.get(ListMenuItemProperties.POSITION);
-                                info.setCollectionItemInfo(
-                                        AccessibilityNodeInfo.CollectionItemInfo.obtain(
-                                                /* rowIndex= */ position,
-                                                /* rowSpan= */ 1,
-                                                /* columnIndex= */ 0,
-                                                /* columnSpan= */ 1,
-                                                /* heading= */ false));
+            if (!model.containsKey(ListMenuItemProperties.CHECKABLE)
+                    || !model.get(ListMenuItemProperties.CHECKABLE)) {
+                // Clear any checkable delegate left over from a recycled ListView row in mixed
+                // menus (ModelListAdapter rebinds keys present on the old model to reset the view).
+                view.setAccessibilityDelegate(null);
+            } else {
+                view.setAccessibilityDelegate(
+                        new View.AccessibilityDelegate() {
+                            @Override
+                            public void onInitializeAccessibilityNodeInfo(
+                                    View host, AccessibilityNodeInfo info) {
+                                super.onInitializeAccessibilityNodeInfo(host, info);
+                                info.setCheckable(true);
+                                info.setChecked(
+                                        model.containsKey(ListMenuItemProperties.CHECKED)
+                                                && model.get(ListMenuItemProperties.CHECKED));
+                                // Note: `info.setCheckable` and `info.setChecked` are applied
+                                // to both checkable items and radio buttons.
+                                // We use the presence of the POSITION property to determine if a
+                                // checkable item should identify specifically as a RadioButton.
+                                // A checkable item acts as a RadioButton if and only
+                                // if it provides a POSITION.
+                                if (model.containsKey(ListMenuItemProperties.POSITION)) {
+                                    info.setClassName(RadioButton.class.getName());
+                                    int position = model.get(ListMenuItemProperties.POSITION);
+                                    info.setCollectionItemInfo(
+                                            AccessibilityNodeInfo.CollectionItemInfo.obtain(
+                                                    /* rowIndex= */ position,
+                                                    /* rowSpan= */ 1,
+                                                    /* columnIndex= */ 0,
+                                                    /* columnSpan= */ 1,
+                                                    /* heading= */ false));
+                                }
                             }
-                        }
-                    });
+                        });
+            }
         } else {
             assert false : "Supplied propertyKey not implemented in ListMenuItemProperties.";
         }

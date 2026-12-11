@@ -142,6 +142,8 @@ public class UrlBar extends AutocompleteEditText {
     private @Nullable String mShowAiModeLabel;
     private @Nullable Callback<Boolean> mShowAiModeCallback;
     private @Nullable UrlBarContextMenuHelper mContextMenuHelper;
+    private boolean mListMenuShown;
+    private boolean mIsPerformingLongClick;
 
     private final Rect mClipBounds = new Rect();
 
@@ -500,6 +502,10 @@ public class UrlBar extends AutocompleteEditText {
         }
 
         if (moveCursorVerticallyInWrappedText(keyCode, event)) return true;
+
+        if (mContextMenuHelper != null && mContextMenuHelper.onKeyDown(keyCode, event)) {
+            return true;
+        }
 
         return super_onKeyDown(keyCode, event);
     }
@@ -870,20 +876,32 @@ public class UrlBar extends AutocompleteEditText {
 
     @Override
     public boolean performLongClick() {
-        boolean handled = super.performLongClick();
-        if (handled) {
-            mLongPressPerformed = true;
+        boolean wasPerformingLongClick = mIsPerformingLongClick;
+        mIsPerformingLongClick = true;
+        try {
+            boolean handled = super.performLongClick();
+            if (handled) {
+                mLongPressPerformed = true;
+            }
+            return handled;
+        } finally {
+            mIsPerformingLongClick = wasPerformingLongClick;
         }
-        return handled;
     }
 
     @Override
     public boolean performLongClick(float x, float y) {
-        boolean handled = super.performLongClick(x, y);
-        if (handled) {
-            mLongPressPerformed = true;
+        boolean wasPerformingLongClick = mIsPerformingLongClick;
+        mIsPerformingLongClick = true;
+        try {
+            boolean handled = super.performLongClick(x, y);
+            if (handled) {
+                mLongPressPerformed = true;
+            }
+            return handled;
+        } finally {
+            mIsPerformingLongClick = wasPerformingLongClick;
         }
-        return handled;
     }
 
     @Override
@@ -1265,6 +1283,15 @@ public class UrlBar extends AutocompleteEditText {
 
     @Override
     protected void onCreateContextMenu(ContextMenu menu) {
+        // Mirror Editor.onCreateContextMenu's mIsBeingLongClicked guard: touch long-press uses
+        // TextView's selection/insertion action mode rather than the UrlBar popup context menu.
+        // Showing our custom ListMenu here would make showContextMenu() return true and suppress
+        // TextView's long-press handling.
+        if (mIsPerformingLongClick) {
+            super.onCreateContextMenu(menu);
+            return;
+        }
+
         int start = getSelectionStart();
         int end = getSelectionEnd();
 
@@ -1272,8 +1299,13 @@ public class UrlBar extends AutocompleteEditText {
         // Temporarily force a forward selection during context menu creation.
         if (start > end) setSelection(end, start);
         super.onCreateContextMenu(menu);
-        // Restore backwards selection if necessary.
-        if (start > end) setSelection(start, end);
+        // Restore backwards selection, or any caret/selection modified by Editor's hit-test during
+        // keyboard-triggered context menu creation.
+        boolean isKeyboardContextMenu =
+                mContextMenuHelper != null && mContextMenuHelper.isKeyboardContextMenu();
+        if (start > end || (isKeyboardContextMenu && start >= 0 && end >= 0)) {
+            setSelection(start, end);
+        }
 
         if (mShowAiModeCallback != null && !TextUtils.isEmpty(mShowAiModeLabel)) {
             if (menu.findItem(R.id.url_bar_always_show_ai_mode) == null) {
@@ -1332,7 +1364,7 @@ public class UrlBar extends AutocompleteEditText {
         }
 
         if (mContextMenuHelper != null) {
-            mContextMenuHelper.showListMenu(menu);
+            mListMenuShown = mContextMenuHelper.showListMenu(menu);
             menu.clear();
         }
     }
@@ -2221,7 +2253,12 @@ public class UrlBar extends AutocompleteEditText {
         if (mContextMenuHelper != null) {
             mContextMenuHelper.setTouchCoordinates(x, y);
         }
-        return super.showContextMenu(x, y);
+        mListMenuShown = false;
+        try {
+            return super.showContextMenu(x, y) || mListMenuShown;
+        } finally {
+            mListMenuShown = false;
+        }
     }
 
     @Override
@@ -2229,7 +2266,12 @@ public class UrlBar extends AutocompleteEditText {
         if (mContextMenuHelper != null) {
             mContextMenuHelper.clearTouchCoordinates();
         }
-        return super.showContextMenu();
+        mListMenuShown = false;
+        try {
+            return super.showContextMenu() || mListMenuShown;
+        } finally {
+            mListMenuShown = false;
+        }
     }
 
     /* package */ boolean hasPendingDisplayTextScrollForTesting() {

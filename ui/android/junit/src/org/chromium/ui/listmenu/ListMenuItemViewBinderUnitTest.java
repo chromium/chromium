@@ -601,6 +601,26 @@ public class ListMenuItemViewBinderUnitTest {
     }
 
     @Test
+    public void testCheckableFalse_ClearsAccessibilityDelegate() {
+        PropertyModel checkableModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.CHECKABLE, true)
+                        .with(ListMenuItemProperties.CHECKED, true)
+                        .build();
+        PropertyModel nonCheckableModel =
+                new PropertyModel.Builder(ListMenuItemProperties.ALL_KEYS)
+                        .with(ListMenuItemProperties.CHECKABLE, false)
+                        .build();
+
+        View view = new TextView(mContext);
+        ListMenuItemViewBinder.binder(checkableModel, view, ListMenuItemProperties.CHECKABLE);
+        Assert.assertNotNull(view.getAccessibilityDelegate());
+
+        ListMenuItemViewBinder.binder(nonCheckableModel, view, ListMenuItemProperties.CHECKABLE);
+        Assert.assertNull(view.getAccessibilityDelegate());
+    }
+
+    @Test
     public void testStartIconIdDoesNotOverrideDrawable() {
         Drawable drawable =
                 AppCompatResources.getDrawable(mContext, R.drawable.ic_delete_fill_24dp);

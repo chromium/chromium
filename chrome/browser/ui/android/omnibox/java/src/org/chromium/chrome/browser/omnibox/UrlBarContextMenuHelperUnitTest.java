@@ -5,15 +5,20 @@
 package org.chromium.chrome.browser.omnibox;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 
+import android.app.Activity;
 import android.content.Context;
 import android.view.ContextMenu;
 import android.view.ContextThemeWrapper;
+import android.view.KeyEvent;
 import android.view.MenuItem;
-import android.view.View;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
@@ -26,12 +31,15 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.util.KeyEventUtils;
 
 /** Unit tests for {@link UrlBarContextMenuHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -45,7 +53,7 @@ public class UrlBarContextMenuHelperUnitTest {
     @Mock private MenuItem mSelectAllMenuItem;
     @Mock private UrlBarContextMenuHelper.Delegate mDelegate;
 
-    private View mAnchorView;
+    private TextView mAnchorView;
     private UrlBarContextMenuHelper mHelper;
 
     @Before
@@ -53,7 +61,7 @@ public class UrlBarContextMenuHelperUnitTest {
         Context context =
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
-        mAnchorView = new View(context);
+        mAnchorView = new EditText(context);
         mAnchorView.layout(0, 0, 100, 50);
 
         mHelper = new UrlBarContextMenuHelper(mAnchorView, mDelegate);
@@ -104,8 +112,41 @@ public class UrlBarContextMenuHelperUnitTest {
     public void testShowListMenu_filtersOutNonAllowedItems() {
         setupMockContextMenu(android.R.id.button1, null);
 
-        mHelper.showListMenu(mContextMenu);
+        assertFalse(mHelper.showListMenu(mContextMenu));
         assertEquals(0, mHelper.getModelListForTesting().size());
+    }
+
+    @Test
+    public void testShowListMenu_returnsTrueWhenAttachedToWindow() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = controller.get();
+            activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+            TextView attachedAnchor = new EditText(activity);
+            FrameLayout container = new FrameLayout(activity);
+            container.addView(attachedAnchor);
+            activity.setContentView(container);
+
+            UrlBarContextMenuHelper attachedHelper =
+                    new UrlBarContextMenuHelper(attachedAnchor, mDelegate);
+            try {
+                setupMockContextMenu();
+                assertTrue(attachedHelper.showListMenu(mContextMenu));
+            } finally {
+                attachedHelper.destroy();
+            }
+        } finally {
+            controller.close();
+        }
+    }
+
+    @Test
+    public void testShowListMenu_nonCheckableItemNotMarkedCheckable() {
+        setupMockContextMenu();
+
+        mHelper.showListMenu(mContextMenu);
+        PropertyModel model = mHelper.getModelListForTesting().get(0).model;
+        assertFalse(model.get(ListMenuItemProperties.CHECKABLE));
     }
 
     @Test
@@ -173,6 +214,63 @@ public class UrlBarContextMenuHelperUnitTest {
         verifyAlwaysShowAiMode(false);
     }
 
+    @Test
+    public void testOnKeyDown_togglesKeyboardContextMenuFlagAroundShowContextMenu() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class).setup();
+        try {
+            Activity activity = controller.get();
+            activity.setTheme(R.style.Theme_BrowserUI_DayNight);
+            boolean[] flagDuringShow = new boolean[1];
+            UrlBarContextMenuHelper[] helperRef = new UrlBarContextMenuHelper[1];
+            EditText anchor =
+                    new EditText(activity) {
+                        @Override
+                        public boolean showContextMenu(float x, float y) {
+                            flagDuringShow[0] = helperRef[0].isKeyboardContextMenu();
+                            return true;
+                        }
+                    };
+            FrameLayout container = new FrameLayout(activity);
+            container.addView(anchor);
+            activity.setContentView(container);
+
+            UrlBarContextMenuHelper helper = new UrlBarContextMenuHelper(anchor, mDelegate);
+            helperRef[0] = helper;
+            try {
+                assertFalse(helper.isKeyboardContextMenu());
+                KeyEvent shiftF10 =
+                        new KeyEvent(
+                                /* downTime= */ 0,
+                                /* eventTime= */ 0,
+                                KeyEvent.ACTION_DOWN,
+                                KeyEvent.KEYCODE_F10,
+                                /* repeat= */ 0,
+                                KeyEvent.META_SHIFT_ON);
+                assertTrue(helper.onKeyDown(KeyEvent.KEYCODE_F10, shiftF10));
+                assertTrue(flagDuringShow[0]);
+                assertFalse(helper.isKeyboardContextMenu());
+
+                KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
+                flagDuringShow[0] = false;
+                KeyEvent menuKey =
+                        new KeyEvent(
+                                /* downTime= */ 0,
+                                /* eventTime= */ 0,
+                                KeyEvent.ACTION_DOWN,
+                                KeyEvent.KEYCODE_MENU,
+                                /* repeat= */ 0,
+                                /* metaState= */ 0);
+                assertTrue(helper.onKeyDown(KeyEvent.KEYCODE_MENU, menuKey));
+                assertTrue(flagDuringShow[0]);
+                assertFalse(helper.isKeyboardContextMenu());
+            } finally {
+                helper.destroy();
+            }
+        } finally {
+            controller.close();
+        }
+    }
+
     private void verifyAlwaysShowAiMode(boolean isChecked) {
         setupMockContextMenu(R.id.url_bar_always_show_ai_mode, "Always show AI mode");
         doReturn(true).when(mCopyMenuItem).isCheckable();
@@ -187,5 +285,7 @@ public class UrlBarContextMenuHelperUnitTest {
                 R.id.url_bar_always_show_ai_mode, model.get(ListMenuItemProperties.MENU_ITEM_ID));
         int expectedIcon = isChecked ? R.drawable.ic_done_blue : 0;
         assertEquals(expectedIcon, model.get(ListMenuItemProperties.END_ICON_ID));
+        assertTrue(model.get(ListMenuItemProperties.CHECKABLE));
+        assertEquals(isChecked, model.get(ListMenuItemProperties.CHECKED));
     }
 }

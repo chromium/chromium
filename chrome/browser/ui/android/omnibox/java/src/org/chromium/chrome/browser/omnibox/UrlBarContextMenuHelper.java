@@ -5,13 +5,17 @@
 package org.chromium.chrome.browser.omnibox;
 
 import android.content.res.Resources;
+import android.text.Layout;
 import android.view.ContextMenu;
+import android.view.KeyEvent;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 
+import org.chromium.base.MathUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.ListItemBuilder;
@@ -20,7 +24,9 @@ import org.chromium.ui.listmenu.ListMenu;
 import org.chromium.ui.listmenu.ListMenuDelegate;
 import org.chromium.ui.listmenu.ListMenuHost;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
+import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.util.KeyEventUtils;
 import org.chromium.ui.widget.RectProvider;
 import org.chromium.ui.widget.ViewRectProvider;
 
@@ -51,15 +57,16 @@ class UrlBarContextMenuHelper {
 
     public static final float INVALID_TOUCH_COORDINATE = -1f;
 
-    private final View mAnchorView;
+    private final TextView mAnchorView;
     private final Delegate mDelegate;
     private final ModelList mListItems;
     private final ListMenuHost mListMenuHost;
 
     private float mTouchX = INVALID_TOUCH_COORDINATE;
     private float mTouchY = INVALID_TOUCH_COORDINATE;
+    private boolean mIsKeyboardContextMenu;
 
-    UrlBarContextMenuHelper(View anchorView, Delegate delegate) {
+    UrlBarContextMenuHelper(TextView anchorView, Delegate delegate) {
         mAnchorView = anchorView;
         mDelegate = delegate;
         mListItems = new ModelList();
@@ -96,9 +103,77 @@ class UrlBarContextMenuHelper {
         mTouchY = INVALID_TOUCH_COORDINATE;
     }
 
-    public void showListMenu(ContextMenu menu) {
+    /**
+     * Handles keyboard shortcuts that open the UrlBar context menu ({@code Shift+F10} and
+     * unmodified {@link KeyEvent#KEYCODE_MENU} from a physical alphabetic keyboard).
+     *
+     * @return {@code true} if the key event was handled and the context menu was shown.
+     */
+    boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (!isContextMenuKey(keyCode, event)) return false;
+        return showContextMenuForKeyboard();
+    }
+
+    /** Returns whether the current context menu creation was triggered by a keyboard shortcut. */
+    boolean isKeyboardContextMenu() {
+        return mIsKeyboardContextMenu;
+    }
+
+    private static boolean isContextMenuKey(int keyCode, KeyEvent event) {
+        if (event.getRepeatCount() != 0) return false;
+        if (keyCode == KeyEvent.KEYCODE_F10) {
+            return event.hasModifiers(KeyEvent.META_SHIFT_ON);
+        }
+        return keyCode == KeyEvent.KEYCODE_MENU
+                && event.hasNoModifiers()
+                && KeyEventUtils.isFromAlphabeticKeyboard(event);
+    }
+
+    private boolean showContextMenuForKeyboard() {
+        if (!mAnchorView.isEnabled() || !mAnchorView.isAttachedToWindow()) return false;
+
+        int end = mAnchorView.getSelectionEnd();
+        float anchorX = mAnchorView.getWidth() / 2f;
+        float anchorY = mAnchorView.getHeight() / 2f;
+        if (end >= 0) {
+            mAnchorView.bringPointIntoView(end);
+            Layout layout = mAnchorView.getLayout();
+            if (layout != null) {
+                int offset = MathUtils.clamp(end, 0, layout.getText().length());
+                int line = layout.getLineForOffset(offset);
+                anchorX =
+                        layout.getPrimaryHorizontal(offset)
+                                + mAnchorView.getTotalPaddingLeft()
+                                - mAnchorView.getScrollX();
+                // Subtract 1px from lineBottom so Editor's hit-test stays on `line` in wrapped
+                // text while anchoring the popup at the bottom of the caret (matching desktop).
+                anchorY =
+                        Math.max(layout.getLineTop(line), layout.getLineBottom(line) - 1)
+                                + mAnchorView.getTotalPaddingTop()
+                                - mAnchorView.getScrollY();
+            }
+        }
+
+        anchorX = MathUtils.clamp(anchorX, 0, mAnchorView.getWidth());
+        anchorY = MathUtils.clamp(anchorY, 0, mAnchorView.getHeight());
+
+        mIsKeyboardContextMenu = true;
+        try {
+            return mAnchorView.showContextMenu(anchorX, anchorY);
+        } finally {
+            mIsKeyboardContextMenu = false;
+        }
+    }
+
+    /**
+     * Populates and displays the context menu popup from {@code menu}.
+     *
+     * @param menu The Android {@link ContextMenu} populated by {@link UrlBar}.
+     * @return {@code true} if the popup menu is now showing.
+     */
+    public boolean showListMenu(ContextMenu menu) {
         if (!menu.hasVisibleItems()) {
-            return;
+            return false;
         }
 
         Map<Integer, MenuItem> itemMap = new HashMap<>();
@@ -123,27 +198,37 @@ class UrlBarContextMenuHelper {
                     groupHasItem = true;
                     hasAddedAnyGroup = true;
 
-                    CharSequence title = item.getTitle();
-                    ListItemBuilder builder =
-                            new ListItemBuilder()
-                                    .withTitle(title != null ? title.toString() : "")
-                                    .withMenuId(itemId)
-                                    .withEnabled(item.isEnabled())
-                                    .withIsTextEllipsizedAtEnd(true);
-
-                    if (item.isCheckable() && item.isChecked()) {
-                        builder.withEndIconRes(R.drawable.ic_done_blue);
-                    }
-                    mListItems.add(builder.build());
+                    mListItems.add(buildListItem(item, itemId));
                 }
             }
         }
 
         if (mListItems.isEmpty()) {
-            return;
+            return false;
         }
 
         mListMenuHost.showMenu();
+        return mListMenuHost.isMenuShowing();
+    }
+
+    private static ListItem buildListItem(MenuItem item, int itemId) {
+        CharSequence title = item.getTitle();
+        ListItemBuilder builder =
+                new ListItemBuilder()
+                        .withTitle(title != null ? title.toString() : "")
+                        .withMenuId(itemId)
+                        .withEnabled(item.isEnabled())
+                        .withIsTextEllipsizedAtEnd(true);
+
+        if (item.isCheckable() && item.isChecked()) {
+            builder.withEndIconRes(R.drawable.ic_done_blue);
+        }
+        ListItem listItem = builder.build();
+        if (item.isCheckable()) {
+            listItem.model.set(ListMenuItemProperties.CHECKABLE, true);
+            listItem.model.set(ListMenuItemProperties.CHECKED, item.isChecked());
+        }
+        return listItem;
     }
 
     private ListMenuDelegate createListMenuDelegate() {
