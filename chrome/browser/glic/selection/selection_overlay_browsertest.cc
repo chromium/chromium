@@ -1190,6 +1190,31 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayStaticSuggestionsBrowserTest,
             1);
 }
 
+IN_PROC_BROWSER_TEST_F(SelectionOverlayStaticSuggestionsBrowserTest,
+                       OmitsAskGeminiSuggestionWhenSidePanelOpen) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  ASSERT_TRUE(OpenGlicForActiveTab().has_value());
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(tab->GetContents());
+  ASSERT_TRUE(controller);
+  gfx::Rect bounds = tab->GetContents()->GetViewBounds();
+  bounds.Inset(20);
+  base::UserActionTester user_action_tester;
+  controller->ShowWithSelection(
+      tab->GetContents()->GetPrimaryMainFrame(), bounds,
+      selection::InteractionOptions::New(/*hide_handles=*/true,
+                                         /*skip_intro_animation=*/true),
+      ::selection::EntryPoint::kInlineCue);
+
+  TestSuggestedActionsListener listener;
+  controller->GetSuggestedActionsForTesting(listener.GetCallback());
+  listener.WaitForBatches(1);
+  EXPECT_TRUE(listener.actions().empty());
+  EXPECT_EQ(user_action_tester.GetActionCount(
+                "SmartSelection.QuickAnswers.AskGeminiChipShown"),
+            0);
+}
+
 class SelectionOverlayStaticSuggestionsWithPromptBoxBrowserTest
     : public GlicBrowserTest {
  public:

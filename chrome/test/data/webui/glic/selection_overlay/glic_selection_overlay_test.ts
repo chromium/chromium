@@ -3432,6 +3432,65 @@ suite('GlicSelectionOverlayLayout', () => {
       assertFalse(renderer.hideCloseButton);
       assertNotEquals('none', getComputedStyle(closeButton).display);
     });
+
+    test('SidePanelOpenQuickAnswersCloseButtonAndFallback', async () => {
+      const region1 = {x: 0.3, y: 0.3, width: 0.1, height: 0.1};
+      const region2 = {x: 0.5, y: 0.5, width: 0.1, height: 0.1};
+      await showOverlay({prompt: true});
+      const renderer = overlay.$.postSelectionRenderer;
+      const builtInCloseButton =
+          renderer.shadowRoot!.querySelector<HTMLElement>('.close-button');
+      assertTrue(!!builtInCloseButton);
+
+      // Side panel closed: chip row has settings button, no closeRegionButton,
+      // and built-in close button is hidden.
+      await select(region1, [chip('Explain')]);
+      assertTrue(!!overlay.shadowRoot.querySelector('#settingsButton'));
+      assertEquals(
+          null, overlay.shadowRoot.querySelector('#closeRegionButton'));
+      assertTrue(renderer.hideCloseButton);
+
+      // Side panel open while suggestions are still pending: built-in close
+      // button stays hidden so it does not flash before chips arrive.
+      page.setSidePanelOpen(true);
+      await page.$.flushForTesting();
+      await select(region2);
+      assertTrue(renderer.hideCloseButton);
+      assertEquals('none', getComputedStyle(builtInCloseButton).display);
+
+      // Once suggestions resolve empty: falls back to built-in close button.
+      const emptyListener: SuggestedActionsListenerRemote =
+          await handler.whenCalled('getSuggestedActions');
+      emptyListener.onSuggestedActionsAvailable([]);
+      await microtasksFinished();
+      await overlay.updateComplete;
+      assertEquals(null, overlay.shadowRoot.querySelector('#settingsButton'));
+      assertEquals(
+          null, overlay.shadowRoot.querySelector('#closeRegionButton'));
+      assertFalse(renderer.hideCloseButton);
+      assertNotEquals('none', getComputedStyle(builtInCloseButton).display);
+
+      // Side panel open with Explain chip: shows Explain, settings, and
+      // closeRegionButton in order, hiding the built-in close button.
+      await select(region1, [chip('Explain')]);
+      const rowChildren =
+          Array.from(query('.action-chips-row').children) as HTMLElement[];
+      assertEquals(3, rowChildren.length);
+      assertEquals('Explain', chipTitles().join());
+      assertEquals('settingsButton', rowChildren[1]!.id);
+      assertEquals('closeRegionButton', rowChildren[2]!.id);
+      assertTrue(renderer.hideCloseButton);
+      assertEquals('none', getComputedStyle(builtInCloseButton).display);
+
+      // Clicking closeRegionButton delegates to deleteRegion rather than
+      // dismissOverlay.
+      rowChildren[2]!.click();
+      await microtasksFinished();
+      assertEquals(1, handler.getCallCount('deleteRegion'));
+      assertEquals(
+          '1'.padStart(32, '0'), handler.getArgs('deleteRegion')[0][0]);
+      assertEquals(0, handler.getCallCount('dismissOverlay'));
+    });
   });
 
   suite('Card', () => {

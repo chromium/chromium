@@ -154,6 +154,13 @@ ${this.enableSelectionOverlayPrompt || this.enableSelectionOverlayPromptBox ?
             @click="${this.onSettingsClick}">
           <div class="settings-icon"></div>
         </cr-button>
+        ${this.sidePanelOpen ? html`
+          <cr-button id="closeRegionButton" class="close-region-button"
+              title="$i18n{close}" aria-label="$i18n{close}"
+              @click="${this.onCloseRegionClick}">
+            <div class="close-region-icon"></div>
+          </cr-button>
+        ` : ''}
         ${this.enableSelectionOverlayDogfoodFeedback ? html`
           <cr-button id="dogfoodFeedbackButton" class="dogfood-feedback-button"
               title="$i18n{sendFeedback}" aria-label="$i18n{sendFeedback}"

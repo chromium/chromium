@@ -479,6 +479,7 @@
 
 .action-chip,
 .settings-button,
+.close-region-button,
 .dogfood-feedback-button,
 .endpoint-switcher-button {
   --cr-button-background-color: var(--cr-fallback-color-surface);
@@ -533,6 +534,7 @@
 }
 
 .settings-button,
+.close-region-button,
 .dogfood-feedback-button {
   padding: 5px;
   width: 30px;
@@ -540,6 +542,7 @@
 
 .chip-icon,
 .settings-icon,
+.close-region-icon,
 .dogfood-feedback-icon {
   background-color: var(--cr-fallback-color-on-surface-subtle);
   flex-shrink: 0;
@@ -560,6 +563,10 @@
 
 .settings-icon {
   mask-image: url('/settings.svg');
+}
+
+.close-region-icon {
+  mask-image: url('/lens/icon_clear.svg');
 }
 
 .dogfood-feedback-icon {
@@ -585,7 +592,7 @@
 }
 
 .action-chips-row[no-prompt-box] >
-    :is(.settings-button, .dogfood-feedback-button) {
+    :is(.settings-button, .close-region-button, .dogfood-feedback-button) {
   --chip-reveal-slide-from: -70px;
   animation: chip-reveal-fade-in var(--chip-reveal),
       chip-reveal-slide var(--chip-reveal);
@@ -625,7 +632,7 @@
   .action-chips-row[no-prompt-box] > .action-chip,
   .action-chips-row[no-prompt-box] > .action-chip:not(:first-child),
   .action-chips-row[no-prompt-box] >
-      :is(.settings-button, .dogfood-feedback-button) {
+      :is(.settings-button, .close-region-button, .dogfood-feedback-button) {
     animation-name: chip-reveal-fade-in;
   }
 
@@ -738,6 +745,7 @@
   #inlineFulfillmentHost .ask-gemini-icon,
   .chip-icon,
   .settings-icon,
+  .close-region-icon,
   .dogfood-feedback-icon {
     /* Set the icon color to hcm (high contrast mode) value. */
     background-color: ButtonText;
@@ -748,6 +756,7 @@
   .action-chip,
   .searchbox-pill,
   .settings-button,
+  .close-region-button,
   .dogfood-feedback-button,
   .endpoint-switcher-button {
     border: 1px solid ButtonBorder;

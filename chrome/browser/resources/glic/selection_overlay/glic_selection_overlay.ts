@@ -19,6 +19,7 @@ import type {OverlayBorderGlowElement} from '/lens/overlay_border_glow.js';
 import type {OverlayShimmerCanvasElement} from '/lens/overlay_shimmer_canvas.js';
 import type {PostSelectionBoundingBox, PostSelectionRendererElement} from '/lens/post_selection_renderer.js';
 import type {RegionSelectionElement} from '/lens/region_selection.js';
+import {RegionSource} from '/lens/selection_overlay_base_handler.js';
 import {SelectionOverlayBaseLitElement} from '/lens/selection_overlay_base_lit.js';
 import {DragFeature, GestureState} from '/lens/selection_utils.js';
 import type {GestureEvent} from '/lens/selection_utils.js';
@@ -137,6 +138,7 @@ export class GlicSelectionOverlayElement extends
       voiceInputAvailable: {type: Boolean},
       voiceInputState: {type: Number},
       suppressPrompts_: {type: Boolean},
+      suggestionsPending_: {type: Boolean},
     };
   }
 
@@ -185,6 +187,9 @@ export class GlicSelectionOverlayElement extends
   // In Quick Answers mode (without the prompt box), this stays true for the
   // rest of the session.
   private accessor suppressPrompts_: boolean = false;
+  // True while waiting for the first suggested-actions response for the active
+  // selection, so the built-in close button does not flash before chips load.
+  private accessor suggestionsPending_: boolean = false;
   // Action to take when the active voice dictation stream finishes.
   private pendingVoiceAction_: VoiceInputAction = VoiceInputAction.NONE;
   // Mojo endpoints scoped to the active voice input session, if any.
@@ -273,12 +278,16 @@ export class GlicSelectionOverlayElement extends
     }
   }
 
-  // Hide the close button while single-region Quick Answers mode is active;
-  // once multi-region selection suppresses chips, keep the close button
-  // visible.
+  // Hide the built-in close button while single-region Quick Answers mode is
+  // active; when the side panel is open, only hide it while suggestions are
+  // loading or the chip row (which has its own close button) is showing.
   protected shouldHideCloseButton(): boolean {
-    return this.enableSelectionOverlayPrompt &&
-        !this.enableSelectionOverlayPromptBox && !this.suppressPrompts_;
+    if (!this.enableSelectionOverlayPrompt ||
+        this.enableSelectionOverlayPromptBox || this.suppressPrompts_) {
+      return false;
+    }
+    return !this.sidePanelOpen || this.suggestionsPending_ ||
+        this.suggestedActions.length > 0;
   }
 
   protected onRenderPostSelection() {
@@ -529,6 +538,7 @@ export class GlicSelectionOverlayElement extends
   private clearSuggestedActions_() {
     this.suggestedActionsListenerRouter_?.$.close();
     this.suggestedActionsListenerRouter_ = null;
+    this.suggestionsPending_ = false;
     this.suggestedActions = [];
     // A card belongs to the previous selection's actions.
     this.clearInlineFulfillment_();
@@ -543,10 +553,20 @@ export class GlicSelectionOverlayElement extends
     if (this.suppressPrompts_) {
       return;
     }
-    this.suggestedActionsListenerRouter_ =
-        new SuggestedActionsListenerCallbackRouter();
-    this.suggestedActionsListenerRouter_.onSuggestedActionsAvailable
-        .addListener(async (actions: SuggestedAction[]) => {
+    this.suggestionsPending_ = true;
+    const router = new SuggestedActionsListenerCallbackRouter();
+    this.suggestedActionsListenerRouter_ = router;
+    router.onConnectionError.addListener(() => {
+      if (this.suggestedActionsListenerRouter_ === router) {
+        this.suggestionsPending_ = false;
+      }
+    });
+    router.onSuggestedActionsAvailable.addListener(
+        async (actions: SuggestedAction[]) => {
+          if (this.suggestedActionsListenerRouter_ !== router) {
+            return;
+          }
+          this.suggestionsPending_ = false;
           const combined = [...this.suggestedActions, ...actions];
           const askGeminiActions = combined.filter(
               action => action.title.toLowerCase() === 'ask gemini');
@@ -559,8 +579,7 @@ export class GlicSelectionOverlayElement extends
           }
         });
     const handlerImpl = this.baseHandler as SelectionOverlayBaseHandlerImpl;
-    handlerImpl.getSuggestedActions(
-        this.suggestedActionsListenerRouter_.$.bindNewPipeAndPassRemote());
+    handlerImpl.getSuggestedActions(router.$.bindNewPipeAndPassRemote());
   }
 
   protected override get defaultCursorIconUrl() {
@@ -1707,6 +1726,17 @@ export class GlicSelectionOverlayElement extends
 
   protected onSettingsClick(event: Event) {
     (this.baseHandler as SelectionOverlayBaseHandlerImpl).openSettings();
+    event.stopPropagation();
+  }
+
+  protected onCloseRegionClick(event: Event) {
+    if (this.activeRegionId) {
+      const source =
+          (event instanceof PointerEvent && event.pointerType === '') ?
+          RegionSource.KEYBOARD :
+          RegionSource.CLICK;
+      this.baseHandler.deleteRegion(this.activeRegionId, source);
+    }
     event.stopPropagation();
   }
 

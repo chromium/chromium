@@ -2324,7 +2324,8 @@ void SelectionOverlayController::RequestNewSuggestions(
   if (base::FeatureList::IsEnabled(kStaticSelectionSuggestions)) {
     std::vector<std::unique_ptr<::selection::Suggestion>> static_suggestions;
     if (!base::FeatureList::IsEnabled(
-            features::kGlicSelectionOverlayPromptBox)) {
+            features::kGlicSelectionOverlayPromptBox) &&
+        !IsSidePanelOpen()) {
       static_suggestions.emplace_back(std::make_unique<SelectionSuggestion>(
           CHECK_DEREF(tab_), u"Ask Gemini"));
     }
