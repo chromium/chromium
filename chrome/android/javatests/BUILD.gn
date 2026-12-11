@@ -1018,6 +1018,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.multidisplay") {
 
   sources = [
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayClassRuleTest.java",
+    "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayHelpersTest.java",
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleScopeTest.java",
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleTest.java",
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleTestUtils.java",
