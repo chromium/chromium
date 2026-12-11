@@ -6722,12 +6722,20 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures({
+        OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
     public void testAiModeButtonState_flagDisabled_hiddenInAiMode() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
         AutocompleteInput input = beginPopoverInputForAiModeButton();
         assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
         input.setRequestType(AutocompleteRequestType.AI_MODE);
+        assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
+
+        input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
         assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
     }
 
@@ -6978,11 +6986,87 @@ public class LocationBarMediatorUnitTest {
         OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
         OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
     })
-    public void testAiModeButtonState_flagDisabled_srpRoutedToolHidden() {
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonState_statefulDisabled_srpRoutedInactiveUntilAimFulfillment() {
         OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
-        beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
 
+        mHasAttachmentsSupplier.set(true);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+
+        input.setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+
+        setWillFulfillInAim(true);
         assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
+
+        setWillFulfillInAim(false);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testAiModeButtonClicked_statefulDisabled_srpRoutedToolEntersAimAndHides() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.IMAGE_GENERATION);
+        doAnswer(
+                        _ -> {
+                            setWillFulfillInAim(true);
+                            return null;
+                        })
+                .when(mComposeboxBridge)
+                .enterExplicitAimMode();
+        clearInvocations(mLocationBarLayout);
+
+        mMediator.onActivationChipClicked(/* viaKeyboard= */ false);
+
+        verify(mComposeboxBridge).enterExplicitAimMode();
+        assertEquals(AutocompleteRequestType.IMAGE_GENERATION, input.getRequestType());
+        assertEquals(AiModeButtonState.HIDDEN, mMediator.computeAiModeButtonState());
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.HIDDEN);
+
+        clearInvocations(mLocationBarLayout);
+        setWillFulfillInAim(false);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
+    }
+
+    @Test
+    @EnableFeatures({
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT,
+        OmniboxFeatureList.DYNAMIC_AIM_FULFILLMENT_ANDROID_OMNIBOX
+    })
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
+    public void testDeleteButtonVisibility_statefulDisabled_followsFulfillmentMode() {
+        OmniboxCapabilities.setHasDesktopExperienceForTesting(true);
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input =
+                beginSrpRoutedInputForAiModeButton(AutocompleteRequestType.AI_MODE);
+        setUpReparentingToSuggestionsContainer();
+        mMediator.onUrlFocusChange(/* hasFocus= */ true);
+        input.setDisplayState(DisplayState.SUGGESTIONS);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        assertTrue(mMediator.isParentedToSuggestionsContainer());
+        verify(mLocationBarLayout, never()).setDeleteButtonVisibility(true);
+        assertEquals(AiModeButtonState.VISIBLE_INACTIVE, mMediator.computeAiModeButtonState());
+
+        clearInvocations(mLocationBarLayout);
+        setWillFulfillInAim(true);
+        verify(mLocationBarLayout).setDeleteButtonVisibility(true);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.HIDDEN);
+
+        clearInvocations(mLocationBarLayout);
+        setWillFulfillInAim(false);
+        verify(mLocationBarLayout).setDeleteButtonVisibility(false);
+        verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE);
     }
 
     @Test

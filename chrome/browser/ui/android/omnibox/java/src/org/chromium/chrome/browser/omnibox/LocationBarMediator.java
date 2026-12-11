@@ -2314,8 +2314,9 @@ public class LocationBarMediator
                         && !OmniboxCapabilities.hasDesktopExperience(mContext);
         if (isParentedToSuggestionsContainer()) {
             showDeleteButton |=
-                    mCurrentInput != null
-                            && !mCurrentInput.isConventionalRequestType()
+                    mCurrentSession != null
+                            && mCurrentSession.getFulfillmentModeSupplier().get()
+                                    == FulfillmentMode.AIM
                             && !OmniboxFeatures.isStatefulAiModeButtonEnabled();
         }
 
@@ -2706,6 +2707,7 @@ public class LocationBarMediator
             mOnFulfillmentModeChangedCallback.onResult(fulfillmentMode);
         }
         mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
+        updateDeleteButtonVisibility();
         updateNavigateButtonVisibility();
         updateActivationChip();
     }
@@ -3944,9 +3946,10 @@ public class LocationBarMediator
     int computeAiModeButtonState() {
         if (!isAiModeButtonEligible()) return AiModeButtonState.HIDDEN;
 
-        boolean isStateful = OmniboxFeatures.isStatefulAiModeButtonEnabled();
-        if (isStateful
-                && mCurrentSession.getFulfillmentModeSupplier().get() == FulfillmentMode.AIM) {
+        if (mCurrentSession.getFulfillmentModeSupplier().get() == FulfillmentMode.AIM) {
+            if (!OmniboxFeatures.isStatefulAiModeButtonEnabled()) {
+                return AiModeButtonState.HIDDEN;
+            }
             return hasTextOrAttachments()
                     ? AiModeButtonState.VISIBLE_SEND
                     : AiModeButtonState.VISIBLE_ACTIVE;
@@ -3955,10 +3958,9 @@ public class LocationBarMediator
         // SRP-routed tools.
         @AutocompleteRequestType int requestType = mCurrentInput.getRequestType();
         if (requestType == AutocompleteRequestType.SEARCH
-                || (isStateful && ToolModeUtils.isAimRequest(requestType))) {
+                || ToolModeUtils.isAimRequest(requestType)) {
             return AiModeButtonState.VISIBLE_INACTIVE;
         }
-        // AI Mode without the stateful button, or any other request type.
         return AiModeButtonState.HIDDEN;
     }
 
