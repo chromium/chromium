@@ -917,6 +917,19 @@
       General
     </message>
 
+    <!-- Home Page -->
+    <message name="IDS_SETTINGS_HOME_CUSTOMIZE_APPEARANCE" desc="Label for a quick action chip on the Settings Home page that opens the Appearance settings page.">
+      Customize appearance
+    </message>
+    <if expr="not is_chromeos">
+      <message name="IDS_SETTINGS_HOME_SEE_WHATS_NEW" desc="Label for a quick action chip on the Settings Home page that opens the What's New page.">
+        See what's new
+      </message>
+    </if>
+    <message name="IDS_SETTINGS_HOME_MANAGE_PASSWORDS" desc="Label for a quick action chip on the Settings Home page that opens the Password Manager.">
+      Manage passwords
+    </message>
+
     <!-- On Startup Page -->
     <message name="IDS_SETTINGS_ON_STARTUP" desc="Name of the on startup page.">
       On startup

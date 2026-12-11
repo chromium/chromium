@@ -317,6 +317,7 @@ source_set("impl") {
     "//chrome/browser/ui/webui/sanitized_image:sanitized_image_source",
     "//chrome/browser/ui/webui/settings/search",
     "//chrome/browser/ui/webui/version",
+    "//chrome/browser/ui/webui/whats_new",
     "//chrome/browser/universal_optout",
     "//chrome/browser/usb",
     "//chrome/browser/user_education",

@@ -198,6 +198,7 @@
 #include "chrome/browser/ui/webui/settings/settings_default_browser_handler.h"
 #include "chrome/browser/ui/webui/settings/settings_manage_profile_handler.h"
 #include "chrome/browser/ui/webui/settings/system_handler.h"
+#include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
 #include "components/language/core/common/language_experiments.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -778,6 +779,9 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   html_source->AddString(
       "settingsRefresh2026",
       features::IsSettingsRefresh2026Enabled() ? "settings-refresh-2026" : "");
+#if !BUILDFLAG(IS_CHROMEOS)
+  html_source->AddBoolean("showWhatsNewChip", whats_new::IsEnabled());
+#endif
   html_source->AddBoolean("enableSettingsSearch2026",
                           features::IsSettingsSearch2026Enabled());
 

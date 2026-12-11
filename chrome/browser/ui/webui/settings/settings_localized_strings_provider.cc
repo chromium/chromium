@@ -1335,6 +1335,17 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
           features::kGlicShakeTriggerShouldTrigger.Get());
 }
 
+void AddHomeStrings(content::WebUIDataSource* html_source) {
+  static constexpr webui::LocalizedString kLocalizedStrings[] = {
+      {"homeCustomizeAppearance", IDS_SETTINGS_HOME_CUSTOMIZE_APPEARANCE},
+      {"homeManagePasswords", IDS_SETTINGS_HOME_MANAGE_PASSWORDS},
+#if !BUILDFLAG(IS_CHROMEOS)
+      {"homeSeeWhatsNew", IDS_SETTINGS_HOME_SEE_WHATS_NEW},
+#endif
+  };
+  html_source->AddLocalizedStrings(kLocalizedStrings);
+}
+
 void AddResetStrings(content::WebUIDataSource* html_source, Profile* profile) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"resetPageTitle", IDS_SETTINGS_RESET},
@@ -4555,6 +4566,7 @@ void AddLocalizedStrings(content::WebUIDataSource* html_source,
   AddGeicStrings(html_source, profile);
   AddGeneralStrings(html_source);
   AddGlicStrings(html_source, profile);
+  AddHomeStrings(html_source);
   AddPerformanceStrings(html_source);
   AddLanguagesStrings(html_source, profile);
   AddOnStartupStrings(html_source);

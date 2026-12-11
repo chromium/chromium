@@ -92,6 +92,7 @@ export {SettingsGlicWebActuationSectionElement} from './glic_page/glic_web_actua
 export {resetGlobalScrollTargetForTesting, setGlobalScrollTarget} from './global_scroll_target_mixin.js';
 export {SettingsHomePageElement} from './home_page/home_page.js';
 export {SettingsHomePageIndexElement} from './home_page/home_page_index.js';
+export {QuickActionChipElement} from './home_page/quick_action_chip.js';
 export {loadTimeData} from './i18n_setup.js';
 // <if expr="not is_chromeos">
 export {convertLanguageCodeForChrome, convertLanguageCodeForTranslate, getBaseLanguage, isTranslateBaseLanguage} from './languages_page/languages_util.js';

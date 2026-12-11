@@ -3,11 +3,14 @@
 // found in the LICENSE file.
 
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+import 'chrome://resources/cr_elements/icons.html.js';
 // <if expr="not is_chromeos">
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 // </if>
+import '../icons.html.js';
 import '../settings_page/settings_section.js';
+import './quick_action_chip.js';
 
 import type {SyncBrowserProxy, SyncStatus} from '/shared/settings/people_page/sync_browser_proxy.js';
 import {SignedInState, SyncBrowserProxyImpl} from '/shared/settings/people_page/sync_browser_proxy.js';
@@ -94,6 +97,8 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
   private defaultBrowserProxy_: DefaultBrowserBrowserProxy =
       DefaultBrowserBrowserProxyImpl.getInstance();
   private defaultBrowserStatePromise_: Promise<void>|null = null;
+  protected readonly showWhatsNewChip_: boolean =
+      loadTimeData.getBoolean('showWhatsNewChip');
   // </if>
 
   private syncBrowserProxy_: SyncBrowserProxy =

@@ -8,6 +8,23 @@ import type {SettingsHomePageElement} from './home_page.js';
 
 export function getHtml(this: SettingsHomePageElement) {
   return html`<!--_html_template_start_-->
+<div id="quickActionChips" no-search>
+  <quick-action-chip icon="settings:palette"
+      label="$i18n{homeCustomizeAppearance}" url="chrome://settings/appearance">
+  </quick-action-chip>
+<if expr="not is_chromeos">
+  ${this.showWhatsNewChip_ ? html`
+    <quick-action-chip icon="settings20:note-stack-add"
+        label="$i18n{homeSeeWhatsNew}" url="chrome://whats-new">
+    </quick-action-chip>
+  ` : ''}
+</if>
+  <quick-action-chip icon="cr20:password-manager"
+      label="$i18n{homeManagePasswords}"
+      url="chrome://password-manager/passwords">
+  </quick-action-chip>
+</div>
+
 <settings-section>
 <if expr="not is_chromeos">
   <div id="defaultBrowserRow" class="cr-row first">

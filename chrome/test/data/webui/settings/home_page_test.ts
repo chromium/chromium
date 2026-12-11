@@ -9,8 +9,9 @@ import type {DefaultBrowserInfo} from 'chrome://settings/settings.js';
 import {DefaultBrowserBrowserProxyImpl} from 'chrome://settings/settings.js';
 // </if>
 import type {CrLinkRowElement, SettingsHomePageElement} from 'chrome://settings/settings.js';
-import {loadTimeData, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, OpenWindowProxyImpl, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
 import {isChildVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {simulateSyncStatus} from './sync_test_util.js';
@@ -32,6 +33,7 @@ const defaultBrowserInfo: DefaultBrowserInfo = {
 
 suite('HomePage', function() {
   let homePage: SettingsHomePageElement;
+  let openWindowProxy: TestOpenWindowProxy;
   let syncBrowserProxy: TestSyncBrowserProxy;
   // <if expr="not is_chromeos">
   let defaultBrowserProxy: TestDefaultBrowserBrowserProxy;
@@ -41,10 +43,16 @@ suite('HomePage', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       settingsRefresh2026: 'settings-refresh-2026',
+      // <if expr="not is_chromeos">
+      showWhatsNewChip: true,
+      // </if>
     });
     document.documentElement.toggleAttribute('settings-refresh-2026', true);
     resetPageVisibilityForTesting();
     resetRouterForTesting();
+
+    openWindowProxy = new TestOpenWindowProxy();
+    OpenWindowProxyImpl.setInstance(openWindowProxy);
 
     // <if expr="not is_chromeos">
     defaultBrowserProxy = new TestDefaultBrowserBrowserProxy();
@@ -71,11 +79,89 @@ suite('HomePage', function() {
 
   teardown(function() {
     homePage.remove();
-    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      // <if expr="not is_chromeos">
+      showWhatsNewChip: false,
+      // </if>
+    });
     document.documentElement.toggleAttribute('settings-refresh-2026', false);
     resetPageVisibilityForTesting();
     resetRouterForTesting();
   });
+
+  test('QuickActionChips', async function() {
+    const chipRow =
+        homePage.shadowRoot.querySelector<HTMLElement>('#quickActionChips');
+    const section = homePage.shadowRoot.querySelector('settings-section');
+    assertTrue(!!chipRow);
+    assertTrue(!!section);
+
+    const children = Array.from(homePage.shadowRoot.children);
+    assertTrue(children.indexOf(chipRow) < children.indexOf(section));
+
+    const chips = chipRow.querySelectorAll('quick-action-chip');
+    const expectedChips = [
+      {
+        icon: 'settings:palette',
+        label: 'Customize appearance',
+        url: 'chrome://settings/appearance',
+        expectedRoute: routes.APPEARANCE,
+      },
+      // <if expr="not is_chromeos">
+      {
+        icon: 'settings20:note-stack-add',
+        label: 'See what\'s new',
+        url: 'chrome://whats-new',
+        expectedRoute: null,
+      },
+      // </if>
+      {
+        icon: 'cr20:password-manager',
+        label: 'Manage passwords',
+        url: 'chrome://password-manager/passwords',
+        expectedRoute: null,
+      },
+    ];
+    assertEquals(expectedChips.length, chips.length);
+
+    for (let i = 0; i < expectedChips.length; i++) {
+      const chip = chips[i]!;
+      const expected = expectedChips[i]!;
+      assertEquals(expected.icon, chip.icon);
+      assertEquals(expected.label, chip.label);
+      assertEquals(expected.url, chip.url);
+
+      openWindowProxy.resetResolver('openUrl');
+      chip.$.button.click();
+      if (expected.expectedRoute) {
+        assertEquals(
+            expected.expectedRoute, Router.getInstance().getCurrentRoute());
+        assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+      } else {
+        assertEquals(expected.url, await openWindowProxy.whenCalled('openUrl'));
+      }
+    }
+  });
+
+  // <if expr="not is_chromeos">
+  test('QuickActionChipsWhatsNewDisabled', async function() {
+    homePage.remove();
+    syncBrowserProxy.reset();
+    defaultBrowserProxy.reset();
+    loadTimeData.overrideValues({showWhatsNewChip: false});
+    homePage = document.createElement('settings-home-page');
+    document.body.appendChild(homePage);
+    await syncBrowserProxy.whenCalled('getSyncStatus');
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    await microtasksFinished();
+
+    const chips = homePage.shadowRoot.querySelectorAll('quick-action-chip');
+    assertEquals(2, chips.length);
+    assertEquals('chrome://settings/appearance', chips[0]!.url);
+    assertEquals('chrome://password-manager/passwords', chips[1]!.url);
+  });
+  // </if>
 
   test('SyncAndGoogleServicesRowsVisibilityAndNavigation', async function() {
     assertFalse(isChildVisible(homePage, '#sync-setup'));

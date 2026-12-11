@@ -35,6 +35,9 @@ suite('HomePageIndex', function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       settingsRefresh2026: 'settings-refresh-2026',
+      // <if expr="not is_chromeos">
+      showWhatsNewChip: true,
+      // </if>
     });
     resetPageVisibilityForTesting();
     resetRouterForTesting();
@@ -62,7 +65,12 @@ suite('HomePageIndex', function() {
   });
 
   teardown(function() {
-    loadTimeData.overrideValues({settingsRefresh2026: ''});
+    loadTimeData.overrideValues({
+      settingsRefresh2026: '',
+      // <if expr="not is_chromeos">
+      showWhatsNewChip: false,
+      // </if>
+    });
     resetPageVisibilityForTesting();
     resetRouterForTesting();
   });
@@ -147,6 +155,28 @@ suite('HomePageIndex', function() {
     assertTrue(result.wasClearSearch);
     assertTrue(
         !!index.$.viewManager.querySelector('#parent:not([hidden-by-search])'));
+  });
+
+  test('SearchExcludesQuickActionChips', async function() {
+    const homePage = index.$.viewManager.querySelector('settings-home-page');
+    assertTrue(!!homePage);
+    const chips = homePage.shadowRoot.querySelectorAll('quick-action-chip');
+    // <if expr="not is_chromeos">
+    assertEquals(3, chips.length);
+    // </if>
+    // <if expr="is_chromeos">
+    assertEquals(2, chips.length);
+    // </if>
+
+    for (const chip of chips) {
+      assertTrue(chip.label.trim().length > 0);
+      const result = await index.searchContents(chip.label);
+      assertFalse(result.canceled);
+      assertEquals(0, result.matchCount);
+      assertFalse(result.wasClearSearch);
+      assertTrue(
+          !!index.$.viewManager.querySelector('#parent[hidden-by-search]'));
+    }
   });
 
   // <if expr="not is_chromeos">
