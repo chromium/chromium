@@ -334,7 +334,10 @@ source_set("unit_tests") {
       "fuchsia_cdm_provisioning_fetcher_impl_unittest.cc",
     ]
 
-    deps += [ "//third_party/fuchsia-sdk/sdk/pkg/fit-promise" ]
+    deps += [
+      "//crypto",
+      "//third_party/fuchsia-sdk/sdk/pkg/fit-promise",
+    ]
   }
 }
 
