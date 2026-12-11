@@ -125,6 +125,10 @@ class MockToolDelegate : public ToolDelegate {
               GetActionSequenceDelegate,
               (),
               (override));
+  MOCK_METHOD(BeginDeferredActionCompletionCallback,
+              GetBeginDeferredActionCompletionCallback,
+              (),
+              (override));
   MOCK_METHOD(void,
               OnActionTargetFrameResolved,
               (content::RenderFrameHost&),

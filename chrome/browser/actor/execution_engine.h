@@ -289,6 +289,8 @@ class ExecutionEngine : public ToolDelegate,
   void RemoveActorSurface(ActorSurfaceHandle actor_surface_handle) override;
   base::WeakPtr<actor_login::ActionSequenceDelegate> GetActionSequenceDelegate()
       override;
+  BeginDeferredActionCompletionCallback
+  GetBeginDeferredActionCompletionCallback() override;
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override;
   bool SupportsOffscreenTabCreation() const override;
@@ -508,6 +510,11 @@ class ExecutionEngine : public ToolDelegate,
                                origin_gating::ClientTool tool,
                                std::set<url::Origin> origins);
 
+  DeferredActionCompletionCallback BeginDeferredActionCompletion();
+  void OnDeferredActionCompletionFinished(
+      uint64_t expected_request_id,
+      std::optional<mojom::ActionResultCode> failure_reason);
+
   // Called when the browser detects the actor needs to confirm a
   // client-side-initiated navigation to a novel origin.
   void HandleNavigationToNewOrigin(
@@ -586,6 +593,9 @@ class ExecutionEngine : public ToolDelegate,
   // Act is completed.
   base::stack<std::unique_ptr<ExecutionEngineDispatcher>> dispatchers_;
   std::unique_ptr<ToolRequest> executing_request_;
+  // Monotonically incremented whenever `executing_request_` changes, used to
+  // associate deferred completions with the request that started them.
+  uint64_t executing_request_id_ = 0;
   // Only set after `CompleteActCall` is invoked; needed because async
   // observation deferral there can require re-calling `CompleteActCall` on
   // completion or from cancellation.
@@ -635,9 +645,11 @@ class ExecutionEngine : public ToolDelegate,
 
   base::OnceCallbackList<void(bool /*success*/)> act_sequence_ended_callbacks_;
 
-  // If a tool finishes while the task is in a waiting state, the finish
-  // callback and processing is deferred until the task is resumed.
+  // If a tool finishes while the task is in a waiting state or while async
+  // chooser content analysis is in flight, the finish callback and processing
+  // are deferred until ready.
   base::OnceClosure deferred_finish_tool_invoke_;
+  size_t pending_async_completions_ = 0;
 
   // Delays starting the next request in a bundle by
   // `kActorBundleInterActionDelay`.

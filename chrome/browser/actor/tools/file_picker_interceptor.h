@@ -5,14 +5,18 @@
 #ifndef CHROME_BROWSER_ACTOR_TOOLS_FILE_PICKER_INTERCEPTOR_H_
 #define CHROME_BROWSER_ACTOR_TOOLS_FILE_PICKER_INTERCEPTOR_H_
 
+#include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/public/mojom/actor_types.mojom-forward.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -62,6 +66,10 @@ class FilePickerInterceptor
       public content::WebContentsObserver {
  public:
   using StagedFile = storage::InMemoryFileRegistry::ScopedFile;
+  using DeferredCompletionCallback =
+      base::OnceCallback<void(std::optional<mojom::ActionResultCode>)>;
+  using BeginDeferredCompletionCallback =
+      base::RepeatingCallback<DeferredCompletionCallback()>;
 
   FilePickerInterceptor(const FilePickerInterceptor&) = delete;
   FilePickerInterceptor& operator=(const FilePickerInterceptor&) = delete;
@@ -73,13 +81,17 @@ class FilePickerInterceptor
   // or before the target document navigates or is destroyed, the staging is
   // discarded. If `journal` is non-null, `HandleFileChooser()` logs its
   // outcome to `journal` under `task_id`; a null `journal` skips logging.
-  static void Install(content::RenderFrameHost& target_frame,
-                      std::vector<StagedFile> files,
-                      base::TimeDelta timeout,
-                      base::WeakPtr<actor_login::ActionSequenceDelegate>
-                          sequence_delegate = nullptr,
-                      TaskId task_id = TaskId(),
-                      base::WeakPtr<AggregatedJournal> journal = nullptr);
+  // If `begin_deferred_completion` is non-null, it is invoked when enterprise
+  // content analysis defers completion of an intercepted file chooser request.
+  static void Install(
+      content::RenderFrameHost& target_frame,
+      std::vector<StagedFile> files,
+      base::TimeDelta timeout,
+      base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate =
+          nullptr,
+      TaskId task_id = TaskId(),
+      base::WeakPtr<AggregatedJournal> journal = nullptr,
+      BeginDeferredCompletionCallback begin_deferred_completion = {});
 
   // Discards the staging on `web_contents`, if any. Files that were already
   // handed to a page are not affected.
@@ -100,6 +112,8 @@ class FilePickerInterceptor
  private:
   friend class content::WebContentsUserData<FilePickerInterceptor>;
 
+  struct PendingContentScan;
+
   FilePickerInterceptor(
       content::WebContents* web_contents,
       content::WeakDocumentPtr target_document,
@@ -107,10 +121,13 @@ class FilePickerInterceptor
       base::TimeDelta timeout,
       base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate,
       TaskId task_id,
-      base::WeakPtr<AggregatedJournal> journal);
+      base::WeakPtr<AggregatedJournal> journal,
+      BeginDeferredCompletionCallback begin_deferred_completion);
 
   void OnStagingTimeout();
   void OnActionSequenceEnded(bool success);
+  void CompletePendingScan(std::vector<bool> paths_results);
+  void FailPendingScan(mojom::ActionResultCode reason);
 
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
@@ -127,6 +144,10 @@ class FilePickerInterceptor
   base::CallbackListSubscription sequence_ended_subscription_;
   const TaskId task_id_;
   const base::WeakPtr<AggregatedJournal> journal_;
+  BeginDeferredCompletionCallback begin_deferred_completion_;
+  std::unique_ptr<PendingContentScan> pending_scan_;
+
+  base::WeakPtrFactory<FilePickerInterceptor> weak_ptr_factory_{this};
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

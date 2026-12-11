@@ -237,6 +237,10 @@ class FakeToolDelegate : public ToolDelegate {
       override {
     return nullptr;
   }
+  BeginDeferredActionCompletionCallback
+  GetBeginDeferredActionCompletionCallback() override {
+    return base::NullCallback();
+  }
   void OnActionTargetFrameResolved(
       content::RenderFrameHost& target_frame) override {}
   bool SupportsOffscreenTabCreation() const override { return false; }

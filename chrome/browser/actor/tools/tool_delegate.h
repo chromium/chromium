@@ -185,6 +185,20 @@ class ToolDelegate {
   virtual base::WeakPtr<actor_login::ActionSequenceDelegate>
   GetActionSequenceDelegate() = 0;
 
+  // Callback invoked when an async operation associated with the currently
+  // executing tool action finishes (e.g. enterprise file-chooser content
+  // analysis). Passing a non-kOk code fails the tool action with that code;
+  // passing std::nullopt lets the action complete normally.
+  using DeferredActionCompletionCallback =
+      base::OnceCallback<void(std::optional<mojom::ActionResultCode>)>;
+  using BeginDeferredActionCompletionCallback =
+      base::RepeatingCallback<DeferredActionCompletionCallback()>;
+
+  // Returns a factory that tools can pass to interceptors to keep the
+  // currently executing tool action pending until an async check completes.
+  virtual BeginDeferredActionCompletionCallback
+  GetBeginDeferredActionCompletionCallback() = 0;
+
   // Called when a tool has resolved its target into `target_frame` and is about
   // to act on it. Must not block or alter the action.
   virtual void OnActionTargetFrameResolved(

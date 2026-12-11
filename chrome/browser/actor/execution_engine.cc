@@ -112,6 +112,7 @@
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/schemeful_site.h"
 #include "net/http/http_response_headers.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
@@ -1370,7 +1371,7 @@ void ExecutionEngine::RemoveObserver(StateObserver* observer) {
 }
 
 void ExecutionEngine::DidUninterruptTask() {
-  if (deferred_finish_tool_invoke_) {
+  if (pending_async_completions_ == 0 && deferred_finish_tool_invoke_) {
     std::move(deferred_finish_tool_invoke_).Run();
   }
 }
@@ -1388,6 +1389,7 @@ void ExecutionEngine::CancelOngoingAct(mojom::ActionResultCode reason) {
   TRACE_EVENT0("actor", "ExecutionEngine::CancelOngoingAct");
   deferred_finish_tool_invoke_.Reset();
   inter_action_delay_timer_.Stop();
+  pending_async_completions_ = 0;
   is_settling_pending_observation_ = false;
   CHECK(tool_controller_);
   tool_controller_->Cancel();
@@ -1539,6 +1541,7 @@ bool ExecutionEngine::IsExecutingNestedDispatcher() const {
 
 void ExecutionEngine::ProcessNextFromDispatcher() {
   executing_request_.reset();
+  ++executing_request_id_;
   external_tool_failure_reason_.reset();
 
   ExecutionEngineDispatcher::NextAction next =
@@ -1558,6 +1561,7 @@ void ExecutionEngine::ProcessNextFromDispatcher() {
   }
 
   executing_request_ = std::move(std::get<std::unique_ptr<ToolRequest>>(next));
+  ++executing_request_id_;
   CHECK(executing_request_);
 
   if (IsNavigationGatingEnabled() && kGlicAllowImplicitToolOriginGrants.Get()) {
@@ -1889,11 +1893,13 @@ void ExecutionEngine::FinishToolInvokeWithDialogs(
     std::vector<InterceptedJavaScriptDialog> javascript_dialogs) {
   CHECK_EQ(state_, State::kToolInvoke, base::NotFatalUntil::M161);
 
-  // If the task is waiting on user input, defer returning a result for it. This
-  // prevents the actor state from proceeding and also allows UI to insert an
+  // If the task is waiting on user input or async chooser content analysis is
+  // in flight, defer returning a result for it. This prevents the actor state
+  // from proceeding and also allows UI/DLP to insert an
   // `external_tool_failure_reason` to the action.
-  if (base::FeatureList::IsEnabled(kGlicDeferActUntilUninterrupted) &&
-      task_->GetState() == ActorTask::State::kWaitingOnUser) {
+  if (pending_async_completions_ > 0 ||
+      (base::FeatureList::IsEnabled(kGlicDeferActUntilUninterrupted) &&
+       task_->GetState() == ActorTask::State::kWaitingOnUser)) {
     CHECK(deferred_finish_tool_invoke_.is_null());
     deferred_finish_tool_invoke_ = base::BindOnce(
         &ExecutionEngine::FinishToolInvokeWithDialogs, base::Unretained(this),
@@ -2359,6 +2365,54 @@ void ExecutionEngine::RemoveActorSurface(
 base::WeakPtr<actor_login::ActionSequenceDelegate>
 ExecutionEngine::GetActionSequenceDelegate() {
   return GetActSequenceWeakPtr();
+}
+
+ToolDelegate::BeginDeferredActionCompletionCallback
+ExecutionEngine::GetBeginDeferredActionCompletionCallback() {
+  return base::BindRepeating(
+      [](base::WeakPtr<ExecutionEngine> self)
+          -> ToolDelegate::DeferredActionCompletionCallback {
+        if (!self) {
+          return base::DoNothing();
+        }
+        return self->BeginDeferredActionCompletion();
+      },
+      GetActSequenceWeakPtr());
+}
+
+ToolDelegate::DeferredActionCompletionCallback
+ExecutionEngine::BeginDeferredActionCompletion() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (state_ != State::kToolInvoke || !executing_request_) {
+    return base::DoNothing();
+  }
+  ++pending_async_completions_;
+  const uint64_t expected_request_id = executing_request_id_;
+  return mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+      base::BindOnce(&ExecutionEngine::OnDeferredActionCompletionFinished,
+                     GetActSequenceWeakPtr(), expected_request_id),
+      std::nullopt);
+}
+
+void ExecutionEngine::OnDeferredActionCompletionFinished(
+    uint64_t expected_request_id,
+    std::optional<mojom::ActionResultCode> failure_reason) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (pending_async_completions_ == 0) {
+    return;
+  }
+  --pending_async_completions_;
+  if (failure_reason.has_value() &&
+      *failure_reason != mojom::ActionResultCode::kOk && executing_request_ &&
+      executing_request_id_ == expected_request_id &&
+      !external_tool_failure_reason_.has_value()) {
+    external_tool_failure_reason_ = *failure_reason;
+  }
+  if (pending_async_completions_ == 0 && deferred_finish_tool_invoke_ &&
+      (!base::FeatureList::IsEnabled(kGlicDeferActUntilUninterrupted) ||
+       task_->GetState() != ActorTask::State::kWaitingOnUser)) {
+    std::move(deferred_finish_tool_invoke_).Run();
+  }
 }
 
 bool ExecutionEngine::SupportsOffscreenTabCreation() const {
