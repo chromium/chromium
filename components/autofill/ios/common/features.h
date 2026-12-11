@@ -67,6 +67,10 @@ BASE_DECLARE_FEATURE(kAutofillRejectFormSubmissionsWithoutUserGesture);
 // Reports JS errors that occur upon handling form submission in the renderer.
 BASE_DECLARE_FEATURE(kAutofillReportFormSubmissionErrors);
 
+// Scopes keyboard accessory state and form activity event delivery to the
+// active focused field. Acts as a kill switch.
+BASE_DECLARE_FEATURE(kAutofillScopeFormActivityToFocusedFieldIos);
+
 // Makes the autofill and password infobars sticky on iOS. The sticky infobar
 // sticks there until navigating from an explicit user gesture (e.g. reload or
 // load a new page from the omnibox). This includes the infobar UI and the

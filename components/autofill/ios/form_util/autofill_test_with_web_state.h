@@ -26,6 +26,7 @@ struct AutofillPlaceholderConfig {
   bool autofill_count_form_submission_in_renderer = true;
   bool autofill_support_content_editable = false;
   bool autofill_ignore_tab_index_for_focusability = true;
+  bool autofill_scope_form_activity_to_focused_field = true;
 };
 
 // Returns JavaScript script to inject default feature flag placeholders in

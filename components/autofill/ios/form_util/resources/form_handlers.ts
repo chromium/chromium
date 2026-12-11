@@ -109,9 +109,25 @@ const FORM_CONTROL_TAGS = ['FORM', 'INPUT', 'SELECT', 'TEXTAREA'];
 const FORM_CONTROL_SELECTOR = FORM_CONTROL_TAGS.join(',');
 
 /**
+ * Payload sent to the browser for a form activity event.
+ */
+interface FormActivityMessage {
+  command: string;
+  frameID: string;
+  formName: string;
+  formRendererID: string;
+  fieldIdentifier: string;
+  fieldRendererID: string;
+  fieldType: string;
+  type: string;
+  value: string;
+  hasUserGesture: boolean;
+}
+
+/**
  * A message scheduled to be sent to host on the next runloop.
  */
-let messageToSend: object|null = null;
+let messageToSend: FormActivityMessage|null = null;
 
 /**
  * The last HTML element that had focus.
@@ -176,11 +192,36 @@ function isAutofillTrackFormMutationsOptimizationEnabled(): boolean {
 }
 
 /**
+ * Returns true if form activity event delivery is scoped to the active focused
+ * field.
+ */
+function isAutofillScopeFormActivityToFocusedFieldEnabled(): boolean {
+  return autofillFormFeaturesApi.getFunction(
+      'isAutofillScopeFormActivityToFocusedFieldEnabled')();
+}
+
+/**
  * Schedule `mesg` to be sent on next runloop.
  * If called multiple times on the same runloop, only the last message is really
- * sent.
+ * sent, except that when form-activity scoping is enabled:
+ * - A pending trusted `focus` message is flushed first when a same-turn
+ *   `input`, `keyup`, or `change` event arrives.
+ * - A pending trusted `focus` is not overwritten by a same-turn `reset` or
+ *   untrusted non-editing event (such as `focus` or `blur`).
  */
-function sendMessageOnNextLoop(mesg: object): void {
+function sendMessageOnNextLoop(mesg: FormActivityMessage): void {
+  if (isAutofillScopeFormActivityToFocusedFieldEnabled() && messageToSend &&
+      messageToSend.type === 'focus' && messageToSend.hasUserGesture) {
+    if (['input', 'keyup', 'change'].includes(mesg.type)) {
+      // Flush the pending trusted `focus` before overwriting with a same-turn
+      // follow-up event (e.g. masked inputs formatting on focus or
+      // `contenteditable` child events) so observers don't lose the focus if
+      // the follow-up is untrusted or ignored.
+      sendWebKitMessage(NATIVE_MESSAGE_HANDLER, messageToSend);
+    } else if (!mesg.hasUserGesture || mesg.type === 'reset') {
+      return;
+    }
+  }
   if (!messageToSend) {
     setTimeout(function() {
       sendWebKitMessage(NATIVE_MESSAGE_HANDLER, messageToSend!);
@@ -212,20 +253,34 @@ function formActivity(evt: Event): void {
     return;
   }
 
+  const scopeToFocusedField =
+      isAutofillScopeFormActivityToFocusedFieldEnabled();
   let target = evt.target as Element;
   if (!FORM_TAGS.has(target.tagName) && !fillUtil.isContentEditable(target)) {
     const path = evt.composedPath() as Element[];
     let foundValidTagName = false;
+    let crossedNonEditableBoundary = false;
 
     // Checks if a valid tag name is found in the event path when the tag name
     // of the event target is not valid itself.
     if (path) {
       for (const htmlElement of path) {
         if (FORM_TAGS.has(htmlElement.tagName) ||
-            fillUtil.isContentEditable(htmlElement)) {
+            (!crossedNonEditableBoundary &&
+             fillUtil.isContentEditable(htmlElement))) {
           target = htmlElement;
           foundValidTagName = true;
           break;
+        }
+        // Stop matching `contenteditable` ancestors once a non-editable HTML
+        // element (`contenteditable="false"` or a non-editable descendant
+        // inside it) is crossed, while still preserving `FORM_TAGS` resolution
+        // and non-HTML nodes such as Text or SVG.
+        if (scopeToFocusedField &&
+            typeof (htmlElement as HTMLElement).isContentEditable ===
+                'boolean' &&
+            !(htmlElement as HTMLElement).isContentEditable) {
+          crossedNonEditableBoundary = true;
         }
       }
     }
@@ -253,6 +308,12 @@ function formActivity(evt: Event): void {
       fillUtil.getRootEditableElement(lastFocusedElement) === target;
   if (evt.target !== lastFocusedElement && !isRelatedEditable) {
     return;
+  }
+  // Clear `lastFocusedElement` once it has genuinely lost focus so subsequent
+  // synthetic `blur` events targeting the unfocused element are ignored.
+  if (scopeToFocusedField && evt.type === 'blur' &&
+      document.activeElement !== lastFocusedElement) {
+    lastFocusedElement = null;
   }
   const form =
       target.tagName === 'FORM' ? target : (target as HTMLFormElement)['form'];

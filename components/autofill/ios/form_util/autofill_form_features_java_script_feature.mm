@@ -57,6 +57,11 @@ GetReplacements() {
                 ::kAutofillIgnoreTabIndexForFocusabilityIos)
         ? @"true"
         : @"false",
+    @"gCrWebPlaceholderAutofillScopeFormActivityToFocusedField" :
+            base::FeatureList::IsEnabled(
+                ::kAutofillScopeFormActivityToFocusedFieldIos)
+        ? @"true"
+        : @"false",
   };
 }
 }  // namespace

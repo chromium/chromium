@@ -4,13 +4,19 @@
 
 #import "components/autofill/ios/form_util/form_activity_tab_helper.h"
 
+#import <UIKit/UIKit.h>
+
+#import <algorithm>
 #import <optional>
 #import <ostream>
 #import <string>
+#import <utility>
 #import <vector>
 
+#import "base/apple/foundation_util.h"
 #import "base/feature_list.h"
 #import "base/memory/raw_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/bind.h"
 #import "base/test/ios/wait_util.h"
@@ -48,6 +54,8 @@
 #import "ios/web/public/test/fakes/fake_web_state_observer_util.h"
 #import "ios/web/public/test/js_test_util.h"
 #import "ios/web/public/test/web_test_with_web_state.h"
+#import "ios/web/public/ui/crw_web_view_proxy.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
 #import "url/origin.h"
 
@@ -62,6 +70,7 @@ using test::FormDataEq;
 using test::kTrackFormMutationsDelayInMs;
 using test::WithoutUnserializedData;
 using ::testing::_;
+using ::testing::Contains;
 using ::testing::Each;
 using ::testing::ElementsAre;
 using ::testing::Field;
@@ -185,6 +194,7 @@ class FormActivityTabHelperTest : public AutofillTestWithWebState {
   }
 
   void TearDown() override {
+    [web_state()->GetView() removeFromSuperview];
     FormActivityTabHelper* tab_helper =
         FormActivityTabHelper::GetOrCreateForWebState(web_state());
     tab_helper->RemoveObserver(observer_.get());
@@ -192,6 +202,40 @@ class FormActivityTabHelperTest : public AutofillTestWithWebState {
   }
 
  protected:
+  // Attaches the `WebState` view to the key window and makes the web view first
+  // responder so WebKit dispatches trusted `focus` events from
+  // `element.focus()`. Must be called after `LoadHtml()`.
+  [[nodiscard]] bool FocusWebViewInKeyWindow() {
+    bool attached = false;
+    for (UIScene* scene in UIApplication.sharedApplication.connectedScenes) {
+      UIWindowScene* window_scene = base::apple::ObjCCast<UIWindowScene>(scene);
+      if (!window_scene) {
+        continue;
+      }
+      for (UIWindow* window in window_scene.windows) {
+        if (window.isKeyWindow) {
+          UIView* view = web_state()->GetView();
+          view.frame = window.bounds;
+          [window.rootViewController.view addSubview:view];
+          web_state()->WasShown();
+          attached = true;
+          break;
+        }
+      }
+      if (attached) {
+        break;
+      }
+    }
+    if (!attached) {
+      ADD_FAILURE() << "No key window found for attaching WebState view.";
+      return false;
+    }
+    [web_state()->GetWebViewProxy() becomeFirstResponder];
+    return WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      return [ExecuteJavaScript(@"document.hasFocus()") isEqual:@YES];
+    });
+  }
+
   WebFrame* WaitForMainFrame(web::ContentWorld content_world) {
     __block WebFrame* main_frame = nullptr;
     EXPECT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^bool {
@@ -417,6 +461,325 @@ TEST_F(FormActivityTabHelperTest, FocusMainFrame) {
   EXPECT_EQ(FormActivityParams::ActivityType::kFocus, info->form_activity.type);
   EXPECT_FALSE(info->form_activity.input_missing);
 }
+
+namespace {
+
+// Records `(field_identifier, type, has_user_gesture)` for each observed form
+// activity.
+class FormActivityRecorder : public FormActivityObserver {
+ public:
+  struct ActivityRecord {
+    std::string field_identifier;
+    FormActivityParams::ActivityType type;
+    bool has_user_gesture;
+
+    bool operator==(const ActivityRecord&) const = default;
+  };
+
+  void FormActivityRegistered(web::WebState* web_state,
+                              web::WebFrame* sender_frame,
+                              const FormActivityParams& params) override {
+    records_.push_back(
+        {params.field_identifier, params.type, params.has_user_gesture});
+  }
+
+  const std::vector<ActivityRecord>& records() const { return records_; }
+
+  void Clear() { records_.clear(); }
+
+ private:
+  std::vector<ActivityRecord> records_;
+};
+
+}  // namespace
+
+// Tests that synthetic blur events dispatched after an element has genuinely
+// lost focus are ignored.
+TEST_F(FormActivityTabHelperTest, SyntheticBlurIgnoredAfterElementBlurs) {
+  LoadHtml(@"<form>"
+            "<input type='text' name='username' id='id1'>"
+            "<input type='password' name='password' id='id2'>"
+            "</form>");
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  // Focus `id1`.
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.focus();"
+                    @"el.dispatchEvent(new Event('focus', {bubbles: true}));");
+  TestFormActivityObserver* block_observer = observer_.get();
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->form_activity_info() != nullptr &&
+           block_observer->form_activity_info()->form_activity.type ==
+               FormActivityParams::ActivityType::kFocus;
+  }));
+
+  // Genuinely blur `id1`, delivering the blur once and clearing
+  // `lastFocusedElement`.
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.blur();"
+                    @"el.dispatchEvent(new Event('blur', {bubbles: true}));");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return block_observer->form_activity_info()->form_activity.type ==
+           FormActivityParams::ActivityType::kBlur;
+  }));
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Dispatching another synthetic blur on the unfocused `id1` must not produce
+  // a form activity message. Schedule a focus on `id2` on the next macrotask so
+  // FIFO timer ordering guarantees any spurious `blur` message from `id1` is
+  // delivered before `id2`'s focus message reaches the browser.
+  ExecuteJavaScript(@"document.getElementById('id1').dispatchEvent("
+                    @"    new Event('blur', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  var el2 = document.getElementById('id2');"
+                    @"  el2.focus();"
+                    @"  el2.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"}, 0);");
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "id2" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(
+      recorder.records(),
+      Not(Contains(Field(
+          &FormActivityRecorder::ActivityRecord::field_identifier, "id1"))));
+}
+
+// Tests that a pending trusted `focus` event is not downgraded by a same-turn
+// untrusted `focus` and is flushed instead of overwritten when the same field
+// synchronously dispatches a follow-up `keyup` event on the same runloop turn.
+TEST_F(FormActivityTabHelperTest, FocusPreservedBeforeSameTurnKeyUp) {
+  LoadHtml(@"<form>"
+            "<input type='text' name='username' id='id1'>"
+            "</form>");
+  ASSERT_TRUE(FocusWebViewInKeyWindow());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Dispatch a trusted `focus` via `el.focus()`, followed in the same turn by
+  // an untrusted `focus` (which must not downgrade `hasUserGesture`) and a
+  // `keyup` (which must flush the trusted `focus` first).
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.focus();"
+                    @"el.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"el.dispatchEvent("
+                    @"    new KeyboardEvent('keyup', {bubbles: true}));");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "id1" &&
+                 record.type == FormActivityParams::ActivityType::kKeyUp;
+        });
+  }));
+
+  EXPECT_THAT(recorder.records(),
+              ElementsAre(
+                  FormActivityRecorder::ActivityRecord{
+                      "id1", FormActivityParams::ActivityType::kFocus,
+                      /*has_user_gesture=*/true},
+                  FormActivityRecorder::ActivityRecord{
+                      "id1", FormActivityParams::ActivityType::kKeyUp,
+                      /*has_user_gesture=*/false}));
+}
+
+// Tests that a same-turn untrusted `blur` does not overwrite a pending trusted
+// `focus` message.
+TEST_F(FormActivityTabHelperTest,
+       SameTurnUntrustedBlurDoesNotOverwriteTrustedFocus) {
+  LoadHtml(@"<form>"
+            "<input type='text' name='username' id='id1'>"
+            "<input type='text' name='sentinel' id='sentinel'>"
+            "</form>");
+  ASSERT_TRUE(FocusWebViewInKeyWindow());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Dispatch a trusted `focus` via `el.focus()`, followed in the same turn by
+  // a synthetic (untrusted) `blur` while `el` stays focused, then focus
+  // `sentinel` on the next macrotask so any trailing untrusted `blur` would
+  // arrive before `sentinel`'s `focus`.
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.focus();"
+                    @"el.dispatchEvent(new Event('blur', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  document.getElementById('sentinel').focus();"
+                    @"}, 0);");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+
+  EXPECT_THAT(recorder.records(),
+              ElementsAre(
+                  FormActivityRecorder::ActivityRecord{
+                      "id1", FormActivityParams::ActivityType::kFocus,
+                      /*has_user_gesture=*/true},
+                  FormActivityRecorder::ActivityRecord{
+                      "sentinel", FormActivityParams::ActivityType::kFocus,
+                      /*has_user_gesture=*/true}));
+}
+
+// Tests that a same-turn synthetic `reset` event does not overwrite a pending
+// trusted `focus` message.
+TEST_F(FormActivityTabHelperTest,
+       SameTurnSyntheticResetDoesNotOverwriteTrustedFocus) {
+  LoadHtml(@"<form>"
+            "<input type='text' name='username' id='id1'>"
+            "<input type='text' name='sentinel' id='sentinel'>"
+            "</form>");
+  ASSERT_TRUE(FocusWebViewInKeyWindow());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Dispatch a trusted `focus` via `el.focus()`, followed in the same turn by
+  // a synthetic `reset`, then focus `sentinel` on the next macrotask.
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.focus();"
+                    @"el.dispatchEvent(new Event('reset', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  document.getElementById('sentinel').focus();"
+                    @"}, 0);");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+
+  EXPECT_THAT(recorder.records(),
+              ElementsAre(
+                  FormActivityRecorder::ActivityRecord{
+                      "id1", FormActivityParams::ActivityType::kFocus,
+                      /*has_user_gesture=*/true},
+                  FormActivityRecorder::ActivityRecord{
+                      "sentinel", FormActivityParams::ActivityType::kFocus,
+                      /*has_user_gesture=*/true}));
+}
+
+namespace {
+
+// Disables `kAutofillScopeFormActivityToFocusedFieldIos` before
+// `FormActivityTabHelperTest` constructs its `WebState`.
+class DisableFormActivityScopingSetup {
+ public:
+  DisableFormActivityScopingSetup() {
+    scoped_feature_list_.InitAndDisableFeature(
+        kAutofillScopeFormActivityToFocusedFieldIos);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+class FormActivityTabHelperScopingDisabledTest
+    : public DisableFormActivityScopingSetup,
+      public FormActivityTabHelperTest {};
+
+// Tests that disabling `kAutofillScopeFormActivityToFocusedFieldIos` wires the
+// JS feature placeholder to false and restores legacy `sendMessageOnNextLoop`
+// and `blur` behavior.
+TEST_F(FormActivityTabHelperScopingDisabledTest,
+       DisabledScopingFlagRestoresLegacyJsBehavior) {
+  LoadHtml(@"<form>"
+            "<input type='text' name='username' id='id1'>"
+            "<input type='password' name='password' id='id2'>"
+            "</form>");
+  ASSERT_TRUE(FocusWebViewInKeyWindow());
+
+  EXPECT_TRUE([ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('autofill_form_features')."
+      @"getFunction("
+      @"'isAutofillScopeFormActivityToFocusedFieldEnabled')();") isEqual:@NO]);
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Without scoping, a same-turn `keyup` overwrites the pending trusted `focus`
+  // instead of flushing it first.
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.focus();"
+                    @"el.dispatchEvent("
+                    @"    new KeyboardEvent('keyup', {bubbles: true}));");
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return !recorder_ptr->records().empty();
+  }));
+  EXPECT_THAT(recorder.records(),
+              ElementsAre(FormActivityRecorder::ActivityRecord{
+                  "id1", FormActivityParams::ActivityType::kKeyUp,
+                  /*has_user_gesture=*/false}));
+
+  // Without scoping, a genuine `blur` does not clear `lastFocusedElement`, so a
+  // subsequent synthetic `blur` on `id1` is still delivered before `id2` focus.
+  recorder.Clear();
+  ExecuteJavaScript(@"var el = document.getElementById('id1');"
+                    @"el.blur();"
+                    @"el.dispatchEvent(new Event('blur', {bubbles: true}));");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return !recorder_ptr->records().empty();
+  }));
+
+  recorder.Clear();
+  ExecuteJavaScript(@"document.getElementById('id1').dispatchEvent("
+                    @"    new Event('blur', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  var el2 = document.getElementById('id2');"
+                    @"  el2.focus();"
+                    @"  el2.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"}, 0);");
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "id2" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(recorder.records(),
+              Contains(FormActivityRecorder::ActivityRecord{
+                  "id1", FormActivityParams::ActivityType::kBlur,
+                  /*has_user_gesture=*/false}));
+}
+
+}  // namespace
 
 // Tests using only fakes do not need to create a real WebState.
 using FormActivityTabHelperUnitTest = PlatformTest;
@@ -1473,6 +1836,177 @@ TEST_P(FormContentEditableTest,
       return block_observer->form_activity_info() != nullptr;
     }));
   }
+}
+
+// Tests that synthetic events targeting an unfocused `contenteditable` element
+// are ignored when `document.activeElement` is the non-editable
+// `document.body`.
+TEST_P(FormContentEditableTest, UnfocusedContentEditableEventIgnored) {
+  LoadHtml(@"<div contenteditable='true' id='editable'>Hello</div>"
+           @"<input type='text' id='sentinel'/>");
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Dispatch a synthetic `input` on the unfocused `contenteditable` while
+  // `document.activeElement` is `document.body`, then focus the sentinel input
+  // on the next macrotask so FIFO timer ordering guarantees any spurious event
+  // would arrive first.
+  ExecuteJavaScript(@"document.getElementById('editable').dispatchEvent("
+                    @"    new Event('input', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  var s = document.getElementById('sentinel');"
+                    @"  s.focus();"
+                    @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"}, 0);");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(recorder.records(),
+              Not(Contains(
+                  Field(&FormActivityRecorder::ActivityRecord::field_identifier,
+                        "editable"))));
+  EXPECT_THAT(recorder.records(),
+              Not(Contains(Field(&FormActivityRecorder::ActivityRecord::type,
+                                 FormActivityParams::ActivityType::kInput))));
+}
+
+// Tests that events on a `contenteditable='false'` boundary, a non-editable
+// descendant inside it, or a nested `contenteditable='true'` island separated
+// by `contenteditable='false'` are ignored rather than leaking onto the outer
+// editing host.
+TEST_P(FormContentEditableTest, ContentEditableFalseBoundaryIgnored) {
+  LoadHtml(@"<div contenteditable='true' id='outer'>Outer"
+           @"  <div contenteditable='false' id='barrier' tabindex='0'>"
+           @"    <span id='non_editable_child'>Static</span>"
+           @"    <div contenteditable='true' id='isolated'>Isolated</div>"
+           @"  </div>"
+           @"</div>"
+           @"<input type='text' id='sentinel'/>");
+  ASSERT_TRUE(FocusWebViewInKeyWindow());
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  // Focus `outer` and dispatch synthetic `input` events on `isolated`,
+  // `barrier`, and `non_editable_child`, followed by focusing `sentinel` on
+  // the next macrotask. `outer.focus()` itself legitimately emits `kFocus` for
+  // `outer`, so assert that no `"isolated"` or `kInput` activity is recorded.
+  ExecuteJavaScript(
+      @"document.getElementById('outer').focus();"
+      @"document.getElementById('isolated').dispatchEvent("
+      @"    new Event('input', {bubbles: true}));"
+      @"document.getElementById('barrier').dispatchEvent("
+      @"    new Event('input', {bubbles: true}));"
+      @"document.getElementById('non_editable_child').dispatchEvent("
+      @"    new Event('input', {bubbles: true}));"
+      @"setTimeout(function() {"
+      @"  var s = document.getElementById('sentinel');"
+      @"  s.focus();"
+      @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
+      @"}, 0);");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(recorder.records(),
+              Not(Contains(
+                  Field(&FormActivityRecorder::ActivityRecord::field_identifier,
+                        "isolated"))));
+  EXPECT_THAT(recorder.records(),
+              Not(Contains(Field(&FormActivityRecorder::ActivityRecord::type,
+                                 FormActivityParams::ActivityType::kInput))));
+
+  // Starting from `sentinel` (not `outer`), focus the `contenteditable='false'`
+  // `barrier` widget inside `outer` and dispatch a synthetic `focus` on it,
+  // then refocus `sentinel` on the next macrotask. Neither the native nor
+  // synthetic `focus` on `barrier` should leak onto `outer`.
+  recorder.Clear();
+  ExecuteJavaScript(@"var b = document.getElementById('barrier');"
+                    @"b.focus();"
+                    @"b.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  var s = document.getElementById('sentinel');"
+                    @"  s.focus();"
+                    @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"}, 0);");
+
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(
+      recorder.records(),
+      Not(Contains(Field(
+          &FormActivityRecorder::ActivityRecord::field_identifier, "outer"))));
+}
+
+// Tests that synthetic events on a sibling form control inside a shared
+// `contenteditable` ancestor are ignored while another form control is focused.
+TEST_P(FormContentEditableTest, SiblingFormControlsInContentEditableIgnored) {
+  LoadHtml(@"<div contenteditable='true'>"
+           @"  <input type='text' id='id1'/>"
+           @"  <input type='text' id='id2'/>"
+           @"</div>"
+           @"<input type='text' id='sentinel'/>");
+  ASSERT_FALSE(observer_->form_activity_info());
+
+  FormActivityRecorder recorder;
+  base::ScopedObservation<FormActivityTabHelper, FormActivityObserver>
+      observation(&recorder);
+  observation.Observe(
+      FormActivityTabHelper::GetOrCreateForWebState(web_state()));
+
+  ExecuteJavaScript(@"document.getElementById('id1').focus();"
+                    @"document.getElementById('id2').dispatchEvent("
+                    @"    new Event('input', {bubbles: true}));"
+                    @"setTimeout(function() {"
+                    @"  var s = document.getElementById('sentinel');"
+                    @"  s.focus();"
+                    @"  s.dispatchEvent(new Event('focus', {bubbles: true}));"
+                    @"}, 0);");
+
+  FormActivityRecorder* recorder_ptr = &recorder;
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+    return std::ranges::any_of(
+        recorder_ptr->records(),
+        [](const FormActivityRecorder::ActivityRecord& record) {
+          return record.field_identifier == "sentinel" &&
+                 record.type == FormActivityParams::ActivityType::kFocus;
+        });
+  }));
+  EXPECT_THAT(
+      recorder.records(),
+      Not(Contains(Field(
+          &FormActivityRecorder::ActivityRecord::field_identifier, "id2"))));
+  EXPECT_THAT(recorder.records(),
+              Not(Contains(Field(&FormActivityRecorder::ActivityRecord::type,
+                                 FormActivityParams::ActivityType::kInput))));
 }
 
 // Tests focusing sibling contenteditable elements when enabled vs disabled.
