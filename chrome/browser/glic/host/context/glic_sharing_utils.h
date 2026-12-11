@@ -7,7 +7,6 @@
 
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -114,8 +113,7 @@ mojom::AdditionalContextPtr CreateImageAdditionalContext(
     tabs::TabHandle tab_handle,
     const GURL& src_url,
     std::optional<GURL> frame_url = std::nullopt,
-    std::optional<url::Origin> frame_origin = std::nullopt,
-    std::optional<std::string> filename = std::nullopt);
+    std::optional<url::Origin> frame_origin = std::nullopt);
 
 // Returns the most recently active tab from the given list of tabs.
 // The list of tabs must not be empty.

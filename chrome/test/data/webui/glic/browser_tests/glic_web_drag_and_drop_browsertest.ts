@@ -18,7 +18,11 @@ class GlicWebDragAndDropBrowserTest extends ApiTestFixtureBase {
     const dragEnter = Promise.withResolvers<void>();
     const dragOver = Promise.withResolvers<void>();
     const dragLeave = Promise.withResolvers<void>();
-    const invokeDrop = Promise.withResolvers<string>();
+    const invokeDrop = Promise.withResolvers<{
+      mimeType: string,
+      filename: string | undefined,
+      contextName: string | undefined,
+    }>();
     const state = {
       wasDropped: false,
       wasInvoked: false,
@@ -66,7 +70,11 @@ class GlicWebDragAndDropBrowserTest extends ApiTestFixtureBase {
             foundImage = true;
             const blob = part.data;
             if (blob && blob.size > 0) {
-              invokeDrop.resolve(part.filename || options.context.name || '');
+              invokeDrop.resolve({
+                mimeType: blob.type,
+                filename: part.filename,
+                contextName: options.context.name,
+              });
             } else {
               invokeDrop.reject(new Error('Received empty image bytes!'));
             }
@@ -104,12 +112,15 @@ class GlicWebDragAndDropBrowserTest extends ApiTestFixtureBase {
     await this.advanceToNextStep();
     await waitFor(dragLeavePromise, 40000, 'DragLeave never arrived');
 
-    const droppedData =
+    const dropped =
         await waitFor(invokeDropPromise, 40000, 'Invoke never arrived');
 
-    // macOS names files by UTType (jpeg); Aura and Android use the Blink
-    // extension (jpg).
-    assertTrue(/^cors-allowed\.jpe?g$/.test(droppedData), droppedData);
+    assertEquals('image/png', dropped.mimeType);
+    assertEquals(undefined, dropped.filename);
+    assertTrue(
+        Boolean(
+            dropped.contextName?.endsWith('/drag_and_drop/cors-allowed.jpg')),
+        dropped.contextName);
     assertFalse(state.wasDropped);
     assertEquals(0, state.droppedTypesCount);
     assertEquals(0, state.droppedFilesCount);

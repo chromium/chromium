@@ -315,6 +315,7 @@ class GlicDragEligibilityBrowserTest : public GlicBrowserTest {
           window.__capturedInvokeContexts.push({
             hasContext: Boolean(options?.context),
             name: options?.context?.name ?? null,
+            filename: options?.context?.parts?.[0]?.filename ?? null,
           });
           return origInvoke(options);
         };
@@ -766,10 +767,14 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
 
   // `context->name` should carry the drag-start image `src` URL rather than the
   // enclosing link URL, even when the OS pasteboard strips
-  // `file_contents_source_url` before drop.
+  // `file_contents_source_url` before drop, and OS-supplied filename metadata
+  // should not be forwarded in `ContextData::filename`.
   content::DropData drop_data;
   drop_data.file_contents = {1, 2, 3, 4};
   drop_data.file_contents_source_url = image_url;
+  drop_data.file_contents_content_disposition =
+      "attachment; filename=\"secret.png\"";
+  drop_data.file_contents_filename_extension = FILE_PATH_LITERAL("jpg");
   drop_data.url_infos.emplace_back(link_url, u"linked-page");
 
   content::SimulateDragStartForTesting(
@@ -789,6 +794,7 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   ASSERT_EQ(contexts.size(), 1u);
   EXPECT_EQ(contexts[0].GetDict().FindBool("hasContext"), true);
   EXPECT_EQ(contexts[0].GetDict().FindStr("name"), image_url.spec());
+  EXPECT_EQ(contexts[0].GetDict().FindStr("filename"), std::nullopt);
 }
 
 }  // namespace

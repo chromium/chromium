@@ -560,7 +560,7 @@ TEST_F(GlicSharingUtilsTest,
   mojom::AdditionalContextPtr context = CreateImageAdditionalContext(
       mojom::AdditionalContextSource::kWebDragDrop, kImageBytes, "image/png",
       kTabHandle, GURL(), /*frame_url=*/GURL("not-a-valid-url"),
-      /*frame_origin=*/std::nullopt, /*filename=*/"photo.png");
+      /*frame_origin=*/std::nullopt);
 
   ASSERT_TRUE(context);
   EXPECT_EQ(context->source, mojom::AdditionalContextSource::kWebDragDrop);
@@ -572,7 +572,7 @@ TEST_F(GlicSharingUtilsTest,
   ASSERT_TRUE(context->parts[0]->is_data());
   const mojom::ContextDataPtr& data = context->parts[0]->get_data();
   EXPECT_EQ(data->mime_type, "image/png");
-  EXPECT_EQ(data->filename, "photo.png");
+  EXPECT_EQ(data->filename, std::nullopt);
   EXPECT_EQ(std::vector<uint8_t>(data->data.begin(), data->data.end()),
             kImageBytes);
 }

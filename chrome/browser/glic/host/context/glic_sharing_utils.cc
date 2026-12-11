@@ -674,8 +674,7 @@ mojom::AdditionalContextPtr CreateImageAdditionalContext(
     tabs::TabHandle tab_handle,
     const GURL& src_url,
     std::optional<GURL> frame_url,
-    std::optional<url::Origin> frame_origin,
-    std::optional<std::string> filename) {
+    std::optional<url::Origin> frame_origin) {
   // TODO(b/448726704): update to use an Image part.
   auto context = mojom::AdditionalContext::New();
   context->source = source;
@@ -683,9 +682,6 @@ mojom::AdditionalContextPtr CreateImageAdditionalContext(
   auto context_data = mojom::ContextData::New();
   context_data->mime_type = std::string(mime_type);
   context_data->data = mojo_base::BigBuffer(image_data);
-  if (filename.has_value()) {
-    context_data->filename = std::move(*filename);
-  }
 
   std::vector<mojom::AdditionalContextPartPtr> parts;
   parts.push_back(

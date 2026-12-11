@@ -5,7 +5,6 @@
 #include "chrome/browser/glic/host/glic_drag_and_drop_util.h"
 
 #include <optional>
-#include <string>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -36,7 +35,6 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/drop_data.h"
-#include "net/base/filename_util.h"
 #include "url/gurl.h"
 
 namespace glic {
@@ -112,8 +110,9 @@ class GlicDragEligibilityMonitor {
 
 // Constructs the `glic::mojom::AdditionalContext` containing the dropped data.
 // Needed to bundle all relevant multimodal web content (raw file bytes,
-// source tab IDs, filenames, and metadata) into a single payload conforming to
-// Glic's Mojo protocol before triggering the Glic Invoke flow. `TabContext` is
+// source tab IDs, and metadata) into a single payload conforming to Glic's
+// Mojo protocol before triggering the Glic Invoke flow. `ContextData::filename`
+// is deliberately omitted to leave naming up to the web client. `TabContext` is
 // deliberately omitted: it was previously attached only so the web client could
 // validate page context eligibility on the dropped content, which is no longer
 // needed now that Chrome enforces eligibility before invoking.
@@ -121,22 +120,13 @@ glic::mojom::AdditionalContextPtr BuildDragDropAdditionalContext(
     const content::DropData& drop_data,
     tabs::TabHandle source_tab_handle,
     const GURL& image_src_url) {
-  std::string suggested_filename;
-  if (std::optional<base::FilePath> filename =
-          drop_data.GetSafeFilenameForImageFileContents()) {
-    suggested_filename = filename->AsUTF8Unsafe();
-  } else {
-    suggested_filename = "image.png";
-  }
-
   // TODO(b/448726704): update to use an Image part. The real type is available
   // on every platform via `drop_data.file_contents_filename_extension`; on
   // Android it is the extension the source renderer encoded the image with.
   return CreateImageAdditionalContext(
       mojom::AdditionalContextSource::kWebDragDrop,
       base::as_byte_span(drop_data.file_contents), "image/png",
-      source_tab_handle, image_src_url, /*frame_url=*/std::nullopt,
-      /*frame_origin=*/std::nullopt, std::move(suggested_filename));
+      source_tab_handle, image_src_url);
 }
 
 // Resolves Glic instance, configures invocation options,
@@ -195,35 +185,6 @@ void NotifyDropBlocked(content::WebContents* target_web_contents,
         mojom::DataTransferActionsBlockedNotice::New(
             mojom::DataTransferAction::kDrop, reason));
   }
-}
-
-// Restores drag-and-drop metadata (original source URL and file extensions)
-// that operating systems frequently strip during drag-and-drop actions. Needed
-// because OS pasteboards / clipboards are lossy channels (often stripping
-// source URLs for privacy or converting image formats to generic types like
-// TIFF). When `url_infos` is present on `drop_data`, this recovers the source
-// URL and infers the missing file extension from it.
-content::DropData RestoreDragMetadata(const content::DropData& drop_data) {
-  content::DropData augmented_drop_data = drop_data;
-  if (!drop_data.url_infos.empty()) {
-    augmented_drop_data.file_contents_source_url =
-        drop_data.url_infos.front().url;
-    if (augmented_drop_data.file_contents_filename_extension.empty()) {
-      base::FilePath path =
-          net::GenerateFileName(augmented_drop_data.file_contents_source_url,
-                                /*content_disposition=*/std::string(),
-                                /*referrer_charset=*/std::string(),
-                                /*suggested_name=*/std::string(),
-                                /*mime_type=*/std::string(),
-                                /*default_name=*/std::string());
-      base::FilePath::StringType ext = path.Extension();
-      if (!ext.empty() && ext[0] == '.') {
-        ext = ext.substr(1);
-      }
-      augmented_drop_data.file_contents_filename_extension = ext;
-    }
-  }
-  return augmented_drop_data;
 }
 
 // Returns the content type of the drag. Note that web drags of images or files
@@ -437,10 +398,8 @@ void StartDragAndDropInvoke(content::WebContents* target_web_contents,
     return;
   }
 
-  content::DropData augmented_drop_data = RestoreDragMetadata(drop_data);
-  auto context = BuildDragDropAdditionalContext(augmented_drop_data,
-                                                info->source_tab_handle,
-                                                info->file_contents_source_url);
+  auto context = BuildDragDropAdditionalContext(
+      drop_data, info->source_tab_handle, info->file_contents_source_url);
   TriggerDragDropInvoke(target_web_contents, source_rfh->GetGlobalId(),
                         info->source_tab_handle, std::move(context), reporter);
 }
