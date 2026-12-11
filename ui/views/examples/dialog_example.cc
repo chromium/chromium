@@ -30,6 +30,7 @@
 #include "ui/views/layout/flex_layout.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
@@ -67,7 +68,7 @@ class DialogExampleDelegate : public DialogType {
     body->SetMultiLine(true);
     body->SetHorizontalAlignment(gfx::ALIGN_LEFT);
     // Give the example code a way to change the body text.
-    parent_->set_last_body_label(this->AddChildView(std::move(body)));
+    parent_->set_dialog_body_label(this->AddChildView(std::move(body)));
 
     if (parent_->has_extra_button_checked()) {
       DialogDelegate::SetExtraView(std::make_unique<views::MdTextButton>(
@@ -128,6 +129,10 @@ DialogExample::DialogExample()
       }) {}
 
 DialogExample::~DialogExample() {
+  // The dialog isn't owned by the examples window in "Fake Modeless" mode, so
+  // the window doesn't close it. Close it so that it doesn't outlive the
+  // example and call into it.
+  CloseDialog();
   if (title_) {
     title_->set_controller(nullptr);
   }
@@ -298,14 +303,29 @@ void DialogExample::AddCheckbox(View* parent,
 bool DialogExample::AllowDialogClose(bool accept) {
   PrintStatus(
       base::StrCat({"Dialog closed with ", accept ? "Accept." : "Cancel."}));
-  last_dialog_ = nullptr;
-  last_body_label_ = nullptr;
+  // The dialog is closed after this returns. GetOpenDialog() ignores a closing
+  // dialog, and `dialog_widget_` is invalidated when it's destroyed.
   return true;
 }
 
+DialogDelegate* DialogExample::GetOpenDialog() const {
+  if (!dialog_widget_ || dialog_widget_->IsClosed()) {
+    return nullptr;
+  }
+  return dialog_widget_->widget_delegate()->AsDialogDelegate();
+}
+
+void DialogExample::CloseDialog() {
+  if (dialog_widget_) {
+    // Destroys the widget synchronously, without running the dialog's
+    // callbacks. This also applies to a dialog that is already closing.
+    dialog_widget_->CloseNow();
+  }
+}
+
 void DialogExample::ResizeDialog() {
-  CHECK(last_dialog_, base::NotFatalUntil::M163);
-  Widget* widget = last_dialog_->GetWidget();
+  CHECK(GetOpenDialog(), base::NotFatalUntil::M163);
+  Widget* widget = dialog_widget_.get();
   gfx::Rect preferred_bounds(widget->GetRestoredBounds());
   preferred_bounds.set_size(widget->non_client_view()->GetPreferredSize({}));
 
@@ -319,15 +339,19 @@ void DialogExample::ResizeDialog() {
 }
 
 void DialogExample::ShowButtonPressed() {
+  // Only one dialog is open at a time: close the previous one, if any. Some
+  // modes (e.g. Modeless or persistent bubbles) don't block the examples
+  // window, so Show can be pressed while a dialog is open.
+  CloseDialog();
+
+  Widget* widget = nullptr;
   if (bubble_->GetChecked()) {
     // |bubble| will be destroyed by its widget when the widget is destroyed.
     auto* bubble = new DialogExampleBubble(this, show_);
-    last_dialog_ = bubble;
-    BubbleDialogDelegateView::CreateBubble(bubble);
+    widget = BubbleDialogDelegateView::CreateBubble(bubble);
   } else {
     // |dialog| will be destroyed by its widget when the widget is destroyed.
     auto* dialog = new DialogExampleDialog(this);
-    last_dialog_ = dialog;
     dialog->InitDelegate();
 
     // constrained_window::CreateBrowserModalDialogViews() allows dialogs to
@@ -337,10 +361,11 @@ void DialogExample::ShowButtonPressed() {
       parent = example_view()->GetWidget()->GetNativeView();
     }
 
-    DialogDelegate::CreateDialogWidget(
+    widget = DialogDelegate::CreateDialogWidget(
         dialog, example_view()->GetWidget()->GetNativeWindow(), parent);
   }
-  last_dialog_->GetWidget()->Show();
+  dialog_widget_ = widget->GetWeakPtr();
+  widget->Show();
 }
 
 void DialogExample::BubbleCheckboxPressed() {
@@ -362,15 +387,16 @@ void DialogExample::BubbleCheckboxPressed() {
 void DialogExample::OtherCheckboxPressed() {
   // Buttons other than show and bubble are pressed. They are all checkboxes.
   // Update the dialog if there is one.
-  if (last_dialog_) {
-    last_dialog_->DialogModelChanged();
+  if (DialogDelegate* dialog = GetOpenDialog()) {
+    dialog->DialogModelChanged();
     ResizeDialog();
   }
 }
 
 void DialogExample::ContentsChanged(Textfield* sender,
                                     const std::u16string& new_contents) {
-  if (!last_dialog_) {
+  DialogDelegate* dialog = GetOpenDialog();
+  if (!dialog) {
     return;
   }
 
@@ -379,11 +405,13 @@ void DialogExample::ContentsChanged(Textfield* sender,
   }
 
   if (sender == title_) {
-    last_dialog_->GetWidget()->UpdateWindowTitle();
+    dialog_widget_->UpdateWindowTitle();
   } else if (sender == body_) {
-    last_body_label_->SetText(new_contents);
+    if (auto* body_label = AsViewClass<Label>(dialog_body_label_.view())) {
+      body_label->SetText(new_contents);
+    }
   } else {
-    last_dialog_->DialogModelChanged();
+    dialog->DialogModelChanged();
   }
 
   ResizeDialog();
