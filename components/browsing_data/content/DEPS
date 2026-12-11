@@ -1,10 +1,11 @@
 include_rules = [
+  # keep-sorted start
   "+components/content_settings/core/browser",
   "+components/content_settings/core/common",
+  "+components/no_state_prefetch/browser",
   "+components/origin_trials/browser",
   "+components/origin_trials/common",
   "+components/prefs",
-  "+components/no_state_prefetch/browser",
   "+components/services/storage/privileged",
   "+components/services/storage/public",
   "+components/site_isolation",
@@ -15,12 +16,13 @@ include_rules = [
   "+content/shell/browser/shell.h",
   "+mojo/public/cpp/bindings",
   "+net",
+  "+services/network",
   "+services/network/public/cpp",
   "+services/network/public/mojom",
   "+storage/browser",
   "+storage/common",
   "+third_party/blink/public",
-  "+services/network",
+  # keep-sorted end
 ]
 
 specific_include_rules = {

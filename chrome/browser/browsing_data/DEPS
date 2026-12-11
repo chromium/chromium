@@ -1,5 +1,6 @@
 include_rules = [
   "-chrome/browser",
+  # keep-sorted start
   "+chrome/browser/android/customtabs/chrome_origin_verifier.h",
   "+chrome/browser/android/oom_intervention/oom_intervention_decider.h",
   "+chrome/browser/android/search_permissions/search_permissions_service.h",
@@ -180,6 +181,7 @@ include_rules = [
   "+chrome/browser/webid/federated_identity_permission_context_factory.h",
   "+device/fido/cros/credential_store.h",
   "+device/fido/platform_credential_store.h",
+  # keep-sorted end
 ]
 
 specific_include_rules = {
