@@ -20,10 +20,24 @@ PendingOutgoingMessage::CreatePendingMessage(
     base::TimeDelta time_to_live,
     components_sharing_message::SharingMessage message,
     SendTarget target) {
+  CHECK(!message_guid.empty());
   CHECK(!message.has_ack_message());
   return base::WrapUnique(new PendingOutgoingMessage(
       std::move(message_guid), time_to_live, std::move(message),
       std::move(target), /*ack_callback=*/SendAckCallback()));
+}
+
+// static
+std::unique_ptr<PendingOutgoingMessage>
+PendingOutgoingMessage::CreatePendingIosPushMessage(
+    std::string message_guid,
+    sync_pb::UnencryptedSharingMessage message,
+    SharingTargetDeviceInfo target) {
+  CHECK(!message_guid.empty());
+  return base::WrapUnique(new PendingOutgoingMessage(
+      std::move(message_guid), /*time_to_live=*/base::TimeDelta(),
+      std::move(message), std::move(target),
+      /*ack_callback=*/SendAckCallback()));
 }
 
 // static
@@ -46,15 +60,25 @@ PendingOutgoingMessage::CreatePendingAckMessage(
 components_sharing_message::SharingMessage PendingOutgoingMessage::TakeMessage(
     std::unique_ptr<PendingOutgoingMessage> pending_message) {
   CHECK(pending_message);
-  return std::move(pending_message->message_);
+  CHECK(!pending_message->IsIosPushMessage());
+  return std::move(std::get<components_sharing_message::SharingMessage>(
+      pending_message->message_));
 }
 
-PendingOutgoingMessage::PendingOutgoingMessage(
-    std::string message_guid,
-    base::TimeDelta time_to_live,
-    components_sharing_message::SharingMessage message,
-    SendTarget target,
-    SendAckCallback ack_callback)
+// static
+sync_pb::UnencryptedSharingMessage PendingOutgoingMessage::TakeIosPushMessage(
+    std::unique_ptr<PendingOutgoingMessage> pending_message) {
+  CHECK(pending_message);
+  CHECK(pending_message->IsIosPushMessage());
+  return std::move(
+      std::get<sync_pb::UnencryptedSharingMessage>(pending_message->message_));
+}
+
+PendingOutgoingMessage::PendingOutgoingMessage(std::string message_guid,
+                                               base::TimeDelta time_to_live,
+                                               MessagePayload message,
+                                               SendTarget target,
+                                               SendAckCallback ack_callback)
     : message_guid_(std::move(message_guid)),
       time_to_live_(time_to_live),
       message_(std::move(message)),
@@ -64,7 +88,13 @@ PendingOutgoingMessage::PendingOutgoingMessage(
 PendingOutgoingMessage::~PendingOutgoingMessage() = default;
 
 bool PendingOutgoingMessage::IsAckMessage() const {
-  return message_.has_ack_message();
+  const components_sharing_message::SharingMessage* sharing_message =
+      std::get_if<components_sharing_message::SharingMessage>(&message_);
+  return sharing_message && sharing_message->has_ack_message();
+}
+
+bool PendingOutgoingMessage::IsIosPushMessage() const {
+  return std::holds_alternative<sync_pb::UnencryptedSharingMessage>(message_);
 }
 
 PendingOutgoingMessage::SendAckCallback

@@ -170,15 +170,23 @@ class SharingMessageSender : public syncer::SyncServiceObserver {
       std::unique_ptr<PendingOutgoingMessage> pending_message,
       const syncer::DeviceInfo* local_device_info);
 
-  // Delegates ack messages to `DoSendAckMessage()`; otherwise populates sender
-  // device metadata from non-null `local_device_info` and dispatches
-  // `pending_message` to `channel_sender_`.
+  // Delegates ack and iOS push messages to `DoSendAckMessage()` and
+  // `DoSendIosPushMessage()`; otherwise populates sender device metadata from
+  // non-null `local_device_info` and dispatches `pending_message` to
+  // `channel_sender_`.
   void DoSendMessage(std::unique_ptr<PendingOutgoingMessage> pending_message,
                      const syncer::DeviceInfo* local_device_info);
 
   // Dispatches an ack `pending_message` to `channel_sender_`.
   void DoSendAckMessage(
       std::unique_ptr<PendingOutgoingMessage> pending_message);
+
+  // Re-checks the SendTab explicit passphrase restriction and dispatches an
+  // iOS push `pending_message` to `channel_sender_`.
+  void DoSendIosPushMessage(
+      std::unique_ptr<PendingOutgoingMessage> pending_message,
+      const syncer::DeviceInfo& local_device_info,
+      const SentMessageMetadata& metadata);
 
   // Invoked when `local_device_info_provider_` finishes initializing.
   void OnLocalDeviceInfoInitialized();
@@ -209,7 +217,7 @@ class SharingMessageSender : public syncer::SyncServiceObserver {
   // Subscription for `local_device_info_provider_` initialization when
   // outgoing messages are waiting to be sent.
   base::CallbackListSubscription local_device_info_ready_subscription_;
-  // Outgoing regular and ack messages queued while waiting for
+  // Outgoing regular, iOS push, and ack messages queued while waiting for
   // `local_device_info_provider_` and/or `SHARING_MESSAGE` sync to initialize.
   std::vector<std::unique_ptr<PendingOutgoingMessage>>
       pending_outgoing_messages_;

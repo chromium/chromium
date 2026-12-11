@@ -66,9 +66,12 @@ source_set("sharing_message") {
     "sharing_utils.h",
   ]
 
-  # TODO(crbug.com/538161953): Consider making this a private dep and adding
-  # //components/sharing_message/proto explicitly to callers that need it.
-  public_deps = [ "//components/sharing_message/proto" ]
+  public_deps = [
+    # TODO(crbug.com/538161953): Consider making this a private dep and adding
+    # //components/sharing_message/proto explicitly to callers that need it.
+    "//components/sharing_message/proto",
+    "//components/sync/protocol",
+  ]
   deps = [
     "//base",
     "//components/favicon/core",
@@ -83,7 +86,6 @@ source_set("sharing_message") {
     "//components/sharing_message/shared_clipboard",
     "//components/strings",
     "//components/sync/model",
-    "//components/sync/protocol",
     "//components/sync/service",
     "//components/sync_device_info",
     "//components/sync_preferences",

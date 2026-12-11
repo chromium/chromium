@@ -36,6 +36,9 @@ namespace {
 
 bool MessageTypeExpectsAck(sharing_message::MessageType message_type) {
   switch (message_type) {
+    // TODO(crbug.com/585389233): Return false for
+    // `DESKTOP_TO_MOBILE_PROMO_PUSH_NOTIFICATION` as well, since iOS push
+    // messages do not expect an ack.
     case sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION:
       return false;
     default:
@@ -145,37 +148,38 @@ base::OnceClosure SharingMessageSender::SendIosPushMessageToDevice(
       message_metadata_.insert_or_assign(message_guid, std::move(metadata));
   DCHECK(inserted);
 
-  if (message_type == sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION &&
-      (!sync_service_ ||
-       sync_service_->GetUserSettings()->IsUsingExplicitPassphrase())) {
+  if (!sync_service_ || IsSyncDisabledForSharing(sync_service_)) {
     InvokeSendMessageCallback(message_guid,
                               SharingSendMessageResult::kInternalError,
                               /*response=*/nullptr);
     return base::NullCallback();
   }
 
-  // TODO(crbug.com/40103693): Queue iOS push messages until
-  // `LocalDeviceInfoProvider` and `SHARING_MESSAGE` sync are ready.
+  if (message_type == sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION &&
+      sync_service_->GetUserSettings()->IsUsingExplicitPassphrase()) {
+    InvokeSendMessageCallback(message_guid,
+                              SharingSendMessageResult::kInternalError,
+                              /*response=*/nullptr);
+    return base::NullCallback();
+  }
+
   const syncer::DeviceInfo* local_device_info =
       local_device_info_provider_->GetLocalDeviceInfo();
-  if (!local_device_info) {
+  if (!local_device_info &&
+      !base::FeatureList::IsEnabled(
+          kSharingPostponeSendingUntilLocalDeviceInfoReady)) {
     InvokeSendMessageCallback(message_guid,
                               SharingSendMessageResult::kInternalError,
                               /*response=*/nullptr);
     return base::NullCallback();
   }
 
-  message.set_sender_guid(local_device_info->guid());
-  message.set_sender_device_name(
-      syncer::GetDeviceDisplayName(local_device_info));
-
-  TRACE_EVENT_BEGIN("sharing", "Sharing.DoSendMessage",
-                    perfetto::Track(trace_id));
-  channel_sender_->SendIosPushMessageToDevice(
-      device, std::move(message),
-      base::BindOnce(&SharingMessageSender::OnMessageSent,
-                     weak_ptr_factory_.GetWeakPtr(), message_guid,
-                     message_type));
+  // TODO(crbug.com/585389233): Consider adding a timeout to bound how long
+  // queued iOS push messages wait for `local_device_info_provider_` or
+  // `sync_service_` to initialize.
+  SendOrQueueMessage(PendingOutgoingMessage::CreatePendingIosPushMessage(
+                         message_guid, std::move(message), device),
+                     local_device_info);
 
   return base::BindOnce(&SharingMessageSender::InvokeSendMessageCallback,
                         weak_ptr_factory_.GetWeakPtr(), message_guid,
@@ -455,6 +459,12 @@ void SharingMessageSender::DoSendMessage(
     return;
   }
 
+  if (pending_message->IsIosPushMessage()) {
+    DoSendIosPushMessage(std::move(pending_message), *local_device_info,
+                         metadata_iter->second);
+    return;
+  }
+
   TRACE_EVENT_BEGIN("sharing", "Sharing.DoSendMessage",
                     perfetto::Track(metadata_iter->second.trace_id));
 
@@ -486,6 +496,43 @@ void SharingMessageSender::DoSendAckMessage(
       *channel_sender_, target, time_to_live,
       PendingOutgoingMessage::TakeMessage(std::move(pending_message)),
       std::move(on_sent));
+}
+
+void SharingMessageSender::DoSendIosPushMessage(
+    std::unique_ptr<PendingOutgoingMessage> pending_message,
+    const syncer::DeviceInfo& local_device_info,
+    const SentMessageMetadata& metadata) {
+  CHECK(pending_message);
+  CHECK(pending_message->IsIosPushMessage());
+
+  if (metadata.type == sharing_message::SEND_TAB_TO_SELF_PUSH_NOTIFICATION) {
+    CHECK(sync_service_);
+    if (sync_service_->GetUserSettings()->IsUsingExplicitPassphrase()) {
+      // Re-check explicit passphrase now that Sync is active, since
+      // `IsUsingExplicitPassphrase()` returns false while passphrase state is
+      // still unknown during Sync startup.
+      InvokeSendMessageCallback(pending_message->message_guid(),
+                                SharingSendMessageResult::kInternalError,
+                                /*response=*/nullptr);
+      return;
+    }
+  }
+
+  TRACE_EVENT_BEGIN("sharing", "Sharing.DoSendMessage",
+                    perfetto::Track(metadata.trace_id));
+
+  const SharingTargetDeviceInfo target_device =
+      std::get<SharingTargetDeviceInfo>(pending_message->target());
+  SharingChannelSender::SendMessageCallback on_sent = base::BindOnce(
+      &SharingMessageSender::OnMessageSent, weak_ptr_factory_.GetWeakPtr(),
+      pending_message->message_guid(), metadata.type);
+  sync_pb::UnencryptedSharingMessage message =
+      PendingOutgoingMessage::TakeIosPushMessage(std::move(pending_message));
+  message.set_sender_guid(local_device_info.guid());
+  message.set_sender_device_name(
+      syncer::GetDeviceDisplayName(&local_device_info));
+  channel_sender_->SendIosPushMessageToDevice(target_device, std::move(message),
+                                              std::move(on_sent));
 }
 
 void SharingMessageSender::OnLocalDeviceInfoInitialized() {

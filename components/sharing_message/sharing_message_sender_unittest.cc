@@ -21,6 +21,7 @@
 #include "components/sharing_message/sharing_metrics.h"
 #include "components/sharing_message/sharing_utils.h"
 #include "components/sync/protocol/device_info_specifics.pb.h"
+#include "components/sync/protocol/unencrypted_sharing_message.pb.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_name_util.h"
@@ -159,12 +160,15 @@ class SharingMessageSenderTest : public testing::Test {
                                              kReceiverDeviceName);
   }
 
-  // Verifies that outgoing device, server, and ack messages fail upfront with
-  // `kInternalError` without triggering the Sync flare or channel sender.
+  // Verifies that outgoing device, iOS push, server, and ack messages fail
+  // upfront with `kInternalError` without triggering the Sync flare or channel
+  // sender.
   void ExpectImmediateSendFails() {
     SharingTargetDeviceInfo device_info = SetupReceiverDevice();
     EXPECT_CALL(mock_sync_flare_, Run).Times(0);
     EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+    EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+        .Times(0);
     EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToServerTarget)
         .Times(0);
 
@@ -174,6 +178,25 @@ class SharingMessageSenderTest : public testing::Test {
     sharing_message_sender_->SendMessageToDevice(
         device_info, kTimeToLive, components_sharing_message::SharingMessage(),
         device_callback.Get());
+
+    base::MockCallback<SharingMessageSender::ResponseCallback>
+        ios_push_callback;
+    EXPECT_CALL(ios_push_callback, Run(SharingSendMessageResult::kInternalError,
+                                       /*response=*/IsNull()));
+    sync_pb::UnencryptedSharingMessage ios_push_message;
+    ios_push_message.mutable_send_tab_message();
+    sharing_message_sender_->SendIosPushMessageToDevice(
+        device_info, std::move(ios_push_message), ios_push_callback.Get());
+
+    base::MockCallback<SharingMessageSender::ResponseCallback>
+        promo_push_callback;
+    EXPECT_CALL(promo_push_callback,
+                Run(SharingSendMessageResult::kInternalError,
+                    /*response=*/IsNull()));
+    sync_pb::UnencryptedSharingMessage promo_push_message;
+    promo_push_message.mutable_desktop_to_mobile_promo_message();
+    sharing_message_sender_->SendIosPushMessageToDevice(
+        device_info, std::move(promo_push_message), promo_push_callback.Get());
 
     base::MockCallback<SharingMessageSender::ResponseCallback> server_callback;
     EXPECT_CALL(server_callback, Run(SharingSendMessageResult::kInternalError,
@@ -855,8 +878,8 @@ TEST_F(SharingMessageSenderTest,
 }
 
 // Tests that when both `LocalDeviceInfo` and Sync are uninitialized, queued
-// acks flush as soon as `SHARING_MESSAGE` becomes active while regular messages
-// wait until `LocalDeviceInfo` is also initialized.
+// acks flush as soon as `SHARING_MESSAGE` becomes active while regular and iOS
+// push messages wait until `LocalDeviceInfo` is also initialized.
 TEST_F(SharingMessageSenderTest,
        PostponesMessagesWhenBothLocalDeviceInfoAndSyncNotReady) {
   fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
@@ -864,15 +887,23 @@ TEST_F(SharingMessageSenderTest,
       syncer::SyncService::TransportState::INITIALIZING);
   SharingTargetDeviceInfo device_info = SetupReceiverDevice();
 
+  sync_pb::UnencryptedSharingMessage ios_push_message;
+  ios_push_message.mutable_send_tab_message();
+
   base::MockCallback<SharingMessageSender::ResponseCallback> device_callback;
+  base::MockCallback<SharingMessageSender::ResponseCallback> ios_push_callback;
   base::MockCallback<SharingMessageSender::SendAckCallback> ack_callback;
   EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
   EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToServerTarget)
       .Times(0);
 
   sharing_message_sender_->SendMessageToDevice(
       device_info, kTimeToLive, components_sharing_message::SharingMessage(),
       device_callback.Get());
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(ios_push_message), ios_push_callback.Get());
   sharing_message_sender_->SendAckMessageToServerTarget(
       CreateTestServerChannel(), "original_message_id", /*response=*/nullptr,
       ack_callback.Get());
@@ -885,6 +916,8 @@ TEST_F(SharingMessageSenderTest,
           SharingSendMessageResult::kSuccessful, "ack_id",
           SharingChannelType::kServer));
   EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
   EXPECT_CALL(ack_callback, Run(SharingSendMessageResult::kSuccessful));
 
   test_sync_service_.SetMaxTransportState(
@@ -892,11 +925,18 @@ TEST_F(SharingMessageSenderTest,
   test_sync_service_.FireStateChanged();
   testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
 
-  // Once `LocalDeviceInfo` finishes initializing, the regular message is sent.
+  // Once `LocalDeviceInfo` finishes initializing, the regular and iOS push
+  // messages are sent.
   EXPECT_CALL(*mock_sharing_channel_sender_, SendMessageToFcmTarget)
       .WillOnce(base::test::RunOnceCallback<3>(
           SharingSendMessageResult::kSuccessful, kSenderMessageID,
           SharingChannelType::kFcmSenderId));
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .WillOnce(base::test::RunOnceCallback<2>(
+          SharingSendMessageResult::kSuccessful, "ios_push_id",
+          SharingChannelType::kIosPush));
+  EXPECT_CALL(ios_push_callback, Run(SharingSendMessageResult::kSuccessful,
+                                     /*response=*/IsNull()));
   fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(true);
 
   components_sharing_message::ResponseMessage expected_response;
@@ -1065,9 +1105,283 @@ TEST_F(SharingMessageSenderTest,
   EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kInternalError,
                                  /*response=*/IsNull()));
 
-  sharing_message_sender_->SendIosPushMessageToDevice(
-      device_info, std::move(message), mock_callback.Get());
+  base::OnceClosure cancel_callback =
+      sharing_message_sender_->SendIosPushMessageToDevice(
+          device_info, std::move(message), mock_callback.Get());
+  EXPECT_TRUE(cancel_callback.is_null());
   histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
                                       SharingSendMessageResult::kInternalError,
                                       1);
+}
+
+// Tests that iOS push messages are queued until `LocalDeviceInfoProvider` is
+// initialized and populated with sender metadata once ready.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_PostponedUntilLocalDeviceInfoReady) {
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  sync_pb::UnencryptedSharingMessage sent_message;
+  sent_message.mutable_send_tab_message()->set_destination_url(
+      "https://www.example.com/");
+
+  // Sending before `LocalDeviceInfoProvider` is ready should postpone the
+  // message without invoking the channel sender or response callback.
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  EXPECT_CALL(mock_sync_flare_, Run).Times(0);
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(sent_message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
+
+  // Once `LocalDeviceInfoProvider` becomes ready, the postponed message is
+  // populated with sender metadata and dispatched.
+  sync_pb::UnencryptedSharingMessage actual_sent_message;
+  EXPECT_CALL(
+      *mock_sharing_channel_sender_,
+      SendIosPushMessageToDevice(
+          testing::Property(&SharingTargetDeviceInfo::guid, kReceiverGUID),
+          testing::_, testing::_))
+      .WillOnce(testing::DoAll(
+          MoveArg<1>(&actual_sent_message),
+          base::test::RunOnceCallback<2>(SharingSendMessageResult::kSuccessful,
+                                         kSenderMessageID,
+                                         SharingChannelType::kIosPush)));
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kSuccessful,
+                                 /*response=*/IsNull()));
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(true);
+
+  const syncer::DeviceInfo* local_device =
+      fake_device_info_sync_service_.GetLocalDeviceInfoProvider()
+          ->GetLocalDeviceInfo();
+  ASSERT_TRUE(local_device);
+  EXPECT_EQ(local_device->guid(), actual_sent_message.sender_guid());
+  EXPECT_EQ(syncer::GetDeviceDisplayName(local_device),
+            actual_sent_message.sender_device_name());
+  EXPECT_EQ("https://www.example.com/",
+            actual_sent_message.send_tab_message().destination_url());
+}
+
+// Tests that iOS push messages fail immediately when `LocalDeviceInfo` is not
+// ready and the postpone kill switch is disabled.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_LocalDeviceInfoNotReady_FeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      kSharingPostponeSendingUntilLocalDeviceInfoReady);
+
+  base::HistogramTester histogram_tester;
+  fake_device_info_sync_service_.GetLocalDeviceInfoProvider()->SetReady(false);
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kInternalError,
+                                 /*response=*/IsNull()));
+
+  base::OnceClosure cancel_callback =
+      sharing_message_sender_->SendIosPushMessageToDevice(
+          device_info, std::move(message), mock_callback.Get());
+  EXPECT_TRUE(cancel_callback.is_null());
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kInternalError,
+                                      1);
+}
+
+// Tests that iOS push messages are queued during Sync startup (`START_DEFERRED`
+// and `CONFIGURING`), trigger the Sync flare, and flush once `ACTIVE`.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_PostponedUntilSharingMessageSyncActive) {
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::START_DEFERRED);
+
+  sync_pb::UnencryptedSharingMessage sent_message;
+  sent_message.mutable_send_tab_message()->set_destination_url(
+      "https://www.example.com/");
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  EXPECT_CALL(mock_sync_flare_, Run(syncer::SHARING_MESSAGE));
+
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(sent_message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
+
+  // Remains queued while Sync is configuring.
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::CONFIGURING);
+  test_sync_service_.FireStateChanged();
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
+
+  // Dispatched once Sync becomes active.
+  sync_pb::UnencryptedSharingMessage actual_sent_message;
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .WillOnce(testing::DoAll(
+          MoveArg<1>(&actual_sent_message),
+          base::test::RunOnceCallback<2>(SharingSendMessageResult::kSuccessful,
+                                         kSenderMessageID,
+                                         SharingChannelType::kIosPush)));
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kSuccessful,
+                                 /*response=*/IsNull()));
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+
+  const syncer::DeviceInfo* local_device =
+      fake_device_info_sync_service_.GetLocalDeviceInfoProvider()
+          ->GetLocalDeviceInfo();
+  ASSERT_TRUE(local_device);
+  EXPECT_EQ(local_device->guid(), actual_sent_message.sender_guid());
+  EXPECT_EQ(syncer::GetDeviceDisplayName(local_device),
+            actual_sent_message.sender_device_name());
+  EXPECT_EQ("https://www.example.com/",
+            actual_sent_message.send_tab_message().destination_url());
+}
+
+// Tests that an iOS push message cancelled while queued waiting for Sync is not
+// sent once Sync becomes active.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_CancelledWhileWaitingForSync) {
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::INITIALIZING);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+
+  base::OnceClosure cancel_callback =
+      sharing_message_sender_->SendIosPushMessageToDevice(
+          device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  ASSERT_FALSE(cancel_callback.is_null());
+  EXPECT_CALL(mock_callback,
+              Run(SharingSendMessageResult::kCancelled, /*response=*/IsNull()));
+  std::move(cancel_callback).Run();
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  // Activating Sync afterwards should skip the already-cancelled message.
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+}
+
+// Tests that a queued iOS push message fails immediately if Sync becomes
+// disabled while queued.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_FailsWhenSyncDisabledWhileQueued) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::INITIALIZING);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kInternalError,
+                                 /*response=*/IsNull()));
+  test_sync_service_.SetSignedOut();
+  test_sync_service_.FireStateChanged();
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kInternalError,
+                                      1);
+}
+
+// Tests that a queued unencrypted SendTab iOS push message fails instead of
+// sending if an explicit passphrase is detected once Sync becomes active.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_FailsWhenExplicitPassphraseDetectedOnActive) {
+  base::HistogramTester histogram_tester;
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::INITIALIZING);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_send_tab_message();
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+
+  // Sync finishes initializing and reports an explicit passphrase.
+  EXPECT_CALL(mock_callback, Run(SharingSendMessageResult::kInternalError,
+                                 /*response=*/IsNull()));
+  test_sync_service_.SetIsUsingExplicitPassphrase(true);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+  histogram_tester.ExpectUniqueSample("Sharing.SendMessageResult.IosPush",
+                                      SharingSendMessageResult::kInternalError,
+                                      1);
+}
+
+// Tests that non-SendTab iOS push notifications (such as desktop-to-mobile
+// promos) are still dispatched when an explicit passphrase is detected on Sync
+// activation.
+TEST_F(SharingMessageSenderTest,
+       SendIosPushMessageToDevice_DesktopToMobilePromoAllowedWithPassphrase) {
+  SharingTargetDeviceInfo device_info = SetupReceiverDevice();
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::INITIALIZING);
+
+  sync_pb::UnencryptedSharingMessage message;
+  message.mutable_desktop_to_mobile_promo_message()->set_promo_type(1);
+
+  base::MockCallback<SharingMessageSender::ResponseCallback> mock_callback;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .Times(0);
+  sharing_message_sender_->SendIosPushMessageToDevice(
+      device_info, std::move(message), mock_callback.Get());
+  testing::Mock::VerifyAndClearExpectations(&mock_callback);
+  testing::Mock::VerifyAndClearExpectations(mock_sharing_channel_sender_);
+
+  // Promo pushes are not blocked by an explicit passphrase and should be
+  // dispatched once Sync becomes active without failing `mock_callback`.
+  sync_pb::UnencryptedSharingMessage actual_sent_message;
+  EXPECT_CALL(mock_callback, Run).Times(0);
+  EXPECT_CALL(*mock_sharing_channel_sender_, SendIosPushMessageToDevice)
+      .WillOnce(MoveArg<1>(&actual_sent_message));
+  test_sync_service_.SetIsUsingExplicitPassphrase(true);
+  test_sync_service_.SetMaxTransportState(
+      syncer::SyncService::TransportState::ACTIVE);
+  test_sync_service_.FireStateChanged();
+
+  ASSERT_TRUE(actual_sent_message.has_desktop_to_mobile_promo_message());
+  EXPECT_EQ(1,
+            actual_sent_message.desktop_to_mobile_promo_message().promo_type());
 }
