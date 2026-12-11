@@ -65,14 +65,8 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
   return details;
 }
 
-}  // namespace
-
-const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
+std::vector<ModuleIdDetail> MakeLegacyModuleIdDetails(bool is_managed_profile,
                                                       Profile* profile) {
-  if (IsWidgetPlatformEnabled(profile ? profile->GetPrefs() : nullptr)) {
-    return MakeWidgetIdDetails(is_managed_profile, profile);
-  }
-
   std::vector<ModuleIdDetail> details;
 
   if (IsGoogleCalendarModuleEnabled(is_managed_profile, profile)) {
@@ -120,6 +114,29 @@ const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
   }
 
   return details;
+}
+
+}  // namespace
+
+const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
+                                                      Profile* profile) {
+  if (IsWidgetPlatformEnabled(profile ? profile->GetPrefs() : nullptr)) {
+    return MakeWidgetIdDetails(is_managed_profile, profile);
+  }
+
+  return MakeLegacyModuleIdDetails(is_managed_profile, profile);
+}
+
+std::vector<std::string> MakeLegacyModuleIds(bool is_managed_profile,
+                                             Profile* profile) {
+  std::vector<ModuleIdDetail> details =
+      MakeLegacyModuleIdDetails(is_managed_profile, profile);
+  std::vector<std::string> ids;
+  ids.reserve(details.size());
+  for (auto& detail : details) {
+    ids.push_back(std::move(detail.id_));
+  }
+  return ids;
 }
 
 bool HasModulesEnabled(const std::vector<ModuleIdDetail> module_id_details,

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -22,9 +23,11 @@
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
+#include "components/search/ntp_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -80,44 +83,95 @@ base::DictValue MakeDefaultWidgetLayoutEntry(std::string_view module_id) {
       .Set(ntp::kWidgetEnabledKey, true);
 }
 
-// Builds the initial `presets` dictionary containing all built-in presets with
-// their default layouts (`"classic"` starts empty with zero enabled widgets;
-// `"productivity"` starts with Google Calendar, Drive, and Launchpad enabled).
-// Future built-in presets add an entry to `kBuiltInPresets` and their default
-// `layout` list here.
-base::DictValue BuildInitialPresetsDict() {
-  base::DictValue presets;
-  presets.Set(
-      ntp::kClassicWidgetPresetId,
-      base::DictValue().Set(ntp::kWidgetPresetLayoutKey, base::ListValue()));
-  presets.Set(
-      ntp::kProductivityWidgetPresetId,
-      base::DictValue().Set(
-          ntp::kWidgetPresetLayoutKey,
-          base::ListValue()
-              .Append(MakeDefaultWidgetLayoutEntry(
-                  ntp_modules::kGoogleCalendarModuleId))
-              .Append(MakeDefaultWidgetLayoutEntry(ntp_modules::kDriveModuleId))
-              .Append(MakeDefaultWidgetLayoutEntry(
-                  ntp_modules::kLaunchpadModuleId))));
-  return presets;
+// Builds the initial layout for the `classic` preset. Its default is empty;
+// when legacy NTP modules are visible, it is seeded with the profile's
+// currently enabled legacy modules in legacy NTP order
+// (`ntp_features::GetModulesOrder()` -> `ntp_modules::kOrderedModuleIds` ->
+// remaining legacy module IDs in sorted order).
+base::ListValue BuildInitialClassicLayout(
+    const PrefService* pref_service,
+    const WidgetPlatformPageHandler::LegacyModuleIdsGetter&
+        legacy_module_ids_getter) {
+  if (!legacy_module_ids_getter ||
+      !pref_service->FindPreference(prefs::kNtpModulesVisible) ||
+      !pref_service->GetBoolean(prefs::kNtpModulesVisible)) {
+    return {};
+  }
+
+  std::set<std::string> remaining;
+  for (const std::string& id : legacy_module_ids_getter.Run()) {
+    if (!id.empty()) {
+      remaining.insert(id);
+    }
+  }
+  if (remaining.empty()) {
+    return {};
+  }
+  for (const char* pref_name :
+       {prefs::kNtpDisabledModules, prefs::kNtpHiddenModules}) {
+    if (!pref_service->FindPreference(pref_name)) {
+      continue;
+    }
+    for (const base::Value& value : pref_service->GetList(pref_name)) {
+      if (value.is_string()) {
+        remaining.erase(value.GetString());
+      }
+    }
+  }
+
+  base::ListValue layout;
+  for (const std::string& id : ntp_features::GetModulesOrder()) {
+    if (remaining.erase(id) > 0) {
+      layout.Append(MakeDefaultWidgetLayoutEntry(id));
+    }
+  }
+  for (std::string_view id : ntp_modules::kOrderedModuleIds) {
+    if (remaining.erase(std::string(id)) > 0) {
+      layout.Append(MakeDefaultWidgetLayoutEntry(id));
+    }
+  }
+  for (const std::string& id : remaining) {
+    layout.Append(MakeDefaultWidgetLayoutEntry(id));
+  }
+  return layout;
 }
 
-// Ensures every built-in preset exists inside `root.presets`. Returns true if
-// any entry was added.
-bool PopulateMissingBuiltInPresets(base::DictValue& root) {
+// Ensures every built-in preset exists inside `root.presets` (`"classic"`
+// defaults to empty and is seeded with enabled legacy modules; `"productivity"`
+// starts with Google Calendar, Drive, and Launchpad enabled). Future built-in
+// presets add an entry to `kBuiltInPresets` and their default `layout` here.
+// Returns true if any entry was added.
+bool PopulateMissingBuiltInPresets(
+    base::DictValue& root,
+    const PrefService* pref_service,
+    const WidgetPlatformPageHandler::LegacyModuleIdsGetter&
+        legacy_module_ids_getter) {
   bool modified = false;
   base::DictValue* presets = root.FindDict(ntp::kWidgetPlatformPresetsKey);
   if (!presets) {
     presets = root.EnsureDict(ntp::kWidgetPlatformPresetsKey);
     modified = true;
   }
-  base::DictValue defaults = BuildInitialPresetsDict();
-  for (auto [id, value] : defaults) {
-    if (!presets->FindDict(id)) {
-      presets->Set(id, std::move(value));
-      modified = true;
-    }
+  if (!presets->FindDict(ntp::kClassicWidgetPresetId)) {
+    presets->Set(
+        ntp::kClassicWidgetPresetId,
+        base::DictValue().Set(
+            ntp::kWidgetPresetLayoutKey,
+            BuildInitialClassicLayout(pref_service, legacy_module_ids_getter)));
+    modified = true;
+  }
+  if (!presets->FindDict(ntp::kProductivityWidgetPresetId)) {
+    presets->Set(
+        ntp::kProductivityWidgetPresetId,
+        base::DictValue().Set(ntp::kWidgetPresetLayoutKey,
+                              base::ListValue()
+                                  .Append(MakeDefaultWidgetLayoutEntry(
+                                      ntp_modules::kGoogleCalendarModuleId))
+                                  .Append(MakeDefaultWidgetLayoutEntry(
+                                      ntp_modules::kDriveModuleId))
+                                  .Append(MakeDefaultWidgetLayoutEntry(
+                                      ntp_modules::kLaunchpadModuleId))));
+    modified = true;
   }
   return modified;
 }
@@ -291,8 +345,10 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
         pending_page_handler,
     mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
     PrefService* pref_service,
-    const std::vector<ntp::ModuleIdDetail>& module_id_details)
+    const std::vector<ntp::ModuleIdDetail>& module_id_details,
+    LegacyModuleIdsGetter legacy_module_ids_getter)
     : pref_service_(pref_service),
+      legacy_module_ids_getter_(std::move(legacy_module_ids_getter)),
       page_(std::move(pending_page)),
       receiver_(this, std::move(pending_page_handler)) {
   CHECK(pref_service_);
@@ -323,7 +379,8 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   const base::DictValue& current =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   base::DictValue updated = current.Clone();
-  bool modified = PopulateMissingBuiltInPresets(updated);
+  bool modified = PopulateMissingBuiltInPresets(updated, pref_service_,
+                                                legacy_module_ids_getter_);
 
   // Without an active preset, onboarding starts by previewing `classic`.
   if (!GetStoredActivePresetId(updated).has_value()) {
@@ -447,7 +504,7 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
   }
 
   base::DictValue root = current.Clone();
-  PopulateMissingBuiltInPresets(root);
+  PopulateMissingBuiltInPresets(root, pref_service_, legacy_module_ids_getter_);
   root.Set(ntp::kWidgetPlatformActivePresetIdKey, preset_id);
   root.Set(ntp::kWidgetPlatformPreviewingKey, previewing);
   pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(root));

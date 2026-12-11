@@ -450,5 +450,11 @@ void NewTabPageMojoHandlers::CreatePageHandler(
         pending_page_handler) {
   widget_platform_page_handler_ = std::make_unique<WidgetPlatformPageHandler>(
       std::move(pending_page_handler), std::move(pending_page),
-      profile_->GetPrefs(), module_id_details_);
+      profile_->GetPrefs(), module_id_details_,
+      base::BindRepeating(
+          [](Profile* profile) {
+            return ntp::MakeLegacyModuleIds(ntp::IsManagedProfile(profile),
+                                            profile);
+          },
+          base::Unretained(profile_)));
 }

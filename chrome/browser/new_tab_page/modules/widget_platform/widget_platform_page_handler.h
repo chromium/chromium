@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
@@ -24,7 +25,8 @@ class PrefService;
 
 namespace ntp {
 
-// Built-in preset ID for the initial default preset (zero modules enabled).
+// Built-in preset ID for the initial default preset (defaults to empty and is
+// seeded from enabled legacy NTP modules when first initialized).
 inline constexpr char kClassicWidgetPresetId[] = "classic";
 
 // Built-in preset ID for the productivity preset (Google Calendar, Drive, and
@@ -76,13 +78,20 @@ void SetFocusModeEnabled(PrefService* pref_service, bool enabled);
 class WidgetPlatformPageHandler
     : public ntp::widget_platform::mojom::PageHandler {
  public:
-  // `pref_service` must outlive this handler.
+  using LegacyModuleIdsGetter =
+      base::RepeatingCallback<std::vector<std::string>()>;
+
+  // `pref_service` must outlive this handler. `module_id_details` lists widgets
+  // eligible on the widget platform; `legacy_module_ids_getter` returns enabled
+  // legacy NTP module IDs and is invoked lazily only when initializing the
+  // `classic` preset for the first time.
   WidgetPlatformPageHandler(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler,
       mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
       PrefService* pref_service,
-      const std::vector<ntp::ModuleIdDetail>& module_id_details);
+      const std::vector<ntp::ModuleIdDetail>& module_id_details,
+      LegacyModuleIdsGetter legacy_module_ids_getter);
 
   WidgetPlatformPageHandler(const WidgetPlatformPageHandler&) = delete;
   WidgetPlatformPageHandler& operator=(const WidgetPlatformPageHandler&) =
@@ -114,6 +123,7 @@ class WidgetPlatformPageHandler
 
   raw_ptr<PrefService> const pref_service_;
   std::set<std::string> eligible_module_ids_;
+  LegacyModuleIdsGetter legacy_module_ids_getter_;
 
   mojo::Remote<ntp::widget_platform::mojom::Page> page_;
   mojo::Receiver<ntp::widget_platform::mojom::PageHandler> receiver_;

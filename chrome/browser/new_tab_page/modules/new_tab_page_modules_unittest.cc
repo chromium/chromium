@@ -673,3 +673,28 @@ TEST_F(
       HasModuleId(unmanaged_details, ntp_modules::kRecentlyClosedModuleId));
   EXPECT_FALSE(HasModuleId(unmanaged_details, ntp_modules::kTabGroupsModuleId));
 }
+
+TEST_F(NewTabPageModulesTest,
+       MakeLegacyModuleIds_IgnoresWidgetPlatformWidgets) {
+  base::test::ScopedFeatureList features;
+  const std::vector<base::test::FeatureRef> enabled_features = {
+      ntp_features::kNtpMostRelevantTabResumptionModule,
+      ntp_features::kNtpTabGroupsModule,
+      ntp_features::kNtpWidgetPlatform,
+      launchpad::features::kLaunchpad,
+  };
+  features.InitWithFeatures(enabled_features,
+                            ntp::ComputeDisabledFeaturesList(
+                                ntp::kAllModuleFeatures, enabled_features));
+  identity_test_env().SetCookieAccounts(
+      {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
+
+  // Even when `kNtpWidgetPlatform` enables Calendar, Drive, and Launchpad in
+  // `MakeModuleIdDetails()`, `MakeLegacyModuleIds()` returns only the profile's
+  // enabled legacy modules.
+  EXPECT_EQ(
+      ntp::MakeLegacyModuleIds(/*is_managed_profile=*/false,
+                               /*profile=*/&profile()),
+      (std::vector<std::string>{ntp_modules::kMostRelevantTabResumptionModuleId,
+                                ntp_modules::kTabGroupsModuleId}));
+}

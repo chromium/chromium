@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
@@ -130,6 +131,9 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
  protected:
   void SetUp() override {
     ntp_prefs::RegisterProfilePrefs(prefs_.registry());
+    prefs_.registry()->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
+    prefs_.registry()->RegisterListPref(prefs::kNtpDisabledModules);
+    prefs_.registry()->RegisterListPref(prefs::kNtpHiddenModules);
     module_id_details_ = {
         ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
         ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
@@ -137,7 +141,22 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
         ntp::ModuleIdDetail(ntp_modules::kTabGroupsModuleId, 0),
         ntp::ModuleIdDetail(ntp_modules::kLaunchpadModuleId, 0),
     };
+    legacy_module_ids_ = {
+        ntp_modules::kGoogleCalendarModuleId,
+        ntp_modules::kDriveModuleId,
+        ntp_modules::kMostRelevantTabResumptionModuleId,
+        ntp_modules::kTabGroupsModuleId,
+    };
     CreateHandler();
+  }
+
+  WidgetPlatformPageHandler::LegacyModuleIdsGetter MakeLegacyModuleIdsGetter() {
+    return base::BindRepeating(
+        [](WidgetPlatformPageHandlerTest* test) {
+          ++test->legacy_module_ids_getter_call_count_;
+          return test->legacy_module_ids_;
+        },
+        base::Unretained(this));
   }
 
   void CreateHandler() {
@@ -146,7 +165,8 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
     mock_page_ = std::make_unique<testing::StrictMock<MockPage>>();
     handler_ = std::make_unique<WidgetPlatformPageHandler>(
         handler_receiver_.BindNewPipeAndPassReceiver(),
-        mock_page_->BindAndGetRemote(), &prefs_, module_id_details_);
+        mock_page_->BindAndGetRemote(), &prefs_, module_id_details_,
+        MakeLegacyModuleIdsGetter());
   }
 
   template <typename Action>
@@ -200,6 +220,8 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
   base::test::SingleThreadTaskEnvironment task_environment_;
   TestingPrefServiceSimple prefs_;
   std::vector<ntp::ModuleIdDetail> module_id_details_;
+  std::vector<std::string> legacy_module_ids_;
+  int legacy_module_ids_getter_call_count_ = 0;
   mojo::Remote<ntp::widget_platform::mojom::PageHandler> handler_receiver_;
   std::unique_ptr<testing::StrictMock<MockPage>> mock_page_;
   std::unique_ptr<WidgetPlatformPageHandler> handler_;
@@ -207,14 +229,22 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdateInitializesBuiltInPresetsOnceAndPreviewsClassic) {
-  // First call initializes built-in presets (`presets.classic.layout` to `[]`
-  // and `presets.productivity.layout` to its default enabled widgets), starts
+  // First call initializes built-in presets (`presets.classic.layout` seeded
+  // from enabled legacy modules excluding widget-only Launchpad, and
+  // `presets.productivity.layout` to its default enabled widgets), starts
   // previewing `classic`, and sends exactly ONE push.
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
   EXPECT_FALSE(state->browse_widgets_dismissed);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_THAT(state->layout, IsEmpty());
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true),
+          MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true)));
   EXPECT_TRUE(state->previewing);
 
   const base::DictValue& root =
@@ -223,7 +253,16 @@ TEST_F(WidgetPlatformPageHandlerTest,
   const base::ListValue* saved_classic =
       GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
   ASSERT_TRUE(saved_classic);
-  EXPECT_TRUE(saved_classic->empty());
+  ASSERT_EQ(saved_classic->size(), 4u);
+  EXPECT_EQ((*saved_classic)[0].GetDict(),
+            MakeLayoutEntry(ntp_modules::kGoogleCalendarModuleId, 1, 1, true));
+  EXPECT_EQ((*saved_classic)[1].GetDict(),
+            MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
+  EXPECT_EQ((*saved_classic)[2].GetDict(),
+            MakeLayoutEntry(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true));
+  EXPECT_EQ((*saved_classic)[3].GetDict(),
+            MakeLayoutEntry(ntp_modules::kTabGroupsModuleId, 1, 1, true));
 
   const base::ListValue* saved_productivity =
       GetSavedPresetLayout(ntp::kProductivityWidgetPresetId);
@@ -360,7 +399,7 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPreset) {
   const base::ListValue* saved =
       GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
   ASSERT_TRUE(saved);
-  EXPECT_TRUE(saved->empty());
+  EXPECT_EQ(saved->size(), 4u);
 
   // Repeating the same preset ID and previewing value sends no update.
   handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
@@ -433,7 +472,14 @@ TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetToProductivity) {
 
   ASSERT_TRUE(state);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
-  EXPECT_THAT(state->layout, IsEmpty());
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true),
+          MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true)));
 
   EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
       .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
@@ -747,7 +793,8 @@ TEST_F(WidgetPlatformPageHandlerTest, SyncsChangesAcrossMultipleHandlers) {
   mojo::Remote<ntp::widget_platform::mojom::PageHandler> second_remote;
   WidgetPlatformPageHandler second_handler(
       second_remote.BindNewPipeAndPassReceiver(),
-      second_page.BindAndGetRemote(), &prefs_, module_id_details_);
+      second_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter());
 
   WidgetPlatformStatePtr first_state;
   WidgetPlatformStatePtr second_state;
@@ -1047,7 +1094,6 @@ TEST_F(WidgetPlatformPageHandlerTest,
        FocusModeDisabledWhenModulesVisibleManaged) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
-  prefs_.registry()->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
   prefs_.SetManagedPref(prefs::kNtpModulesVisible, base::Value(false));
 
   EXPECT_CALL(*mock_page_, SetFocusModeEnabled).Times(0);
@@ -1294,7 +1340,8 @@ TEST_F(WidgetPlatformPageHandlerTest,
   mojo::Remote<ntp::widget_platform::mojom::PageHandler> second_remote;
   WidgetPlatformPageHandler second_handler(
       second_remote.BindNewPipeAndPassReceiver(),
-      second_page.BindAndGetRemote(), &prefs_, module_id_details_);
+      second_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter());
 
   WidgetPlatformStatePtr first_state;
   WidgetPlatformStatePtr second_state;
@@ -1363,6 +1410,252 @@ TEST_F(WidgetPlatformPageHandlerTest,
   ASSERT_EQ(saved->size(), 1u);
   EXPECT_EQ((*saved)[0].GetDict(),
             MakeLayoutEntry(ntp_modules::kLaunchpadModuleId, 2, 1, true));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicSeedsEmptyWhenLegacyModulesHidden) {
+  prefs_.SetBoolean(prefs::kNtpModulesVisible, false);
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_THAT(state->layout, IsEmpty());
+
+  const base::ListValue* saved_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved_classic);
+  EXPECT_TRUE(saved_classic->empty());
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicSeedsOnlyEnabledNonHiddenLegacyModules) {
+  base::ListValue disabled;
+  disabled.Append(ntp_modules::kDriveModuleId);
+  disabled.Append(123);  // Non-string entries are ignored.
+  prefs_.SetList(prefs::kNtpDisabledModules, std::move(disabled));
+
+  base::ListValue hidden;
+  hidden.Append(ntp_modules::kMostRelevantTabResumptionModuleId);
+  prefs_.SetList(prefs::kNtpHiddenModules, std::move(hidden));
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicSeedsFromLegacyModuleIdsIndependentlyOfEligibleModules) {
+  // Simulate widget-platform eligible widgets diverging from legacy modules:
+  // Calendar and Launchpad are eligible on the widget platform but were not
+  // enabled in legacy NTP, while Tab Resumption was enabled in legacy NTP but
+  // is not currently eligible on the widget platform.
+  module_id_details_ = {
+      ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kLaunchpadModuleId, 0),
+  };
+  legacy_module_ids_ = {
+      ntp_modules::kDriveModuleId,
+      ntp_modules::kMostRelevantTabResumptionModuleId,
+      "",
+      ntp_modules::kDriveModuleId,
+  };
+  CreateHandler();
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  // Only currently eligible widgets are pushed to the page.
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kDriveModuleId, 1, 1, true)));
+
+  // Stored pref preserves enabled legacy modules without seeding widget-only
+  // entries (Calendar, Launchpad).
+  const base::ListValue* saved_classic =
+      GetSavedPresetLayout(ntp::kClassicWidgetPresetId);
+  ASSERT_TRUE(saved_classic);
+  ASSERT_EQ(saved_classic->size(), 2u);
+  EXPECT_EQ((*saved_classic)[0].GetDict(),
+            MakeLayoutEntry(ntp_modules::kDriveModuleId, 1, 1, true));
+  EXPECT_EQ((*saved_classic)[1].GetDict(),
+            MakeLayoutEntry(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true));
+
+  // If Tab Resumption later becomes eligible on the widget platform, it is
+  // surfaced from the preserved `classic` layout.
+  module_id_details_.emplace_back(
+      ntp_modules::kMostRelevantTabResumptionModuleId, 0);
+  CreateHandler();
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, ClassicSeedingFollowsLegacyModuleOrder) {
+  module_id_details_ = {
+      ntp::ModuleIdDetail(ntp_modules::kTabGroupsModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kDummyModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kMostRelevantTabResumptionModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
+      ntp::ModuleIdDetail(ntp_modules::kLaunchpadModuleId, 0),
+  };
+  legacy_module_ids_ = {
+      ntp_modules::kTabGroupsModuleId,
+      ntp_modules::kDummyModuleId,
+      ntp_modules::kMostRelevantTabResumptionModuleId,
+      ntp_modules::kDriveModuleId,
+      ntp_modules::kGoogleCalendarModuleId,
+  };
+  CreateHandler();
+
+  // Without Finch order: `kOrderedModuleIds` order followed by remaining
+  // `legacy_module_ids_` in sorted order.
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true),
+          MatchesLayoutItem(ntp_modules::kDummyModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true)));
+
+  // Reset presets and verify Finch `kNtpModulesOrder` takes precedence over
+  // `kOrderedModuleIds` and `legacy_module_ids_`.
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, base::DictValue());
+  }));
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      ntp_features::kNtpModulesOrder,
+      {{ntp_features::kNtpModulesOrderParam,
+        "tab_resumption,tab_groups,launchpad"}});
+
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(
+      state->layout,
+      ElementsAre(
+          MatchesLayoutItem(ntp_modules::kMostRelevantTabResumptionModuleId, 1,
+                            1, true),
+          MatchesLayoutItem(ntp_modules::kTabGroupsModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kGoogleCalendarModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDriveModuleId, 1, 1, true),
+          MatchesLayoutItem(ntp_modules::kDummyModuleId, 1, 1, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicSeedingHappensOnlyOnceAndDoesNotOverwriteEmptyClassic) {
+  // Pre-existing empty `classic` layout is preserved and never re-seeded.
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, base::ListValue()));
+  }));
+
+  WidgetPlatformStatePtr state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(state->layout, IsEmpty());
+
+  // Changing legacy prefs after initial seeding does not alter `classic`.
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, base::DictValue());
+  }));
+  prefs_.SetList(prefs::kNtpDisabledModules,
+                 base::ListValue()
+                     .Append(ntp_modules::kGoogleCalendarModuleId)
+                     .Append(ntp_modules::kMostRelevantTabResumptionModuleId)
+                     .Append(ntp_modules::kTabGroupsModuleId));
+
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kDriveModuleId, 1, 1, true)));
+
+  prefs_.SetList(prefs::kNtpDisabledModules, base::ListValue());
+  state = CaptureUpdateState();
+  ASSERT_TRUE(state);
+  EXPECT_THAT(state->layout, ElementsAre(MatchesLayoutItem(
+                                 ntp_modules::kDriveModuleId, 1, 1, true)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicDefaultsEmptyWhenLegacyPrefsUnregistered) {
+  TestingPrefServiceSimple minimal_prefs;
+  ntp_prefs::RegisterProfilePrefs(minimal_prefs.registry());
+
+  testing::StrictMock<MockPage> page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> remote;
+  WidgetPlatformPageHandler handler(
+      remote.BindNewPipeAndPassReceiver(), page.BindAndGetRemote(),
+      &minimal_prefs, module_id_details_, MakeLegacyModuleIdsGetter());
+
+  WidgetPlatformStatePtr state;
+  EXPECT_CALL(page, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
+  handler.UpdateWidgetPlatformState();
+  task_environment_.RunUntilIdle();
+
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_THAT(state->layout, IsEmpty());
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       ClassicSeedingComputesLegacyModuleIdsLazily) {
+  // Constructing the handler does not invoke the getter.
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 0);
+
+  // Pre-existing `classic` preset does not invoke the getter.
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(
+        ntp_prefs::kNtpWidgetPlatformPresets,
+        MakePresetsPref(ntp::kClassicWidgetPresetId,
+                        ntp::kClassicWidgetPresetId, base::ListValue()));
+  }));
+  EXPECT_TRUE(CaptureUpdateState());
+  EXPECT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  }));
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 0);
+
+  // Hidden legacy modules seed an empty `classic` layout without invoking the
+  // getter.
+  prefs_.SetBoolean(prefs::kNtpModulesVisible, false);
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, base::DictValue());
+  }));
+  EXPECT_TRUE(CaptureUpdateState());
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 0);
+
+  // When `classic` needs initial seeding with legacy modules visible, the
+  // getter runs once and is not invoked again on subsequent updates.
+  prefs_.SetBoolean(prefs::kNtpModulesVisible, true);
+  ASSERT_TRUE(CapturePush([&] {
+    prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, base::DictValue());
+  }));
+  EXPECT_TRUE(CaptureUpdateState());
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
+
+  EXPECT_TRUE(CaptureUpdateState());
+  EXPECT_TRUE(CapturePush([&] {
+    handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  }));
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
 }
 
 }  // namespace

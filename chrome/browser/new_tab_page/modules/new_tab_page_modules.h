@@ -36,6 +36,11 @@ struct ModuleIdDetail {
 const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
                                                       Profile* profile);
 
+// Returns the IDs of enabled legacy NTP modules for `profile`, regardless of
+// whether `ntp_features::kNtpWidgetPlatform` is enabled.
+std::vector<std::string> MakeLegacyModuleIds(bool is_managed_profile,
+                                             Profile* profile);
+
 // Modules are considered enabled if there are actual modules enabled and
 // account credentials are available (as most modules won't have data to
 // render otherwise) or if the "--signed-out-ntp-modules" command line switch
