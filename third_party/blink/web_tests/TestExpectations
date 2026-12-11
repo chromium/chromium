@@ -1083,6 +1083,7 @@ crbug.com/359703395 external/wpt/css/css-shadow/host-has-001.tentative.html [ Fa
 crbug.com/359703395 external/wpt/css/css-shadow/host-has-002.tentative.html [ Failure ]
 crbug.com/359703395 external/wpt/css/css-shadow/host-has-003.tentative.html [ Failure ]
 crbug.com/448972968 external/wpt/css/css-shadow/part/exportparts-layered.html [ Failure ]
+crbug.com/594125106 external/wpt/css/css-shadow/slotted-details-content-before.html [ Failure ]
 crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-001.html [ Failure ]
 crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-002.html [ Failure ]
 crbug.com/393395931 external/wpt/css/css-shadow/slotted-has-003.html [ Failure ]
