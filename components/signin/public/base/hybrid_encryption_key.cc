@@ -9,7 +9,6 @@
 #include "components/signin/public/base/hybrid_encryption_key.pb.h"
 #include "components/signin/public/base/tink_key.pb.h"
 #include "crypto/hpke.h"
-#include "third_party/boringssl/src/include/openssl/curve25519.h"
 
 namespace {
 
@@ -78,7 +77,7 @@ std::vector<uint8_t> HybridEncryptionKey::EncryptForTesting(
 
 HybridEncryptionKey::HybridEncryptionKey(base::span<const uint8_t> private_key)
     : private_key_(crypto::keypair::PrivateKey::FromX25519PrivateKey(
-          base::span<const uint8_t, X25519_PRIVATE_KEY_LEN>(private_key))) {
+          *private_key.to_fixed_extent<32>())) {
   CHECK_IS_TEST();
 }
 

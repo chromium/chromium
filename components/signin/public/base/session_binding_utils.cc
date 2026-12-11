@@ -26,8 +26,6 @@
 #include "crypto/sign.h"
 #include "net/device_bound_sessions/session_binding_utils.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
-#include "third_party/boringssl/src/include/openssl/bn.h"
-#include "third_party/boringssl/src/include/openssl/ecdsa.h"
 #include "url/gurl.h"
 
 namespace signin {

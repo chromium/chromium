@@ -28,8 +28,8 @@
 #include "components/web_package/signed_web_bundles/signed_web_bundle_signature_stack.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_signature_stack_entry.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_utils.h"
+#include "crypto/hash.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
-#include "third_party/boringssl/src/include/openssl/sha.h"
 
 namespace web_package {
 
@@ -57,7 +57,7 @@ ValidateWebBundleId(const std::string& web_bundle_id,
 }  // namespace
 
 SignedWebBundleSignatureVerifier::SignedWebBundleSignatureVerifier() {
-  static_assert(kSHA512DigestLength == SHA512_DIGEST_LENGTH);
+  static_assert(kSHA512DigestLength == crypto::hash::kSha512Size);
 }
 
 SignedWebBundleSignatureVerifier::~SignedWebBundleSignatureVerifier() {

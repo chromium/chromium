@@ -27,8 +27,6 @@
 #include "net/base/features.h"
 #include "net/base/url_util.h"
 #include "net/device_bound_sessions/jwk_utils.h"
-#include "third_party/boringssl/src/include/openssl/bn.h"
-#include "third_party/boringssl/src/include/openssl/ecdsa.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 

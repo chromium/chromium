@@ -8,7 +8,6 @@
 #include "components/signin/public/base/hybrid_encryption_key_test_utils.h"
 #include "components/signin/public/base/tink_key.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/boringssl/src/include/openssl/hpke.h"
 
 TEST(HybridEncryptionKeyTest, ConstructingNewKeyMakesDifferentKey) {
   HybridEncryptionKey key1 = HybridEncryptionKey();
