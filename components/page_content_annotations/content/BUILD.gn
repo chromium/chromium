@@ -18,11 +18,24 @@ source_set("producer") {
   sources = [
     "logical_page_handle.cc",
     "logical_page_handle.h",
-    "page_context.cc",
-    "page_context.h",
     "producer.h",
   ]
+  public_deps = [ "//base" ]
+  deps = [ "//content/public/browser" ]
+}
+
+source_set("page_context") {
+  visibility = [
+    ":content",
+    ":producer_unit_tests",
+    ":unit_tests",
+  ]
+  sources = [
+    "page_context.cc",
+    "page_context.h",
+  ]
   public_deps = [
+    ":producer",
     "//base",
     "//content/public/browser",
   ]
@@ -69,6 +82,7 @@ source_set("content") {
   ]
 
   deps = [
+    ":page_context",
     "//components/continuous_search/browser",
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/core:page_content",
@@ -151,6 +165,7 @@ source_set("producer_unit_tests") {
     "producer_unittest.cc",
   ]
   deps = [
+    ":page_context",
     ":producer",
     "//base/test:test_support",
     "//content/test:test_support",
@@ -173,6 +188,7 @@ source_set("unit_tests") {
   deps = [
     ":content",
     ":metrics",
+    ":page_context",
     ":page_embeddings",
     ":producer",
     ":producer_unit_tests",

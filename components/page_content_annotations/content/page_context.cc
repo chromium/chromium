@@ -19,7 +19,19 @@ PageContext::PageContext(content::Page& page)
 PageContext::~PageContext() = default;
 
 // static
-void PageContext::ClearLogicalPageHandle(content::Page& page) {
+void PageContext::ClearLogicalPageHandle(
+    base::PassKey<AnnotatedPageContentRequest>,
+    content::Page& page) {
+  ClearLogicalPageHandleImpl(page);
+}
+
+// static
+void PageContext::ClearLogicalPageHandleForTesting(content::Page& page) {
+  ClearLogicalPageHandleImpl(page);
+}
+
+// static
+void PageContext::ClearLogicalPageHandleImpl(content::Page& page) {
   if (GetForPage(page)) {
     DeleteForPage(page);
   }

@@ -53,7 +53,7 @@ TEST_F(LogicalPageHandleTest,
           cancelled_future.GetCallback());
   cancelled_sub.reset();
 
-  PageContext::ClearLogicalPageHandle(page);
+  PageContext::ClearLogicalPageHandleForTesting(page);
   EXPECT_TRUE(invalidating_future.IsReady());
   EXPECT_FALSE(logical_page);
   EXPECT_FALSE(cancelled_future.IsReady());
@@ -108,7 +108,7 @@ TEST_F(LogicalPageHandleTest,
   base::CallbackListSubscription second_sub =
       logical_page.RegisterWillInvalidateCallback(second_future.GetCallback());
 
-  PageContext::ClearLogicalPageHandle(page);
+  PageContext::ClearLogicalPageHandleForTesting(page);
   EXPECT_TRUE(first_future.IsReady());
   EXPECT_TRUE(second_future.IsReady());
 }

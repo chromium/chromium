@@ -27,6 +27,7 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/pass_key.h"
 #include "build/build_config.h"
 #include "components/content_extraction/content/browser/inner_text.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
@@ -215,13 +216,15 @@ AnnotatedPageContentRequest::AnnotatedPageContentRequest(
 AnnotatedPageContentRequest::~AnnotatedPageContentRequest() {
   ResetOutgoingPageState();
   if (primary_page_) {
-    PageContext::ClearLogicalPageHandle(*primary_page_);
+    PageContext::ClearLogicalPageHandle(
+        base::PassKey<AnnotatedPageContentRequest>(), *primary_page_);
   }
   if (web_contents()) {
     CHECK(!web_contents()->IsBeingDestroyed());
     content::Page& current_page = web_contents()->GetPrimaryPage();
     if (primary_page_.get() != &current_page) {
-      PageContext::ClearLogicalPageHandle(current_page);
+      PageContext::ClearLogicalPageHandle(
+          base::PassKey<AnnotatedPageContentRequest>(), current_page);
     }
   }
 }
@@ -251,7 +254,8 @@ void AnnotatedPageContentRequest::PrimaryPageWillBeDeactivated(
   // in BFCache or pending deletion).
   primary_page_ = page.GetWeakPtr();
   ResetOutgoingPageState();
-  PageContext::ClearLogicalPageHandle(page);
+  PageContext::ClearLogicalPageHandle(
+      base::PassKey<AnnotatedPageContentRequest>(), page);
 }
 
 void AnnotatedPageContentRequest::PrimaryPageChanged(content::Page& page) {
@@ -266,7 +270,8 @@ void AnnotatedPageContentRequest::PrimaryPageChanged(content::Page& page) {
         std::exchange(primary_page_, page.GetWeakPtr());
     ResetOutgoingPageState();
     if (old_page && old_page.get() != &page) {
-      PageContext::ClearLogicalPageHandle(*old_page);
+      PageContext::ClearLogicalPageHandle(
+          base::PassKey<AnnotatedPageContentRequest>(), *old_page);
     }
     return;
   }
@@ -490,9 +495,11 @@ void AnnotatedPageContentRequest::ResetForNewNavigation(bool is_same_document) {
   navigation_commit_timer_ = base::ElapsedTimer();
 
   if (is_same_document) {
-    PageContext::ClearLogicalPageHandle(current_page);
+    PageContext::ClearLogicalPageHandle(
+        base::PassKey<AnnotatedPageContentRequest>(), current_page);
   } else if (old_page && old_page.get() != &current_page) {
-    PageContext::ClearLogicalPageHandle(*old_page);
+    PageContext::ClearLogicalPageHandle(
+        base::PassKey<AnnotatedPageContentRequest>(), *old_page);
   }
 
   page_content_extraction_service_->OnNewNavigation(

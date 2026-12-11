@@ -158,7 +158,7 @@ class PageEmbeddingsServiceTest : public content::RenderViewHostTestHarness {
       base::WeakPtr<content::Page> old_page =
           std::exchange(primary_page_, page.GetWeakPtr());
       if (old_page) {
-        PageContext::ClearLogicalPageHandle(*old_page);
+        PageContext::ClearLogicalPageHandleForTesting(*old_page);
       }
     }
 
@@ -1616,7 +1616,7 @@ TEST_F(PageEmbeddingsServiceTest,
   // Simulate a same-document navigation or BFCache invalidation of the logical
   // page while the underlying content::Page remains alive.
   EXPECT_CALL(embedder_mock(), TryCancel(1)).Times(1);
-  PageContext::ClearLogicalPageHandle(web_contents->GetPrimaryPage());
+  PageContext::ClearLogicalPageHandleForTesting(web_contents->GetPrimaryPage());
 
   std::move(compute_passages_embeddings_callback)
       .Run({"passage text"}, {passage_embeddings::Embedding({1.0f})}, 1,
@@ -1655,7 +1655,7 @@ TEST_F(PageEmbeddingsServiceTest,
       .WillRepeatedly(Return(PageEmbeddingsService::kContinuous));
   EXPECT_CALL(legacy_observer, OnPageEmbeddingsAvailable)
       .WillOnce([](content::Page& page) {
-        PageContext::ClearLogicalPageHandle(page);
+        PageContext::ClearLogicalPageHandleForTesting(page);
       });
   page_embeddings_service().AddObserver(&legacy_observer);
 

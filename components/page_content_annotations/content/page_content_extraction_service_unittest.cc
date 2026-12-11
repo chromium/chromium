@@ -385,7 +385,7 @@ TEST_F(PageContentExtractionServiceTest,
    public:
     void OnPageContentExtracted(content::Page& page,
                                 PageContent page_content) override {
-      PageContext::ClearLogicalPageHandle(page);
+      PageContext::ClearLogicalPageHandleForTesting(page);
     }
   };
 
@@ -436,7 +436,7 @@ TEST_F(PageContentExtractionServiceTest,
 
   base::CallbackListSubscription sub = service.Subscribe(base::BindRepeating(
       [](LogicalPageHandle& logical_page, const PageContent&) {
-        PageContext::ClearLogicalPageHandle(logical_page.page());
+        PageContext::ClearLogicalPageHandleForTesting(logical_page.page());
       }));
 
   base::HistogramTester histogram_tester;

@@ -357,7 +357,8 @@ TEST_F(PageCategoryClassifierBridgeImplTest,
   embeddings_producer_.Notify(PageContext::GetOrCreateLogicalPageHandle(
                                   web_contents()->GetPrimaryPage()),
                               CreateTestEmbeddings());
-  PageContext::ClearLogicalPageHandle(web_contents()->GetPrimaryPage());
+  PageContext::ClearLogicalPageHandleForTesting(
+      web_contents()->GetPrimaryPage());
 
   // Queue a second classification on the same FIFO background sequence for a
   // fresh navigation; when its callback arrives, the first in-flight inference

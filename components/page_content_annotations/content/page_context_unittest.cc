@@ -26,7 +26,7 @@ TEST_F(PageContextTest, GetAndClearLogicalPageHandle) {
 
   // Clearing before any handle is created is a zero-allocation no-op.
   EXPECT_EQ(nullptr, PageContext::GetForPage(page));
-  PageContext::ClearLogicalPageHandle(page);
+  PageContext::ClearLogicalPageHandleForTesting(page);
   EXPECT_EQ(nullptr, PageContext::GetForPage(page));
 
   base::WeakPtr<LogicalPageHandle> handle1 =
@@ -44,7 +44,7 @@ TEST_F(PageContextTest, GetAndClearLogicalPageHandle) {
   // subsequent `GetOrCreateLogicalPageHandle()` creates a fresh `PageContext`
   // and `LogicalPageHandle`.
   ASSERT_NE(nullptr, PageContext::GetForPage(page));
-  PageContext::ClearLogicalPageHandle(page);
+  PageContext::ClearLogicalPageHandleForTesting(page);
   EXPECT_EQ(nullptr, PageContext::GetForPage(page));
   EXPECT_FALSE(handle1);
   EXPECT_FALSE(handle1_again);

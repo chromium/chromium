@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_PAGE_CONTENT_ANNOTATIONS_CONTENT_PAGE_CONTEXT_H_
 #define COMPONENTS_PAGE_CONTENT_ANNOTATIONS_CONTENT_PAGE_CONTEXT_H_
 
+#include "base/types/pass_key.h"
 #include "components/page_content_annotations/content/logical_page_handle.h"
 #include "content/public/browser/page_user_data.h"
 
@@ -13,6 +14,8 @@ class Page;
 }  // namespace content
 
 namespace page_content_annotations {
+
+class AnnotatedPageContentRequest;
 
 // `PageUserData` scoped to the active logical page load on a primary
 // `content::Page` (created lazily by `GetOrCreateLogicalPageHandle()` and
@@ -35,7 +38,9 @@ class PageContext : public content::PageUserData<PageContext> {
   // present (running invalidation callbacks and resetting all `WeakPtr`s to the
   // handle), e.g. on navigation, BFCache entry, or request teardown. No-op when
   // no handle has been created on `page`.
-  static void ClearLogicalPageHandle(content::Page& page);
+  static void ClearLogicalPageHandle(base::PassKey<AnnotatedPageContentRequest>,
+                                     content::Page& page);
+  static void ClearLogicalPageHandleForTesting(content::Page& page);
 
   // Returns the active `LogicalPageHandle` on `page`, lazily creating a
   // `PageContext` and `LogicalPageHandle` if none is currently active.
@@ -46,7 +51,11 @@ class PageContext : public content::PageUserData<PageContext> {
 
  private:
   explicit PageContext(content::Page& page);
+  static void ClearLogicalPageHandleImpl(content::Page& page);
   friend content::PageUserData<PageContext>;
+  // Hide inherited `DeleteForPage()` so callers must go through the
+  // PassKey-gated `ClearLogicalPageHandle()`.
+  using content::PageUserData<PageContext>::DeleteForPage;
   PAGE_USER_DATA_KEY_DECL();
 
   // Declared first so any logical-page-scoped members added after it are

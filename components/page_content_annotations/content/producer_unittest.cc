@@ -160,7 +160,7 @@ TEST_F(SubscriberRegistryTest,
       registry.Subscribe(base::BindLambdaForTesting(
           [&](LogicalPageHandle& logical_page, const int&) {
             first_called = true;
-            PageContext::ClearLogicalPageHandle(logical_page.page());
+            PageContext::ClearLogicalPageHandleForTesting(logical_page.page());
           }));
   base::CallbackListSubscription sub2 = registry.Subscribe(
       base::BindRepeating([](LogicalPageHandle&, const int&) {
