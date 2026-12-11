@@ -6,6 +6,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <ostream>
 #include <string>
@@ -14,11 +15,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
 #include "base/notreached.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -28,6 +33,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "media/base/audio_timestamp_helper.h"
 #include "media/base/cdm_callback_promise.h"
 #include "media/base/cdm_key_information.h"
 #include "media/base/decoder_buffer.h"
@@ -2266,6 +2272,207 @@ TEST_F(PipelineIntegrationTest, MSE_MP3_Icecast) {
 
   EXPECT_TRUE(WaitUntilOnEnded());
 }
+
+// Makes sure `AudioDiscardHelper` positions a delayed end discard correctly
+// when preceded by a carried over front discard on the same decoded buffer.
+//
+// Next decoded buffer (packet N's delayed tail + packet N+1):
+//   0                         codec delay
+//   |---- packet N's tail ----|---- packet N+1 ----|
+//   [--front--]       [--end--]
+TEST_F(PipelineIntegrationTest, MSE_MP3_DelayedEndDiscardAfterFrontCarryover) {
+  // Trim a single packet from both ends so the front discard carries over to
+  // the next decoded buffer and the end discard is smaller than the MP3 codec
+  // delay, scheduling both on the same buffer.
+  constexpr base::TimeDelta kFrontDiscard = base::Milliseconds(16);
+  constexpr base::TimeDelta kWindowDuration = base::Milliseconds(5);
+
+  TestMediaSource source("sfx.mp3", kAppendWholeFile);
+  ASSERT_EQ(PIPELINE_OK,
+            StartPipelineWithMediaSource(&source, kHashed, nullptr));
+  const base::TimeDelta first_end = source.last_timestamp_offset();
+
+  scoped_refptr<DecoderBuffer> mp3_data = ReadTestDataFile("sfx.mp3");
+  source.AppendAtTimeWithWindow(first_end - kFrontDiscard, first_end,
+                                first_end + kWindowDuration, *mp3_data);
+  source.AppendAtTimeWithWindow(first_end + kWindowDuration, base::TimeDelta(),
+                                kInfiniteDuration, *mp3_data);
+  source.EndOfStream();
+
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+  EXPECT_AUDIO_HASH("0.50,1.73,3.63,4.82,3.94,2.17,");
+}
+
+namespace {
+
+struct VorbisDelayedEndDiscardParams {
+  // Exceeds the 576-frame Vorbis transition block so delayed end discards can
+  // span past or consume the short block.
+  static constexpr int kShortBlockCodecDelayFrames = 700;
+  static constexpr int kSmallCodecDelayFrames = 20;
+
+  const char* name;
+  base::TimeDelta front_discard = base::TimeDelta();
+  base::TimeDelta end_discard = base::TimeDelta();
+  int codec_delay_frames = kShortBlockCodecDelayFrames;
+};
+
+class MSEVorbisDelayedEndDiscardTest
+    : public PipelineIntegrationTest,
+      public testing::WithParamInterface<VorbisDelayedEndDiscardParams> {
+ protected:
+  // Loads `bear-320x240-audio-only.webm` with a `CodecDelay` element inserted
+  // at the start of its `TrackEntry` (`Segment`, `Tracks`, and `TrackEntry` all
+  // use 8-byte VINT sizes).
+  static scoped_refptr<DecoderBuffer> LoadBearVorbisWithCodecDelay(
+      int codec_delay_frames) {
+    constexpr int kSampleRate = 44100;
+    // Element IDs plus the leading `0x01` byte of their 8-byte VINT size
+    // (including `0x01` on `Tracks` skips `SeekHead`'s `SeekID` reference).
+    constexpr std::array<uint8_t, 5> kSegmentPrefix = {0x18, 0x53, 0x80, 0x67,
+                                                       0x01};
+    constexpr std::array<uint8_t, 5> kTracksPrefix = {0x16, 0x54, 0xAE, 0x6B,
+                                                      0x01};
+    constexpr uint8_t kTrackEntryId = 0xAE;
+    constexpr uint8_t kEightByteVintMarker = 0x01;
+    constexpr size_t kVintSizeBytes = 8;
+    // `CodecDelay` element: ID `0x56AA`, 1-byte VINT size `0x88` (8), uint64
+    // ns.
+    constexpr std::array<uint8_t, 3> kCodecDelayHeader = {0x56, 0xAA, 0x88};
+    constexpr size_t kCodecDelayBytes =
+        kCodecDelayHeader.size() + sizeof(uint64_t);
+
+    scoped_refptr<DecoderBuffer> raw =
+        ReadTestDataFile("bear-320x240-audio-only.webm");
+    const base::span<const uint8_t> webm(*raw);
+
+    auto find_vint_pos = [&](base::span<const uint8_t> prefix) {
+      auto match = std::ranges::search(webm, prefix);
+      CHECK(!match.empty());
+      return static_cast<size_t>(match.begin() - webm.begin()) + prefix.size() -
+             1;
+    };
+    const size_t segment_size_pos = find_vint_pos(kSegmentPrefix);
+    const size_t tracks_size_pos = find_vint_pos(kTracksPrefix);
+    const size_t track_entry_pos = tracks_size_pos + kVintSizeBytes;
+    CHECK_EQ(webm[track_entry_pos], kTrackEntryId);
+    const size_t track_entry_size_pos = track_entry_pos + 1;
+    const size_t insert_pos = track_entry_size_pos + kVintSizeBytes;
+
+    const base::TimeDelta codec_delay =
+        AudioTimestampHelper::FramesToTime(codec_delay_frames, kSampleRate);
+    const auto delay_bytes = base::U64ToBigEndian(
+        static_cast<uint64_t>(codec_delay.InNanoseconds()));
+
+    std::vector<uint8_t> patched;
+    patched.reserve(webm.size() + kCodecDelayBytes);
+    patched.insert(patched.end(), webm.begin(), webm.begin() + insert_pos);
+    patched.insert(patched.end(), kCodecDelayHeader.begin(),
+                   kCodecDelayHeader.end());
+    patched.insert(patched.end(), delay_bytes.begin(), delay_bytes.end());
+    patched.insert(patched.end(), webm.begin() + insert_pos, webm.end());
+
+    for (size_t pos :
+         {segment_size_pos, tracks_size_pos, track_entry_size_pos}) {
+      auto field = base::span(patched).subspan(pos).first<kVintSizeBytes>();
+      CHECK_EQ(field[0], kEightByteVintMarker);
+      field.copy_from(base::U64ToBigEndian(base::U64FromBigEndian(field) +
+                                           kCodecDelayBytes));
+    }
+    return DecoderBuffer::CopyFrom(patched);
+  }
+};
+
+// Makes sure `AudioDiscardHelper` handles delayed end discard and carryover
+// edge cases when Vorbis switches from a long block to shorter blocks.
+TEST_P(MSEVorbisDelayedEndDiscardTest, PlaysToEnd) {
+  constexpr char kVorbisMimeType[] = "audio/webm; codecs=\"vorbis\"";
+  constexpr base::TimeDelta kBlockStart = base::Milliseconds(62);
+  constexpr base::TimeDelta kBlockEnd = base::Milliseconds(86);
+  constexpr base::TimeDelta kBlockDuration = kBlockEnd - kBlockStart;
+
+  const auto& params = GetParam();
+  const base::TimeDelta slice_duration =
+      kBlockDuration - params.front_discard - params.end_discard;
+  ASSERT_GT(slice_duration, base::TimeDelta());
+
+  scoped_refptr<DecoderBuffer> delayed_webm =
+      LoadBearVorbisWithCodecDelay(params.codec_delay_frames);
+  TestMediaSource source(delayed_webm, kVorbisMimeType, kAppendWholeFile);
+  source.SetAppendWindow(base::TimeDelta(), base::TimeDelta(), kBlockEnd);
+  ASSERT_EQ(PIPELINE_OK, StartPipelineWithMediaSource(&source));
+
+  // Splice a trimmed long block right before the start of the file so the
+  // decoder transitions to shorter blocks while the end discard is pending.
+  const base::TimeDelta slice_end = kBlockEnd + slice_duration;
+  source.AppendAtTimeWithWindow(kBlockDuration - params.front_discard,
+                                kBlockEnd, slice_end, *delayed_webm);
+  source.AppendAtTimeWithWindow(slice_end, slice_end, kInfiniteDuration,
+                                *delayed_webm);
+  source.EndOfStream();
+
+  Play();
+  ASSERT_TRUE(WaitUntilOnEnded());
+}
+
+// Next decoded block (576f) vs 700f codec delay:
+//                           0                 576     700
+//                           |--- 576f block ---|       |
+//   ShortBuffer:            |         [--end---|-------]  clamp
+//   BeforeShortBuffer:      |                  | [-end-]  skip
+//   ConsumesShortBuffer:    [--front--][--end--|-------]  drop
+//   DroppedOnFullCarryover: [------front-------|---]      drop & clear end
+constexpr auto kVorbisDelayedEndDiscardParams =
+    std::to_array<VorbisDelayedEndDiscardParams>({
+        // Delayed end discard runs past the end of the shorter block and
+        // should be clamped to it.
+        {
+            .name = "ShortBuffer",
+            .end_discard = base::Milliseconds(8),
+        },
+        // Delayed end discard starts past the end of the shorter block and
+        // should be skipped without affecting later buffers.
+        {
+            .name = "BeforeShortBuffer",
+            .end_discard = base::Milliseconds(2),
+        },
+        // Front carryover and delayed end discard together consume the whole
+        // block, which should be dropped instead of emitting an empty buffer.
+        {
+            .name = "ConsumesShortBuffer",
+            .front_discard = base::Milliseconds(13),
+            .end_discard = base::Microseconds(10500),
+        },
+        // Front carryover alone consumes the whole block, so its pending
+        // delayed end discard should be cleared rather than applied to the next
+        // block.
+        {
+            .name = "DroppedOnFullCarryover",
+            .front_discard = base::Microseconds(20500),
+            .end_discard = base::Milliseconds(3),
+        },
+        // Front carryover exceeds the codec delay on a packet that also has an
+        // end discard larger than the codec delay, so the larger carryover
+        // must be preserved.
+        {
+            .name = "CarryoverWithLargeEndDiscard",
+            .front_discard = base::Microseconds(23400),
+            .end_discard = base::Microseconds(500),
+            .codec_delay_frames =
+                VorbisDelayedEndDiscardParams::kSmallCodecDelayFrames,
+        },
+    });
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    MSEVorbisDelayedEndDiscardTest,
+    testing::ValuesIn(kVorbisDelayedEndDiscardParams),
+    [](const testing::TestParamInfo<VorbisDelayedEndDiscardParams>& info) {
+      return std::string(info.param.name);
+    });
+
+}  // namespace
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
 
