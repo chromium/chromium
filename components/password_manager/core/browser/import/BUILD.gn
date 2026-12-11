@@ -2,6 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/rust/rust_static_library.gni")
+
 if (is_android) {
   import("//build/config/android/config.gni")
 }
@@ -73,15 +75,43 @@ source_set("csv") {
   ]
 }
 
+# Memory-safe CSV password parser, intended to replace the C++ parser in `:csv`.
+rust_static_library("csv_password_parser_rust") {
+  visibility = [ ":*" ]
+  crate_root = "rust/lib.rs"
+  sources = [ crate_root ]
+
+  cpp_api_from_rust = {
+    target_name = "csv_password_parser_rust_bindings"
+    cpp_namespace = "password_manager::csv_rust"
+    h_out = "${target_gen_dir}/csv_password_parser_rust.h"
+  }
+}
+
+rust_static_library("csv_password_parser_rust_unittests") {
+  testonly = true
+  visibility = [ ":*" ]
+  is_gtest_unittests = true
+  crate_root = "rust/csv_password_parser_rust_unittests.rs"
+  sources = [ crate_root ]
+  deps = [
+    ":csv_password_parser_rust",
+    "//testing/rust_gtest_interop",
+  ]
+}
+
 source_set("csv_unit_tests") {
   testonly = true
   sources = [
     "csv_field_parser_unittest.cc",
+    "csv_password_parser_rust_bindings_unittest.cc",
     "csv_password_sequence_unittest.cc",
     "password_csv_reader_fuzzer.cc",
   ]
   deps = [
     ":csv",
+    ":csv_password_parser_rust_bindings",
+    ":csv_password_parser_rust_unittests",
     "//base",
     "//base/test:test_support",
     "//testing/gmock",
