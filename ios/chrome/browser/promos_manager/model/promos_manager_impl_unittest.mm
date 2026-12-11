@@ -62,6 +62,10 @@ class PromosManagerImplTest : public PlatformTest {
   // Create pref registry for tests.
   void CreatePrefs();
 
+  // Initializes the promo configs with `Promo::Test`, associated with
+  // `kTestFeatureOne`.
+  void InitializeTestPromoConfig();
+
   base::SimpleTestClock test_clock_;
 
   std::unique_ptr<TestingPrefServiceSimple> pref_service_;
@@ -93,6 +97,12 @@ void PromosManagerImplTest::CreatePrefs() {
       prefs::kIosPromosManagerSingleDisplayActivePromos);
   pref_service_->registry()->RegisterDictionaryPref(
       prefs::kIosPromosManagerSingleDisplayPendingPromos);
+}
+
+void PromosManagerImplTest::InitializeTestPromoConfig() {
+  PromoConfigsSet promo_configs;
+  promo_configs.emplace(promos_manager::Promo::Test, kTestFeatureOne);
+  promos_manager_->InitializePromoConfigs(std::move(promo_configs));
 }
 
 // Tests the initializer correctly creates a PromosManagerImpl* with the
@@ -1255,4 +1265,108 @@ TEST_F(PromosManagerImplTest, NextPromoForDisplayReturnsEmpty) {
   EXPECT_FALSE(promo.has_value());
   histogram_tester.ExpectTotalCount(
       "IOS.PromosManager.EligiblePromosInQueueCount", 0);
+}
+
+// Tests that a promo returned by `NextPromoForDisplay` is recorded as the
+// current promo until it is dismissed, and that its dismissal is reported to
+// the Feature Engagement Tracker.
+TEST_F(PromosManagerImplTest, PromoWasDismissedNotifiesTracker) {
+  CreatePromosManager();
+  InitializeTestPromoConfig();
+  promos_manager_->RegisterPromoForSingleDisplay(promos_manager::Promo::Test);
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
+
+  EXPECT_CALL(mock_tracker_, WouldTriggerHelpUI(testing::Ref(kTestFeatureOne)))
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(mock_tracker_, ShouldTriggerHelpUI(testing::Ref(kTestFeatureOne)))
+      .WillOnce(testing::Return(true));
+  EXPECT_EQ(promos_manager_->NextPromoForDisplay(PromoDisplayContext{}),
+            promos_manager::Promo::Test);
+  EXPECT_EQ(promos_manager_->CurrentPromo(), promos_manager::Promo::Test);
+
+  EXPECT_CALL(mock_tracker_, Dismissed(testing::Ref(kTestFeatureOne)));
+  promos_manager_->PromoWasDismissed();
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
+}
+
+// Tests that `NextPromoForDisplay` returns empty while another promo is
+// already displayed.
+TEST_F(PromosManagerImplTest,
+       NextPromoForDisplayReturnsEmptyWhenPromoAlreadyDisplayed) {
+  CreatePromosManager();
+  InitializeTestPromoConfig();
+  promos_manager_->RegisterPromoForSingleDisplay(promos_manager::Promo::Test);
+  promos_manager_->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::DefaultBrowser);
+
+  EXPECT_CALL(mock_tracker_, ShouldTriggerHelpUI(testing::_)).Times(0);
+  EXPECT_FALSE(
+      promos_manager_->NextPromoForDisplay(PromoDisplayContext{}).has_value());
+  EXPECT_EQ(promos_manager_->CurrentPromo(),
+            promos_manager::Promo::DefaultBrowser);
+}
+
+// Tests that the dismissal of a forced promo is not reported to the Feature
+// Engagement Tracker.
+TEST_F(PromosManagerImplTest, PromoWasDismissedSkipsTrackerForForcedPromo) {
+  CreatePromosManager();
+  InitializeTestPromoConfig();
+
+  promos_manager_->ForcedPromoWillBeDisplayed(promos_manager::Promo::Test);
+  EXPECT_EQ(promos_manager_->CurrentPromo(), promos_manager::Promo::Test);
+
+  EXPECT_CALL(mock_tracker_, Dismissed(testing::_)).Times(0);
+  promos_manager_->PromoWasDismissed();
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
+}
+
+// Tests that the dismissal of a promo is reported to the Feature Engagement
+// Tracker even if the promo configs were replaced while the promo was
+// displayed, which happens each time a window initializes them.
+TEST_F(PromosManagerImplTest,
+       PromoWasDismissedNotifiesTrackerAfterPromoConfigsReplaced) {
+  CreatePromosManager();
+  InitializeTestPromoConfig();
+  promos_manager_->RegisterPromoForSingleDisplay(promos_manager::Promo::Test);
+
+  EXPECT_CALL(mock_tracker_, WouldTriggerHelpUI(testing::Ref(kTestFeatureOne)))
+      .WillRepeatedly(testing::Return(true));
+  EXPECT_CALL(mock_tracker_, ShouldTriggerHelpUI(testing::Ref(kTestFeatureOne)))
+      .WillOnce(testing::Return(true));
+  ASSERT_EQ(promos_manager_->NextPromoForDisplay(PromoDisplayContext{}),
+            promos_manager::Promo::Test);
+  promos_manager_->InitializePromoConfigs(PromoConfigsSet());
+
+  EXPECT_CALL(mock_tracker_, Dismissed(testing::Ref(kTestFeatureOne)));
+  promos_manager_->PromoWasDismissed();
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
+}
+
+// Tests that a forced promo without config is cleared on dismissal without
+// notifying the Feature Engagement Tracker.
+TEST_F(PromosManagerImplTest,
+       PromoWasDismissedClearsForcedPromoWithoutPromoConfig) {
+  CreatePromosManager();
+
+  promos_manager_->ForcedPromoWillBeDisplayed(promos_manager::Promo::Test);
+
+  EXPECT_CALL(mock_tracker_, Dismissed(testing::_)).Times(0);
+  promos_manager_->PromoWasDismissed();
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
+}
+
+// Tests that `PromoWasDismissed` does nothing when no promo is displayed.
+TEST_F(PromosManagerImplTest, PromoWasDismissedDoesNothingWithoutCurrentPromo) {
+  CreatePromosManager();
+  InitializeTestPromoConfig();
+
+  EXPECT_CALL(mock_tracker_, Dismissed(testing::_)).Times(0);
+  promos_manager_->PromoWasDismissed();
+
+  EXPECT_FALSE(promos_manager_->CurrentPromo().has_value());
 }

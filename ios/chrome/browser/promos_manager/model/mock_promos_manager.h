@@ -39,6 +39,10 @@ class MockPromosManager : public PromosManager {
               (const PromoDisplayContext& display_context),
               (override));
   MOCK_METHOD(void,
+              ForcedPromoWillBeDisplayed,
+              (promos_manager::Promo promo),
+              (override));
+  MOCK_METHOD(void,
               RegisterPromoForContinuousDisplay,
               (promos_manager::Promo promo),
               (override));
@@ -52,6 +56,11 @@ class MockPromosManager : public PromosManager {
                base::TimeDelta becomes_active_after_period),
               (override));
   MOCK_METHOD(void, DeregisterPromo, (promos_manager::Promo promo), (override));
+  MOCK_METHOD(std::optional<promos_manager::Promo>,
+              CurrentPromo,
+              (),
+              (const, override));
+  MOCK_METHOD(void, PromoWasDismissed, (), (override));
 };
 
 #endif  // IOS_CHROME_BROWSER_PROMOS_MANAGER_MODEL_MOCK_PROMOS_MANAGER_H_

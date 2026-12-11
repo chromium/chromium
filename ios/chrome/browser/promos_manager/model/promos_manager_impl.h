@@ -85,12 +85,15 @@ class PromosManagerImpl : public PromosManager {
   void DeregisterAfterDisplay(promos_manager::Promo promo) override;
   std::optional<promos_manager::Promo> NextPromoForDisplay(
       const PromoDisplayContext& display_context) override;
+  void ForcedPromoWillBeDisplayed(promos_manager::Promo promo) override;
   void RegisterPromoForContinuousDisplay(promos_manager::Promo promo) override;
   void RegisterPromoForSingleDisplay(promos_manager::Promo promo) override;
   void RegisterPromoForSingleDisplay(
       promos_manager::Promo promo,
       base::TimeDelta becomes_active_after_period) override;
   void DeregisterPromo(promos_manager::Promo promo) override;
+  std::optional<promos_manager::Promo> CurrentPromo() const override;
+  void PromoWasDismissed() override;
 
   // Weak pointer to the profile prefs store.
   const raw_ptr<PrefService> pref_service_;
@@ -113,6 +116,22 @@ class PromosManagerImpl : public PromosManager {
 
   // Promo-specific configuration.
   PromoConfigsSet promo_configs_;
+
+ private:
+  // Records `promo` as the currently displayed promo. `was_forced` is true if
+  // `promo` was forced for display instead of being selected by
+  // `NextPromoForDisplay()`, in which case its dismissal is not reported to
+  // the Feature Engagement Tracker.
+  void PromoWillBeDisplayed(promos_manager::Promo promo, bool was_forced);
+
+  // The promo currently displayed, if any.
+  std::optional<promos_manager::Promo> current_promo_;
+
+  // The feature to notify `tracker_` with when `current_promo_` is dismissed.
+  // Null if `tracker_` was not asked to trigger `current_promo_`. It is
+  // resolved when the promo is displayed, as each window replaces
+  // `promo_configs_` when it initializes them.
+  raw_ptr<const base::Feature> current_promo_feature_ = nullptr;
 
   base::WeakPtrFactory<PromosManagerImpl> weak_ptr_factory_{this};
 };

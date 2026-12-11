@@ -46,6 +46,8 @@ using PromoConfigsSet = base::flat_set<PromoConfig, PromoConfigComparator>;
 // 1. RegisterPromoForSingleDisplay
 // 2. RegisterPromoForContinuousDisplay
 // 3. DeregisterPromo
+// 4. CurrentPromo
+// 5. PromoWasDismissed
 class PromosManager : public KeyedService {
  public:
   PromosManager();
@@ -73,6 +75,17 @@ class PromosManager : public KeyedService {
   // lists.
   virtual void DeregisterPromo(promos_manager::Promo promo) = 0;
 
+  // Returns the promo currently displayed, if any. As the Promos Manager is
+  // shared by all the windows of a profile, the promo may be displayed in
+  // another window.
+  virtual std::optional<promos_manager::Promo> CurrentPromo() const = 0;
+
+  // Records that the promo currently displayed, if any, was dismissed. Reports
+  // the dismissal to the Feature Engagement Tracker, unless the promo was
+  // forced. Must be called by the features that handle the display of their
+  // promo themselves, once the promo is dismissed.
+  virtual void PromoWasDismissed() = 0;
+
 #pragma mark - Internal APIs
 
   // Initialize the Promos Manager by restoring state from Prefs. Must be called
@@ -86,9 +99,17 @@ class PromosManager : public KeyedService {
   // Deregisters the given `promo` if it is a single-display promo.
   virtual void DeregisterAfterDisplay(promos_manager::Promo promo) = 0;
 
-  // Returns the next promo for display, if any.
+  // Returns the next promo for display, if any, and records it as the currently
+  // displayed promo so its dismissal is reported to the Feature Engagement
+  // Tracker.
   virtual std::optional<promos_manager::Promo> NextPromoForDisplay(
       const PromoDisplayContext& display_context) = 0;
+
+  // Records that `promo` was forced for display instead of being selected by
+  // `NextPromoForDisplay()`, so its dismissal is not reported to the Feature
+  // Engagement Tracker. Must only be called when no promo is currently
+  // displayed.
+  virtual void ForcedPromoWillBeDisplayed(promos_manager::Promo promo) = 0;
 };
 
 #endif  // IOS_CHROME_BROWSER_PROMOS_MANAGER_MODEL_PROMOS_MANAGER_H_

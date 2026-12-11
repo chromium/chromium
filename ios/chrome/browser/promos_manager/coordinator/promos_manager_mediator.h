@@ -26,6 +26,9 @@ struct PromoDisplayData {
 // display impression of said promo.
 @interface PromosManagerMediator : NSObject
 
+// Whether a promo is currently displayed, in any window of the profile.
+@property(nonatomic, readonly, getter=isPromoDisplayed) BOOL promoDisplayed;
+
 // Designated initializer.
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager
                          promoConfigs:(PromoConfigsSet)promoConfigs
@@ -41,11 +44,21 @@ struct PromoDisplayData {
 - (void)deregisterAfterDisplay:(promos_manager::Promo)promo;
 
 // Queries the PromosManager for the next promo (promos_manager::Promo) to
-// display, if any.
+// display, if any. Non-forced promos are recorded on the PromosManager as
+// displayed.
 - (std::optional<PromoDisplayData>)nextPromoForDisplay;
 
-// The Promos Manager used for deciding which promo should be displayed, if any.
-@property(nonatomic, assign) PromosManager* promosManager;
+// Records that the promo in `promoData` is about to be displayed. Only forced
+// promos are recorded on the PromosManager here, as non-forced promos are
+// already recorded when `-nextPromoForDisplay` returns them.
+- (void)promoWillBeDisplayed:(PromoDisplayData)promoData;
+
+// Reports to the PromosManager that the currently displayed promo, if any, was
+// dismissed.
+- (void)promoWasDismissed;
+
+// Disconnects the mediator.
+- (void)disconnect;
 
 @end
 

@@ -108,11 +108,13 @@
       std::map<promos_manager::Promo, id<StandardPromoAlertProvider>>>
       _alertProviderPromos;
 
-  // The currently displayed promo data, if any.
-  std::optional<PromoDisplayData> _currentPromoData;
-
   // The handler for the SceneCommands.
   id<SceneCommands> _sceneHandler;
+
+  // Whether this coordinator directly presented the currently displayed promo
+  // (via a view, bannered view, or alert provider) and therefore owns reporting
+  // its dismissal.
+  BOOL _ownsDisplayedPromo;
 }
 
 // A mediator that observes when it's a good time to display a promo.
@@ -181,8 +183,11 @@
 }
 
 - (void)stop {
-  self.mediator = nil;
+  // The dismissal of the displayed promo is reported through the mediator, so
+  // this must happen before the mediator is disconnected.
   [self dismissViewControllers];
+  [self.mediator disconnect];
+  self.mediator = nil;
   _displayHandlerPromos.clear();
   _viewProviderPromos.clear();
   _banneredViewProviderPromos.clear();
@@ -207,6 +212,10 @@
 }
 
 - (void)displayPromoCallback {
+  if (tests_hook::DisablePromoManagerDisplayingPromo()) {
+    return;
+  }
+
   // Check if UI is no longer available before proceeding. It is possible that
   // while tracker is being initialized the UI can change and become not
   // available.
@@ -215,8 +224,8 @@
     return;
   }
 
-  // If there's already a displayed promo, skip.
-  if (_currentPromoData.has_value()) {
+  // If there's already a displayed promo, in any window of the profile, skip.
+  if ([self.mediator isPromoDisplayed]) {
     return;
   }
 
@@ -229,18 +238,8 @@
 }
 
 - (void)promoWasDismissed {
-  if (_currentPromoData.has_value() && !_currentPromoData.value().was_forced) {
-    PromoConfigsSet configs = [self promoConfigs];
-    auto it = configs.find(_currentPromoData.value().promo);
-    if (it == configs.end()) {
-      return;
-    }
-
-    feature_engagement::Tracker* tracker =
-        feature_engagement::TrackerFactory::GetForProfile(self.profile);
-    tracker->Dismissed(*it->feature_engagement_feature);
-  }
-  _currentPromoData = std::nullopt;
+  _ownsDisplayedPromo = NO;
+  [self.mediator promoWasDismissed];
 }
 
 - (void)displayPromo:(PromoDisplayData)promoData {
@@ -249,12 +248,22 @@
   }
 
   promos_manager::Promo promo = promoData.promo;
-  _currentPromoData = promoData;
-
   auto handler_it = _displayHandlerPromos.find(promo);
   auto provider_it = _viewProviderPromos.find(promo);
   auto bannered_provider_it = _banneredViewProviderPromos.find(promo);
   auto alert_provider_it = _alertProviderPromos.find(promo);
+
+  // Only promos presented directly by this coordinator are dismissed by it.
+  // Promos in `_displayHandlerPromos` report their own dismissal.
+  _ownsDisplayedPromo =
+      handler_it == _displayHandlerPromos.end() &&
+      (provider_it != _viewProviderPromos.end() ||
+       bannered_provider_it != _banneredViewProviderPromos.end() ||
+       alert_provider_it != _alertProviderPromos.end());
+
+  // Recorded before the promo is handed to its handler or provider, as some
+  // promos report their dismissal synchronously.
+  [self.mediator promoWillBeDisplayed:promoData];
 
   id<PromosManagerCommands> promosManagerCommandsHandler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), PromosManagerCommands);
@@ -382,6 +391,9 @@
     // These are niche edge cases that almost exclusively occur during local,
     // manual testing.
     [self.mediator deregisterPromo:promo];
+
+    // The promo is not displayed after all.
+    [self promoWasDismissed];
   }
 }
 
@@ -537,7 +549,9 @@
     self.banneredViewController = nil;
   }
 
-  [self promoWasDismissed];
+  if (_ownsDisplayedPromo) {
+    [self promoWasDismissed];
+  }
 }
 
 // Runs the default action of `alertProvider`, then records the promo as

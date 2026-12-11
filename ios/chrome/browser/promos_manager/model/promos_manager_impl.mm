@@ -14,6 +14,7 @@
 #import <set>
 #import <vector>
 
+#import "base/check.h"
 #import "base/feature_list.h"
 #import "base/json/values_util.h"
 #import "base/metrics/histogram_functions.h"
@@ -223,6 +224,10 @@ void PromosManagerImpl::InitializePromoConfigs(PromoConfigsSet promo_configs) {
 // functions to rank and validate the candidates.
 std::optional<promos_manager::Promo> PromosManagerImpl::NextPromoForDisplay(
     const PromoDisplayContext& display_context) {
+  if (current_promo_.has_value()) {
+    return std::nullopt;
+  }
+
   // Construct a map with the promo from (1) single-display and
   // (2) continuous-display promo campaigns, and (3) single-display pending
   // promos that have become active, as keys. The value is the context that will
@@ -300,8 +305,31 @@ std::optional<promos_manager::Promo> PromosManagerImpl::NextPromoForDisplay(
                                 valid_promo_count,
                                 static_cast<int>(Promo::kMaxValue) + 1);
 
+  PromoWillBeDisplayed(first_promo_opt.value(), /*was_forced=*/false);
 
   return first_promo_opt;
+}
+
+void PromosManagerImpl::ForcedPromoWillBeDisplayed(
+    promos_manager::Promo promo) {
+  PromoWillBeDisplayed(promo, /*was_forced=*/true);
+}
+
+std::optional<promos_manager::Promo> PromosManagerImpl::CurrentPromo() const {
+  return current_promo_;
+}
+
+void PromosManagerImpl::PromoWasDismissed() {
+  if (!current_promo_.has_value()) {
+    return;
+  }
+
+  if (current_promo_feature_ && tracker_) {
+    tracker_->Dismissed(*current_promo_feature_);
+  }
+
+  current_promo_ = std::nullopt;
+  current_promo_feature_ = nullptr;
 }
 
 std::set<promos_manager::Promo> PromosManagerImpl::ActivePromos(
@@ -481,4 +509,13 @@ int PromosManagerImpl::GetEligiblePromoCount(
     }
   }
   return count;
+}
+
+#pragma mark - Private
+
+void PromosManagerImpl::PromoWillBeDisplayed(promos_manager::Promo promo,
+                                             bool was_forced) {
+  CHECK(!current_promo_.has_value());
+  current_promo_ = promo;
+  current_promo_feature_ = was_forced ? nullptr : FeatureForPromo(promo);
 }
