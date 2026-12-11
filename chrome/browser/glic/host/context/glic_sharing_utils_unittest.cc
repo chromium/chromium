@@ -4,10 +4,16 @@
 
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/test_support/scoped_page_context_eligibility.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_features.h"
@@ -31,6 +37,7 @@
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -517,6 +524,57 @@ TEST_F(GlicSharingUtilsTest,
                   testing::Field(&optimization_guide::FrameUrl::host,
                                  "sub.example.com"),
                   testing::Field(&optimization_guide::FrameUrl::path, "/"))));
+}
+
+TEST_F(GlicSharingUtilsTest, CreateImageAdditionalContextPopulatesAllFields) {
+  const std::vector<uint8_t> kImageBytes = {0x89, 0x50, 0x4E, 0x47};
+  const GURL kSrcUrl("https://cdn.example.com/photo.jpg");
+  const GURL kFrameUrl("https://example.com/article");
+  const url::Origin kFrameOrigin = url::Origin::Create(kFrameUrl);
+  const tabs::TabHandle kTabHandle(42);
+
+  mojom::AdditionalContextPtr context = CreateImageAdditionalContext(
+      mojom::AdditionalContextSource::kShareContextMenu, kImageBytes,
+      "image/png", kTabHandle, kSrcUrl, kFrameUrl, kFrameOrigin);
+
+  ASSERT_TRUE(context);
+  EXPECT_EQ(context->source, mojom::AdditionalContextSource::kShareContextMenu);
+  EXPECT_EQ(context->name, kSrcUrl.spec());
+  EXPECT_EQ(context->tab_id, kTabHandle.raw_value());
+  EXPECT_EQ(context->frameUrl, kFrameUrl);
+  EXPECT_EQ(context->origin, kFrameOrigin);
+  ASSERT_EQ(context->parts.size(), 1u);
+  ASSERT_TRUE(context->parts[0]->is_data());
+  const mojom::ContextDataPtr& data = context->parts[0]->get_data();
+  EXPECT_EQ(data->mime_type, "image/png");
+  EXPECT_EQ(data->filename, std::nullopt);
+  EXPECT_EQ(std::vector<uint8_t>(data->data.begin(), data->data.end()),
+            kImageBytes);
+}
+
+TEST_F(GlicSharingUtilsTest,
+       CreateImageAdditionalContextOmitsOptionalAndInvalidFields) {
+  const std::vector<uint8_t> kImageBytes = {1, 2, 3};
+  const tabs::TabHandle kTabHandle(7);
+
+  mojom::AdditionalContextPtr context = CreateImageAdditionalContext(
+      mojom::AdditionalContextSource::kWebDragDrop, kImageBytes, "image/png",
+      kTabHandle, GURL(), /*frame_url=*/GURL("not-a-valid-url"),
+      /*frame_origin=*/std::nullopt, /*filename=*/"photo.png");
+
+  ASSERT_TRUE(context);
+  EXPECT_EQ(context->source, mojom::AdditionalContextSource::kWebDragDrop);
+  EXPECT_EQ(context->name, std::nullopt);
+  EXPECT_EQ(context->tab_id, kTabHandle.raw_value());
+  EXPECT_EQ(context->frameUrl, std::nullopt);
+  EXPECT_EQ(context->origin, std::nullopt);
+  ASSERT_EQ(context->parts.size(), 1u);
+  ASSERT_TRUE(context->parts[0]->is_data());
+  const mojom::ContextDataPtr& data = context->parts[0]->get_data();
+  EXPECT_EQ(data->mime_type, "image/png");
+  EXPECT_EQ(data->filename, "photo.png");
+  EXPECT_EQ(std::vector<uint8_t>(data->data.begin(), data->data.end()),
+            kImageBytes);
 }
 
 }  // namespace glic

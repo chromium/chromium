@@ -46,6 +46,7 @@
 #include "content/public/test/test_utils.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/browser_process.h"
@@ -301,6 +302,29 @@ class GlicDragEligibilityBrowserTest : public GlicBrowserTest {
 
   base::ListValue GetCapturedBlockedNotices(content::WebContents* glic_guest) {
     return content::EvalJs(glic_guest, "window.__capturedBlockedNotices")
+        .TakeValue()
+        .TakeList();
+  }
+
+  void InstallInvokeContextRecorder(content::WebContents* glic_guest) {
+    ASSERT_TRUE(content::ExecJs(glic_guest, R"js(
+      (() => {
+        window.__capturedInvokeContexts = [];
+        const origInvoke = window.client.invoke.bind(window.client);
+        window.client.invoke = async (options) => {
+          window.__capturedInvokeContexts.push({
+            hasContext: Boolean(options?.context),
+            name: options?.context?.name ?? null,
+          });
+          return origInvoke(options);
+        };
+      })()
+    )js"));
+  }
+
+  base::ListValue GetCapturedInvokeContexts(
+      content::WebContents* glic_guest) const {
+    return content::EvalJs(glic_guest, "window.__capturedInvokeContexts")
         .TakeValue()
         .TakeList();
   }
@@ -720,6 +744,51 @@ IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
   ExpectSingleBlockedDropNotice(
       glic_guest,
       mojom::DataTransferActionsBlockedReason::kUnsupportedOrExpiredSource);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicDragEligibilityBrowserTest,
+                       LinkedImageUsesImageSrcUrlAsContextName) {
+  const GURL page_url = embedded_test_server()->GetURL(
+      "a.com", "/drag_and_drop/image_source.html");
+  const GURL image_url = embedded_test_server()->GetURL(
+      "a.com", "/drag_and_drop/cors-allowed.jpg");
+  const GURL link_url = embedded_test_server()->GetURL("b.com", "/linked-page");
+
+  tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(content::NavigateToURL(active_tab->GetContents(), page_url));
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * glic_instance,
+                       OpenGlicForActiveTab());
+  content::WebContents* glic_guest =
+      InstallBlockedNoticesRecorder(glic_instance);
+  ASSERT_TRUE(glic_guest);
+  ASSERT_NO_FATAL_FAILURE(InstallInvokeContextRecorder(glic_guest));
+
+  // `context->name` should carry the drag-start image `src` URL rather than the
+  // enclosing link URL, even when the OS pasteboard strips
+  // `file_contents_source_url` before drop.
+  content::DropData drop_data;
+  drop_data.file_contents = {1, 2, 3, 4};
+  drop_data.file_contents_source_url = image_url;
+  drop_data.url_infos.emplace_back(link_url, u"linked-page");
+
+  content::SimulateDragStartForTesting(
+      active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
+
+  // Simulate OS pasteboards stripping `file_contents_source_url` before drop.
+  drop_data.file_contents_source_url = GURL();
+
+  content::WebContents* glic_webui =
+      glic_instance->host().active_web_contents();
+  ASSERT_TRUE(glic_webui);
+  glic::StartDragAndDropInvoke(glic_webui, drop_data);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return GetCapturedInvokeContexts(glic_guest).size() == 1u; }));
+  base::ListValue contexts = GetCapturedInvokeContexts(glic_guest);
+  ASSERT_EQ(contexts.size(), 1u);
+  EXPECT_EQ(contexts[0].GetDict().FindBool("hasContext"), true);
+  EXPECT_EQ(contexts[0].GetDict().FindStr("name"), image_url.spec());
 }
 
 }  // namespace

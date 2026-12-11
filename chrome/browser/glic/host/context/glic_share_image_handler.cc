@@ -9,6 +9,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
+#include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 #include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -35,34 +36,6 @@ constexpr int kShareThumbnailMaxWidth = 1000;
 constexpr int kShareThumbnailMaxHeight = 1000;
 constexpr int kShareThumbnailMaxSize =
     kShareThumbnailMaxWidth * kShareThumbnailMaxHeight * 4;
-
-mojom::AdditionalContextPtr CreateAdditionalContext(
-    const GURL& src_url,
-    const GURL& frame_url,
-    const url::Origin& frame_origin,
-    base::span<const uint8_t> thumbnail_data,
-    tabs::TabHandle handle,
-    const std::string& mime_type) {
-  // TODO(b:448726704): update to use an Image part.
-  auto context = glic::mojom::AdditionalContext::New();
-  std::vector<glic::mojom::AdditionalContextPartPtr> parts;
-  auto context_data = mojom::ContextData::New();
-  context->source = glic::mojom::AdditionalContextSource::kShareContextMenu;
-  context_data->mime_type = mime_type;
-  context_data->data = mojo_base::BigBuffer(thumbnail_data);
-  parts.push_back(
-      mojom::AdditionalContextPart::NewData(std::move(context_data)));
-  if (src_url.is_valid()) {
-    context->name = src_url.spec();
-  }
-  context->tab_id = handle.raw_value();
-  context->origin = frame_origin;
-  if (frame_url.is_valid()) {
-    context->frameUrl = frame_url;
-  }
-  context->parts = std::move(parts);
-  return context;
-}
 
 std::optional<content::ClipboardEndpoint> CreateSourceClipboardEndpoint(
     content::GlobalRenderFrameHostId render_frame_host_id) {
@@ -206,9 +179,9 @@ void GlicShareImageHandler::OnReceivedImage(
     return;
   }
 
-  auto additional_context =
-      CreateAdditionalContext(src_url_, frame_url_, frame_origin_,
-                              thumbnail_data, tab_handle_, mime_type);
+  auto additional_context = CreateImageAdditionalContext(
+      mojom::AdditionalContextSource::kShareContextMenu, thumbnail_data,
+      mime_type, tab_handle_, src_url_, frame_url_, frame_origin_);
 
   auto source = CreateSourceClipboardEndpoint(render_frame_host_id_);
   if (!source) {

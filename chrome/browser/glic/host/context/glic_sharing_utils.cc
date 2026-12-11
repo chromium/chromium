@@ -5,11 +5,13 @@
 #include "chrome/browser/glic/host/context/glic_sharing_utils.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "base/strings/escape.h"
@@ -18,6 +20,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/glic/common/future_browser_features.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -34,6 +37,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/buildflags/buildflags.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 #include "net/base/url_util.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom.h"
 #include "url/gurl.h"
@@ -661,6 +665,44 @@ tabs::TabInterface* GlicActiveTabForProfileTracker::GetActiveTab() const {
 void GlicActiveTabForProfileTracker::NotifyActiveTabChanged(
     tabs::TabInterface* active_tab) {
   active_tab_changed_callback_list_.Notify(active_tab);
+}
+
+mojom::AdditionalContextPtr CreateImageAdditionalContext(
+    mojom::AdditionalContextSource source,
+    base::span<const uint8_t> image_data,
+    std::string_view mime_type,
+    tabs::TabHandle tab_handle,
+    const GURL& src_url,
+    std::optional<GURL> frame_url,
+    std::optional<url::Origin> frame_origin,
+    std::optional<std::string> filename) {
+  // TODO(b/448726704): update to use an Image part.
+  auto context = mojom::AdditionalContext::New();
+  context->source = source;
+
+  auto context_data = mojom::ContextData::New();
+  context_data->mime_type = std::string(mime_type);
+  context_data->data = mojo_base::BigBuffer(image_data);
+  if (filename.has_value()) {
+    context_data->filename = std::move(*filename);
+  }
+
+  std::vector<mojom::AdditionalContextPartPtr> parts;
+  parts.push_back(
+      mojom::AdditionalContextPart::NewData(std::move(context_data)));
+
+  if (src_url.is_valid()) {
+    context->name = src_url.spec();
+  }
+  context->tab_id = tab_handle.raw_value();
+  if (frame_origin.has_value()) {
+    context->origin = std::move(*frame_origin);
+  }
+  if (frame_url.has_value() && frame_url->is_valid()) {
+    context->frameUrl = std::move(*frame_url);
+  }
+  context->parts = std::move(parts);
+  return context;
 }
 
 }  // namespace glic

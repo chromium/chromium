@@ -2,6 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <vector>
+
 #include "base/containers/span.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -10,6 +13,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -20,23 +24,33 @@
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
 #include "chrome/browser/enterprise/connectors/test/mock_realtime_reporting_client.h"
+#include "chrome/browser/glic/host/glic_drag_and_drop_util.h"
 #include "chrome/browser/glic/host/host.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
+#include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_drag_and_drop_test_base.h"
 #include "chrome/browser/glic/test_support/scoped_page_context_eligibility.h"
 #include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/test/base/drag_and_drop_test_utils.h"
 #include "components/policy/core/common/cloud/dm_token.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/common/drop_data.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/gfx/geometry/point.h"
+#include "url/gurl.h"
 
 namespace glic {
 namespace {
@@ -301,6 +315,169 @@ IN_PROC_BROWSER_TEST_F(GlicDragAndDropPolicyTest,
   histogram_tester.ExpectUniqueSample("Glic.DragAndDrop.ValidationResult2",
                                       GlicDragAndDropValidationResult::kSuccess,
                                       1);
+}
+
+class GlicDragAndDropDlpMarkupBrowserTest : public GlicBrowserTest {
+ public:
+  GlicDragAndDropDlpMarkupBrowserTest() {
+    SetGlicPagePath("/glic/test_client/index.html");
+    feature_list_.InitWithFeatures({features::kGlicDragAndDropFileUpload,
+                                    features::kGlicWebDragAndDropFileUpload},
+                                   {});
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    embedded_test_server()->ServeFilesFromSourceDirectory("chrome/test/data");
+    GlicBrowserTest::SetUpOnMainThread();
+
+    enterprise_connectors::RealtimeReportingClientFactory::GetInstance()
+        ->SetTestingFactory(
+            GetProfile(),
+            base::BindRepeating(
+                &enterprise_connectors::test::MockRealtimeReportingClient::
+                    CreateMockRealtimeReportingClient));
+    enterprise_connectors::test::FakeContentAnalysisDelegate::
+        ResetStaticDialogFlagsAndTotalRequestsCount();
+    enterprise_connectors::test::FakeContentAnalysisDelegate::SetResponseDelay(
+        base::Milliseconds(0));
+    enterprise_connectors::ContentAnalysisDialogController::
+        SetShowDialogDelayForTesting(base::Milliseconds(0));
+    policy::SetDMTokenForTesting(
+        policy::DMToken::CreateValidToken("fake-dm-token"));
+
+    enterprise_connectors::test::SetAnalysisConnector(
+        GetProfile()->GetPrefs(), enterprise_connectors::BULK_DATA_ENTRY,
+        R"({
+          "service_provider": "google",
+          "enable": [{"url_list": ["*"], "tags": ["dlp"]}],
+          "block_until_verdict": 1,
+          "minimum_data_size": 1
+        })");
+  }
+
+  void TearDownOnMainThread() override {
+    enterprise_connectors::ContentAnalysisDelegate::ResetFactoryForTesting();
+    enterprise_connectors::test::FakeContentAnalysisDelegate::
+        ResetStaticDialogFlagsAndTotalRequestsCount();
+    enterprise_connectors::RealtimeReportingClientFactory::GetForProfile(
+        GetProfile())
+        ->SetBrowserCloudPolicyClientForTesting(nullptr);
+    GlicBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  // Triggers a simulated web image drag-and-drop with the given drag-start
+  // `image_src_url` and `link_url` (with `file_contents_source_url` cleared
+  // before drop to mirror lossy OS pasteboards), and populates `out_html` with
+  // any `HtmlType` strings submitted to `ContentAnalysisDelegate`.
+  void RunWebDragAndCaptureDlpHtml(const GURL& image_src_url,
+                                   const GURL& link_url,
+                                   std::vector<std::string>* out_html) {
+    out_html->clear();
+    bool scan_called = false;
+    enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
+        base::BindLambdaForTesting(
+            [&](content::WebContents* web_contents,
+                enterprise_connectors::ContentAnalysisDelegate::Data data,
+                enterprise_connectors::ContentAnalysisDelegate::
+                    CompletionCallback callback,
+                enterprise_connectors::DeepScanAccessPoint access_point) {
+              scan_called = true;
+              for (const auto& entry : data.text) {
+                if (entry.format_type == ui::ClipboardFormatType::HtmlType()) {
+                  out_html->push_back(entry.data);
+                }
+              }
+              return enterprise_connectors::test::FakeContentAnalysisDelegate::
+                  Create(base::DoNothing(),
+                         base::BindRepeating([](const std::string&,
+                                                const base::FilePath&) {
+                           return enterprise_connectors::test::
+                               FakeContentAnalysisDelegate::SuccessfulResponse(
+                                   {"dlp"});
+                         }),
+                         "fake-dm-token", web_contents, std::move(data),
+                         std::move(callback), access_point);
+            }));
+    base::ScopedClosureRunner reset_factory(
+        base::BindOnce(&enterprise_connectors::ContentAnalysisDelegate::
+                           ResetFactoryForTesting));
+
+    const GURL page_url = embedded_test_server()->GetURL(
+        "a.com", "/drag_and_drop/image_source.html");
+    tabs::TabInterface* active_tab = GetTabListInterface()->GetActiveTab();
+    ASSERT_TRUE(content::NavigateToURL(active_tab->GetContents(), page_url));
+
+    ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * glic_instance,
+                         OpenGlicForActiveTab());
+    ASSERT_OK(WaitForGlicClient());
+
+    content::DropData drop_data;
+    drop_data.file_contents = {0x89, 0x50, 0x4E, 0x47};
+    drop_data.file_contents_source_url = image_src_url;
+    drop_data.url_infos.emplace_back(link_url, u"linked-page");
+
+    content::SimulateDragStartForTesting(
+        active_tab->GetContents()->GetPrimaryMainFrame(), &drop_data);
+
+    // Simulate OS pasteboards stripping `file_contents_source_url` before drop.
+    drop_data.file_contents_source_url = GURL();
+
+    content::WebContents* glic_webui =
+        glic_instance->host().active_web_contents();
+    ASSERT_TRUE(glic_webui);
+    glic::StartDragAndDropInvoke(glic_webui, drop_data);
+
+    ASSERT_TRUE(base::test::RunUntil([&]() { return scan_called; }));
+  }
+
+ private:
+  ScopedPageContextEligibilityForTesting scoped_eligibility_;
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropDlpMarkupBrowserTest,
+                       LinkedImageUsesImageSrcUrlInDlpMarkup) {
+  const GURL image_url = embedded_test_server()->GetURL(
+      "a.com", "/drag_and_drop/cors-allowed.jpg");
+  const GURL link_url = embedded_test_server()->GetURL("b.com", "/linked-page");
+
+  std::vector<std::string> html;
+  ASSERT_NO_FATAL_FAILURE(
+      RunWebDragAndCaptureDlpHtml(image_url, link_url, &html));
+  ASSERT_EQ(html.size(), 1u);
+  EXPECT_THAT(html[0], testing::HasSubstr(image_url.spec()));
+  EXPECT_THAT(html[0], testing::Not(testing::HasSubstr(link_url.spec())));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropDlpMarkupBrowserTest,
+                       MissingImageSrcUrlOmitsDlpImageMarkup) {
+  const GURL link_url = embedded_test_server()->GetURL("b.com", "/linked-page");
+
+  std::vector<std::string> html;
+  ASSERT_NO_FATAL_FAILURE(RunWebDragAndCaptureDlpHtml(GURL(), link_url, &html));
+  EXPECT_TRUE(html.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropDlpMarkupBrowserTest,
+                       DataImageSrcUrlOmitsDlpImageMarkup) {
+  const GURL link_url = embedded_test_server()->GetURL("b.com", "/linked-page");
+
+  std::vector<std::string> html;
+  ASSERT_NO_FATAL_FAILURE(RunWebDragAndCaptureDlpHtml(
+      GURL("data:image/png;base64,iVBORw0KGgo="), link_url, &html));
+  EXPECT_TRUE(html.empty());
+}
+
+IN_PROC_BROWSER_TEST_F(GlicDragAndDropDlpMarkupBrowserTest,
+                       FileImageSrcUrlOmitsDlpImageMarkup) {
+  const GURL link_url = embedded_test_server()->GetURL("b.com", "/linked-page");
+
+  std::vector<std::string> html;
+  ASSERT_NO_FATAL_FAILURE(
+      RunWebDragAndCaptureDlpHtml(GURL("file:///etc/passwd"), link_url, &html));
+  EXPECT_TRUE(html.empty());
 }
 
 }  // namespace

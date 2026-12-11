@@ -6,23 +6,28 @@
 #define CHROME_BROWSER_GLIC_HOST_CONTEXT_GLIC_SHARING_UTILS_H_
 
 #include <cstdint>
+#include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/build_config.h"
+#include "chrome/browser/glic/host/glic.mojom-forward.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/tab_list/tab_list_interface_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content_metadata.mojom-forward.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 class BrowserCollection;
 class BrowserWindowInterface;
-class GURL;
 class Profile;
 
 namespace content {
@@ -98,6 +103,19 @@ bool IsExtractedPageContextEligibleForGlicSharing(
 // Returns true if screenshot capture for `web_contents` is blocked by
 // enterprise screenshot protection or Data Controls policies.
 bool IsScreenshotBlockedByEnterprisePolicy(content::WebContents* web_contents);
+
+// Constructs an `AdditionalContext` containing a single image `ContextData`
+// part. Shared by context-menu image sharing and web drag-and-drop so both
+// populate `AdditionalContext` consistently.
+mojom::AdditionalContextPtr CreateImageAdditionalContext(
+    mojom::AdditionalContextSource source,
+    base::span<const uint8_t> image_data,
+    std::string_view mime_type,
+    tabs::TabHandle tab_handle,
+    const GURL& src_url,
+    std::optional<GURL> frame_url = std::nullopt,
+    std::optional<url::Origin> frame_origin = std::nullopt,
+    std::optional<std::string> filename = std::nullopt);
 
 // Returns the most recently active tab from the given list of tabs.
 // The list of tabs must not be empty.
