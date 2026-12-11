@@ -190,7 +190,7 @@
   <message name="IDS_ACTOR_NOTIFICATION_PROMPT_TOAST_BODY" desc="Body text on a toast prompting the user to enable notifications to get updates while browsing or away." formatter_data="android_java">
     Turn on notifications to get updates while you're browsing or away
   </message>
-  <message name="IDS_ACTOR_NOTIFICATION_PROMPT_TOAST_MANAGE_BUTTON" desc="Button text on the toast prompting the user to enable notifications, opening the notification settings." formatter_data="android_java">
+  <message name="IDS_ACTOR_NOTIFICATION_PROMPT_TOAST_MANAGE_BUTTON" desc="Button text on the toast prompting the user to enable notifications. Tapping it shows the OS runtime permission prompt for notifications." formatter_data="android_java">
     Manage
   </message>
 
