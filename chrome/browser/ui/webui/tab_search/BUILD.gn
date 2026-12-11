@@ -44,6 +44,7 @@ source_set("tab_search") {
     "//chrome/app:command_ids",
     "//chrome/browser/favicon",
     "//chrome/browser/glic/resources:grit",
+    "//chrome/browser/metrics/critical_user_journeys:browser_utils",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/tab_group_shared:resources",
     "//chrome/browser/resources/tab_search:resources",
@@ -51,6 +52,7 @@ source_set("tab_search") {
     "//chrome/browser/sessions",
     "//chrome/browser/signin",
     "//chrome/browser/sync",
+    "//chrome/browser/ui:browser_element_identifiers",
     "//chrome/browser/ui:browser_tabrestore",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui:tab_ui_helper",
@@ -135,6 +137,7 @@ source_set("browser_tests") {
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//ui/base/interaction",
     "//ui/views:test_support",
     "//ui/webui:buildflags",
   ]

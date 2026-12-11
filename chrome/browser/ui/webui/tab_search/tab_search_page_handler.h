@@ -12,6 +12,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -209,6 +210,19 @@ class TabSearchPageHandler
 
   OrganizerPanelController* GetOrganizerPanelController() const;
 
+  void StartBubbleSession();
+  void LogCloseMetrics();
+
+  // Returns true if this handler backs the Tab Search bubble. Organizer Panel
+  // (`log_metrics_` is false) and tab-hosted Tab Search UIs, such as the Split
+  // View new tab page, do not emit Tab Search Critical User Journey (CUJ)
+  // events.
+  bool ShouldEmitTabSearchCujEvents() const;
+
+  // Emits `kTabSearchActionTakenEventId` once per visible session for Tab
+  // Search Critical User Journey (CUJ) tracking.
+  void RecordTabSearchCujActionTaken();
+
   mojo::Receiver<tab_search::mojom::PageHandler> receiver_;
   mojo::Remote<tab_search::mojom::Page> page_;
   const raw_ptr<content::WebUI> web_ui_;
@@ -218,14 +232,17 @@ class TabSearchPageHandler
   std::unique_ptr<base::RetainingOneShotTimer> debounce_timer_;
   PrefChangeRegistrar pref_change_registrar_;
 
-  void LogCloseMetrics();
-
   // Tracks how many times |CloseTab()| has been evoked for the currently open
   // instance of Tab Search for logging in UMA.
   int num_tabs_closed_ = 0;
 
   // Tracks the user action taken within the Tab Search dialog bubble.
   TabSearchCloseAction action_ = TabSearchCloseAction::kNoAction;
+
+  // Tracks whether `kTabSearchActionTakenEventId` has already been emitted for
+  // the current bubble session so hide/close does not emit a duplicate or
+  // contradictory Tab Search CUJ event.
+  bool tab_search_cuj_action_emitted_ = false;
 
   // Tracks whether the bubble UI is currently showing.
   bool bubble_showing_ = false;
@@ -256,6 +273,8 @@ class TabSearchPageHandler
 
   // Notifies this when the embedding tab's split state changes.
   base::CallbackListSubscription split_changed_subscription_;
+
+  base::WeakPtrFactory<TabSearchPageHandler> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_TAB_SEARCH_TAB_SEARCH_PAGE_HANDLER_H_
