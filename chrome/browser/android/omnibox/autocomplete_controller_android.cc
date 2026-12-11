@@ -299,20 +299,19 @@ void AutocompleteControllerAndroid::OnOmniboxFocused(
 
   // Proactively start up a renderer, to reduce the time to display search
   // results, especially if a Service Worker is used. This is done in a PostTask
-  // with a experiment-configured delay so that the CPU usage associated with
-  // starting a new renderer process does not impact the Omnibox initialization.
+  // with a delay so that the CPU usage associated with starting a new renderer
+  // process does not impact the Omnibox initialization.
   // Note that there's a small chance the renderer will be started after the
   // next navigation if the delay is too long, but the spare renderer will
   // probably get used anyways by a later navigation.
   if (!profile_->IsOffTheRecord() &&
       page_classification != OmniboxEventProto::ANDROID_SEARCH_WIDGET &&
       !omnibox::IsNTPPage(page_classification)) {
-    int spare_renderer_delay_ms = omnibox::kOmniboxSpareRendererDelayMs.Get();
     content::GetUIThreadTaskRunner({})->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&AutocompleteControllerAndroid::WarmUpRenderProcess,
                        weak_ptr_factory_.GetWeakPtr()),
-        base::Milliseconds(spare_renderer_delay_ms));
+        base::Seconds(1));
   }
 
   input_ = AutocompleteInput(omnibox_text, page_classification,

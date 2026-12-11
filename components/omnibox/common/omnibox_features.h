@@ -198,12 +198,6 @@ BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdGuidedTour);
 BASE_DECLARE_FEATURE(kDefaultTypedNavigationsToHttps);
 extern const char kDefaultTypedNavigationsToHttpsTimeoutParam[];
 
-BASE_DECLARE_FEATURE(kOverrideAndroidOmniboxSpareRendererDelay);
-// The delay value in milliseconds.
-inline constexpr base::FeatureParam<int> kOmniboxSpareRendererDelayMs{
-    &kOverrideAndroidOmniboxSpareRendererDelay,
-    "omnibox_spare_renderer_delay_ms", 1000};
-
 // Omnibox ML scoring.
 BASE_DECLARE_FEATURE(kLogUrlScoringSignals);
 BASE_DECLARE_FEATURE(kEnableHistoryScoringSignalsAnnotatorForSearches);
