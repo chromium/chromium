@@ -9792,10 +9792,7 @@
                 "android",
                 "android_desktop",
                 "android_webview",
-                "chromeos",
-                "ios",
-                "linux",
-                "mac"
+                "chromeos"
             ],
             "experiments": [
                 {
