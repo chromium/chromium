@@ -58,7 +58,6 @@ class PrintDialogLinuxPortalTest : public testing::Test {
     if (!ui::ResourceBundle::HasSharedInstance()) {
       ui::ResourceBundle::InitSharedInstanceWithLocale(
           "en-US", nullptr, ui::ResourceBundle::DO_NOT_LOAD_COMMON_RESOURCES);
-      resource_bundle_initialized_ = true;
     }
 
     mock_bus_ = base::MakeRefCounted<dbus::MockBus>(dbus::Bus::Options());
@@ -91,13 +90,9 @@ class PrintDialogLinuxPortalTest : public testing::Test {
     dialog_ = nullptr;
     context_.reset();
     dbus_xdg::SetPortalStateForTesting(dbus_xdg::PortalRegistrarState::kIdle);
-    if (resource_bundle_initialized_) {
-      ui::ResourceBundle::CleanupSharedInstance();
-    }
   }
 
  protected:
-  bool resource_bundle_initialized_ = false;
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::MainThreadType::IO};
   scoped_refptr<dbus::MockBus> mock_bus_;
