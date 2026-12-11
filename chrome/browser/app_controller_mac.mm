@@ -2298,8 +2298,9 @@ class AppControllerProfileObserver : public ProfileAttributesStorage::Observer,
     bookmarkItem.hidden = NO;
     _bookmarkMenuBridge = nullptr;
   } else if (_bookmarkMenuBridge && !_isShuttingDown) {
-    CHECK_EQ(_bookmarkMenuBridge->GetProfile(),
-             _lastProfile->GetOriginalProfile(), base::NotFatalUntil::M163);
+    // TODO(crbug.com/593879097): CHECK-exclusion: Convert to a CHECK once we are confident it won't
+    // be triggered.
+    DCHECK_EQ(_bookmarkMenuBridge->GetProfile(), _lastProfile->GetOriginalProfile());
     // |_bookmarkMenuBridge| always points to the original profile. So, no need
     // to call OnProfileWillBeDestroyed() when the OTR profile is destroyed.
     if (!_lastProfile->IsOffTheRecord()) {
