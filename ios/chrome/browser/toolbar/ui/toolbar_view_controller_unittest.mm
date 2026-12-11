@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
+#import "ios/chrome/browser/toolbar/tab_group/ui/tab_group_indicator_view.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_actions.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_constants.h"
@@ -472,4 +473,56 @@ TEST_P(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
   EXPECT_NSEQ(button.accessibilityLabel,
               l10n_util::GetNSString(IDS_IOS_APP_BAR_ASK_GEMINI));
   EXPECT_EQ(button.accessibilityTraits & UIAccessibilityTraitSelected, 0ULL);
+}
+
+// Tests that a toolbar without the omnibox skips omnibox/button fullscreen
+// updates while still updating the tab group indicator, and catches up when
+// `-setHasOmnibox:YES` is called.
+TEST_P(ToolbarViewControllerTest,
+       SkipsOmniboxFullscreenUpdatesWhenInactiveAndSyncsWhenActivated) {
+  UIView* bottom_tools_button =
+      Button(bottom_view_controller_, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_NE(bottom_tools_button, nil);
+  NSString* collapsed_label =
+      l10n_util::GetNSString(IDS_IOS_COLLAPSED_PRIMARY_TOOLBAR_BUTTON);
+  UIView* collapsed_button = chrome_test_util::FindViewWithPredicate(
+      bottom_view_controller_.view, ^BOOL(UIView* view) {
+        return [view.accessibilityLabel isEqualToString:collapsed_label];
+      });
+  ASSERT_NE(collapsed_button, nil);
+
+  // With `hasOmnibox == NO`, collapsing does not update button alpha or reveal
+  // the collapsed tap target.
+  ASSERT_EQ(bottom_tools_button.alpha, 1.0);
+  ASSERT_TRUE(collapsed_button.hidden);
+  [bottom_view_controller_ updateForFullscreenProgress:0.0];
+  EXPECT_EQ(bottom_tools_button.alpha, 1.0);
+  EXPECT_TRUE(collapsed_button.hidden);
+
+  // Activating the omnibox syncs the toolbar to the recorded progress, and
+  // deactivating hides the collapsed tap target again.
+  [bottom_view_controller_ setHasOmnibox:YES];
+  EXPECT_EQ(bottom_tools_button.alpha, 0.0);
+  EXPECT_FALSE(collapsed_button.hidden);
+
+  [bottom_view_controller_ setHasOmnibox:NO];
+  EXPECT_TRUE(collapsed_button.hidden);
+
+  // An inactive top toolbar still updates its tab group indicator alpha while
+  // skipping its hidden buttons.
+  TabGroupIndicatorView* tab_group_indicator =
+      [[TabGroupIndicatorView alloc] init];
+  [top_view_controller_ setTabGroupIndicatorView:tab_group_indicator];
+  [top_view_controller_ setHasOmnibox:NO];
+  UIView* top_tools_button =
+      Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier);
+  ASSERT_NE(top_tools_button, nil);
+  ASSERT_EQ(top_tools_button.alpha, 1.0);
+
+  [top_view_controller_ updateForFullscreenProgress:0.0];
+  EXPECT_EQ(tab_group_indicator.alpha, 0.0);
+  EXPECT_EQ(top_tools_button.alpha, 1.0);
+
+  [top_view_controller_ updateForFullscreenProgress:1.0];
+  EXPECT_EQ(tab_group_indicator.alpha, 1.0);
 }
