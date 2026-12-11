@@ -83,7 +83,6 @@ public class OmniboxImageSupplier {
                     }
                     """);
 
-    private static final String TAG = "OmniboxImageSupplier";
     private static final int MAX_IMAGE_CACHE_SIZE = 500 * ConversionUtils.BYTES_PER_KILOBYTE;
 
     /** Format keeping vector icon entries in {@link #mDrawableCache} apart from letter shapes. */

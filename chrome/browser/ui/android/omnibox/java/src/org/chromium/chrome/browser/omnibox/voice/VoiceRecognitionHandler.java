@@ -47,8 +47,6 @@ import java.util.List;
 /** Class containing functionality related to voice search. */
 @NullMarked
 public class VoiceRecognitionHandler {
-    private static final String TAG = "VoiceRecognition";
-
     /**
      * The minimum confidence threshold that will result in navigating directly to a voice search
      * response (as opposed to treating it like a typed string in the Omnibox).

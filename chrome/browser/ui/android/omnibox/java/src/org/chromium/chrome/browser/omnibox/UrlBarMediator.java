@@ -44,8 +44,6 @@ import java.util.Objects;
 /** Handles collecting and pushing state information to the UrlBar model. */
 @NullMarked
 class UrlBarMediator implements UrlBarTextContextMenuDelegate {
-    private static final String TAG = "UrlBarMediator";
-
     private final Context mContext;
     private final PropertyModel mModel;
 
