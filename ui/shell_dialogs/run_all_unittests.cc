@@ -27,7 +27,6 @@ class ShellDialogsTestSuite : public base::TestSuite {
  protected:
   // base::TestSuite:
   void Initialize() override;
-  void Shutdown() override;
 };
 
 ShellDialogsTestSuite::ShellDialogsTestSuite(int argc, char** argv)
@@ -46,12 +45,6 @@ void ShellDialogsTestSuite::Initialize() {
   base::FilePath ui_test_pak_path;
   base::PathService::Get(ui::UI_TEST_PAK, &ui_test_pak_path);
   ui::ResourceBundle::InitSharedInstanceWithPakPath(ui_test_pak_path);
-}
-
-void ShellDialogsTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-
-  base::TestSuite::Shutdown();
 }
 
 }  // namespace
