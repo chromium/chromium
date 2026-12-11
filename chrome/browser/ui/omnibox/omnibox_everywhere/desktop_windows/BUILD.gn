@@ -5,10 +5,14 @@
 source_set("desktop_windows") {
   sources = [
     "desktop_window_provider.h",
-    "desktop_window_provider_stub.cc",
     "desktop_window_service.cc",
   ]
   public = [ "desktop_window_service.h" ]
+  if (is_win) {
+    sources += [ "desktop_window_provider_win.cc" ]
+  } else {
+    sources += [ "desktop_window_provider_stub.cc" ]
+  }
   public_deps = [
     "//base",
     "//content/public/browser",
@@ -16,4 +20,23 @@ source_set("desktop_windows") {
     "//ui/gfx/geometry",
   ]
   deps = [ "//ui/display" ]
+  if (is_win) {
+    deps += [ "//ui/gfx" ]
+  }
+}
+
+source_set("unit_tests") {
+  testonly = true
+  if (is_win) {
+    sources = [ "desktop_window_service_win_unittest.cc" ]
+    deps = [
+      ":desktop_windows",
+      "//base",
+      "//base/test:test_support",
+      "//testing/gtest",
+      "//ui/display",
+      "//ui/display:test_support",
+      "//ui/gfx/geometry",
+    ]
+  }
 }
