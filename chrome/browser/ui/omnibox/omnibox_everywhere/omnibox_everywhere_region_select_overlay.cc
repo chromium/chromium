@@ -89,6 +89,10 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/mac_window_util.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 #if BUILDFLAG(IS_WIN)
 #include "ui/display/win/screen_win.h"
 #include "ui/gfx/geometry/point_conversions.h"
@@ -1237,6 +1241,9 @@ void OmniboxEverywhereRegionSelectOverlay::CreateWidgets(
 
   if (active_widget) {
     active_widget->Activate();
+#if BUILDFLAG(IS_MAC)
+    ActivateWindowOnMac(active_widget->GetNativeWindow());
+#endif  // BUILDFLAG(IS_MAC)
     if (auto* contents = active_widget->GetContentsView()) {
       contents->RequestFocus();
     }

@@ -109,5 +109,14 @@ TEST_F(MacWindowUtilTest, DisassociatePopupOnMac) {
   EXPECT_EQ([nswindow_ collectionBehavior], NSWindowCollectionBehaviorDefault);
 }
 
+TEST_F(MacWindowUtilTest, ActivateWindowOnMac) {
+  // Null native window should be safely handled.
+  ActivateWindowOnMac(gfx::NativeWindow());
+
+  // Real NSWindow should be ordered front.
+  ActivateWindowOnMac(gfx::NativeWindow(nswindow_));
+  EXPECT_TRUE([nswindow_ isVisible]);
+}
+
 }  // namespace
 }  // namespace omnibox_everywhere

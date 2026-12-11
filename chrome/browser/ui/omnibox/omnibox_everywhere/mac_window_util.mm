@@ -57,13 +57,7 @@ void ActivateBrowserWindowOnMac(BrowserWindowInterface* bwi) {
   ActivateWindowImpl(bwi->GetWindow()->GetNativeWindow().GetNativeNSWindow());
 }
 
-void ActivatePopupForEmojiPanelOnMac(gfx::NativeWindow native_window) {
-  // CharacterPalette.app (IMKInputSession) requires the client application to
-  // be active, and ViewsNSWindowDelegate::windowDidResignKey: only ignores
-  // key-window resignation for system status bar menu extras when
-  // [NSApp isActive] is YES. Activate Chrome without
-  // NSApplicationActivateAllWindows so other Chrome windows stay in the
-  // background while the non-activating Loomnibox panel remains key.
+void ActivateWindowOnMac(gfx::NativeWindow native_window) {
   ActivateWindowImpl(native_window.GetNativeNSWindow());
 }
 

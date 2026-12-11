@@ -24,10 +24,9 @@ void DisassociatePopupOnMac(gfx::NativeWindow native_window);
 // Activates the browser window and ensures macOS switches spaces to Chrome.
 void ActivateBrowserWindowOnMac(BrowserWindowInterface* bwi);
 
-// Activates Chrome without bringing all browser windows forward and orders the
-// OmniboxEverywhere popup window key and front so macOS CharacterPalette.app
-// (Emoji & Symbols) attaches to the popup without resigning key window status.
-void ActivatePopupForEmojiPanelOnMac(gfx::NativeWindow native_window);
+// Activates Chrome without bringing all browser windows forward and orders
+// `native_window` key and front.
+void ActivateWindowOnMac(gfx::NativeWindow native_window);
 
 // Returns false while a window move loop is running or a window holds mouse
 // capture.

@@ -496,9 +496,11 @@ void OmniboxEverywhereContextMenuController::ExecuteCommand(int command_id,
   switch (command_id) {
     case kEmoji:
       // Defer invoking the OS emoji panel until after the context menu runner
-      // finishes unwinding (`[NSMenu popUpContextMenu:...]` / `OnMenuClosed()`),
-      // and on macOS activate the host app so CharacterPalette.app attaches to
-      // the non-activating Loomnibox panel without resigning key window status.
+      // finishes unwinding (`[NSMenu popUpContextMenu:...]` /
+      // `OnMenuClosed()`). On macOS, `CharacterPalette.app` (`IMKInputSession`)
+      // and key-window resignation handling for status-bar extras both require
+      // Chrome to be active, so activate only the host window without bringing
+      // other Chrome windows forward.
       base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE,
           base::BindOnce(
@@ -511,8 +513,7 @@ void OmniboxEverywhereContextMenuController::ExecuteCommand(int command_id,
                   return;
                 }
 #if BUILDFLAG(IS_MAC)
-                ActivatePopupForEmojiPanelOnMac(
-                    host_widget->GetNativeWindow());
+                ActivateWindowOnMac(host_widget->GetNativeWindow());
 #endif
                 self->web_contents()->Focus();
                 host_widget->ShowEmojiPanel();
