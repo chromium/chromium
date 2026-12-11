@@ -4,16 +4,22 @@
 
 #include "ui/views/controls/theme_tracking_animated_image_view.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/containers/to_vector.h"
-#include "base/memory/raw_ptr.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/no_destructor.h"
 #include "base/strings/strcat.h"
-#include "ui/base/resource/mock_resource_bundle_delegate.h"
+#include "ui/base/resource/data_pack.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/resource/resource_scale_factor.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_variant.h"
@@ -22,15 +28,11 @@
 
 namespace views {
 
-using testing::_;
-using testing::DoAll;
-using testing::Return;
-using testing::SetArgPointee;
-
 namespace {
 
-constexpr int kLightLottieId = 1;
-constexpr int kDarkLottieId = 2;
+// IDs that are not used by any other pak loaded into the shared bundle.
+constexpr uint16_t kLightLottieId = 65000;
+constexpr uint16_t kDarkLottieId = 65001;
 
 // A string with the "LOTTIE" prefix that GRIT adds to Lottie assets.
 constexpr char kLottiePrefix[] = "LOTTIE";
@@ -46,6 +48,33 @@ std::vector<uint8_t> ToIntVector(const std::string_view& data) {
                         [](char c) { return static_cast<unsigned char>(c); });
 }
 
+// Adds a pack with the test Lottie assets to the shared ResourceBundle. Packs
+// can't be removed from the bundle, so this only happens once per process.
+void EnsureLottieDataPackAdded() {
+  static const base::NoDestructor<std::string> pack([] {
+    base::ScopedTempDir temp_dir;
+    CHECK(temp_dir.CreateUniqueTempDir());
+    const base::FilePath path = temp_dir.GetPath().AppendASCII("lottie.pak");
+    const std::string light =
+        base::StrCat({kLottiePrefix, kLightLottieRawData});
+    const std::string dark = base::StrCat({kLottiePrefix, kDarkLottieRawData});
+    CHECK(ui::DataPack::WritePack(
+        path, {{kLightLottieId, light}, {kDarkLottieId, dark}},
+        ui::DataPack::BINARY));
+    std::string contents;
+    CHECK(base::ReadFileToString(path, &contents));
+    return contents;
+  }());
+  [[maybe_unused]] static const bool added = [] {
+    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+    CHECK(!bundle.HasDataResource(kLightLottieId));
+    CHECK(!bundle.HasDataResource(kDarkLottieId));
+    bundle.AddDataPackFromBuffer(base::as_byte_span(*pack),
+                                 ui::kScaleFactorNone);
+    return true;
+  }();
+}
+
 }  // namespace
 
 class ThemeTrackingAnimatedImageViewTest : public ViewsTestBase {
@@ -54,28 +83,11 @@ class ThemeTrackingAnimatedImageViewTest : public ViewsTestBase {
     ViewsTestBase::SetUp();
     widget_ = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
     SetIsDarkMode(false);
-
-    const std::string kLightLottieData =
-        base::StrCat({kLottiePrefix, kLightLottieRawData});
-    const std::string kDarkLottieData =
-        base::StrCat({kLottiePrefix, kDarkLottieRawData});
-    ON_CALL(mock_resource_bundle_delegate_,
-            GetRawDataResource(kLightLottieId, _, _))
-        .WillByDefault(DoAll(SetArgPointee<2>(kLightLottieData), Return(true)));
-    ON_CALL(mock_resource_bundle_delegate_,
-            GetRawDataResource(kDarkLottieId, _, _))
-        .WillByDefault(DoAll(SetArgPointee<2>(kDarkLottieData), Return(true)));
-
-    test_resource_bundle_with_mock_delegate_ =
-        std::make_unique<ui::ResourceBundle>(&mock_resource_bundle_delegate_);
-    original_resource_bundle_ =
-        ui::ResourceBundle::SwapSharedInstanceForTesting(
-            test_resource_bundle_with_mock_delegate_.get());
+    EnsureLottieDataPackAdded();
   }
 
   void TearDown() override {
     widget_.reset();
-    ui::ResourceBundle::SwapSharedInstanceForTesting(original_resource_bundle_);
     ViewsTestBase::TearDown();
   }
 
@@ -99,10 +111,6 @@ class ThemeTrackingAnimatedImageViewTest : public ViewsTestBase {
 
  private:
   std::unique_ptr<Widget> widget_;
-  testing::NiceMock<ui::MockResourceBundleDelegate>
-      mock_resource_bundle_delegate_;
-  raw_ptr<ui::ResourceBundle> original_resource_bundle_;
-  std::unique_ptr<ui::ResourceBundle> test_resource_bundle_with_mock_delegate_;
   bool is_dark_ = false;
 };
 
