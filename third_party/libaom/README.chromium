@@ -2,7 +2,7 @@ Name: Alliance for Open Media Video Codec
 Short Name: libaom
 URL: https://aomedia.googlesource.com/aom/
 Version: N/A
-Revision: a0c87e28f64a977689e00d2b35af880cd872396f
+Revision: 891d4ea360c8f3affe358ab8597104b1af74f74c
 Update Mechanism: Manual
 CPEPrefix: cpe:/a:aomedia:aomedia:3.15.2
 License: Alliance-for-Open-Media-Patent, BSD-2-Clause
