@@ -15,6 +15,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/types/expected.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -948,5 +949,53 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Bool(),
         // The `cache_size` param.
         testing::Values(-1, 2)));
+
+TEST_F(BackForwardCacheImplTest, CanRestoreEntryDoesNotEvictIneligibleEntry) {
+  if (!BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP() << "Requires BackForwardCache to be enabled.";
+  }
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), GetNextUrl());
+  RenderFrameHostImpl* page0 = contents()->GetPrimaryMainFrame();
+  base::WeakPtr<RenderFrameHostImpl> weak_page0 = page0->GetWeakPtr();
+  const int page0_entry_id = page0->nav_entry_id();
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(), GetNextUrl());
+  ASSERT_TRUE(weak_page0);
+  ASSERT_TRUE(weak_page0->IsInBackForwardCache());
+
+  BackForwardCacheImpl& bfcache =
+      contents()->GetController().GetBackForwardCache();
+
+  // Unknown entry returns false.
+  EXPECT_FALSE(bfcache.CanRestoreEntry(page0_entry_id + 1000));
+
+  // Eligible cached entry returns true without evicting.
+  EXPECT_TRUE(bfcache.CanRestoreEntry(page0_entry_id));
+  EXPECT_FALSE(weak_page0->is_evicted_from_back_forward_cache());
+  EXPECT_EQ(bfcache.GetEntries().size(), 1u);
+
+  // Mark the cached entry ineligible without triggering immediate eviction.
+  weak_page0->RecordBackForwardCacheDisablingReason(
+      blink::scheduler::WebSchedulerTrackedFeature::kDummy);
+  ASSERT_FALSE(weak_page0->is_evicted_from_back_forward_cache());
+
+  // CanRestoreEntry must report false while leaving the entry un-evicted.
+  EXPECT_FALSE(bfcache.CanRestoreEntry(page0_entry_id));
+  ASSERT_TRUE(weak_page0);
+  EXPECT_FALSE(weak_page0->is_evicted_from_back_forward_cache());
+  EXPECT_EQ(bfcache.GetEntries().size(), 1u);
+
+  // GetOrEvictEntry still evicts the ineligible entry when actually restoring.
+  base::expected<BackForwardCacheImpl::Entry*,
+                 BackForwardCacheImpl::GetEntryFailureCase>
+      result = bfcache.GetOrEvictEntry(page0_entry_id);
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(
+      result.error(),
+      BackForwardCacheImpl::GetEntryFailureCase::kEntryIneligibleAndEvicted);
+  EXPECT_TRUE(weak_page0->is_evicted_from_back_forward_cache());
+  EXPECT_FALSE(bfcache.CanRestoreEntry(page0_entry_id));
+}
 
 }  // namespace content

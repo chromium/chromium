@@ -1258,9 +1258,13 @@ void BackForwardCacheImpl::NotRestoredReasonBuilder::
     // evicted.
     // TODO(crbug.com/406420935): Freeze the worker instead of blocking BFCache.
 
-    // If rfh is already in BFCache then we are evicting it and there is no need
-    // to check if it's the last active client.
-    if (!rfh->IsInBackForwardCache()) {
+    // If the page is already in BFCache then we are checking eligibility or
+    // evicting it and there is no need to check if it's the last active client.
+    // Check `root_rfh_` rather than `rfh` because pending-deletion subframes
+    // may not be in `kInBackForwardCache` state, and `CanRestoreEntry()` must
+    // not trigger `EvictBFCachedClientsIfLastActive()` on an already-BFCached
+    // page.
+    if (!root_rfh_->IsInBackForwardCache()) {
       SharedWorkerServiceImpl* service = static_cast<SharedWorkerServiceImpl*>(
           rfh->GetStoragePartition()->GetSharedWorkerService());
       if (service && service->EvictBFCachedClientsIfLastActive(rfh)) {
@@ -1773,9 +1777,9 @@ BackForwardCacheImpl::GetEntriesForRenderViewHostImpl(
 
 base::expected<BackForwardCacheImpl::Entry*,
                BackForwardCacheImpl::GetEntryFailureCase>
-BackForwardCacheImpl::GetOrEvictEntry(int navigation_entry_id) {
+BackForwardCacheImpl::FindNonEvictedEntry(int navigation_entry_id) {
   auto matching_entry = std::ranges::find(
-      entries_, navigation_entry_id, [](std::unique_ptr<Entry>& entry) {
+      entries_, navigation_entry_id, [](const std::unique_ptr<Entry>& entry) {
         return entry->render_frame_host()->nav_entry_id();
       });
 
@@ -1790,6 +1794,20 @@ BackForwardCacheImpl::GetOrEvictEntry(int navigation_entry_id) {
     return base::unexpected(
         BackForwardCacheImpl::GetEntryFailureCase::kEntryEvictedBefore);
   }
+
+  return (*matching_entry).get();
+}
+
+base::expected<BackForwardCacheImpl::Entry*,
+               BackForwardCacheImpl::GetEntryFailureCase>
+BackForwardCacheImpl::GetOrEvictEntry(int navigation_entry_id) {
+  base::expected<Entry*, GetEntryFailureCase> entry =
+      FindNonEvictedEntry(navigation_entry_id);
+  if (!entry.has_value()) {
+    return base::unexpected(entry.error());
+  }
+
+  auto* render_frame_host = (*entry)->render_frame_host();
 
   // If we are in the experiments to allow pages with cache-control:no-store
   // in back/forward cache and the page has cache-control:no-store, we should
@@ -1807,7 +1825,20 @@ BackForwardCacheImpl::GetOrEvictEntry(int navigation_entry_id) {
         BackForwardCacheImpl::GetEntryFailureCase::kEntryIneligibleAndEvicted);
   }
 
-  return (*matching_entry).get();
+  return *entry;
+}
+
+bool BackForwardCacheImpl::CanRestoreEntry(int navigation_entry_id) {
+  base::expected<Entry*, GetEntryFailureCase> entry =
+      FindNonEvictedEntry(navigation_entry_id);
+  if (!entry.has_value()) {
+    return false;
+  }
+
+  return GetCurrentBackForwardCacheEligibility(
+             (*entry)->render_frame_host(),
+             /*is_becoming_forward_entry=*/false)
+      .CanRestore();
 }
 
 bool BackForwardCacheImpl::HasPotentiallyMatchingEntry(

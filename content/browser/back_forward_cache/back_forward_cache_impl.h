@@ -321,6 +321,13 @@ class CONTENT_EXPORT BackForwardCacheImpl
                  BackForwardCacheImpl::GetEntryFailureCase>
   GetOrEvictEntry(int navigation_entry_id);
 
+  // Returns true if a matching, non-evicted BackForwardCache entry exists for
+  // `navigation_entry_id` and is currently eligible to be restored. Unlike
+  // `GetOrEvictEntry()`, this does not evict ineligible entries or cancel
+  // ongoing navigations, making it safe for passive queries such as
+  // back-navigation prediction.
+  bool CanRestoreEntry(int navigation_entry_id);
+
   // During a history navigation, moves an entry out of the BackForwardCache
   // knowing its |navigation_entry_id|. |page_restore_params| includes
   // information that is needed by the entry's page after getting restored,
@@ -576,6 +583,13 @@ class CONTENT_EXPORT BackForwardCacheImpl
 
   // Return the matching entry which has |page|.
   BackForwardCacheImpl::Entry* FindMatchingEntry(PageImpl& page);
+
+  // Returns the matching non-evicted entry for `navigation_entry_id`, or the
+  // reason none could be returned. Does not check restoration eligibility or
+  // trigger eviction.
+  base::expected<BackForwardCacheImpl::Entry*,
+                 BackForwardCacheImpl::GetEntryFailureCase>
+  FindNonEvictedEntry(int navigation_entry_id);
 
   void RenderViewHostNoLongerStoredInternal(RenderViewHostImpl* rvh);
 

@@ -28,6 +28,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
+#include "content/browser/back_forward_cache/back_forward_cache_impl.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/devtools/render_frame_devtools_agent_host.h"
 #include "content/browser/preloading/preloading_data_impl.h"
@@ -71,6 +72,11 @@ BASE_FEATURE(kPrerenderCancelOnCrossDocumentRestart,
 // keeping its lifetime bounded by `~PrerenderHostRegistry()`. Kept as a kill
 // switch.
 BASE_FEATURE(kPrerenderDeferFailedNewTabHandleDeletion,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+// If enabled, checks BackForwardCache restoration eligibility without evicting
+// ineligible entries during back-navigation predictions.
+BASE_FEATURE(kPrerenderBackNavigationNonEvictingBfcacheCheck,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 constexpr base::MemoryConsumerTraits kPrerenderHostRegistryTraits(
@@ -1567,9 +1573,14 @@ void PrerenderHostRegistry::BackNavigationLikely(
   CHECK(back_entry);
   const GURL& back_url = back_entry->GetURL();
 
-  if (controller.GetBackForwardCache()
-          .GetOrEvictEntry(back_entry->GetUniqueID())
-          .has_value()) {
+  BackForwardCacheImpl& bfcache = controller.GetBackForwardCache();
+  const bool has_bfcache_entry =
+      !bfcache.GetEntries().empty() &&
+      (base::FeatureList::IsEnabled(
+           kPrerenderBackNavigationNonEvictingBfcacheCheck)
+           ? bfcache.CanRestoreEntry(back_entry->GetUniqueID())
+           : bfcache.GetOrEvictEntry(back_entry->GetUniqueID()).has_value());
+  if (has_bfcache_entry) {
     RecordPrerenderBackNavigationEligibility(
         predictor, PrerenderBackNavigationEligibility::kBfcacheEntryExists,
         nullptr);

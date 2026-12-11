@@ -70,6 +70,7 @@
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/no_vary_search.mojom.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/scheduler/web_scheduler_tracked_feature.h"
 #include "third_party/blink/public/mojom/frame/sudden_termination_disabler_type.mojom-shared.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "third_party/blink/public/mojom/loader/mixed_content.mojom.h"
@@ -3945,6 +3946,78 @@ TEST_F(PrerenderHostRegistryTest,
       FROM_HERE, flush_loop.QuitClosure());
   flush_loop.Run();
   EXPECT_FALSE(created_web_contents[0]);
+}
+
+TEST_F(PrerenderHostRegistryTest,
+       BackNavigationLikelyDoesNotEvictIneligibleBfcacheEntry) {
+  if (!BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP() << "Requires BackForwardCache to be enabled.";
+  }
+
+  RenderFrameHostImpl* page_a = contents()->GetPrimaryMainFrame();
+  base::WeakPtr<RenderFrameHostImpl> weak_page_a = page_a->GetWeakPtr();
+
+  // Navigate cross-site so `page_a` enters the BackForwardCache.
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      contents(), GURL("https://other.example/"));
+  ASSERT_TRUE(weak_page_a);
+  ASSERT_TRUE(weak_page_a->IsInBackForwardCache());
+  ASSERT_FALSE(weak_page_a->is_evicted_from_back_forward_cache());
+
+  // Positive case: while `page_a` is eligible for restoration,
+  // BackNavigationLikely recognizes the BFCache entry without starting an HTTP
+  // cache query or evicting the entry.
+  {
+    base::HistogramTester histogram_tester;
+    registry().BackNavigationLikely(
+        content_preloading_predictor::kMouseBackButton);
+    histogram_tester.ExpectUniqueSample(
+        "Preloading.PrerenderBackNavigationEligibility.MouseBackButton",
+        PrerenderBackNavigationEligibility::kBfcacheEntryExists, 1);
+    EXPECT_FALSE(registry().HasOngoingHttpCacheQueryForTesting());
+    ASSERT_TRUE(weak_page_a);
+    EXPECT_FALSE(weak_page_a->is_evicted_from_back_forward_cache());
+  }
+
+  // Start a back navigation restoring `page_a` from BFCache, then discard
+  // non-committed controller entries so `GetIndexForGoBack()` points to
+  // `page_a` again while the BFCache restore NavigationRequest remains active.
+  auto back_navigation = NavigationSimulator::CreateHistoryNavigation(
+      -1, contents(), /*is_renderer_initiated=*/false);
+  back_navigation->Start();
+
+  FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
+  NavigationRequest* in_flight_request = root->navigation_request();
+  ASSERT_TRUE(in_flight_request);
+  ASSERT_EQ(in_flight_request->GetRenderFrameHostRestoredFromBackForwardCache(),
+            weak_page_a.get());
+
+  contents()->GetController().DiscardNonCommittedEntries();
+  ASSERT_FALSE(contents()->GetController().GetPendingEntry());
+  ASSERT_EQ(root->navigation_request(), in_flight_request);
+
+  // Record a sticky disabling feature without triggering immediate eviction so
+  // the entry is no longer eligible for restoration.
+  weak_page_a->RecordBackForwardCacheDisablingReason(
+      blink::scheduler::WebSchedulerTrackedFeature::kDummy);
+  ASSERT_FALSE(weak_page_a->is_evicted_from_back_forward_cache());
+
+  // Calling BackNavigationLikely must not evict `page_a` or cancel the
+  // in-flight BFCache restore NavigationRequest, and must not classify the
+  // ineligible entry as restorable.
+  {
+    base::HistogramTester histogram_tester;
+    registry().BackNavigationLikely(
+        content_preloading_predictor::kMouseBackButton);
+    histogram_tester.ExpectBucketCount(
+        "Preloading.PrerenderBackNavigationEligibility.MouseBackButton",
+        PrerenderBackNavigationEligibility::kBfcacheEntryExists, 0);
+    EXPECT_TRUE(registry().HasOngoingHttpCacheQueryForTesting());
+  }
+
+  ASSERT_TRUE(weak_page_a);
+  EXPECT_FALSE(weak_page_a->is_evicted_from_back_forward_cache());
+  EXPECT_EQ(root->navigation_request(), in_flight_request);
 }
 
 }  // namespace

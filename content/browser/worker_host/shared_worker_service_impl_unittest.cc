@@ -27,6 +27,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "content/browser/back_forward_cache/back_forward_cache_impl.h"
 #include "content/browser/embedder_isolation_info.h"
 #include "content/browser/origin_agent_cluster_isolation_state.h"
 #include "content/browser/process_lock.h"
@@ -1856,6 +1857,114 @@ TEST_F(SharedWorkerServiceImplTest, FreezeAndResumeOnAddClient) {
     return worker.CheckReceivedConnect(nullptr, nullptr);
   }));
   EXPECT_TRUE(client2.CheckReceivedOnCreated());
+}
+
+// Regression test verifying that CanRestoreEntry() on a BFCached page with a
+// pending-deletion subframe connected to a SharedWorker does not evict other
+// BFCached clients or mark the queried entry ineligible when
+// kFreezeSharedWorker is disabled.
+TEST_F(
+    SharedWorkerServiceImplTest,
+    CanRestoreEntryWithPendingDeletionSubframeDoesNotEvictSharedWorkerClients) {
+  if (!BackForwardCache::IsBackForwardCacheFeatureEnabled()) {
+    GTEST_SKIP() << "Requires BackForwardCache to be enabled.";
+  }
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({blink::features::kBFCacheWithSharedWorker},
+                                {blink::features::kFreezeSharedWorker});
+
+  const GURL kPageUrl("http://example.com/");
+  const GURL kWorkerUrl("http://example.com/w.js");
+
+  // Page 1 has a subframe connected to the SharedWorker.
+  std::unique_ptr<TestWebContents> web_contents1 = CreateWebContents(kPageUrl);
+  TestRenderFrameHost* rfh1 = web_contents1->GetPrimaryMainFrame();
+  base::WeakPtr<RenderFrameHostImpl> weak_rfh1 = rfh1->GetWeakPtr();
+  const int page1_entry_id = rfh1->nav_entry_id();
+  TestRenderFrameHost* child1 = rfh1->AppendChild("child");
+  child1 = static_cast<TestRenderFrameHost*>(
+      NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("http://example.com/child"), child1));
+  ASSERT_TRUE(child1);
+  MockRenderProcessHost* process1 = child1->GetProcess();
+  const int process_id1 = process1->GetDeprecatedID();
+  process1->OverrideBinderForTesting(
+      blink::mojom::SharedWorkerFactory::Name_,
+      base::BindRepeating(&SharedWorkerServiceImplTest::BindSharedWorkerFactory,
+                          base::Unretained(this), process_id1));
+
+  MockSharedWorkerClient client1;
+  MessagePortChannel local_port1;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*child1), kWorkerUrl, "name",
+                        &client1, &local_port1);
+
+  mojo::PendingReceiver<blink::mojom::SharedWorkerFactory> factory_receiver;
+  std::tie(factory_receiver, std::ignore) = WaitForFactoryReceiver();
+  MockSharedWorkerFactory factory(std::move(factory_receiver));
+
+  mojo::Remote<blink::mojom::SharedWorkerHost> worker_host;
+  mojo::PendingReceiver<blink::mojom::SharedWorker> worker_receiver;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return factory.CheckReceivedCreateSharedWorker(
+        kWorkerUrl, "name",
+        std::vector<network::mojom::ContentSecurityPolicyPtr>(), &worker_host,
+        &worker_receiver);
+  }));
+  MockSharedWorker worker(std::move(worker_receiver));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return worker.CheckReceivedConnect(nullptr, nullptr); }));
+  ASSERT_TRUE(client1.CheckReceivedOnCreated());
+
+  // Page 2 also connects to the same SharedWorker.
+  std::unique_ptr<TestWebContents> web_contents2 = CreateWebContents(kPageUrl);
+  TestRenderFrameHost* rfh2 = web_contents2->GetPrimaryMainFrame();
+  base::WeakPtr<RenderFrameHostImpl> weak_rfh2 = rfh2->GetWeakPtr();
+  MockSharedWorkerClient client2;
+  MessagePortChannel local_port2;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*rfh2), kWorkerUrl, "name",
+                        &client2, &local_port2);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return worker.CheckReceivedConnect(nullptr, nullptr); }));
+  ASSERT_TRUE(client2.CheckReceivedOnCreated());
+
+  // Keep an active third client while Pages 1 and 2 enter BFCache so neither is
+  // blocked as the last active client on store.
+  std::unique_ptr<TestWebContents> web_contents3 = CreateWebContents(kPageUrl);
+  TestRenderFrameHost* rfh3 = web_contents3->GetPrimaryMainFrame();
+  MockSharedWorkerClient client3;
+  MessagePortChannel local_port3;
+  ConnectToSharedWorker(MakeSharedWorkerConnector(*rfh3), kWorkerUrl, "name",
+                        &client3, &local_port3);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return worker.CheckReceivedConnect(nullptr, nullptr); }));
+  ASSERT_TRUE(client3.CheckReceivedOnCreated());
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents2.get(), GURL("http://other2.example/"));
+  ASSERT_TRUE(weak_rfh2);
+  ASSERT_TRUE(weak_rfh2->IsInBackForwardCache());
+
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents1.get(), GURL("http://other1.example/"));
+  ASSERT_TRUE(weak_rfh1);
+  ASSERT_TRUE(weak_rfh1->IsInBackForwardCache());
+
+  // Drop the active client so only the two BFCached pages remain connected, and
+  // put Page 1's subframe in pending-deletion state.
+  web_contents3.reset();
+  child1->SetLifecycleState(
+      RenderFrameHostLifecycleStateImpl::kReadyToBeDeleted);
+  ASSERT_FALSE(child1->IsInBackForwardCache());
+
+  // CanRestoreEntry() must not treat the pending-deletion subframe as an active
+  // client: it must neither evict Page 2 nor mark Page 1 ineligible.
+  EXPECT_TRUE(
+      web_contents1->GetController().GetBackForwardCache().CanRestoreEntry(
+          page1_entry_id));
+  ASSERT_TRUE(weak_rfh2);
+  EXPECT_FALSE(weak_rfh2->is_evicted_from_back_forward_cache());
+  EXPECT_FALSE(weak_rfh1->is_evicted_from_back_forward_cache());
 }
 
 TEST_P(SharedWorkerServiceImplCreationContextTest,
