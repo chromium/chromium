@@ -5,8 +5,11 @@
 package org.chromium.chrome.browser.multidisplay;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.launchOnDisplay;
 import static org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils.moveToDisplay;
@@ -22,8 +25,11 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.DoNotBatch;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ui.browser_window.BrowserWindowType;
@@ -31,9 +37,13 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.ui.base.DeviceFormFactor;
+import org.chromium.ui.base.UiAndroidFeatures;
+import org.chromium.ui.display.DisplayAndroidManager;
 import org.chromium.ui.test.util.multidisplay.DisplaySpec;
 import org.chromium.ui.test.util.multidisplay.SimulatedDisplay;
 import org.chromium.ui.test.util.multidisplay.SimulatedDisplayRule;
+
+import java.util.List;
 
 /**
  * Smoke test of the multi-display framework with Chrome windows. It asserts OS-level facts only:
@@ -62,6 +72,46 @@ public class SimulatedDisplaySmokeTest {
         assertNotEquals(
                 "The new window should be in its own task", source.getTaskId(), taskIdOf(window));
         assertEquals(display.getDisplayId(), displayIdOf(window));
+    }
+
+    @Test
+    @LargeTest
+    @EnableFeatures(UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY)
+    public void testLaunchPopup() {
+        Activity source = startChromeOnDefaultDisplay();
+        SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+
+        Activity window = launchOnDisplay(BrowserWindowType.POPUP, source, display.getDisplayId());
+
+        assertNotEquals(
+                "The popup should be in its own task", source.getTaskId(), taskIdOf(window));
+        assertEquals(display.getDisplayId(), displayIdOf(window));
+    }
+
+    @Test
+    @LargeTest
+    @DisableFeatures(UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY)
+    public void testLaunchPopupWithoutTopologyThrows() {
+        Activity source = startChromeOnDefaultDisplay();
+        SimulatedDisplay display = mDisplays.addDisplay(DisplaySpec.FHD_LANDSCAPE_160);
+        assertFalse(
+                "Chrome's display topology should be off",
+                ThreadUtils.runOnUiThreadBlocking(
+                        DisplayAndroidManager::isDisplayTopologyAvailable));
+        List<Activity> existingActivities =
+                ThreadUtils.runOnUiThreadBlocking(ApplicationStatus::getRunningActivities);
+        int displayId = display.getDisplayId();
+
+        IllegalStateException error =
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> launchOnDisplay(BrowserWindowType.POPUP, source, displayId));
+
+        assertTrue(error.getMessage(), error.getMessage().contains("ANDROID_USE_DISPLAY_TOPOLOGY"));
+        assertEquals(
+                "No new activity should appear",
+                existingActivities,
+                ThreadUtils.runOnUiThreadBlocking(ApplicationStatus::getRunningActivities));
     }
 
     @Test

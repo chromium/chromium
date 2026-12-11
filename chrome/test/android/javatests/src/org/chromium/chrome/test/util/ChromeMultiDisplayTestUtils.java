@@ -21,20 +21,25 @@ import org.chromium.base.test.util.CriteriaNotSatisfiedException;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.build.annotations.ServiceImpl;
+import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.ui.browser_window.BrowserWindowType;
+import org.chromium.chrome.browser.util.WindowFeatures;
 import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayAndroidManager;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.test.util.multidisplay.SimulatedDisplayTestUtils;
 
+import java.util.concurrent.atomic.AtomicReference;
+
 /**
  * Chrome's {@link SimulatedDisplayTestUtils.WindowLauncher}: opens new Chrome windows for {@link
  * SimulatedDisplayTestUtils#launchOnDisplay} through Chrome's own production window creators.
  *
- * <p>It supports {@link BrowserWindowType#NORMAL}, and throws for any other type. It is registered
- * with {@code @ServiceImpl}, so tests in an APK that includes it don't need to wire anything up.
+ * <p>It supports {@link BrowserWindowType#NORMAL} and {@link BrowserWindowType#POPUP}, and throws
+ * for any other type. It is registered with {@code @ServiceImpl}, so tests in an APK that includes
+ * it don't need to wire anything up.
  *
  * <p>When Chrome's display topology is on, the launcher first waits until Chrome has received the
  * target display from the OS topology. Chrome learns about displays asynchronously, and a display
@@ -53,11 +58,19 @@ public class ChromeMultiDisplayTestUtils implements SimulatedDisplayTestUtils.Wi
 
     @Override
     public void launchWindow(int windowType, Activity sourceActivity, int displayId, Rect bounds) {
-        if (windowType != BrowserWindowType.NORMAL) {
-            throw new IllegalArgumentException(
-                    "launchOnDisplay supports BrowserWindowType.NORMAL, not " + windowType);
+        switch (windowType) {
+            case BrowserWindowType.NORMAL:
+                launchNormalWindow(sourceActivity, displayId, bounds);
+                return;
+            case BrowserWindowType.POPUP:
+                launchPopup(sourceActivity, displayId, bounds);
+                return;
+            default:
+                throw new IllegalArgumentException(
+                        "launchOnDisplay supports BrowserWindowType.NORMAL and"
+                                + " BrowserWindowType.POPUP, not "
+                                + windowType);
         }
-        launchNormalWindow(sourceActivity, displayId, bounds);
     }
 
     /**
@@ -66,7 +79,7 @@ public class ChromeMultiDisplayTestUtils implements SimulatedDisplayTestUtils.Wi
      */
     private static void launchNormalWindow(Activity sourceActivity, int displayId, Rect bounds) {
         if (isDisplayTopologyAvailable()) {
-            waitForChromeToResolve(getDisplayGlobalDipBounds(displayId), displayId);
+            waitForChromeDisplay(displayId);
         }
         ActivityOptions options =
                 ActivityOptions.makeBasic().setLaunchDisplayId(displayId).setLaunchBounds(bounds);
@@ -87,33 +100,80 @@ public class ChromeMultiDisplayTestUtils implements SimulatedDisplayTestUtils.Wi
         }
     }
 
+    /**
+     * Opens a popup with {@code PopupCreator#createNewPopup}. It takes position and size in global
+     * dp, picks the display they overlap most, and sets the launch display and bounds itself. That
+     * needs Chrome's display topology. The bounds are converted to global dp the way Chrome
+     * converts them, with {@link DisplayUtil#convertLocalPxToGlobalDipCoordinates}.
+     */
+    private static void launchPopup(Activity sourceActivity, int displayId, Rect bounds) {
+        if (!isDisplayTopologyAvailable()) {
+            throw new IllegalStateException(
+                    "launchOnDisplay(BrowserWindowType.POPUP) needs Chrome's display topology to"
+                            + " place the popup on a display. Add"
+                            + " @EnableFeatures(UiAndroidFeatures.ANDROID_USE_DISPLAY_TOPOLOGY)"
+                            + " (AndroidUseDisplayTopology) to the test.");
+        }
+        DisplayAndroid display = waitForChromeDisplay(displayId);
+        Rect globalDip =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> DisplayUtil.convertLocalPxToGlobalDipCoordinates(display, bounds));
+        WindowFeatures features =
+                new WindowFeatures(
+                        globalDip.left, globalDip.top, globalDip.width(), globalDip.height());
+        boolean started =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                PopupCreatorFactory.getInstance()
+                                        .createNewPopup(
+                                                sourceActivity,
+                                                /* isIncognito= */ false,
+                                                features,
+                                                /* additionalIntentExtras= */ null));
+        if (!started) {
+            throw new AssertionError(
+                    "PopupCreator.createNewPopup did not start a popup for "
+                            + globalDip
+                            + " (global dp) on display "
+                            + displayId);
+        }
+    }
+
     private static boolean isDisplayTopologyAvailable() {
         return ThreadUtils.runOnUiThreadBlocking(DisplayAndroidManager::isDisplayTopologyAvailable);
     }
 
     /**
-     * Waits until Chrome maps {@code globalDip} to {@code displayId}, which means Chrome has
-     * received the display and its place in the topology. The check only reads Chrome's state.
+     * Waits until Chrome maps the display's bounds in the OS topology to {@code displayId}, which
+     * means Chrome has received the display and its place in the topology, and returns Chrome's
+     * display. The check only reads Chrome's state.
      */
-    private static void waitForChromeToResolve(Rect globalDip, int displayId) {
+    private static DisplayAndroid waitForChromeDisplay(int displayId) {
+        Rect displayGlobalDip = getDisplayGlobalDipBounds(displayId);
+        AtomicReference<@Nullable DisplayAndroid> found = new AtomicReference<>();
         CriteriaHelper.pollUiThread(
                 () -> {
                     Pair<DisplayAndroid, Rect> resolved =
-                            DisplayUtil.convertGlobalDipToLocalPxCoordinates(globalDip);
-                    @Nullable Integer resolvedId =
-                            resolved == null ? null : resolved.first.getDisplayId();
-                    if (resolvedId == null || resolvedId != displayId) {
+                            DisplayUtil.convertGlobalDipToLocalPxCoordinates(displayGlobalDip);
+                    DisplayAndroid chromeDisplay = resolved == null ? null : resolved.first;
+                    if (chromeDisplay == null || chromeDisplay.getDisplayId() != displayId) {
                         throw new CriteriaNotSatisfiedException(
                                 "Chrome maps "
-                                        + globalDip
+                                        + displayGlobalDip
                                         + " (global dp) to display "
-                                        + resolvedId
+                                        + (chromeDisplay == null
+                                                ? null
+                                                : chromeDisplay.getDisplayId())
                                         + ", not to the new display "
                                         + displayId);
                     }
+                    found.set(chromeDisplay);
                 },
                 WAIT_TIMEOUT_MS,
                 CHECK_INTERVAL_MS);
+        DisplayAndroid display = found.get();
+        assert display != null;
+        return display;
     }
 
     private static Rect getDisplayGlobalDipBounds(int displayId) {

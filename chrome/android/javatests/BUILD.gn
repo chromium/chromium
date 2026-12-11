@@ -1029,6 +1029,7 @@ android_library("chrome_test_java_org.chromium.chrome.browser.multidisplay") {
     ":chrome_test_java_helper",
     "//chrome/browser/ui/browser_window/public/android:java",
     "//ui/android:multidisplay_test_support_java",
+    "//ui/android:ui_android_features_java",
   ]
 }
 
