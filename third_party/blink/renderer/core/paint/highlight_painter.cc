@@ -978,13 +978,22 @@ void HighlightPainter::PaintHighlightOverlays(
       // double painting of ligatures for SVG so as to correctly handle
       // transformed text (include text paths). This might be fixable by
       // transforming the ink overflow before using it to expamd the clip.
+      // Adjust start/end offset when they are in the middle of a ligature.
+      // e.g., when |start_offset| is between a ligature of "fi", it needs to
+      // be adjusted to before "f".
+      unsigned start = part.range.from;
+      unsigned end = part.range.to;
+      fragment_paint_info_.shape_result->ExpandRangeToIncludePartialGlyphs(
+          &start, &end);
+
       if (fragment_item_.IsSvgText() &&
           part.type == HighlightLayerType::kSelection) [[unlikely]] {
         TextPainter::SvgTextPaintState* svg_state = text_painter_.GetSvgState();
         // SVG text painting needs to know it is painting selection.
         is_painting_selection_reset.emplace(&svg_state->is_painting_selection_,
                                             true);
-      } else {
+      } else if (!RuntimeEnabledFeatures::HighlightGlyphOverhangEnabled() ||
+                 start != part.range.from || end != part.range.to) {
         LineRelativeRect clip_rect = part_rect;
         if (part.stroke_width > 0) {
           clip_rect.Inflate(
@@ -1000,14 +1009,6 @@ void HighlightPainter::PaintHighlightOverlays(
         }
         ClipToPartRect(clip_rect.EnclosingLineRelativeRect());
       }
-
-      // Adjust start/end offset when they are in the middle of a ligature.
-      // e.g., when |start_offset| is between a ligature of "fi", it needs to
-      // be adjusted to before "f".
-      unsigned start = part.range.from;
-      unsigned end = part.range.to;
-      fragment_paint_info_.shape_result->ExpandRangeToIncludePartialGlyphs(
-          &start, &end);
 
       text_painter_.Paint(fragment_paint_info_.Slice(start, end), part.style,
                           node_id, foreground_auto_dark_mode_,
