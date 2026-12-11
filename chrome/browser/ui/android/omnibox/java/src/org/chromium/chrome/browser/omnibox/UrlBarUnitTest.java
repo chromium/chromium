@@ -1979,7 +1979,6 @@ public class UrlBarUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @EnableFeatures(OmniboxFeatureList.URL_BAR_NO_HANDWRITING_BOUNDS_ABOVE)
     public void handwritingBounds_doNotExtendAboveUrlBar() {
         // The platform applies a non-zero vertical offset by default; we only drop the top one.
         float platformVerticalOffset = mUrlBar.getHandwritingBoundsOffsetBottom();
@@ -1989,18 +1988,6 @@ public class UrlBarUnitTest {
 
     @Test
     @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @DisableFeatures(OmniboxFeatureList.URL_BAR_NO_HANDWRITING_BOUNDS_ABOVE)
-    public void handwritingBounds_killSwitchRestoresPlatformTopOffset() {
-        assertTrue(mUrlBar.getHandwritingBoundsOffsetTop() > 0);
-        assertEquals(
-                mUrlBar.getHandwritingBoundsOffsetBottom(),
-                mUrlBar.getHandwritingBoundsOffsetTop(),
-                0f);
-    }
-
-    @Test
-    @Config(sdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    @EnableFeatures(OmniboxFeatureList.URL_BAR_NO_HANDWRITING_BOUNDS_ABOVE)
     public void setHandwritingBoundsExtendBelow_togglesOnlyBottomOffset() {
         float platformVerticalOffset = mUrlBar.getHandwritingBoundsOffsetBottom();
         float left = mUrlBar.getHandwritingBoundsOffsetLeft();

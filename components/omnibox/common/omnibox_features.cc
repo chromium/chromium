@@ -682,13 +682,6 @@ BASE_FEATURE(kForceAndroidRealbox, DISABLED);
 // If enabled, disables ligatures in the URL bar on Android.
 BASE_FEATURE(kUrlBarWithoutLigatures, ENABLED);
 
-// Kill switch: when enabled, the URL bar's stylus handwriting bounds do not
-// extend above the URL bar. The Android platform default extends the
-// handwriting-initiation area 40dp above an editable TextView, which overlaps
-// the tablet tab strip and causes stylus drags on tabs to start handwriting in
-// the omnibox instead (b/514550853).
-BASE_FEATURE(kUrlBarNoHandwritingBoundsAbove, ENABLED);
-
 // When enabled, the UrlBar switches IME input type between URL entry
 // (TYPE_TEXT_VARIATION_URI) for conventional requests and natural text
 // composition for AI Mode requests, restarting input on transitions.
@@ -746,7 +739,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxEarlyInflation,
       &kRichAutocompletion,
       &kUrlBarWithoutLigatures,
-      &kUrlBarNoHandwritingBoundsAbove,
       &kOmniboxUrlBarAimNaturalTextIme,
       &kOmniboxMobileParityUpdateV2,
       &kOmniboxXGeoFailClosedOnPreciseLeak,

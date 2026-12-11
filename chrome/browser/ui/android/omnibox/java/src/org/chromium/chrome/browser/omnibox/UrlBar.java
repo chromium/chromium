@@ -371,18 +371,16 @@ public class UrlBar extends AutocompleteEditText {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             setIsHandwritingDelegate(true);
             mDefaultHandwritingBoundsOffsetVertical = getHandwritingBoundsOffsetBottom();
-            if (OmniboxFeatures.sUrlBarNoHandwritingBoundsAbove.isEnabled()) {
-                // The platform extends the handwriting initiation area 40dp above an editable
-                // TextView. On tablets this overlaps the tab strip, so a stylus drag on a tab
-                // sitting above the omnibox starts handwriting instead of reaching the strip
-                // (b/514550853). Nothing editable or handwriting-worthy lives above the URL
-                // bar, so drop the top offset entirely.
-                setHandwritingBoundsOffsets(
-                        getHandwritingBoundsOffsetLeft(),
-                        0,
-                        getHandwritingBoundsOffsetRight(),
-                        getHandwritingBoundsOffsetBottom());
-            }
+            // The platform extends the handwriting initiation area 40dp above an editable
+            // TextView. On tablets this overlaps the tab strip, so a stylus drag on a tab
+            // sitting above the omnibox starts handwriting instead of reaching the strip
+            // (b/514550853). Nothing editable or handwriting-worthy lives above the URL
+            // bar, so drop the top offset entirely.
+            setHandwritingBoundsOffsets(
+                    getHandwritingBoundsOffsetLeft(),
+                    0,
+                    getHandwritingBoundsOffsetRight(),
+                    getHandwritingBoundsOffsetBottom());
         }
     }
 
