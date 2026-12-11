@@ -28,7 +28,6 @@
 #include "components/pdf/common/constants.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
-#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/browser/api/constants.h"
 #include "extensions/browser/api_test_utils.h"
@@ -163,18 +162,10 @@ class PdfViewerPrivateApiUnitTest : public ChromeRenderViewHostTestHarness {
   void CreateAndClaimStreamContainer() {
     extension_host_ = nullptr;
 
-    content::RenderFrameHost* embedder_host =
-        content::NavigationSimulator::NavigateAndCommitFromDocument(
-            GURL("https://original_url1"), main_rfh());
-    mime_handler::MimeHandlerStreamManager::Create(web_contents());
-
-    auto* manager = mime_handler_stream_manager();
-    manager->AddStreamContainer(
-        embedder_host->GetFrameTreeNodeId(), "internal_id",
-        extensions::mime_handler::GenerateSampleStreamContainer(1),
-        std::make_unique<pdf::PdfHandlerStreamDelegate>(),
-        mime_handler::kFakeNavigationId);
-    manager->ClaimStreamInfoForTesting(embedder_host);
+    auto* embedder_host = mime_handler::LoadAndClaimStreamGetEmbedderHost(
+        main_rfh(), mime_handler::GenerateSampleStreamContainer(1),
+        std::make_unique<pdf::PdfHandlerStreamDelegate>());
+    ASSERT_TRUE(embedder_host);
 
     // After navigation, the extension host needs to be appended again.
     auto* embedder_host_tester =
@@ -242,7 +233,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, GetStreamInfoValid) {
     "tabId": 1
   })";
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function = base::MakeRefCounted<PdfViewerPrivateGetStreamInfoFunction>();
   function->SetRenderFrameHost(extension_host());
@@ -326,7 +317,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SetPdfPluginAttributesNoStreamContainer) {
 // Succeed in setting PDF plugin attributes if there's an existing stream
 // container.
 TEST_F(PdfViewerPrivateApiUnitTest, SetPdfPluginAttributesValid) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function =
       base::MakeRefCounted<PdfViewerPrivateSetPdfPluginAttributesFunction>();
@@ -351,7 +342,7 @@ TEST_F(PdfViewerPrivateApiUnitTest,
     "allowJavascript": true,
   }])";
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function =
       base::MakeRefCounted<PdfViewerPrivateSetPdfPluginAttributesFunction>();
@@ -378,7 +369,7 @@ TEST_F(PdfViewerPrivateApiUnitTest,
     "allowJavascript": false,
   }])";
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function =
       base::MakeRefCounted<PdfViewerPrivateSetPdfPluginAttributesFunction>();
@@ -397,7 +388,7 @@ TEST_F(PdfViewerPrivateApiUnitTest,
     "allowJavascript": false,
   }])";
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function =
       base::MakeRefCounted<PdfViewerPrivateSetPdfPluginAttributesFunction>();
@@ -417,7 +408,7 @@ TEST_F(PdfViewerPrivateApiUnitTest,
     "allowJavascript": false,
   }])";
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
 
   auto function =
       base::MakeRefCounted<PdfViewerPrivateSetPdfPluginAttributesFunction>();
@@ -431,7 +422,7 @@ TEST_F(PdfViewerPrivateApiUnitTest,
 #if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 // Succeed in sending a request to save a PDF to Drive.
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDrive) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   auto function = base::MakeRefCounted<PdfViewerPrivateSaveToDriveFunction>();
   function->SetRenderFrameHost(extension_host());
 
@@ -448,7 +439,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SaveToDrive) {
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveNoActiveBrowser) {
   SaveToDriveFlow::SetSkipValidateTabForTesting(false);
 
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   auto function = base::MakeRefCounted<PdfViewerPrivateSaveToDriveFunction>();
   function->SetRenderFrameHost(extension_host());
 
@@ -463,7 +454,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveNoActiveBrowser) {
 // Failed in sending a request to save a PDF to Drive if there is already a
 // request in progress.
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveFailedIfAlreadyInProgress) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   {
     // Create a new flow to simulate the previous request is in progress.
     SaveToDriveFlow::CreateForCurrentDocument(extension_host(), nullptr,
@@ -484,7 +475,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveFailedIfAlreadyInProgress) {
 // Succeed in sending a request to save a PDF to Drive after the previous
 // request is canceled.
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveCanceledAndStartNew) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   {
     // Create a new flow to simulate the previous request is canceled.
     SaveToDriveFlow::CreateForCurrentDocument(extension_host(), nullptr,
@@ -517,7 +508,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveFailedIfEventDispatcherNull) {
 // Succeed in sending a request to cancel the previous request to save a PDF
 // to Drive.
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveCancelUpload) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   {
     // Create a new flow to simulate the previous request is in progress.
     SaveToDriveFlow::CreateForCurrentDocument(extension_host(), nullptr,
@@ -536,7 +527,7 @@ TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveCancelUpload) {
 // Succeed in sending a request to cancel the previous request to save a PDF
 // to Drive.
 TEST_F(PdfViewerPrivateApiUnitTest, SaveToDriveCancelUploadFailedIfNoUpload) {
-  CreateAndClaimStreamContainer();
+  ASSERT_NO_FATAL_FAILURE(CreateAndClaimStreamContainer());
   auto function = base::MakeRefCounted<PdfViewerPrivateSaveToDriveFunction>();
   function->SetRenderFrameHost(extension_host());
   EXPECT_EQ("Failed to get SaveToDriveFlow",
@@ -621,16 +612,11 @@ TEST_F(PdfViewerPrivateApiUnitTest, ReportEditPdfCujEvent) {
   auto claim_stream = [&](bool embedded) -> content::RenderFrameHost* {
     wc->RemoveUserData(mime_handler::MimeHandlerStreamManager::UserDataKey());
     content::RenderFrameHost* embedder =
-        content::NavigationSimulator::NavigateAndCommitFromDocument(
-            GURL("https://original_url1"), wc->GetPrimaryMainFrame());
-    mime_handler::MimeHandlerStreamManager::Create(wc);
-    auto* manager = mime_handler::MimeHandlerStreamManager::FromWebContents(wc);
-    manager->AddStreamContainer(
-        embedder->GetFrameTreeNodeId(), "internal_id",
-        mime_handler::GenerateSampleStreamContainer(1, embedded),
-        std::make_unique<pdf::PdfHandlerStreamDelegate>(),
-        mime_handler::kFakeNavigationId);
-    manager->ClaimStreamInfoForTesting(embedder);
+        mime_handler::LoadAndClaimStreamGetEmbedderHost(
+            wc->GetPrimaryMainFrame(),
+            mime_handler::GenerateSampleStreamContainer(1, embedded),
+            std::make_unique<pdf::PdfHandlerStreamDelegate>());
+    CHECK(embedder);
     auto* tester = content::RenderFrameHostTester::For(embedder);
     tester->InitializeRenderFrameIfNeeded();
     return tester->AppendChild("extension_host");

@@ -48,7 +48,6 @@
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test_utils.h"
-#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/mime_handler_test_helpers.h"
@@ -121,15 +120,6 @@ class ChromePermissionsClientMimeHandlerTest
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
-  // Commits `url` on `host` and ensures the `MimeHandlerStreamManager` exists.
-  content::RenderFrameHost* NavigateAndCommit(content::RenderFrameHost* host,
-                                              const GURL& url) {
-    content::RenderFrameHost* committed =
-        content::NavigationSimulator::NavigateAndCommitFromDocument(url, host);
-    extensions::mime_handler::MimeHandlerStreamManager::Create(web_contents());
-    return committed;
-  }
-
   content::RenderFrameHost* AppendChild(content::RenderFrameHost* parent,
                                         const std::string& name) {
     auto* tester = content::RenderFrameHostTester::For(parent);
@@ -146,15 +136,16 @@ class ChromePermissionsClientMimeHandlerTest
 // crbug.com/519078527.
 TEST_F(ChromePermissionsClientMimeHandlerTest,
        OnlyRequestersInsideExtensionSubtreeGetExtensionOrigin) {
-  // The sample stream's original URL; the embedder must commit to it for the
-  // manager to recognize the extension host beneath it.
-  const GURL original_url("https://original_url1");
-
   // embedder(origin A) -> extension host(chrome-extension) -> content(origin
   // A). The embedder is same-origin with the content frame and stands in for
   // the outer page that embedded the PDF.
-  content::RenderFrameHost* embedder = AppendChild(main_rfh(), "embedder");
-  embedder = NavigateAndCommit(embedder, original_url);
+  content::RenderFrameHost* embedder =
+      extensions::mime_handler::LoadAndClaimStreamGetEmbedderHost(
+          AppendChild(main_rfh(), "embedder"),
+          extensions::mime_handler::GenerateSampleStreamContainer(1),
+          std::make_unique<testing::NiceMock<
+              extensions::mime_handler::MockMimeHandlerStreamDelegate>>());
+  ASSERT_TRUE(embedder);
 
   content::RenderFrameHost* extension_host = AppendChild(embedder, "extension");
   content::OverrideLastCommittedOrigin(
@@ -167,32 +158,16 @@ TEST_F(ChromePermissionsClientMimeHandlerTest,
   // origin -- the exploit precondition. (A real cross-origin navigation under
   // the chrome-extension:// parent isn't representable in this unit harness.)
   content::OverrideLastCommittedOrigin(content_host,
-                                       url::Origin::Create(original_url));
+                                       embedder->GetLastCommittedOrigin());
 
-  // Register the stream so the manager treats `extension_host` as the extension
-  // OOPIF under `embedder` (mirrors what NavigateToExtensionUrl() does in
-  // production).
   auto* manager =
       extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
           web_contents());
-  ASSERT_TRUE(manager);
-  manager->AddStreamContainer(
-      embedder->GetFrameTreeNodeId(), "internal_id",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<testing::NiceMock<
-          extensions::mime_handler::MockMimeHandlerStreamDelegate>>(),
-      extensions::mime_handler::kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder);
   manager->SetExtensionFrameTreeNodeIdForTesting(
       embedder, extension_host->GetFrameTreeNodeId());
   ASSERT_TRUE(manager->IsExtensionHost(extension_host));
 
   auto* client = ChromePermissionsClient::GetInstance();
-
-  // The embedder (outer page) and the content frame committed to the same
-  // origin; only their frame-tree position differs.
-  ASSERT_EQ(embedder->GetLastCommittedOrigin(),
-            content_host->GetLastCommittedOrigin());
 
   // Requester inside the subtree (the content frame) is attributed to the
   // extension.

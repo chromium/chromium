@@ -3722,7 +3722,6 @@ class ChromeContentBrowserClientMimeHandlerFilePickerTest
  protected:
   static constexpr char kMimeHandlerViewerUrl[] =
       "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewer.html";
-  static constexpr char kOriginalUrl[] = "https://original_url1";
 
   content::RenderFrameHost* CreateChild(content::RenderFrameHost* parent,
                                         const std::string& name) {
@@ -3739,24 +3738,23 @@ class ChromeContentBrowserClientMimeHandlerFilePickerTest
   content::RenderFrameHost* CreateMimeHandlerExtensionHost(
       content::RenderFrameHost* embedder_host,
       const GURL& extension_url) {
-    extensions::mime_handler::MimeHandlerStreamManager::Create(web_contents());
+    content::RenderFrameHost* committed_host =
+        extensions::mime_handler::LoadAndClaimStreamGetEmbedderHost(
+            embedder_host,
+            extensions::mime_handler::GenerateSampleStreamContainer(1),
+            std::make_unique<extensions::MimeHandlerStreamDelegate>());
+    if (!committed_host) {
+      return nullptr;
+    }
+
+    content::RenderFrameHost* extension_host =
+        CreateChild(committed_host, "extension");
+    SetCommittedOrigin(extension_host, extension_url);
     auto* manager =
         extensions::mime_handler::MimeHandlerStreamManager::FromWebContents(
             web_contents());
-    CHECK(manager);
-
-    manager->AddStreamContainer(
-        embedder_host->GetFrameTreeNodeId(), "internal_id",
-        extensions::mime_handler::GenerateSampleStreamContainer(1),
-        std::make_unique<extensions::MimeHandlerStreamDelegate>(),
-        extensions::mime_handler::kFakeNavigationId);
-    manager->ClaimStreamInfoForTesting(embedder_host);
-
-    content::RenderFrameHost* extension_host =
-        CreateChild(embedder_host, "extension");
-    SetCommittedOrigin(extension_host, extension_url);
     manager->SetExtensionFrameTreeNodeIdForTesting(
-        embedder_host, extension_host->GetFrameTreeNodeId());
+        committed_host, extension_host->GetFrameTreeNodeId());
     return extension_host;
   }
 };
@@ -3765,9 +3763,9 @@ class ChromeContentBrowserClientMimeHandlerFilePickerTest
 // file picker.
 TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
        FullPageMimeHandlerExtensionFrameAllowed) {
-  NavigateAndCommit(GURL(kOriginalUrl));
   content::RenderFrameHost* extension_host =
       CreateMimeHandlerExtensionHost(main_rfh(), GURL(kMimeHandlerViewerUrl));
+  ASSERT_TRUE(extension_host);
 
   ChromeContentBrowserClient client;
   EXPECT_TRUE(client.IsCrossOriginSubframeAllowedToShowFilePicker(
@@ -3780,12 +3778,10 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
 TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
        EmbeddedMimeHandlerExtensionFrameAllowed) {
   NavigateAndCommit(GURL("https://embedder.test/page"));
-  content::RenderFrameHost* embedder_host =
-      CreateChild(main_rfh(), "embedded-mime-handler");
-  embedder_host = content::NavigationSimulator::NavigateAndCommitFromDocument(
-      GURL(kOriginalUrl), embedder_host);
   content::RenderFrameHost* extension_host = CreateMimeHandlerExtensionHost(
-      embedder_host, GURL(kMimeHandlerViewerUrl));
+      CreateChild(main_rfh(), "embedded-mime-handler"),
+      GURL(kMimeHandlerViewerUrl));
+  ASSERT_TRUE(extension_host);
 
   ChromeContentBrowserClient client;
   EXPECT_EQ(nullptr,
@@ -3798,9 +3794,9 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
 // extension origin, is allowed to show a file picker.
 TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
        DescendantOfMimeHandlerExtensionFrameAllowed) {
-  NavigateAndCommit(GURL(kOriginalUrl));
   content::RenderFrameHost* extension_host =
       CreateMimeHandlerExtensionHost(main_rfh(), GURL(kMimeHandlerViewerUrl));
+  ASSERT_TRUE(extension_host);
   content::RenderFrameHost* descendant =
       CreateChild(extension_host, "extension-descendant");
   SetCommittedOrigin(
@@ -3832,9 +3828,9 @@ TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
 // extension host's committed origin is denied a file picker.
 TEST_F(ChromeContentBrowserClientMimeHandlerFilePickerTest,
        MimeHandlerExtensionFrameWithMismatchedOriginDenied) {
-  NavigateAndCommit(GURL(kOriginalUrl));
   content::RenderFrameHost* extension_host =
       CreateMimeHandlerExtensionHost(main_rfh(), GURL(kMimeHandlerViewerUrl));
+  ASSERT_TRUE(extension_host);
 
   ChromeContentBrowserClient client;
   EXPECT_FALSE(client.IsCrossOriginSubframeAllowedToShowFilePicker(
@@ -3860,13 +3856,13 @@ class ChromeContentBrowserClientMimeHandlerContainerPolicyTest
 
 TEST_F(ChromeContentBrowserClientMimeHandlerContainerPolicyTest,
        RequiresRegisteredExtensionOrigin) {
-  NavigateAndCommit(GURL(kOriginalUrl));
   const GURL handler_url =
       extensions::Extension::GetBaseURLFromExtensionId("extension_id1")
           .Resolve("viewer.html");
   const url::Origin handler_origin = url::Origin::Create(handler_url);
   content::RenderFrameHost* extension_host =
       CreateMimeHandlerExtensionHost(main_rfh(), handler_url);
+  ASSERT_TRUE(extension_host);
 
   ChromeContentBrowserClient client;
 

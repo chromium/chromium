@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <utility>
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/pdf/pdf_handler_stream_delegate.h"
@@ -13,12 +14,11 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/mock_navigation_handle.h"
-#include "content/public/test/navigation_simulator.h"
+#include "extensions/browser/mime_handler/mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/mime_handler_test_helpers.h"
 #include "extensions/browser/mime_handler/mock_mime_handler_stream_delegate.h"
 #include "extensions/browser/mime_handler/stream_container.h"
-#include "extensions/browser/mime_handler/stream_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
@@ -33,9 +33,7 @@ using ::testing::NiceMock;
 using ::testing::Return;
 
 constexpr char kOriginalUrl1[] = "https://original_url1";
-constexpr char kOriginalUrl2[] = "https://original_url2";
 
-using extensions::mime_handler::kFakeNavigationId;
 using extensions::mime_handler::MimeHandlerStreamManager;
 using extensions::mime_handler::MockMimeHandlerStreamDelegate;
 
@@ -60,20 +58,18 @@ class MimeHandlerStreamManagerPdfTest : public ChromeRenderViewHostTestHarness {
         ChromeRenderViewHostTestHarness::web_contents());
   }
 
-  // Simulate a navigation and commit on `host`. The last committed URL will be
-  // `original_url`.
-  content::RenderFrameHost* NavigateAndCommit(content::RenderFrameHost* host,
-                                              const GURL& original_url) {
-    content::RenderFrameHost* new_host =
-        content::NavigationSimulator::NavigateAndCommitFromDocument(
-            original_url, host);
-
-    // Create `MimeHandlerStreamManager` if it doesn't exist already. If `host`
-    // is the primary main frame, then the previous `MimeHandlerStreamManager`
-    // may have been deleted as part of the above navigation.
-    MimeHandlerStreamManager::Create(
-        ChromeRenderViewHostTestHarness::web_contents());
-    return new_host;
+  // Loads stream `container_number` in `host` with `delegate`. Returns the
+  // committed embedder host, or null if the load failed.
+  [[nodiscard]] content::RenderFrameHost* LoadStreamGetEmbedderHost(
+      content::RenderFrameHost* host,
+      int container_number,
+      std::unique_ptr<extensions::MimeHandlerStreamDelegate> delegate =
+          std::make_unique<PdfHandlerStreamDelegate>()) {
+    return extensions::mime_handler::LoadAndClaimStreamGetEmbedderHost(
+        host,
+        extensions::mime_handler::GenerateSampleStreamContainer(
+            container_number),
+        std::move(delegate));
   }
 
   content::RenderFrameHost* CreateChildRenderFrameHost(
@@ -89,8 +85,9 @@ class MimeHandlerStreamManagerPdfTest : public ChromeRenderViewHostTestHarness {
 // frame tree node ID.
 TEST_F(MimeHandlerStreamManagerPdfTest,
        DidStartNavigationSetContentHostFrameTreeNodeId) {
-  content::RenderFrameHost* embedder_host =
-      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto* embedder_host =
+      LoadStreamGetEmbedderHost(main_rfh(), /*container_number=*/1);
+  ASSERT_TRUE(embedder_host);
   auto* extension_host =
       CreateChildRenderFrameHost(embedder_host, "extension host");
   auto* pdf_host = CreateChildRenderFrameHost(extension_host, "pdf host");
@@ -98,12 +95,6 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
       pdf_host->GetFrameTreeNodeId();
 
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
-  manager->AddStreamContainer(
-      embedder_host->GetFrameTreeNodeId(), "internal_id",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder_host);
-  ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
   // Deleting the frame using frame tree node ID shouldn't trigger the stream
   // deletion, since the content host frame tree node ID hasn't been set.
@@ -138,19 +129,14 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
 // override if the navigation handle is for a PDF content frame.
 TEST_F(MimeHandlerStreamManagerPdfTest,
        ReadyToCommitNavigationSubresourceOverride) {
-  content::RenderFrameHost* embedder_host =
-      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto* embedder_host =
+      LoadStreamGetEmbedderHost(main_rfh(), /*container_number=*/1);
+  ASSERT_TRUE(embedder_host);
   auto* extension_host =
       CreateChildRenderFrameHost(embedder_host, "extension host");
   auto* pdf_host = CreateChildRenderFrameHost(extension_host, "pdf host");
 
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
-  manager->AddStreamContainer(
-      embedder_host->GetFrameTreeNodeId(), "internal_id",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder_host);
-  ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
   NiceMock<content::MockNavigationHandle> navigation_handle;
 
@@ -173,32 +159,22 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
 // subresource override for multiple streams.
 TEST_F(MimeHandlerStreamManagerPdfTest,
        ReadyToCommitNavigationSubresourceOverrideMultipleStreams) {
-  content::RenderFrameHost* embedder_host1 =
-      NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto* embedder_host1 =
+      LoadStreamGetEmbedderHost(main_rfh(), /*container_number=*/1);
+  ASSERT_TRUE(embedder_host1);
   auto* extension_host1 =
       CreateChildRenderFrameHost(embedder_host1, "extension host1");
   auto* pdf_host1 = CreateChildRenderFrameHost(extension_host1, "pdf host");
 
-  auto* embedder_host2 =
-      CreateChildRenderFrameHost(embedder_host1, "embedder host2");
-  embedder_host2 = NavigateAndCommit(embedder_host2, GURL(kOriginalUrl2));
+  auto* embedder_host2 = LoadStreamGetEmbedderHost(
+      CreateChildRenderFrameHost(embedder_host1, "embedder host2"),
+      /*container_number=*/2);
+  ASSERT_TRUE(embedder_host2);
   auto* extension_host2 =
       CreateChildRenderFrameHost(embedder_host2, "extension host2");
   auto* pdf_host2 = CreateChildRenderFrameHost(extension_host2, "pdf host2");
 
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
-  manager->AddStreamContainer(
-      embedder_host1->GetFrameTreeNodeId(), "internal_id1",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->AddStreamContainer(
-      embedder_host2->GetFrameTreeNodeId(), "internal_id2",
-      extensions::mime_handler::GenerateSampleStreamContainer(2),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(main_rfh());
-  manager->ClaimStreamInfoForTesting(embedder_host2);
-  ASSERT_TRUE(manager->GetStreamContainer(main_rfh()));
-  ASSERT_TRUE(manager->GetStreamContainer(embedder_host2));
 
   NiceMock<content::MockNavigationHandle> navigation_handle1;
 
@@ -236,21 +212,15 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
 // in `MimeHandlerStreamManager` reads `IsPdf()` to gate this work.
 TEST_F(MimeHandlerStreamManagerPdfTest,
        StructuralMatchButGateFalseSkipsContentFrameWork) {
-  auto* embedder_host = NavigateAndCommit(main_rfh(), GURL(kOriginalUrl1));
+  auto* embedder_host = LoadStreamGetEmbedderHost(
+      main_rfh(), /*container_number=*/1,
+      std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>());
+  ASSERT_TRUE(embedder_host);
   auto* extension_host =
       CreateChildRenderFrameHost(embedder_host, "extension host");
   auto* pdf_host = CreateChildRenderFrameHost(extension_host, "pdf host");
 
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
-  auto delegate = std::make_unique<NiceMock<MockMimeHandlerStreamDelegate>>();
-  manager->AddStreamContainer(
-      embedder_host->GetFrameTreeNodeId(), "internal_id",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::move(delegate), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder_host);
-
-  auto* stream_info = manager->GetClaimedStreamInfoForTesting(embedder_host);
-  ASSERT_TRUE(stream_info);
 
   NiceMock<content::MockNavigationHandle> navigation_handle(GURL(kOriginalUrl1),
                                                             pdf_host);
@@ -270,19 +240,14 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
   const GURL pdf_url(kOriginalUrl1);
 
   // Set up the first load and initial content navigation handle.
-  content::RenderFrameHost* embedder_host =
-      NavigateAndCommit(main_rfh(), pdf_url);
+  auto* embedder_host =
+      LoadStreamGetEmbedderHost(main_rfh(), /*container_number=*/1);
+  ASSERT_TRUE(embedder_host);
   auto* extension_host1 =
       CreateChildRenderFrameHost(embedder_host, "extension host1");
   auto* pdf_host1 = CreateChildRenderFrameHost(extension_host1, "pdf host1");
 
   MimeHandlerStreamManager* manager = mime_handler_stream_manager();
-  manager->AddStreamContainer(
-      embedder_host->GetFrameTreeNodeId(), "internal_id1",
-      extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder_host);
-  ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
   manager->SetContentFrameTreeNodeIdForTesting(embedder_host,
                                                pdf_host1->GetFrameTreeNodeId());
@@ -295,16 +260,20 @@ TEST_F(MimeHandlerStreamManagerPdfTest,
   // Before processing the initial content navigation handle, "reload" the URL.
   // The embedder host will stay the same, but there will be a new content frame
   // and navigation handle. The stream info will be overridden.
-  // Do not use `NavigateAndCommit()` here, as it would delete `manager` (which
-  // does not happen in production code).
+  // A mock reload keeps the first content host, `pdf_host1`, alive until the
+  // test passes `navigation_handle1` to `DidFinishNavigation()`.
   auto* extension_host2 =
       CreateChildRenderFrameHost(embedder_host, "extension host2");
   auto* pdf_host2 = CreateChildRenderFrameHost(extension_host2, "pdf host2");
+  NiceMock<content::MockNavigationHandle> reload_handle(pdf_url, embedder_host);
   manager->AddStreamContainer(
       embedder_host->GetFrameTreeNodeId(), "internal_id1",
       extensions::mime_handler::GenerateSampleStreamContainer(1),
-      std::make_unique<PdfHandlerStreamDelegate>(), kFakeNavigationId);
-  manager->ClaimStreamInfoForTesting(embedder_host);
+      std::make_unique<PdfHandlerStreamDelegate>(),
+      reload_handle.GetNavigationId());
+  manager->ReadyToCommitNavigation(&reload_handle);
+  ASSERT_FALSE(manager->ContainsUnclaimedStreamInfo(
+      embedder_host->GetFrameTreeNodeId()));
   ASSERT_TRUE(manager->GetStreamContainer(embedder_host));
 
   manager->SetContentFrameTreeNodeIdForTesting(embedder_host,
