@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/animation/keyframe_effect.h"
 #include "third_party/blink/renderer/core/animation/keyframe_effect_model.h"
 #include "third_party/blink/renderer/core/animation/string_keyframe.h"
+#include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/css/css_style_sheet.h"
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -19,7 +20,9 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/svg_names.h"
@@ -1057,6 +1060,99 @@ TEST_F(AnimationSimTest, KeyframeEffectSanitizesUAShadowTargetAcrossOrphaning) {
     EXPECT_EQ(ToExceptionCode(DOMExceptionCode::kNoModificationAllowedError),
               exception_state.Code());
   }
+}
+
+TEST_F(AnimationSimTest,
+       CommitStylesInDisplayLockedSubframeFromResizeObserver) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  SimRequest sub_resource("https://example.com/sub.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete(R"HTML(
+    <div id="ro_box" style="width: 10px; height: 10px;"></div>
+    <div id="box">
+      <iframe id="sub" src="https://example.com/sub.html"
+              style="width: 400px; height: 400px;"></iframe>
+    </div>
+    <div id="result"></div>
+  )HTML");
+  sub_resource.Complete(R"HTML(
+    <style>
+      #target, #hidden_target { position: relative; left: 0px; --b: 10px; }
+    </style>
+    <div id="host">
+      <template shadowrootmode="open">
+        <slot name="s1"></slot>
+        <slot name="s2"></slot>
+      </template>
+      <div id="slotted" slot="s1"></div>
+    </div>
+    <div id="target"></div>
+    <div id="hidden_target"></div>
+  )HTML");
+  Compositor().BeginFrame();
+
+  Document* sub_doc =
+      To<HTMLIFrameElement>(GetElementById("sub"))->contentDocument();
+  ASSERT_TRUE(sub_doc);
+  Element* target = sub_doc->getElementById(AtomicString("target"));
+  ASSERT_TRUE(target);
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS({
+    const subDoc = document.getElementById('sub').contentDocument;
+    const anim = subDoc.getElementById('target').animate(
+        [{ left: 'var(--b)' }, { left: '30px' }],
+        { duration: 1000, fill: 'forwards' });
+    anim.pause();
+    anim.currentTime = 500;
+
+    const hiddenAnim = subDoc.getElementById('hidden_target').animate(
+        [{ left: '0px' }, { left: '50px' }],
+        { duration: 1000, fill: 'forwards' });
+    hiddenAnim.pause();
+    hiddenAnim.currentTime = 500;
+
+    window.subAnims = { anim, hiddenAnim };
+  })JS"));
+  Compositor().BeginFrame();
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+
+  GetElementById("box")->setAttribute(
+      html_names::kStyleAttr, AtomicString("content-visibility: hidden"));
+  Compositor().BeginFrame();
+  ASSERT_TRUE(sub_doc->View()->IsDisplayLockThrottled());
+  ASSERT_TRUE(target->GetLayoutObject());
+
+  MainFrame().ExecuteScript(WebScriptSource(R"JS({
+    const subDoc = document.getElementById('sub').contentDocument;
+    const target = subDoc.getElementById('target');
+    const hiddenTarget = subDoc.getElementById('hidden_target');
+    const roBox = document.getElementById('ro_box');
+    const ro = new ResizeObserver(() => {
+      ro.disconnect();
+      subDoc.getElementById('slotted').slot = 's2';
+      target.style.setProperty('--b', '20px');
+      window.subAnims.anim.commitStyles();
+      hiddenTarget.style.display = 'none';
+      let hiddenError = 'none';
+      // commitStyles() must flush display: none and throw InvalidStateError.
+      try {
+        window.subAnims.hiddenAnim.commitStyles();
+      } catch (e) {
+        hiddenError = e.name;
+      }
+      document.getElementById('result').textContent = hiddenError;
+    });
+    ro.observe(roBox);
+    roBox.style.width = '20px';
+  })JS"));
+  Compositor().BeginFrame();
+
+  EXPECT_EQ("InvalidStateError", GetElementById("result")->textContent());
+  EXPECT_EQ("25px", target->style()->getPropertyValue("left"));
+  EXPECT_FALSE(sub_doc->IsSlotAssignmentDirty());
+  EXPECT_TRUE(sub_doc->View()->ShouldThrottleRenderingForTest());
 }
 
 }  // namespace blink

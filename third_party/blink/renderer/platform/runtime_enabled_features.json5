@@ -2737,6 +2737,12 @@
       status: "stable",
     },
     {
+      // Kill switch for disallowing render throttling while running script
+      // callbacks inside LocalFrameView::UpdateLifecyclePhasesInternal().
+      name: "DisallowThrottlingDuringLifecycleScript",
+      status: "stable",
+    },
+    {
       name: "DisconnectWebSocketOnBFCache",
       status: "stable",
     },

@@ -2844,6 +2844,14 @@ void LocalFrameView::UpdateLifecyclePhasesInternal(
     bool result = false;
     ForAllNonThrottledLocalFrameViews(
         [&func, &result](LocalFrameView& frame_view) {
+          // Allow synchronous style and layout updates from script running
+          // inside the callback while keeping throttling enabled during the
+          // frame traversal itself (see AllowThrottlingScope).
+          std::optional<DisallowThrottlingScope> disallow_throttling;
+          if (RuntimeEnabledFeatures::
+                  DisallowThrottlingDuringLifecycleScriptEnabled()) {
+            disallow_throttling.emplace(frame_view);
+          }
           if (func(frame_view)) {
             result = true;
           }

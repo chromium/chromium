@@ -20,6 +20,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom-blink.h"
 #include "third_party/blink/public/web/web_plugin_params.h"
+#include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -2215,6 +2216,108 @@ TEST_F(LocalFrameViewSimTest, ResizeObserverErrorMutatesScrollOffset) {
   Compositor().BeginFrame();
   EXPECT_FALSE(
       GetDocument().GetLayoutView()->DescendantNeedsPaintPropertyUpdate());
+}
+
+TEST_F(LocalFrameViewSimTest, ResizeObserverDisallowsThrottlingForScriptOnly) {
+  SimRequest main_resource("https://example.com/main.html", "text/html");
+  SimRequest throttled_resource("https://example.com/throttled.html",
+                                "text/html");
+  SimRequest locked_resource("https://example.com/locked.html", "text/html");
+  LoadURL("https://example.com/main.html");
+  main_resource.Complete(R"HTML(
+    <div id="ro_box" style="width: 10px; height: 10px;"></div>
+    <iframe id="throttled_sub" src="https://example.com/throttled.html"></iframe>
+    <div id="box">
+      <iframe id="locked_sub" src="https://example.com/locked.html"></iframe>
+    </div>
+    <div id="measured"></div>
+    <script>
+      window.triggerFromResizeObserver = () => {
+        const throttledWin =
+            document.getElementById('throttled_sub').contentWindow;
+        const lockedWin = document.getElementById('locked_sub').contentWindow;
+        const throttledChild = throttledWin.document.getElementById('child');
+        const lockedChild = lockedWin.document.getElementById('child');
+        const roBox = document.getElementById('ro_box');
+        const ro = new ResizeObserver(() => {
+          ro.disconnect();
+          throttledChild.style.width = '120px';
+          lockedChild.style.width = '140px';
+          document.getElementById('measured').textContent = [
+            throttledWin.getComputedStyle(throttledChild).width,
+            throttledChild.offsetWidth,
+            lockedWin.getComputedStyle(lockedChild).width,
+            lockedChild.offsetWidth,
+          ].join('|');
+        });
+        ro.observe(roBox);
+        roBox.style.width = '20px';
+      };
+    </script>
+  )HTML");
+  throttled_resource.Complete(R"HTML(
+    <div id="child" style="width: 10px; height: 10px;"></div>
+    <script>
+      window.childRoCalls = 0;
+      new ResizeObserver(() => {
+        window.childRoCalls++;
+      }).observe(document.getElementById('child'));
+    </script>
+  )HTML");
+  locked_resource.Complete(R"HTML(
+    <div id="child" style="width: 10px; height: 10px;"></div>
+  )HTML");
+
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  LocalFrameView* throttled_view =
+      To<HTMLIFrameElement>(GetElementById("throttled_sub"))
+          ->contentDocument()
+          ->View();
+  LocalFrameView* locked_view =
+      To<HTMLIFrameElement>(GetElementById("locked_sub"))
+          ->contentDocument()
+          ->View();
+  ASSERT_TRUE(throttled_view);
+  ASSERT_TRUE(locked_view);
+
+  MainFrame().ExecuteScript(WebScriptSource(
+      "document.getElementById('throttled_sub').contentWindow.childRoCalls = "
+      "0;"));
+  throttled_view->SetLifecycleUpdatesThrottledForTesting(true);
+  GetElementById("box")->setAttribute(
+      html_names::kStyleAttr, AtomicString("content-visibility: hidden"));
+  Compositor().BeginFrame();
+  if (Compositor().NeedsBeginFrame()) {
+    Compositor().BeginFrame();
+  }
+  ASSERT_TRUE(throttled_view->ShouldThrottleRenderingForTest());
+  ASSERT_FALSE(throttled_view->IsDisplayLockThrottled());
+  ASSERT_TRUE(locked_view->IsDisplayLockThrottled());
+
+  MainFrame().ExecuteScript(
+      WebScriptSource("window.triggerFromResizeObserver();"));
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+
+  EXPECT_EQ("120px|120|140px|140", GetElementById("measured")->textContent());
+  EXPECT_TRUE(throttled_view->ShouldThrottleRenderingForTest());
+  EXPECT_TRUE(locked_view->ShouldThrottleRenderingForTest());
+  MainFrame().ExecuteScript(WebScriptSource(
+      "document.getElementById('measured').textContent = String("
+      "document.getElementById('throttled_sub').contentWindow.childRoCalls);"));
+  EXPECT_EQ("0", GetElementById("measured")->textContent());
+
+  // Unthrottling delivers the subframe's pending ResizeObserver notification.
+  throttled_view->SetLifecycleUpdatesThrottledForTesting(false);
+  throttled_view->ScheduleAnimation();
+  Compositor().BeginFrame();
+  test::RunPendingTasks();
+  MainFrame().ExecuteScript(WebScriptSource(
+      "document.getElementById('measured').textContent = String("
+      "document.getElementById('throttled_sub').contentWindow.childRoCalls);"));
+  EXPECT_EQ("1", GetElementById("measured")->textContent());
 }
 
 class CallbackWebPlugin : public FakeWebPlugin {
