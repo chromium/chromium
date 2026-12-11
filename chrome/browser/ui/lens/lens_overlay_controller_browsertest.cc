@@ -7354,6 +7354,17 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
 
+  // Wait for the initial full image and page content requests to be sent. The
+  // screenshot is encoded on an unsequenced thread pool runner, so a live page
+  // full image request started before the initial one is sent supersedes it.
+  auto* fake_query_controller =
+      static_cast<lens::TestLensOverlayQueryController*>(
+          GetLensOverlayQueryController());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return fake_query_controller->num_full_image_requests_sent() == 1 &&
+           fake_query_controller->num_page_content_update_requests_sent() == 1;
+  }));
+
   // Make a searchbox query.
   controller->IssueSearchBoxRequestForTesting(
       kTestTime, "oranges", omnibox::AutocompleteMatchType::kSearchSuggest,
@@ -7365,9 +7376,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
       [&]() { return controller->state() == State::kHidden; }));
 
   // Reset mock query controller so we can verify the new request.
-  auto* fake_query_controller =
-      static_cast<lens::TestLensOverlayQueryController*>(
-          GetLensOverlayQueryController());
   fake_query_controller->ResetTestingState();
 
   // Change page.
