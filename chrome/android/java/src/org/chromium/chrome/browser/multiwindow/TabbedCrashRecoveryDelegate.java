@@ -105,7 +105,9 @@ import java.util.Map;
             List<Integer> recentlyClosedWindowIds = new ArrayList<>();
             for (CrashRecoveryWindowInfo windowInfo : crashedWindows) {
                 int windowId = windowInfo.windowId;
-                if (windowId == hostActivity.getWindowId()) continue;
+                if (windowId == hostActivity.getWindowId() || shouldSkipWindow(windowId)) {
+                    continue;
+                }
                 // Since recovery is cancelled, mark all windows as non-recoverable. Additionally,
                 // finish tasks for windows without any normal tabs to avoid keeping unusable tasks.
                 int taskId = ChromeMultiInstancePersistentStore.readTaskId(windowId);
@@ -136,8 +138,11 @@ import java.util.Map;
         int nonHostCrashedTaskCount = 0;
         for (CrashRecoveryWindowInfo windowInfo : crashedWindows) {
             int windowId = windowInfo.windowId;
-            // Exclude host activity from crash recovery task.
-            if (hostActivity.getWindowId() == windowInfo.windowId) continue;
+            // Exclude host activity and windows that were already reopened, closed, or deleted
+            // before showing the dialog.
+            if (windowId == hostActivity.getWindowId() || shouldSkipWindow(windowId)) {
+                continue;
+            }
 
             int taskId = ChromeMultiInstancePersistentStore.readTaskId(windowId);
             AppTask task = appTasks.get(taskId);
@@ -175,10 +180,10 @@ import java.util.Map;
                     TAG,
                     "Skipping crash recovery dialog because all other windows already have live"
                             + " tasks and host is not in multi-window mode.");
-            for (CrashRecoveryWindowInfo windowInfo : crashedWindows) {
-                int windowId = windowInfo.windowId;
-                if (windowId == hostActivity.getWindowId()) continue;
-                cleanUpWindow(windowId, /* task= */ null);
+            for (var windowList : List.of(mNonVisibleWindows, mVisibleWindows)) {
+                for (CrashRecoveryWindowInfo windowInfo : windowList) {
+                    cleanUpWindow(windowInfo.windowId, /* task= */ null);
+                }
             }
             resetState();
             return false;
