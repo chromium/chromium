@@ -49,6 +49,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/contextual_search/desktop_query_contextualizer_delegate.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
@@ -94,7 +95,6 @@
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_query_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
-#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #endif
 
 namespace contextual_tasks {
@@ -3132,12 +3132,8 @@ ContextualTasksWebContentsUserData::GetBrowserWindowInterface() const {
   // Retrieve the browser window via TabInterface when hosted in a tab, or via
   // WebUI embedding context when hosted in the side panel.
   auto* tab = tabs::TabInterface::MaybeGetFromContents(host_contents);
-#if !BUILDFLAG(IS_ANDROID)
   return tab ? tab->GetBrowserWindowInterface()
              : webui::GetBrowserWindowInterface(host_contents);
-#else
-  return tab ? tab->GetBrowserWindowInterface() : nullptr;
-#endif
 }
 
 void ContextualTasksWebContentsUserData::RecordTabIdMapping(
@@ -3210,7 +3206,6 @@ void ContextualTasksWebContentsUserData::
 }
 
 void ContextualTasksWebContentsUserData::RecordTimeToHandshakeComplete() {
-#if !BUILDFLAG(IS_ANDROID)
   content::WebContents* wc = &GetWebContents();
   if (auto* browser = webui::GetBrowserWindowInterface(wc)) {
     if (auto* panel_controller =
@@ -3218,7 +3213,6 @@ void ContextualTasksWebContentsUserData::RecordTimeToHandshakeComplete() {
       panel_controller->RecordTimeToHandshakeComplete(wc);
     }
   }
-#endif
 }
 
 void ContextualTasksWebContentsUserData::

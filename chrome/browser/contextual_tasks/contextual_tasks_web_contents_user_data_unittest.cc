@@ -33,6 +33,8 @@
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_metrics_recorder.h"
 #include "components/contextual_search/contextual_search_service.h"
@@ -71,6 +73,7 @@
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
 #include "third_party/omnibox_proto/searchbox_config.pb.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/display/screen.h"
 #include "ui/display/test/test_screen.h"
 
@@ -78,14 +81,11 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_context_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
-#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/contextual_search/tab_contextualization_controller.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
-#include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
-#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #endif
 
 namespace contextual_tasks {
@@ -7214,6 +7214,35 @@ TEST_F(
   EXPECT_TRUE(audio_stopped);
   EXPECT_EQ(SubmitQuery("after panel deactivation").added_contexts_size(), 0);
   prompt_factory.reset();
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       SidePanelWebContents_ResolvesBrowserWindowAndRecordsHandshakeTime) {
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_NE(user_data, nullptr);
+  EXPECT_EQ(user_data->GetBrowserWindowInterface(), nullptr);
+
+  ui::UnownedUserDataHost unowned_user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window;
+  ON_CALL(mock_browser_window, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
+  testing::NiceMock<MockContextualTasksPanelController> mock_panel_controller(
+      &mock_browser_window);
+
+  webui::SetBrowserWindowInterface(web_contents_, &mock_browser_window);
+  EXPECT_EQ(user_data->GetBrowserWindowInterface(), &mock_browser_window);
+
+  // Handshake completion records side-panel handshake latency once per page.
+  EXPECT_CALL(mock_panel_controller,
+              RecordTimeToHandshakeComplete(web_contents_.get()))
+      .Times(1);
+  user_data->OnHandshakeComplete();
+  user_data->OnHandshakeComplete();
+
+  webui::SetBrowserWindowInterface(web_contents_, nullptr);
+  EXPECT_EQ(user_data->GetBrowserWindowInterface(), nullptr);
 }
 
 }  // namespace contextual_tasks
