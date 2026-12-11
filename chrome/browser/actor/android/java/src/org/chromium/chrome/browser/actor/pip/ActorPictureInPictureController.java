@@ -56,6 +56,7 @@ import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -111,6 +112,31 @@ public class ActorPictureInPictureController
             Callback<Boolean> toggleGlicCallback,
             Size lastNormalSizeBeforePip,
             Callback<Boolean> onPipChangedCallback) {
+        this(
+                activity,
+                profileSupplier,
+                rootViewSupplier,
+                tabModelSelectorSupplier,
+                hideTabSwitcherCallback,
+                toggleGlicCallback,
+                lastNormalSizeBeforePip,
+                onPipChangedCallback,
+                // Use a sequenced runner so async setPictureInPictureParams IPCs stay off the UI
+                // thread while preserving FIFO order.
+                PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK));
+    }
+
+    @VisibleForTesting
+    ActorPictureInPictureController(
+            ComponentActivity activity,
+            Supplier<@Nullable Profile> profileSupplier,
+            Supplier<@Nullable ViewGroup> rootViewSupplier,
+            Supplier<@Nullable TabModelSelector> tabModelSelectorSupplier,
+            Runnable hideTabSwitcherCallback,
+            Callback<Boolean> toggleGlicCallback,
+            Size lastNormalSizeBeforePip,
+            Callback<Boolean> onPipChangedCallback,
+            Executor pipExecutor) {
         mActivity = activity;
         mProfileSupplier = profileSupplier;
         mRootViewSupplier = rootViewSupplier;
@@ -119,12 +145,9 @@ public class ActorPictureInPictureController
         mToggleGlicCallback = toggleGlicCallback;
         mLastNormalSizeBeforePip = lastNormalSizeBeforePip;
         mOnPipChangedCallback = onPipChangedCallback;
-        // Use a sequenced runner so async setPictureInPictureParams IPCs stay off the UI thread
-        // while preserving FIFO order.
-        mPipDelegate =
-                new BasicPictureInPicture(
-                        activity,
-                        PostTask.createSequencedTaskRunner(TaskTraits.USER_VISIBLE_MAY_BLOCK));
+        // Initialize the AndroidX PiP delegate.
+        // Activity extends ComponentActivity, so this is valid.
+        mPipDelegate = new BasicPictureInPicture(activity, pipExecutor);
         mPipDelegate.addOnPictureInPictureEventListener(
                 ContextCompat.getMainExecutor(activity), this);
         updatePipState();
