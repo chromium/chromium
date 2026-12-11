@@ -6,6 +6,8 @@
 
 #include <atomic>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -20,10 +22,15 @@
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/simple_thread.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base::nix {
 namespace {
+
+using ::testing::ElementsAre;
+using ::testing::FieldsAre;
+using ::testing::Pair;
 
 // Test mime.cache files are generated using a process such as:
 // mkdir -p /tmp/mimetest/packages
@@ -70,6 +77,39 @@ constexpr char kEmptyMimeCacheV1_1B64[] =
     "AAEAAQAAACgAAAAsAAAAMAAAADQAAAA8AAAAQAAAAEwAAABQAAAAVAAAAAAAAAAAAAAAAAAA"
     "AAAAAAA8AAAAAAAAAAAAAAAAAAAATAAAAAAAAAAAAAAAAA==";
 
+// Valid v1.2 mime.cache generated with `update-mime-database` containing
+// entries in all parsed tables:
+//   - ReverseSuffixTree: "*.rst" -> "application/x-rst"
+//   - ALIAS_LIST: "application/x-alias" -> "application/x-rst"
+//   - PARENT_LIST: "application/x-rst" -> "application/x-parent"
+//   - LITERAL_LIST: "CustomMakefile" -> "application/x-literal"
+//   - GLOB_LIST: "*.[1-9]" -> "application/x-glob"
+//   - MAGIC_LIST: "MAGI" -> "application/x-magic"
+constexpr char kFullTablesMimeCacheB64[] =
+    "AAEAAgAAAMQAAADQAAAA5AAAAPQAAAE4AAABSAAAAYgAAAGMAAABkAAAAZRhcHBsaWNhdGlv"
+    "bi94LWdsb2IAAGFwcGxpY2F0aW9uL3gtcnN0AAAAKi5bMS05XQBjdXN0b21tYWtlZmlsZQAA"
+    "YXBwbGljYXRpb24veC1saXRlcmFsAAAAYXBwbGljYXRpb24veC1tYWdpYwBhcHBsaWNhdGlv"
+    "bi94LWFsaWFzAGFwcGxpY2F0aW9uL3gtcGFyZW50AAAAAAAAAAEAAACYAAAAQAAAAAEAAABA"
+    "AAAA3AAAAAEAAACsAAAAAQAAAFwAAABsAAAAMgAAAAEAAAD8AAAAdAAAAAEAAAEIAAAAcwAA"
+    "AAEAAAEUAAAAcgAAAAEAAAEgAAAALgAAAAEAAAEsAAAAAAAAAEAAAAAyAAAAAQAAAFQAAAAs"
+    "AAAAMgAAAAEAAAAFAAABVAAAADIAAACEAAAAAQAAAWQAAAAAAAAAAQAAAAEAAAAEAAABhAAA"
+    "AAAAAAAAAAAAAE1BR0kAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAA==";
+
+// Valid v1.2 mime.cache generated with `update-mime-database` containing
+// equal-weight ties and a case-sensitive mixed-case extension:
+//   - "application/x-tie1": "*.tie", "*.MixedCase" (case-sensitive)
+//   - "Application/X-Tie2": "*.tie"
+//   - "application/x-pdf-alt": "*.pdf"
+constexpr char kTieAndCaseMimeCacheB64[] =
+    "AAEAAgAAAGwAAABwAAAAdAAAAHgAAAF8AAABgAAAAYwAAAGQAAABlAAAAZhBcHBsaWNhdGlv"
+    "bi9YLVRpZTIAAGFwcGxpY2F0aW9uL3gtcGRmLWFsdAAAAGFwcGxpY2F0aW9uL3gtdGllMQAA"
+    "AAAAAAAAAAAAAAAAAAAAAgAAAIAAAABlAAAAAgAAAJgAAABmAAAAAQAAALAAAABpAAAAAQAA"
+    "ALwAAABzAAAAAQAAAMgAAABkAAAAAQAAANQAAAB0AAAAAQAAAOAAAABhAAAAAQAAAOwAAABw"
+    "AAAAAQAAAPgAAAAuAAAAAgAAAQQAAABDAAAAAQAAARwAAAAuAAAAAQAAASgAAAAAAAAAWAAA"
+    "ADIAAAAAAAAALAAAADIAAABkAAAAAQAAATQAAAAAAAAAQAAAADIAAABlAAAAAQAAAUAAAAB4"
+    "AAAAAQAAAUwAAABpAAAAAQAAAVgAAABNAAAAAQAAAWQAAAAuAAAAAQAAAXAAAAAAAAAAWAAA"
+    "ATIAAAAAAAAAAAAAAAAAAAGMAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAA==";
+
 class ParseMimeTypesTest : public ::testing::Test {
  public:
   ParseMimeTypesTest() {
@@ -90,6 +130,17 @@ class ParseMimeTypesTest : public ::testing::Test {
     ASSERT_TRUE(base::WriteFile(TempFile(), buf));
     MimeTypeMap map;
     EXPECT_FALSE(ParseMimeTypes(TempFile(), map));
+    buf[pos] = old_c;
+  }
+
+  // Ensures that ParseMimeCache fails when `buf[pos] = c`.
+  void InvalidCacheIf(std::vector<uint8_t>& buf, size_t pos, uint8_t c) {
+    ASSERT_LT(pos, buf.size());
+    uint8_t old_c = buf[pos];
+    buf[pos] = c;
+    ASSERT_TRUE(base::WriteFile(TempFile(), buf));
+    EXPECT_FALSE(ParseMimeCache(TempFile()))
+        << "pos=0x" << std::hex << pos << " c=0x" << static_cast<int>(c);
     buf[pos] = old_c;
   }
 
@@ -236,6 +287,109 @@ TEST_F(ParseMimeTypesTest, Invalid) {
   InvalidIf(*buf, 0x18b, 0x28);
   // Mime type offset above alias list.
   InvalidIf(*buf, 0x18b, 0x74);
+}
+
+TEST_F(ParseMimeTypesTest, ParseMimeCacheAllTables) {
+  auto buf = Base64Decode(kFullTablesMimeCacheB64);
+  ASSERT_TRUE(buf.has_value());
+  ASSERT_TRUE(WriteFile(TempFile(), *buf));
+
+  std::optional<MimeCacheInfo> info = ParseMimeCache(TempFile());
+  ASSERT_TRUE(info);
+
+  EXPECT_THAT(info->extension_mime_types,
+              ElementsAre(Pair("rst", ElementsAre("application/x-rst"))));
+  EXPECT_THAT(info->known_mime_types,
+              ElementsAre("application/x-alias", "application/x-glob",
+                          "application/x-literal", "application/x-magic",
+                          "application/x-parent", "application/x-rst"));
+  EXPECT_THAT(info->globs,
+              ElementsAre(FieldsAre("*.[1-9]", "application/x-glob")));
+}
+
+TEST_F(ParseMimeTypesTest, ParseMimeCacheEmptyCache) {
+  for (const char* b64 : {kEmptyMimeCacheV1_2B64, kEmptyMimeCacheV1_1B64}) {
+    auto buf = Base64Decode(b64);
+    ASSERT_TRUE(buf.has_value());
+    ASSERT_TRUE(WriteFile(TempFile(), *buf));
+
+    std::optional<MimeCacheInfo> info = ParseMimeCache(TempFile());
+    ASSERT_TRUE(info);
+    EXPECT_TRUE(info->extension_mime_types.empty());
+    EXPECT_TRUE(info->known_mime_types.empty());
+    EXPECT_TRUE(info->globs.empty());
+  }
+}
+
+TEST_F(ParseMimeTypesTest, ParseMimeCacheKeepsAllMimeTypesPerExtension) {
+  auto buf1 = Base64Decode(kTestMimeCacheB64);
+  auto buf2 = Base64Decode(kTieAndCaseMimeCacheB64);
+  ASSERT_TRUE(buf1.has_value());
+  ASSERT_TRUE(buf2.has_value());
+
+  ASSERT_TRUE(WriteFile(TempFile(), *buf1));
+  std::optional<MimeCacheInfo> info = ParseMimeCache(TempFile());
+  ASSERT_TRUE(info);
+  EXPECT_THAT(info->extension_mime_types["foo"],
+              ElementsAre("text/plain", "x/foo", "x/ignore"));
+  EXPECT_TRUE(info->known_mime_types.contains("application/pdf"));
+  EXPECT_TRUE(info->known_mime_types.contains("x/no-dot"));
+
+  ASSERT_TRUE(WriteFile(TempFile(), *buf2));
+  info = ParseMimeCache(TempFile());
+  ASSERT_TRUE(info);
+  EXPECT_THAT(info->extension_mime_types["pdf"],
+              ElementsAre("application/x-pdf-alt"));
+  EXPECT_THAT(info->extension_mime_types["tie"],
+              ElementsAre("application/x-tie1", "application/x-tie2"));
+  EXPECT_THAT(info->extension_mime_types["mixedcase"],
+              ElementsAre("application/x-tie1"));
+  EXPECT_TRUE(info->known_mime_types.contains("application/x-tie2"));
+}
+
+TEST_F(ParseMimeTypesTest, ParseMimeCacheInvalidTables) {
+  EXPECT_FALSE(ParseMimeCache(FilePath("/invalid/filepath/mime.cache")));
+
+  ASSERT_TRUE(WriteFile(TempFile(), ""));
+  EXPECT_FALSE(ParseMimeCache(TempFile()));
+
+  auto buf = Base64Decode(kFullTablesMimeCacheB64);
+  ASSERT_TRUE(buf.has_value());
+
+  // ALIAS_LIST at 0xc4: N_ALIASES overflow, alias offset out of string table.
+  InvalidCacheIf(*buf, 0xc7, 0xff);
+  InvalidCacheIf(*buf, 0xcb, 0xc4);
+  InvalidCacheIf(*buf, 0xcf, 0xc4);
+
+  // PARENT_LIST at 0xd0: offset out of bounds, N_ENTRIES overflow,
+  // PARENTS_OFFSET out of bounds, N_PARENTS overflow, parent mime offset out
+  // of string table.
+  InvalidCacheIf(*buf, 0x0b, 0x04);
+  InvalidCacheIf(*buf, 0xd3, 0xff);
+  InvalidCacheIf(*buf, 0xdb, 0x04);
+  InvalidCacheIf(*buf, 0xdf, 0xff);
+  InvalidCacheIf(*buf, 0xe3, 0xc4);
+
+  // LITERAL_LIST at 0xe4: offset out of bounds, N_LITERALS overflow, mime
+  // offset out of string table.
+  InvalidCacheIf(*buf, 0x0f, 0x04);
+  InvalidCacheIf(*buf, 0xe7, 0xff);
+  InvalidCacheIf(*buf, 0xef, 0xc4);
+
+  // GLOB_LIST at 0x138: offset out of bounds, N_GLOBS overflow, glob/mime
+  // offsets out of string table, empty glob mime type.
+  InvalidCacheIf(*buf, 0x16, 0xff);
+  InvalidCacheIf(*buf, 0x13b, 0xff);
+  InvalidCacheIf(*buf, 0x13f, 0xc4);
+  InvalidCacheIf(*buf, 0x143, 0xc4);
+  InvalidCacheIf(*buf, 0x143, 0xc3);
+
+  // MAGIC_LIST at 0x148: offset out of bounds, N_MATCHES overflow,
+  // FIRST_MATCH_OFFSET out of bounds, match mime offset out of string table.
+  InvalidCacheIf(*buf, 0x1a, 0xff);
+  InvalidCacheIf(*buf, 0x14b, 0xff);
+  InvalidCacheIf(*buf, 0x152, 0xff);
+  InvalidCacheIf(*buf, 0x15b, 0xc4);
 }
 
 // Regression test for crbug.com/499227659. Ensure that concurrent calls to

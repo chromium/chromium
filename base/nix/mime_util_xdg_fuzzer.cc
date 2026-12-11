@@ -36,5 +36,6 @@ DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(base::span<const uint8_t> data) {
 
   base::FilePath dummy_path("foo.txt");
   std::string type = base::nix::GetFileMimeType(dummy_path);
+  base::nix::ParseMimeCache(mime_cache);
   return 0;
 }

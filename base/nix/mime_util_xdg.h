@@ -7,8 +7,12 @@
 
 #include <stdint.h>
 
+#include <functional>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
+#include <vector>
 
 #include "base/base_export.h"
 #include "build/build_config.h"
@@ -28,6 +32,42 @@ struct WeightedMime {
 // Map of file extension to weighted mime type.
 using MimeTypeMap = std::map<std::string, WeightedMime, std::less<>>;
 
+// Set of ASCII-lowercased MIME types.
+using MimeTypeSet = std::set<std::string, std::less<>>;
+
+// Map of ASCII-lowercased file extension (without leading '.') to all
+// ASCII-lowercased MIME types associated with it in ReverseSuffixTree.
+using ExtensionMimeTypesMap = std::map<std::string, MimeTypeSet, std::less<>>;
+
+// Non-suffix glob entry from a mime.cache GLOB_LIST section.
+struct BASE_EXPORT MimeGlob {
+  std::string pattern;
+  std::string mime_type;
+  bool operator==(const MimeGlob&) const = default;
+};
+
+// Parsed data from a FreeDesktop shared-mime-info mime.cache file.
+struct BASE_EXPORT MimeCacheInfo {
+  MimeCacheInfo();
+  MimeCacheInfo(MimeCacheInfo&&) noexcept;
+  MimeCacheInfo& operator=(MimeCacheInfo&&) noexcept;
+  ~MimeCacheInfo();
+
+  // Map of ASCII-lowercased file extension (without leading '.') to all
+  // ASCII-lowercased MIME types from ReverseSuffixTree across all weights,
+  // ties, and case variations.
+  ExtensionMimeTypesMap extension_mime_types;
+
+  // All MIME types and aliases referenced in the cache (ASCII-lowercased),
+  // collected from ReverseSuffixTree, ALIAS_LIST, PARENT_LIST, LITERAL_LIST,
+  // GLOB_LIST, and MAGIC_LIST.
+  MimeTypeSet known_mime_types;
+
+  // Non-suffix glob patterns and their ASCII-lowercased MIME types from
+  // GLOB_LIST (e.g. "*.[1-9]").
+  std::vector<MimeGlob> globs;
+};
+
 // Parses a file at `file_path` which should be in the same format as the
 // /usr/share/mime/mime.cache file on Linux.
 // https://specifications.freedesktop.org/shared-mime-info-spec/shared-mime-info-spec-0.21.html#idm46058238280640
@@ -37,6 +77,13 @@ using MimeTypeMap = std::map<std::string, WeightedMime, std::less<>>;
 // otherwise.
 BASE_EXPORT bool ParseMimeTypes(const FilePath& file_path,
                                 MimeTypeMap& out_mime_types);
+
+// Like ParseMimeTypes(), but collects all MIME types per extension from
+// ReverseSuffixTree (preserving ties, lower weights, and case variations) and
+// also populates `known_mime_types` and `globs` from the other mime.cache
+// tables. Returns std::nullopt if the file can't be read or parsed.
+BASE_EXPORT std::optional<MimeCacheInfo> ParseMimeCache(
+    const FilePath& file_path);
 
 // Gets the mime type for a file at |filepath|.
 //
