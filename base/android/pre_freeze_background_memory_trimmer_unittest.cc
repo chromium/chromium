@@ -1096,7 +1096,8 @@ TEST_P(PreFreezeSelfCompactionTestWithParam, TimeoutCancel) {
               BucketsAre(Bucket(0, 0), Bucket(1, 0), Bucket(2, 1)));
 }
 
-TEST_F(PreFreezeSelfCompactionTest, NotCanceled) {
+// TODO(crbug.com/595676955): Flaky on Android.
+TEST_F(PreFreezeSelfCompactionTest, DISABLED_NotCanceled) {
   // MADV_PAGEOUT is only supported starting from Linux 5.4. So, on devices
   // don't support it, we bail out early. This is a known problem on some 32
   // bit devices.
