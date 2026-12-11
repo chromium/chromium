@@ -77,6 +77,7 @@ AuthenticatorSupportedOptions EnclaveAuthenticatorOptions() {
       UserVerificationAvailability::kSupportedAndConfigured;
   options.large_blob_type = LargeBlobSupportType::kBespoke;
   options.supports_user_presence = false;
+  options.supports_cmtg_key = true;
   return options;
 }
 
