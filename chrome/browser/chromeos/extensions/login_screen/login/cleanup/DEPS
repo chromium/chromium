@@ -18,7 +18,6 @@ include_rules = [
   "+chrome/browser/ash/printing",
   "+chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h",
   "+chrome/browser/extensions/component_loader.h",
-  "+chrome/browser/extensions/extension_service.h",
   "+chrome/browser/extensions/external_provider_manager.h",
   "+chrome/browser/lifetime/application_lifetime_desktop.h",
   "+chrome/browser/profiles",
@@ -39,6 +38,7 @@ specific_include_rules = {
   ],
   "extension_cleanup_handler_unittest\\.cc": [
     "+chrome/browser/extensions/extension_error_controller.h",
+    "+chrome/browser/extensions/extension_service.h",
     "+chrome/browser/extensions/external_provider_impl.h",
     "+chrome/browser/extensions/test_extension_service.h",
     "+chrome/browser/extensions/test_extension_system.h",

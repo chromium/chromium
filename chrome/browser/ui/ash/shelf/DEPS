@@ -4,7 +4,6 @@ include_rules = [
   # Existing dependencies within //chrome. There is an active effort to
   # refactor ash codes in //chrome to break these dependencies; see b/332804822.
   # Whenever possible, avoid adding new //chrome dependencies to this list.
-  "+chrome/app/chrome_command_ids.h",
   "+chrome/browser/apps/app_preload_service/app_preload_service.h",
   "+chrome/browser/apps/app_service",
   "+chrome/browser/apps/browser_instance",
@@ -58,6 +57,7 @@ specific_include_rules = {
     "+chrome/browser/prefs/pref_service_syncable_util.h",
   ],
   ".*_(browser|unit)test\\.cc": [
+    "+chrome/app/chrome_command_ids.h",
     "+chrome/browser/apps/platform_apps",
     "+chrome/browser/ash/login/test/guest_session_mixin.h",
     "+chrome/browser/ash/system_web_apps/test_support",
