@@ -46,7 +46,7 @@ public class WebappActivityTestRule extends ChromeActivityTestRule<WebappActivit
     public static final String WEBAPP_NAME = "webapp name";
     public static final String WEBAPP_SHORT_NAME = "webapp short name";
 
-    private static final long STARTUP_TIMEOUT = 15000L;
+    static final long STARTUP_TIMEOUT = 15000L;
 
     // Empty 192x192 image generated with:
     // ShortcutHelper.encodeBitmapAsString(Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_4444));

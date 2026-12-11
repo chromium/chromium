@@ -16,6 +16,8 @@ import android.view.ViewGroup;
 import android.view.ViewPropertyAnimator;
 import android.view.ViewTreeObserver;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.IntentUtils;
 import org.chromium.base.ObserverList;
 import org.chromium.base.ThreadUtils;
@@ -46,7 +48,7 @@ import java.util.function.Supplier;
 /** Shows and hides splash screen for Webapps, WebAPKs and TWAs. */
 @NullMarked
 public class SplashController extends CustomTabTabObserver
-        implements InflationObserver, DestroyObserver {
+        implements InflationObserver, DestroyObserver, ApplicationStatus.ActivityStateListener {
     private static class SingleShotOnDrawListener implements ViewTreeObserver.OnDrawListener {
         private final View mView;
         private final Runnable mAction;
@@ -147,6 +149,7 @@ public class SplashController extends CustomTabTabObserver
 
         mParentView = mActivity.findViewById(android.R.id.content);
         mParentView.addView(mSplashView);
+        ApplicationStatus.registerStateListenerForActivity(this, mActivity);
 
         recordTraceEventsShowedSplash();
 
@@ -188,10 +191,49 @@ public class SplashController extends CustomTabTabObserver
     }
 
     @Override
-    public void onDestroy() {
+    public void onActivityStateChange(Activity activity, @ActivityState int newState) {
+        if (newState != ActivityState.STOPPED) return;
+        if (mSplashView == null || !canHideSplashScreen()) return;
+
+        maybeRemoveTranslucency();
+
         if (mFadeOutAnimator != null) {
             mFadeOutAnimator.cancel();
+            mFadeOutAnimator = null;
         }
+
+        mWasSplashHideAnimationStarted = true;
+        mTabObserverRegistrar.unregisterActivityTabObserver(this);
+
+        View coordinator = mActivity.findViewById(R.id.coordinator);
+        if (coordinator != null) {
+            coordinator.setVisibility(View.VISIBLE);
+        }
+
+        // Clear observers without firing notifySplashscreenHidden() because per-activity
+        // ActivityStateListeners run before ApplicationStatus's application-state listeners
+        // that mark the session as backgrounded for UMA.
+        mObservers.clear();
+        hideSplashNow(mTabProvider.getTab());
+    }
+
+    @Override
+    public void onDestroy() {
+        ApplicationStatus.unregisterActivityStateListener(this);
+        mTabObserverRegistrar.unregisterActivityTabObserver(this);
+        mWasSplashHideAnimationStarted = true;
+        if (mFadeOutAnimator != null) {
+            mFadeOutAnimator.cancel();
+            mFadeOutAnimator = null;
+        }
+        if (mSplashView != null) {
+            if (mParentView != null) {
+                mParentView.removeView(mSplashView);
+            }
+            mSplashView = null;
+        }
+        mDelegate = null;
+        mObservers.clear();
     }
 
     @Override
@@ -247,20 +289,7 @@ public class SplashController extends CustomTabTabObserver
             return;
         }
 
-        if (mIsWindowInitiallyTranslucent && !mRemovedTranslucency) {
-            removeTranslucency();
-
-            // Activity#convertFromTranslucent() incorrectly makes the Window opaque -
-            // WindowStateAnimator#setOpaqueLocked(true) - when a surface view is
-            // attached. This is fixed in http://b/126897750#comment14. The
-            // Window currently has format PixelFormat.TRANSLUCENT (Set by the SurfaceView's
-            // ViewParent#requestTransparentRegion() call). Swap the pixel format to
-            // force an opacity change back to non-opaque.
-            mActivity.getWindow().setFormat(PixelFormat.TRANSPARENT);
-
-            assumeNonNull(mParentView);
-            mParentView.invalidate();
-        }
+        maybeRemoveTranslucency();
 
         if (loadFailed) {
             animateHideSplash(tab);
@@ -273,6 +302,23 @@ public class SplashController extends CustomTabTabObserver
                 .getCompositorView()
                 .surfaceRedrawNeededAsync(
                         () -> ThreadUtils.runOnUiThread(() -> animateHideSplash(tab)));
+    }
+
+    private void maybeRemoveTranslucency() {
+        if (!mIsWindowInitiallyTranslucent || mRemovedTranslucency) return;
+
+        removeTranslucency();
+
+        // Activity#convertFromTranslucent() incorrectly makes the Window opaque -
+        // WindowStateAnimator#setOpaqueLocked(true) - when a surface view is
+        // attached. This is fixed in http://b/126897750#comment14. The
+        // Window currently has format PixelFormat.TRANSLUCENT (Set by the SurfaceView's
+        // ViewParent#requestTransparentRegion() call). Swap the pixel format to
+        // force an opacity change back to non-opaque.
+        mActivity.getWindow().setFormat(PixelFormat.TRANSPARENT);
+
+        assumeNonNull(mParentView);
+        mParentView.invalidate();
     }
 
     private void removeTranslucency() {
@@ -327,7 +373,7 @@ public class SplashController extends CustomTabTabObserver
                         .withEndAction(() -> hideSplashNow(tab));
     }
 
-    private void hideSplashNow(Tab tab) {
+    private void hideSplashNow(@Nullable Tab tab) {
         assumeNonNull(mParentView);
         assumeNonNull(mSplashView);
         assumeNonNull(mDelegate);
@@ -343,6 +389,7 @@ public class SplashController extends CustomTabTabObserver
         mFinishHandler.setShouldAttemptFinishingTask(false);
 
         mLifecycleDispatcher.unregister(this);
+        ApplicationStatus.unregisterActivityStateListener(this);
 
         mDelegate = null;
         mSplashView = null;

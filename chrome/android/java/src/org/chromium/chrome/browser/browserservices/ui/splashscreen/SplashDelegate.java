@@ -22,7 +22,7 @@ public interface SplashDelegate {
      * @param startTimestamp Time that the splash screen was shown.
      * @param endTimestamp Time that the splash screen was hidden.
      */
-    void onSplashHidden(Tab tab, long startTimestamp, long endTimestamp);
+    void onSplashHidden(@Nullable Tab tab, long startTimestamp, long endTimestamp);
 
     /** Returns whether to wait for a subsequent page load to hide the splash screen. */
     boolean shouldWaitForSubsequentPageLoadToHideSplash();

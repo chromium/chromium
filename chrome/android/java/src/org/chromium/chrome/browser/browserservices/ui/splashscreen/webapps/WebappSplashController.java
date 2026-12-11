@@ -79,10 +79,12 @@ public class WebappSplashController implements SplashDelegate {
     }
 
     @Override
-    public void onSplashHidden(Tab tab, long startTimestamp, long endTimestamp) {
+    public void onSplashHidden(@Nullable Tab tab, long startTimestamp, long endTimestamp) {
         if (mWebApkNetworkErrorObserver != null) {
             mTabObserverRegistrar.unregisterTabObserver(mWebApkNetworkErrorObserver);
-            tab.removeObserver(mWebApkNetworkErrorObserver);
+            if (tab != null) {
+                tab.removeObserver(mWebApkNetworkErrorObserver);
+            }
             mWebApkNetworkErrorObserver = null;
         }
     }

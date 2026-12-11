@@ -104,7 +104,7 @@ public class TwaSplashController implements SplashDelegate {
     }
 
     @Override
-    public void onSplashHidden(Tab tab, long startTimestamp, long endTimestamp) {}
+    public void onSplashHidden(@Nullable Tab tab, long startTimestamp, long endTimestamp) {}
 
     @Override
     public boolean shouldWaitForSubsequentPageLoadToHideSplash() {

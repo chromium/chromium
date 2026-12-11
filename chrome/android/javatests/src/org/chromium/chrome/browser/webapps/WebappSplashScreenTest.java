@@ -4,9 +4,15 @@
 
 package org.chromium.chrome.browser.webapps;
 
+import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
 import static org.chromium.chrome.browser.ui.system.StatusBarColorController.UNDEFINED_STATUS_BAR_COLOR;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.drawable.ColorDrawable;
 import android.view.View;
@@ -15,6 +21,7 @@ import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -23,20 +30,29 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.ActivityState;
+import org.chromium.base.ApplicationStatus;
+import org.chromium.base.GarbageCollectionTestUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.task.PostTask;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browserservices.intents.BitmapHelper;
 import org.chromium.chrome.browser.browserservices.intents.WebappConstants;
+import org.chromium.chrome.browser.browserservices.ui.splashscreen.SplashscreenObserver;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
+import org.chromium.chrome.test.util.ChromeApplicationTestUtils;
 import org.chromium.ui.base.DeviceFormFactor;
+
+import java.lang.ref.WeakReference;
 
 /** Tests for splash screens. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -252,5 +268,81 @@ public class WebappSplashScreenTest {
         Assert.assertEquals(0, rules[RelativeLayout.BELOW]);
         Assert.assertEquals(0, rules[RelativeLayout.CENTER_IN_PARENT]);
         Assert.assertEquals(R.id.webapp_splash_space, rules[RelativeLayout.ABOVE]);
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"Webapps"})
+    public void testSplashViewReleasedWhenActivityStopped() {
+        Intent intent = mActivityTestRule.createIntent();
+        intent.putExtra(
+                WebappConstants.EXTRA_URL, mActivityTestRule.getTestServer().getURL("/slow?60"));
+        mActivityTestRule.launchActivity(intent);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    Criteria.checkThat(
+                            mActivityTestRule.getActivity().getActivityTab(), notNullValue());
+                    Criteria.checkThat(
+                            mActivityTestRule
+                                    .getActivity()
+                                    .getSplashControllerSupplier()
+                                    .get()
+                                    .getSplashScreenForTests(),
+                            notNullValue());
+                },
+                WebappActivityTestRule.STARTUP_TIMEOUT,
+                CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+
+        boolean[] splashHiddenNotified = {false};
+        ThreadUtils.runOnUiThreadBlocking(
+                () ->
+                        mActivityTestRule
+                                .getActivity()
+                                .getSplashControllerSupplier()
+                                .get()
+                                .addObserver(
+                                        new SplashscreenObserver() {
+                                            @Override
+                                            public void onTranslucencyRemoved() {}
+
+                                            @Override
+                                            public void onSplashscreenHidden(
+                                                    long startTimestamp, long endTimestamp) {
+                                                splashHiddenNotified[0] = true;
+                                            }
+                                        }));
+
+        // Obtain only a WeakReference from a separate stack frame so no local strong reference
+        // survives in this method's frame during the GC check below.
+        WeakReference<View> splashViewRef = getSplashViewWeakRef();
+
+        ChromeApplicationTestUtils.fireHomeScreenIntent(mActivityTestRule.getActivity());
+        CriteriaHelper.pollUiThread(
+                () ->
+                        ApplicationStatus.getStateForActivity(mActivityTestRule.getActivity())
+                                == ActivityState.STOPPED);
+
+        mActivityTestRule.waitUntilSplashscreenHides();
+        assertFalse(
+                "SplashscreenObserver should not be notified when hidden on activity stop.",
+                splashHiddenNotified[0]);
+        assertTrue(
+                "Splash view should be garbage collected after activity stops.",
+                GarbageCollectionTestUtils.canBeGarbageCollected(splashViewRef));
+    }
+
+    private WeakReference<View> getSplashViewWeakRef() {
+        View splashView =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () ->
+                                mActivityTestRule
+                                        .getActivity()
+                                        .getSplashControllerSupplier()
+                                        .get()
+                                        .getSplashScreenForTests());
+        assertNotNull("Splash view should be shown before stopping.", splashView);
+        return new WeakReference<>(splashView);
     }
 }
