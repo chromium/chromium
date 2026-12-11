@@ -11,7 +11,9 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -41,6 +43,7 @@
 #include "content/common/content_navigation_policy.h"
 #include "content/common/features.h"
 #include "content/common/frame.mojom.h"
+#include "content/public/browser/browser_plugin_guest_manager.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/context_menu_params.h"
@@ -3331,6 +3334,10 @@ class TestJavaScriptDialogManager : public JavaScriptDialogManager,
 
   size_t reset_count() { return reset_count_; }
 
+  void set_on_cancel_dialogs(base::RepeatingClosure callback) {
+    on_cancel_dialogs_ = std::move(callback);
+  }
+
   // WebContentsDelegate
 
   JavaScriptDialogManager* GetJavaScriptDialogManager(
@@ -3365,10 +3372,41 @@ class TestJavaScriptDialogManager : public JavaScriptDialogManager,
     if (reset_state) {
       ++reset_count_;
     }
+    if (on_cancel_dialogs_) {
+      on_cancel_dialogs_.Run();
+    }
   }
 
  private:
   size_t reset_count_ = 0;
+  base::RepeatingClosure on_cancel_dialogs_;
+};
+
+class StubBrowserPluginGuestManager : public BrowserPluginGuestManager {
+ public:
+  explicit StubBrowserPluginGuestManager(WebContents* guest) : guest_(guest) {}
+
+  bool ForEachGuest(WebContents* owner_web_contents,
+                    base::FunctionRef<bool(WebContents*)> fn) override {
+    return fn(guest_);
+  }
+
+ private:
+  raw_ptr<WebContents> guest_;
+};
+
+class GuestManagerTestBrowserContext : public TestBrowserContext {
+ public:
+  void set_guest_manager(BrowserPluginGuestManager* guest_manager) {
+    guest_manager_ = guest_manager;
+  }
+
+  BrowserPluginGuestManager* GetGuestManager() override {
+    return guest_manager_;
+  }
+
+ private:
+  raw_ptr<BrowserPluginGuestManager> guest_manager_ = nullptr;
 };
 
 }  // namespace
@@ -3398,6 +3436,70 @@ TEST_F(WebContentsImplTest, ResetJavaScriptDialogOnUserNavigate) {
   } else {
     EXPECT_EQ(1u, dialog_manager.reset_count());
   }
+
+  contents()->SetDelegate(nullptr);
+}
+
+TEST_F(WebContentsImplTest,
+       CancelActiveAndPendingDialogsPreventsWebContentsDestruction) {
+  TestJavaScriptDialogManager dialog_manager;
+  dialog_manager.set_on_cancel_dialogs(
+      base::BindLambdaForTesting([this] { DeleteContents(); }));
+  contents()->SetDelegate(&dialog_manager);
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, base::DoNothing());
+
+  EXPECT_CHECK_DEATH_WITH(contents()->CancelActiveAndPendingDialogs(),
+                          "prevent_destruction_");
+
+  contents()->SetDelegate(nullptr);
+}
+
+TEST_F(WebContentsImplTest,
+       CancelGuestDialogsPreventsEmbedderWebContentsDestruction) {
+  GuestManagerTestBrowserContext guest_browser_context;
+  std::unique_ptr<TestWebContents> embedder =
+      TestWebContents::Create(&guest_browser_context, nullptr);
+  std::unique_ptr<TestWebContents> guest =
+      TestWebContents::Create(&guest_browser_context, nullptr);
+  StubBrowserPluginGuestManager guest_manager(guest.get());
+  guest_browser_context.set_guest_manager(&guest_manager);
+  embedder->CreateBrowserPluginEmbedderIfNecessary();
+
+  // Only the guest has a dialog so `embedder->CancelDialogManagerDialogs()`
+  // returns early and `CancelActiveAndPendingDialogs()`'s own guard is tested.
+  TestJavaScriptDialogManager guest_dialog_manager;
+  guest_dialog_manager.set_on_cancel_dialogs(
+      base::BindLambdaForTesting([&] { embedder.reset(); }));
+  guest->SetDelegate(&guest_dialog_manager);
+  guest->RunJavaScriptDialog(
+      guest->GetPrimaryMainFrame(), u"msg", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, base::DoNothing());
+
+  EXPECT_CHECK_DEATH_WITH(embedder->CancelActiveAndPendingDialogs(),
+                          "prevent_destruction_");
+
+  guest->SetDelegate(nullptr);
+  guest_browser_context.set_guest_manager(nullptr);
+}
+
+TEST_F(WebContentsImplTest,
+       CommitPendingCancelModalDialogsPreventsWebContentsDestruction) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
+                                                    GURL("http://a.test/"));
+
+  TestJavaScriptDialogManager dialog_manager;
+  dialog_manager.set_on_cancel_dialogs(
+      base::BindLambdaForTesting([this] { DeleteContents(); }));
+  contents()->SetDelegate(&dialog_manager);
+  contents()->RunJavaScriptDialog(
+      main_test_rfh(), u"msg", u"", JAVASCRIPT_DIALOG_TYPE_ALERT,
+      /*disable_third_party_subframe_suppresion=*/false, base::DoNothing());
+
+  EXPECT_CHECK_DEATH_WITH(NavigationSimulator::NavigateAndCommitFromBrowser(
+                              contents(), GURL("http://b.test/")),
+                          "prevent_destruction_");
 
   contents()->SetDelegate(nullptr);
 }

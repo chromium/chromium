@@ -291,6 +291,11 @@ namespace content {
 
 namespace {
 
+// Killswitch for forbidding synchronous WebContents destruction while canceling
+// dialogs.
+BASE_FEATURE(kPreventWebContentsDestructionDuringDialogCancel,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 //
@@ -2221,6 +2226,13 @@ RenderViewHostImpl* WebContentsImpl::GetRenderViewHost() {
 void WebContentsImpl::CancelActiveAndPendingDialogs() {
   OPTIONAL_TRACE_EVENT0("content",
                         "WebContentsImpl::CancelActiveAndPendingDialogs");
+  // Callers keep using `this` after canceling dialogs (including guest
+  // dialogs), so `this` must not be destroyed synchronously here.
+  std::optional<base::AutoReset<bool>> scope;
+  if (base::FeatureList::IsEnabled(
+          kPreventWebContentsDestructionDuringDialogCancel)) {
+    scope.emplace(&prevent_destruction_, true);
+  }
   CancelDialogManagerDialogs(/*reset_state=*/false);
   if (browser_plugin_embedder_) {
     browser_plugin_embedder_->CancelGuestDialogs();
@@ -11874,6 +11886,15 @@ void WebContentsImpl::CancelDialogManagerDialogs(bool reset_state) {
   }
   if (!delegate_) {
     return;
+  }
+  // Callers (e.g. RenderFrameHostManager::CommitPending(),
+  // DidNavigateAnyFramePostCommit(), RenderViewTerminated()) keep using `this`
+  // and its FrameTree after canceling dialogs, so `this` must not be destroyed
+  // synchronously while calling out to the dialog manager.
+  std::optional<base::AutoReset<bool>> scope;
+  if (base::FeatureList::IsEnabled(
+          kPreventWebContentsDestructionDuringDialogCancel)) {
+    scope.emplace(&prevent_destruction_, true);
   }
   JavaScriptDialogManager* dialog_manager =
       delegate_->GetJavaScriptDialogManager(this);
