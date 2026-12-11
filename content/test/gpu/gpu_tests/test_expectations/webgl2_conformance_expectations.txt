@@ -717,11 +717,9 @@ crbug.com/444250724 [ intel-0x3e9b renderer-graphite-dawn-metal sequoia ] confor
 # Linux failures   #
 ####################
 
-## Linux NVIDIA ##
+## Linux WebGLOnWebGPU ##
 
-
-## Linux / OpenGL / GTX 1660 ##
-
+crbug.com/595561283 [ linux ] conformance/rendering/preservedrawingbuffer-leak.html [ RetryOnFailure ]
 
 ## Linux AMD RX 5500 XT ##
 

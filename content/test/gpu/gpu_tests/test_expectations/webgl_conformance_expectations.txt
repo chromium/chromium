@@ -532,6 +532,10 @@ crbug.com/1021428 [ linux angle-vulkan passthrough intel ] WebglExtension_WEBGL_
 
 crbug.com/498282277 [ linux angle-opengl nvidia ] conformance/extensions/oes-texture-float-with-canvas.html [ RetryOnFailure ]
 
+## Linux WebGLOnWebGPU ##
+
+crbug.com/595561283 [ linux ] conformance/rendering/preservedrawingbuffer-leak.html [ RetryOnFailure ]
+
 ####################
 # Android failures #
 ####################
