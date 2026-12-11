@@ -36,6 +36,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.components.autofill.EmailVerificationPermissionUiStatus;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -117,25 +118,49 @@ public final class EmailVerificationBottomSheetMediatorTest {
     }
 
     @Test
-    public void testRequestShowContent_success() {
-        when(mUiController.requestShowContent(eq(mContent), eq(true))).thenReturn(true);
+    public void testRequestShowContent_shown() {
+        when(mUiController.requestShowContentWithResult(eq(mContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
 
         mMediator.requestShowContent();
 
+        verify(mUiController).requestShowContentWithResult(eq(mContent), /* animate= */ eq(true));
         verify(mUiController).addObserver(mMediator);
         verify(mDelegate).onUiShown();
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mDelegate, never()).onUiDismissed(anyInt());
     }
 
     @Test
-    public void testRequestShowContent_failure() {
-        when(mUiController.requestShowContent(eq(mContent), eq(true))).thenReturn(false);
+    public void testRequestShowContent_queued() {
+        when(mUiController.requestShowContentWithResult(eq(mContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.QUEUED);
 
         mMediator.requestShowContent();
 
         InOrder inOrder = inOrder(mUiController, mDelegate);
         inOrder.verify(mUiController)
+                .requestShowContentWithResult(eq(mContent), /* animate= */ eq(true));
+        inOrder.verify(mUiController)
                 .hideContent(eq(mContent), /* animate= */ eq(false), eq(StateChangeReason.NONE));
         inOrder.verify(mDelegate).onUiDismissed(EmailVerificationPermissionUiStatus.OTHER);
+        verify(mUiController, never()).addObserver(any());
+        verify(mDelegate, never()).onUiShown();
+    }
+
+    @Test
+    public void testRequestShowContent_failed() {
+        when(mUiController.requestShowContentWithResult(eq(mContent), /* animate= */ eq(true)))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mMediator.requestShowContent();
+
+        verify(mUiController).requestShowContentWithResult(eq(mContent), /* animate= */ eq(true));
+        verify(mDelegate).onUiDismissed(EmailVerificationPermissionUiStatus.OTHER);
+        verify(mUiController, never()).addObserver(any());
+        verify(mUiController, never()).removeObserver(any());
+        verify(mUiController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mDelegate, never()).onUiShown();
     }
 
     @Test

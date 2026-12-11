@@ -36,6 +36,7 @@ import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordi
 import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordinatorProvider;
 import org.chromium.chrome.browser.autofill.email_verification.EmailVerificationBottomSheetBridge.NativeEmailVerificationBottomSheetBridge;
 import org.chromium.components.autofill.EmailVerificationPermissionUiStatus;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -68,7 +69,8 @@ public final class EmailVerificationBottomSheetBridgeTest {
     @Before
     public void setUp() {
         EmailVerificationBottomSheetBridgeJni.setInstanceForTesting(mBridgeNatives);
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         Activity activity = Robolectric.setupActivity(TestActivity.class);
         mWindow = new WindowAndroid(activity, /* occlusionTrackingAllowed= */ true);
         BottomSheetControllerFactory.attach(mWindow, mBottomSheetController);
@@ -88,7 +90,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
         mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(EmailVerificationBottomSheetContent.class), /* animate= */ eq(true));
         verify(mBridgeNatives).onUiShown(mMockPointer);
 
@@ -109,8 +111,9 @@ public final class EmailVerificationBottomSheetBridgeTest {
     }
 
     @Test
-    public void testRequestShowContent_whenControllerFails_hidesContentAndDismisses() {
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
+    public void testRequestShowContent_whenControllerQueues_hidesContentAndDismisses() {
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
 
         mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
 
@@ -121,6 +124,20 @@ public final class EmailVerificationBottomSheetBridgeTest {
                         eq(StateChangeReason.NONE));
         verify(mBridgeNatives)
                 .onUiDismissed(mMockPointer, EmailVerificationPermissionUiStatus.OTHER);
+        verify(mBridgeNatives, never()).onUiShown(any());
+    }
+
+    @Test
+    public void testRequestShowContent_whenControllerFails_dismissesWithoutHiding() {
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
+
+        mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
+
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+        verify(mBridgeNatives)
+                .onUiDismissed(mMockPointer, EmailVerificationPermissionUiStatus.OTHER);
+        verify(mBridgeNatives, never()).onUiShown(any());
     }
 
     @Test
@@ -253,7 +270,7 @@ public final class EmailVerificationBottomSheetBridgeTest {
         clearInvocations(mBottomSheetController, mBridgeNatives);
         mBridge.requestShowContent(TEST_TITLE, TEST_DESCRIPTION, TEST_LINK_START, TEST_LINK_END);
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(EmailVerificationBottomSheetContent.class), /* animate= */ eq(true));
     }
 

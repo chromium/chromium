@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.autofill.anchored_dialog.AnchoredDialogCoordi
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.components.autofill.EmailVerificationPermissionUiStatus;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -67,7 +68,8 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
 
     @Before
     public void setUp() {
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
         mActivity = Robolectric.setupActivity(TestActivity.class);
         mCoordinator =
                 new EmailVerificationBottomSheetCoordinator(
@@ -86,7 +88,7 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
         mCoordinator.requestShowContent();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(EmailVerificationBottomSheetContent.class), /* animate= */ eq(true));
         verify(mDelegate).onUiShown();
     }
@@ -245,7 +247,8 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
     @Config(qualifiers = "sw600dp")
     @EnableFeatures({ChromeFeatureList.ANDROID_SAVE_CARD_NON_BLOCKING_DIALOG})
     public void testRequestShowContent_onTablet_usesAnchoredDialog() {
-        when(mAnchoredDialogCoordinator.requestShowContent(any())).thenReturn(true);
+        when(mAnchoredDialogCoordinator.requestShowContentWithResult(any()))
+                .thenReturn(ShowContentResult.SHOWN);
         Activity tabletActivity = Robolectric.setupActivity(TestActivity.class);
         EmailVerificationBottomSheetCoordinator tabletCoordinator =
                 new EmailVerificationBottomSheetCoordinator(
@@ -261,7 +264,7 @@ public final class EmailVerificationBottomSheetCoordinatorTest {
         tabletCoordinator.requestShowContent();
 
         verify(mAnchoredDialogCoordinator)
-                .requestShowContent(any(EmailVerificationBottomSheetContent.class));
+                .requestShowContentWithResult(any(EmailVerificationBottomSheetContent.class));
         verify(mDelegate).onUiShown();
     }
 }

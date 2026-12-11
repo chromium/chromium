@@ -14,6 +14,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.autofill.AutofillSheetUiController;
 import org.chromium.components.autofill.EmailVerificationPermissionUiStatus;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -105,16 +106,20 @@ import org.chromium.ui.text.ChromeClickableSpan;
 
     /** Requests to show the bottom sheet content. */
     void requestShowContent() {
-        if (mUiController.requestShowContent(mContent, /* animate= */ true)) {
+        @ShowContentResult
+        int result = mUiController.requestShowContentWithResult(mContent, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
             mUiController.addObserver(this);
             mDelegate.onUiShown();
-        } else {
-            // The controller still enqueues the content when suppressed, so explicitly retract it
-            // from the queue before notifying dismissal.
+        } else if (result == ShowContentResult.QUEUED) {
+            // Retract queued content before notifying dismissal so it cannot remain in the
+            // controller's queue unobserved.
             hideContent(
                     /* animate= */ false,
                     StateChangeReason.NONE,
                     EmailVerificationPermissionUiStatus.OTHER);
+        } else {
+            notifyDismissed(EmailVerificationPermissionUiStatus.OTHER);
         }
     }
 
