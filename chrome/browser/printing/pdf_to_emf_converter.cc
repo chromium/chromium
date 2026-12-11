@@ -84,24 +84,19 @@ class PdfConverterImpl : public PdfConverter {
    public:
     GetPageCallbackData(uint32_t page_index,
                         PdfConverter::GetPageCallback callback)
-        : page_index_(page_index), callback_(callback) {}
+        : page_index_(page_index), callback_(std::move(callback)) {}
 
     GetPageCallbackData(const GetPageCallbackData&) = delete;
     GetPageCallbackData& operator=(const GetPageCallbackData&) = delete;
 
-    GetPageCallbackData(GetPageCallbackData&& other) {
-      *this = std::move(other);
-    }
+    GetPageCallbackData(GetPageCallbackData&& other) = default;
+    GetPageCallbackData& operator=(GetPageCallbackData&& rhs) = default;
 
-    GetPageCallbackData& operator=(GetPageCallbackData&& rhs) {
-      page_index_ = rhs.page_index_;
-      callback_ = rhs.callback_;
-      return *this;
-    }
+    ~GetPageCallbackData() = default;
 
     uint32_t page_index() const { return page_index_; }
 
-    PdfConverter::GetPageCallback callback() const { return callback_; }
+    const PdfConverter::GetPageCallback& callback() const { return callback_; }
 
    private:
     uint32_t page_index_;
@@ -138,7 +133,6 @@ class PdfConverterImpl : public PdfConverter {
 
   // Queue of callbacks for GetPage() requests. Utility process should reply
   // with PageDone in the same order as requests were received.
-  // Use containers that keeps element pointers valid after push() and pop().
   using GetPageCallbacks = base::queue<GetPageCallbackData>;
   GetPageCallbacks get_page_callbacks_;
 
@@ -252,7 +246,7 @@ void PdfConverterImpl::GetPage(
   }
 
   // Store callback before any PostOnFailed() call to make it called on failure.
-  get_page_callbacks_.push(GetPageCallbackData(page_index, get_page_callback));
+  get_page_callbacks_.emplace(page_index, std::move(get_page_callback));
 
   if (!pdf_to_emf_converter_) {
     PostOnFailed("No PdfToEmfConverter.");
@@ -268,10 +262,13 @@ void PdfConverterImpl::OnPageDone(base::ReadOnlySharedMemoryRegion emf_region,
                                   float scale_factor) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
 
-  if (get_page_callbacks_.empty())
-    return OnFailed("No get_page callbacks.");
+  if (get_page_callbacks_.empty()) {
+    OnFailed("No get_page callbacks.");
+    return;
+  }
 
-  GetPageCallbackData& data = get_page_callbacks_.front();
+  GetPageCallbackData data = std::move(get_page_callbacks_.front());
+  get_page_callbacks_.pop();
   std::unique_ptr<MetafilePlayer> metafile;
   if (emf_region.IsValid()) {
     base::ReadOnlySharedMemoryMapping mapping = emf_region.Map();
@@ -280,12 +277,8 @@ void PdfConverterImpl::OnPageDone(base::ReadOnlySharedMemoryRegion emf_region,
     }
   }
 
-  base::WeakPtr<PdfConverterImpl> weak_this = weak_ptr_factory_.GetWeakPtr();
   data.callback().Run(data.page_index(), scale_factor, std::move(metafile));
   // WARNING: the callback might have deleted `this`!
-  if (!weak_this)
-    return;
-  get_page_callbacks_.pop();
 }
 
 void PdfConverterImpl::Stop() {
