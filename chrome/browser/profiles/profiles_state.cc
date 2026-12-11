@@ -99,25 +99,48 @@ base::FilePath GetDefaultProfileDir(const base::FilePath& user_data_dir) {
 }
 
 base::FilePath GetLastUsedProfileBaseName(const PrefService& local_state) {
-  const base::FilePath initial_profile =
-      base::FilePath::FromASCII(chrome::kInitialProfile);
   base::FilePath base_name = local_state.GetFilePath(prefs::kProfileLastUsed);
   if (base_name.empty() || base_name.value() == chrome::kSystemProfileDir) {
-    return initial_profile;
+    return base::FilePath::FromASCII(chrome::kInitialProfile);
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // With AndroidMultiprofile, the startup profile is chosen from this value, so
-  // require a `ProfileAttributesStorage` entry. This also rejects deleted
-  // profiles and values that are not profile directory names, such as "..".
-  if (IsMultipleProfilesEnabled() &&
-      !DoesProfileExist(local_state, base_name)) {
-    return initial_profile;
-  }
-#endif
-
   return base_name;
 }
+
+#if BUILDFLAG(IS_ANDROID)
+base::FilePath GetLastUsedProfileBaseNameForStartup(
+    const PrefService& local_state) {
+  const base::FilePath initial_profile =
+      base::FilePath::FromASCII(chrome::kInitialProfile);
+  if (!IsMultipleProfilesEnabled()) {
+    return initial_profile;
+  }
+  base::FilePath base_name = GetLastUsedProfileBaseName(local_state);
+  // The startup profile is chosen from this value, so require a
+  // `ProfileAttributesStorage` entry. This also rejects deleted profiles and
+  // values that are not profile directory names, such as "..".
+  if (!DoesProfileExist(local_state, base_name)) {
+    return initial_profile;
+  }
+  return base_name;
+}
+
+bool ReconcileLastUsedProfileForAndroidStartup(
+    const base::FilePath& startup_profile,
+    const base::FilePath& command_line_profile) {
+  if (!command_line_profile.empty() &&
+      command_line_profile == startup_profile) {
+    SetLastUsedProfile(startup_profile);
+    return true;
+  }
+
+  PrefService* local_state = g_browser_process->local_state();
+  CHECK(local_state);
+  if (GetLastUsedProfileBaseName(*local_state) != startup_profile) {
+    SetLastUsedProfile(startup_profile);
+  }
+  return false;
+}
+#endif
 
 bool IsValidProfileDirectoryName(const base::FilePath& base_name) {
   if (base_name.empty() || base_name.IsAbsolute() ||
@@ -199,7 +222,8 @@ void SetLastUsedProfile(const base::FilePath& profile_dir) {
   if (IsMultipleProfilesEnabled()) {
     // Record the profile that Chrome will start with, which falls back to the
     // initial profile if `profile_dir` isn't a known profile.
-    WriteLastUsedProfileBaseName(GetLastUsedProfileBaseName(*local_state));
+    WriteLastUsedProfileBaseName(
+        GetLastUsedProfileBaseNameForStartup(*local_state));
   }
 #endif
 }

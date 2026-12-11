@@ -456,7 +456,7 @@ StartupProfileInfo CreateInitialProfile(
   TRACE_EVENT0("startup", "ChromeBrowserMainParts::CreateProfile");
   base::Time start = base::Time::Now();
 
-  bool last_used_profile_set = false;
+  bool used_command_line_profile = false;
 
 // If the browser is launched due to activation on Windows native
 // notification, the profile id encoded in the notification launch id should
@@ -467,21 +467,31 @@ StartupProfileInfo CreateInitialProfile(
           parsed_command_line);
   if (!profile_basename.empty()) {
     profiles::SetLastUsedProfile(profile_basename);
-    last_used_profile_set = true;
+    used_command_line_profile = true;
   }
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+  // On Android, `StartupData` already chose the startup profile. Reconcile
+  // `--profile-directory` and `prefs::kProfileLastUsed` against it.
+  used_command_line_profile =
+      profiles::ReconcileLastUsedProfileForAndroidStartup(
+          ProfileManager::GetInitialProfileDir(),
+          profiles::GetProfileDirFromCommandLine(parsed_command_line,
+                                                 user_data_dir));
+#else
   base::FilePath last_used_profile;
-  if (!last_used_profile_set) {
+  if (!used_command_line_profile) {
     last_used_profile = profiles::GetProfileDirFromCommandLine(
         parsed_command_line, user_data_dir);
   }
   if (!last_used_profile.empty()) {
     profiles::SetLastUsedProfile(last_used_profile);
-    last_used_profile_set = true;
+    used_command_line_profile = true;
   }
+#endif
 
-  if (last_used_profile_set &&
+  if (used_command_line_profile &&
       !parsed_command_line.HasSwitch(switches::kAppId)) {
     // Clear kProfilesLastActive since the user only wants to launch a specific
     // profile. Don't clear it if the user launched a web app, in order to not
@@ -505,7 +515,7 @@ StartupProfileInfo CreateInitialProfile(
       GetStartupProfile(/*cur_dir=*/base::FilePath(), parsed_command_line);
 
   if (profile_info.mode == StartupProfileMode::kError &&
-      !last_used_profile_set) {
+      !used_command_line_profile) {
     profile_info = GetFallbackStartupProfile();
   }
 

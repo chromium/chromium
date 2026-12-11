@@ -260,7 +260,7 @@ base::FilePath StartupData::GetProfileBaseNameForStartup(
     return command_line_profile;
   }
 
-  return profiles::GetLastUsedProfileBaseName(local_state);
+  return profiles::GetLastUsedProfileBaseNameForStartup(local_state);
 }
 
 std::unique_ptr<ProfileKey> StartupData::TakeProfileKey() {

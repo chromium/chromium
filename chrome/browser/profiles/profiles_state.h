@@ -51,6 +51,24 @@ inline constexpr char kLastUsedProfileBaseNameSharedPreferenceKey[] =
 // when Chrome starts with a profile, and, with AndroidMultiprofile, from
 // `SetLastUsedProfile()` and when a profile is added.
 void WriteLastUsedProfileBaseName(const base::FilePath& base_name);
+
+// Returns the base name of the last used profile to start Chrome with on
+// Android. Falls back to the initial profile if AndroidMultiprofile is
+// disabled, if none is recorded, if it names the system profile, or unless the
+// name has an entry in `ProfileAttributesStorage` (`prefs::kProfileAttributes`
+// in `local_state`).
+base::FilePath GetLastUsedProfileBaseNameForStartup(
+    const PrefService& local_state);
+
+// Reconciles `prefs::kProfileLastUsed` with the `startup_profile` already
+// selected by `StartupData`. If `command_line_profile` matches
+// `startup_profile`, records it as last used and returns true (indicating an
+// explicit `--profile-directory` launch). Otherwise, repairs a stale
+// `prefs::kProfileLastUsed` to `startup_profile` if they differ (including
+// after a fallback or when AndroidMultiprofile is disabled) and returns false.
+bool ReconcileLastUsedProfileForAndroidStartup(
+    const base::FilePath& startup_profile,
+    const base::FilePath& command_line_profile);
 #endif
 
 // Returns the path to the default profile directory, based on the given
@@ -59,9 +77,7 @@ base::FilePath GetDefaultProfileDir(const base::FilePath& user_data_dir);
 
 // Returns the base name of the last used profile recorded in `local_state`.
 // Falls back to the initial profile if none is recorded or it names the system
-// profile. On Android with AndroidMultiprofile enabled, it also falls back
-// unless the name has an entry in `ProfileAttributesStorage`
-// (`prefs::kProfileAttributes` in `local_state`).
+// profile.
 base::FilePath GetLastUsedProfileBaseName(const PrefService& local_state);
 
 // Returns whether `base_name` is a valid single profile directory name

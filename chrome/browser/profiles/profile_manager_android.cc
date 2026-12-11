@@ -43,11 +43,12 @@ void ProfileManagerAndroid::OnProfileAdded(Profile* profile) {
   // --profile-directory) is in ProfileAttributesStorage, writing the initial
   // profile to SharedPreferences instead. Re-sync here after
   // AddProfileToStorage() has run if this profile matches kProfileLastUsed.
+  PrefService* local_state = g_browser_process->local_state();
   if (profiles::IsMultipleProfilesEnabled() &&
-      g_browser_process->local_state()->GetFilePath(prefs::kProfileLastUsed) ==
+      local_state->GetFilePath(prefs::kProfileLastUsed) ==
           profile->GetBaseName()) {
     profiles::WriteLastUsedProfileBaseName(
-        ProfileManager::GetLastUsedProfileBaseName());
+        profiles::GetLastUsedProfileBaseNameForStartup(*local_state));
   }
   Java_ProfileManager_onProfileAdded(jni_zero::AttachCurrentThread(),
                                      profile->GetJavaObject());

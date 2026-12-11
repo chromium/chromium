@@ -329,23 +329,25 @@ TEST_F(GetLastUsedProfileBaseNameTest, ReturnsKnownLastUsedProfile) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-TEST_F(GetLastUsedProfileBaseNameTest, AndroidIgnoresUnknownProfile) {
+TEST_F(GetLastUsedProfileBaseNameTest, AndroidForStartupIgnoresUnknownProfile) {
   SetLastUsedProfile(kProfile1);
   EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
-            GetLastUsedProfileBaseName());
+            profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
 
   SetLastUsedProfile("..");
   EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
-            GetLastUsedProfileBaseName());
+            profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
 }
 
 TEST_F(GetLastUsedProfileBaseNameTest,
-       AndroidReturnsUnknownLastUsedProfileWhenDisabled) {
+       AndroidForStartupReturnsInitialProfileWhenDisabled) {
   base::test::ScopedFeatureList disabled;
   disabled.InitAndDisableFeature(chrome::android::kAndroidMultiprofile);
   SetLastUsedProfile(kProfile1);
+  AddKnownProfile(kProfile1);
 
-  EXPECT_EQ(base::FilePath::FromASCII(kProfile1), GetLastUsedProfileBaseName());
+  EXPECT_EQ(base::FilePath::FromASCII(chrome::kInitialProfile),
+            profiles::GetLastUsedProfileBaseNameForStartup(local_state_));
 }
 
 TEST_F(GetLastUsedProfileBaseNameTest, AndroidStartsWithLastUsedProfile) {
@@ -416,11 +418,19 @@ class LastUsedProfileBaseNameTest : public testing::Test {
   void SetUp() override {
     GetSharedPrefs().RemoveKey(
         profiles::kLastUsedProfileBaseNameSharedPreferenceKey);
+    PrefService* local_state =
+        TestingBrowserProcess::GetGlobal()->local_state();
+    local_state->ClearPref(prefs::kProfileLastUsed);
+    local_state->ClearPref(prefs::kProfileAttributes);
   }
 
   void TearDown() override {
     GetSharedPrefs().RemoveKey(
         profiles::kLastUsedProfileBaseNameSharedPreferenceKey);
+    PrefService* local_state =
+        TestingBrowserProcess::GetGlobal()->local_state();
+    local_state->ClearPref(prefs::kProfileLastUsed);
+    local_state->ClearPref(prefs::kProfileAttributes);
   }
 
   // Returns a new instance each time, since it holds a local JNI reference.
@@ -469,11 +479,90 @@ void LastUsedProfileBaseNameTest::TestSetLastUsedProfileWritesBaseNameImpl(
                 profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
                 std::string()));
 }
-#else
-TEST_F(GetLastUsedProfileBaseNameTest, ReturnsUnknownLastUsedProfile) {
-  SetLastUsedProfile(kProfile1);
 
-  EXPECT_EQ(base::FilePath::FromASCII(kProfile1), GetLastUsedProfileBaseName());
+TEST_F(LastUsedProfileBaseNameTest,
+       ReconcileAndroidStartupAcceptsMatchingCommandLineProfile) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  ScopedDictPrefUpdate(local_state, prefs::kProfileAttributes)
+      ->Set(kProfile1, base::DictValue());
+  const base::FilePath profile1 = base::FilePath::FromASCII(kProfile1);
+
+  EXPECT_TRUE(
+      profiles::ReconcileLastUsedProfileForAndroidStartup(profile1, profile1));
+  EXPECT_EQ(kProfile1, local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ(kProfile1,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(LastUsedProfileBaseNameTest,
+       ReconcileAndroidStartupRejectsMismatchedCommandLineProfile) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetString(prefs::kProfileLastUsed, "DeletedProfile");
+  const base::FilePath initial =
+      base::FilePath::FromASCII(chrome::kInitialProfile);
+
+  EXPECT_FALSE(profiles::ReconcileLastUsedProfileForAndroidStartup(
+      initial, base::FilePath::FromASCII(kProfile1)));
+  EXPECT_EQ(chrome::kInitialProfile,
+            local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(LastUsedProfileBaseNameTest,
+       ReconcileAndroidStartupRepairsStaleLastUsedProfile) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetString(prefs::kProfileLastUsed, kProfile1);
+  const base::FilePath initial =
+      base::FilePath::FromASCII(chrome::kInitialProfile);
+
+  EXPECT_FALSE(profiles::ReconcileLastUsedProfileForAndroidStartup(
+      initial, base::FilePath()));
+  EXPECT_EQ(chrome::kInitialProfile,
+            local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_EQ(chrome::kInitialProfile,
+            GetSharedPrefs().ReadString(
+                profiles::kLastUsedProfileBaseNameSharedPreferenceKey,
+                std::string()));
+}
+
+TEST_F(LastUsedProfileBaseNameTest,
+       ReconcileAndroidStartupRepairsStaleLastUsedProfileWhenDisabled) {
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetString(prefs::kProfileLastUsed, kProfile1);
+  const base::FilePath initial =
+      base::FilePath::FromASCII(chrome::kInitialProfile);
+
+  EXPECT_FALSE(profiles::ReconcileLastUsedProfileForAndroidStartup(
+      initial, base::FilePath()));
+  EXPECT_EQ(chrome::kInitialProfile,
+            local_state->GetString(prefs::kProfileLastUsed));
+}
+
+TEST_F(LastUsedProfileBaseNameTest,
+       ReconcileAndroidStartupLeavesMatchingLastUsedProfileUntouched) {
+  base::test::ScopedFeatureList feature_list(
+      chrome::android::kAndroidMultiprofile);
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  local_state->SetString(prefs::kProfileLastUsed, kProfile1);
+
+  EXPECT_FALSE(profiles::ReconcileLastUsedProfileForAndroidStartup(
+      base::FilePath::FromASCII(kProfile1), base::FilePath()));
+  EXPECT_EQ(kProfile1, local_state->GetString(prefs::kProfileLastUsed));
+  EXPECT_FALSE(GetSharedPrefs().ContainsKey(
+      profiles::kLastUsedProfileBaseNameSharedPreferenceKey));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

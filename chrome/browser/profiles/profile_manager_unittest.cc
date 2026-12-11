@@ -1695,7 +1695,8 @@ TEST_F(ProfileManagerTest, SetProfileAsLastUsedOverwritesStaleLastUsedProfile) {
   ASSERT_TRUE(profile);
   PrefService* local_state = g_browser_process->local_state();
   // A last used profile that no longer exists, e.g. because it was deleted.
-  // GetLastUsedProfileBaseName() already falls back to the initial profile.
+  // `GetLastUsedProfileBaseNameForStartup()` already falls back to the initial
+  // profile.
   local_state->SetString(prefs::kProfileLastUsed, "Profile 2");
 
   profile_manager->SetProfileAsLastUsed(profile);
