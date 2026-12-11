@@ -226,7 +226,7 @@ class SingleSignOnKeyManagerTest : public testing::Test {
   // `CreateGenerateKeyParam()` and https://provider.test stored for `key`.
   SessionErrorOr<unexportable_keys::UnexportableSigningKeyId> FindGeneratedKey(
       const CapturedRpKey& key) {
-    return manager().FindPreProvisionedKey(
+    return manager().FindPreProvisionedKeyForTesting(
         key.thumbprint, CreateGenerateKeyParam().target_origin);
   }
 
@@ -313,7 +313,7 @@ TEST_F(SingleSignOnKeyManagerTest,
                                              provider_origin, key_id));
 
   SessionErrorOr<unexportable_keys::UnexportableSigningKeyId> found_key =
-      manager().FindPreProvisionedKey(provider_key, rp_origin);
+      manager().FindPreProvisionedKeyForTesting(provider_key, rp_origin);
 
   EXPECT_THAT(found_key, ValueIs(key_id));
 }
@@ -330,13 +330,15 @@ TEST_F(SingleSignOnKeyManagerTest, KeyIsNotAccessibleByWrongRelyingParty) {
 
   // Wrong RP (relying party mismatch): key is not accessible.
   auto wrong_rp_origin = url::Origin::Create(GURL("https://wrong-rp.test"));
-  EXPECT_THAT(manager().FindPreProvisionedKey(provider_key, wrong_rp_origin),
-              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_THAT(
+      manager().FindPreProvisionedKeyForTesting(provider_key, wrong_rp_origin),
+      ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 
   // Wrong key digest (provider key mismatch): key is not accessible.
   std::string wrong_provider_key = "wrong_digest_456";
-  EXPECT_THAT(manager().FindPreProvisionedKey(wrong_provider_key, rp_origin),
-              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_THAT(
+      manager().FindPreProvisionedKeyForTesting(wrong_provider_key, rp_origin),
+      ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 }
 
 TEST_F(SingleSignOnKeyManagerTest, KeysAreScopedToRpOrigin) {
@@ -349,18 +351,20 @@ TEST_F(SingleSignOnKeyManagerTest, KeysAreScopedToRpOrigin) {
 
   EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key", ProviderOrigin(),
                                              rp_key_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", subdomain_origin),
-              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", port_origin),
+  EXPECT_THAT(
+      manager().FindPreProvisionedKeyForTesting("key", subdomain_origin),
+      ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key", port_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 
   // A same-site origin can store a key with the same thumbprint.
   EXPECT_TRUE(manager().AddPreProvisionedKey(
       subdomain_origin, "key", ProviderOrigin(), subdomain_key_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key", rp_origin),
               ValueIs(rp_key_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", subdomain_origin),
-              ValueIs(subdomain_key_id));
+  EXPECT_THAT(
+      manager().FindPreProvisionedKeyForTesting("key", subdomain_origin),
+      ValueIs(subdomain_key_id));
 }
 
 TEST_F(SingleSignOnKeyManagerTest,
@@ -378,9 +382,9 @@ TEST_F(SingleSignOnKeyManagerTest,
   // SSO registrations don't name the IdP (WICG/dbsc-sso#18), so the cookie
   // access check uses the IdP that generated the key.
   SetCookieAccessOnlyFor(ProviderOrigin());
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyAccessNotGranted));
 }
 
@@ -395,7 +399,7 @@ TEST_F(SingleSignOnKeyManagerTest,
 
   // Without a matching key there is no IdP to check cookie access for, so the
   // lookup fails before the cookie access check.
-  EXPECT_THAT(manager().FindPreProvisionedKey("other_key", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("other_key", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
   EXPECT_EQ(last_cookie_access_provider_origin(), std::nullopt);
 }
@@ -421,7 +425,7 @@ TEST_F(SingleSignOnKeyManagerTest,
       unexportable_keys::UnexportableSigningKeyId()));
 
   SetCookieAccess(false);
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyAccessNotGranted));
 }
 
@@ -486,9 +490,9 @@ TEST_F(SingleSignOnKeyManagerTest, AddPreProvisionedKey_SameKeyForTwoRps) {
   histogram_tester.ExpectUniqueSample(
       "Net.DeviceBoundSessions.PreProvisionedKeyCount", 2, 1);
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key", rp1_origin),
               ValueIs(key1_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key", rp2_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key", rp2_origin),
               ValueIs(key2_id));
 }
 
@@ -512,9 +516,9 @@ TEST_F(SingleSignOnKeyManagerTest,
 
   manager().ClearPreProvisionedKeys(base::NullCallback());
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp1_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp2_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp2_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 }
 
@@ -544,11 +548,11 @@ TEST_F(SingleSignOnKeyManagerTest,
         return origin.host() == "rp1.test";
       }));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1a", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1a", rp1_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1b", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1b", rp1_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp2_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp2_origin),
               ValueIs(key2_id));
 }
 
@@ -575,9 +579,9 @@ TEST_F(SingleSignOnKeyManagerTest,
         return origin.host() == "provider1.test";
       }));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp_origin),
               ValueIs(key2_id));
 }
 
@@ -597,7 +601,7 @@ TEST_F(SingleSignOnKeyManagerTest,
         return origin.host() == "other.test";
       }));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
 }
 
@@ -641,9 +645,9 @@ TEST_F(SingleSignOnKeyManagerTest, ConsumePreProvisionedKeyRemovesMatchingKey) {
 
   EXPECT_TRUE(manager().ConsumePreProvisionedKey(key1_id));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp_origin),
               ValueIs(key2_id));
 
   // The claimed key must not be deleted when the manager is destroyed.
@@ -666,7 +670,7 @@ TEST_F(SingleSignOnKeyManagerTest,
   EXPECT_FALSE(manager().ConsumePreProvisionedKey(
       unexportable_keys::UnexportableSigningKeyId()));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
 }
 
@@ -687,12 +691,12 @@ TEST_F(SingleSignOnKeyManagerTest, ConsumePreProvisionedKeyKeepsOtherKeys) {
 
   EXPECT_TRUE(manager().ConsumePreProvisionedKey(key1a_id));
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1a", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1a", rp1_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
   // Other keys of the same RP and keys of other RPs stay.
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1b", rp1_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1b", rp1_origin),
               ValueIs(key1b_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp2_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp2_origin),
               ValueIs(key2_id));
 }
 
@@ -761,7 +765,7 @@ TEST_F(SingleSignOnKeyManagerTest, FindPreProvisionedKeyPrunesExpiredKey) {
   FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl -
                 base::Seconds(1));
   EXPECT_CALL(mock_key_service(), DeleteKeysSlowlyAsync).Times(0);
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
 
   // Once the TTL elapses, lookup prunes and deletes the key.
@@ -770,7 +774,7 @@ TEST_F(SingleSignOnKeyManagerTest, FindPreProvisionedKeyPrunesExpiredKey) {
               DeleteKeysSlowlyAsync(
                   ElementsAre(key_id),
                   unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 }
 
@@ -793,9 +797,9 @@ TEST_F(SingleSignOnKeyManagerTest, AddPreProvisionedKeyPrunesExpiredKeys) {
   histograms.ExpectUniqueSample(
       "Net.DeviceBoundSessions.PreProvisionedKeyCount", 1, 1);
 
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp_origin),
               ValueIs(key2_id));
 }
 
@@ -810,7 +814,7 @@ TEST_F(SingleSignOnKeyManagerTest, ConsumedKeyIsNotDeletedAfterTtl) {
 
   EXPECT_CALL(mock_key_service(), DeleteKeysSlowlyAsync).Times(0);
   FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl);
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
   EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key2",
                                              ProviderOrigin(), key2_id));
@@ -832,9 +836,9 @@ TEST_F(SingleSignOnKeyManagerTest, ExpiryOfOldKeyLeavesNewerKeyAlone) {
               DeleteKeysSlowlyAsync(
                   ElementsAre(key1_id),
                   unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key2", rp_origin),
               ValueIs(key2_id));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 }
 
@@ -849,7 +853,7 @@ TEST_F(SingleSignOnKeyManagerTest,
   // Registration looked up the key before expiry.
   FastForwardBy(SingleSignOnKeyManager::kPreProvisionedKeyTtl -
                 base::Minutes(1));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
 
   // Registration completes after the TTL with no other lookup or store in
@@ -876,7 +880,7 @@ TEST_F(SingleSignOnKeyManagerTest,
               DeleteKeysSlowlyAsync(
                   ElementsAre(key_id),
                   unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
-  EXPECT_THAT(manager().FindPreProvisionedKey(
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting(
                   "other_key", url::Origin::Create(GURL("https://other.test"))),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 
@@ -903,7 +907,7 @@ TEST_F(SingleSignOnKeyManagerSystemTimeTest, KeyStoredInTheFutureIsPruned) {
         nullptr, nullptr);
     EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
                                                ProviderOrigin(), key_id));
-    EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+    EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
                 ValueIs(key_id));
   }
 
@@ -912,8 +916,108 @@ TEST_F(SingleSignOnKeyManagerSystemTimeTest, KeyStoredInTheFutureIsPruned) {
               DeleteKeysSlowlyAsync(
                   ElementsAre(key_id),
                   unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, ReservePreProvisionedKeyIsExclusive) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyInUse));
+  // A reserved key is still stored.
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
+              ValueIs(key_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ReservePreProvisionedKeyChecksCookieAccessAndPresence) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  EXPECT_TRUE(manager().AddPreProvisionedKey(
+      rp_origin, "key1", ProviderOrigin(),
+      unexportable_keys::UnexportableSigningKeyId()));
+
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key2", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  SetCookieAccess(false);
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyAccessNotGranted));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ReleasePreProvisionedKeyAllowsNewReservation) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  ASSERT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+
+  manager().ReleasePreProvisionedKey(key_id);
+
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ReleasePreProvisionedKeyAfterClearEndsReservation) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  ASSERT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+
+  // Clearing the key keeps its reservation, so the registration that holds it
+  // can still release it.
+  manager().ClearPreProvisionedKeys(base::NullCallback());
+  manager().ReleasePreProvisionedKey(key_id);
+
+  // Re-adding the same key id shows whether the reservation is gone.
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest, ConsumePreProvisionedKeyEndsReservation) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  ASSERT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+  EXPECT_TRUE(manager().ConsumePreProvisionedKey(key_id));
+
+  // Re-adding the same key id shows whether the reservation is gone.
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ConsumePreProvisionedKeyAfterClearEndsReservation) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  unexportable_keys::UnexportableSigningKeyId key_id;
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  ASSERT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
+
+  manager().ClearPreProvisionedKeys(base::NullCallback());
+  EXPECT_FALSE(manager().ConsumePreProvisionedKey(key_id));
+
+  // Re-adding the same key id shows whether the reservation is gone.
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             ProviderOrigin(), key_id));
+  EXPECT_THAT(manager().ReservePreProvisionedKey("key1", rp_origin),
+              ValueIs(key_id));
 }
 
 TEST_F(SingleSignOnKeyManagerTest,
@@ -928,7 +1032,7 @@ TEST_F(SingleSignOnKeyManagerTest,
   EXPECT_FALSE(manager().AddPreProvisionedKey(rp_origin, "key1",
                                               provider_origin, key2_id));
   // The rejected key doesn't replace the stored one.
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key1_id));
 }
 
@@ -947,7 +1051,7 @@ TEST_F(SingleSignOnKeyManagerTest,
 
   // The first IdP keeps its key, and with it the cookie access check.
   SetCookieAccessOnlyFor(ProviderOrigin());
-  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+  EXPECT_THAT(manager().FindPreProvisionedKeyForTesting("key1", rp_origin),
               ValueIs(key_id));
 }
 

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -48,9 +49,11 @@
 #include "net/device_bound_sessions/refresh_result.h"
 #include "net/device_bound_sessions/registration_fetcher.h"
 #include "net/device_bound_sessions/registration_request_param.h"
+#include "net/device_bound_sessions/registration_result.h"
 #include "net/device_bound_sessions/session_binding_utils.h"
 #include "net/device_bound_sessions/session_display.h"
 #include "net/device_bound_sessions/session_error.h"
+#include "net/device_bound_sessions/session_event.h"
 #include "net/device_bound_sessions/session_key.h"
 #include "net/device_bound_sessions/session_service.h"
 #include "net/device_bound_sessions/session_store.h"
@@ -564,13 +567,13 @@ void SessionServiceImpl::RegisterBoundSession(
 
   if (base::FeatureList::IsEnabled(
           features::kDeviceBoundSessionsForSingleSignOn)) {
-    // Look the key up by the RP's origin: the origin of the response that
-    // carried Secure-Session-Registration, not the request initiator, which is
-    // null for browser-initiated navigations and the IdP for form_post
+    // Reserve the key, looked up by the RP's origin: the origin of the response
+    // that carried Secure-Session-Registration, not the request initiator,
+    // which is null for browser-initiated navigations and the IdP for form_post
     // (https://github.com/WICG/dbsc-sso#key-access-control-and-lifecycle).
     ASSIGN_OR_RETURN(
         unexportable_keys::UnexportableSigningKeyId pre_provisioned_key,
-        sso_key_manager_.FindPreProvisionedKey(
+        sso_key_manager_.ReservePreProvisionedKey(
             provider_params->provider_key,
             registration_params.fetcher_param.referring_origin()),
         [&](SessionError::ErrorType error) {
@@ -612,15 +615,39 @@ void SessionServiceImpl::RegisterSingleSignOnBoundSession(
   StartRegistration(
       std::move(params), RegistrationType::kSingleSignOn,
       base::BindOnce(
-          [](unexportable_keys::UnexportableSigningKeyId pre_provisioned_key,
+          [](base::WeakPtr<SessionServiceImpl> service,
+             unexportable_keys::UnexportableSigningKeyId pre_provisioned_key,
              RegistrationFetcher* fetcher,
              RegistrationRequestParam request_params,
              RegistrationFetcher::RegistrationCompleteCallback callback) {
-            fetcher->StartFetchWithExistingKey(request_params,
-                                               std::move(pre_provisioned_key),
-                                               std::move(callback));
+            fetcher->StartFetchWithExistingKey(
+                request_params, pre_provisioned_key,
+                base::BindOnce(&SessionServiceImpl::OnSingleSignOnFetchComplete,
+                               std::move(service), pre_provisioned_key,
+                               std::move(callback)));
           },
-          std::move(pre_provisioned_key)));
+          weak_factory_.GetWeakPtr(), pre_provisioned_key));
+}
+
+void SessionServiceImpl::OnSingleSignOnFetchComplete(
+    unexportable_keys::UnexportableSigningKeyId pre_provisioned_key,
+    RegistrationFetcher::RegistrationCompleteCallback callback,
+    RegistrationFetcher* fetcher,
+    RegistrationResult registration_result) {
+  const bool has_session = registration_result.Visit(absl::Overload(
+      [&](const std::unique_ptr<Session>& session) {
+        // The new session owns the key that is consumed below.
+        CHECK(session->unexportable_key_id() == pre_provisioned_key);
+        return true;
+      },
+      [](const auto&) { return false; }));
+  if (!has_session) {
+    sso_key_manager_.ReleasePreProvisionedKey(pre_provisioned_key);
+  } else if (!sso_key_manager_.ConsumePreProvisionedKey(pre_provisioned_key)) {
+    registration_result = RegistrationResult(SessionError(
+        SessionError::kPreProvisionedKeyDeletedDuringRegistration));
+  }
+  std::move(callback).Run(fetcher, std::move(registration_result));
 }
 
 void SessionServiceImpl::RegisterFederatedBoundSession(
@@ -810,7 +837,7 @@ void SessionServiceImpl::OnRegistrationComplete(
   }
   SessionError::ErrorType result = OnRegistrationCompleteInternal(
       std::move(on_access_callback), fetcher, std::move(registration_result),
-      SchemefulSite(endpoint), registration_type);
+      SchemefulSite(endpoint));
   base::UmaHistogramEnumeration("Net.DeviceBoundSessions.RegistrationResult",
                                 result);
   base::UmaHistogramEnumeration(
@@ -1605,33 +1632,13 @@ SessionError::ErrorType SessionServiceImpl::OnRegistrationCompleteInternal(
     OnAccessCallback on_access_callback,
     RegistrationFetcher* fetcher,
     RegistrationResult registration_result,
-    SchemefulSite session_site,
-    RegistrationType registration_type) {
+    SchemefulSite session_site) {
   RemoveFetcher(fetcher);
-
-  auto notify_failure = [&](SessionError error) {
-    SessionError::ErrorType error_type = error.type;
-    NotifyIfEventCallbackListeners([&] {
-      return SessionEvent::MakeCreationEvent(
-          session_site, /*session_id=*/std::nullopt,
-          /*succeeded=*/false, std::move(error),
-          /*new_session_display=*/std::nullopt);
-    });
-    return error_type;
-  };
 
   return std::move(registration_result)
       .Visit(absl::Overload(
           [&](std::unique_ptr<Session> session) {
             CHECK(session);
-            if (registration_type == RegistrationType::kSingleSignOn) {
-              CHECK(session->unexportable_key_id().has_value());
-              if (!sso_key_manager_.ConsumePreProvisionedKey(
-                      *session->unexportable_key_id())) {
-                return notify_failure(
-                    SessionError(SessionError::kPreProvisionedKeyNotFound));
-              }
-            }
             const SchemefulSite site(session->origin());
             AddSessionAndNotify(site, std::move(session), on_access_callback);
             return SessionError::kSuccess;
@@ -1644,7 +1651,14 @@ SessionError::ErrorType SessionServiceImpl::OnRegistrationCompleteInternal(
           [&](SessionError error) {
             // We failed to create a new session, so there's nothing to
             // clean up.
-            return notify_failure(std::move(error));
+            SessionError::ErrorType error_type = error.type;
+            NotifyIfEventCallbackListeners([&] {
+              return SessionEvent::MakeCreationEvent(
+                  session_site, /*session_id=*/std::nullopt,
+                  /*succeeded=*/false, std::move(error),
+                  /*new_session_display=*/std::nullopt);
+            });
+            return error_type;
           }));
 }
 

@@ -3017,6 +3017,8 @@ shown properly on the user-facing crash UI.
   <int value="89" label="Attestation signing error"/>
   <int value="90" label="Federated registration redirected"/>
   <int value="91" label="Cross-site refresh session config"/>
+  <int value="92" label="Pre-provisioned key in use"/>
+  <int value="93" label="Pre-provisioned key deleted during registration"/>
 </enum>
 
 <!-- LINT.ThenChange(//net/device_bound_sessions/session_error.h:DeviceBoundSessionError) -->

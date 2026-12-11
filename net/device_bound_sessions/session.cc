@@ -657,6 +657,8 @@ void Session::InformOfRefreshResult(bool was_proactive,
     case kAttestationCertificationError:
     case kAttestationSigningError:
     case kFederatedRegistrationRedirected:
+    case kPreProvisionedKeyInUse:
+    case kPreProvisionedKeyDeletedDuringRegistration:
       NOTREACHED();
   }
 

@@ -92,6 +92,7 @@
 #include "net/cookies/cookie_setting_override.h"
 #include "net/cookies/cookie_util.h"
 #include "net/device_bound_sessions/session.h"
+#include "net/device_bound_sessions/session_error.h"
 #include "net/filter/source_stream_type.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_status_code.h"
@@ -2098,6 +2099,14 @@ String BuildProtocolDeviceBoundSessionFetchResult(
         kCrossSiteRefreshSessionConfig:
       return protocol::Network::DeviceBoundSessionFetchResultEnum::
           CrossSiteRefreshSessionConfig;
+    case net::device_bound_sessions::SessionError::ErrorType::
+        kPreProvisionedKeyInUse:
+      return protocol::Network::DeviceBoundSessionFetchResultEnum::
+          PreProvisionedKeyInUse;
+    case net::device_bound_sessions::SessionError::ErrorType::
+        kPreProvisionedKeyDeletedDuringRegistration:
+      return protocol::Network::DeviceBoundSessionFetchResultEnum::
+          PreProvisionedKeyDeletedDuringRegistration;
   }
 }
 // LINT.ThenChange(//third_party/blink/public/devtools_protocol/domains/Network.pdl:DeviceBoundSessionFetchResult)

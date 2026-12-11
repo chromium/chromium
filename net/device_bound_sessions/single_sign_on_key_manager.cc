@@ -368,29 +368,24 @@ bool SingleSignOnKeyManager::AddPreProvisionedKey(
 }
 
 SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
-SingleSignOnKeyManager::FindPreProvisionedKey(std::string_view provider_key,
-                                              const url::Origin& rp_origin) {
-  PruneExpiredKeys();
-
-  // Keys are looked up by (RP origin, digest). The IdP that generated the key
-  // is only used for the cookie access check below, which goes beyond the
-  // explainer.
-  const KeyMetadata* metadata = base::FindOrNull(
-      pre_provisioned_keys_, RpAndProviderKeyView(rp_origin, provider_key));
-  if (!metadata) {
-    return base::unexpected(SessionError::kPreProvisionedKeyNotFound);
+SingleSignOnKeyManager::ReservePreProvisionedKey(std::string_view provider_key,
+                                                 const url::Origin& rp_origin) {
+  ASSIGN_OR_RETURN(unexportable_keys::UnexportableSigningKeyId key_id,
+                   FindPreProvisionedKey(provider_key, rp_origin));
+  if (!reserved_key_ids_.insert(key_id).second) {
+    return base::unexpected(SessionError::kPreProvisionedKeyInUse);
   }
+  return key_id;
+}
 
-  if (!CanAccessPreProvisionedKey(has_cookie_access_cb_,
-                                  metadata->provider_origin, rp_origin)) {
-    return base::unexpected(SessionError::kPreProvisionedKeyAccessNotGranted);
-  }
-
-  return metadata->key_id;
+void SingleSignOnKeyManager::ReleasePreProvisionedKey(
+    unexportable_keys::UnexportableSigningKeyId key_id) {
+  CHECK_EQ(reserved_key_ids_.erase(key_id), 1u);
 }
 
 bool SingleSignOnKeyManager::ConsumePreProvisionedKey(
     unexportable_keys::UnexportableSigningKeyId key_id) {
+  reserved_key_ids_.erase(key_id);
   auto it =
       std::ranges::find(pre_provisioned_keys_, key_id,
                         [](const auto& entry) { return entry.second.key_id; });
@@ -469,6 +464,28 @@ void SingleSignOnKeyManager::PruneExpiredKeys() {
     return false;
   });
   DeleteSigningKeys(*key_service_, expired_key_ids);
+}
+
+SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
+SingleSignOnKeyManager::FindPreProvisionedKey(std::string_view provider_key,
+                                              const url::Origin& rp_origin) {
+  PruneExpiredKeys();
+
+  // Keys are looked up by (RP origin, digest). The IdP that generated the key
+  // is only used for the cookie access check below, which goes beyond the
+  // explainer.
+  const KeyMetadata* metadata = base::FindOrNull(
+      pre_provisioned_keys_, RpAndProviderKeyView(rp_origin, provider_key));
+  if (!metadata) {
+    return base::unexpected(SessionError::kPreProvisionedKeyNotFound);
+  }
+
+  if (!CanAccessPreProvisionedKey(has_cookie_access_cb_,
+                                  metadata->provider_origin, rp_origin)) {
+    return base::unexpected(SessionError::kPreProvisionedKeyAccessNotGranted);
+  }
+
+  return metadata->key_id;
 }
 
 void SingleSignOnKeyManager::CompleteRequest(

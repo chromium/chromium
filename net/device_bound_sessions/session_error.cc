@@ -103,6 +103,8 @@ std::optional<DeletionReason> SessionError::GetDeletionReason() const {
     case kAttestationCertificationError:
     case kAttestationSigningError:
     case kFederatedRegistrationRedirected:
+    case kPreProvisionedKeyInUse:
+    case kPreProvisionedKeyDeletedDuringRegistration:
       NOTREACHED();
   }
 }
@@ -189,6 +191,8 @@ bool SessionError::IsServerError() const {
     case kAttestationCertificationError:
     case kAttestationSigningError:
     case kFederatedRegistrationRedirected:
+    case kPreProvisionedKeyInUse:
+    case kPreProvisionedKeyDeletedDuringRegistration:
       NOTREACHED();
   }
 }
@@ -287,6 +291,8 @@ std::optional<RefreshResult> SessionError::GetRefreshResult() const {
     case kAttestationCertificationError:
     case kAttestationSigningError:
     case kFederatedRegistrationRedirected:
+    case kPreProvisionedKeyInUse:
+    case kPreProvisionedKeyDeletedDuringRegistration:
       NOTREACHED();
   }
 }

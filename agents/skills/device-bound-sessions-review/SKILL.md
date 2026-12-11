@@ -82,9 +82,9 @@ header's provider parameters (`ProviderRegistrationParams`), and
   itself is a Keychain item), keyed by RP origin and a browser-computed JWK
   thumbprint, usable only while the IdP can access its cookies on the RP, and
   deleted when either the RP's or IdP's site data is cleared or, lazily, once
-  they are 30 minutes old. The RP's registration looks the key up by
-  `provider_key` instead of generating one, and a successful registration
-  consumes it.
+  they are 30 minutes old. The RP's registration reserves the key by
+  `provider_key` instead of generating one, a successful registration consumes
+  it and a failed one releases it for a retry.
 - **Federated** (`provider_key`, `provider_url` and `provider_session_id`;
   `kDeviceBoundSessionsFederatedRegistration`): the RP's session reuses the key
   of an existing IdP session. The browser checks that the IdP session exists at

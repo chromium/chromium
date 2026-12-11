@@ -113,22 +113,38 @@ class NET_EXPORT SingleSignOnKeyManager {
                             unexportable_keys::UnexportableSigningKeyId key_id);
 
   // Finds the pre-provisioned key named `provider_key` that was generated for
-  // `rp_origin`, pruning expired keys first. The cookie access check uses the
-  // IdP that generated the key.
+  // `rp_origin`, pruning expired keys first, and reserves it for an SSO
+  // registration that is about to start. The cookie access check uses the IdP
+  // that generated the key. Fails with `kPreProvisionedKeyInUse` if another
+  // registration holds the key, so that keys are single-use, as
+  // https://github.com/WICG/dbsc-sso/pull/30 proposes for the explainer. A
+  // reservation ends with `ConsumePreProvisionedKey()` or
+  // `ReleasePreProvisionedKey()`.
+  //
+  // TODO(crbug.com/576136417): Link the explainer section instead once that
+  // pull request has landed.
   SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
-  FindPreProvisionedKey(std::string_view provider_key,
-                        const url::Origin& rp_origin);
+  ReservePreProvisionedKey(std::string_view provider_key,
+                           const url::Origin& rp_origin);
 
-  // Removes the pre-provisioned key with `key_id`. Called when an SSO
-  // registration completes, before the new session is added. Expiry is checked
-  // when keys are stored or looked up, not here, so a key that is still stored
-  // can be consumed even if its age has passed `kPreProvisionedKeyTtl`.
-  // Returns false if the key is no longer stored, e.g. because another
-  // lookup/store pruned it after expiry, the RP's or IdP's site data was
-  // cleared, or another registration consumed it while this one was in flight.
-  // Unlike `ClearPreProvisionedKeys()` and the destructor, this does not delete
-  // the key from the key service, because the new session takes ownership of
-  // it.
+  // Ends the reservation of the key with `key_id` without consuming it, so
+  // that a later registration can use the key. Called when an SSO
+  // registration fails. `key_id` must be reserved.
+  void ReleasePreProvisionedKey(
+      unexportable_keys::UnexportableSigningKeyId key_id);
+
+  // Removes the pre-provisioned key with `key_id` and ends its reservation, if
+  // any, whether or not the key is still stored. Unlike
+  // `ReleasePreProvisionedKey()`, this does not require `key_id` to be
+  // reserved. Called when an SSO registration completes, before the new
+  // session is added. Expiry is checked when keys are stored or looked up, not
+  // here, so a key that is still stored can be consumed even if its age has
+  // passed `kPreProvisionedKeyTtl`. Returns false if the key is no longer
+  // stored, e.g. because another lookup/store pruned it after expiry or the
+  // RP's or IdP's site data was cleared while the registration was in flight.
+  // Unlike `ClearPreProvisionedKeys()` and the destructor, this does not
+  // delete the key from the key service, because the new session takes
+  // ownership of it.
   [[nodiscard]] bool ConsumePreProvisionedKey(
       unexportable_keys::UnexportableSigningKeyId key_id);
 
@@ -146,6 +162,13 @@ class NET_EXPORT SingleSignOnKeyManager {
   // fail and delete their key. Their callbacks still run asynchronously.
   void StopGenerateKeyRequests(const SessionKey& idp_session_key);
 
+  // Finds a pre-provisioned key like `ReservePreProvisionedKey()`, but neither
+  // checks for nor creates a reservation.
+  SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
+  FindPreProvisionedKeyForTesting(std::string_view provider_key,
+                                  const url::Origin& rp_origin) {
+    return FindPreProvisionedKey(provider_key, rp_origin);
+  }
   // Returns whether any pre-provisioned key is stored.
   bool HasPreProvisionedKeysForTesting() const {
     return !pre_provisioned_keys_.empty();
@@ -180,6 +203,14 @@ class NET_EXPORT SingleSignOnKeyManager {
   // consumed.
   void PruneExpiredKeys();
 
+  // Finds the pre-provisioned key named `provider_key` that was generated for
+  // `rp_origin`, pruning expired keys first. The cookie access check uses the
+  // IdP that generated the key. Private so that registrations can only get a
+  // key by reserving it.
+  SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
+  FindPreProvisionedKey(std::string_view provider_key,
+                        const url::Origin& rp_origin);
+
   // Destroys `request` and passes `result` to its callback. The callback may
   // destroy `this`, so callers must return right after.
   void CompleteRequest(GenerateKeyRequest* request,
@@ -200,6 +231,11 @@ class NET_EXPORT SingleSignOnKeyManager {
                       base::TransparentHashAs<RpAndProviderKeyView>,
                       base::TransparentEqualAs<RpAndProviderKeyView>>
       pre_provisioned_keys_;
+  // Ids of pre-provisioned keys that an in-flight SSO registration holds. An id
+  // stays here until its registration ends, even if the key is cleared or
+  // pruned first.
+  absl::flat_hash_set<unexportable_keys::UnexportableSigningKeyId>
+      reserved_key_ids_;
   // In-flight `GenerateKey()` requests. Destroying `this` cancels them.
   absl::flat_hash_set<std::unique_ptr<GenerateKeyRequest>>
       generate_key_requests_;

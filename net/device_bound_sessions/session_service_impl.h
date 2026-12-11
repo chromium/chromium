@@ -48,6 +48,8 @@ class UnexportableKeyService;
 
 namespace net::device_bound_sessions {
 
+class RegistrationResult;
+
 struct DeferredURLRequest {
   // A weak pointer to the deferred request. Stored to allow resiliently
   // selecting a new triggering request if the original triggering request is
@@ -373,8 +375,7 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
       OnAccessCallback on_access_callback,
       RegistrationFetcher* fetcher,
       RegistrationResult result,
-      SchemefulSite site,
-      RegistrationType registration_type);
+      SchemefulSite site);
 
   // Helper function encapsulating the processing of refresh
   SessionError::ErrorType OnRefreshRequestCompletionInternal(
@@ -539,6 +540,18 @@ class NET_EXPORT SessionServiceImpl : public SessionService {
   void RegisterSingleSignOnBoundSession(
       RegistrationParams registration_params,
       unexportable_keys::UnexportableSigningKeyId pre_provisioned_key);
+
+  // Ends the reservation of `pre_provisioned_key` once the SSO registration
+  // fetch completes, then runs `callback`. A new session consumes the key, so
+  // no other registration can use it. A failed registration releases the key,
+  // so that the RP can retry. If the fetch returned a session but the key was
+  // cleared in the meantime, the registration fails with
+  // `kPreProvisionedKeyDeletedDuringRegistration`.
+  void OnSingleSignOnFetchComplete(
+      unexportable_keys::UnexportableSigningKeyId pre_provisioned_key,
+      RegistrationFetcher::RegistrationCompleteCallback callback,
+      RegistrationFetcher* fetcher,
+      RegistrationResult registration_result);
 
   void RegisterFederatedBoundSession(
       RegistrationParams registration_params,

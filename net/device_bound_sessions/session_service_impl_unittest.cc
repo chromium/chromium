@@ -7266,8 +7266,8 @@ class SessionServiceImplPreProvisionedKeyTest : public SessionServiceImplTest {
   SessionErrorOr<unexportable_keys::UnexportableSigningKeyId>
   FindPreProvisionedKey(std::string_view provider_key,
                         const url::Origin& rp_origin) {
-    return service().sso_key_manager_.FindPreProvisionedKey(provider_key,
-                                                            rp_origin);
+    return service().sso_key_manager_.FindPreProvisionedKeyForTesting(
+        provider_key, rp_origin);
   }
 
   // Returns whether any pre-provisioned key is stored.
@@ -7553,7 +7553,7 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
         const auto& details =
             std::get<CreationEventDetails>(event.event_type_details);
         EXPECT_EQ(details.fetch_error,
-                  SessionError::kPreProvisionedKeyNotFound);
+                  SessionError::kPreProvisionedKeyDeletedDuringRegistration);
         EXPECT_EQ(details.new_session_display, std::nullopt);
       });
   base::HistogramTester histograms;
@@ -7602,11 +7602,12 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
             nullptr);
   EXPECT_TRUE(observer.notifications().empty());
 
-  histograms.ExpectUniqueSample("Net.DeviceBoundSessions.RegistrationResult",
-                                SessionError::kPreProvisionedKeyNotFound, 1);
+  histograms.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.RegistrationResult",
+      SessionError::kPreProvisionedKeyDeletedDuringRegistration, 1);
   histograms.ExpectUniqueSample(
       "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
-      SessionError::kPreProvisionedKeyNotFound, 1);
+      SessionError::kPreProvisionedKeyDeletedDuringRegistration, 1);
 }
 
 TEST_F(SessionServiceImplPreProvisionedKeyTest,
@@ -7646,36 +7647,29 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
         IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
         SiteForCookies(), NetLogWithSource(), rp_origin);
   }
-  ASSERT_EQ(held_callbacks.size(), 2u);
+  // The first registration reserved the key, so the second one fails before
+  // it sends a request.
+  ASSERT_EQ(held_callbacks.size(), 1u);
+  histograms.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
+      SessionError::kPreProvisionedKeyInUse, 1);
 
   std::move(held_callbacks[0])
       .Run(/*fetcher=*/nullptr,
            RegistrationResult(CreateRelyingPartySession("session_1", key_id)));
-  std::move(held_callbacks[1])
-      .Run(/*fetcher=*/nullptr,
-           RegistrationResult(CreateRelyingPartySession("session_2", key_id)));
 
   EXPECT_NE(
       service().GetSession({SchemefulSite(rp_url), Session::Id("session_1")}),
       nullptr);
-  EXPECT_EQ(
-      service().GetSession({SchemefulSite(rp_url), Session::Id("session_2")}),
-      nullptr);
-  EXPECT_TRUE(key_service()->GetWrappedKey(key_id).has_value());
+  EXPECT_OK(key_service()->GetWrappedKey(key_id));
+  EXPECT_THAT(FindPreProvisionedKey(kProviderKey, rp_origin),
+              base::test::ErrorIs(SessionError::kPreProvisionedKeyNotFound));
 
   histograms.ExpectTotalCount("Net.DeviceBoundSessions.RegistrationResult", 2);
   histograms.ExpectBucketCount("Net.DeviceBoundSessions.RegistrationResult",
                                SessionError::kSuccess, 1);
   histograms.ExpectBucketCount("Net.DeviceBoundSessions.RegistrationResult",
-                               SessionError::kPreProvisionedKeyNotFound, 1);
-  histograms.ExpectTotalCount(
-      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn", 2);
-  histograms.ExpectBucketCount(
-      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
-      SessionError::kSuccess, 1);
-  histograms.ExpectBucketCount(
-      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
-      SessionError::kPreProvisionedKeyNotFound, 1);
+                               SessionError::kPreProvisionedKeyInUse, 1);
 }
 
 TEST_F(SessionServiceImplPreProvisionedKeyTest,
@@ -7975,6 +7969,70 @@ TEST_F(SessionServiceImplPreProvisionedKeyTest,
   EXPECT_THAT(FindPreProvisionedKey(kProviderKey, rp_origin),
               base::test::ValueIs(key_id));
   EXPECT_OK(key_service()->GetWrappedKey(key_id));
+}
+
+TEST_F(SessionServiceImplPreProvisionedKeyTest,
+       RegisterBoundSessionSingleSignOnRetryAfterFailureSucceeds) {
+  GURL rp_url(kRelyingPartyOrigin);
+  auto rp_origin = url::Origin::Create(rp_url);
+
+  base::test::TestFuture<unexportable_keys::ServiceErrorOr<
+      unexportable_keys::UnexportableSigningKeyId>>
+      key_future;
+  key_service()->GenerateSigningKeySlowlyAsync(
+      {crypto::sign::ECDSA_SHA256},
+      unexportable_keys::BackgroundTaskPriority::kBestEffort,
+      key_future.GetCallback());
+  ASSERT_OK_AND_ASSIGN(unexportable_keys::UnexportableSigningKeyId key_id,
+                       key_future.Take());
+
+  EXPECT_TRUE(AddPreProvisionedKey(
+      rp_origin, kProviderKey,
+      url::Origin::Create(GURL(kIdentityProviderOrigin)), key_id));
+
+  base::HistogramTester histograms;
+  std::vector<RegistrationFetcher::RegistrationCompleteCallback> held_callbacks;
+  auto scoped_test_fetcher =
+      ScopedTestRegistrationFetcher(base::BindLambdaForTesting(
+          [&](RegistrationFetcher::RegistrationCompleteCallback callback) {
+            held_callbacks.push_back(std::move(callback));
+          }));
+  auto register_session = [&] {
+    service().RegisterBoundSession(
+        SessionService::OnAccessCallback(),
+        RegistrationFetcherParam::CreateInstanceForTesting(
+            rp_url.Resolve("/register"), {crypto::sign::ECDSA_SHA256},
+            kChallenge, /*authorization=*/std::nullopt,
+            ProviderRegistrationParams{.provider_key{kProviderKey}},
+            AttestationMode::kNone, rp_origin),
+        IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+        SiteForCookies(), NetLogWithSource(), rp_origin);
+  };
+
+  register_session();
+  ASSERT_EQ(held_callbacks.size(), 1u);
+  std::move(held_callbacks[0])
+      .Run(/*fetcher=*/nullptr,
+           RegistrationResult(SessionError(SessionError::kNetError)));
+
+  // The failure released the key, so the retry gets to send a request.
+  register_session();
+  ASSERT_EQ(held_callbacks.size(), 2u);
+  std::move(held_callbacks[1])
+      .Run(/*fetcher=*/nullptr, RegistrationResult(CreateRelyingPartySession(
+                                    kRelyingPartySessionId, key_id)));
+
+  EXPECT_NE(service().GetSession(
+                {SchemefulSite(rp_url), Session::Id(kRelyingPartySessionId)}),
+            nullptr);
+  histograms.ExpectTotalCount(
+      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn", 2);
+  histograms.ExpectBucketCount(
+      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
+      SessionError::kNetError, 1);
+  histograms.ExpectBucketCount(
+      "Net.DeviceBoundSessions.RegistrationResult.SingleSignOn",
+      SessionError::kSuccess, 1);
 }
 
 class SessionServiceImplTestWithoutSingleSignOn
@@ -9044,7 +9102,7 @@ TEST_F(SessionServiceImplWithStoreSingleSignOnTest,
   // The lookup checks cookie access for the provider origin that
   // `HandleGenerateKeyHeader()` passed to the key manager.
   captured_provider_origin.reset();
-  EXPECT_THAT(sso_key_manager().FindPreProvisionedKey(
+  EXPECT_THAT(sso_key_manager().FindPreProvisionedKeyForTesting(
                   thumbprint, url::Origin::Create(GURL(kRelyingPartyOrigin))),
               HasValue());
   EXPECT_EQ(captured_provider_origin,
