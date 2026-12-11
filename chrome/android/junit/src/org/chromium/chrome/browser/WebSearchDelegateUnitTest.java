@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -15,6 +17,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -32,7 +35,9 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.enterprise.util.DataProtectionBridge;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
 import org.chromium.chrome.browser.tab.Tab;
@@ -86,6 +91,11 @@ public class WebSearchDelegateUnitTest {
         mDelegate = new WebSearchDelegate(mActivityTabProvider, mTabModelSelectorSupplier);
     }
 
+    @After
+    public void tearDown() {
+        DataProtectionBridge.setInstanceForTesting(null);
+    }
+
     @Test
     public void testSearch_AllowedByPolicy() {
         doAnswer(
@@ -136,5 +146,32 @@ public class WebSearchDelegateUnitTest {
 
         verify(mTabModelSelector, never()).openNewTab(any(), anyInt(), any(), anyBoolean());
         verify(mTracker, never()).notifyEvent(anyString());
+    }
+
+    @Test
+    public void testSearch_attachesContextMenuSearchNavigationInitiator() {
+        doAnswer(
+                        invocation -> {
+                            ((Runnable) invocation.getArgument(2)).run();
+                            return null;
+                        })
+                .when(mDataProtectionBridgeMock)
+                .shouldAllowSearchWith(anyInt(), any(), any());
+
+        mDelegate.performSearch("query");
+
+        verify(mTabModelSelector)
+                .openNewTab(
+                        mLoadUrlParamsCaptor.capture(),
+                        eq(TabLaunchType.FROM_LONGPRESS_FOREGROUND),
+                        eq(mTab),
+                        eq(false));
+        ChromeNavigationUiData uiData =
+                (ChromeNavigationUiData)
+                        mLoadUrlParamsCaptor.getValue().getNavigationUIDataSupplier();
+        assertNotNull(uiData);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.CONTEXT_MENU_SEARCH),
+                uiData.getNavigationInitiatorForTesting());
     }
 }
