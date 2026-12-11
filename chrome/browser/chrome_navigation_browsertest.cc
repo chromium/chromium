@@ -41,6 +41,7 @@
 #include "chrome/test/base/profile_destruction_waiter.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/login_detection/login_detection_util.h"
+#include "components/omnibox/browser/location_bar_model.h"
 #include "components/prefs/pref_service.h"
 #include "components/site_isolation/features.h"
 #include "components/site_isolation/pref_names.h"
@@ -2239,11 +2240,17 @@ void ChromeNavigationBrowserTest::
   // Cancel the pending navigation and ensure that the sad tab returns.
   chrome::Stop(browser());
   EXPECT_TRUE(sad_tab_helper->sad_tab());
-  // Ensure that the omnibox URL is the crashed one.
+  // Ensure that the omnibox URL is the crashed one.  Note that the omnibox
+  // shows an elided form of the URL (e.g., without "http://"), so compare via
+  // the LocationBarModel, which knows both the URL and how it is displayed.
+  EXPECT_EQ(url_start, contents->GetVisibleURL());
+  LocationBarModel* location_bar_model = BrowserWindow::FromBrowser(browser())
+                                             ->GetLocationBar()
+                                             ->GetLocationBarModel();
+  EXPECT_EQ(url_start, location_bar_model->GetURL());
   OmniboxView* omnibox_view =
       BrowserWindow::FromBrowser(browser())->GetLocationBar()->GetOmniboxView();
-  std::string omnibox_text = base::UTF16ToASCII(omnibox_view->GetText());
-  EXPECT_EQ(omnibox_text, url_start.spec());
+  EXPECT_EQ(location_bar_model->GetURLForDisplay(), omnibox_view->GetText());
 
   // Make sure the sad tab goes away when we commit successfully.
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_succeed));

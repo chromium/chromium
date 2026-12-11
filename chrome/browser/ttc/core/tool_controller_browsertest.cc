@@ -654,6 +654,12 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ReloadPageOnCrashedTab) {
   content::CrashTab(web_contents());
   ASSERT_TRUE(web_contents()->IsCrashed());
 
+  // The reload tool reports success once the reload has started (see
+  // b/549189716), so wait for the reload to finish before checking that the
+  // tab is no longer crashed.  Depending on
+  // content::ShouldSkipEarlyCommitPendingForCrashedFrame(), the crashed
+  // RenderFrameHost may stay current until the reload commits.
+  content::TestNavigationObserver reload_observer(web_contents());
   base::test::TestFuture<ToolResponse> future;
   ToolRequest tool_request;
   tool_request.name =
@@ -662,6 +668,8 @@ IN_PROC_BROWSER_TEST_F(ToolControllerBrowserTest, ReloadPageOnCrashedTab) {
                   future.GetCallback());
 
   EXPECT_TRUE(future.Take().Ok());
+  reload_observer.Wait();
+  EXPECT_TRUE(reload_observer.last_navigation_succeeded());
   EXPECT_FALSE(web_contents()->IsCrashed());
   EXPECT_EQ(web_contents()->GetLastCommittedURL(), url);
 

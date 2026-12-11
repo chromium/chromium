@@ -70,6 +70,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/no_renderer_crashes_assertion.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_observer_test_utils.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -522,11 +523,14 @@ IN_PROC_BROWSER_TEST_F(NtpSearchboxRendererCrashBrowserTest, SubmitQuery) {
 
   const content::GlobalRenderFrameHostId crashed_frame_id = KillRenderer();
 
-  content::DidStartNavigationObserver navigation_observer(web_contents());
+  content::TestNavigationObserver navigation_observer(web_contents());
   searchbox_handler->SubmitQuery("query", /*mouse_button=*/0, /*alt_key=*/false,
                                  /*ctrl_key=*/false, /*meta_key=*/false,
                                  /*shift_key=*/false,
                                  /*is_voice_search=*/false);
+  // Wait for the navigation to finish rather than just start: depending on
+  // content::ShouldSkipEarlyCommitPendingForCrashedFrame(), the crashed frame
+  // may only be replaced when the navigation commits.
   navigation_observer.Wait();
 
   EXPECT_NE(web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
@@ -558,11 +562,14 @@ IN_PROC_BROWSER_TEST_F(NtpSearchboxRendererCrashBrowserTest,
 
   const content::GlobalRenderFrameHostId crashed_frame_id = KillRenderer();
 
-  content::DidStartNavigationObserver navigation_observer(web_contents());
+  content::TestNavigationObserver navigation_observer(web_contents());
   searchbox_handler->OpenAutocompleteMatch(
       result->sequence_id, /*line=*/0, result->matches[0]->destination_url,
       /*are_matches_showing=*/true, /*mouse_button=*/0,
       searchbox::mojom::ActionModifiers::New(), /*via_keyboard=*/false);
+  // Wait for the navigation to finish rather than just start: depending on
+  // content::ShouldSkipEarlyCommitPendingForCrashedFrame(), the crashed frame
+  // may only be replaced when the navigation commits.
   navigation_observer.Wait();
 
   EXPECT_NE(web_contents()->GetPrimaryMainFrame()->GetGlobalId(),

@@ -1579,15 +1579,18 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
 
   content::TestNavigationObserver reload_observer(first_tab);
   ClickButton(GetBackToTabButton());
-  // The reload of the inactive tab is posted (and on Mac, may also be delayed
-  // by `WebContentsViewCocoa`'s 1s occlusion debounce), and its early swap
-  // destroys the old document.
-  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_doc_context; }));
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
-  EXPECT_FALSE(IsWidgetVisible());
 
+  // The reload of the inactive tab is posted (and on Mac, may also be delayed
+  // by `WebContentsViewCocoa`'s 1s occlusion debounce). Depending on
+  // content::ShouldSkipEarlyCommitPendingForCrashedFrame(), the old document
+  // (and its DocumentCaptionContext) may stay around until the reload commits,
+  // so wait for the reload to complete before checking that the caption
+  // context is gone and the bubble is hidden.
   reload_observer.Wait();
   EXPECT_TRUE(first_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
+  EXPECT_FALSE(weak_doc_context);
+  EXPECT_FALSE(IsWidgetVisible());
 }
 
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest, LiveTranslateLabel) {
