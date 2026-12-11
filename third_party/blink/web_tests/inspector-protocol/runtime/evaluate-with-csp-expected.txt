@@ -1,0 +1,30 @@
+Tests that Runtime.evaluate works even if eval is prohibited by Content-Security-Policy.
+Page eval('1+2'): EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because neither 'unsafe-eval' nor the string's hash are an allowed source of script: script-src 'self' 'unsafe-inline'".
+
+Runtime.evaluate("1+2"): {
+    result : {
+        description : 3
+        type : number
+        value : 3
+    }
+}
+Runtime.evaluate("1+2", allowUnsafeEvalBlockedByCSP: false, replMode: true): {
+    result : {
+        description : 3
+        type : number
+        value : 3
+    }
+}
+Runtime.evaluate("eval(\"1+2\")"): {
+    result : {
+        description : 3
+        type : number
+        value : 3
+    }
+}
+Runtime.evaluate("eval(\"1+2\")", allowUnsafeEvalBlockedByCSP: false): {
+    className : EvalError
+    message : EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because neither 'unsafe-eval' nor the string's hash are an allowed source of script: script-src 'self' 'unsafe-inline'".
+    text : Uncaught
+}
+
