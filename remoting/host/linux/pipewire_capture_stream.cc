@@ -4,6 +4,7 @@
 
 #include "remoting/host/linux/pipewire_capture_stream.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -119,8 +121,9 @@ class PipewireCaptureStream::CallbackProxy
   explicit CallbackProxy(base::WeakPtr<PipewireCaptureStream> parent);
   ~CallbackProxy() override;
 
-  void Start(int capture_session_token);
-  void Stop();
+  void StartStream(int capture_session_token);
+  void StopStream();
+  void SetCallbacksEnabled(bool enabled, int callback_session_token);
 
   // Callback interface
   void OnFrameCaptureStart() override;
@@ -139,12 +142,14 @@ class PipewireCaptureStream::CallbackProxy
   void OnFrameRateChanged(uint32_t frame_rate) override;
 
  private:
-  // Lock is needed since Initialize() and the callback methods are called
-  // from different threads. It also ensures that the initial frame is
-  // delivered before any frames received from the SharedScreenCastStream.
+  // Lock is needed since lifecycle methods and the PipeWire callback methods
+  // are called from different threads. It also ensures that the initial frame
+  // is delivered before any frames received from the SharedScreenCastStream.
   base::Lock lock_;
-  bool started_ GUARDED_BY(lock_) = false;
+  bool stream_active_ GUARDED_BY(lock_) = false;
+  bool callbacks_enabled_ GUARDED_BY(lock_) = false;
   int capture_session_token_ GUARDED_BY(lock_) = 0;
+  int callback_session_token_ GUARDED_BY(lock_) = 0;
   scoped_refptr<base::SequencedTaskRunner> callback_sequence_ =
       base::SequencedTaskRunner::GetCurrentDefault();
   base::WeakPtr<PipewireCaptureStream> parent_;
@@ -156,43 +161,54 @@ PipewireCaptureStream::CallbackProxy::CallbackProxy(
 
 PipewireCaptureStream::CallbackProxy::~CallbackProxy() = default;
 
-void PipewireCaptureStream::CallbackProxy::Start(int capture_session_token) {
+void PipewireCaptureStream::CallbackProxy::StartStream(
+    int capture_session_token) {
   base::AutoLock lock(lock_);
-  started_ = true;
+  stream_active_ = true;
   capture_session_token_ = capture_session_token;
 }
 
-void PipewireCaptureStream::CallbackProxy::Stop() {
+void PipewireCaptureStream::CallbackProxy::StopStream() {
   base::AutoLock lock(lock_);
-  started_ = false;
+  stream_active_ = false;
+}
+
+void PipewireCaptureStream::CallbackProxy::SetCallbacksEnabled(
+    bool enabled,
+    int callback_session_token) {
+  base::AutoLock lock(lock_);
+  callbacks_enabled_ = enabled;
+  callback_session_token_ = callback_session_token;
 }
 
 void PipewireCaptureStream::CallbackProxy::OnFrameCaptureStart() {
   base::AutoLock lock(lock_);
-  if (!started_) {
+  if (!stream_active_ || !callbacks_enabled_) {
     return;
   }
   callback_sequence_->PostTask(
-      FROM_HERE, base::BindOnce(&PipewireCaptureStream::OnFrameCaptureStart,
-                                parent_, capture_session_token_));
+      FROM_HERE,
+      base::BindOnce(&PipewireCaptureStream::OnFrameCaptureStart, parent_,
+                     capture_session_token_, callback_session_token_));
 }
 
 void PipewireCaptureStream::CallbackProxy::OnCaptureResult(
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
   base::AutoLock lock(lock_);
-  if (!started_) {
+  if (!stream_active_ || !callbacks_enabled_) {
     return;
   }
   callback_sequence_->PostTask(
       FROM_HERE,
       base::BindOnce(&PipewireCaptureStream::OnCaptureResult, parent_,
-                     capture_session_token_, result, std::move(frame)));
+                     capture_session_token_, callback_session_token_, result,
+                     std::move(frame)));
 }
 
 void PipewireCaptureStream::CallbackProxy::OnCursorPositionChanged() {
   base::AutoLock lock(lock_);
-  if (!started_) {
+  if (!stream_active_) {
     return;
   }
   callback_sequence_->PostTask(
@@ -202,7 +218,7 @@ void PipewireCaptureStream::CallbackProxy::OnCursorPositionChanged() {
 
 void PipewireCaptureStream::CallbackProxy::OnCursorShapeChanged() {
   base::AutoLock lock(lock_);
-  if (!started_) {
+  if (!stream_active_) {
     return;
   }
   callback_sequence_->PostTask(
@@ -264,13 +280,19 @@ void PipewireCaptureStream::StartVideoCapture() {
     return;
   }
   capture_session_token_++;
-  if (callback_) {
-    callback_proxy_->Start(capture_session_token_);
+  callback_proxy_->StartStream(capture_session_token_);
+  bool started = stream_->StartScreenCastStream(
+      pipewire_node_, pipewire_fd_, resolution_.width(), resolution_.height(),
+      false, callback_proxy_.get());
+  if (!started) {
+    LOG(ERROR) << "Failed to start PipeWire screencast stream.";
+    capture_session_token_++;
+    callback_proxy_->StopStream();
+    stream_->StopScreenCastStream();
+    return;
   }
-  stream_->StartScreenCastStream(pipewire_node_, pipewire_fd_,
-                                 resolution_.width(), resolution_.height(),
-                                 false, callback_proxy_.get());
   video_capture_started_ = true;
+  should_mark_current_frame_dirty_ = true;
   idle_frame_timer_.Start(FROM_HERE, kIdleFrameInterval, this,
                           &PipewireCaptureStream::OnIdleFrameTimer);
 }
@@ -281,8 +303,9 @@ void PipewireCaptureStream::StopVideoCapture() {
     return;
   }
   idle_frame_timer_.Stop();
+  capture_session_token_++;
+  callback_proxy_->StopStream();
   stream_->StopScreenCastStream();
-  callback_proxy_->Stop();
   is_capturing_frame_ = false;
   video_capture_started_ = false;
 }
@@ -291,27 +314,29 @@ void PipewireCaptureStream::SetCallback(
     base::WeakPtr<webrtc::DesktopCapturer::Callback> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   callback_ = callback;
+  callback_session_token_++;
+  is_capturing_frame_ = false;
+  callback_proxy_->SetCallbacksEnabled(false, callback_session_token_);
   if (!callback_) {
     idle_frame_timer_.Stop();
-    callback_proxy_->Stop();
-    is_capturing_frame_ = false;
     return;
   }
 
   auto self = weak_ptr_factory_.GetWeakPtr();
-  // RecaptureLatestFrameAsDirty() must be called before
-  // callback_proxy_->Start(), since calling the latter will immediately
-  // start pumping frames to `PipewireCaptureStream` and can potentially cause
-  // race conditions (an old frame is delivered after the current frame).
+  // RecaptureLatestFrameAsDirty() must be called before enabling PipeWire
+  // callbacks on `callback_proxy_`, since enabling them will immediately start
+  // pumping frames to `PipewireCaptureStream` and can potentially cause race
+  // conditions (an old frame is delivered after the current frame).
   RecaptureLatestFrameAsDirty();
   // While unlikely, RecaptureLatestFrameAsDirty() runs `callback_` in the
-  // current stack frame and could potentially delete `this`, so we should only
-  // access class members if the weak pointer remains valid.
-  if (self) {
+  // current stack frame and could delete `this`, destroy `callback_`, or call
+  // SetCallback(nullptr) re-entrantly; only re-enable callbacks if both remain
+  // valid.
+  if (self && callback_) {
     if (video_capture_started_) {
       idle_frame_timer_.Reset();
     }
-    callback_proxy_->Start(capture_session_token_);
+    callback_proxy_->SetCallbacksEnabled(true, callback_session_token_);
   }
 }
 
@@ -324,13 +349,25 @@ void PipewireCaptureStream::SetUseDamageRegion(bool use_damage_region) {
 void PipewireCaptureStream::SetResolution(
     const webrtc::DesktopSize& new_resolution) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (resolution_.equals(new_resolution)) {
+    return;
+  }
   resolution_ = new_resolution;
-  stream_->UpdateScreenCastStreamResolution(resolution_.width(),
-                                            resolution_.height());
+  if (video_capture_started_) {
+    stream_->UpdateScreenCastStreamResolution(resolution_.width(),
+                                              resolution_.height());
+  }
 }
 
 void PipewireCaptureStream::SetMaxFrameRate(std::uint32_t frame_rate) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // GNOME Mutter advertises a minimum frame rate of 1 FPS; negotiating 0 FPS
+  // fails PipeWire format filtering. Detach the callback via
+  // SetCallback(nullptr) to pause frame delivery instead.
+  frame_rate = std::max<uint32_t>(1u, frame_rate);
+  // SharedScreenCastStream caches the frame rate while stopped and preserves it
+  // across restarts, so forwarding even while stopped lets the next
+  // StartScreenCastStream() connect directly at the updated rate.
   stream_->UpdateScreenCastStreamFrameRate(frame_rate);
 }
 
@@ -398,16 +435,22 @@ base::WeakPtr<CaptureStream> PipewireCaptureStream::GetWeakPtr() {
 
 void PipewireCaptureStream::RecaptureLatestFrameAsDirty() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!video_capture_started_ || !callback_) {
+    return;
+  }
   if (is_capturing_frame_) {
     should_mark_current_frame_dirty_ = true;
     return;
   }
+  const int stream_token = capture_session_token_;
+  const int callback_token = callback_session_token_;
   auto self = weak_ptr_factory_.GetWeakPtr();
-  OnFrameCaptureStart(capture_session_token_);
+  OnFrameCaptureStart(stream_token, callback_token);
   // While unlikely, OnFrameCaptureStart() runs `callback_` in the current stack
-  // frame and could potentially delete `this`, so we should only access class
-  // members if the weak pointer remains valid.
-  if (!self) {
+  // frame and could delete `this`, stop capture, or change `callback_`; only
+  // continue if the stream and callback session remain unchanged.
+  if (!self || stream_token != capture_session_token_ ||
+      callback_token != callback_session_token_) {
     return;
   }
   // Note: CaptureFrame() does not really capture a new frame. It just returns
@@ -417,10 +460,10 @@ void PipewireCaptureStream::RecaptureLatestFrameAsDirty() {
     // Mark the entire frame as dirty.
     frame->mutable_updated_region()->SetRect(
         webrtc::DesktopRect::MakeSize(frame->size()));
-    OnCaptureResult(capture_session_token_,
+    OnCaptureResult(stream_token, callback_token,
                     webrtc::DesktopCapturer::Result::SUCCESS, std::move(frame));
   } else {
-    OnCaptureResult(capture_session_token_,
+    OnCaptureResult(stream_token, callback_token,
                     webrtc::DesktopCapturer::Result::ERROR_TEMPORARY, nullptr);
   }
 }
@@ -430,9 +473,11 @@ void PipewireCaptureStream::RemoveCursorObserver(CursorObserver* observer) {
   cursor_observers_.RemoveObserver(observer);
 }
 
-void PipewireCaptureStream::OnFrameCaptureStart(int capture_session_token) {
+void PipewireCaptureStream::OnFrameCaptureStart(int capture_session_token,
+                                                int callback_session_token) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (capture_session_token != capture_session_token_) {
+  if (capture_session_token != capture_session_token_ ||
+      callback_session_token != callback_session_token_) {
     return;
   }
   is_capturing_frame_ = true;
@@ -443,11 +488,13 @@ void PipewireCaptureStream::OnFrameCaptureStart(int capture_session_token) {
 
 void PipewireCaptureStream::OnCaptureResult(
     int capture_session_token,
+    int callback_session_token,
     webrtc::DesktopCapturer::Result result,
     std::unique_ptr<webrtc::DesktopFrame> frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (capture_session_token != capture_session_token_) {
+  if (capture_session_token != capture_session_token_ ||
+      callback_session_token != callback_session_token_) {
     return;
   }
 
@@ -479,10 +526,10 @@ void PipewireCaptureStream::OnCaptureResult(
     if (should_mark_current_frame_dirty_) {
       frame->mutable_updated_region()->SetRect(
           webrtc::DesktopRect::MakeSize(frame->size()));
+      should_mark_current_frame_dirty_ = false;
     }
   }
 
-  should_mark_current_frame_dirty_ = false;
   if (video_capture_started_ && callback_) {
     idle_frame_timer_.Reset();
   }
@@ -503,12 +550,15 @@ void PipewireCaptureStream::OnIdleFrameTimer() {
   // An idle frame has an empty updated region to indicate that nothing on the
   // screen has changed.
   frame->mutable_updated_region()->Clear();
+  const int stream_token = capture_session_token_;
+  const int callback_token = callback_session_token_;
   auto self = weak_ptr_factory_.GetWeakPtr();
-  OnFrameCaptureStart(capture_session_token_);
-  if (!self) {
+  OnFrameCaptureStart(stream_token, callback_token);
+  if (!self || stream_token != capture_session_token_ ||
+      callback_token != callback_session_token_) {
     return;
   }
-  OnCaptureResult(capture_session_token_,
+  OnCaptureResult(stream_token, callback_token,
                   webrtc::DesktopCapturer::Result::SUCCESS, std::move(frame));
 }
 

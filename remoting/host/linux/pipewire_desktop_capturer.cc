@@ -37,14 +37,15 @@ void PipewireDesktopCapturer::Start(Callback* callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   callback_ = callback;
   if (stream_) {
-    stream_->SetCallback(weak_factory_.GetWeakPtr());
+    if (!paused_) {
+      stream_->SetCallback(weak_factory_.GetWeakPtr());
+    }
     stream_->StartVideoCapture();
   }
 }
 
 void PipewireDesktopCapturer::SetMaxFrameRate(std::uint32_t max_frame_rate) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  last_frame_rate_ = max_frame_rate;
   if (stream_) {
     stream_->SetMaxFrameRate(max_frame_rate);
   }
@@ -61,8 +62,22 @@ void PipewireDesktopCapturer::SetSharedMemoryFactory(
 
 void PipewireDesktopCapturer::Pause(bool pause) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (stream_) {
-    stream_->SetMaxFrameRate(pause ? 0u : last_frame_rate_);
+  if (paused_ == pause) {
+    return;
+  }
+  paused_ = pause;
+  if (!stream_ || !callback_) {
+    return;
+  }
+  if (paused_) {
+    has_in_flight_trace_id_ = false;
+    // Detach the frame callback rather than negotiating 0 FPS (which GNOME
+    // Mutter rejects) or stopping the PipeWire stream, so virtual monitor
+    // resizes and cursor metadata (for PipewireLocalInputMonitor) remain
+    // active while video is paused.
+    stream_->SetCallback(nullptr);
+  } else {
+    stream_->SetCallback(weak_factory_.GetWeakPtr());
   }
 }
 

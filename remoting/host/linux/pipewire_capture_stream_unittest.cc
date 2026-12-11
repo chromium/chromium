@@ -133,14 +133,7 @@ class PipewireCaptureStreamTest : public testing::Test {
   }
 
   void StartCaptureWithCallback() {
-    EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce(Return(nullptr));
-    EXPECT_CALL(callback_, OnFrameCaptureStart());
-    EXPECT_CALL(
-        callback_,
-        OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY, _));
     stream_->SetCallback(callback_.GetWeakPtr());
-    testing::Mock::VerifyAndClearExpectations(mock_stream_);
-    testing::Mock::VerifyAndClearExpectations(&callback_);
 
     EXPECT_CALL(*mock_stream_,
                 StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
@@ -173,6 +166,17 @@ class PipewireCaptureStreamTest : public testing::Test {
     FlushPostedTasks();
   }
 
+  // Consumes the initial full-dirty frame emitted right after
+  // StartVideoCapture() so steady-state damage/idle tests verify subsequent
+  // frames.
+  void ConsumeInitialDirtyFrame() {
+    EXPECT_CALL(callback_, OnFrameCaptureStart());
+    EXPECT_CALL(callback_,
+                OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _));
+    EmitFrameFromPipeWire(CreateFrame(kDefaultSize));
+    testing::Mock::VerifyAndClearExpectations(&callback_);
+  }
+
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   std::unique_ptr<PipewireCaptureStream> stream_;
@@ -196,6 +200,7 @@ class PipewireCaptureStreamDamageRectTest
 TEST_P(PipewireCaptureStreamDamageRectTest, ValidatesUpdatedRegionBounds) {
   CreateStream();
   StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
 
   const DamageRectCase& param = GetParam();
   const webrtc::DesktopRegion expected_region(
@@ -241,13 +246,34 @@ TEST_F(PipewireCaptureStreamTest,
   CreateStream();
   StartCaptureWithCallback();
 
-  stream_->SetCallback(nullptr);
-  // Emit an unpaired OnFrameCaptureStart() while callback is null. If the
-  // proxy failed to stop forwarding callbacks, `is_capturing_frame_` would
-  // become true and suppress recapture when a callback is re-attached.
-  proxy_callback_->OnFrameCaptureStart();
-  FlushPostedTasks();
+  testing::StrictMock<MockCursorObserver> observer;
+  CaptureStream::CursorObserver::Subscription subscription =
+      stream_->AddCursorObserver(&observer);
 
+  // Queue an unpaired OnFrameCaptureStart() right before detaching the
+  // callback; it must be invalidated by `callback_session_token_` so
+  // `is_capturing_frame_` is not left true when flushed.
+  proxy_callback_->OnFrameCaptureStart();
+  stream_->SetCallback(nullptr);
+  // Emit an unpaired OnFrameCaptureStart() while callback is null too.
+  proxy_callback_->OnFrameCaptureStart();
+
+  // Cursor metadata notifications must continue while video frame callbacks
+  // are detached (paused) so PipewireLocalInputMonitor keeps working.
+  EXPECT_CALL(observer, OnCursorPositionChanged(stream_.get()));
+  EXPECT_CALL(observer, OnCursorShapeChanged(stream_.get()));
+  proxy_observer_->OnCursorPositionChanged();
+  proxy_observer_->OnCursorShapeChanged();
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // SetUseDamageRegion() while callback is null forwards without recapturing.
+  EXPECT_CALL(*mock_stream_, SetUseDamageRegion(false));
+  stream_->SetUseDamageRegion(false);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Re-attaching must synchronously recapture the latest frame as fully dirty
+  // (verifies `is_capturing_frame_` was not poisoned by the queued start).
   EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
     return CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(1, 2, 3, 4));
   });
@@ -261,6 +287,31 @@ TEST_F(PipewireCaptureStreamTest,
             webrtc::DesktopRect::MakeSize(kDefaultSize))));
       });
   stream_->SetCallback(callback_.GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Queue a stale OnCaptureResult() right before detaching and immediately
+  // re-attaching without flushing in between; the stale frame must be dropped
+  // when tasks flush so it is never delivered after the synchronous recapture.
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kDefaultSize));
+  stream_->SetCallback(nullptr);
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
+    return CreateFrame(kDefaultSize, webrtc::DesktopRect::MakeXYWH(1, 2, 3, 4));
+  });
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _));
+  stream_->SetCallback(callback_.GetWeakPtr());
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Subsequent live PipeWire frames must still be delivered after re-attaching
+  // (verifies SetCallback(nullptr) only disabled frame callbacks rather than
+  // stopping the stream proxy).
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _));
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize));
 }
 
 TEST_F(PipewireCaptureStreamTest, ForwardsResolutionAndFrameRate) {
@@ -359,6 +410,7 @@ TEST_F(PipewireCaptureStreamTest,
 TEST_F(PipewireCaptureStreamTest, IdleFrameTimerEmitsEmptyDamageFrame) {
   CreateStream();
   StartCaptureWithCallback();
+  ConsumeInitialDirtyFrame();
 
   EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce([]() {
     return CreateFrame(kDefaultSize);
@@ -393,6 +445,386 @@ TEST_F(PipewireCaptureStreamTest, CursorObserverReceivesNotifications) {
   proxy_observer_->OnCursorPositionChanged();
   proxy_observer_->OnCursorShapeChanged();
   FlushPostedTasks();
+}
+
+TEST_F(PipewireCaptureStreamTest, ClampsZeroFrameRateAndForwardsWhileStopped) {
+  CreateStream();
+
+  // Stream is stopped; frame-rate updates are still clamped to >= 1 FPS and
+  // forwarded so the next StartScreenCastStream() connects at the updated rate.
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(1));
+  stream_->SetMaxFrameRate(0);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EXPECT_CALL(*mock_stream_, UpdateScreenCastStreamFrameRate(30));
+  stream_->SetMaxFrameRate(30);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetResolutionSkipsUnchangedAndDefersWhenStopped) {
+  CreateStream();
+
+  const webrtc::DesktopSize kNewSize(1280, 720);
+  // Updating resolution while stopped records the new size without calling into
+  // the inactive PipeWire stream; the next start connects at the new size.
+  stream_->SetResolution(kNewSize);
+  EXPECT_TRUE(stream_->resolution().equals(kNewSize));
+
+  EXPECT_CALL(*mock_stream_, StartScreenCastStream(
+                                 kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                 kNewSize.width(), kNewSize.height(), false, _))
+      .WillOnce(Return(true));
+  stream_->StartVideoCapture();
+  expect_stop_on_teardown_ = true;
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Re-applying the same resolution while active is a no-op.
+  stream_->SetResolution(kNewSize);
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       ProxyDropsCallbacksBeforeStartAndAfterStopVideoCapture) {
+  CreateStream();
+
+  // Attach callback before StartVideoCapture(): callbacks_enabled_ is true,
+  // stream_active_ is false, and session tokens are both 0. Recapture is
+  // skipped while stopped, and observer events must still be dropped until the
+  // stream becomes active.
+  stream_->SetCallback(callback_.GetWeakPtr());
+
+  testing::StrictMock<MockCursorObserver> observer;
+  CaptureStream::CursorObserver::Subscription subscription =
+      stream_->AddCursorObserver(&observer);
+  proxy_observer_->OnCursorPositionChanged();
+  proxy_observer_->OnCursorShapeChanged();
+  FlushPostedTasks();
+
+  // Start, queue in-flight callbacks without flushing, then stop without
+  // restarting: queued and post-stop callbacks must all be dropped.
+  EXPECT_CALL(*mock_stream_,
+              StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                    kDefaultSize.width(), kDefaultSize.height(),
+                                    false, _))
+      .WillOnce([this](uint32_t /*stream_node_id*/, int /*fd*/,
+                       uint32_t /*width*/, uint32_t /*height*/,
+                       bool /*is_cursor_embedded*/,
+                       webrtc::DesktopCapturer::Callback* callback) {
+        proxy_callback_ = callback;
+        return true;
+      });
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  proxy_callback_->OnFrameCaptureStart();
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kDefaultSize));
+  proxy_observer_->OnCursorPositionChanged();
+  proxy_observer_->OnCursorShapeChanged();
+
+  EXPECT_CALL(*mock_stream_, StopScreenCastStream()).WillOnce([this]() {
+    // Verify CallbackProxy::StopStream() ran before stopping the PipeWire
+    // stream so callbacks emitted while joining the PipeWire thread are dropped
+    // without posting tasks.
+    const size_t pending_tasks =
+        task_environment_.GetPendingMainThreadTaskCount();
+    proxy_callback_->OnFrameCaptureStart();
+    proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                     CreateFrame(kDefaultSize));
+    proxy_observer_->OnCursorPositionChanged();
+    proxy_observer_->OnCursorShapeChanged();
+    EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), pending_tasks);
+  });
+  stream_->StopVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Also emit post-stop events before flushing.
+  proxy_callback_->OnFrameCaptureStart();
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kDefaultSize));
+  proxy_observer_->OnCursorPositionChanged();
+  proxy_observer_->OnCursorShapeChanged();
+  FlushPostedTasks();
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StartVideoCaptureBeforeSetCallbackDeliversSubsequentFrames) {
+  CreateStream();
+
+  // Starting before SetCallback() must still mark the proxy stream active so
+  // attaching a callback later receives live PipeWire frames.
+  EXPECT_CALL(*mock_stream_,
+              StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                    kDefaultSize.width(), kDefaultSize.height(),
+                                    false, _))
+      .WillOnce([this](uint32_t /*stream_node_id*/, int /*fd*/,
+                       uint32_t /*width*/, uint32_t /*height*/,
+                       bool /*is_cursor_embedded*/,
+                       webrtc::DesktopCapturer::Callback* callback) {
+        proxy_callback_ = callback;
+        return true;
+      });
+  stream_->StartVideoCapture();
+  expect_stop_on_teardown_ = true;
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce(Return(nullptr));
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(
+      callback_,
+      OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY, _));
+  stream_->SetCallback(callback_.GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  const webrtc::DesktopRect kSmallDirty =
+      webrtc::DesktopRect::MakeXYWH(5, 5, 10, 10);
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->updated_region().Equals(webrtc::DesktopRegion(
+            webrtc::DesktopRect::MakeSize(kDefaultSize))));
+      });
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize, kSmallDirty));
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Once a real frame has been marked fully dirty, subsequent frames preserve
+  // their damage region.
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([&](webrtc::DesktopCapturer::Result,
+                    std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(
+            frame->updated_region().Equals(webrtc::DesktopRegion(kSmallDirty)));
+      });
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize, kSmallDirty));
+}
+
+class PipewireCaptureStreamStartResultTest
+    : public PipewireCaptureStreamTest,
+      public testing::WithParamInterface<bool> {};
+
+TEST_P(PipewireCaptureStreamStartResultTest,
+       HandlesCallbackEmittedDuringStartScreenCastStream) {
+  const bool start_succeeds = GetParam();
+  CreateStream();
+
+  stream_->SetCallback(callback_.GetWeakPtr());
+
+  testing::StrictMock<MockCursorObserver> observer;
+  CaptureStream::CursorObserver::Subscription subscription =
+      stream_->AddCursorObserver(&observer);
+
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(*mock_stream_,
+                StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                      kDefaultSize.width(),
+                                      kDefaultSize.height(), false, _))
+        .WillOnce([this, start_succeeds](
+                      uint32_t /*stream_node_id*/, int /*fd*/,
+                      uint32_t /*width*/, uint32_t /*height*/,
+                      bool /*is_cursor_embedded*/,
+                      webrtc::DesktopCapturer::Callback* callback) {
+          proxy_callback_ = callback;
+          // Simulate PipeWire emitting a callback before StartScreenCastStream
+          // returns.
+          proxy_callback_->OnFrameCaptureStart();
+          return start_succeeds;
+        });
+    if (!start_succeeds) {
+      EXPECT_CALL(*mock_stream_, StopScreenCastStream()).WillOnce([this]() {
+        // CallbackProxy::StopStream() must run before StopScreenCastStream() so
+        // callbacks during failure cleanup do not post new tasks.
+        const size_t pending_tasks =
+            task_environment_.GetPendingMainThreadTaskCount();
+        proxy_callback_->OnFrameCaptureStart();
+        proxy_observer_->OnCursorPositionChanged();
+        EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(),
+                  pending_tasks);
+      });
+    }
+  }
+  stream_->StartVideoCapture();
+  expect_stop_on_teardown_ = start_succeeds;
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  if (start_succeeds) {
+    // On success, the callback posted during start must be delivered (verifies
+    // StartStream() ran before StartScreenCastStream()).
+    EXPECT_CALL(callback_, OnFrameCaptureStart());
+    FlushPostedTasks();
+  } else {
+    // On failure, both in-start and post-failure callbacks must be dropped,
+    // idle timer must not fire, and a later retry must succeed.
+    proxy_callback_->OnFrameCaptureStart();
+    proxy_observer_->OnCursorPositionChanged();
+    FlushPostedTasks();
+    task_environment_.FastForwardBy(base::Seconds(2));
+
+    EXPECT_CALL(*mock_stream_,
+                StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                      kDefaultSize.width(),
+                                      kDefaultSize.height(), false, _))
+        .WillOnce(Return(true));
+    stream_->StartVideoCapture();
+    expect_stop_on_teardown_ = true;
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         PipewireCaptureStreamStartResultTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "StartSucceeds" : "StartFails";
+                         });
+
+TEST_F(PipewireCaptureStreamTest,
+       StartVideoCaptureMarksFirstFrameFullyDirtyAfterResume) {
+  CreateStream();
+  StartCaptureWithCallback();
+
+  // First frame after initial start is forced fully dirty.
+  const webrtc::DesktopRect kSmallDirty =
+      webrtc::DesktopRect::MakeXYWH(5, 5, 10, 10);
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->updated_region().Equals(webrtc::DesktopRegion(
+            webrtc::DesktopRect::MakeSize(kDefaultSize))));
+      });
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize, kSmallDirty));
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Subsequent steady-state frame preserves its damage region.
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([&](webrtc::DesktopCapturer::Result,
+                    std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(
+            frame->updated_region().Equals(webrtc::DesktopRegion(kSmallDirty)));
+      });
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize, kSmallDirty));
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  // Pause (stop) and resume (start): the first frame after reconnect must again
+  // be forced fully dirty.
+  EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+  stream_->StopVideoCapture();
+  EXPECT_CALL(*mock_stream_,
+              StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                    kDefaultSize.width(), kDefaultSize.height(),
+                                    false, _))
+      .WillOnce(Return(true));
+  stream_->StartVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // A transient null-frame error right after resume must not clear the pending
+  // full-dirty flag before the first real frame arrives.
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::ERROR_TEMPORARY,
+                              testing::IsNull()));
+  proxy_callback_->OnFrameCaptureStart();
+  proxy_callback_->OnCaptureResult(
+      webrtc::DesktopCapturer::Result::ERROR_TEMPORARY, nullptr);
+  FlushPostedTasks();
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  EXPECT_CALL(callback_, OnFrameCaptureStart());
+  EXPECT_CALL(callback_,
+              OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS, _))
+      .WillOnce([](webrtc::DesktopCapturer::Result,
+                   std::unique_ptr<webrtc::DesktopFrame> frame) {
+        ASSERT_NE(frame, nullptr);
+        EXPECT_TRUE(frame->updated_region().Equals(webrtc::DesktopRegion(
+            webrtc::DesktopRect::MakeSize(kDefaultSize))));
+      });
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize, kSmallDirty));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       StoppedStreamSkipsRecaptureOnSetCallbackAndSetUseDamageRegion) {
+  CreateStream();
+
+  // Before StartVideoCapture(), SetCallback() and SetUseDamageRegion() must not
+  // call CaptureFrame() or emit capture callbacks.
+  stream_->SetCallback(callback_.GetWeakPtr());
+  EXPECT_CALL(*mock_stream_, SetUseDamageRegion(false));
+  stream_->SetUseDamageRegion(false);
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Start and stop (pause) the stream, then verify SetUseDamageRegion() and
+  // re-attaching SetCallback() while paused also skip recapture.
+  EXPECT_CALL(*mock_stream_,
+              StartScreenCastStream(kTestNodeId, webrtc::kInvalidPipeWireFd,
+                                    kDefaultSize.width(), kDefaultSize.height(),
+                                    false, _))
+      .WillOnce(Return(true));
+  stream_->StartVideoCapture();
+  EXPECT_CALL(*mock_stream_, StopScreenCastStream());
+  stream_->StopVideoCapture();
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  EXPECT_CALL(*mock_stream_, SetUseDamageRegion(true));
+  stream_->SetUseDamageRegion(true);
+  stream_->SetCallback(callback_.GetWeakPtr());
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetCallbackDetachingReentrantlyDuringRecaptureStaysDisabled) {
+  CreateStream();
+  StartCaptureWithCallback();
+
+  // Queue a stale frame before re-attaching, then call SetCallback(nullptr)
+  // re-entrantly from OnFrameCaptureStart() during RecaptureLatestFrameAsDirty.
+  // Neither the queued stale frame, subsequent live frames, nor the idle timer
+  // may fire afterward.
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kDefaultSize));
+  EXPECT_CALL(callback_, OnFrameCaptureStart()).WillOnce([this]() {
+    stream_->SetCallback(nullptr);
+  });
+  stream_->SetCallback(callback_.GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+  testing::Mock::VerifyAndClearExpectations(&callback_);
+
+  FlushPostedTasks();
+  EmitFrameFromPipeWire(CreateFrame(kDefaultSize));
+  task_environment_.FastForwardBy(base::Seconds(2));
+}
+
+TEST_F(PipewireCaptureStreamTest,
+       SetCallbackInvalidatedDuringRecaptureStaysDisabled) {
+  CreateStream();
+  StartCaptureWithCallback();
+
+  auto ephemeral_callback =
+      std::make_unique<testing::StrictMock<MockCapturerCallback>>();
+  EXPECT_CALL(*mock_stream_, CaptureFrame()).WillOnce(Return(nullptr));
+  EXPECT_CALL(*ephemeral_callback, OnFrameCaptureStart())
+      .WillOnce([&ephemeral_callback]() { ephemeral_callback.reset(); });
+  stream_->SetCallback(ephemeral_callback->GetWeakPtr());
+  testing::Mock::VerifyAndClearExpectations(mock_stream_);
+
+  // Callback was destroyed during recapture, so `callback_proxy_` must stay
+  // disabled (zero tasks posted) and the idle timer must not run.
+  const size_t pending_tasks =
+      task_environment_.GetPendingMainThreadTaskCount();
+  proxy_callback_->OnFrameCaptureStart();
+  proxy_callback_->OnCaptureResult(webrtc::DesktopCapturer::Result::SUCCESS,
+                                   CreateFrame(kDefaultSize));
+  EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), pending_tasks);
+  task_environment_.FastForwardBy(base::Seconds(2));
 }
 
 }  // namespace

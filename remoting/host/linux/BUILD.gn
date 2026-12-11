@@ -571,6 +571,7 @@ source_set("unit_tests") {
     "peer_connection_landlock_policy_linux_unittest.cc",
     "pipewire_audio_capturer_unittest.cc",
     "pipewire_capture_stream_unittest.cc",
+    "pipewire_desktop_capturer_unittest.cc",
     "pipewire_mouse_cursor_capturer_unittest.cc",
     "pulse_audio_capturer_unittest.cc",
     "remote_display_session_manager_unittest.cc",

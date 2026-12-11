@@ -114,9 +114,11 @@ class PipewireCaptureStream : public CaptureStream {
 
   explicit PipewireCaptureStream(std::unique_ptr<ScreenCastStream> stream);
   // Recaptures (i.e. invokes `callback_` again with) the latest available frame
-  // in the current call stack, with the entire frame marked as dirty, if no
-  // frame is currently being captured. If capturing is in progress, a flag will
-  // be set to mark the next captured frame as dirty.
+  // in the current call stack, with the entire frame marked as dirty, if video
+  // capture is started, `callback_` is set, and no frame is currently being
+  // captured. If video capture is started and capturing is in progress, a flag
+  // will be set to mark the next captured frame as dirty. No-op while video
+  // capture is stopped or `callback_` is null.
   // This is useful to supply the first frame when `callback_` is set, or when
   // the `use_damage_region` flag has changed.
   // Note: Do not access class members after this method is called, since `this`
@@ -126,8 +128,10 @@ class PipewireCaptureStream : public CaptureStream {
   void OnIdleFrameTimer();
 
   // Called by the callback proxy.
-  void OnFrameCaptureStart(int capture_session_token);
+  void OnFrameCaptureStart(int capture_session_token,
+                           int callback_session_token);
   void OnCaptureResult(int capture_session_token,
+                       int callback_session_token,
                        webrtc::DesktopCapturer::Result result,
                        std::unique_ptr<webrtc::DesktopFrame> frame);
   void OnCursorPositionChanged(int capture_session_token);
@@ -160,12 +164,18 @@ class PipewireCaptureStream : public CaptureStream {
   base::RetainingOneShotTimer idle_frame_timer_
       GUARDED_BY_CONTEXT(sequence_checker_);
 
-  // Tracks the current active video capture session. Incremented on every
-  // StartVideoCapture() call. This serves as a token to invalidate stale,
-  // in-flight frame-capturing tasks that are already posted to the
-  // `callback_sequence_` task runner but should be discarded across stream
-  // restarts (e.g. after resizing or memory factory reconfiguration).
+  // Tracks the current active video capture session. Incremented on capture
+  // start, stop, and start failure so stale, in-flight callbacks already
+  // posted to the `callback_sequence_` task runner are discarded when a stream
+  // stops, fails to start, or restarts (e.g. after resizing or memory factory
+  // reconfiguration).
   int capture_session_token_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+
+  // Tracks the active frame callback attachment. Incremented on every
+  // SetCallback() call so stale, in-flight frame callbacks already posted to
+  // `callback_sequence_` are discarded across callback detach/reattach cycles
+  // without invalidating stream-level observer notifications.
+  int callback_session_token_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
 
   std::string mapping_id_ GUARDED_BY_CONTEXT(sequence_checker_);
   webrtc::ScreenId screen_id_ GUARDED_BY_CONTEXT(sequence_checker_) = -1;
