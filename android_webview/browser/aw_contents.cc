@@ -5,8 +5,10 @@
 #include "android_webview/browser/aw_contents.h"
 
 #include <atomic>
+#include <cstdint>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -16,6 +18,7 @@
 #include "android_webview/browser/aw_browser_permission_request_delegate.h"
 #include "android_webview/browser/aw_contents_client_bridge.h"
 #include "android_webview/browser/aw_contents_io_thread_client.h"
+#include "android_webview/browser/aw_navigation_ui_data.h"
 #include "android_webview/browser/aw_pdf_exporter.h"
 #include "android_webview/browser/aw_render_process.h"
 #include "android_webview/browser/aw_render_process_keep_alive.h"
@@ -34,6 +37,7 @@
 #include "android_webview/browser/js_java_interaction/aw_web_message_host_factory.h"
 #include "android_webview/browser/lifecycle/aw_contents_lifecycle_notifier.h"
 #include "android_webview/browser/metrics/aw_metrics_service_client.h"
+#include "android_webview/browser/page_load_metrics/aw_navigation_initiator.h"
 #include "android_webview/browser/page_load_metrics/page_load_metrics_initialize.h"
 #include "android_webview/browser/permission/aw_permission_request.h"
 #include "android_webview/browser/permission/permission_callback.h"
@@ -88,6 +92,7 @@
 #include "components/js_injection/browser/js_communication_host.h"
 #include "components/js_injection/common/enum.mojom.h"
 #include "components/navigation_interception/intercept_navigation_delegate.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/payments/content/web_payments_observer.h"
 #include "components/payments/core/features.h"
 #include "components/performance_manager/embedder/performance_manager_registry.h"
@@ -109,6 +114,7 @@
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_ui_data.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/preload_pipeline_info.h"
 #include "content/public/browser/preloading.h"
@@ -600,6 +606,18 @@ static void JNI_AwContents_SetAwDrawSWFunctionTable(JNIEnv* env,
                                                     int64_t function_table) {
   RasterHelperSetAwDrawSWFunctionTable(
       reinterpret_cast<AwDrawSWFunctionTable*>(function_table));
+}
+
+static int64_t JNI_AwContents_CreateNavigationUIData(
+    JNIEnv* env,
+    int32_t navigation_initiator_id) {
+  std::optional<page_load_metrics::NavigationInitiator> navigation_initiator =
+      aw_navigation_initiator::FromId(navigation_initiator_id);
+  CHECK(navigation_initiator.has_value())
+      << "Unknown AwNavigationInitiator id: " << navigation_initiator_id;
+  std::unique_ptr<content::NavigationUIData> ui_data =
+      std::make_unique<AwNavigationUIData>(navigation_initiator);
+  return reinterpret_cast<intptr_t>(ui_data.release());
 }
 
 // static

@@ -398,7 +398,8 @@ public class AwActivityTestRule extends BaseActivityTestRule<AwTestRunnerActivit
                 () ->
                         awContents.loadUrl(
                                 LoadUrlParams.createLoadDataParams(
-                                        data, mimeType, isBase64Encoded, charset)));
+                                        data, mimeType, isBase64Encoded, charset),
+                                /* navigationInitiator= */ null));
         onPageFinishedHelper.waitForCallback(
                 currentCallCount, 1, WAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
     }

@@ -30,6 +30,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
+import org.chromium.android_webview.AwNavigationInitiator;
 import org.chromium.android_webview.AwNoVarySearchData;
 import org.chromium.android_webview.AwPrefetchCallback;
 import org.chromium.android_webview.AwPrefetchParameters;
@@ -3243,5 +3244,57 @@ public class AwPrerenderTest extends AwParameterizedTest {
         } finally {
             ThreadUtils.runOnUiThreadBlocking(scriptHandler::remove);
         }
+    }
+
+    // Tests that prerender activation via loadUrl records `Navigation.InitiatorType.All` and
+    // `PreloadServingMetrics` under `WebViewLoadUrl`.
+    @Test
+    @LargeTest
+    @Feature({"AndroidWebView"})
+    @Features.DisableFeatures({BlinkFeatures.PRERENDER2_MEMORY_CONTROLS})
+    @CommandLineFlags.Add({ContentSwitches.HOST_RESOLVER_RULES + "=MAP * 127.0.0.1"})
+    public void testPrerenderingNavigationInitiatorAndPreloadServingMetrics() throws Throwable {
+        // Matches `UsedInstantLoadUma` (`kNoInstantLoad` = 0, `kPrerender` = 2).
+        final int usedInstantLoadNone = 0;
+        final int usedInstantLoadPrerender = 2;
+
+        loadInitialPage();
+
+        startPrerenderingAndWait(
+                mPrerenderingUrl,
+                /* prefetchParameters= */ null,
+                /* cancellationSignal= */ null,
+                mActivationCallbackHelper.getCallback(),
+                mPrerenderErrorCallbackHelper.getCallback());
+
+        // Activating via loadUrl flushes PreloadServingMetrics for the initial page
+        // (`kNoInstantLoad`) and records `kWebViewLoadUrl` on activation.
+        var activationWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(FINAL_STATUS_UMA, 0)
+                        .expectIntRecord(
+                                "Navigation.InitiatorType.All",
+                                AwNavigationInitiator.WEBVIEW_LOAD_URL)
+                        .expectIntRecord(
+                                "PreloadServingMetrics.UsedInstantLoad.InitiatedByWebViewLoadUrl."
+                                        + "ToAll",
+                                usedInstantLoadNone)
+                        .build();
+        activatePage(mPrerenderingUrl, ActivationBy.LOAD_URL);
+        mActivationCallbackHelper.waitForNext();
+        activationWatcher.pollInstrumentationThreadUntilSatisfied();
+
+        // Navigate away to flush OnComplete PreloadServingMetrics (`kPrerender`) for the
+        // activated prerendered page.
+        var completeWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "PreloadServingMetrics.UsedInstantLoad.InitiatedByWebViewLoadUrl."
+                                        + "ToAll",
+                                usedInstantLoadPrerender)
+                        .build();
+        mActivityTestRule.loadUrlSync(
+                mAwContents, mContentsClient.getOnPageFinishedHelper(), "about:blank");
+        completeWatcher.pollInstrumentationThreadUntilSatisfied();
     }
 }

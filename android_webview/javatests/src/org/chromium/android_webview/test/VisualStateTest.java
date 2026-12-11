@@ -206,7 +206,7 @@ public class VisualStateTest extends AwParameterizedTest {
                 .runOnMainSync(
                         () -> {
                             awContents.setBackgroundColor(Color.RED);
-                            awContents.loadUrl(bluePageUrl);
+                            awContents.loadUrl(bluePageUrl, /* navigationInitiator= */ null);
 
                             // We have just loaded the blue page, but the graphics pipeline is
                             // asynchronous so at this point the WebView still draws red, ie. the
@@ -284,7 +284,9 @@ public class VisualStateTest extends AwParameterizedTest {
                         () -> {
                             awContents.setBackgroundColor(Color.RED);
 
-                            awContents.loadUrl(new LoadUrlParams(ON_PAGE_COMMIT_VISIBLE_TEST_URL));
+                            awContents.loadUrl(
+                                    new LoadUrlParams(ON_PAGE_COMMIT_VISIBLE_TEST_URL),
+                                    /* navigationInitiator= */ null);
 
                             // We have just loaded the blue page, but the graphics pipeline is
                             // asynchronous so at this point the WebView still draws red, ie. the
@@ -360,7 +362,9 @@ public class VisualStateTest extends AwParameterizedTest {
                         () -> {
                             awContents.setBackgroundColor(Color.RED);
 
-                            awContents.loadUrl(new LoadUrlParams(ON_PAGE_COMMIT_VISIBLE_TEST_URL));
+                            awContents.loadUrl(
+                                    new LoadUrlParams(ON_PAGE_COMMIT_VISIBLE_TEST_URL),
+                                    /* navigationInitiator= */ null);
 
                             // We have just loaded the blue page, but the graphics pipeline is
                             // asynchronous so at this point the WebView still draws red, ie. the

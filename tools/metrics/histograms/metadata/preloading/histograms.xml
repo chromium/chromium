@@ -74,9 +74,10 @@ chromium-metrics-reviews@google.com.
       summary="Initiated from OmniboxDirectUrlInput"/>
   <variant name="Other" summary="Initiated from other"/>
   <variant name="Reload" summary="Initiated by a reload navigation"/>
+  <variant name="WebViewLoadUrl" summary="Initiated from WebView.loadUrl()"/>
 </variants>
 
-<!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator) -->
+<!-- LINT.ThenChange(//components/page_load_metrics/browser/navigation_initiator.h:PageLoadMetricsNavigationInitiator|//chrome/browser/page_load_metrics/chrome_navigation_initiator.h:ChromeNavigationInitiator|//android_webview/browser/page_load_metrics/aw_navigation_initiator.h:AwNavigationInitiator) -->
 
 <variants name="PrefetchDataPipeTeeStateLoadingOrSizeExceeded">
   <variant name="Loading" summary=""/>

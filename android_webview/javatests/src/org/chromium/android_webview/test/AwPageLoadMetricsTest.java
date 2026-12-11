@@ -19,6 +19,7 @@ import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.UseParametersRunnerFactory;
 
 import org.chromium.android_webview.AwContents;
+import org.chromium.android_webview.AwNavigationInitiator;
 import org.chromium.android_webview.common.PlatformServiceBridge;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
@@ -192,6 +193,50 @@ public class AwPageLoadMetricsTest extends AwParameterizedTest {
                     mRule.getActivity().removeAllViews();
                 });
         foregroundDurationHistogram.pollInstrumentationThreadUntilSatisfied();
+    }
+
+    // Matches `page_load_metrics::navigation_initiator::kReload` (8) and `kOther` (0).
+    private static final int RELOAD_INITIATOR_ID = 8;
+    private static final int OTHER_INITIATOR_ID = 0;
+
+    /**
+     * Verifies WebView loadUrl records kWebViewLoadUrl, same-URL reload falls back to kReload (8),
+     * and postUrl is excluded (kOther = 0) in Navigation.InitiatorType.All.
+     */
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testNavigationInitiatorMetrics() throws Throwable {
+        final String data = "<html><head></head><body><p>Hello World</p></body></html>";
+        final String url = mWebServer.setResponse(MAIN_FRAME_FILE, data, null);
+        final String postUrl = mWebServer.setResponse("/post_target.html", data, null);
+
+        var loadHistograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Navigation.InitiatorType.All",
+                                AwNavigationInitiator.WEBVIEW_LOAD_URL)
+                        .build();
+        loadUrlSync(url);
+        loadHistograms.assertExpected();
+
+        var reloadHistograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Navigation.InitiatorType.All", RELOAD_INITIATOR_ID)
+                        .build();
+        loadUrlSync(url);
+        reloadHistograms.assertExpected();
+
+        var postHistograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Navigation.InitiatorType.All", OTHER_INITIATOR_ID)
+                        .build();
+        mRule.postUrlSync(
+                mTestContainerView.getAwContents(),
+                mContentsClient.getOnPageFinishedHelper(),
+                postUrl,
+                new byte[] {1, 2, 3});
+        postHistograms.assertExpected();
     }
 
     private String executeJavaScriptAndWaitForResult(String code) throws Throwable {

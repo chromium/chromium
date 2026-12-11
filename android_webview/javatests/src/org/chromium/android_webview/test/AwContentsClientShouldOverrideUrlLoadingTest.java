@@ -1029,8 +1029,10 @@ public class AwContentsClientShouldOverrideUrlLoadingTest extends AwParameterize
                                     LoadUrlParams.createLoadDataParams(
                                             CommonResources.makeHtmlPageWithSimpleLinkTo(DATA_URL),
                                             "text/html",
-                                            false));
-                            mAwContents.loadUrl(new LoadUrlParams(jsUrl));
+                                            false),
+                                    /* navigationInitiator= */ null);
+                            mAwContents.loadUrl(
+                                    new LoadUrlParams(jsUrl), /* navigationInitiator= */ null);
                         });
         mContentsClient
                 .getOnPageFinishedHelper()
