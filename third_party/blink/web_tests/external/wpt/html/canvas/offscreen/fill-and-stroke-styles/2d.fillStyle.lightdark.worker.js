@@ -3,20 +3,21 @@
 // Description:light-dark() works as color input
 // Note:
 
-importScripts('/resources/testharness.js');
-importScripts('/html/canvas/resources/canvas-tests.js');
+importScripts("/resources/testharness.js");
+importScripts("/html/canvas/resources/canvas-tests.js");
 
-var t = async_test('light-dark() works as color input');
+var t = async_test("light-dark() works as color input");
 var t_pass = t.done.bind(t);
 var t_fail = t.step_func(function(reason) {
-  throw reason;
+    throw reason;
 });
 t.step(function() {
+
   var canvas = new OffscreenCanvas(100, 50);
   var ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = 'light-dark(rgb(255, 0, 0), rgb(0, 0, 255))';
-  _assertSame(ctx.fillStyle, '#ff0000', 'ctx.fillStyle', '\'#ff0000\'');
+  ctx.fillStyle = "light-dark(rgb(255, 0, 0), rgb(0, 0, 255))";
+  _assertSame(ctx.fillStyle, '#ff0000', "ctx.fillStyle", "'#ff0000'");
   t.done();
 });
 done();

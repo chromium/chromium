@@ -3,15 +3,16 @@
 // Description:light-dark() works as CanvasGradient color input
 // Note:
 
-importScripts('/resources/testharness.js');
-importScripts('/html/canvas/resources/canvas-tests.js');
+importScripts("/resources/testharness.js");
+importScripts("/html/canvas/resources/canvas-tests.js");
 
-var t = async_test('light-dark() works as CanvasGradient color input');
+var t = async_test("light-dark() works as CanvasGradient color input");
 var t_pass = t.done.bind(t);
 var t_fail = t.step_func(function(reason) {
-  throw reason;
+    throw reason;
 });
 t.step(function() {
+
   var canvas = new OffscreenCanvas(100, 50);
   var ctx = canvas.getContext('2d');
 
@@ -20,9 +21,9 @@ t.step(function() {
   g.addColorStop(1, 'light-dark(rgb(0, 255, 0), rgb(0, 0, 255))');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 100, 50);
-  _assertPixelApprox(canvas, 25, 25, 191, 64, 0, 255, 3);
-  _assertPixelApprox(canvas, 50, 25, 128, 128, 0, 255, 3);
-  _assertPixelApprox(canvas, 75, 25, 64, 191, 0, 255, 3);
+  _assertPixelApprox(canvas, 25,25, 191,64,0,255, 3);
+  _assertPixelApprox(canvas, 50,25, 128,128,0,255, 3);
+  _assertPixelApprox(canvas, 75,25, 64,191,0,255, 3);
   t.done();
 });
 done();

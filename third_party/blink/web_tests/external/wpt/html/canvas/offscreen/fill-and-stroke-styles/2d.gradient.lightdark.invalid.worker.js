@@ -3,32 +3,24 @@
 // Description:Malformed light-dark() throws SyntaxError in addColorStop()
 // Note:
 
-importScripts('/resources/testharness.js');
-importScripts('/html/canvas/resources/canvas-tests.js');
+importScripts("/resources/testharness.js");
+importScripts("/html/canvas/resources/canvas-tests.js");
 
-var t =
-    async_test('Malformed light-dark() throws SyntaxError in addColorStop()');
+var t = async_test("Malformed light-dark() throws SyntaxError in addColorStop()");
 var t_pass = t.done.bind(t);
 var t_fail = t.step_func(function(reason) {
-  throw reason;
+    throw reason;
 });
 t.step(function() {
+
   var canvas = new OffscreenCanvas(100, 50);
   var ctx = canvas.getContext('2d');
 
   var g = ctx.createLinearGradient(0, 0, 100, 0);
-  assert_throws_dom('SYNTAX_ERR', function() {
-    g.addColorStop(0, 'light-dark(red)');
-  });
-  assert_throws_dom('SYNTAX_ERR', function() {
-    g.addColorStop(0, 'light-dark(red, blue, green)');
-  });
-  assert_throws_dom('SYNTAX_ERR', function() {
-    g.addColorStop(0, 'light-dark(red, notacolor)');
-  });
-  assert_throws_dom('SYNTAX_ERR', function() {
-    g.addColorStop(0, 'light-dark(red, blue) extra');
-  });
+  assert_throws_dom("SYNTAX_ERR", function() { g.addColorStop(0, 'light-dark(red)'); });
+  assert_throws_dom("SYNTAX_ERR", function() { g.addColorStop(0, 'light-dark(red, blue, green)'); });
+  assert_throws_dom("SYNTAX_ERR", function() { g.addColorStop(0, 'light-dark(red, notacolor)'); });
+  assert_throws_dom("SYNTAX_ERR", function() { g.addColorStop(0, 'light-dark(red, blue) extra'); });
   t.done();
 });
 done();
