@@ -677,10 +677,6 @@ const base::FeatureParam<bool> kVoiceSearchCoherenceRealboxKeepLegacyUi{
 // the volume of JNI jumps.
 BASE_FEATURE(kSuppressIntermediateACUpdatesOnLowEndDevices, DISABLED);
 
-// When enabled, delay focusTab to prioritize navigation
-// (https://crbug.com/374852568).
-BASE_FEATURE(kPostDelayedTaskFocusTab, ENABLED);
-
 // Controls various Omnibox Diagnostics features.
 BASE_FEATURE(kDiagnostics, "OmniboxDiagnostics", DISABLED);
 
@@ -756,7 +752,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kUrlBarWithoutLigatures,
       &kUrlBarNoHandwritingBoundsAbove,
       &kOmniboxUrlBarAimNaturalTextIme,
-      &kPostDelayedTaskFocusTab,
       &kOmniboxMobileParityUpdateV2,
       &kOmniboxXGeoFailClosedOnPreciseLeak,
       &kPlatformAgnosticXGeo,

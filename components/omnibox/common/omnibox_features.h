@@ -338,8 +338,6 @@ extern const base::FeatureParam<bool> kVoiceSearchCoherenceRealboxKeepLegacyUi;
 BASE_DECLARE_FEATURE(kDiagnostics);
 BASE_DECLARE_FEATURE(kForceAndroidRealbox);
 BASE_DECLARE_FEATURE(kSuppressIntermediateACUpdatesOnLowEndDevices);
-// Delay focusTab to prioritize navigation (https://crbug.com/374852568).
-BASE_DECLARE_FEATURE(kPostDelayedTaskFocusTab);
 BASE_DECLARE_FEATURE(kResetSuggestionsScroll);
 // If enabled, typed-text autocomplete requests are started right after the
 // next frame is drawn, instead of after a fixed 30ms delay.

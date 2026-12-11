@@ -1181,13 +1181,10 @@ public class LocationBarMediator
             if (!mNavigator.loadUrl(omniboxLoadUrlParams)) {
                 mIsLoadingUrlFromCurrentInput = false;
             } else {
-                // Without the following postDelayedTask, focusCurrentTab runs on the critical path
-                // of navigation. The following code postpones running focusCurrentTab and
-                // prioritizes running navigation code.
-                PostTask.postDelayedTask(
-                        TaskTraits.UI_USER_VISIBLE,
-                        this::endInputAndFocusCurrentTab,
-                        OmniboxFeatures.sPostDelayedTaskFocusTabTimeMillis.getValue());
+                // Without posting this task, focusCurrentTab runs on the critical path of
+                // navigation. Post it to postpone running focusCurrentTab and prioritize running
+                // navigation code.
+                PostTask.postTask(TaskTraits.UI_USER_VISIBLE, this::endInputAndFocusCurrentTab);
             }
         }
     }

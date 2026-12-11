@@ -148,9 +148,6 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_DEBOUNCE_KEYBOARD_VISIBILITY,
                     FeatureState.ENABLED_IN_PROD);
 
-    public static final CachedFlag sPostDelayedTaskFocusTab =
-            newFlag(OmniboxFeatureList.POST_DELAYED_TASK_FOCUS_TAB, FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sOmniboxSiteSearch =
             newFlag(OmniboxFeatureList.OMNIBOX_SITE_SEARCH, FeatureState.ENABLED_IN_TEST);
 
@@ -347,9 +344,6 @@ public class OmniboxFeatures {
                     sTouchDownTriggerForPrefetch,
                     "max_prefetches_per_omnibox_session",
                     DEFAULT_MAX_PREFETCHES_PER_OMNIBOX_SESSION);
-
-    public static final IntCachedFeatureParam sPostDelayedTaskFocusTabTimeMillis =
-            newIntParam(sPostDelayedTaskFocusTab, "post_delayed_task_focus_tab_time_millis", 0);
 
     // Omnibox Diagnostics
     private static final CachedFlag sDiagnostics =
