@@ -56,6 +56,7 @@ class BookmarkDragHelper;
 // Generates a bookmark drag and drop chip image.
 class BookmarkDragImageSource : public gfx::CanvasImageSource {
  public:
+  // LINT.IfChange(DragImageSpec)
   // These DIP measurements come from the Bookmarks Drag Drop spec.
   static constexpr int kContainerWidth = 172;
   static constexpr int kContainerHeight = 40;
@@ -75,6 +76,9 @@ class BookmarkDragImageSource : public gfx::CanvasImageSource {
 
   static constexpr int kDragImageOffsetX = kContainerWidth / 2;
   static constexpr int kDragImageOffsetY = 0.9 * kContainerHeight;
+  // LINT.ThenChange(
+  //   //chrome/browser/resources/bookmarks/bookmarks.html:DragImageSpec,
+  //   //chrome/browser/resources/bookmarks/dnd_manager.ts:DragImageSpec)
 
   BookmarkDragImageSource(const ui::ColorProvider& color_provider,
                           const std::u16string& title,

@@ -29,6 +29,132 @@
     html[webui-refresh-2026] {
       background: var(--color-webui-page-background);
     }
+
+    /* LINT.IfChange(DragImageSpec) */
+    .bookmark-drag-pill-wrapper {
+      --pill-bg: var(--color-bookmark-drag-image-background, #0b57d0);
+      --pill-fg: var(--color-bookmark-drag-image-foreground, #ffffff);
+      --pill-icon-bg: var(--color-bookmark-drag-image-icon-background, #ffffff);
+      --pill-icon-fg: var(--color-menu-icon, #474747);
+      --pill-count-bg:
+          var(--color-bookmark-drag-image-count-background, #d93025);
+      --pill-count-fg:
+          var(--color-bookmark-drag-image-count-foreground, #ffffff);
+      box-sizing: border-box;
+      height: 52px;
+      isolation: isolate;
+      left: 0;
+      pointer-events: none;
+      position: fixed;
+      top: 0;
+      width: 172px;
+      z-index: 10000;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .bookmark-drag-pill-wrapper {
+        --pill-bg: var(--color-bookmark-drag-image-background, #a8c7fa);
+        --pill-fg: var(--color-bookmark-drag-image-foreground, #202124);
+        --pill-icon-bg:
+            var(--color-bookmark-drag-image-icon-background, #202124);
+        --pill-icon-fg: var(--color-menu-icon, #c7c7c7);
+        --pill-count-bg:
+            var(--color-bookmark-drag-image-count-background, #f28b82);
+        --pill-count-fg:
+            var(--color-bookmark-drag-image-count-foreground, #202124);
+      }
+    }
+
+    .bookmark-drag-pill {
+      align-items: center;
+      background-color: var(--pill-bg);
+      border-radius: 20px;
+      box-sizing: border-box;
+      color: var(--pill-fg);
+      display: flex;
+      gap: 12px;
+      height: 40px;
+      left: 0;
+      padding-inline: 8px;
+      position: absolute;
+      top: 12px;
+      width: 172px;
+    }
+
+    .bookmark-drag-pill-wrapper.touch .bookmark-drag-pill {
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    .bookmark-drag-pill-icon-container {
+      align-items: center;
+      background-color: var(--pill-icon-bg);
+      border-radius: 50%;
+      display: flex;
+      flex: none;
+      height: 24px;
+      justify-content: center;
+      width: 24px;
+    }
+
+    .bookmark-drag-pill-icon {
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 16px 16px;
+      flex: none;
+      height: 16px;
+      width: 16px;
+    }
+
+    .bookmark-drag-pill-icon.folder {
+      -webkit-mask-image:
+          url(chrome://resources/images/icon_folder_open_old.svg);
+      -webkit-mask-position: center;
+      -webkit-mask-repeat: no-repeat;
+      -webkit-mask-size: 16px 16px;
+      background-color: var(--pill-icon-fg);
+    }
+
+    html[webui-rounded-icons] .bookmark-drag-pill-icon.folder {
+      -webkit-mask-image: url(chrome://resources/images/icon_folder_open.svg);
+    }
+
+    html[dir='rtl'] .bookmark-drag-pill-icon.folder {
+      transform: scaleX(-1);
+    }
+
+    .bookmark-drag-pill-title {
+      flex: 1;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 18px;
+      min-width: 0;
+      overflow: hidden;
+      text-align: start;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bookmark-drag-pill-count {
+      align-items: center;
+      background-color: var(--pill-count-bg);
+      border-radius: 12px;
+      box-sizing: border-box;
+      color: var(--pill-count-fg);
+      display: flex;
+      font-size: 12px;
+      font-weight: 500;
+      height: 24px;
+      inset-inline-end: 0;
+      justify-content: center;
+      line-height: 18px;
+      min-width: 24px;
+      padding: 0 5px;
+      position: absolute;
+      top: 0;
+    }
+    /* LINT.ThenChange(
+       //chrome/browser/ui/views/bookmarks/bookmark_drag_drop_views.cc:DragImageSpec,
+       //chrome/browser/resources/bookmarks/dnd_manager.ts:DragImageSpec) */
   </style>
 </head>
 <body>

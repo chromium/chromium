@@ -54,9 +54,10 @@ suite('drag and drop', function() {
   }
 
   function dispatchDragEvent(
-      type: string, node: HTMLElement, xy?: {x: number, y: number}) {
+      type: string, node: HTMLElement, xy?: {x: number, y: number},
+      dataTransfer?: DataTransfer): DragEvent {
     xy = xy || middleOfNode(node);
-    const props = {
+    const props: DragEventInit = {
       bubbles: true,
       cancelable: true,
       composed: true,
@@ -64,9 +65,11 @@ suite('drag and drop', function() {
       clientY: xy.y,
       // Make this a primary input.
       buttons: 1,
+      ...(dataTransfer ? {dataTransfer} : {}),
     };
     const e = new DragEvent(type, props);
     node.dispatchEvent(e);
+    return e;
   }
 
   function bottomRightOfNode(target: HTMLElement) {
@@ -677,11 +680,20 @@ suite('drag and drop', function() {
     assertEquals(0, bookmarkManagerApi.getCallCount('startDrag'));
     assertTrue(timerProxy.hasTimeout(0));
 
-    // Firing the long-press timer initiates drag and dims the dragged element.
+    // Firing the long-press timer initiates drag, dims the dragged element,
+    // and positions the touch pill using Desktop's (86, 36) anchor offset.
     timerProxy.runTimeoutFn(0);
     const idList = await bookmarkManagerApi.whenCalled('startDrag');
     assertDeepEquals(['13'], idList);
     assertEquals('0.5', dragElement.style.opacity);
+    const pill = document.body.querySelector<HTMLElement>(
+        '.bookmark-drag-pill-wrapper.touch');
+    assertTrue(!!pill);
+    assertEquals(null, pill.querySelector('.bookmark-drag-pill-count'));
+    assertEquals(
+        `translate3d(${Math.floor(startPt.x) - 86}px, ` +
+            `${Math.floor(startPt.y) - 36}px, 0px)`,
+        pill.style.transform);
 
     dndManager.getDragInfoForTesting()!.setNativeDragData(
         createDragData(idList));
@@ -691,14 +703,20 @@ suite('drag and drop', function() {
     dispatchDragEvent('dragend', dragElement);
     assertTrue(dndManager.getDragInfoForTesting()!.isDragValid());
 
-    // `touchmove` suppresses scrolling and hit-tests across shadow DOM.
+    // `touchmove` suppresses scrolling, moves the pill, and hit-tests across
+    // shadow DOM.
     const moveEvent = dispatchTouchEvent('touchmove', document.body, [
       aboveTargetPt,
     ]);
     assertTrue(moveEvent.defaultPrevented);
+    assertEquals(
+        `translate3d(${aboveTargetPt.x - 86}px, ${aboveTargetPt.y - 36}px, ` +
+            '0px)',
+        pill.style.transform);
     assertDragStyle(dragTarget, DragStyle.ABOVE);
 
-    // `touchend` suppresses click, dispatches `drop`, and restores opacity.
+    // `touchend` suppresses click, dispatches `drop`, removes the pill, and
+    // restores opacity.
     setDebouncerForTesting();
     const endEvent =
         dispatchTouchEvent('touchend', document.body, [], [aboveTargetPt]);
@@ -709,7 +727,257 @@ suite('drag and drop', function() {
     assertEquals('1', dropParentId);
     assertEquals(1, dropIndex);
     assertEquals('', dragElement.style.opacity);
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
     assertDragStyle(dragTarget, DragStyle.NONE);
+  });
+
+  test(
+      'touch drag pill renders folder icon, count badge, and RTL coords',
+      async function() {
+        dndManager.setTouchDragEnabledForTesting(true);
+        const prevDir = document.documentElement.dir;
+        document.documentElement.dir = 'rtl';
+        try {
+          // Multi-item drag starting on a folder shows folder icon + badge.
+          store.data.selection.items = new Set(['14', '13']);
+          const folderElement = getListItem('14');
+          const startPt = middleOfNode(folderElement);
+          dispatchTouchEvent('touchstart', folderElement, [startPt]);
+          await bookmarkManagerApi.whenCalled('startDrag');
+
+          const pill = document.body.querySelector<HTMLElement>(
+              '.bookmark-drag-pill-wrapper.touch');
+          assertTrue(!!pill);
+          assertTrue(!!pill.querySelector('.bookmark-drag-pill-icon.folder'));
+          assertEquals(
+              '2',
+              pill.querySelector('.bookmark-drag-pill-count')!.textContent);
+          assertEquals(
+              `translate3d(${Math.floor(startPt.x) - 86}px, ` +
+                  `${Math.floor(startPt.y) - 36}px, 0px)`,
+              pill.style.transform);
+
+          dispatchTouchEvent('touchcancel', document.body, [], [startPt]);
+          assertEquals(
+              null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+        } finally {
+          document.documentElement.dir = prevDir;
+        }
+      });
+
+  test('android mouse drag keeps HTML5 drag alive with pill', async function() {
+    function createSpyDataTransfer() {
+      const dt = new DataTransfer();
+      let effectAllowed = '';
+      let dropEffect = '';
+      Object.defineProperty(dt, 'effectAllowed', {
+        set(v: string) {
+          effectAllowed = v;
+        },
+        get() {
+          return effectAllowed;
+        },
+      });
+      Object.defineProperty(dt, 'dropEffect', {
+        set(v: string) {
+          dropEffect = v;
+        },
+        get() {
+          return dropEffect;
+        },
+      });
+      return {
+        dt,
+        getEffectAllowed: () => effectAllowed,
+        getDropEffect: () => dropEffect,
+      };
+    }
+
+    // On Desktop (`useInPageDrag_ === false`), `dragstart` still prevents
+    // default HTML5 drag and does not create a pill or call `setDragImage()`.
+    const singleElement = getListItem('13');
+    const desktopSpy = createSpyDataTransfer();
+    let desktopDragImageCalled = false;
+    desktopSpy.dt.setDragImage = () => {
+      desktopDragImageCalled = true;
+    };
+    const desktopStart =
+        dispatchDragEvent('dragstart', singleElement, undefined, desktopSpy.dt);
+    assertTrue(desktopStart.defaultPrevented);
+    assertFalse(desktopDragImageCalled);
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    dispatchDragEvent('dragend', singleElement);
+    bookmarkManagerApi.resetResolver('startDrag');
+
+    dndManager.setTouchDragEnabledForTesting(true);
+
+    // Single URL bookmark sets both `text/plain` and `text/uri-list`, uses the
+    // non-touch pill snapshot with `aria-hidden="true"`, and passes Desktop's
+    // (86, 36) anchor offset.
+    document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    const singleSpy = createSpyDataTransfer();
+    const dragImageCalls: Array<{img: Element, x: number, y: number}> = [];
+    singleSpy.dt.setDragImage = (img: Element, x: number, y: number) => {
+      assertTrue(img.isConnected);
+      dragImageCalls.push({img, x, y});
+    };
+    const singleStart =
+        dispatchDragEvent('dragstart', singleElement, undefined, singleSpy.dt);
+
+    assertFalse(singleStart.defaultPrevented);
+    assertEquals('all', singleSpy.getEffectAllowed());
+    assertEquals(
+        store.data.nodes['13']!.url, singleSpy.dt.getData('text/plain'));
+    assertEquals(
+        store.data.nodes['13']!.url, singleSpy.dt.getData('text/uri-list'));
+    assertEquals(1, dragImageCalls.length);
+    const singleCall = dragImageCalls[0]!;
+    assertEquals(86, singleCall.x);
+    assertEquals(36, singleCall.y);
+    assertFalse((singleCall.img as HTMLElement).classList.contains('touch'));
+    assertEquals('true', singleCall.img.getAttribute('aria-hidden'));
+    assertEquals(
+        null,
+        (singleCall.img as HTMLElement)
+            .querySelector('.bookmark-drag-pill-count'));
+    const singleIdList = await bookmarkManagerApi.whenCalled('startDrag');
+    dndManager.getDragInfoForTesting()!.setNativeDragData(
+        createDragData(singleIdList));
+
+    // Offscreen pill snapshot stays attached until the next animation frame
+    // for Blink's `DataTransfer::CreateDragImage()`, then is cleaned up while
+    // the active drag stays valid.
+    assertEquals(
+        singleCall.img,
+        document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    assertTrue(dndManager.getDragInfoForTesting()!.isDragValid());
+
+    dispatchDragEvent('dragend', singleElement);
+    bookmarkManagerApi.resetResolver('startDrag');
+
+    // Single `javascript:` bookmarklet sets `text/plain` only and skips
+    // `text/uri-list`, matching Desktop's `BookmarkNodeData::Write()`.
+    const origUrl = store.data.nodes['13']!.url;
+    store.data.nodes['13']!.url = 'javascript:alert(1)';
+    try {
+      document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+      const jsSpy = createSpyDataTransfer();
+      jsSpy.dt.setDragImage = (img: Element) => {
+        assertTrue(img.isConnected);
+      };
+      const jsStart =
+          dispatchDragEvent('dragstart', singleElement, undefined, jsSpy.dt);
+      assertFalse(jsStart.defaultPrevented);
+      assertEquals('copyMove', jsSpy.getEffectAllowed());
+      assertEquals('javascript:alert(1)', jsSpy.dt.getData('text/plain'));
+      assertEquals('', jsSpy.dt.getData('text/uri-list'));
+      dispatchDragEvent('dragend', singleElement);
+      bookmarkManagerApi.resetResolver('startDrag');
+    } finally {
+      store.data.nodes['13']!.url = origUrl;
+    }
+
+    // Single folder mouse drag leaves `text/plain` and `text/uri-list` empty
+    // (avoiding plain-text/URI exposure to inputs or external apps) and renders
+    // `.bookmark-drag-pill-icon.folder`.
+    store.data.nodes['14']!.title = 'Work Folder';
+    const folderElement = getListItem('14');
+    document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    const folderSpy = createSpyDataTransfer();
+    let folderImg: Element|null = null;
+    folderSpy.dt.setDragImage = (img: Element) => {
+      assertTrue(img.isConnected);
+      folderImg = img;
+    };
+    const folderStart =
+        dispatchDragEvent('dragstart', folderElement, undefined, folderSpy.dt);
+    assertFalse(folderStart.defaultPrevented);
+    assertEquals('move', folderSpy.getEffectAllowed());
+    assertEquals('', folderSpy.dt.getData('text/plain'));
+    assertEquals('', folderSpy.dt.getData('text/uri-list'));
+    assertTrue(!!folderImg);
+    assertEquals(
+        folderImg, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    assertTrue(!!(folderImg as HTMLElement)
+                     .querySelector('.bookmark-drag-pill-icon.folder'));
+    dispatchDragEvent('dragend', folderElement);
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    bookmarkManagerApi.resetResolver('startDrag');
+
+    // Unmodifiable / policy-disabled Android mouse drag still calls
+    // `preventDefault()` and creates no pill.
+    store.data.prefs.canEdit = false;
+    store.notifyObservers();
+    document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    const uneditableSpy = createSpyDataTransfer();
+    const uneditableStart = dispatchDragEvent(
+        'dragstart', singleElement, undefined, uneditableSpy.dt);
+    assertTrue(uneditableStart.defaultPrevented);
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    store.data.prefs.canEdit = true;
+    store.notifyObservers();
+
+    // Multi-item mouse drag includes count badge and leaves `text/plain` and
+    // `text/uri-list` empty.
+    store.data.selection.items = new Set(['13', '15']);
+    const dragElement = getListItem('13');
+    const dragTarget = getListItem('12');
+    document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+    const multiSpy = createSpyDataTransfer();
+    let multiImg: Element|null = null;
+    multiSpy.dt.setDragImage = (img: Element) => {
+      assertTrue(img.isConnected);
+      multiImg = img;
+    };
+    const multiStart =
+        dispatchDragEvent('dragstart', dragElement, undefined, multiSpy.dt);
+
+    assertFalse(multiStart.defaultPrevented);
+    assertEquals('move', multiSpy.getEffectAllowed());
+    assertEquals('', multiSpy.dt.getData('text/plain'));
+    assertEquals('', multiSpy.dt.getData('text/uri-list'));
+    assertTrue(!!multiImg);
+    assertEquals(
+        '2',
+        (multiImg as HTMLElement)
+            .querySelector('.bookmark-drag-pill-count')!.textContent);
+
+    const idList = await bookmarkManagerApi.whenCalled('startDrag');
+    dndManager.getDragInfoForTesting()!.setNativeDragData(
+        createDragData(idList));
+
+    // `dragover` sets `dropEffect` based on target validity.
+    const overSpy = createSpyDataTransfer();
+    const overTarget = topLeftOfNode(dragTarget);
+    dispatchDragEvent('dragover', dragTarget, overTarget, overSpy.dt);
+    assertEquals('move', overSpy.getDropEffect());
+
+    const invalidSpy = createSpyDataTransfer();
+    dispatchDragEvent('dragover', dragElement, undefined, invalidSpy.dt);
+    assertEquals('none', invalidSpy.getDropEffect());
+
+    assertEquals(
+        multiImg, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+    dispatchDragEvent('dragend', dragElement);
+    assertEquals(
+        null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+
+    // External HTML5 `dragover` after a touch gesture (when
+    // `lastPointerWasTouch_` is true and `dragInfo_` is invalid) still sets
+    // `dropEffect = 'none'`.
+    dispatchTouchEvent('touchstart', dragElement, [middleOfNode(dragElement)]);
+    dispatchTouchEvent(
+        'touchcancel', document.body, [], [middleOfNode(dragElement)]);
+    const externalSpy = createSpyDataTransfer();
+    dispatchDragEvent('dragover', dragTarget, overTarget, externalSpy.dt);
+    assertEquals('none', externalSpy.getDropEffect());
   });
 
   test('synthetic touch drag cancels on touch slop movement', function() {
@@ -962,6 +1230,8 @@ suite('drag and drop', function() {
         mouseDownTimerProxy.immediatelyResolveTimeouts = true;
         document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
         assertEquals('', dragElement.style.opacity);
+        assertEquals(
+            null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
         assertFalse(dndManager.getDragInfoForTesting()!.isDragValid());
         assertDragStyle(dragTarget, DragStyle.NONE);
 
@@ -979,9 +1249,11 @@ suite('drag and drop', function() {
         cancelTimerProxy.immediatelyResolveTimeouts = true;
         dispatchTouchEvent('touchcancel', document.body, [], [startPt]);
         assertEquals('', dragElement.style.opacity);
+        assertEquals(
+            null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
         assertFalse(dndManager.getDragInfoForTesting()!.isDragValid());
 
-        // `destroy()` clears active drop indicators and opacity.
+        // `destroy()` clears active drop indicators, pill, and opacity.
         const destroyTimerProxy = new TestTimerProxy();
         destroyTimerProxy.immediatelyResolveTimeouts = false;
         dndManager.setTimerProxyForTesting(destroyTimerProxy);
@@ -991,9 +1263,13 @@ suite('drag and drop', function() {
             createDragData(['13']));
         dispatchTouchEvent('touchmove', document.body, [aboveTargetPt]);
         assertDragStyle(dragTarget, DragStyle.ABOVE);
+        assertTrue(
+            !!document.body.querySelector('.bookmark-drag-pill-wrapper'));
 
         dndManager.destroy();
         assertEquals('', dragElement.style.opacity);
+        assertEquals(
+            null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
         assertDragStyle(dragTarget, DragStyle.NONE);
       });
 
@@ -1110,6 +1386,8 @@ suite('drag and drop', function() {
           // Do NOT call `setTouchDragEnabledForTesting()` — verify
           // `DndManager.init()` enabled it automatically from the proxy.
           dispatchTouchEvent('touchstart', dragElement, [startPt]);
+          assertTrue(
+              !!document.body.querySelector('.bookmark-drag-pill-wrapper'));
           assertEquals('0.5', dragElement.style.opacity);
 
           dispatchTouchEvent('touchmove', document.body, [aboveTargetPt]);
@@ -1119,7 +1397,30 @@ suite('drag and drop', function() {
           dispatchTouchEvent('touchend', document.body, [], [aboveTargetPt]);
           assertDeepEquals(
               ['13', '1', 1], await bookmarksApi.whenCalled('move'));
+          assertEquals(
+              null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
           assertEquals('', dragElement.style.opacity);
+
+          // End-to-end Android HTML5 mouse drag + drop against
+          // `BookmarkManagerApiProxyAndroid`.
+          bookmarksApi.reset();
+          document.dispatchEvent(new MouseEvent('mousedown', {bubbles: true}));
+          const dt = new DataTransfer();
+          const mouseStart =
+              dispatchDragEvent('dragstart', dragElement, undefined, dt);
+          assertFalse(mouseStart.defaultPrevented);
+
+          dispatchDragEvent('dragover', dragTarget, aboveTargetPt, dt);
+          assertDragStyle(dragTarget, DragStyle.ABOVE);
+
+          setDebouncerForTesting();
+          dispatchDragEvent('drop', dragTarget, aboveTargetPt, dt);
+          assertDeepEquals(
+              ['13', '1', 1], await bookmarksApi.whenCalled('move'));
+          dispatchDragEvent('dragend', dragElement);
+          assertEquals(
+              null, document.body.querySelector('.bookmark-drag-pill-wrapper'));
+          assertDragStyle(dragTarget, DragStyle.NONE);
 
           // `destroy()` cancels pending timers and detaches
           // `onDragEnter`/`onDragLeave` listeners so later proxy drags do not
