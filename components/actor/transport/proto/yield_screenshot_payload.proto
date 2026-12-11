@@ -1,0 +1,46 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+syntax = "proto3";
+
+option optimize_for = LITE_RUNTIME;
+
+package actor.proto;
+
+import "google/protobuf/timestamp.proto";
+
+// Encrypted viewport screenshot payload stored in TabContext storage and
+// referenced by `YieldScreenshot.tab_context_item`. Carries the encoded image
+// bytes, allowlisted raster format, dimensions, and optional expiry inside
+// authenticated ciphertext so consumers can validate them before rendering.
+// Never sent inline on the actuation transport wire.
+// Next ID: 6
+message YieldScreenshotPayload {
+  // Allowlisted raster image formats safe for inline client rendering.
+  // Numeric values match `YieldScreenshot.ImageFormat` in
+  // `actuation_transport.proto`.
+  enum ImageFormat {
+    IMAGE_FORMAT_UNSPECIFIED = 0;
+    IMAGE_FORMAT_WEBP = 1;
+    IMAGE_FORMAT_JPEG = 2;
+    IMAGE_FORMAT_PNG = 3;
+  }
+
+  // Encoded raster viewport image bytes.
+  bytes image_data = 1 [debug_redact = true];
+
+  // Raster image format of `image_data`.
+  ImageFormat format = 2;
+
+  // Encoded image width in pixels.
+  int32 width_px = 3;
+
+  // Encoded image height in pixels.
+  int32 height_px = 4;
+
+  // Optional expiration time after which clients should stop rendering the
+  // screenshot. Unset when no shorter expiry beyond the TabContext
+  // container/key lifetime applies.
+  google.protobuf.Timestamp expire_time = 5;
+}

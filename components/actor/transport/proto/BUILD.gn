@@ -41,3 +41,9 @@ proto_library("credential_selection_picker_proto") {
   deps = [ "//third_party/protobuf:timestamp_proto" ]
   proto_in_dir = "//"
 }
+
+proto_library("yield_screenshot_payload_proto") {
+  sources = [ "yield_screenshot_payload.proto" ]
+  deps = [ "//third_party/protobuf:timestamp_proto" ]
+  proto_in_dir = "//"
+}
