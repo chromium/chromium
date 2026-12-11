@@ -794,13 +794,13 @@ const net::NetworkTrafficAnnotationTag kTrafficAnnotation =
     return;
   }
   _isAIMAllowed = aimAllowed;
-  if (_mediatorSetUp && _aiModeButtonServiceIOS) {
+  if (!_mediatorSetUp) {
+    return;
+  }
+  if (_aiModeButtonServiceIOS) {
     _aiModeButtonServiceIOS->RecordEntrypointShown(aimAllowed);
   }
-  // Only update the modules if the mediator has already been set up.
-  if (IsAIMEligibilityRefreshNTPModulesEnabled() && _mediatorSetUp) {
-    [self.NTPContentDelegate updateModuleVisibility];
-  }
+  [self.NTPContentDelegate updateModuleVisibility];
 }
 
 // Updates the availability of the AI Mode buttons in the Quick Actions row

@@ -580,12 +580,6 @@ BASE_DECLARE_FEATURE(kAIMNTPEntrypointTablet);
 // Returns true if the AIMNTPEntrypointTablet feature is enabled.
 bool IsAIMNTPEntrypointTabletEnabled();
 
-// Enables the AIMEligibilityRefreshNTPModules feature.
-BASE_DECLARE_FEATURE(kAIMEligibilityRefreshNTPModules);
-
-// Returns true if the AIMEligibilityRefreshNTPModules feature is enabled.
-bool IsAIMEligibilityRefreshNTPModulesEnabled();
-
 // Feature flag to enable the Assistant Container.
 BASE_DECLARE_FEATURE(kAssistantContainer);
 

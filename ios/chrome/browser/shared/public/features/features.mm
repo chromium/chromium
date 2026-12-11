@@ -724,13 +724,6 @@ bool IsAIMNTPEntrypointTabletEnabled() {
   return base::FeatureList::IsEnabled(kAIMNTPEntrypointTablet);
 }
 
-BASE_FEATURE(kAIMEligibilityRefreshNTPModules,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsAIMEligibilityRefreshNTPModulesEnabled() {
-  return base::FeatureList::IsEnabled(kAIMEligibilityRefreshNTPModules);
-}
-
 BASE_FEATURE(kAssistantContainer, base::FEATURE_DISABLED_BY_DEFAULT);
 
 const char kAssistantContainerParam[] = "kAssistantContainerParam";

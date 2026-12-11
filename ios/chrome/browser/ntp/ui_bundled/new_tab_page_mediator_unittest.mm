@@ -483,10 +483,7 @@ TEST_F(NewTabPageMediatorTest, TestAIMEligible) {
 TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleBeforeSetUp) {
   SetFuseboxEligible(true);
 
-  scoped_feature_list_.InitWithFeatures(
-      /*enabled_featured=*/{kAIMEligibilityRefreshNTPModules,
-                            kAIMNTPEntrypointTablet},
-      /*disabled_features=*/{});
+  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with non eligible.
   base::RepeatingClosure callback;
   EXPECT_CALL(*aim_eligibility_service_,
@@ -533,10 +530,7 @@ TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleBeforeSetUp) {
 TEST_F(NewTabPageMediatorTest, TestAIMBecomeEligibleAfterSetUp) {
   SetFuseboxEligible(true);
 
-  scoped_feature_list_.InitWithFeatures(
-      /*enabled_featured=*/{kAIMEligibilityRefreshNTPModules,
-                            kAIMNTPEntrypointTablet},
-      /*disabled_features=*/{});
+  scoped_feature_list_.InitAndEnableFeature(kAIMNTPEntrypointTablet);
   // Setup with non eligible.
   base::RepeatingClosure callback;
   EXPECT_CALL(*aim_eligibility_service_,

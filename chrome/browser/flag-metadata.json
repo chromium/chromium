@@ -244,11 +244,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "aim-eligibility-refresh-ntp-modules",
-    "owners": [ "christianxu@chromium.org", "bling-search@google.com" ],
-    "expiry_milestone": 149
-  },
-  {
     "name": "aim-entry-point-direct-navigation",
     "owners": [
       "pauladedeji@google.com",

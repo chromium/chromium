@@ -24,11 +24,6 @@ inline constexpr char kAIHubNewBadgeName[] = "AI Hub New Badge";
 inline constexpr char kAIHubNewBadgeDescription[] =
     "Enables showing a new badge on the AI Hub button in the toolbar.";
 
-inline constexpr char kAIMEligibilityRefreshNTPModulesName[] =
-    "AIMEligibilityRefreshNTPModules";
-inline constexpr char kAIMEligibilityRefreshNTPModulesDescription[] =
-    "Enables the AIMEligibilityRefreshNTPModules feature.";
-
 inline constexpr char kAIMNTPEntrypointTabletName[] = "AIMNTPEntrypointTablet";
 inline constexpr char kAIMNTPEntrypointTabletDescription[] =
     "Enables the AIMNTPEntrypointTablet feature.";
