@@ -7,11 +7,14 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/features.h"
 #include "content/browser/permissions/permission_controller_impl.h"
+#include "content/browser/permissions/permission_util.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/document_user_data.h"
@@ -20,6 +23,8 @@
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
@@ -101,6 +106,26 @@ GeolocationPermissionLevel GetPermissionLevel(
   return permission_result.status == blink::mojom::PermissionStatus::GRANTED
              ? GeolocationPermissionLevel::kPrecise
              : GeolocationPermissionLevel::kDenied;
+}
+
+// Resolves the `RenderFrameHost` whose browser-level geolocation permission
+// backs `render_frame_host`. GuestViews in a guest `StoragePartition` (e.g.
+// <webview> and <controlledframe>) delegate geolocation grants to their
+// embedder frame, so walk out of any guest frame trees to the enclosing
+// attached non-guest embedder frame.
+RenderFrameHost* GetPermissionObservingFrameHost(
+    RenderFrameHost* render_frame_host) {
+  RenderFrameHost* current = render_frame_host;
+  while (current &&
+         current->GetSiteInstance()->GetSecurityPrincipal().IsGuest()) {
+    // Exclude prospective owners: an unattached guest can report a prospective
+    // owner that has not attached it and may change before attachment, so match
+    // `GuestViewBase::embedder_rfh()` by resolving only attached embedders.
+    current =
+        static_cast<RenderFrameHostImpl*>(current->GetMainFrame())
+            ->GetParentOrOuterDocumentOrEmbedderExcludingProspectiveOwners();
+  }
+  return current;
 }
 }  // namespace
 
@@ -207,18 +232,23 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
   GeolocationPermissionLevel permission_level =
       GetPermissionLevel(permission_result);
 
+  RenderFrameHost* permission_rfh =
+      GetPermissionObservingFrameHost(&render_frame_host());
   device::mojom::GeolocationContext* geolocation_context =
       GetGeolocationContext();
   if (permission_level == GeolocationPermissionLevel::kDenied ||
-      !geolocation_context) {
+      !geolocation_context || !permission_rfh) {
     std::move(callback).Run(blink::mojom::PermissionStatus::DENIED);
     return;
   }
 
+  CHECK_EQ(permission_rfh->GetBrowserContext(),
+           render_frame_host().GetBrowserContext());
+
   requesting_origin_ =
       render_frame_host().GetMainFrame()->GetLastCommittedOrigin();
-  auto requesting_url =
-      render_frame_host().GetMainFrame()->GetLastCommittedURL();
+  const GURL observing_origin_url = PermissionUtil::GetLastCommittedOriginAsURL(
+      permission_rfh->GetMainFrame());
 
   bool has_precise_permission =
       permission_level == GeolocationPermissionLevel::kPrecise;
@@ -244,8 +274,8 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
               PermissionDescriptorUtil::
                   CreatePermissionDescriptorForPermissionType(
                       blink::PermissionType::GEOLOCATION),
-              /*render_process_host=*/nullptr, &render_frame_host(),
-              requesting_url,
+              /*render_process_host=*/nullptr, permission_rfh,
+              observing_origin_url,
               /*should_include_device_status=*/false,
               base::BindRepeating(
                   &GeolocationServiceImpl::HandlePermissionResultChange,

@@ -2603,4 +2603,80 @@ IN_PROC_BROWSER_TEST_F(ControlledFrameLocalNetworkAccessBrowserTest,
   }
 }
 
+class ControlledFrameGeolocationRevocationBrowserTest
+    : public ControlledFrameTestBase,
+      public testing::WithParamInterface<ContentSetting> {};
+
+IN_PROC_BROWSER_TEST_P(ControlledFrameGeolocationRevocationBrowserTest,
+                       EmbedderRevocationStopsGuestWatchPosition) {
+  device::ScopedGeolocationOverrider overrider(/*latitude=*/1.0,
+                                               /*longitude=*/2.0);
+  web_app::ManifestBuilder manifest_builder;
+  manifest_builder.AddPermissionsPolicyWildcard(
+      network::mojom::PermissionsPolicyFeature::kGeolocation);
+
+  auto [app_frame, controlled_frame] =
+      InstallAndOpenIwaThenCreateControlledFrame(
+          /*controlled_frame_host_name=*/"guest.com", "/empty.html",
+          manifest_builder);
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+
+  const GURL embedder_url = app_frame->GetLastCommittedOrigin().GetURL();
+  auto* settings_map = HostContentSettingsMapFactory::GetForProfile(profile());
+  settings_map->SetContentSettingDefaultScope(embedder_url, embedder_url,
+                                              ContentSettingsType::GEOLOCATION,
+                                              CONTENT_SETTING_ALLOW);
+  ASSERT_TRUE(content::ExecJs(app_frame, R"(
+    document.querySelector('controlledframe').addEventListener(
+        'permissionrequest', (e) => {
+          if (e.permission === 'geolocation') {
+            e.request.allow();
+          } else {
+            e.request.deny();
+          }
+        });
+  )"));
+
+  ASSERT_EQ("1,2", content::EvalJs(controlled_frame, R"(
+    new Promise((resolve, reject) => {
+      let receivedInitial = false;
+      window.watchErrorPromise = new Promise((resolveError) => {
+        window.resolveWatchError = resolveError;
+      });
+      navigator.geolocation.watchPosition(
+        (pos) => {
+          if (!receivedInitial) {
+            receivedInitial = true;
+            resolve(`${pos.coords.latitude},${pos.coords.longitude}`);
+          }
+        },
+        (err) => {
+          window.resolveWatchError(err.code);
+          if (!receivedInitial) {
+            reject(`ERROR:${err.code}:${err.message}`);
+          }
+        });
+    });
+  )"));
+  EXPECT_EQ(1u, overrider.GetGeolocationInstanceCount());
+
+  // Revoking or resetting embedder geolocation permission must immediately stop
+  // the guest's active watchPosition with PERMISSION_DENIED (1) and close the
+  // connection.
+  settings_map->SetContentSettingDefaultScope(
+      embedder_url, embedder_url, ContentSettingsType::GEOLOCATION, GetParam());
+  EXPECT_EQ(1, content::EvalJs(controlled_frame, "window.watchErrorPromise"));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return overrider.GetGeolocationInstanceCount() == 0u; }));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    ControlledFrameGeolocationRevocationBrowserTest,
+    testing::Values(CONTENT_SETTING_BLOCK, CONTENT_SETTING_DEFAULT),
+    [](const testing::TestParamInfo<ContentSetting>& info) {
+      return info.param == CONTENT_SETTING_BLOCK ? "Block" : "ResetToDefault";
+    });
+
 }  // namespace controlled_frame

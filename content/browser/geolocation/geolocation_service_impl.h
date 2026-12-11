@@ -100,8 +100,8 @@ class CONTENT_EXPORT GeolocationServiceImpl
   std::unique_ptr<PermissionController::PermissionSubscription>
       permission_subscription_;
 
-  // Tracks the origin for which a granted permission is being observed. Used to
-  // terminate access upon permission revocation.
+  // Tracks the origin bound to `GeolocationContext`. Used to update or
+  // terminate access upon permission changes.
   url::Origin requesting_origin_;
 
   // Along with each `GeolocationService` receiver, store a

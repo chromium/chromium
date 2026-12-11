@@ -6,13 +6,16 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
@@ -22,15 +25,20 @@
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/public/browser/browser_plugin_guest_delegate.h"
 #include "content/public/browser/device_service.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/security_principal.h"
+#include "content/public/browser/site_instance.h"
+#include "content/public/browser/storage_partition_config.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/mock_permission_manager.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/test/test_render_frame_host.h"
+#include "content/test/test_web_contents.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "services/device/public/mojom/geolocation.mojom.h"
@@ -85,8 +93,11 @@ class TestPermissionManager : public MockPermissionManager {
                   request_description.permissions[0]),
               expected_permission_type_);
     EXPECT_TRUE(request_description.user_gesture);
+    ++request_count_;
     request_callback_.Run(std::move(callback));
   }
+
+  int request_count() const { return request_count_; }
 
   void SetRequestCallback(
       base::RepeatingCallback<void(PermissionCallback)> request_callback) {
@@ -97,10 +108,42 @@ class TestPermissionManager : public MockPermissionManager {
     expected_permission_type_ = type;
   }
 
+  void OnPermissionStatusChangeSubscriptionAdded(
+      PermissionController::SubscriptionId subscription_id) override {
+    last_subscription_id_ = subscription_id;
+  }
+
+  PermissionResultSubscription* last_subscription() {
+    return subscriptions() ? subscriptions()->Lookup(last_subscription_id_)
+                           : nullptr;
+  }
+
  private:
   base::RepeatingCallback<void(PermissionCallback)> request_callback_;
   blink::PermissionType expected_permission_type_ =
       blink::PermissionType::GEOLOCATION;
+  PermissionController::SubscriptionId last_subscription_id_;
+  int request_count_ = 0;
+};
+
+class TestGuestDelegate : public BrowserPluginGuestDelegate {
+ public:
+  explicit TestGuestDelegate(WebContents* owner_web_contents)
+      : owner_web_contents_(owner_web_contents) {}
+
+  WebContents* GetOwnerWebContents() override { return owner_web_contents_; }
+
+  RenderFrameHost* GetProspectiveOuterDocument() override {
+    return owner_web_contents_->GetPrimaryMainFrame();
+  }
+
+  base::WeakPtr<BrowserPluginGuestDelegate> GetGuestDelegateWeakPtr() override {
+    return weak_factory_.GetWeakPtr();
+  }
+
+ private:
+  raw_ptr<WebContents> owner_web_contents_;
+  base::WeakPtrFactory<TestGuestDelegate> weak_factory_{this};
 };
 
 class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
@@ -180,6 +223,10 @@ class GeolocationServiceTestBase : public RenderViewHostImplTestHarness {
         GetBrowserContext()->GetPermissionControllerDelegate());
   }
 
+  device::ScopedGeolocationOverrider* geolocation_overrider() {
+    return geolocation_overrider_.get();
+  }
+
  private:
   std::unique_ptr<device::ScopedGeolocationOverrider> geolocation_overrider_;
   raw_ptr<RenderFrameHost> embedded_rfh_ = nullptr;
@@ -200,6 +247,37 @@ class GeolocationServiceTest : public base::test::WithFeatureOverride,
   GeolocationServiceTest()
       : base::test::WithFeatureOverride(
             content_settings::features::kApproximateGeolocationPermission) {}
+
+ protected:
+  void GrantGeolocationPermission() {
+    permission_manager()->SetRequestCallback(
+        base::BindRepeating([](PermissionCallback permission_callback) {
+          std::move(permission_callback)
+              .Run({MakePreciseGrantedPermissionResult()});
+        }));
+  }
+
+  TestWebContents* AttachGuestWebContents(WebContentsImpl* outer_web_contents,
+                                          RenderFrameHost* outer_rfh,
+                                          const std::string& partition_domain,
+                                          const GURL& url) {
+    const StoragePartitionConfig kGuestPartitionConfig =
+        StoragePartitionConfig::Create(GetBrowserContext(), partition_domain,
+                                       "test-partition", /*in_memory=*/true);
+    std::unique_ptr<TestWebContents> guest_web_contents =
+        TestWebContents::Create(
+            GetBrowserContext(),
+            SiteInstance::CreateForGuest(GetBrowserContext(),
+                                         kGuestPartitionConfig));
+    TestWebContents* guest_contents_ptr = guest_web_contents.get();
+    NavigationSimulator::NavigateAndCommitFromBrowser(guest_contents_ptr, url);
+    TestRenderFrameHost* placeholder =
+        static_cast<TestRenderFrameHost*>(outer_rfh)->AppendChild(
+            partition_domain);
+    outer_web_contents->AttachInnerWebContents(
+        std::move(guest_web_contents), placeholder, /*is_full_page=*/false);
+    return guest_contents_ptr;
+  }
 };
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(GeolocationServiceTest);
@@ -269,6 +347,13 @@ TEST_P(GeolocationServiceTest, PermissionGrantedSync) {
   const auto& position = *result_future.Get()->get_position();
   EXPECT_DOUBLE_EQ(kMockLatitude, position.latitude);
   EXPECT_DOUBLE_EQ(kMockLongitude, position.longitude);
+
+  // Cross-origin subframes must keep subscribing with the main frame's origin.
+  PermissionResultSubscription* subscription =
+      permission_manager()->last_subscription();
+  ASSERT_TRUE(subscription);
+  EXPECT_EQ(GURL("https://www.google.com/"), subscription->requesting_origin);
+  EXPECT_EQ(GURL("https://www.google.com/"), subscription->embedding_origin);
 }
 
 TEST_P(GeolocationServiceTest, PermissionDeniedSync) {
@@ -811,6 +896,152 @@ TEST_P(GeolocationServiceDocumentLifetimeTest,
   // Deleting again with no GeolocationServiceImpl attached must be a no-op.
   static_cast<RenderFrameHostImpl*>(rfh)->RenderFrameDeleted();
   EXPECT_EQ(GeolocationServiceImpl::GetForCurrentDocument(rfh), nullptr);
+}
+
+TEST_P(GeolocationServiceTest, DetachedGuestDeniedWhenPermissionGranted) {
+  TestGuestDelegate guest_delegate(web_contents());
+  const StoragePartitionConfig kGuestPartitionConfig =
+      StoragePartitionConfig::Create(GetBrowserContext(), "test-embedder",
+                                     "test-partition", /*in_memory=*/true);
+  WebContents::CreateParams guest_params(
+      GetBrowserContext(),
+      SiteInstance::CreateForGuest(GetBrowserContext(), kGuestPartitionConfig));
+  guest_params.guest_delegate = &guest_delegate;
+  std::unique_ptr<WebContents> guest_web_contents =
+      WebContents::Create(guest_params);
+  RenderFrameHost* guest_rfh = guest_web_contents->GetPrimaryMainFrame();
+  ASSERT_TRUE(guest_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
+  ASSERT_EQ(main_rfh(), guest_rfh->GetParentOrOuterDocumentOrEmbedder());
+  ASSERT_EQ(
+      nullptr,
+      static_cast<RenderFrameHostImpl*>(guest_rfh)
+          ->GetParentOrOuterDocumentOrEmbedderExcludingProspectiveOwners());
+
+  GrantGeolocationPermission();
+
+  mojo::Remote<blink::mojom::GeolocationService> guest_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(guest_rfh)->Bind(
+      guest_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<blink::mojom::PermissionStatus> create_geolocation_future;
+  guest_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise,
+      create_geolocation_future.GetCallback());
+
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+
+  ASSERT_EQ(blink::mojom::PermissionStatus::DENIED,
+            create_geolocation_future.Get());
+  EXPECT_EQ(1, permission_manager()->request_count());
+  EXPECT_EQ(nullptr, permission_manager()->last_subscription());
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_FALSE(
+      static_cast<WebContentsImpl*>(guest_web_contents.get())
+          ->IsCapabilityActive(WebContentsCapabilityType::kGeolocation));
+}
+
+TEST_P(GeolocationServiceTest,
+       NestedAttachedGuestSubscribesToOutermostEmbedder) {
+  CreateEmbeddedFrameAndGeolocationService(
+      /*allow_via_permissions_policy=*/true);
+  ASSERT_NE(embedded_rfh()->GetLastCommittedOrigin(),
+            main_rfh()->GetLastCommittedOrigin());
+
+  TestWebContents* outer_guest = AttachGuestWebContents(
+      static_cast<WebContentsImpl*>(web_contents()), embedded_rfh(),
+      "outer-embedder", GURL("https://outer-guest.example/"));
+  TestWebContents* inner_guest = AttachGuestWebContents(
+      outer_guest, outer_guest->GetPrimaryMainFrame(), "inner-embedder",
+      GURL("https://inner-guest.example/"));
+
+  const GURL kInnerChildUrl("https://inner-child.example/child");
+  network::ParsedPermissionsPolicy child_policy = {
+      {network::mojom::PermissionsPolicyFeature::kGeolocation,
+       std::vector{*network::OriginWithPossibleWildcards::FromOrigin(
+           url::Origin::Create(kInnerChildUrl))},
+       /*self_if_matches=*/std::nullopt,
+       /*matches_all_origins=*/false,
+       /*matches_opaque_src=*/false}};
+  RenderFrameHost* guest_rfh =
+      RenderFrameHostTester::For(inner_guest->GetPrimaryMainFrame())
+          ->AppendChildWithPolicy("", child_policy);
+  RenderFrameHostTester::For(guest_rfh)->InitializeRenderFrameIfNeeded();
+  auto navigation_simulator =
+      NavigationSimulator::CreateRendererInitiated(kInnerChildUrl, guest_rfh);
+  navigation_simulator->Commit();
+  guest_rfh = navigation_simulator->GetFinalRenderFrameHost();
+  ASSERT_NE(guest_rfh, inner_guest->GetPrimaryMainFrame());
+  ASSERT_TRUE(guest_rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest());
+
+  GrantGeolocationPermission();
+
+  mojo::Remote<blink::mojom::GeolocationService> guest_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(guest_rfh)->Bind(
+      guest_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<blink::mojom::PermissionStatus> create_geolocation_future;
+  guest_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise,
+      create_geolocation_future.GetCallback());
+  ASSERT_EQ(blink::mojom::PermissionStatus::GRANTED,
+            create_geolocation_future.Get());
+
+  PermissionResultSubscription* subscription =
+      permission_manager()->last_subscription();
+  ASSERT_TRUE(subscription);
+  EXPECT_EQ(embedded_rfh()->GetGlobalId(),
+            GlobalRenderFrameHostId(subscription->render_process_id,
+                                    subscription->render_frame_id));
+  EXPECT_EQ(GURL("https://www.google.com/"), subscription->requesting_origin);
+  EXPECT_EQ(GURL("https://www.google.com/"), subscription->embedding_origin);
+
+  TestFuture<GeopositionResultPtr> initial_position;
+  geolocation->QueryNextPosition(initial_position.GetCallback());
+  ASSERT_TRUE(initial_position.Get()->is_position());
+  EXPECT_DOUBLE_EQ(kMockLatitude,
+                   initial_position.Get()->get_position()->latitude);
+
+  // Verify `GeolocationContext` is keyed to the guest main frame origin rather
+  // than the child iframe's or embedder's origin.
+  inner_guest->GetGeolocationContext()->OnPermissionUpdated(
+      url::Origin::Create(kInnerChildUrl),
+      device::mojom::GeolocationPermissionLevel::kDenied);
+  inner_guest->GetGeolocationContext()->OnPermissionUpdated(
+      main_rfh()->GetLastCommittedOrigin(),
+      device::mojom::GeolocationPermissionLevel::kDenied);
+  TestFuture<GeopositionResultPtr> flush_future;
+  inner_guest->GetGeolocationContext()->QueryCachedPosition(
+      flush_future.GetCallback());
+  ASSERT_TRUE(flush_future.Wait());
+  EXPECT_EQ(1u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  // Wait for the next query to reach `FakeGeolocation` before revoking the
+  // embedder subscription so `OnPermissionUpdated()` tears down an active
+  // query.
+  TestFuture<GeopositionResultPtr> revoked_position;
+  geolocation->QueryNextPosition(revoked_position.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetQueryNextPositionCount() == 2u;
+  }));
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+
+  subscription->callback.Run(
+      PermissionResult(PermissionStatus::DENIED,
+                       PermissionStatusSource::UNSPECIFIED),
+      /*ignore_status_override=*/false);
+
+  ASSERT_TRUE(revoked_position.Get()->is_error());
+  EXPECT_EQ(device::mojom::GeopositionErrorCode::kPermissionDenied,
+            revoked_position.Get()->get_error()->error_code);
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_FALSE(
+      inner_guest->IsCapabilityActive(WebContentsCapabilityType::kGeolocation));
 }
 
 }  // namespace
