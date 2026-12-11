@@ -11,8 +11,10 @@
 #include <vector>
 
 #include "base/containers/flat_set.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
 #include "net/base/load_timing_info.h"
 #include "net/base/net_export.h"
 #include "net/cert/cert_database.h"
@@ -197,6 +199,17 @@ class NET_EXPORT SSLClientContext : public SSLConfigService::Observer,
   // observers.
   void ClearMatchingClientCertificate(
       const scoped_refptr<net::X509Certificate>& certificate);
+
+  // Clears the client certificate preferences, set by SetClientCertificate()
+  // between `begin_time` (inclusive) and `end_time` (exclusive), for all
+  // servers for which `server_filter` returns true.
+  //
+  // Note this method will synchronously call OnSSLConfigForServersChanged() on
+  // observers if any preference was cleared.
+  void ClearClientCertificates(
+      base::Time begin_time,
+      base::Time end_time,
+      base::FunctionRef<bool(const HostPortPair&)> server_filter);
 
   base::flat_set<HostPortPair> GetClientCertificateCachedServersForTesting()
       const {

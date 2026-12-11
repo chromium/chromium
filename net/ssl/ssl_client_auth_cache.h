@@ -6,11 +6,11 @@
 #define NET_SSL_SSL_CLIENT_AUTH_CACHE_H_
 
 #include <map>
-#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "net/base/host_port_pair.h"
 #include "net/base/net_export.h"
 #include "net/ssl/ssl_private_key.h"
@@ -39,7 +39,8 @@ class NET_EXPORT_PRIVATE SSLClientAuthCache {
   // Add a client certificate and private key for |server| to the cache. If
   // there is already a client certificate for |server|, it will be
   // overwritten. A NULL |client_cert| indicates a preference that no client
-  // certificate should be sent to |server|.
+  // certificate should be sent to `server`. Records the current time as the
+  // time the decision was added.
   void Add(const HostPortPair& server,
            scoped_refptr<X509Certificate> client_cert,
            scoped_refptr<SSLPrivateKey> private_key);
@@ -55,10 +56,20 @@ class NET_EXPORT_PRIVATE SSLClientAuthCache {
   // certificate decisions.
   base::flat_set<HostPortPair> GetCachedServers() const;
 
+  // Returns the HostPortPairs whose cached client certificate decisions were
+  // added between `begin_time` (inclusive) and `end_time` (exclusive). Looking
+  // up a decision does not change when it was added.
+  base::flat_set<HostPortPair> GetCachedServersAddedBetween(
+      base::Time begin_time,
+      base::Time end_time) const;
+
  private:
   typedef HostPortPair AuthCacheKey;
-  typedef std::pair<scoped_refptr<X509Certificate>,
-                    scoped_refptr<SSLPrivateKey>> AuthCacheValue;
+  struct AuthCacheValue {
+    scoped_refptr<X509Certificate> certificate;
+    scoped_refptr<SSLPrivateKey> private_key;
+    base::Time added_time;
+  };
   typedef std::map<AuthCacheKey, AuthCacheValue> AuthCacheMap;
 
   // internal representation of cache, an STL map.

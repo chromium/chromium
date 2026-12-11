@@ -4,7 +4,10 @@
 
 #include "net/ssl/ssl_client_auth_cache.h"
 
+#include <utility>
+
 #include "base/check.h"
+#include "base/time/time.h"
 #include "net/cert/x509_certificate.h"
 #include "net/ssl/ssl_private_key.h"
 
@@ -23,15 +26,16 @@ bool SSLClientAuthCache::Lookup(const HostPortPair& server,
   if (iter == cache_.end())
     return false;
 
-  *certificate = iter->second.first;
-  *private_key = iter->second.second;
+  *certificate = iter->second.certificate;
+  *private_key = iter->second.private_key;
   return true;
 }
 
 void SSLClientAuthCache::Add(const HostPortPair& server,
                              scoped_refptr<X509Certificate> certificate,
                              scoped_refptr<SSLPrivateKey> private_key) {
-  cache_[server] = std::pair(std::move(certificate), std::move(private_key));
+  cache_[server] = AuthCacheValue{std::move(certificate),
+                                  std::move(private_key), base::Time::Now()};
 
   // TODO(wtc): enforce a maximum number of entries.
 }
@@ -57,6 +61,19 @@ base::flat_set<HostPortPair> SSLClientAuthCache::GetCachedServers() const {
   keys.reserve(cache_.size());
   for (const auto& [key, _] : cache_) {
     keys.push_back(key);
+  }
+  // `cache_` is a std::map, so the keys are already sorted.
+  return base::flat_set<HostPortPair>(base::sorted_unique, std::move(keys));
+}
+
+base::flat_set<HostPortPair> SSLClientAuthCache::GetCachedServersAddedBetween(
+    base::Time begin_time,
+    base::Time end_time) const {
+  base::flat_set<HostPortPair>::container_type keys;
+  for (const auto& [key, value] : cache_) {
+    if (value.added_time >= begin_time && value.added_time < end_time) {
+      keys.push_back(key);
+    }
   }
   // `cache_` is a std::map, so the keys are already sorted.
   return base::flat_set<HostPortPair>(base::sorted_unique, std::move(keys));

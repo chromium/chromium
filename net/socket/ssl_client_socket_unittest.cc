@@ -17,6 +17,7 @@
 #include <tuple>
 #include <utility>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/containers/span_reader.h"
 #include "base/functional/bind.h"
@@ -34,6 +35,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -660,8 +662,11 @@ class ManySmallRecordsHttpResponse : public test_server::HttpResponse {
 
 class SSLClientSocketTest : public PlatformTest, public WithTaskEnvironment {
  public:
-  SSLClientSocketTest()
-      : socket_factory_(ClientSocketFactory::GetDefaultFactory()),
+  explicit SSLClientSocketTest(
+      base::test::TaskEnvironment::TimeSource time_source =
+          base::test::TaskEnvironment::TimeSource::DEFAULT)
+      : WithTaskEnvironment(time_source),
+        socket_factory_(ClientSocketFactory::GetDefaultFactory()),
         ssl_config_service_(
             std::make_unique<TestSSLConfigService>(SSLContextConfig())),
         cert_verifier_(std::make_unique<ParamRecordingMockCertVerifier>()),
@@ -4195,6 +4200,87 @@ TEST_F(SSLClientSocketTest, DontClearEmptyClientCertCache) {
   EXPECT_EQ(GetStringValueFromParams(entries[0], "host"),
             host_port_pair().ToString());
   EXPECT_FALSE(GetBooleanValueFromParams(entries[0], "is_cleared"));
+}
+
+TEST_F(SSLClientSocketTest, ClearClientCertificatesMatchingFilter) {
+  SSLServerConfig server_config;
+  // TLS 1.3 reports client certificate errors after the handshake, so test at
+  // TLS 1.2 for simplicity.
+  server_config.version_max = SSL_PROTOCOL_VERSION_TLS1_2;
+  server_config.client_cert_type = SSLServerConfig::REQUIRE_CLIENT_CERT;
+  ASSERT_TRUE(
+      StartEmbeddedTestServer(EmbeddedTestServer::CERT_OK, server_config));
+
+  base::FilePath certs_dir = GetTestCertsDirectory();
+  context_->SetClientCertificate(
+      host_port_pair(), ImportCertFromFile(certs_dir, "client_1.pem"),
+      key_util::LoadPrivateKeyOpenSSL(certs_dir.AppendASCII("client_1.key")));
+  // A null certificate records a decision to send no client certificate.
+  const HostPortPair kNoCertServerToClear("clear.test", 443);
+  context_->SetClientCertificate(kNoCertServerToClear, nullptr, nullptr);
+  const HostPortPair kServerToKeep("keep.test", 443);
+  context_->SetClientCertificate(kServerToKeep, nullptr, nullptr);
+
+  // Connect to `host_port_pair()` so that a TLS session is cached for it.
+  int rv;
+  ASSERT_TRUE(CreateAndConnectSSLClientSocket(SSLConfig(), &rv));
+  EXPECT_THAT(rv, IsOk());
+  EXPECT_EQ(context_->ssl_client_session_cache()->size(), 1U);
+
+  testing::StrictMock<MockSSLClientContextObserver> observer;
+  EXPECT_CALL(observer,
+              OnSSLConfigForServersChanged(base::flat_set<HostPortPair>(
+                  {host_port_pair(), kNoCertServerToClear})));
+  context_->AddObserver(&observer);
+
+  context_->ClearClientCertificates(
+      base::Time::Min(), base::Time::Max(), [&](const HostPortPair& server) {
+        return server == host_port_pair() || server == kNoCertServerToClear;
+      });
+  EXPECT_EQ(context_->GetClientCertificateCachedServersForTesting(),
+            base::flat_set<HostPortPair>({kServerToKeep}));
+  // The session is flushed, so resumption can't skip the certificate request.
+  EXPECT_EQ(context_->ssl_client_session_cache()->size(), 0U);
+
+  // Clearing with a filter that matches nothing does not notify observers.
+  // (The strict mock fails the test on an unexpected call.)
+  context_->ClearClientCertificates(base::Time::Min(), base::Time::Max(),
+                                    [](const HostPortPair&) { return false; });
+  EXPECT_EQ(context_->GetClientCertificateCachedServersForTesting(),
+            base::flat_set<HostPortPair>({kServerToKeep}));
+
+  context_->RemoveObserver(&observer);
+}
+
+// Runs with mock time, so that tests can advance the clock with AdvanceClock().
+class SSLClientSocketMockTimeTest : public SSLClientSocketTest {
+ public:
+  SSLClientSocketMockTimeTest()
+      : SSLClientSocketTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME) {}
+};
+
+TEST_F(SSLClientSocketMockTimeTest, ClearClientCertificatesInTimeRange) {
+  const base::Time start = base::Time::Now();
+
+  const HostPortPair kOldServer("old.test", 443);
+  context_->SetClientCertificate(kOldServer, nullptr, nullptr);
+  AdvanceClock(base::Hours(2));
+  const HostPortPair kNewServer("new.test", 443);
+  context_->SetClientCertificate(kNewServer, nullptr, nullptr);
+
+  testing::StrictMock<MockSSLClientContextObserver> observer;
+  EXPECT_CALL(observer, OnSSLConfigForServersChanged(
+                            base::flat_set<HostPortPair>({kNewServer})));
+  context_->AddObserver(&observer);
+
+  // Only the decisions made within the time range are cleared.
+  context_->ClearClientCertificates(start + base::Hours(1), base::Time::Max(),
+                                    [](const HostPortPair&) { return true; });
+  EXPECT_EQ(context_->GetClientCertificateCachedServersForTesting(),
+            base::flat_set<HostPortPair>({kOldServer}));
+
+  context_->RemoveObserver(&observer);
 }
 
 TEST_F(SSLClientSocketTest, DontClearMatchingClientCertificates) {

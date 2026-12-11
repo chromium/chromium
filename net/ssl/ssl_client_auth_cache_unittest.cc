@@ -6,7 +6,9 @@
 
 #include <utility>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback.h"
+#include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "crypto/keypair.h"
 #include "net/cert/x509_certificate.h"
@@ -182,6 +184,50 @@ TEST(SSLClientAuthCacheTest, Clear) {
   // Check that we no longer have entries for either server.
   EXPECT_FALSE(cache.Lookup(server1, &cached_cert, &cached_pkey));
   EXPECT_FALSE(cache.Lookup(server2, &cached_cert, &cached_pkey));
+}
+
+// Check that GetCachedServersAddedBetween() returns the servers whose
+// decisions were added in the time range, using the time of the latest Add().
+TEST(SSLClientAuthCacheTest, GetCachedServersAddedBetween) {
+  base::test::SingleThreadTaskEnvironment task_environment(
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME);
+  const base::Time start = base::Time::Now();
+  SSLClientAuthCache cache;
+
+  const HostPortPair server1("foo1", 443);
+  const HostPortPair server2("foo2", 443);
+  const HostPortPair server3("foo3", 443);
+  cache.Add(server1, nullptr, nullptr);
+  task_environment.AdvanceClock(base::Hours(1));
+  cache.Add(server2, nullptr, nullptr);
+  task_environment.AdvanceClock(base::Hours(1));
+  cache.Add(server3, nullptr, nullptr);
+
+  EXPECT_EQ(
+      cache.GetCachedServersAddedBetween(base::Time::Min(), base::Time::Max()),
+      base::flat_set<HostPortPair>({server1, server2, server3}));
+  // The begin time is inclusive and the end time is exclusive.
+  EXPECT_EQ(cache.GetCachedServersAddedBetween(start + base::Hours(1),
+                                               start + base::Hours(2)),
+            base::flat_set<HostPortPair>({server2}));
+
+  // Looking up a decision does not change when it was added.
+  task_environment.AdvanceClock(base::Hours(1));
+  scoped_refptr<X509Certificate> cached_cert;
+  scoped_refptr<SSLPrivateKey> cached_pkey;
+  EXPECT_TRUE(cache.Lookup(server2, &cached_cert, &cached_pkey));
+  EXPECT_EQ(cache.GetCachedServersAddedBetween(start + base::Hours(3),
+                                               base::Time::Max()),
+            base::flat_set<HostPortPair>());
+
+  // Replacing a decision updates when it was added.
+  cache.Add(server1, nullptr, nullptr);
+  EXPECT_EQ(cache.GetCachedServersAddedBetween(base::Time::Min(),
+                                               start + base::Hours(1)),
+            base::flat_set<HostPortPair>());
+  EXPECT_EQ(cache.GetCachedServersAddedBetween(start + base::Hours(3),
+                                               base::Time::Max()),
+            base::flat_set<HostPortPair>({server1}));
 }
 
 }  // namespace net

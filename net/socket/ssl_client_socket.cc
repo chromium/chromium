@@ -6,11 +6,14 @@
 
 #include <string>
 
+#include "base/containers/flat_set.h"
 #include "base/containers/flat_tree.h"
+#include "base/functional/function_ref.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "net/base/features.h"
 #include "net/cert/x509_certificate_net_log_param.h"
@@ -362,6 +365,35 @@ void SSLClientContext::ClearMatchingClientCertificate(
   }
 
   if (ssl_client_session_cache_) {
+    ssl_client_session_cache_->FlushForServers(cleared_servers);
+  }
+
+  NotifySSLConfigForServersChanged(cleared_servers);
+}
+
+void SSLClientContext::ClearClientCertificates(
+    base::Time begin_time,
+    base::Time end_time,
+    base::FunctionRef<bool(const HostPortPair&)> server_filter) {
+  base::flat_set<HostPortPair> cleared_servers;
+  for (const auto& server : ssl_client_auth_cache_.GetCachedServersAddedBetween(
+           begin_time, end_time)) {
+    if (server_filter(server)) {
+      cleared_servers.insert(cleared_servers.end(), server);
+    }
+  }
+
+  if (cleared_servers.empty()) {
+    return;
+  }
+
+  for (const auto& server_to_clear : cleared_servers) {
+    ssl_client_auth_cache_.Remove(server_to_clear);
+  }
+
+  if (ssl_client_session_cache_) {
+    // Session resumption bypasses client certificate negotiation, so flush all
+    // associated sessions when preferences change.
     ssl_client_session_cache_->FlushForServers(cleared_servers);
   }
 
