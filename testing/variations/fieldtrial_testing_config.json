@@ -12269,7 +12269,7 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_CPU_InfobarAndChip_SignedIn",
+                    "name": "Enabled_Main_CPU_InfobarAndChip_V2",
                     "params": {
                         "EducationClassifierThreshold": "2.0",
                         "EnablePrivateInsightsLogging": "true",
@@ -12280,15 +12280,13 @@
                         "MinPageCountBetweenNudges": "10",
                         "MinTimeBetweenNudges": "60m",
                         "ShoppingClassifierThreshold": "0.9",
-                        "ShowCuesToSignedInUsers": "true",
                         "allow_gpu_execution": "false",
                         "enable_on_device_classifier": "true",
                         "enable_server_model_execution": "true",
                         "use_title_and_url_only": "true"
                     },
                     "enable_features": [
-                        "GeminiContextualSuggestionsCues",
-                        "GeminiInsightsChipAblation"
+                        "GeminiContextualSuggestionsCues"
                     ]
                 }
             ]
