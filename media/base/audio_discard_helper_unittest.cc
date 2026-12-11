@@ -695,6 +695,7 @@ class AudioDiscardHelperDelayedEndDiscardTest : public ::testing::Test {
   static constexpr int kDecoderDelay = 240;
   static constexpr int kFrames = 480;
   static constexpr int kDefaultEndDiscard = 100;
+  static constexpr int kLargeCarryover = kDecoderDelay + 40;
 
   AudioDiscardHelperDelayedEndDiscardTest() { Prime(); }
 
@@ -747,7 +748,6 @@ TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
   constexpr int kEndDiscardExcess = 60;
   constexpr int kEndDiscard = kDecoderDelay + kEndDiscardExcess;
   constexpr int kSmallCarryover = 100;
-  constexpr int kLargeCarryover = kDecoderDelay + 40;
 
   for (int carryover : {kSmallCarryover, kLargeCarryover}) {
     SCOPED_TRACE(carryover);
@@ -764,6 +764,124 @@ TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
     EXPECT_FLOAT_EQ(expected_discard * kDataStep,
                     ExtractDecodedData(*buffer_b, 0));
   }
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, AfterFrontDiscardCarryover) {
+  constexpr int kCarryover = 80;
+  ASSERT_TRUE(ProcessNext(kFrames, FrontDiscardWithCarryover(kCarryover),
+                          kDefaultEndDiscard));
+
+  // Carryover trims [0, kCarryover) and delayed end discard trims
+  // [kDecoderDelay - kDefaultEndDiscard, kDecoderDelay).
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames - kCarryover - kDefaultEndDiscard, buffer->frame_count());
+  constexpr int kRemainingPrev =
+      kDecoderDelay - kCarryover - kDefaultEndDiscard;
+  EXPECT_FLOAT_EQ(kCarryover * kDataStep, ExtractDecodedData(*buffer, 0));
+  EXPECT_FLOAT_EQ((kDecoderDelay - kDefaultEndDiscard - 1) * kDataStep,
+                  ExtractDecodedData(*buffer, kRemainingPrev - 1));
+  EXPECT_FLOAT_EQ(kDecoderDelay * kDataStep,
+                  ExtractDecodedData(*buffer, kRemainingPrev));
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
+       OverlappingFrontDiscardCarryover) {
+  // Overlaps `kDefaultEndDiscard` in `kDecoderDelay`.
+  constexpr int kCarryover = 180;
+  ASSERT_TRUE(ProcessNext(kFrames, FrontDiscardWithCarryover(kCarryover),
+                          kDefaultEndDiscard));
+
+  // Union of both discards trims [0, kDecoderDelay).
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames - kDecoderDelay, buffer->frame_count());
+  EXPECT_FLOAT_EQ(kDecoderDelay * kDataStep, ExtractDecodedData(*buffer, 0));
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, CarryoverExceedsDecoderDelay) {
+  ASSERT_TRUE(ProcessNext(kFrames, FrontDiscardWithCarryover(kLargeCarryover),
+                          kDefaultEndDiscard));
+
+  // Carryover already removes past `kDecoderDelay`, so the delayed end discard
+  // is a no-op and must be cleared rather than leaking to the next buffer.
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames - kLargeCarryover, buffer->frame_count());
+  EXPECT_FLOAT_EQ(kLargeCarryover * kDataStep, ExtractDecodedData(*buffer, 0));
+
+  auto next_buffer = ProcessNext();
+  ASSERT_TRUE(next_buffer);
+  EXPECT_EQ(kFrames, next_buffer->frame_count());
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, FollowedByFrontDiscard) {
+  constexpr int kFrontDiscard = 60;
+  ASSERT_TRUE(ProcessNext(kFrames, 0, kDefaultEndDiscard));
+
+  // Delayed end discard trims
+  // [kDecoderDelay - kDefaultEndDiscard, kDecoderDelay), and front discard
+  // trims [kDecoderDelay, kDecoderDelay + kFrontDiscard).
+  auto buffer = ProcessNext(kFrames, kFrontDiscard);
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kFrames - kDefaultEndDiscard - kFrontDiscard,
+            buffer->frame_count());
+  constexpr int kRemainingPrev = kDecoderDelay - kDefaultEndDiscard;
+  EXPECT_FLOAT_EQ(0.0f, ExtractDecodedData(*buffer, 0));
+  EXPECT_FLOAT_EQ((kRemainingPrev - 1) * kDataStep,
+                  ExtractDecodedData(*buffer, kRemainingPrev - 1));
+  EXPECT_FLOAT_EQ((kDecoderDelay + kFrontDiscard) * kDataStep,
+                  ExtractDecodedData(*buffer, kRemainingPrev));
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, ConsumesRemainingBuffer) {
+  constexpr int kCarryover = kDecoderDelay - kDefaultEndDiscard;
+  ASSERT_TRUE(ProcessNext(kFrames, FrontDiscardWithCarryover(kCarryover),
+                          kDefaultEndDiscard));
+
+  // A flush-sized buffer is fully consumed by carryover + delayed end discard.
+  EXPECT_FALSE(ProcessNext(kDecoderDelay));
+
+  auto buffer = ProcessNext();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(FramesToTime(kFrames), buffer->timestamp());
+  EXPECT_EQ(kFrames, buffer->frame_count());
+  EXPECT_FLOAT_EQ(0.0f, ExtractDecodedData(*buffer, 0));
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest, ShortBuffer) {
+  constexpr int kShortFrames = 200;
+  ASSERT_TRUE(ProcessNext(kFrames, 0, kDefaultEndDiscard));
+
+  // Delayed discard covers
+  // [kDecoderDelay - kDefaultEndDiscard, kDecoderDelay), clamped to
+  // `kShortFrames`.
+  auto buffer = ProcessNext(kShortFrames);
+  ASSERT_TRUE(buffer);
+  constexpr int kExpectedFrames = kDecoderDelay - kDefaultEndDiscard;
+  EXPECT_EQ(kExpectedFrames, buffer->frame_count());
+  EXPECT_FLOAT_EQ(0.0f, ExtractDecodedData(*buffer, 0));
+  EXPECT_FLOAT_EQ((kExpectedFrames - 1) * kDataStep,
+                  ExtractDecodedData(*buffer, kExpectedFrames - 1));
+}
+
+TEST_F(AudioDiscardHelperDelayedEndDiscardTest,
+       ShortBufferBeforeDelayedDiscard) {
+  constexpr int kShortFrames = 100;
+  ASSERT_TRUE(ProcessNext(kFrames, 0, kDefaultEndDiscard));
+
+  // Buffer ends before `kDecoderDelay - kDefaultEndDiscard`, so nothing is
+  // trimmed and `delayed_end_discard_` is cleared without leaking.
+  auto buffer = ProcessNext(kShortFrames);
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(kShortFrames, buffer->frame_count());
+  EXPECT_FLOAT_EQ(0.0f, ExtractDecodedData(*buffer, 0));
+  EXPECT_FLOAT_EQ((kShortFrames - 1) * kDataStep,
+                  ExtractDecodedData(*buffer, kShortFrames - 1));
+
+  auto next_buffer = ProcessNext();
+  ASSERT_TRUE(next_buffer);
+  EXPECT_EQ(kFrames, next_buffer->frame_count());
 }
 
 }  // namespace media

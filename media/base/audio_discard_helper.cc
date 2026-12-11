@@ -50,6 +50,29 @@ void AudioDiscardHelper::Reset(size_t initial_discard) {
   delayed_end_discard_ = 0;
 }
 
+// With `decoder_delay_ > 0`, the decoder outputs `decoder_delay_` priming
+// frames first, so each encoded packet is split across two decoded buffers:
+//
+//   Encoded:   |    Packet A     |  |    Packet B     |  | ...
+//   Decoded:   |........| A_head |  | A_tail | B_head |  | B_tail | ...
+//              |<------>|           |<------>|           |<------>|
+//                delay                delay                delay
+//              <--- Buffer 1 ---->  <--- Buffer 2 ---->  <-- Buffer 3
+//
+// Packet A's discards therefore split across Buffer 1 and Buffer 2:
+//
+//   Front discard: trims `A_head` and defers excess via `discard_frames_`.
+//              |........|xxxxxxxx|  |xxx.....|........|
+//
+//   End discard:
+//     < delay: defers to `A_tail` via `delayed_end_discard_`.
+//                                   |.....xxx|........|
+//     >= delay: trims `A_head` and defers `A_tail` via `discard_frames_`.
+//              |........|.....xxx|  |xxxxxxxx|........|
+//
+// On Buffer 2, `ProcessBuffers()` first applies A's deferred discards
+// (`discard_frames_`, then `delayed_end_discard_`), then applies B's
+// `discard_padding` starting at `B_head` (deferring B's tail to Buffer 3).
 bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
                                         AudioBuffer* decoded_buffer) {
   DCHECK(time_info.timestamp != kNoTimestamp);
@@ -125,19 +148,41 @@ bool AudioDiscardHelper::ProcessBuffers(const TimeInfo& time_info,
   if (delayed_end_discard_ > 0) {
     DCHECK_GT(decoder_delay_, 0u);
     DCHECK_GE(timestamp_helper_.GetTimestamp(), base::TimeDelta());
-
-    const size_t discard_index = decoder_delay_ - delayed_end_discard_;
-    DCHECK_LT(discard_index, decoder_delay_);
+    DCHECK_LT(delayed_end_discard_, decoder_delay_);
 
     const size_t decoded_frames = decoded_buffer->frame_count();
-    DCHECK_LT(delayed_end_discard_, decoded_frames);
+    const size_t frames_discarded = original_frame_count - decoded_frames;
 
-    DVLOG(1) << "Delayed end discard of " << delayed_end_discard_ << " out of "
-             << decoded_frames << " frames starting at " << discard_index;
-
-    decoded_buffer->TrimRange(discard_index,
-                              discard_index + delayed_end_discard_);
+    // Intersect the delayed end discard range with the remaining frames in
+    // original (pre-trimmed) buffer coordinates:
+    //
+    //   0             frames_discarded                   original_frame_count
+    //   |-- trimmed --|======== remaining frames ========|
+    //           [------- delayed end discard -------)
+    //           ^                                   ^
+    //   decoder_delay_ - delayed_end_discard_       decoder_delay_
+    //                 [------- intersection --------)
+    //                 orig_start                    orig_end
+    const size_t orig_start =
+        std::max(decoder_delay_ - delayed_end_discard_, frames_discarded);
+    const size_t orig_end = std::min(decoder_delay_, original_frame_count);
     delayed_end_discard_ = 0;
+
+    if (orig_start < orig_end) {
+      const size_t discard_start = orig_start - frames_discarded;
+      const size_t discard_end = orig_end - frames_discarded;
+      const size_t frames_to_discard = discard_end - discard_start;
+
+      DVLOG(1) << "Delayed end discard of " << frames_to_discard << " out of "
+               << decoded_frames << " frames starting at " << discard_start;
+
+      // If everything would be discarded, indicate a new buffer is required.
+      if (frames_to_discard == decoded_frames) {
+        return false;
+      }
+
+      decoded_buffer->TrimRange(discard_start, discard_end);
+    }
   }
 
   // Handle front discard padding.
