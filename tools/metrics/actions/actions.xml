@@ -40861,6 +40861,15 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="TabGroupItemMenu.ManageSharing">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded when a user clicks the manage sharing option on a collaboration tab
+    group item in the tab switcher.
+  </description>
+</action>
+
 <action name="TabGroupItemMenu.Rename">
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
@@ -40874,9 +40883,19 @@ should be able to be added at any place in this file.
   <owner>ckitagawa@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
   <description>
-    Recorded on Android when a user clicks the share or manage sharing option
-    ('Share' for unshared groups, 'Manage' for already-shared groups) on a tab
-    group item menu in the tab switcher.
+    Recorded on Android when a user clicks the share option ('Share' for
+    unshared groups) on a tab group item menu in the tab switcher. Prior to
+    M161, this also counted clicks on the manage sharing option ('Manage' for
+    already-shared groups, now recorded as TabGroupItemMenu.ManageSharing).
+  </description>
+</action>
+
+<action name="TabGroupItemMenu.Shown">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <description>
+    Recorded when the overflow menu on a tab group item in the tab switcher is
+    shown.
   </description>
 </action>
 

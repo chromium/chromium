@@ -3469,9 +3469,13 @@ public class TabListMediator implements TabListNotificationHandler {
             mDataSharingTabManager.leaveOrDeleteFlow(
                     eitherId,
                     CollaborationServiceLeaveOrDeleteEntryPoint.ANDROID_TAB_GROUP_ITEM_MENU_LEAVE);
-        } else if (menuId == R.id.share_group) {
+        } else if (menuId == R.id.share_group || menuId == R.id.manage_sharing) {
             assert mDataSharingTabManager != null;
-            RecordUserAction.record("TabGroupItemMenu.ShareGroup");
+            if (menuId == R.id.share_group) {
+                RecordUserAction.record("TabGroupItemMenu.ShareGroup");
+            } else {
+                RecordUserAction.record("TabGroupItemMenu.ManageSharing");
+            }
             mDataSharingTabManager.createOrManageFlow(
                     eitherId,
                     CollaborationServiceShareOrManageEntryPoint.TAB_GROUP_ITEM_MENU_SHARE,

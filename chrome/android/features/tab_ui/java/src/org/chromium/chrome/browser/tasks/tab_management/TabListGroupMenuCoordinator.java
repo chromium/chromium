@@ -14,8 +14,10 @@ import android.view.View;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.IdRes;
 import androidx.annotation.StringRes;
+import androidx.annotation.StyleRes;
 
 import org.chromium.base.Token;
+import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.tab_ui.R;
@@ -26,6 +28,8 @@ import org.chromium.components.data_sharing.member_role.MemberRole;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
+import org.chromium.ui.widget.RectProvider;
 import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.function.BooleanSupplier;
@@ -122,6 +126,30 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
     }
 
     @Override
+    protected void createAndShowMenu(
+            RectProvider anchorViewRectProvider,
+            Token id,
+            boolean horizontalOverlapAnchor,
+            boolean verticalOverlapAnchor,
+            @StyleRes int animStyle,
+            @HorizontalOrientation int horizontalOrientation,
+            Activity activity,
+            boolean isIncognito) {
+        super.createAndShowMenu(
+                anchorViewRectProvider,
+                id,
+                horizontalOverlapAnchor,
+                verticalOverlapAnchor,
+                animStyle,
+                horizontalOrientation,
+                activity,
+                isIncognito);
+        if (isMenuShowing()) {
+            RecordUserAction.record("TabGroupItemMenu.Shown");
+        }
+    }
+
+    @Override
     protected void afterCreate() {
         // Update the focusable state before the menu window is shown to prevent the menu from
         // stealing focus from other components.
@@ -157,11 +185,21 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
                             R.drawable.ic_ungroup_tabs_24dp,
                             isIncognito));
             if (!isIncognito && mCollaborationService.getServiceStatus().isAllowedToCreate()) {
-                itemList.add(buildShareMenuItem(R.string.share_tab_group_menu_item));
+                itemList.add(
+                        buildListItem(
+                                R.string.share_tab_group_menu_item,
+                                R.id.share_group,
+                                R.drawable.ic_group_24dp,
+                                /* isIncognito= */ false));
             }
         } else {
             assert !isIncognito;
-            itemList.add(buildShareMenuItem(R.string.tab_grid_manage_button_text));
+            itemList.add(
+                    buildListItem(
+                            R.string.tab_grid_manage_button_text,
+                            R.id.manage_sharing,
+                            R.drawable.ic_group_24dp,
+                            /* isIncognito= */ false));
         }
 
         // Delete does not make sense for incognito since the tab group is not saved to sync.
@@ -199,14 +237,6 @@ public class TabListGroupMenuCoordinator extends TabGroupOverflowMenuCoordinator
     @Override
     protected int getMenuWidth(int anchorViewWidthPx) {
         return getDimensionPixelSize(R.dimen.tab_group_menu_with_icons_width);
-    }
-
-    private ListItem buildShareMenuItem(@StringRes int stringId) {
-        return new ListItemBuilder()
-                .withTitleRes(stringId)
-                .withMenuId(R.id.share_group)
-                .withStartIconRes(R.drawable.ic_group_24dp)
-                .build();
     }
 
     private static ListItem buildListItem(

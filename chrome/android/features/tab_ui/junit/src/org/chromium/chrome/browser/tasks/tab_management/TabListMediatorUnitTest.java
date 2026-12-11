@@ -217,6 +217,7 @@ import org.chromium.components.browser_ui.widget.list_view.FakeListViewTouchTrac
 import org.chromium.components.browser_ui.widget.list_view.ListViewTouchTracker;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.components.collaboration.CollaborationService;
+import org.chromium.components.collaboration.CollaborationServiceShareOrManageEntryPoint;
 import org.chromium.components.collaboration.ServiceStatus;
 import org.chromium.components.commerce.PriceTracking.BuyableProduct;
 import org.chromium.components.commerce.PriceTracking.PriceTrackingData;
@@ -5976,6 +5977,27 @@ public class TabListMediatorUnitTest {
 
     @Test
     public void testOnMenuItemClickedCallback_ShareGroupInTabSwitcher() {
+        verifyShareOrManageMenuItemClicked(
+                R.id.share_group,
+                /* collaborationId= */ null,
+                "TabGroupItemMenu.ShareGroup",
+                "TabGroupItemMenu.ManageSharing");
+    }
+
+    @Test
+    public void testOnMenuItemClickedCallback_ManageSharingInTabSwitcher() {
+        verifyShareOrManageMenuItemClicked(
+                R.id.manage_sharing,
+                "collaboration_id",
+                "TabGroupItemMenu.ManageSharing",
+                "TabGroupItemMenu.ShareGroup");
+    }
+
+    private void verifyShareOrManageMenuItemClicked(
+            @IdRes int menuId,
+            @Nullable String collaborationId,
+            String expectedAction,
+            String unexpectedAction) {
         List<Tab> tabs = new ArrayList<>();
         for (int i = 0; i < mTabModel.getCount(); i++) {
             tabs.add(mTabModel.getTabAt(i));
@@ -5984,16 +6006,26 @@ public class TabListMediatorUnitTest {
         // Create tab group.
         List<Tab> group1 = List.of(mTab1);
         createTabGroup(group1, TAB_GROUP_ID);
-        mMediator.resetWithListOfTabs(tabs, null, false);
+        mMediator.resetWithListOfTabs(tabs, /* tabGroupSyncIds= */ null, /* quickMode= */ false);
 
         // Assert that the callback performs as expected.
         assertNotNull(mModelList.get(POSITION1).model.get(TabProperties.TAB_ACTION_BUTTON_DATA));
-        mMediator.onTabGroupMenuItemClicked(
-                R.id.share_group,
-                TAB_GROUP_ID,
-                /* collaborationId= */ null,
-                /* listViewTouchTracker= */ null);
-        verify(mDataSharingTabManager).createOrManageFlow(any(), anyInt(), any());
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            mMediator.onTabGroupMenuItemClicked(
+                    menuId, TAB_GROUP_ID, collaborationId, /* listViewTouchTracker= */ null);
+            verify(mDataSharingTabManager)
+                    .createOrManageFlow(
+                            any(),
+                            eq(
+                                    CollaborationServiceShareOrManageEntryPoint
+                                            .TAB_GROUP_ITEM_MENU_SHARE),
+                            eq(null));
+            assertEquals(1, userActionTester.getActionCount(expectedAction));
+            assertEquals(0, userActionTester.getActionCount(unexpectedAction));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     @Test

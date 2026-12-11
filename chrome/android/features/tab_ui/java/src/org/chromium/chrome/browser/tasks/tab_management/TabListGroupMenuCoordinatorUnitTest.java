@@ -35,6 +35,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.browser.collaboration.CollaborationServiceFactory;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
@@ -50,6 +51,7 @@ import org.chromium.ui.base.TestActivity;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.ui.widget.AnchoredPopupWindow;
 import org.chromium.ui.widget.ViewRectProvider;
 
 import java.util.List;
@@ -174,7 +176,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
 
         List<Integer> menuIds =
-                List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.share_group);
+                List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.manage_sharing);
         assertListMenuItemsAre(modelList, menuIds);
 
         modelList = new ModelList();
@@ -240,7 +242,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
         mMenuCoordinator.buildMenuActionItems(modelList, TAB_GROUP_TOKEN);
 
         // Already shared and delete depends on collaboration service readback.
-        menuIds = List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.share_group);
+        menuIds = List.of(R.id.close_tab_group, R.id.edit_group_name, R.id.manage_sharing);
         assertListMenuItemsAre(modelList, menuIds);
     }
 
@@ -271,7 +273,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 List.of(
                         R.id.close_tab_group,
                         R.id.edit_group_name,
-                        R.id.share_group,
+                        R.id.manage_sharing,
                         R.id.leave_group);
         assertListMenuItemsAre(mModelListCaptor.getValue(), menuIds);
 
@@ -296,7 +298,7 @@ public class TabListGroupMenuCoordinatorUnitTest {
                 List.of(
                         R.id.close_tab_group,
                         R.id.edit_group_name,
-                        R.id.share_group,
+                        R.id.manage_sharing,
                         R.id.delete_shared_group);
         assertListMenuItemsAre(mModelListCaptor.getValue(), menuIds);
 
@@ -363,6 +365,42 @@ public class TabListGroupMenuCoordinatorUnitTest {
                         any(),
                         /* isIncognito= */ eq(true));
         mMenuCoordinator.dismiss();
+    }
+
+    @Test
+    public void testShowMenu_recordsUserAction() {
+        UserActionTester userActionTester = new UserActionTester();
+        try {
+            when(mViewRectProvider.isViewShown()).thenReturn(false);
+            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+            assertEquals(0, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
+
+            when(mViewRectProvider.isViewShown()).thenReturn(true);
+            AnchoredPopupWindow.setShowHookForTesting(() -> {});
+            try {
+                mMenuCoordinator.showMenu(
+                        mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+                assertEquals(0, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
+                // The show hook prevents the popup from showing, so dismiss() does not fire
+                // the onDismissListener that normally destroys mMenuHolder.
+                mMenuCoordinator.dismiss();
+                mMenuCoordinator.destroyMenuForTesting();
+            } finally {
+                AnchoredPopupWindow.setShowHookForTesting(null);
+            }
+
+            mMenuCoordinator.showMenu(mViewRectProvider, TAB_GROUP_TOKEN, /* focusable= */ true);
+            assertEquals(1, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
+            mMenuCoordinator.destroyMenuForTesting();
+
+            mMenuCoordinator
+                    .getTabGroupActionListener(TAB_GROUP_TOKEN)
+                    .run(mView, TAB_ID, /* triggeringMotion= */ null);
+            assertEquals(2, userActionTester.getActionCount("TabGroupItemMenu.Shown"));
+            mMenuCoordinator.dismiss();
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     private void assertListMenuItemsAre(ModelList modelList, List<Integer> menuIds) {
