@@ -33,9 +33,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
-import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ContextUtils;
@@ -74,11 +74,13 @@ import java.util.List;
 @RunWith(BaseRobolectricTestRunner.class)
 @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
 public class BookmarksItemBuilderUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Context mContext;
     @Mock private AppMenuItemTheme mAppMenuItemTheme;
     @Mock private TabModelSelector mTabModelSelector;
+    @Mock private TabModel mTabModel;
     @Mock private Profile mProfile;
     private FakeBookmarkModel mBookmarkModel;
     @Mock private Tab mTab;
@@ -95,12 +97,7 @@ public class BookmarksItemBuilderUnitTest {
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
 
-        TabModel tabModel = Mockito.mock(TabModel.class);
-        when(mTabModelSelector.getCurrentModel()).thenReturn(tabModel);
-        when(mTabModelSelector.getModel(false)).thenReturn(tabModel);
-        when(tabModel.getProfile()).thenReturn(mProfile);
-        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
-        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
 
         mBookmarkModel = FakeBookmarkModel.createModel();
         mBookmarkModel.setEditBookmarksEnabled(true);
@@ -132,6 +129,11 @@ public class BookmarksItemBuilderUnitTest {
         DeviceInfo.setIsDesktopForTesting(true);
     }
 
+    private void setUpCurrentModelProfile() {
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+    }
+
     private void verifyToggleItemTitle(int expectedTitleResId) {
         ListItem bookmarksParent = mBookmarksItemBuilder.buildBookmarksParentItem(mTab);
         assertNotNull(bookmarksParent);
@@ -147,6 +149,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     public void testToggleBookmarksBarMenuItemString_Desktop() {
+        setUpCurrentModelProfile();
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         DeviceInfo.setIsDesktopForTesting(true);
@@ -163,6 +166,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     public void testToggleBookmarksBarMenuItemString_NonDesktop() {
+        setUpCurrentModelProfile();
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         DeviceInfo.setIsDesktopForTesting(false);
@@ -179,6 +183,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     public void testBookmarkMenu_NoBookmarks() {
+        setUpCurrentModelProfile();
         mBookmarkModel.removeAllUserBookmarks();
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -210,6 +215,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     public void testBookmarkMenu_NestedFolders() {
+        setUpCurrentModelProfile();
         BookmarkId folderId =
                 mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Folder 2");
         mBookmarkModel.addBookmark(folderId, 0, "Bookmark 1", JUnitTestGURLs.URL_1);
@@ -289,6 +295,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     public void testBookmarkMenu_EmptyFolder() {
+        setUpCurrentModelProfile();
         mBookmarkModel.addFolder(mBookmarkModel.getDesktopFolderId(), 0, "Empty Folder");
 
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
@@ -331,6 +338,7 @@ public class BookmarksItemBuilderUnitTest {
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU})
     @SuppressWarnings("unchecked")
     public void testBookmarkMenu_Favicons() {
+        setUpCurrentModelProfile();
         BookmarkId bookmarkId = mBookmarkModel.getChildAt(mBookmarkModel.getDesktopFolderId(), 0);
         BookmarkItem bookmarkItem = mBookmarkModel.getBookmarkById(bookmarkId);
 
@@ -369,6 +377,7 @@ public class BookmarksItemBuilderUnitTest {
 
     @Test
     public void testReadingListMenuItem_Supported() {
+        setUpCurrentModelProfile();
         BookmarkUtils.setReadingListSupportedForTesting(true);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -388,6 +397,7 @@ public class BookmarksItemBuilderUnitTest {
 
     @Test
     public void testReadingListMenuItem_NotSupported() {
+        setUpCurrentModelProfile();
         BookmarkUtils.setReadingListSupportedForTesting(false);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
@@ -408,6 +418,7 @@ public class BookmarksItemBuilderUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.SUBMENUS_IN_APP_MENU, ChromeFeatureList.BOOKMARKS_BAR_NTP})
     public void testBookmarkBarVisibilityParentItem() {
+        when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mTab.getUrl()).thenReturn(JUnitTestGURLs.EXAMPLE_URL);
 
         // 1. When bookmark bar is set to hidden: "Always hide" has checkmark, "Always show" has

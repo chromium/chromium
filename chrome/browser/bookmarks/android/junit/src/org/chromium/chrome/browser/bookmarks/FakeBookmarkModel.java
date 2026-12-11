@@ -84,7 +84,7 @@ public class FakeBookmarkModel extends BookmarkModel {
 
     private static Profile createMockProfile() {
         Profile profile = Mockito.mock(Profile.class);
-        Mockito.when(profile.getOriginalProfile()).thenReturn(profile);
+        Mockito.lenient().when(profile.getOriginalProfile()).thenReturn(profile);
         UserPrefs.setPrefServiceForTesting(profile, PrefService.createForTesting());
         return profile;
     }
