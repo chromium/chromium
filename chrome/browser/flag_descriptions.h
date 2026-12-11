@@ -2381,8 +2381,8 @@ inline constexpr char kDynamicAimFulfillmentDescription[] =
     "the Search results page unless active tools, models, or inputs require "
     "AI Mode. Must be enabled alongside the per-surface (Realbox, Omnibox or "
     "Android Omnibox) flag. By default, the server decides which inputs may "
-    "go to the Search results page; \"Ignores server rules\" allows images "
-    "and files instead.";
+    "go to the Search results page; the \"Ignores server rules\" options use "
+    "the local inputs instead.";
 
 inline constexpr char kDynamicAimFulfillmentOmniboxName[] =
     "Dynamic AIM Fulfillment (Omnibox)";
