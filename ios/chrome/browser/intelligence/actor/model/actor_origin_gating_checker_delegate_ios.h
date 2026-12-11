@@ -30,6 +30,9 @@ enum class ActorCustomPredicate {
   // Evaluates navigation responses and page actions against the Actor Safety
   // List component data.
   kSafetyList,
+  // Blocks page actions on tabs currently showing a security interstitial or
+  // network error page.
+  kTabErrorDocument,
 };
 
 class EnterprisePolicyChecker;

@@ -30,6 +30,7 @@
 #import "components/origin_gating/core/origin_gating_service.h"
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/actor_task_form_filling_handler.h"
@@ -42,6 +43,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/utils/logging_util.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
 #import "ios/web/public/web_state.h"
 #import "net/base/mime_util.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -130,6 +132,33 @@ bool IsDangerousMimeType(std::string_view mime_type) {
          net::MatchesMimeType(
              "*+xml", mime_lower,
              net::MimeTypeValidationLevel::kWildcardSlashAndTokens);
+}
+
+// Blocks page actions on a tab currently showing a security interstitial or
+// network error page.
+origin_gating::Decision BlockTabErrorDocument(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event) {
+  // Context may be null in callers/tests that do not attach a target
+  // `WebState`.
+  if (!context) {
+    return origin_gating::Decision::kNoDecision;
+  }
+  web::WebState* web_state =
+      static_cast<const PageActionGatingContext*>(context)->web_state.get();
+  if (!web_state) {
+    return origin_gating::Decision::kNoDecision;
+  }
+  security_interstitials::IOSBlockingPageTabHelper* blocking_page_helper =
+      security_interstitials::IOSBlockingPageTabHelper::FromWebState(web_state);
+  if (blocking_page_helper && blocking_page_helper->GetCurrentBlockingPage()) {
+    return origin_gating::Decision::kBlocked;
+  }
+  ActorTabHelper* actor_tab_helper = ActorTabHelper::FromWebState(web_state);
+  if (actor_tab_helper && actor_tab_helper->is_showing_error_page()) {
+    return origin_gating::Decision::kBlocked;
+  }
+  return origin_gating::Decision::kNoDecision;
 }
 
 // Blocks navigation responses with dangerous MIME types (e.g., JSON, XML,
@@ -485,6 +514,12 @@ origin_gating::OriginGatingConfiguration ActorEngine::CreateOriginGatingConfig(
   return origin_gating::OriginGatingConfiguration(
       /*predicates=*/
       {
+          origin_gating::PredicateConfiguration(
+              /*predicate=*/origin_gating::CustomPredicate(
+                  base::BindRepeating(&BlockTabErrorDocument),
+                  ActorCustomPredicate::kTabErrorDocument),
+              /*applicable_events=*/
+              {origin_gating::GateableEvent::kPageAction}),
           origin_gating::PredicateConfiguration(
               /*predicate=*/origin_gating::DecisionSource::kAllowHttpLocalhost,
               /*applicable_events=*/

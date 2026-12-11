@@ -101,6 +101,10 @@ class ActorTabHelper : public web::WebStateObserver,
   // controlling it.
   bool closed_by_task() const { return closed_by_task_; }
 
+  // Returns whether the last committed non-same-document navigation resulted
+  // in an error page.
+  bool is_showing_error_page() const { return is_showing_error_page_; }
+
   // Intercepts a request to open `url` in a new tab while the tab is
   // `kActorControlled`, navigating the associated `WebState` in-place for valid
   // HTTP(S) URLs and suppressing other schemes. Returns `true` if the request
@@ -122,6 +126,9 @@ class ActorTabHelper : public web::WebStateObserver,
   // web::WebStateObserver:
   void WasHidden(web::WebState* web_state) override;
   void WebStateDestroyed(web::WebState* web_state) override;
+
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
 
  private:
   friend class web::WebStateUserData<ActorTabHelper>;
@@ -156,6 +163,10 @@ class ActorTabHelper : public web::WebStateObserver,
   // destroyed.
   std::unique_ptr<optimization_guide::proto::AnnotatedPageContent>
       last_observed_page_content_;
+
+  // Whether the last committed non-same-document navigation on `web_state_`
+  // resulted in an error page.
+  bool is_showing_error_page_ = false;
 
   base::WeakPtrFactory<ActorTabHelper> weak_ptr_factory_{this};
 };

@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -851,6 +852,51 @@ TEST_F(ActorTabHelperTest,
 
   tab_helper_->DidObserveContent(content);
   EXPECT_EQ(tab_helper_->GetLastObservedPageContent(), nullptr);
+}
+
+// Tests that `is_showing_error_page` tracks committed non-same-document
+// navigations and ignores uncommitted or same-document navigations.
+TEST_F(ActorTabHelperTest, TracksCommittedErrorPageState) {
+  EXPECT_FALSE(tab_helper_->is_showing_error_page());
+
+  // Uncommitted error navigation does not mark the tab as showing an error.
+  web::FakeNavigationContext uncommitted_error;
+  uncommitted_error.SetHasCommitted(false);
+  uncommitted_error.SetError([NSError
+      errorWithDomain:NSURLErrorDomain
+                 code:NSURLErrorNotConnectedToInternet
+             userInfo:nil]);
+  web_state_->OnNavigationFinished(&uncommitted_error);
+  EXPECT_FALSE(tab_helper_->is_showing_error_page());
+
+  // Committed error navigation marks the tab as showing an error page.
+  web::FakeNavigationContext committed_error;
+  committed_error.SetHasCommitted(true);
+  committed_error.SetError([NSError
+      errorWithDomain:NSURLErrorDomain
+                 code:NSURLErrorNotConnectedToInternet
+             userInfo:nil]);
+  web_state_->OnNavigationFinished(&committed_error);
+  EXPECT_TRUE(tab_helper_->is_showing_error_page());
+
+  // Same-document navigation preserves the error-page state.
+  web::FakeNavigationContext same_document;
+  same_document.SetHasCommitted(true);
+  same_document.SetIsSameDocument(true);
+  web_state_->OnNavigationFinished(&same_document);
+  EXPECT_TRUE(tab_helper_->is_showing_error_page());
+
+  // Uncommitted non-error navigation preserves the error-page state.
+  web::FakeNavigationContext uncommitted_ok;
+  uncommitted_ok.SetHasCommitted(false);
+  web_state_->OnNavigationFinished(&uncommitted_ok);
+  EXPECT_TRUE(tab_helper_->is_showing_error_page());
+
+  // Subsequent committed non-error navigation clears the error-page state.
+  web::FakeNavigationContext committed_ok;
+  committed_ok.SetHasCommitted(true);
+  web_state_->OnNavigationFinished(&committed_ok);
+  EXPECT_FALSE(tab_helper_->is_showing_error_page());
 }
 
 }  // namespace

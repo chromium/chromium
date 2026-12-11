@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/web_state.h"
@@ -196,6 +197,16 @@ void ActorTabHelper::RemoveObserver(ActorTabHelperObserver* observer) {
 }
 
 #pragma mark - web::WebStateObserver
+
+void ActorTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
+  is_showing_error_page_ = navigation_context->GetError() != nil;
+}
 
 void ActorTabHelper::WasHidden(web::WebState* web_state) {
   if (control_state_ == actor::ActorControlState::kInactive) {

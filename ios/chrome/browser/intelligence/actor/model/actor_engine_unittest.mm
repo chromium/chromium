@@ -38,6 +38,7 @@
 #import "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #import "components/prefs/pref_service.h"
 #import "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_web_state_policy_decider.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
@@ -67,6 +68,9 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/components/security_interstitials/ios_blocking_page_tab_helper.h"
+#import "ios/components/security_interstitials/ios_security_interstitial_page.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -150,6 +154,50 @@ class TestOptimizationGuideService : public OptimizationGuideService {
   GURL sensitive_url_;
   int sensitive_query_count_ = 0;
 };
+
+class TestSecurityInterstitialPage
+    : public security_interstitials::IOSSecurityInterstitialPage {
+ public:
+  TestSecurityInterstitialPage(web::WebState* web_state,
+                               const GURL& request_url)
+      : IOSSecurityInterstitialPage(web_state,
+                                    request_url,
+                                    /*client=*/nullptr) {}
+
+ private:
+  void HandleCommand(
+      security_interstitials::SecurityInterstitialCommand command) override {
+    // No-op.
+  }
+  bool ShouldCreateNewNavigation() const override { return false; }
+  void PopulateInterstitialStrings(
+      base::DictValue& load_time_data) const override {
+    // No-op.
+  }
+};
+
+void CommitSecurityInterstitial(web::FakeWebState* web_state, const GURL& url) {
+  security_interstitials::IOSBlockingPageTabHelper::CreateForWebState(
+      web_state);
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetUrl(url);
+  security_interstitials::IOSBlockingPageTabHelper::FromWebState(web_state)
+      ->AssociateBlockingPage(
+          context.GetNavigationId(),
+          std::make_unique<TestSecurityInterstitialPage>(web_state, url));
+  web_state->OnNavigationFinished(&context);
+}
+
+void CommitNavigation(web::FakeWebState* web_state,
+                      const GURL& url,
+                      NSError* error) {
+  web::FakeNavigationContext context;
+  context.SetHasCommitted(true);
+  context.SetUrl(url);
+  context.SetError(error);
+  web_state->OnNavigationFinished(&context);
+}
 
 enum class TestTool {
   kClick = 1,
@@ -1152,11 +1200,16 @@ class ActorEngineOriginGatingTest : public ActorEngineTest {
   origin_gating::GatingDecision ComputeDecision(
       origin_gating::OriginGatingChecker* checker,
       origin_gating::GateableEvent event) {
-    std::unique_ptr<origin_gating::GatingDecisionContext> context =
-        event.is_navigation_response()
-            ? std::make_unique<NavigationResponseGatingContext>(
-                  /*response_mime_type=*/std::nullopt)
-            : std::make_unique<origin_gating::GatingDecisionContext>();
+    std::unique_ptr<origin_gating::GatingDecisionContext> context;
+    if (event.is_navigation_response()) {
+      context = std::make_unique<NavigationResponseGatingContext>(
+          /*response_mime_type=*/std::nullopt);
+    } else if (event.is_page_action()) {
+      context =
+          std::make_unique<PageActionGatingContext>(/*web_state=*/nullptr);
+    } else {
+      context = std::make_unique<origin_gating::GatingDecisionContext>();
+    }
     return ComputeDecision(checker, std::move(event), std::move(context));
   }
 
@@ -1280,7 +1333,7 @@ TEST_F(ActorEngineOriginGatingTest, BlocksActionOnBlockedUrl) {
                          origin_gating::GatingDecision>
       future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<PageActionGatingContext>(/*web_state=*/nullptr),
       origin_gating::GateableEvent(origin_gating::PageActionEvent{
           .destination = GURL("https://malicious.com"),
           .tool = origin_gating::ClientTool(TestTool::kClick)}),
@@ -1787,7 +1840,7 @@ TEST_F(ActorEngineOriginGatingTest,
                          origin_gating::GatingDecision>
       page_action_future;
   checker_->ComputeGatingDecision(
-      std::make_unique<origin_gating::GatingDecisionContext>(),
+      std::make_unique<PageActionGatingContext>(/*web_state=*/nullptr),
       origin_gating::GateableEvent(origin_gating::PageActionEvent{
           .destination = GURL("https://visited.com/start"),
           .tool = origin_gating::ClientTool(ToolType::kClick)}),
@@ -2707,6 +2760,169 @@ TEST_F(ActorEngineOriginGatingTest, Act_DangerousMimeTypeBlocksNavigation) {
   ASSERT_TRUE(tab.navigation_manager->last_response_decision().has_value());
   EXPECT_TRUE(tab.navigation_manager->last_response_decision()
                   ->ShouldCancelNavigation());
+}
+
+// Tests that a tab showing a committed security interstitial blocks page
+// actions via `ActorCustomPredicate::kTabErrorDocument`, and allows them again
+// once a non-interstitial navigation commits.
+TEST_F(ActorEngineOriginGatingTest,
+       TabShowingSecurityInterstitialBlocksPageAction) {
+  const GURL url("https://example.com/page");
+  web::FakeWebState fake_web_state;
+  CommitSecurityInterstitial(&fake_web_state, url);
+
+  const origin_gating::GatingDecision blocked = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_FALSE(blocked.is_allowed);
+  EXPECT_EQ(blocked.attribution, ActorCustomPredicate::kTabErrorDocument);
+
+  // Navigating away clears the blocking page and allows page actions again.
+  CommitNavigation(&fake_web_state, url, /*error=*/nil);
+  const origin_gating::GatingDecision allowed = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_TRUE(allowed.is_allowed);
+}
+
+// Tests that a tab showing a committed network error page blocks page actions
+// via `ActorCustomPredicate::kTabErrorDocument`, and allows them again once a
+// non-error navigation commits.
+TEST_F(ActorEngineOriginGatingTest,
+       TabShowingNetworkErrorPageBlocksPageAction) {
+  const GURL url("https://example.com/page");
+  web::FakeWebState fake_web_state;
+  ActorTabHelper::CreateForWebState(&fake_web_state);
+  CommitNavigation(&fake_web_state, url,
+                   [NSError errorWithDomain:NSURLErrorDomain
+                                       code:NSURLErrorCannotFindHost
+                                   userInfo:nil]);
+
+  const origin_gating::GatingDecision blocked = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_FALSE(blocked.is_allowed);
+  EXPECT_EQ(blocked.attribution, ActorCustomPredicate::kTabErrorDocument);
+
+  CommitNavigation(&fake_web_state, url, /*error=*/nil);
+  const origin_gating::GatingDecision allowed = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_TRUE(allowed.is_allowed);
+}
+
+// Tests that `BlockTabErrorDocument` takes precedence over user-confirmed
+// cached origins and `about:blank` allow rules when a tab shows an
+// interstitial.
+TEST_F(ActorEngineOriginGatingTest,
+       TabErrorDocumentOverridesAllowRulesAndCache) {
+  web::FakeWebState fake_web_state;
+  CommitSecurityInterstitial(&fake_web_state, GURL("https://trusted.com"));
+
+  checker_->AllowNavigationTo(url::Origin::Create(GURL("https://trusted.com")),
+                              /*is_user_confirmed=*/true);
+
+  const origin_gating::GatingDecision cached_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = GURL("https://trusted.com/page"),
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_FALSE(cached_decision.is_allowed);
+  EXPECT_EQ(cached_decision.attribution,
+            ActorCustomPredicate::kTabErrorDocument);
+
+  const origin_gating::GatingDecision about_blank_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = GURL("about:blank"),
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(fake_web_state.GetWeakPtr()));
+  EXPECT_FALSE(about_blank_decision.is_allowed);
+  EXPECT_EQ(about_blank_decision.attribution,
+            ActorCustomPredicate::kTabErrorDocument);
+}
+
+// Tests that `BlockTabErrorDocument` fails open without crashing when a page
+// action is evaluated with a null context or an expired `WebState` weak
+// pointer.
+TEST_F(ActorEngineOriginGatingTest,
+       TabErrorDocumentAllowsNullContextAndExpiredWebState) {
+  const GURL url("https://safe.com/page");
+  const origin_gating::GatingDecision null_context = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      /*context=*/nullptr);
+  EXPECT_TRUE(null_context.is_allowed);
+
+  base::WeakPtr<web::WebState> expired_web_state;
+  {
+    web::FakeWebState scoped_web_state;
+    CommitSecurityInterstitial(&scoped_web_state, url);
+    expired_web_state = scoped_web_state.GetWeakPtr();
+  }
+  const origin_gating::GatingDecision expired_decision = ComputeDecision(
+      checker_,
+      origin_gating::GateableEvent(origin_gating::PageActionEvent{
+          .destination = url,
+          .tool = origin_gating::ClientTool(ToolType::kClick)}),
+      std::make_unique<PageActionGatingContext>(expired_web_state));
+  EXPECT_TRUE(expired_decision.is_allowed);
+}
+
+// Tests that `Act` fails a page action (`ActivateTab`) with `kUrlBlocked` on a
+// tab showing a security interstitial, while still allowing a `Navigate` action
+// to leave the tab.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_SecurityInterstitialBlocksPageActionButAllowsNavigate) {
+  const GURL url("https://safe.com/page");
+  ControlledTab tab = AddControlledTab(url);
+  CommitSecurityInterstitial(tab.web_state, url);
+
+  // Page action (ActivateTab requires URL check) is blocked before invoke.
+  optimization_guide::proto::Action activate_action;
+  activate_action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(activate_action));
+
+  base::test::TestFuture<PerformActionsResult> activate_future;
+  task_->Act(std::move(actions), "Acting", activate_future.GetCallback());
+
+  const std::vector<ActionResult>& activate_results =
+      activate_future.Get().action_results;
+  ASSERT_EQ(1u, activate_results.size());
+  EXPECT_FALSE(activate_results[0].tool_result.IsOk());
+  EXPECT_EQ(activate_results[0].tool_result.code(),
+            mojom::ActionResultCode::kUrlBlocked);
+
+  // Navigate is exempt from `kPageAction` gating so the actor can leave.
+  optimization_guide::proto::Action navigate_action;
+  navigate_action.mutable_navigate()->set_url("https://safe.com/other");
+  navigate_action.mutable_navigate()->set_tab_id(tab.tab_id);
+  std::vector<std::unique_ptr<ActorToolRequest>> nav_actions;
+  nav_actions.push_back(std::make_unique<ActorToolRequest>(navigate_action));
+
+  base::test::TestFuture<PerformActionsResult> nav_future;
+  task_->Act(std::move(nav_actions), "Navigating", nav_future.GetCallback());
+
+  const std::vector<ActionResult>& nav_results =
+      nav_future.Get().action_results;
+  ASSERT_EQ(1u, nav_results.size());
+  EXPECT_TRUE(nav_results[0].tool_result.IsOk());
 }
 
 // Test fixture wiring a stub `OptimizationGuideService` through
