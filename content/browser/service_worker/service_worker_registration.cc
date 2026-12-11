@@ -4,8 +4,10 @@
 
 #include "content/browser/service_worker/service_worker_registration.h"
 
+#include <optional>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/byte_size.h"
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
@@ -503,6 +505,11 @@ void ServiceWorkerRegistration::ActivateWaitingVersion(bool delay) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   DCHECK(context_);
   DCHECK(IsReadyToActivate());
+
+  // Protect `this` across synchronous eviction, stop, status-change, and
+  // listener callbacks that may drop external references.
+  scoped_refptr<ServiceWorkerRegistration> protect(this);
+
   should_activate_when_ready_ = false;
   lame_duck_timer_.Stop();
 
@@ -512,7 +519,8 @@ void ServiceWorkerRegistration::ActivateWaitingVersion(bool delay) {
   if (activating_version->is_redundant())
     return;  // Activation is no longer relevant.
 
-  in_activate_waiting_version_ = true;
+  std::optional<base::AutoReset<bool>> in_activate_reset(
+      std::in_place, &in_activate_waiting_version_, true);
 
   // "5. If exitingWorker is not null,
   if (exiting_version.get()) {
@@ -551,7 +559,7 @@ void ServiceWorkerRegistration::ActivateWaitingVersion(bool delay) {
   // "10. Queue a task to fire an event named activate..."
   // The browser could be shutting down. To avoid spurious start worker
   // failures, wait a bit before continuing.
-  in_activate_waiting_version_ = false;
+  in_activate_reset.reset();
   if (delay) {
     task_runner_->PostDelayedTask(
         FROM_HERE,
@@ -565,11 +573,13 @@ void ServiceWorkerRegistration::ActivateWaitingVersion(bool delay) {
 
 void ServiceWorkerRegistration::ContinueActivation(
     scoped_refptr<ServiceWorkerVersion> activating_version) {
-  if (!context_)
+  if (!context_ || is_uninstalled()) {
     return;
-  if (active_version() != activating_version.get())
+  }
+  if (active_version() != activating_version.get() ||
+      activating_version->status() != ServiceWorkerVersion::ACTIVATING) {
     return;
-  DCHECK_EQ(ServiceWorkerVersion::ACTIVATING, activating_version->status());
+  }
   activating_version->RunAfterStartWorker(
       ServiceWorkerMetrics::EventType::ACTIVATE,
       base::BindOnce(&ServiceWorkerRegistration::DispatchActivateEvent, this,
@@ -709,6 +719,11 @@ void ServiceWorkerRegistration::OnActivateEventFinished(
   // "Run the Update State algorithm passing registration's active worker and
   // 'activated' as the arguments."
   activating_version->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  if (!context_ || is_deleted() ||
+      active_version() != activating_version.get() ||
+      activating_version->status() != ServiceWorkerVersion::ACTIVATED) {
+    return;
+  }
 
   // If router rules are registered, record the information on rules.
   if (activating_version->router_evaluator()) {

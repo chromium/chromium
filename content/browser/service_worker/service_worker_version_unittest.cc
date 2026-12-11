@@ -29,6 +29,8 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/uuid.h"
+#include "build/android_buildflags.h"
+#include "build/build_config.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -39,6 +41,7 @@
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper_test_api.h"
+#include "content/browser/service_worker/service_worker_hid_delegate_observer.h"
 #include "content/browser/service_worker/service_worker_info.h"
 #include "content/browser/service_worker/service_worker_metrics.h"
 #include "content/browser/service_worker/service_worker_ping_controller.h"
@@ -83,6 +86,15 @@
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration_options.mojom.h"
 #include "ui/gfx/geometry/size.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "content/public/common/content_features.h"
+#include "third_party/blink/public/common/features.h"
+#endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+#include "content/browser/service_worker/service_worker_usb_delegate_observer.h"
+#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
 
 namespace content {
 namespace service_worker_version_unittest {
@@ -275,6 +287,19 @@ class ServiceWorkerVersionTest
 
   void StopTimeoutTimer(ServiceWorkerVersion* version) const {
     version->StopTimeoutTimer();
+  }
+
+  void ExpectNotInDeviceDelegateObservers(int64_t registration_id) {
+    EXPECT_FALSE(helper_->context()
+                     ->hid_delegate_observer()
+                     ->registration_id_map()
+                     .contains(registration_id));
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+    EXPECT_FALSE(helper_->context()
+                     ->usb_delegate_observer()
+                     ->registration_id_map()
+                     .contains(registration_id));
+#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
   }
 
   void ResetWorkerHost(ServiceWorkerVersion* version) const {
@@ -5044,6 +5069,123 @@ TEST_P(ServiceWorkerVersionTest, LegacyRequestTimeoutsKillSwitch) {
   EXPECT_EQ(blink::EmbeddedWorkerStatus::kStopped, version_->running_status());
   EXPECT_TRUE(version_->inflight_requests_.IsEmpty());
   EXPECT_TRUE(version_->request_timeouts_.empty());
+}
+
+// Verifies that SetStatus() keeps the version alive across synchronous
+// status-change callbacks when a callback drops the last external reference.
+TEST_P(ServiceWorkerVersionTest,
+       SetStatus_VersionDestroyedDuringStatusChangeCallback) {
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+
+  ServiceWorkerVersion* raw_version = version_.get();
+  base::WeakPtr<ServiceWorkerVersion> weak_version = version_->GetWeakPtr();
+  ASSERT_TRUE(raw_version->HasOneRef());
+
+  bool callback_called = false;
+  raw_version->RegisterStatusChangeCallback(base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    version_.reset();
+  }));
+
+  raw_version->SetStatus(ServiceWorkerVersion::REDUNDANT);
+  EXPECT_TRUE(callback_called);
+  EXPECT_FALSE(weak_version);
+}
+
+// Verifies that SetStatus(ACTIVATED) skips HID/USB delegate observer updates
+// when a synchronous status-change callback drops the live registration.
+TEST_P(ServiceWorkerVersionTest,
+       SetStatusActivated_RegistrationDestroyedDuringStatusChangeCallback) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {blink::features::kWebHID,
+       features::kWebHidOnDesktopAndroidServiceWorkers},
+      {});
+#endif  // BUILDFLAG(IS_ANDROID)
+  version_->set_has_hid_event_handlers(true);
+  version_->set_has_usb_event_handlers(true);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATING);
+
+  const int64_t registration_id = registration_->id();
+  ASSERT_TRUE(registration_->HasOneRef());
+
+  bool callback_called = false;
+  version_->RegisterStatusChangeCallback(base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    registration_.reset();
+  }));
+
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(ServiceWorkerVersion::ACTIVATED, version_->status());
+  EXPECT_FALSE(helper_->context()->GetLiveRegistration(registration_id));
+  ExpectNotInDeviceDelegateObservers(registration_id);
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       SetStatusActivated_VersionDoomedDuringStatusChangeCallback) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {blink::features::kWebHID,
+       features::kWebHidOnDesktopAndroidServiceWorkers},
+      {});
+#endif  // BUILDFLAG(IS_ANDROID)
+  version_->set_has_hid_event_handlers(true);
+  version_->set_has_usb_event_handlers(true);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATING);
+
+  const int64_t registration_id = registration_->id();
+  bool callback_called = false;
+  version_->RegisterStatusChangeCallback(base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    version_->Doom();
+  }));
+
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(ServiceWorkerVersion::REDUNDANT, version_->status());
+  ExpectNotInDeviceDelegateObservers(registration_id);
+}
+
+TEST_P(ServiceWorkerVersionTest,
+       SetStatusActivated_RegistrationUninstallingDuringStatusChangeCallback) {
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {blink::features::kWebHID,
+       features::kWebHidOnDesktopAndroidServiceWorkers},
+      {});
+#endif  // BUILDFLAG(IS_ANDROID)
+  version_->set_has_hid_event_handlers(true);
+  version_->set_has_usb_event_handlers(true);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATING);
+  registration_->SetActiveVersion(version_);
+
+  // Attach a controllee so DeleteAndClearWhenReady() marks the registration
+  // uninstalling without immediately clearing `version_`.
+  ScopedServiceWorkerClient service_worker_client =
+      CreateServiceWorkerClient(helper_->context());
+  service_worker_client->UpdateUrls(registration_->scope(),
+                                    registration_->key().origin(),
+                                    registration_->key());
+  service_worker_client->SetControllerRegistration(registration_, false);
+  ASSERT_TRUE(version_->HasControllee());
+
+  const int64_t registration_id = registration_->id();
+  bool callback_called = false;
+  version_->RegisterStatusChangeCallback(base::BindLambdaForTesting([&]() {
+    callback_called = true;
+    registration_->DeleteAndClearWhenReady(
+        ServiceWorkerRegistration::DeleteInitiator::kTest);
+  }));
+
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  EXPECT_TRUE(callback_called);
+  EXPECT_EQ(ServiceWorkerVersion::ACTIVATED, version_->status());
+  EXPECT_TRUE(registration_->is_uninstalling());
+  ExpectNotInDeviceDelegateObservers(registration_id);
 }
 
 }  // namespace service_worker_version_unittest

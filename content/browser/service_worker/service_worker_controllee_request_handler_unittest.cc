@@ -5,11 +5,15 @@
 #include "content/browser/service_worker/service_worker_controllee_request_handler.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -17,6 +21,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "components/offline_pages/buildflags/buildflags.h"
 #include "content/browser/loader/response_head_update_params.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -24,10 +29,12 @@
 #include "content/browser/service_worker/service_worker_host.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
+#include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_content_browser_client.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/network_handle.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
@@ -86,13 +93,13 @@ class ServiceWorkerControlleeRequestHandlerTest : public testing::Test {
               &test->url_request_delegate_,
               TRAFFIC_ANNOTATION_FOR_TESTS,
               net::handles::kInvalidNetworkHandle)),
+          service_worker_client_(test->service_worker_client_),
           handler_(std::make_unique<ServiceWorkerControlleeRequestHandler>(
               test->context()->AsWeakPtr(),
               /*fetch_event_client_id=*/"",
-              test->service_worker_client_,
+              service_worker_client_,
               /*skip_service_worker=*/false,
-              base::DoNothing())),
-          service_worker_client_(test->service_worker_client_) {}
+              base::DoNothing())) {}
 
     void MaybeCreateLoader(bool is_outermost_main_frame = false,
                            BrowserContext* browser_context = nullptr) {
@@ -109,16 +116,30 @@ class ServiceWorkerControlleeRequestHandlerTest : public testing::Test {
       handler_->MaybeCreateLoader(
           resource_request, browser_context,
           base::BindOnce(
-              [](base::OnceClosure closure,
+              [](base::OnceClosure closure, bool* called,
+                 base::OnceClosure on_loader_callback,
                  std::optional<NavigationLoaderInterceptor::Result>
-                     interceptor_result) { std::move(closure).Run(); },
-              loader_loop_.QuitClosure()),
+                     interceptor_result) {
+                *called = true;
+                if (on_loader_callback) {
+                  std::move(on_loader_callback).Run();
+                }
+                std::move(closure).Run();
+              },
+              loader_loop_.QuitClosure(), &loader_callback_called_,
+              std::move(on_loader_callback_)),
           base::BindOnce([](ResponseHeadUpdateParams) {
             return static_cast<network::mojom::URLLoaderFactory*>(nullptr);
           }));
     }
 
     void WaitLoader() { loader_loop_.Run(); }
+
+    bool loader_callback_called() const { return loader_callback_called_; }
+
+    void SetOnLoaderCallback(base::OnceClosure callback) {
+      on_loader_callback_ = std::move(callback);
+    }
 
     ServiceWorkerMainResourceLoader* loader() { return handler_->loader(); }
 
@@ -133,10 +154,12 @@ class ServiceWorkerControlleeRequestHandlerTest : public testing::Test {
 
    private:
     const network::mojom::RequestDestination destination_;
-    std::unique_ptr<net::URLRequest> request_;
-    std::unique_ptr<ServiceWorkerControlleeRequestHandler> handler_;
-    base::WeakPtr<ServiceWorkerClient> service_worker_client_;
     base::RunLoop loader_loop_;
+    bool loader_callback_called_ = false;
+    base::OnceClosure on_loader_callback_;
+    std::unique_ptr<net::URLRequest> request_;
+    base::WeakPtr<ServiceWorkerClient> service_worker_client_;
+    std::unique_ptr<ServiceWorkerControlleeRequestHandler> handler_;
   };
 
   // A fake instance client for toggling whether a fetch event handler exists.
@@ -233,6 +256,50 @@ class ServiceWorkerControlleeRequestHandlerTest : public testing::Test {
   ServiceWorkerContextCore* context() const { return helper_->context(); }
 
   void CloseRemotes() { service_worker_clients_.clear(); }
+
+  void StoreRegistrationSync(ServiceWorkerVersion* version) {
+    std::optional<blink::ServiceWorkerStatusCode> store_status;
+    base::RunLoop loop;
+    context()->registry().StoreRegistration(
+        registration_.get(), version,
+        ReceiveServiceWorkerStatus(&store_status, loop.QuitClosure()));
+    loop.Run();
+    ASSERT_EQ(blink::ServiceWorkerStatusCode::kOk, store_status);
+  }
+
+  scoped_refptr<ServiceWorkerVersion> SetUpActiveAndWaitingVersions(
+      ServiceWorkerVersion::Status active_status,
+      bool skip_waiting) {
+    version_->set_fetch_handler_type(
+        ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+    version_->SetStatus(active_status);
+    registration_->SetActiveVersion(version_);
+
+    auto waiting_version = base::MakeRefCounted<ServiceWorkerVersion>(
+        registration_.get(), GURL("https://host/script_v2.js"),
+        blink::mojom::ScriptType::kClassic, 2L,
+        mojo::PendingRemote<storage::mojom::ServiceWorkerLiveVersionRef>(),
+        context()->AsWeakPtr(),
+        /*creator_network_restrictions_id=*/std::nullopt,
+        /*network_restrictions_id=*/std::nullopt, PolicyContainerPolicies());
+    waiting_version->SetPolicyContainerHost(
+        base::MakeRefCounted<PolicyContainerHost>(PolicyContainerPolicies()));
+    std::vector<storage::mojom::ServiceWorkerResourceRecordPtr> records;
+    records.push_back(WriteToDiskCacheSync(
+        context()->GetStorageControl(), waiting_version->script_url(),
+        /*headers=*/{}, "I'm a body", "I'm a meta data"));
+    waiting_version->script_cache_map()->SetResources(records);
+    waiting_version->SetMainScriptResponse(
+        EmbeddedWorkerTestHelper::CreateMainScriptResponse());
+    waiting_version->set_fetch_handler_type(
+        ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+    waiting_version->set_skip_waiting(skip_waiting);
+    waiting_version->SetStatus(ServiceWorkerVersion::INSTALLED);
+    registration_->SetWaitingVersion(waiting_version);
+
+    StoreRegistrationSync(waiting_version.get());
+    return waiting_version;
+  }
 
  protected:
   BrowserTaskEnvironment task_environment_;
@@ -471,6 +538,171 @@ TEST_F(ServiceWorkerControlleeRequestHandlerTest, ActivateWaitingVersion) {
   EXPECT_TRUE(version_->HasControllee());
 
   test_resources.ResetHandler();
+}
+
+TEST_F(ServiceWorkerControlleeRequestHandlerTest,
+       DestroyHandlerDuringActivateWaitingVersion) {
+  scoped_refptr<ServiceWorkerVersion> waiting_version =
+      SetUpActiveAndWaitingVersions(ServiceWorkerVersion::ACTIVATING,
+                                    /*skip_waiting=*/true);
+
+  ServiceWorkerRequestTestResources test_resources(
+      this, GURL("https://host/scope/doc"),
+      network::mojom::RequestDestination::kDocument);
+
+  // Destroy the request handler synchronously when the retiring active version
+  // transitions to REDUNDANT during ActivateWaitingVersionWhenReady().
+  bool status_change_callback_called = false;
+  version_->RegisterStatusChangeCallback(base::BindLambdaForTesting([&]() {
+    status_change_callback_called = true;
+    test_resources.ResetHandler();
+  }));
+
+  test_resources.MaybeCreateLoader();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return waiting_version->status() == ServiceWorkerVersion::ACTIVATED;
+  }));
+
+  EXPECT_TRUE(status_change_callback_called);
+  EXPECT_FALSE(test_resources.loader_callback_called());
+  EXPECT_EQ(ServiceWorkerVersion::REDUNDANT, version_->status());
+  EXPECT_EQ(waiting_version.get(), registration_->active_version());
+  EXPECT_EQ(ServiceWorkerVersion::ACTIVATED, waiting_version->status());
+  EXPECT_FALSE(service_worker_client_->controller());
+
+  // Verify a subsequent navigation still succeeds and is controlled by the
+  // newly activated version.
+  ServiceWorkerRequestTestResources next_resources(
+      this, GURL("https://host/scope/doc"),
+      network::mojom::RequestDestination::kDocument);
+  next_resources.MaybeCreateLoader();
+  next_resources.WaitLoader();
+
+  EXPECT_TRUE(next_resources.loader());
+  EXPECT_EQ(waiting_version.get(), service_worker_client_->controller());
+  next_resources.ResetHandler();
+}
+
+TEST_F(ServiceWorkerControlleeRequestHandlerTest,
+       DestroyHandlerDuringServiceWorkerAccessedCallback) {
+  version_->set_fetch_handler_type(
+      ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+  StoreRegistrationSync(version_.get());
+  int64_t registration_id = registration_->id();
+  version_ = nullptr;
+  registration_ = nullptr;
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !context()->GetLiveRegistration(registration_id); }));
+
+  ServiceWorkerRequestTestResources test_resources(
+      this, GURL("https://host/scope/doc"),
+      network::mojom::RequestDestination::kDocument);
+  bool accessed_callback_called = false;
+  base::RunLoop accessed_loop;
+  test_resources.SetHandler(
+      std::make_unique<ServiceWorkerControlleeRequestHandler>(
+          context()->AsWeakPtr(),
+          /*fetch_event_client_id=*/"", service_worker_client_,
+          /*skip_service_worker=*/false,
+          base::BindLambdaForTesting(
+              [&](const GURL& scope, AllowServiceWorkerResult allowed) {
+                accessed_callback_called = true;
+                test_resources.ResetHandler();
+                accessed_loop.Quit();
+              })));
+
+  test_resources.MaybeCreateLoader();
+  accessed_loop.Run();
+
+  EXPECT_TRUE(accessed_callback_called);
+  EXPECT_FALSE(test_resources.loader_callback_called());
+  EXPECT_FALSE(service_worker_client_->controller());
+  EXPECT_FALSE(service_worker_client_->MatchRegistration());
+}
+
+TEST_F(ServiceWorkerControlleeRequestHandlerTest,
+       RegistrationDeletedWhileWaitingForActivation) {
+  version_->set_fetch_handler_type(
+      ServiceWorkerVersion::FetchHandlerType::kNotSkippable);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATING);
+  registration_->SetActiveVersion(version_);
+  StoreRegistrationSync(version_.get());
+
+  // Keep an existing controllee on `version_` so DeleteAndClearWhenReady()
+  // marks `registration_` as uninstalling without immediately clearing it.
+  ScopedServiceWorkerClient existing_client =
+      CreateServiceWorkerClient(context(), GURL("https://host/scope/existing"));
+  existing_client->SetControllerRegistration(registration_,
+                                             /*notify_controllerchange=*/false);
+  service_worker_clients_.push_back(std::move(existing_client));
+
+  ServiceWorkerRequestTestResources test_resources(
+      this, GURL("https://host/scope/doc"),
+      network::mojom::RequestDestination::kDocument);
+  base::RunLoop accessed_loop;
+  test_resources.SetHandler(
+      std::make_unique<ServiceWorkerControlleeRequestHandler>(
+          context()->AsWeakPtr(),
+          /*fetch_event_client_id=*/"", service_worker_client_,
+          /*skip_service_worker=*/false,
+          base::BindLambdaForTesting(
+              [&](const GURL& scope, AllowServiceWorkerResult allowed) {
+                accessed_loop.Quit();
+              })));
+
+  test_resources.MaybeCreateLoader();
+  accessed_loop.Run();
+  ASSERT_FALSE(test_resources.loader_callback_called());
+
+  registration_->DeleteAndClearWhenReady(
+      ServiceWorkerRegistration::DeleteInitiator::kTest);
+  ASSERT_TRUE(registration_->is_deleted());
+
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  EXPECT_TRUE(test_resources.loader_callback_called());
+  EXPECT_FALSE(test_resources.loader());
+  EXPECT_FALSE(service_worker_client_->controller());
+}
+
+TEST_F(ServiceWorkerControlleeRequestHandlerTest,
+       DestroyHandlerDuringEmptyFetchHandlerCompletion) {
+  base::HistogramTester histogram_tester;
+  ServiceWorkerControlleeRequestHandler::
+      SetStartServiceWorkerForEmptyFetchHandlerDurationForTesting(0);
+  base::ScopedClosureRunner restore_duration(base::BindLambdaForTesting([]() {
+    ServiceWorkerControlleeRequestHandler::
+        SetStartServiceWorkerForEmptyFetchHandlerDurationForTesting(
+            ServiceWorkerControlleeRequestHandler::
+                kStartServiceWorkerForEmptyFetchHandlerDurationInMs);
+  }));
+
+  version_->set_fetch_handler_type(
+      ServiceWorkerVersion::FetchHandlerType::kEmptyFetchHandler);
+  version_->SetStatus(ServiceWorkerVersion::ACTIVATED);
+  registration_->SetActiveVersion(version_);
+  StoreRegistrationSync(version_.get());
+
+  ServiceWorkerRequestTestResources test_resources(
+      this, GURL("https://host/scope/doc"),
+      network::mojom::RequestDestination::kDocument);
+  test_resources.SetOnLoaderCallback(
+      base::BindLambdaForTesting([&]() { test_resources.ResetHandler(); }));
+
+  test_resources.MaybeCreateLoader();
+  test_resources.WaitLoader();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return version_->running_status() == blink::EmbeddedWorkerStatus::kRunning;
+  }));
+
+  EXPECT_TRUE(test_resources.loader_callback_called());
+  EXPECT_EQ(version_.get(), service_worker_client_->controller());
+  histogram_tester.ExpectUniqueSample(
+      "ServiceWorker.FetchHandler.SkipReason",
+      ServiceWorkerControlleeRequestHandler::FetchHandlerSkipReason::
+          kSkippedForEmptyFetchHandler,
+      1);
 }
 
 // Test that an installing registration is associated with a provider host.

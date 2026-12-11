@@ -421,6 +421,10 @@ void ServiceWorkerVersion::SetStatus(Status status) {
   DCHECK(fetch_handler_type_ ||
          !(status == INSTALLED || status == ACTIVATING || status == ACTIVATED));
 
+  // Protect `this` across synchronous skip-waiting, observer, and
+  // status-change callbacks that may drop the last external reference.
+  scoped_refptr<ServiceWorkerVersion> protect(this);
+
   status_ = status;
   if (skip_waiting_) {
     switch (status_) {
@@ -478,9 +482,19 @@ void ServiceWorkerVersion::SetStatus(Status status) {
   }
 
   if (status == INSTALLED) {
-    embedded_worker_->OnWorkerVersionInstalled();
+    if (status_ != REDUNDANT) {
+      embedded_worker_->OnWorkerVersionInstalled();
+    }
     compared_script_info_map_.clear();
   } else if (status == ACTIVATED) {
+    if (status_ != ACTIVATED || !context_) {
+      return;
+    }
+    scoped_refptr<ServiceWorkerRegistration> live_registration =
+        context_->GetLiveRegistration(registration_id_);
+    if (!live_registration || live_registration->is_deleted()) {
+      return;
+    }
     // Notify the hid delegate observer if the active service worker has any hid
     // event handlers.
 #if BUILDFLAG(IS_ANDROID)

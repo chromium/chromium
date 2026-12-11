@@ -309,8 +309,28 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithRegistration(
           service_worker_client_->key(), /*script_url=*/GURL(),
           context_->wrapper()->browser_context());
 
+  base::WeakPtr<ServiceWorkerControlleeRequestHandler> weak_this =
+      weak_factory_.GetWeakPtr();
+  auto complete_if_invalidated = [&]() {
+    if (!context_ || !service_worker_client_ || registration->is_deleted()) {
+      TRACE_EVENT(
+          "ServiceWorker",
+          "ServiceWorkerControlleeRequestHandler::ContinueWithRegistration",
+          perfetto::Flow::FromPointer(this), "Info",
+          "Context, container host, or registration invalidated");
+      CompleteWithoutLoader();
+      return true;
+    }
+    return false;
+  };
+
   service_worker_accessed_callback_.Run(registration->scope(),
                                         allow_service_worker);
+  // Notifying observers may synchronously cancel the navigation and destroy
+  // `this`, `service_worker_client_`, or `context_`, or delete `registration`.
+  if (!weak_this) {
+    return;
+  }
 
   if (!allow_service_worker) {
     TRACE_EVENT(
@@ -318,6 +338,10 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithRegistration(
         "ServiceWorkerControlleeRequestHandler::ContinueWithRegistration",
         perfetto::Flow::FromPointer(this), "Info", "ServiceWorker is blocked");
     CompleteWithoutLoader();
+    return;
+  }
+
+  if (complete_if_invalidated()) {
     return;
   }
 
@@ -372,25 +396,36 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithRegistration(
   // having occurred. This check handles that case.
   if (registration->waiting_version()) {
     registration->ActivateWaitingVersionWhenReady();
+    // Activating the waiting version synchronously notifies observers and
+    // status-change callbacks, which may cancel this navigation and destroy
+    // `this`, `service_worker_client_`, or `context_`, or delete
+    // `registration`.
+    if (!weak_this) {
+      return;
+    }
+    if (complete_if_invalidated()) {
+      return;
+    }
   }
 
   scoped_refptr<ServiceWorkerVersion> active_version =
       registration->active_version();
-  if (!active_version) {
+  if (!active_version ||
+      (active_version->status() != ServiceWorkerVersion::ACTIVATING &&
+       active_version->status() != ServiceWorkerVersion::ACTIVATED)) {
     TRACE_EVENT(
         "ServiceWorker",
         "ServiceWorkerControlleeRequestHandler::ContinueWithRegistration",
-        perfetto::Flow::FromPointer(this), "Info", "ServiceWorker is blocked");
+        perfetto::Flow::FromPointer(this), "Info",
+        active_version ? "Active version is not activating or activated"
+                       : "No active version");
     CompleteWithoutLoader();
     return;
   }
 
-  DCHECK(active_version->status() == ServiceWorkerVersion::ACTIVATING ||
-         active_version->status() == ServiceWorkerVersion::ACTIVATED)
-      << ServiceWorkerVersion::VersionStatusToString(active_version->status());
   // Wait until it's activated before firing fetch events.
   if (active_version->status() == ServiceWorkerVersion::ACTIVATING) {
-    registration->active_version()->RegisterStatusChangeCallback(base::BindOnce(
+    active_version->RegisterStatusChangeCallback(base::BindOnce(
         &ServiceWorkerControlleeRequestHandler::ContinueWithActivatedVersion,
         weak_factory_.GetWeakPtr(), registration, active_version,
         std::move(find_registration_start_time)));
@@ -456,6 +491,17 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithActivatedVersion(
     return;
   }
 
+  if (registration->is_deleted() ||
+      active_version != registration->active_version()) {
+    TRACE_EVENT(
+        "ServiceWorker",
+        "ServiceWorkerControlleeRequestHandler::ContinueWithActivatedVersion",
+        perfetto::Flow::FromPointer(this), "Info",
+        "Registration is deleted or active version changed");
+    CompleteWithoutLoader();
+    return;
+  }
+
   service_worker_client_->SetControllerRegistration(
       registration, false /* notify_controllerchange */);
 
@@ -506,16 +552,21 @@ void ServiceWorkerControlleeRequestHandler::ContinueWithActivatedVersion(
           FetchHandlerTypeToString(active_version->fetch_handler_type()));
       active_version->CountFeature(
           blink::mojom::WebFeature::kServiceWorkerSkippedForEmptyFetchHandler);
+      const uintptr_t trace_id = reinterpret_cast<uintptr_t>(this);
+      const base::TimeDelta delay =
+          base::Milliseconds(GetServiceWorkerForEmptyFetchHandlerDurationMs());
       CompleteWithoutLoader();
 
+      // Do not access `this` after CompleteWithoutLoader(), as running
+      // `loader_callback_` may synchronously destroy `this`.
       base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
           FROM_HERE,
           base::BindOnce(
               &ServiceWorkerControlleeRequestHandler::MaybeStartServiceWorker,
               std::move(active_version),
               ServiceWorkerMetrics::EventType::SKIP_EMPTY_FETCH_HANDLER,
-              reinterpret_cast<uintptr_t>(this)),
-          base::Milliseconds(GetServiceWorkerForEmptyFetchHandlerDurationMs()));
+              trace_id),
+          delay);
       return;
     }
     case ServiceWorkerVersion::FetchHandlerType::kNotSkippable: {
