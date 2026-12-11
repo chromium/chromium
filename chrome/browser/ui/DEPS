@@ -77,6 +77,9 @@ specific_include_rules = {
   r"browser_tabstrip_browsertest_chromeos\.cc": [
     "+ash/wm/window_pin_util.h",
   ],
+  r"browser_view_exclusive_access_context_browsertest\.cc": [
+    "+ash/wm/window_pin_util.h",
+  ],
   r"fullscreen_controller_browsertest\.cc": [
     "+ash/wm/window_pin_util.h",
   ],

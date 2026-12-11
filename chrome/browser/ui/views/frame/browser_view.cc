@@ -2453,7 +2453,7 @@ bool BrowserView::IsExtensionLockedFullscreen() const {
 #if BUILDFLAG(IS_CHROMEOS)
   if (features::IsUseUnifiedLockedStateControllerEnabled()) {
     return chromeos::LockedStateController::From(browser_)
-        ->IsLockedFullscreen();
+        ->IsExtensionLockedFullscreen();
   }
   return platform_util::IsBrowserLockedFullscreen(browser_) &&
          !ash::boca::OnTaskLockedController::From(browser_)

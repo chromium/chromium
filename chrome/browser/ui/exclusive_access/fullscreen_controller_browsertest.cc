@@ -4,7 +4,12 @@
 
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 
+#include <string>
+#include <tuple>
+
 #include "base/functional/bind.h"
+#include "base/notreached.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
@@ -32,6 +37,8 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/base_window.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
@@ -39,6 +46,11 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/wm/window_pin_util.h"
+#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/common/chrome_features.h"
+#include "chromeos/ui/base/window_properties.h"
+#include "ui/aura/window.h"
 #endif
 
 using content::WebContents;
@@ -594,10 +606,60 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,
+namespace {
+
+class FullscreenControllerLockedPressAndHoldEscTest
+    : public FullscreenControllerPressAndHoldEscTest,
+      public testing::WithParamInterface<
+          std::tuple<bool, chromeos::LockedState>> {
+ public:
+  FullscreenControllerLockedPressAndHoldEscTest() {
+    locked_state_feature_list_.InitWithFeatureState(
+        features::kUseUnifiedLockedStateController, std::get<0>(GetParam()));
+  }
+  FullscreenControllerLockedPressAndHoldEscTest(
+      const FullscreenControllerLockedPressAndHoldEscTest&) = delete;
+  FullscreenControllerLockedPressAndHoldEscTest& operator=(
+      const FullscreenControllerLockedPressAndHoldEscTest&) = delete;
+  ~FullscreenControllerLockedPressAndHoldEscTest() override = default;
+
+ protected:
+  void EnterLockedState() {
+    const chromeos::LockedState state = std::get<1>(GetParam());
+    if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+      ASSERT_TRUE(
+          chromeos::LockedStateController::From(browser())->Lock(state));
+      return;
+    }
+
+    aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+    auto* on_task_controller =
+        ash::boca::OnTaskLockedController::From(browser());
+    switch (state) {
+      case chromeos::LockedState::kExtensionLocked:
+        ash::PinWindow(window, /*trusted=*/true);
+        break;
+      case chromeos::LockedState::kOnTaskLocked:
+        on_task_controller->set_locked_for_on_task(true);
+        ash::PinWindow(window, /*trusted=*/true);
+        break;
+      case chromeos::LockedState::kOnTaskLockedPaused:
+        on_task_controller->set_locked_for_on_task(true);
+        window->SetProperty(chromeos::kUseImmersiveInTrustedPinned, false);
+        ash::PinWindow(window, /*trusted=*/true);
+        break;
+      default:
+        NOTREACHED();
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList locked_state_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(FullscreenControllerLockedPressAndHoldEscTest,
                        NotExitBrowserLockedFullscreenOnPressEsc) {
-  // Enter browser locked fullscreen.
-  ash::PinWindow(browser()->GetWindow()->GetNativeWindow(), /*trusted=*/true);
+  EnterLockedState();
   ASSERT_FALSE(IsWindowFullscreenForTabOrPending());
 
   // Short-press Esc key won't exit browser locked fullscreen.
@@ -606,10 +668,9 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,
   EXPECT_TRUE(IsFullscreenForBrowser());
 }
 
-IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,
+IN_PROC_BROWSER_TEST_P(FullscreenControllerLockedPressAndHoldEscTest,
                        NotExitBrowserLockedFullscreenOnPressAndHoldEsc) {
-  // Enter browser locked fullscreen.
-  ash::PinWindow(browser()->GetWindow()->GetNativeWindow(), /*trusted=*/true);
+  EnterLockedState();
   ASSERT_FALSE(IsWindowFullscreenForTabOrPending());
 
   // Press-and-hold Esc will not exit browser locked fullscreen.
@@ -620,6 +681,31 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,
   }
   EXPECT_TRUE(IsFullscreenForBrowser());
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    FullscreenControllerLockedPressAndHoldEscTest,
+    testing::Combine(
+        testing::Bool(),
+        testing::Values(chromeos::LockedState::kExtensionLocked,
+                        chromeos::LockedState::kOnTaskLocked,
+                        chromeos::LockedState::kOnTaskLockedPaused)),
+    [](const testing::TestParamInfo<std::tuple<bool, chromeos::LockedState>>&
+           info) {
+      std::string name = std::get<0>(info.param) ? "Unified_" : "Legacy_";
+      switch (std::get<1>(info.param)) {
+        case chromeos::LockedState::kExtensionLocked:
+          return name + "ExtensionLocked";
+        case chromeos::LockedState::kOnTaskLocked:
+          return name + "OnTaskLocked";
+        case chromeos::LockedState::kOnTaskLockedPaused:
+          return name + "OnTaskLockedPaused";
+        default:
+          NOTREACHED();
+      }
+    });
+
+}  // namespace
 #endif
 
 IN_PROC_BROWSER_TEST_F(FullscreenControllerPressAndHoldEscTest,

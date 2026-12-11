@@ -98,7 +98,7 @@ class LockedStateController {
   bool IsLocked() const;
 
   // Returns true if the browser is in extension locked fullscreen.
-  bool IsLockedFullscreen() const;
+  bool IsExtensionLockedFullscreen() const;
 
   LockedState GetState() const;
   const LockedStateCapabilities& GetCapabilities() const;

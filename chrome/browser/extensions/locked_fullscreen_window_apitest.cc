@@ -20,11 +20,14 @@
 #include "ash/webui/boca_ui/url_constants.h"
 #include "ash/wm/window_pin_util.h"
 #include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
 #include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/extensions/window_controller.h"
 #include "chrome/browser/extensions/window_controller_list.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chrome/browser/ui/browser_command_controller.h"
+#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
+#include "chrome/common/chrome_features.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "chromeos/ui/base/window_pin_type.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -66,16 +69,24 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestNonChromeOS,
 
 #if BUILDFLAG(IS_CHROMEOS)
 class LockedFullscreenWindowApiTestChromeOS
-    : public LockedFullscreenWindowApiTestBase {
+    : public LockedFullscreenWindowApiTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  LockedFullscreenWindowApiTestChromeOS(
+      const LockedFullscreenWindowApiTestChromeOS&) = delete;
+  LockedFullscreenWindowApiTestChromeOS& operator=(
+      const LockedFullscreenWindowApiTestChromeOS&) = delete;
+
  protected:
   LockedFullscreenWindowApiTestChromeOS() {
     // TODO(crbug.com/438844429): Remove `kBoca` and `kBocaConsumer` feature
     // flags once Boca SWA is installed even when Class Tools policy is not set.
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{ash::features::kBoca,
-                              ash::features::kBocaConsumer},
-        /*disabled_features=*/{});
+    scoped_feature_list_.InitWithFeatureStates(
+        {{ash::features::kBoca, true},
+         {ash::features::kBocaConsumer, true},
+         {features::kUseUnifiedLockedStateController, GetParam()}});
   }
+  ~LockedFullscreenWindowApiTestChromeOS() override = default;
 
   void SetUpOnMainThread() override {
     LockedFullscreenWindowApiTestBase::SetUpOnMainThread();
@@ -98,12 +109,39 @@ class LockedFullscreenWindowApiTestChromeOS
     return type;
   }
 
-  void SetCurrentWindowPinType(chromeos::WindowPinType type) {
-    if (type == chromeos::WindowPinType::kNone) {
-      ash::UnpinWindow(GetCurrentWindow());
-    } else {
-      ash::PinWindow(GetCurrentWindow(), /*trusted=*/true);
+  void LockBrowser(BrowserWindowInterface* target_browser,
+                   chromeos::LockedState state) {
+    if (features::IsUseUnifiedLockedStateControllerEnabled()) {
+      ASSERT_TRUE(
+          chromeos::LockedStateController::From(target_browser)->Lock(state));
+      return;
     }
+
+    if (state == chromeos::LockedState::kOnTaskLocked ||
+        state == chromeos::LockedState::kOnTaskLockedPaused) {
+      ash::boca::OnTaskLockedController::From(target_browser)
+          ->set_locked_for_on_task(true);
+    }
+    ash::PinWindow(target_browser->GetWindow()->GetNativeWindow(),
+                   /*trusted=*/true);
+    chrome::BrowserCommandController::From(target_browser)
+        ->LockedFullscreenStateChanged();
+  }
+
+  void VerifyRemoveWithoutPermission(chromeos::LockedState state) {
+    BrowserWindowInterface* current_browser = browser();
+    ASSERT_THAT(current_browser, NotNull());
+
+    LockBrowser(current_browser, state);
+
+    ASSERT_TRUE(
+        RunExtensionTest("locked_fullscreen/without_permission",
+                         {.custom_arg = "removeLockedFullscreenFromWindow"}))
+        << message_;
+
+    // The current window is still trusted-pinned.
+    EXPECT_EQ(chromeos::WindowPinType::kTrustedPinned,
+              GetCurrentWindowPinType());
   }
 
   BrowserWindowInterface* FindBocaSystemWebAppBrowser() {
@@ -131,7 +169,7 @@ class LockedFullscreenWindowApiTestChromeOS
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        OpenLockedFullscreenWindow) {
   ASSERT_TRUE(RunExtensionTest("locked_fullscreen/with_permission",
                                {.custom_arg = "openLockedFullscreenWindow"}))
@@ -141,7 +179,7 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
   EXPECT_EQ(chromeos::WindowPinType::kTrustedPinned, GetCurrentWindowPinType());
 }
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        UpdateWindowToLockedFullscreen) {
   ASSERT_TRUE(
       RunExtensionTest("locked_fullscreen/with_permission",
@@ -152,16 +190,12 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
   EXPECT_EQ(chromeos::WindowPinType::kTrustedPinned, GetCurrentWindowPinType());
 }
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        RemoveLockedFullscreenFromWindow) {
   BrowserWindowInterface* current_browser = browser();
   ASSERT_THAT(current_browser, NotNull());
 
-  // After locking the window, do a LockedFullscreenStateChanged so the
-  // command_controller state catches up as well.
-  SetCurrentWindowPinType(chromeos::WindowPinType::kTrustedPinned);
-  chrome::BrowserCommandController::From(current_browser)
-      ->LockedFullscreenStateChanged();
+  LockBrowser(current_browser, chromeos::LockedState::kExtensionLocked);
 
   ASSERT_TRUE(
       RunExtensionTest("locked_fullscreen/with_permission",
@@ -173,7 +207,7 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
 }
 
 // Make sure that commands disabling code works in locked fullscreen mode.
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        VerifyCommandsInLockedFullscreen) {
   BrowserWindowInterface* current_browser = browser();
   ASSERT_THAT(current_browser, NotNull());
@@ -203,7 +237,7 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
                    ->IsCommandEnabled(IDC_FIND));
 }
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        OpenLockedFullscreenWindowWithoutPermission) {
   ASSERT_TRUE(RunExtensionTest("locked_fullscreen/without_permission",
                                {.custom_arg = "openLockedFullscreenWindow"}))
@@ -215,7 +249,7 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
   EXPECT_EQ(1u, extensions::WindowControllerList::GetInstance()->size());
 }
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        UpdateWindowToLockedFullscreenWithoutPermission) {
   ASSERT_TRUE(
       RunExtensionTest("locked_fullscreen/without_permission",
@@ -227,25 +261,24 @@ IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
   EXPECT_EQ(chromeos::WindowPinType::kNone, GetCurrentWindowPinType());
 }
 
-IN_PROC_BROWSER_TEST_F(LockedFullscreenWindowApiTestChromeOS,
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
                        RemoveLockedFullscreenFromWindowWithoutPermission) {
-  BrowserWindowInterface* current_browser = browser();
-  ASSERT_THAT(current_browser, NotNull());
-
-  // After locking the window, do a LockedFullscreenStateChanged so the
-  // command_controller state catches up as well.
-  SetCurrentWindowPinType(chromeos::WindowPinType::kTrustedPinned);
-  chrome::BrowserCommandController::From(current_browser)
-      ->LockedFullscreenStateChanged();
-
-  ASSERT_TRUE(
-      RunExtensionTest("locked_fullscreen/without_permission",
-                       {.custom_arg = "removeLockedFullscreenFromWindow"}))
-      << message_;
-
-  // The current window is still locked-fullscreen.
-  EXPECT_EQ(chromeos::WindowPinType::kTrustedPinned, GetCurrentWindowPinType());
+  VerifyRemoveWithoutPermission(chromeos::LockedState::kExtensionLocked);
 }
+
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
+                       RemoveOnTaskLockedWindowWithoutPermission) {
+  VerifyRemoveWithoutPermission(chromeos::LockedState::kOnTaskLocked);
+}
+
+IN_PROC_BROWSER_TEST_P(LockedFullscreenWindowApiTestChromeOS,
+                       RemoveOnTaskPausedWindowWithoutPermission) {
+  VerifyRemoveWithoutPermission(chromeos::LockedState::kOnTaskLockedPaused);
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         LockedFullscreenWindowApiTestChromeOS,
+                         testing::Bool());
 #endif  // BUILDFLAG (IS_CHROMEOS)
 
 }  // namespace

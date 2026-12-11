@@ -28,6 +28,8 @@ const removeLockedFullscreenFromWindow = async function() {
   await chrome.test.assertPromiseRejects(
       chrome.windows.update(window.id, {state: 'fullscreen'}),
       `Error: ${errorMsg}`);
+  await chrome.test.assertPromiseRejects(
+      chrome.windows.remove(window.id), `Error: ${errorMsg}`);
   chrome.test.succeed();
 };
 

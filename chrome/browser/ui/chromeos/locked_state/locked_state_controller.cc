@@ -244,7 +244,7 @@ bool LockedStateController::IsLocked() const {
   return IsTrustedPinnedState(state_);
 }
 
-bool LockedStateController::IsLockedFullscreen() const {
+bool LockedStateController::IsExtensionLockedFullscreen() const {
   return state_ == LockedState::kExtensionLocked;
 }
 
@@ -361,7 +361,7 @@ void LockedStateController::NotifyStateUpdated() {
   // shows caption buttons; they must be hidden too so the user cannot dismiss
   // the OnTask-managed window. This matches the legacy behavior in
   // BrowserView::OnLockedForOnTaskUpdated().
-  const bool locked = IsLockedFullscreen() || IsLockedForOnTask();
+  const bool locked = IsExtensionLockedFullscreen() || IsLockedForOnTask();
   widget->widget_delegate()->SetCanMinimize(!locked);
   widget->widget_delegate()->SetShowCloseButton(!locked);
 }

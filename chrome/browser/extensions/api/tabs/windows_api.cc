@@ -317,7 +317,7 @@ class ScopedPinBrowserAtFront {
 // support on desktop android.
 bool IsLockedFullscreen(BrowserWindowInterface* browser) {
   if (features::IsUseUnifiedLockedStateControllerEnabled()) {
-    return chromeos::LockedStateController::From(browser)->IsLockedFullscreen();
+    return chromeos::LockedStateController::From(browser)->IsLocked();
   }
   return platform_util::IsBrowserLockedFullscreen(browser);
 }

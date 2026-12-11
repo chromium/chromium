@@ -91,7 +91,7 @@ class BrowserNavigatorLockedTestChromeOS
     if (is_unified_locked_state_controller_enabled_) {
       auto* controller = chromeos::LockedStateController::From(browser);
       ASSERT_TRUE(controller);
-      if (controller->IsLockedFullscreen()) {
+      if (controller->IsLocked()) {
         controller->Unlock(controller->GetState());
       }
     } else {

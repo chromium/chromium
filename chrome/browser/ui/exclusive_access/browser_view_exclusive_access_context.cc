@@ -219,7 +219,7 @@ bool BrowserViewExclusiveAccessContext::CanUserExitFullscreen() const {
 #if BUILDFLAG(IS_CHROMEOS)
   if (features::IsUseUnifiedLockedStateControllerEnabled()) {
     return !chromeos::LockedStateController::From(&browser_window_.get())
-                ->IsLockedFullscreen();
+                ->IsLocked();
   }
   return !platform_util::IsBrowserLockedFullscreen(&browser_window_.get());
 #else
