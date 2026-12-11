@@ -199,7 +199,8 @@ public class AppMenuItemUtils {
      * @param titleId The resource id of the title to be displayed.
      * @param iconResId The resource id of the icon to be displayed (or 0 for no icon).
      * @param secondaryActionId The id of the secondary action.
-     * @param secondaryActionTitle The title for the secondary action.
+     * @param secondaryActionTitle The title for the secondary action, also used as its
+     *     accessibility content description.
      * @param secondaryActionIcon The icon for the secondary action.
      * @param isMenuIconAtStart Whether the menu icon should be placed at the start.
      * @return The property model for this item.
@@ -218,6 +219,7 @@ public class AppMenuItemUtils {
                 new PropertyModel.Builder(AppMenuItemProperties.ALL_KEYS)
                         .with(AppMenuItemProperties.MENU_ITEM_ID, secondaryActionId)
                         .with(AppMenuItemProperties.TITLE, secondaryActionTitle)
+                        .with(AppMenuItemProperties.TITLE_CONDENSED, secondaryActionTitle)
                         .with(AppMenuItemProperties.ICON, secondaryActionIcon)
                         .with(AppMenuItemProperties.ENABLED, true)
                         .build();

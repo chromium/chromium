@@ -390,9 +390,17 @@ public class AppMenuPropertiesDelegateUnitTest {
                 item.model.get(AppMenuItemProperties.ADDITIONAL_ICONS);
         assertNotNull(additionalIcons);
         assertEquals(1, additionalIcons.size());
+        PropertyModel fullscreenButtonModel = additionalIcons.get(0).model;
         assertEquals(
                 R.id.fullscreen_button,
-                additionalIcons.get(0).model.get(AppMenuItemProperties.MENU_ITEM_ID));
+                fullscreenButtonModel.get(AppMenuItemProperties.MENU_ITEM_ID));
+        String expectedDescription =
+                ContextUtils.getApplicationContext()
+                        .getString(R.string.page_zoom_fullscreen_button_content_description);
+        assertEquals(expectedDescription, fullscreenButtonModel.get(AppMenuItemProperties.TITLE));
+        assertEquals(
+                expectedDescription,
+                fullscreenButtonModel.get(AppMenuItemProperties.TITLE_CONDENSED));
     }
 
     @Test
