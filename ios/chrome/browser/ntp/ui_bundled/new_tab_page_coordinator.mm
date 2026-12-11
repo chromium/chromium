@@ -2839,10 +2839,7 @@
   _safariDataImportExportCoordinator = nil;
 }
 
-- (void)showHomeBackgroundCustomizationPromoWithUIHandler:
-            (id<PromosManagerUIHandler>)uiHandler
-                                shouldAlertFETOfDismissal:
-                                    (BOOL)shouldAlertFETOfDismissal {
+- (void)showHomeBackgroundCustomizationPromo {
   // The promo includes an in-product help bubble for the menu button itself.
   if (self.browser) {
     [HandlerForProtocol(self.browser->GetCommandDispatcher(), HelpCommands)
@@ -2850,30 +2847,24 @@
                                          kHomeBackgroundCustomization];
   }
 
-  if (_customizationCoordinator) {
-    // Make sure to alert the coordinator if user education is active, so it
-    // can alert the Feature Engagement Tracker on dismissal.
-    _customizationCoordinator.openedForUserEducation =
-        shouldAlertFETOfDismissal;
-    _customizationCoordinator.promosManagerUIHandler = uiHandler;
-    return;
+  if (!_customizationCoordinator) {
+    // Hide the 'new' badge for the current session after being tapped.
+    [self.headerView hideBadgeOnCustomizationMenu];
+
+    [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
+                                 HomeCustomizationEntrypoint::kPromo];
+
+    // Apply and store the cached ephemeral theme if no custom background or
+    // color theme is currently set.
+    [self maybeApplyEphemeralTheme];
+
+    [self openCustomizationMenuAtPage:CustomizationMenuPage::kMain
+                             animated:YES];
   }
 
-  // Hide the 'new' badge for the current session after being tapped.
-  [self.headerView hideBadgeOnCustomizationMenu];
-
-  [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
-                               HomeCustomizationEntrypoint::kPromo];
-
-  // Apply and store the cached ephemeral theme if no custom background or
-  // color theme is currently set.
-  [self maybeApplyEphemeralTheme];
-
-  [self openCustomizationMenuAtPage:CustomizationMenuPage::kMain animated:YES];
-  // Make sure to alert the coordinator if user education is active, so it can
-  // alert the Feature Engagement Tracker on dismissal.
-  _customizationCoordinator.openedForUserEducation = shouldAlertFETOfDismissal;
-  _customizationCoordinator.promosManagerUIHandler = uiHandler;
+  // Make sure to alert the coordinator that user education is active, so it can
+  // report the dismissal of the promo to the Promos Manager.
+  _customizationCoordinator.openedForUserEducation = YES;
 }
 
 #pragma mark - ComposeboxPickerPresenterDelegate

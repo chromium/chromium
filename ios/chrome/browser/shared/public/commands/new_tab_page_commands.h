@@ -11,8 +11,6 @@
 
 typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 
-@protocol PromosManagerUIHandler;
-
 // Commands related to the new tab page.
 @protocol NewTabPageCommands
 
@@ -35,10 +33,7 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 - (void)setNTPBlueDotVisible:(BOOL)visible;
 
 // Shows the home background customization promo on the NTP.
-- (void)showHomeBackgroundCustomizationPromoWithUIHandler:
-            (id<PromosManagerUIHandler>)UIHandler
-                                shouldAlertFETOfDismissal:
-                                    (BOOL)shouldAlertFETOfDismissal;
+- (void)showHomeBackgroundCustomizationPromo;
 
 @end
 

@@ -7,13 +7,18 @@
 
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
 
+@protocol NewTabPageCommands;
+
 // Handler for displaying Home Background Customization Promos. This handler
 // is called by the Promos Manager when the user becomes eligible for the promo.
 @interface HomeBackgroundCustomizationPromoDisplayHandler
     : NSObject <StandardPromoDisplayHandler>
 
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+// Initializes the handler with `newTabPageHandler`, used to show the promo.
+- (instancetype)initWithNewTabPageHandler:
+    (id<NewTabPageCommands>)newTabPageHandler NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

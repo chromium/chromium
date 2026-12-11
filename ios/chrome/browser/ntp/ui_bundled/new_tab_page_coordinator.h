@@ -15,7 +15,6 @@ class WebState;
 @class BubblePresenter;
 @protocol NewTabPageComponentFactoryProtocol;
 @protocol NewTabPageControllerDelegate;
-@protocol PromosManagerUIHandler;
 
 @interface NewTabPageCoordinator : ChromeCoordinator
 
@@ -99,10 +98,7 @@ class WebState;
 - (void)presentAIModeBubble;
 
 // Shows the Home Background Customization promo.
-- (void)showHomeBackgroundCustomizationPromoWithUIHandler:
-            (id<PromosManagerUIHandler>)promosUIHandler
-                                shouldAlertFETOfDismissal:
-                                    (BOOL)shouldAlertFETOfDismissal;
+- (void)showHomeBackgroundCustomizationPromo;
 
 // Returns `YES` if the feed is currently visible on the NTP.
 - (BOOL)isFeedVisible;

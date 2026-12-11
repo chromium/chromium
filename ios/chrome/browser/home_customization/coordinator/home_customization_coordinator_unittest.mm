@@ -24,6 +24,9 @@
 #import "ios/chrome/browser/home_customization/ui/home_customization_main_view_controller.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -230,4 +233,42 @@ TEST_F(HomeCustomizationCoordinatorUnitTest, TestPresentPhotoPicker) {
   EXPECT_OCMOCK_VERIFY(mock_delegate);
   OCMExpect([mock_snackbar_commands_handler_ dismissAllSnackbars]);
   [coordinator_ stop];
+}
+
+// Tests that stopping the coordinator reports promo dismissal to the Promos
+// Manager when the menu was opened for user education.
+TEST_F(HomeCustomizationCoordinatorUnitTest,
+       StopReportsPromoDismissalWhenOpenedForUserEducation) {
+  PromosManager* profile_promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  profile_promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::HomeBackgroundCustomization);
+
+  coordinator_.openedForUserEducation = YES;
+  [coordinator_ start];
+
+  OCMExpect([mock_snackbar_commands_handler_ dismissAllSnackbars]);
+  [coordinator_ stop];
+
+  EXPECT_FALSE(profile_promos_manager->CurrentPromo().has_value());
+}
+
+// Tests that stopping the coordinator does not report promo dismissal when the
+// menu was not opened for user education, so that the Home customization promo
+// displayed in another window stays the current promo.
+TEST_F(HomeCustomizationCoordinatorUnitTest,
+       StopDoesNotReportPromoDismissalWhenNotOpenedForUserEducation) {
+  PromosManager* profile_promos_manager =
+      PromosManagerFactory::GetForProfile(profile_.get());
+  profile_promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::HomeBackgroundCustomization);
+
+  coordinator_.openedForUserEducation = NO;
+  [coordinator_ start];
+
+  OCMExpect([mock_snackbar_commands_handler_ dismissAllSnackbars]);
+  [coordinator_ stop];
+
+  EXPECT_EQ(promos_manager::Promo::HomeBackgroundCustomization,
+            profile_promos_manager->CurrentPromo());
 }

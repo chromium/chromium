@@ -13,19 +13,15 @@
 
 @implementation HomeCustomizationEphemeralThemePromoDisplayHandler {
   // Handler for ephemeral theme promo commands.
-  __weak id<NewTabPageCommands> _ntpHandler;
-  // UI handler for promos.
-  __weak id<PromosManagerUIHandler> _promosManagerUIHandler;
+  __weak id<NewTabPageCommands> _newTabPageHandler;
 }
 
-- (instancetype)
-    initWithNewTabPageCommandsHandler:(id<NewTabPageCommands>)ntpHandler
-               promosManagerUIHandler:
-                   (id<PromosManagerUIHandler>)promosManagerUIHandler {
+- (instancetype)initWithNewTabPageHandler:
+    (id<NewTabPageCommands>)newTabPageHandler {
   self = [super init];
   if (self) {
-    _ntpHandler = ntpHandler;
-    _promosManagerUIHandler = promosManagerUIHandler;
+    CHECK(newTabPageHandler);
+    _newTabPageHandler = newTabPageHandler;
   }
   return self;
 }
@@ -33,10 +29,10 @@
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  CHECK(_ntpHandler);
-  [_ntpHandler
-      showHomeBackgroundCustomizationPromoWithUIHandler:_promosManagerUIHandler
-                              shouldAlertFETOfDismissal:YES];
+  // The command dispatcher outlives `PromosManagerCoordinator`, which clears
+  // its display handlers in `-stop`.
+  CHECK(_newTabPageHandler);
+  [_newTabPageHandler showHomeBackgroundCustomizationPromo];
 }
 
 #pragma mark - PromoProtocol

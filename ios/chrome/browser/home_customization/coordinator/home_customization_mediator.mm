@@ -4,6 +4,9 @@
 
 #import "ios/chrome/browser/home_customization/coordinator/home_customization_mediator.h"
 
+#import <optional>
+
+#import "base/check.h"
 #import "base/memory/raw_ptr.h"
 #import "components/commerce/core/commerce_feature_list.h"
 #import "components/commerce/core/pref_names.h"
@@ -22,6 +25,8 @@
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_helper.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_metrics_recorder.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -39,6 +44,9 @@
   raw_ptr<commerce::ShoppingService> _shoppingService;
   // TipsManager used to notify customization signals.
   raw_ptr<TipsManagerIOS> _tipsManager;
+  // Promos Manager used to report the dismissal of the promo the menu was
+  // opened for.
+  raw_ptr<PromosManager> _promosManager;
 }
 
 - (instancetype)initWithPrefService:(PrefService*)prefService
@@ -46,13 +54,16 @@
         (DiscoverFeedVisibilityBrowserAgent*)discoverFeedVisibilityBrowserAgent
                        shoppingService:
                            (commerce::ShoppingService*)shoppingService
-                           tipsManager:(TipsManagerIOS*)tipsManager {
+                           tipsManager:(TipsManagerIOS*)tipsManager
+                         promosManager:(PromosManager*)promosManager {
   self = [super init];
   if (self) {
+    CHECK(promosManager);
     _prefService = prefService;
     _discoverFeedVisibilityBrowserAgent = discoverFeedVisibilityBrowserAgent;
     _shoppingService = shoppingService;
     _tipsManager = tipsManager;
+    _promosManager = promosManager;
   }
   return self;
 }
@@ -62,6 +73,7 @@
   _discoverFeedVisibilityBrowserAgent = nullptr;
   _shoppingService = nullptr;
   _tipsManager = nullptr;
+  _promosManager = nullptr;
 }
 
 #pragma mark - Public
@@ -108,6 +120,17 @@
                                 CustomizationToggleType::kShopCard]});
   }
   [self.magicStackPageConsumer populateToggles:toggleMap];
+}
+
+- (void)promoWasDismissed {
+  // The promo may already have been released, and another window may have
+  // displayed a promo since.
+  std::optional<promos_manager::Promo> currentPromo =
+      _promosManager->CurrentPromo();
+  if (currentPromo == promos_manager::Promo::HomeBackgroundCustomization ||
+      currentPromo == promos_manager::Promo::EphemeralTheme) {
+    _promosManager->PromoWasDismissed();
+  }
 }
 
 #pragma mark - Private

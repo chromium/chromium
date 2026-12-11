@@ -32,9 +32,6 @@ enum class CredentialProviderPromoTrigger;
 // Shows the fullscreen sign-in promo.
 - (void)showFullscreenSigninPromo;
 
-// Shows the Home Background Customization Promo.
-- (void)showHomeBackgroundCustomizationPromo;
-
 // Shows the Credential Provider Promo with `trigger`.
 - (void)showCredentialProviderPromoWithTrigger:
     (CredentialProviderPromoTrigger)trigger;

@@ -8,8 +8,11 @@ source_set("home_background_customization_promo") {
     "home_background_customization_promo_display_handler.mm",
   ]
   deps = [
+    "//base",
     "//components/feature_engagement/public",
     "//ios/chrome/browser/promos_manager/coordinator:promos",
+    "//ios/chrome/browser/promos_manager/model:constants",
     "//ios/chrome/browser/promos_manager/model:types",
+    "//ios/chrome/browser/shared/public/commands",
   ]
 }

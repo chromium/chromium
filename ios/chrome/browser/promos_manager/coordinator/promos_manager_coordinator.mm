@@ -629,8 +629,12 @@
                   promosManagerUIHandler:self];
   }
 
+  // Home background customization promo handler.
+  id<NewTabPageCommands> newTabPageHandler =
+      HandlerForProtocol(dispatcher, NewTabPageCommands);
   _displayHandlerPromos[promos_manager::Promo::HomeBackgroundCustomization] =
-      [[HomeBackgroundCustomizationPromoDisplayHandler alloc] init];
+      [[HomeBackgroundCustomizationPromoDisplayHandler alloc]
+          initWithNewTabPageHandler:newTabPageHandler];
 
   // Level Up promo handler.
   if (IsLevelUpEnabled()) {
@@ -658,12 +662,9 @@
   if (!backgroundCustomizationService
            ->IsCustomizationDisabledOrColorManagedByPolicy() &&
       IsNTPEphemeralThemeEnabled()) {
-    id<NewTabPageCommands> ntpHandler =
-        HandlerForProtocol(dispatcher, NewTabPageCommands);
     _displayHandlerPromos[promos_manager::Promo::EphemeralTheme] =
         [[HomeCustomizationEphemeralThemePromoDisplayHandler alloc]
-            initWithNewTabPageCommandsHandler:ntpHandler
-                       promosManagerUIHandler:self];
+            initWithNewTabPageHandler:newTabPageHandler];
   }
 }
 

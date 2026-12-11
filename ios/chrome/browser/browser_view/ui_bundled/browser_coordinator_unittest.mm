@@ -44,6 +44,9 @@
 #import "ios/chrome/browser/ntp/model/new_tab_page_tab_helper.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_coordinator.h"
 #import "ios/chrome/browser/omnibox/model/omnibox_focus/omnibox_focus_browser_agent.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/segmentation_platform/model/segmentation_platform_service_factory.h"
@@ -60,6 +63,7 @@
 #import "ios/chrome/browser/shared/public/commands/find_in_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
+#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/reader_mode_commands.h"
@@ -307,6 +311,28 @@ TEST_F(BrowserCoordinatorTest, ShowDefaultBrowserPromoAfterRemindMeLater) {
       HandlerForProtocol(dispatcher, PromosManagerCommands);
 
   [handler showDefaultBrowserPromoAfterRemindMeLater];
+
+  [browser_coordinator stop];
+}
+
+// Tests that the `-showHomeBackgroundCustomizationPromo` command reports the
+// dismissal of the promo to the Promos Manager when the NTP is not active, as
+// the promo cannot be displayed.
+TEST_F(BrowserCoordinatorTest,
+       HomeBackgroundCustomizationPromoIsDismissedWhenNTPIsNotActive) {
+  BrowserCoordinator* browser_coordinator = GetBrowserCoordinator();
+  [browser_coordinator start];
+
+  PromosManager* profile_promos_manager =
+      PromosManagerFactory::GetForProfile(GetProfile());
+  profile_promos_manager->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::HomeBackgroundCustomization);
+
+  id<NewTabPageCommands> handler =
+      HandlerForProtocol(browser_->GetCommandDispatcher(), NewTabPageCommands);
+  [handler showHomeBackgroundCustomizationPromo];
+
+  EXPECT_FALSE(profile_promos_manager->CurrentPromo().has_value());
 
   [browser_coordinator stop];
 }

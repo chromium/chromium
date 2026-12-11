@@ -147,7 +147,6 @@
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
 #import "ios/chrome/browser/shared/public/commands/mini_map_commands.h"
-#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/non_modal_signin_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/notifications_opt_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -2408,15 +2407,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                                    [weakPromosManagerCoordinator
                                        promoWasDismissed];
                                  }];
-}
-
-- (void)showHomeBackgroundCustomizationPromo {
-  // TODO(crbug.com/557066085): Do not pass the promosUIHandler and directly
-  // call the command.
-  [HandlerForProtocol(self.dispatcher, NewTabPageCommands)
-      showHomeBackgroundCustomizationPromoWithUIHandler:
-          _promosManagerCoordinator
-                              shouldAlertFETOfDismissal:YES];
 }
 
 - (void)showCredentialProviderPromoWithTrigger:

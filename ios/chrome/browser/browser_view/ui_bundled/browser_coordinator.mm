@@ -132,7 +132,9 @@
 #import "ios/chrome/browser/presenters/ui_bundled/vertical_animation_container.h"
 #import "ios/chrome/browser/print/coordinator/print_coordinator.h"
 #import "ios/chrome/browser/print/coordinator/print_coordinator_impl.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/qr_scanner/coordinator/qr_scanner_legacy_coordinator.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_tab_helper.h"
 #import "ios/chrome/browser/reader_mode/model/reader_mode_web_state_utils.h"
@@ -2663,21 +2665,24 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
   [_NTPCoordinator setBlueDotVisible:visible];
 }
 
-- (void)showHomeBackgroundCustomizationPromoWithUIHandler:
-            (id<PromosManagerUIHandler>)promosUIHandler
-                                shouldAlertFETOfDismissal:
-                                    (BOOL)shouldAlertFETOfDismissal {
+- (void)showHomeBackgroundCustomizationPromo {
   // The promos manager tries to check if the current page is an NTP before
   // showing the promo, but asynchronous navigation can cause that to be
   // incorrect.
   if (!_NTPCoordinator.isNTPActiveForCurrentWebState) {
-    [promosUIHandler promoWasDismissed];
+    // This command is only sent by the Promos Manager to display a Home
+    // Customization promo, which is not displayed after all.
+    PromosManager* promosManager =
+        PromosManagerFactory::GetForProfile(self.profile);
+    std::optional<promos_manager::Promo> currentPromo =
+        promosManager->CurrentPromo();
+    if (currentPromo == promos_manager::Promo::HomeBackgroundCustomization ||
+        currentPromo == promos_manager::Promo::EphemeralTheme) {
+      promosManager->PromoWasDismissed();
+    }
     return;
   }
-  [_NTPCoordinator
-      showHomeBackgroundCustomizationPromoWithUIHandler:promosUIHandler
-                              shouldAlertFETOfDismissal:
-                                  shouldAlertFETOfDismissal];
+  [_NTPCoordinator showHomeBackgroundCustomizationPromo];
 }
 
 #pragma mark - WebNavigationNTPDelegate

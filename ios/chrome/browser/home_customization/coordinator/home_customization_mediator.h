@@ -15,6 +15,7 @@ class DiscoverFeedVisibilityBrowserAgent;
 @protocol HomeCustomizationMainConsumer;
 @protocol HomeCustomizationNavigationDelegate;
 class PrefService;
+class PromosManager;
 class TipsManagerIOS;
 
 namespace commerce {
@@ -31,6 +32,7 @@ class ShoppingService;
                        shoppingService:
                            (commerce::ShoppingService*)shoppingService
                            tipsManager:(TipsManagerIOS*)tipsManager
+                         promosManager:(PromosManager*)promosManager
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
@@ -62,6 +64,10 @@ class ShoppingService;
 // Sets the data for the Magic Stack page's cells and sends it to the
 // `consumer`.
 - (void)configureMagicStackPageData;
+
+// Reports to the Promos Manager that the promo the menu was opened for was
+// dismissed.
+- (void)promoWasDismissed;
 
 @end
 

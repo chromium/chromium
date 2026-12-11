@@ -12,6 +12,8 @@
 #import "ios/chrome/browser/discover_feed/model/discover_feed_visibility_browser_agent.h"
 #import "ios/chrome/browser/home_customization/ui/home_customization_main_consumer.h"
 #import "ios/chrome/browser/home_customization/utils/home_customization_constants.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
@@ -53,12 +55,18 @@ class HomeCustomizationMediatorUnitTest : public PlatformTest {
     discover_feed_visibility_browser_agent_ =
         DiscoverFeedVisibilityBrowserAgent::FromBrowser(browser_.get());
 
-    mediator_ =
-        [[HomeCustomizationMediator alloc] initWithPrefService:pref_service_
-                            discoverFeedVisibilityBrowserAgent:
-                                discover_feed_visibility_browser_agent_
-                                               shoppingService:nil
-                                                   tipsManager:nullptr];
+    mediator_ = [[HomeCustomizationMediator alloc]
+                       initWithPrefService:pref_service_
+        discoverFeedVisibilityBrowserAgent:
+            discover_feed_visibility_browser_agent_
+                           shoppingService:nullptr
+                               tipsManager:nullptr
+                             promosManager:&promos_manager_];
+  }
+
+  void TearDown() override {
+    [mediator_ disconnect];
+    PlatformTest::TearDown();
   }
 
  protected:
@@ -66,6 +74,7 @@ class HomeCustomizationMediatorUnitTest : public PlatformTest {
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
+  testing::StrictMock<MockPromosManager> promos_manager_;
   HomeCustomizationMediator* mediator_;
   raw_ptr<DiscoverFeedVisibilityBrowserAgent>
       discover_feed_visibility_browser_agent_;
@@ -93,4 +102,27 @@ TEST_F(HomeCustomizationMediatorUnitTest, TestMainPageData) {
   EXPECT_EQ(toggle_map.at(CustomizationToggleType::kMostVisited), NO);
   EXPECT_EQ(toggle_map.at(CustomizationToggleType::kMagicStack), YES);
   EXPECT_EQ(toggle_map.at(CustomizationToggleType::kDiscover), NO);
+}
+
+// Tests that the mediator reports the dismissal of the promo the menu was
+// opened for to the Promos Manager.
+TEST_F(HomeCustomizationMediatorUnitTest,
+       PromoWasDismissedReportsDismissalToPromosManager) {
+  EXPECT_CALL(promos_manager_, CurrentPromo())
+      .WillOnce(
+          testing::Return(promos_manager::Promo::HomeBackgroundCustomization))
+      .WillOnce(testing::Return(promos_manager::Promo::EphemeralTheme));
+  EXPECT_CALL(promos_manager_, PromoWasDismissed()).Times(2);
+
+  [mediator_ promoWasDismissed];
+  [mediator_ promoWasDismissed];
+}
+
+// Tests that `-promoWasDismissed` does not dismiss another promo.
+TEST_F(HomeCustomizationMediatorUnitTest, PromoWasDismissedSkipsOtherPromo) {
+  EXPECT_CALL(promos_manager_, CurrentPromo())
+      .WillOnce(testing::Return(promos_manager::Promo::WhatsNew));
+  EXPECT_CALL(promos_manager_, PromoWasDismissed()).Times(0);
+
+  [mediator_ promoWasDismissed];
 }

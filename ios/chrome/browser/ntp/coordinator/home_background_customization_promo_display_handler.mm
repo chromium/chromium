@@ -9,14 +9,30 @@
 #import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
 #import "ios/chrome/browser/promos_manager/model/promo_display_context.h"
+#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 
-@implementation HomeBackgroundCustomizationPromoDisplayHandler
+@implementation HomeBackgroundCustomizationPromoDisplayHandler {
+  // Handler used to show the promo.
+  __weak id<NewTabPageCommands> _newTabPageHandler;
+}
+
+- (instancetype)initWithNewTabPageHandler:
+    (id<NewTabPageCommands>)newTabPageHandler {
+  self = [super init];
+  if (self) {
+    CHECK(newTabPageHandler);
+    _newTabPageHandler = newTabPageHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  DCHECK(self.handler);
-  [self.handler showHomeBackgroundCustomizationPromo];
+  // The command dispatcher outlives `PromosManagerCoordinator`, which clears
+  // its display handlers in `-stop`.
+  CHECK(_newTabPageHandler);
+  [_newTabPageHandler showHomeBackgroundCustomizationPromo];
 }
 
 #pragma mark - PromoProtocol

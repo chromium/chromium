@@ -49,9 +49,6 @@
 - (void)showFullscreenSigninPromo {
 }
 
-- (void)showHomeBackgroundCustomizationPromo {
-}
-
 - (void)showCredentialProviderPromoWithTrigger:
     (CredentialProviderPromoTrigger)trigger {
 }
