@@ -2102,6 +2102,11 @@ Chromium is unable to recover your settings.
           is_accessibility_with_no_ui="true">
           Close feedback dialog
         </message>
+        <message name="IDS_LENS_OVERLAY_CLOSE_BUTTON_ACCESSIBILITY_LABEL"
+          desc="Accessibility label for the button that closes the Lens Overlay."
+          is_accessibility_with_no_ui="true">
+          Close Image Search
+        </message>
         <message name="IDS_LENS_OVERLAY_MORE_OPTIONS_BUTTON_LABEL"
           desc="Text that is shown in the tooltip of the more options button in the Lens Overlay.">
           More options

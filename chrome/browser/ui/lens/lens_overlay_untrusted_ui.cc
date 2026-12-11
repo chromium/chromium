@@ -61,6 +61,8 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       {"backButton", IDS_ACCNAME_BACK},
       {"close", IDS_CLOSE},
+      {"closeButtonAriaLabel",
+       IDS_LENS_OVERLAY_CLOSE_BUTTON_ACCESSIBILITY_LABEL},
       {"copy", IDS_LENS_OVERLAY_COPY},
       {"copyAsImage", IDS_LENS_OVERLAY_COPY_AS_IMAGE},
       {"copyAsImageToastMessage", IDS_LENS_OVERLAY_COPY_AS_IMAGE_TOAST_MESSAGE},
