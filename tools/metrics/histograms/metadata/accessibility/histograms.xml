@@ -2447,6 +2447,20 @@ recorded in the same way, even if they fit the naming pattern. -->
   </token>
 </histogram>
 
+<histogram name="Accessibility.PDF.SetBlockHighlight.Success"
+    enum="BooleanSuccess" expires_after="2027-06-01">
+  <owner>ktlu@google.com</owner>
+  <owner>chrome-a11y-core@google.com</owner>
+  <owner>komo-eng@google.com</owner>
+  <summary>
+    Records whether `PdfAccessibilityTree::SetBlockHighlight()` resolved both
+    accessibility endpoints to valid PDF page character indices. Failure can
+    happen if the accessibility tree was rebuilt while the IPC was in flight, or
+    if a caller passed an invalid node ID or out-of-range offset. Logged once
+    per `SetBlockHighlight()` call.
+  </summary>
+</histogram>
+
 <histogram name="Accessibility.PdfHeuristics.FooterNormalizedLocation"
     units="%" expires_after="2027-08-01">
   <owner>kristislee@google.com</owner>

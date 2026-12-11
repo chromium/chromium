@@ -6,10 +6,28 @@ module pdf.mojom;
 
 import "skia/public/mojom/bitmap.mojom";
 
-// Renderer-side accessibility interface used by the browser to fetch decoded
-// image bitmaps.
-interface PdfAccessibilityImageProvider {
+// Renderer-side accessibility interface used by the browser to interact with
+// the PDF accessibility tree.
+interface PdfAccessibility {
   // Requests the decoded SkBitmap for an accessibility image node.
   // Returns a null/empty bitmap if the node or image cannot be resolved.
   GetImageForNode(int32 ax_node_id) => (skia.mojom.BitmapN32? bitmap);
+
+  // Highlights the text between the anchor and focus in the selection color,
+  // without changing the selection, and replaces any previous block highlight.
+  // The endpoints are node IDs and UTF-16 character offsets in the PDF's own
+  // accessibility tree. If the anchor comes after the focus, the result is the
+  // same as if they were swapped; if they are equal, clears the block
+  // highlight, like `ClearBlockHighlight()`. Ignored in Print Preview,
+  // presentation mode, Ink2 annotation mode, or if either endpoint is not in a
+  // text node in the current tree or its offset is out of range. Used by
+  // Reading Mode to show the whole blocks (e.g. paragraphs) that contain the
+  // selection when the PDF is translated.
+  SetBlockHighlight(int32 anchor_node_id,
+                    uint32 anchor_offset,
+                    int32 focus_node_id,
+                    uint32 focus_offset);
+
+  // Removes the block highlight, if any.
+  ClearBlockHighlight();
 };

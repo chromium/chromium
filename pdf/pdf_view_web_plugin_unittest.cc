@@ -1182,6 +1182,20 @@ TEST_F(PdfViewWebPluginTest, GetImageBitmap) {
   EXPECT_EQ(36, result.height());
 }
 
+TEST_F(PdfViewWebPluginTest, SetBlockHighlight) {
+  constexpr PageCharacterIndex kStart = {.page_index = 0, .char_index = 2};
+  constexpr PageCharacterIndex kEnd = {.page_index = 1, .char_index = 5};
+  EXPECT_CALL(*engine_ptr_, SetBlockHighlight(kStart, kEnd));
+
+  plugin_->SetBlockHighlight(kStart, kEnd);
+}
+
+TEST_F(PdfViewWebPluginTest, ClearBlockHighlight) {
+  EXPECT_CALL(*engine_ptr_, ClearBlockHighlight);
+
+  plugin_->ClearBlockHighlight();
+}
+
 TEST_F(PdfViewWebPluginTest, GetAccessibilityDocInfoWithCopyAccessibleAllowed) {
   EXPECT_CALL(*engine_ptr_, HasPermission).WillRepeatedly(Return(false));
   EXPECT_CALL(*engine_ptr_, HasPermission(DocumentPermission::kCopyAccessible))
@@ -1694,6 +1708,7 @@ TEST_F(PdfViewWebPluginTest, HandleSetPresentationModeMessage) {
   EXPECT_FALSE(engine_ptr_->IsReadOnly());
   plugin_->set_cursor_type_for_testing(ui::mojom::CursorType::kIBeam);
 
+  EXPECT_CALL(*engine_ptr_, ClearBlockHighlight());
   auto message = base::DictValue()
                      .Set("type", "setPresentationMode")
                      .Set("enablePresentationMode", true);
@@ -1704,6 +1719,11 @@ TEST_F(PdfViewWebPluginTest, HandleSetPresentationModeMessage) {
   EXPECT_TRUE(engine_ptr_->IsReadOnly());
   EXPECT_EQ(ui::mojom::CursorType::kPointer,
             plugin_->cursor_for_testing().type());
+
+  // Block highlights are ignored while in presentation (read-only) mode.
+  EXPECT_CALL(*engine_ptr_, SetBlockHighlight).Times(0);
+  plugin_->SetBlockHighlight({.page_index = 0, .char_index = 0},
+                             {.page_index = 0, .char_index = 3});
 
   message.Set("enablePresentationMode", false);
   plugin_->OnMessage(message);
@@ -3460,6 +3480,15 @@ TEST_F(PdfViewWebPluginPrintPreviewTest, DocumentLoadComplete) {
   pdf_receiver_.FlushForTesting();
 }
 
+TEST_F(PdfViewWebPluginPrintPreviewTest, BlockHighlightIgnored) {
+  EXPECT_CALL(*engine_ptr_, SetBlockHighlight).Times(0);
+  EXPECT_CALL(*engine_ptr_, ClearBlockHighlight).Times(0);
+
+  plugin_->SetBlockHighlight({.page_index = 0, .char_index = 0},
+                             {.page_index = 0, .char_index = 5});
+  plugin_->ClearBlockHighlight();
+}
+
 TEST_F(PdfViewWebPluginPrintPreviewTest,
        AccessibilityReloadedAfterResetPrintPreviewModeMessage) {
   plugin_->EnableAccessibility();
@@ -4057,10 +4086,16 @@ TEST_P(PdfViewWebPluginInkTest, OnTextOrLinkAreaClick) {
 TEST_P(PdfViewWebPluginInkTest, AnnotationModeSetsFormAndClearsText) {
   EXPECT_CALL(*engine_ptr_, SetFormHighlight(false));
   EXPECT_CALL(*engine_ptr_, ClearTextSelection());
+  EXPECT_CALL(*engine_ptr_, ClearBlockHighlight());
 
   plugin_->OnMessage(
       CreateSetAnnotationModeMessageForTesting(InkAnnotationMode::kDraw));
   EXPECT_TRUE(plugin_->IsInAnnotationMode());
+
+  // Block highlights are ignored while in annotation mode.
+  EXPECT_CALL(*engine_ptr_, SetBlockHighlight).Times(0);
+  plugin_->SetBlockHighlight({.page_index = 0, .char_index = 0},
+                             {.page_index = 0, .char_index = 3});
 
   EXPECT_CALL(*engine_ptr_, SetFormHighlight(true));
 

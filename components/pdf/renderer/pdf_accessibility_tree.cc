@@ -4,6 +4,8 @@
 
 #include "components/pdf/renderer/pdf_accessibility_tree.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -376,16 +378,16 @@ PdfAccessibilityTree::PdfAccessibilityTree(
   DCHECK(action_handler_);
   CHECK(image_fetcher_);
   render_frame->GetAssociatedInterfaceRegistry()
-      ->AddInterface<mojom::PdfAccessibilityImageProvider>(base::BindRepeating(
-          &PdfAccessibilityTree::BindAccessibilityImageProvider,
-          weak_ptr_factory_.GetWeakPtr()));
+      ->AddInterface<mojom::PdfAccessibility>(
+          base::BindRepeating(&PdfAccessibilityTree::BindAccessibility,
+                              weak_ptr_factory_.GetWeakPtr()));
   MaybeHandleAccessibilityChange(/*always_load_or_reload_accessibility=*/false);
 }
 
 PdfAccessibilityTree::~PdfAccessibilityTree() {
   if (render_frame()) {
     render_frame()->GetAssociatedInterfaceRegistry()->RemoveInterface(
-        mojom::PdfAccessibilityImageProvider::Name_);
+        mojom::PdfAccessibility::Name_);
   }
   UpdateDependentObjects(/*set_this=*/false);
 }
@@ -665,6 +667,29 @@ void PdfAccessibilityTree::GetImageForNode(int32_t ax_node_id,
   }
   std::move(callback).Run(image_fetcher_->GetImageBitmap(
       info->page_index, info->page_object_index, kMaxImageDimension));
+}
+
+void PdfAccessibilityTree::SetBlockHighlight(int32_t anchor_node_id,
+                                             uint32_t anchor_offset,
+                                             int32_t focus_node_id,
+                                             uint32_t focus_offset) {
+  // Node IDs or offsets can be stale if the tree was rebuilt (e.g. on
+  // Searchify/OCR or accessibility reload) while the IPC was in flight.
+  std::optional<chrome_pdf::PageCharacterIndex> start =
+      GetPageCharacterIndex(anchor_node_id, anchor_offset);
+  std::optional<chrome_pdf::PageCharacterIndex> end =
+      start ? GetPageCharacterIndex(focus_node_id, focus_offset) : std::nullopt;
+  const bool success = start.has_value() && end.has_value();
+  base::UmaHistogramBoolean("Accessibility.PDF.SetBlockHighlight.Success",
+                            success);
+  if (!success) {
+    return;
+  }
+  action_handler_->SetBlockHighlight(*start, *end);
+}
+
+void PdfAccessibilityTree::ClearBlockHighlight() {
+  action_handler_->ClearBlockHighlight();
 }
 
 void PdfAccessibilityTree::DoSetAccessibilityPageInfo(
@@ -1440,11 +1465,24 @@ bool PdfAccessibilityTree::UpdateDependentObjects(bool set_this) {
   return true;
 }
 
-void PdfAccessibilityTree::BindAccessibilityImageProvider(
-    mojo::PendingAssociatedReceiver<mojom::PdfAccessibilityImageProvider>
-        receiver) {
-  image_provider_receiver_.reset();
-  image_provider_receiver_.Bind(std::move(receiver));
+std::optional<chrome_pdf::PageCharacterIndex>
+PdfAccessibilityTree::GetPageCharacterIndex(int32_t ax_node_id,
+                                            uint32_t char_offset) const {
+  const ui::AXNode* node = GetFromId(ax_node_id);
+  if (!node) {
+    return std::nullopt;
+  }
+  const int text_length = node->GetTextContentLengthUTF16();
+  if (text_length < 0 || char_offset > static_cast<uint32_t>(text_length)) {
+    return std::nullopt;
+  }
+  return FindCharacterOffset(*node, char_offset);
+}
+
+void PdfAccessibilityTree::BindAccessibility(
+    mojo::PendingAssociatedReceiver<mojom::PdfAccessibility> receiver) {
+  accessibility_receiver_.reset();
+  accessibility_receiver_.Bind(std::move(receiver));
 }
 
 void PdfAccessibilityTree::ForcePluginAXObjectForTesting(

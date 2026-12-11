@@ -96,6 +96,7 @@ class PDFiumEngine;
 class PdfAccessibilityDataHandler;
 class PdfAnnotationAgent;
 class Thumbnail;
+struct PageCharacterIndex;
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
 class PdfInkModule;
@@ -480,6 +481,9 @@ class PdfViewWebPlugin final : public PDFiumEngineClient,
   void HandleAccessibilityAction(
       const AccessibilityActionData& action_data) override;
   void LoadOrReloadAccessibility() override;
+  void SetBlockHighlight(const PageCharacterIndex& start,
+                         const PageCharacterIndex& end) override;
+  void ClearBlockHighlight() override;
 
   // PdfAccessibilityImageFetcher:
   SkBitmap GetImageBitmap(uint32_t page_index,

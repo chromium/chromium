@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PDF_BROWSER_PDF_DOCUMENT_HELPER_H_
 #define COMPONENTS_PDF_BROWSER_PDF_DOCUMENT_HELPER_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <vector>
 
@@ -149,8 +151,7 @@ class PDFDocumentHelper
   // image can't be found, or the renderer goes away.
   void GetImageForNode(
       int32_t ax_node_id,
-      pdf::mojom::PdfAccessibilityImageProvider::GetImageForNodeCallback
-          callback);
+      pdf::mojom::PdfAccessibility::GetImageForNodeCallback callback);
 
   void GetMostVisiblePageIndex(
       pdf::mojom::PdfListener::GetMostVisiblePageIndexCallback callback);
@@ -182,6 +183,19 @@ class PDFDocumentHelper
   // the document is loaded, the callback will be invoked with `false`.
   void IsPasswordProtected(PdfListener::IsPasswordProtectedCallback callback);
 
+  // Highlights the text between the given accessibility text node positions
+  // in the selection color, without changing the selection. See
+  // `pdf::mojom::PdfAccessibility::SetBlockHighlight()`. Does nothing if
+  // called before the document is loaded.
+  void SetBlockHighlight(int32_t anchor_node_id,
+                         uint32_t anchor_offset,
+                         int32_t focus_node_id,
+                         uint32_t focus_offset);
+
+  // Removes the highlight set by `SetBlockHighlight()`, if any. Does nothing if
+  // called before the document is loaded.
+  void ClearBlockHighlight();
+
  private:
   friend class content::DocumentUserData<PDFDocumentHelper>;
 
@@ -195,6 +209,7 @@ class PDFDocumentHelper
   gfx::PointF ConvertFromRoot(const gfx::PointF& point);
   gfx::PointF ConvertToRoot(const gfx::PointF& point);
   gfx::PointF ConvertHelper(const gfx::PointF& point, float scale);
+  mojom::PdfAccessibility& GetRemotePdfAccessibility();
 
   content::RenderFrameHostReceiverSet<mojom::PdfHost> pdf_host_receivers_;
   std::unique_ptr<PDFDocumentHelperClient> const client_;
@@ -227,8 +242,7 @@ class PDFDocumentHelper
 #endif
 
   mojo::Remote<mojom::PdfListener> remote_pdf_client_;
-  mojo::AssociatedRemote<mojom::PdfAccessibilityImageProvider>
-      remote_pdf_accessibility_image_provider_;
+  mojo::AssociatedRemote<mojom::PdfAccessibility> remote_pdf_accessibility_;
 
   DOCUMENT_USER_DATA_KEY_DECL();
 };

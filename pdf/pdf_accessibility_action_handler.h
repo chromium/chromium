@@ -8,6 +8,7 @@
 namespace chrome_pdf {
 
 struct AccessibilityActionData;
+struct PageCharacterIndex;
 
 class PdfAccessibilityActionHandler {
  public:
@@ -17,6 +18,16 @@ class PdfAccessibilityActionHandler {
   virtual void HandleAccessibilityAction(
       const AccessibilityActionData& action_data) = 0;
   virtual void LoadOrReloadAccessibility() = 0;
+
+  // Highlights the text between `start` and `end` in the selection color
+  // without changing the selection. See `PDFiumEngine::SetBlockHighlight()` in
+  // `pdf/pdfium/pdfium_engine.h`.
+  virtual void SetBlockHighlight(const PageCharacterIndex& start,
+                                 const PageCharacterIndex& end) = 0;
+
+  // Removes the highlight set by `SetBlockHighlight()`, if any. See
+  // `PDFiumEngine::ClearBlockHighlight()` in `pdf/pdfium/pdfium_engine.h`.
+  virtual void ClearBlockHighlight() = 0;
 };
 
 }  // namespace chrome_pdf

@@ -7,12 +7,14 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
@@ -405,6 +407,9 @@ class TestPdfAccessibilityActionHandler
   TestPdfAccessibilityActionHandler() = default;
   ~TestPdfAccessibilityActionHandler() override = default;
 
+  using BlockHighlight =
+      std::pair<chrome_pdf::PageCharacterIndex, chrome_pdf::PageCharacterIndex>;
+
   // chrome_pdf::PdfAccessibilityActionHandler:
   void EnableAccessibility() override { ++enable_count_; }
   void HandleAccessibilityAction(
@@ -412,17 +417,31 @@ class TestPdfAccessibilityActionHandler
     received_action_data_ = action_data;
   }
   void LoadOrReloadAccessibility() override { ++load_or_reload_count_; }
+  void SetBlockHighlight(const chrome_pdf::PageCharacterIndex& start,
+                         const chrome_pdf::PageCharacterIndex& end) override {
+    received_block_highlight_ = std::make_pair(start, end);
+  }
+  void ClearBlockHighlight() override { ++clear_block_highlight_count_; }
 
   chrome_pdf::AccessibilityActionData received_action_data() {
     return received_action_data_;
   }
   int enable_count() const { return enable_count_; }
   int load_or_reload_count() const { return load_or_reload_count_; }
+  const std::optional<BlockHighlight>& received_block_highlight() const {
+    return received_block_highlight_;
+  }
+  void reset_received_block_highlight() { received_block_highlight_.reset(); }
+  int clear_block_highlight_count() const {
+    return clear_block_highlight_count_;
+  }
 
  private:
   chrome_pdf::AccessibilityActionData received_action_data_;
   int enable_count_ = 0;
   int load_or_reload_count_ = 0;
+  std::optional<BlockHighlight> received_block_highlight_;
+  int clear_block_highlight_count_ = 0;
 };
 
 class TestPdfAccessibilityImageFetcher
@@ -13974,6 +13993,88 @@ TEST_P(PdfAccessibilityTreeStructuredModeTest,
   // Offset 16 (second char of Line 2 'o') -> PDFium char index 16.
   EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 16u}),
             pdf_accessibility_tree_->FindCharacterOffset(*static_text, 16));
+}
+
+TEST_P(PdfAccessibilityTreeStructuredModeTest, SetAndClearBlockHighlight) {
+  base::HistogramTester histogram_tester;
+  CreatePdfAccessibilityTree();
+
+  // Two text runs representing two lines in a paragraph, as in
+  // `FindCharacterOffset_MultiLineStaticText`.
+  chrome_pdf::AccessibilityTextRunInfo run1 = {
+      /*start_index=*/0, /*len=*/15, gfx::RectF(0.0f, 0.0f, 100.0f, 10.0f),
+      chrome_pdf::AccessibilityTextDirection::kNone,
+      chrome_pdf::AccessibilityTextStyleInfo()};
+  chrome_pdf::AccessibilityTextRunInfo run2 = {
+      /*start_index=*/15, /*len=*/17, gfx::RectF(0.0f, 10.0f, 100.0f, 10.0f),
+      chrome_pdf::AccessibilityTextDirection::kNone,
+      chrome_pdf::AccessibilityTextStyleInfo()};
+  text_runs_ = {run1, run2};
+  constexpr std::string_view kText = "Jellicle songs for Jellicle cats";
+  for (char c : kText) {
+    chars_.push_back({static_cast<uint32_t>(c), 10.0f});
+  }
+  BuildAndSetAccessibilityTree();
+
+  ui::AXNode* static_text = FindFirstStaticTextNode();
+  ASSERT_NE(nullptr, static_text);
+  ASSERT_EQ(2u, static_text->GetAllChildren().size());
+  const ui::AXNode* line2_inline_box = static_text->GetAllChildren()[1];
+
+  // Valid static text node offsets, including end-of-range (`== text length`).
+  pdf_accessibility_tree_->SetBlockHighlight(static_text->id(), 16,
+                                             static_text->id(), kText.size());
+  EXPECT_EQ(std::make_pair(chrome_pdf::PageCharacterIndex{0u, 16u},
+                           chrome_pdf::PageCharacterIndex{
+                               0u, static_cast<uint32_t>(kText.size())}),
+            action_handler_.received_block_highlight());
+
+  // Inline text box node IDs (the fallback path in `FindCharacterOffset()`),
+  // including end-of-range.
+  action_handler_.reset_received_block_highlight();
+  pdf_accessibility_tree_->SetBlockHighlight(line2_inline_box->id(), 2,
+                                             line2_inline_box->id(), run2.len);
+  EXPECT_EQ(std::make_pair(chrome_pdf::PageCharacterIndex{0u, 17u},
+                           chrome_pdf::PageCharacterIndex{
+                               0u, static_cast<uint32_t>(kText.size())}),
+            action_handler_.received_block_highlight());
+
+  // Out-of-range offsets on static text or inline text box are ignored without
+  // wrapping around.
+  action_handler_.reset_received_block_highlight();
+  pdf_accessibility_tree_->SetBlockHighlight(static_text->id(),
+                                             kText.size() + 1,
+                                             static_text->id(), kText.size());
+  pdf_accessibility_tree_->SetBlockHighlight(
+      static_text->id(), 0, static_text->id(),
+      std::numeric_limits<uint32_t>::max());
+  pdf_accessibility_tree_->SetBlockHighlight(line2_inline_box->id(),
+                                             run2.len + 1,
+                                             line2_inline_box->id(), run2.len);
+  pdf_accessibility_tree_->SetBlockHighlight(
+      line2_inline_box->id(), 0, line2_inline_box->id(),
+      std::numeric_limits<uint32_t>::max());
+  EXPECT_EQ(std::nullopt, action_handler_.received_block_highlight());
+
+  // Non-text node and unknown node IDs are ignored.
+  const int32_t root_id = pdf_accessibility_tree_->GetRoot()->id();
+  pdf_accessibility_tree_->SetBlockHighlight(root_id, 0, static_text->id(), 1);
+  pdf_accessibility_tree_->SetBlockHighlight(static_text->id(), 0, root_id, 0);
+  pdf_accessibility_tree_->SetBlockHighlight(/*anchor_node_id=*/999999, 0,
+                                             static_text->id(), 1);
+  pdf_accessibility_tree_->SetBlockHighlight(static_text->id(), 0,
+                                             /*focus_node_id=*/999999, 0);
+  EXPECT_EQ(std::nullopt, action_handler_.received_block_highlight());
+
+  // `ClearBlockHighlight()` forwards to the action handler.
+  EXPECT_EQ(0, action_handler_.clear_block_highlight_count());
+  pdf_accessibility_tree_->ClearBlockHighlight();
+  EXPECT_EQ(1, action_handler_.clear_block_highlight_count());
+
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PDF.SetBlockHighlight.Success", true, 2);
+  histogram_tester.ExpectBucketCount(
+      "Accessibility.PDF.SetBlockHighlight.Success", false, 8);
 }
 
 TEST_P(PdfAccessibilityTreeStructuredModeTest,

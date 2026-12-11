@@ -64,6 +64,7 @@
 #include "pdf/message_util.h"
 #include "pdf/metrics_handler.h"
 #include "pdf/mojom/pdf.mojom.h"
+#include "pdf/page_character_index.h"
 #include "pdf/paint_manager.h"
 #include "pdf/paint_ready_rect.h"
 #include "pdf/parsed_params.h"
@@ -436,6 +437,7 @@ class PdfViewWebPlugin::PdfInkModuleClientImpl : public PdfInkModuleClient {
     plugin_->engine_->SetFormHighlight(/*enable_form=*/!enable);
     if (enable) {
       plugin_->engine_->ClearTextSelection();
+      plugin_->engine_->ClearBlockHighlight();
     }
   }
 
@@ -2212,6 +2214,7 @@ void PdfViewWebPlugin::HandleSetPresentationModeMessage(
       message.FindBool("enablePresentationMode").value();
   engine_->SetReadOnly(presentation_mode);
   if (presentation_mode) {
+    engine_->ClearBlockHighlight();
     cursor_ = ui::mojom::CursorType::kPointer;
   }
 }
@@ -2818,6 +2821,26 @@ void PdfViewWebPlugin::LoadOrReloadAccessibility() {
   if (document_load_state_ == DocumentLoadState::kComplete) {
     LoadAccessibility();
   }
+}
+
+void PdfViewWebPlugin::SetBlockHighlight(const PageCharacterIndex& start,
+                                         const PageCharacterIndex& end) {
+  if (IsPrintPreview() || engine_->IsReadOnly()) {
+    return;
+  }
+#if BUILDFLAG(ENABLE_PDF_INK2)
+  if (IsInAnnotationMode()) {
+    return;
+  }
+#endif  // BUILDFLAG(ENABLE_PDF_INK2)
+  engine_->SetBlockHighlight(start, end);
+}
+
+void PdfViewWebPlugin::ClearBlockHighlight() {
+  if (IsPrintPreview()) {
+    return;
+  }
+  engine_->ClearBlockHighlight();
 }
 
 SkBitmap PdfViewWebPlugin::GetImageBitmap(uint32_t page_index,

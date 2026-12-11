@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_TREE_H_
 #define COMPONENTS_PDF_RENDERER_PDF_ACCESSIBILITY_TREE_H_
 
+#include <stdint.h>
+
 #include <map>
 #include <memory>
 #include <optional>
@@ -60,7 +62,7 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
                              public content::RenderFrameObserver,
                              public blink::WebLocalFrameObserver,
                              public chrome_pdf::PdfAccessibilityDataHandler,
-                             public mojom::PdfAccessibilityImageProvider {
+                             public mojom::PdfAccessibility {
  public:
   PdfAccessibilityTree(
       content::RenderFrame* render_frame,
@@ -107,9 +109,14 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   void OnHasSearchifyText() override;
 #endif
 
-  // mojom::PdfAccessibilityImageProvider:
+  // mojom::PdfAccessibility:
   void GetImageForNode(int32_t ax_node_id,
                        GetImageForNodeCallback callback) override;
+  void SetBlockHighlight(int32_t anchor_node_id,
+                         uint32_t anchor_offset,
+                         int32_t focus_node_id,
+                         uint32_t focus_offset) override;
+  void ClearBlockHighlight() override;
 
   void HandleAction(const chrome_pdf::AccessibilityActionData& action_data);
   std::optional<AnnotationInfo> GetPdfAnnotationInfoFromAXNode(
@@ -257,9 +264,12 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   // When `set_this` is false, detaches `this` from them and returns false.
   bool UpdateDependentObjects(bool set_this);
 
-  void BindAccessibilityImageProvider(
-      mojo::PendingAssociatedReceiver<mojom::PdfAccessibilityImageProvider>
-          receiver);
+  std::optional<chrome_pdf::PageCharacterIndex> GetPageCharacterIndex(
+      int32_t ax_node_id,
+      uint32_t char_offset) const;
+
+  void BindAccessibility(
+      mojo::PendingAssociatedReceiver<mojom::PdfAccessibility> receiver);
 
   ui::AXTreeData tree_data_;
   ui::AXTree tree_;
@@ -359,15 +369,14 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
   std::optional<bool> pending_accessibility_reload_;
   base::CallbackListSubscription serialization_observer_subscription_;
 
-  mojo::AssociatedReceiver<mojom::PdfAccessibilityImageProvider>
-      image_provider_receiver_{this};
+  mojo::AssociatedReceiver<mojom::PdfAccessibility> accessibility_receiver_{
+      this};
 
   // Cancellable weak pointer factories: kept separate from `weak_ptr_factory_`
   // so cancelling queued async updates, retries, or status resets never
-  // invalidates object-lifetime weak pointers (e.g.
-  // mojom::PdfAccessibilityImageProvider). `retry_weak_ptr_factory_` also
-  // tracks whether a pending reload retry task is in flight so dropped
-  // callbacks automatically unblock future retries.
+  // invalidates object-lifetime weak pointers (e.g. mojom::PdfAccessibility).
+  // `retry_weak_ptr_factory_` also tracks whether a pending reload retry task
+  // is in flight so dropped callbacks automatically unblock future retries.
   base::WeakPtrFactory<PdfAccessibilityTree> async_updates_weak_ptr_factory_{
       this};
   base::WeakPtrFactory<PdfAccessibilityTree> retry_weak_ptr_factory_{this};

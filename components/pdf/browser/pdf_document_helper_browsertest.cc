@@ -81,26 +81,32 @@ class FakePdfListener : public pdf::mojom::PdfListener {
 #endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 };
 
-class FakePdfAccessibilityImageProvider
-    : public pdf::mojom::PdfAccessibilityImageProvider {
+class FakePdfAccessibility : public pdf::mojom::PdfAccessibility {
  public:
-  FakePdfAccessibilityImageProvider() = default;
-  FakePdfAccessibilityImageProvider(const FakePdfAccessibilityImageProvider&) =
-      delete;
-  FakePdfAccessibilityImageProvider& operator=(
-      const FakePdfAccessibilityImageProvider&) = delete;
-  ~FakePdfAccessibilityImageProvider() override = default;
+  FakePdfAccessibility() = default;
+  FakePdfAccessibility(const FakePdfAccessibility&) = delete;
+  FakePdfAccessibility& operator=(const FakePdfAccessibility&) = delete;
+  ~FakePdfAccessibility() override = default;
 
   void BindReceiver(mojo::ScopedInterfaceEndpointHandle handle) {
     receiver_.reset();
-    receiver_.Bind(
-        mojo::PendingAssociatedReceiver<
-            pdf::mojom::PdfAccessibilityImageProvider>(std::move(handle)));
+    receiver_.Bind(mojo::PendingAssociatedReceiver<
+                   pdf::mojom::PdfAccessibility>(std::move(handle)));
+    if (!bound_future_.IsReady()) {
+      bound_future_.SetValue();
+    }
   }
 
   void ResetReceiver() { receiver_.reset(); }
 
-  base::WeakPtr<FakePdfAccessibilityImageProvider> GetWeakPtr() {
+  void WaitUntilBoundAndFlush() {
+    if (!receiver_.is_bound()) {
+      ASSERT_TRUE(bound_future_.Wait());
+    }
+    receiver_.FlushForTesting();
+  }
+
+  base::WeakPtr<FakePdfAccessibility> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
   }
 
@@ -108,12 +114,16 @@ class FakePdfAccessibilityImageProvider
               GetImageForNode,
               (int32_t, GetImageForNodeCallback callback),
               (override));
+  MOCK_METHOD(void,
+              SetBlockHighlight,
+              (int32_t, uint32_t, int32_t, uint32_t),
+              (override));
+  MOCK_METHOD(void, ClearBlockHighlight, (), (override));
 
  private:
-  mojo::AssociatedReceiver<pdf::mojom::PdfAccessibilityImageProvider> receiver_{
-      this};
-  base::WeakPtrFactory<FakePdfAccessibilityImageProvider> weak_ptr_factory_{
-      this};
+  mojo::AssociatedReceiver<pdf::mojom::PdfAccessibility> receiver_{this};
+  base::test::TestFuture<void> bound_future_;
+  base::WeakPtrFactory<FakePdfAccessibility> weak_ptr_factory_{this};
 };
 
 class TestPDFDocumentHelperClient : public PDFDocumentHelperClient {
@@ -171,15 +181,13 @@ class PDFDocumentHelperTest : public content::ContentBrowserTest {
 
   TestPDFDocumentHelperClient* client() { return client_; }
 
-  void SetAccessibilityImageProvider(
-      FakePdfAccessibilityImageProvider& image_provider) {
+  void SetAccessibility(FakePdfAccessibility& accessibility) {
     GetPrimaryMainFrame()
         ->GetRemoteAssociatedInterfaces()
         ->OverrideBinderForTesting(
-            pdf::mojom::PdfAccessibilityImageProvider::Name_,
-            base::BindRepeating(
-                &FakePdfAccessibilityImageProvider::BindReceiver,
-                image_provider.GetWeakPtr()));
+            pdf::mojom::PdfAccessibility::Name_,
+            base::BindRepeating(&FakePdfAccessibility::BindReceiver,
+                                accessibility.GetWeakPtr()));
   }
 
   // content::ContentBrowserTest:
@@ -196,9 +204,8 @@ class PDFDocumentHelperTest : public content::ContentBrowserTest {
   void TearDownOnMainThread() override {
     GetPrimaryMainFrame()
         ->GetRemoteAssociatedInterfaces()
-        ->OverrideBinderForTesting(
-            pdf::mojom::PdfAccessibilityImageProvider::Name_,
-            base::NullCallback());
+        ->OverrideBinderForTesting(pdf::mojom::PdfAccessibility::Name_,
+                                   base::NullCallback());
     client_ = nullptr;
     content::ContentBrowserTest::TearDownOnMainThread();
   }
@@ -359,6 +366,63 @@ IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, DocumentLoadComplete) {
   EXPECT_TRUE(load_complete_future.WaitAndClear());
 }
 
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, SetBlockHighlight) {
+  NiceMock<FakePdfAccessibility> accessibility;
+  SetAccessibility(accessibility);
+  pdf_document_helper()->OnDocumentLoadComplete();
+
+  EXPECT_CALL(accessibility, SetBlockHighlight(10, 2, 20, 3));
+  pdf_document_helper()->SetBlockHighlight(/*anchor_node_id=*/10,
+                                           /*anchor_offset=*/2,
+                                           /*focus_node_id=*/20,
+                                           /*focus_offset=*/3);
+  accessibility.WaitUntilBoundAndFlush();
+}
+
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, ClearBlockHighlight) {
+  NiceMock<FakePdfAccessibility> accessibility;
+  SetAccessibility(accessibility);
+  pdf_document_helper()->OnDocumentLoadComplete();
+
+  // Clearing before the remote is bound is ignored; `InSequence` ensures no
+  // leaked `ClearBlockHighlight()` arrives before `SetBlockHighlight()`.
+  testing::InSequence seq;
+  EXPECT_CALL(accessibility, SetBlockHighlight(10, 2, 20, 3));
+  EXPECT_CALL(accessibility, ClearBlockHighlight);
+
+  pdf_document_helper()->ClearBlockHighlight();
+  pdf_document_helper()->SetBlockHighlight(/*anchor_node_id=*/10,
+                                           /*anchor_offset=*/2,
+                                           /*focus_node_id=*/20,
+                                           /*focus_offset=*/3);
+  pdf_document_helper()->ClearBlockHighlight();
+  accessibility.WaitUntilBoundAndFlush();
+}
+
+IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
+                       BlockHighlightIgnoredBeforeLoad) {
+  NiceMock<FakePdfAccessibility> accessibility;
+  SetAccessibility(accessibility);
+
+  EXPECT_CALL(accessibility, SetBlockHighlight(10, 2, 20, 3)).Times(0);
+  EXPECT_CALL(accessibility, ClearBlockHighlight).Times(0);
+  pdf_document_helper()->SetBlockHighlight(/*anchor_node_id=*/10,
+                                           /*anchor_offset=*/2,
+                                           /*focus_node_id=*/20,
+                                           /*focus_offset=*/3);
+  pdf_document_helper()->ClearBlockHighlight();
+
+  // A subsequent post-load call binds and flushes the interface, so any leaked
+  // pre-load calls would arrive first and fail the expectations above.
+  EXPECT_CALL(accessibility, SetBlockHighlight(30, 4, 40, 5));
+  pdf_document_helper()->OnDocumentLoadComplete();
+  pdf_document_helper()->SetBlockHighlight(/*anchor_node_id=*/30,
+                                           /*anchor_offset=*/4,
+                                           /*focus_node_id=*/40,
+                                           /*focus_offset=*/5);
+  accessibility.WaitUntilBoundAndFlush();
+}
+
 IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
                        HasMeaningfulTextReturnsFalseBeforeLoad) {
   base::test::TestFuture<bool> future;
@@ -461,13 +525,12 @@ IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, GetImageForNodeAfterLoad) {
-  NiceMock<FakePdfAccessibilityImageProvider> image_provider;
-  SetAccessibilityImageProvider(image_provider);
+  NiceMock<FakePdfAccessibility> accessibility;
+  SetAccessibility(accessibility);
 
-  EXPECT_CALL(image_provider, GetImageForNode(42, testing::_))
+  EXPECT_CALL(accessibility, GetImageForNode(42, testing::_))
       .WillOnce([](int32_t ax_node_id,
-                   FakePdfAccessibilityImageProvider::GetImageForNodeCallback
-                       callback) {
+                   FakePdfAccessibility::GetImageForNodeCallback callback) {
         SkBitmap bitmap;
         bitmap.allocN32Pixels(10, 20);
         std::move(callback).Run(bitmap);
@@ -486,14 +549,15 @@ IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest, GetImageForNodeAfterLoad) {
 
 IN_PROC_BROWSER_TEST_F(PDFDocumentHelperTest,
                        GetImageForNodeReturnsEmptyWhenDisconnected) {
-  NiceMock<FakePdfAccessibilityImageProvider> image_provider;
-  SetAccessibilityImageProvider(image_provider);
+  NiceMock<FakePdfAccessibility> accessibility;
+  SetAccessibility(accessibility);
 
-  EXPECT_CALL(image_provider, GetImageForNode(42, testing::_))
-      .WillOnce([&image_provider](
+  EXPECT_CALL(accessibility, GetImageForNode(42, testing::_))
+      .WillOnce([&accessibility](
                     int32_t ax_node_id,
-                    FakePdfAccessibilityImageProvider::GetImageForNodeCallback
-                        callback) { image_provider.ResetReceiver(); });
+                    FakePdfAccessibility::GetImageForNodeCallback callback) {
+        accessibility.ResetReceiver();
+      });
 
   pdf_document_helper()->OnDocumentLoadComplete();
 

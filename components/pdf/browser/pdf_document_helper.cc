@@ -402,17 +402,12 @@ void PDFDocumentHelper::GetPageText(
 
 void PDFDocumentHelper::GetImageForNode(
     int32_t ax_node_id,
-    pdf::mojom::PdfAccessibilityImageProvider::GetImageForNodeCallback
-        callback) {
+    pdf::mojom::PdfAccessibility::GetImageForNodeCallback callback) {
   if (!is_document_load_complete_) {
     std::move(callback).Run(SkBitmap());
     return;
   }
-  if (!remote_pdf_accessibility_image_provider_) {
-    render_frame_host().GetRemoteAssociatedInterfaces()->GetInterface(
-        &remote_pdf_accessibility_image_provider_);
-  }
-  remote_pdf_accessibility_image_provider_->GetImageForNode(
+  GetRemotePdfAccessibility().GetImageForNode(
       ax_node_id, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                       std::move(callback), SkBitmap()));
 }
@@ -460,6 +455,32 @@ void PDFDocumentHelper::IsPasswordProtected(
     return;
   }
   remote_pdf_client_->IsPasswordProtected(std::move(callback));
+}
+
+void PDFDocumentHelper::SetBlockHighlight(int32_t anchor_node_id,
+                                          uint32_t anchor_offset,
+                                          int32_t focus_node_id,
+                                          uint32_t focus_offset) {
+  if (!is_document_load_complete_) {
+    return;
+  }
+  GetRemotePdfAccessibility().SetBlockHighlight(anchor_node_id, anchor_offset,
+                                                focus_node_id, focus_offset);
+}
+
+void PDFDocumentHelper::ClearBlockHighlight() {
+  if (!remote_pdf_accessibility_) {
+    return;
+  }
+  remote_pdf_accessibility_->ClearBlockHighlight();
+}
+
+mojom::PdfAccessibility& PDFDocumentHelper::GetRemotePdfAccessibility() {
+  if (!remote_pdf_accessibility_) {
+    render_frame_host().GetRemoteAssociatedInterfaces()->GetInterface(
+        &remote_pdf_accessibility_);
+  }
+  return *remote_pdf_accessibility_;
 }
 
 void PDFDocumentHelper::OnSelectionEvent(ui::SelectionEventType event) {
