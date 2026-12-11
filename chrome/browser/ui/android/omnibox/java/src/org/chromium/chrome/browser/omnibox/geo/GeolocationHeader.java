@@ -431,8 +431,7 @@ public class GeolocationHeader {
                 && !hasFineSitePermission
                 && hasFineAppPermission
                 && (!location.hasAccuracy()
-                        || location.getAccuracy() < COARSE_LOCATION_ACCURACY_THRESHOLD_METERS)
-                && OmniboxFeatures.sXGeoFailClosedOnPreciseLeak.isEnabled()) {
+                        || location.getAccuracy() < COARSE_LOCATION_ACCURACY_THRESHOLD_METERS)) {
             // LocationManager and cached GMSCore fixes ignore site-level granularity when the app
             // holds fine permission, and safe coarsening requires OS-level sticky offsets.
             return null;

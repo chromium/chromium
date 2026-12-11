@@ -492,11 +492,6 @@ BASE_FEATURE(kOmniboxMobileParityUpdate, ENABLED);
 // Android and iOS, V2.
 BASE_FEATURE(kOmniboxMobileParityUpdateV2, ENABLED);
 
-// Kill switch. If enabled, the Android X-Geo header is dropped when the device
-// hands back a precise fix for a site that only holds approximate location
-// permission, rather than sending the precise coordinates tagged as coarse.
-BASE_FEATURE(kOmniboxXGeoFailClosedOnPreciseLeak, ENABLED);
-
 // Kill switch. If enabled, BaseSearchProvider::SetDeletionURL() validates that
 // the deletion URL is valid, uses HTTP or HTTPS, and is same-origin with the
 // suggesting TemplateURL's search URL.
@@ -737,7 +732,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kUrlBarWithoutLigatures,
       &kOmniboxUrlBarAimNaturalTextIme,
       &kOmniboxMobileParityUpdateV2,
-      &kOmniboxXGeoFailClosedOnPreciseLeak,
       &kPlatformAgnosticXGeo,
       &kInlineLocationSignaling,
       &kOmniboxSiteSearch,

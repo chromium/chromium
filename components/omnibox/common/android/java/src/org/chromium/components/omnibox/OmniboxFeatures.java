@@ -118,11 +118,6 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_URL_BAR_AIM_NATURAL_TEXT_IME,
                     FeatureState.DISABLED_IN_PROD);
 
-    public static final CachedFlag sXGeoFailClosedOnPreciseLeak =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_X_GEO_FAIL_CLOSED_ON_PRECISE_LEAK,
-                    FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sPlatformAgnosticXGeo =
             newFlag(OmniboxFeatureList.PLATFORM_AGNOSTIC_X_GEO, FeatureState.ENABLED_IN_PROD);
 

@@ -229,17 +229,6 @@ public class GeolocationHeaderUnitTest {
     }
 
     @Test
-    @DisableFeatures(OmniboxFeatureList.OMNIBOX_X_GEO_FAIL_CLOSED_ON_PRECISE_LEAK)
-    public void testConsistentHeaderApproximate_KillSwitchDisabled() {
-        setSiteGeolocationPermissions(
-                /* approximate= */ ContentSetting.ALLOW, /* precise= */ ContentSetting.BLOCK);
-
-        String header =
-                GeolocationHeader.getGeoHeader(SEARCH_URL, mProfileMock, mTemplateUrlServiceMock);
-        assertEquals("X-Geo: w " + ENCODED_PROTO_LOCATION_COARSE, header);
-    }
-
-    @Test
     public void testConsistentHeader_ApproximateAllow_PreciseAsk() {
         setSiteGeolocationPermissions(
                 /* approximate= */ ContentSetting.ALLOW, /* precise= */ ContentSetting.ASK);
