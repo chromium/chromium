@@ -107,7 +107,6 @@ void AshTestSuite::LoadTestResources() {
 
 void AshTestSuite::Shutdown() {
   env_.reset();
-  ui::ResourceBundle::CleanupSharedInstance();
   base::TestSuite::Shutdown();
 }
 
