@@ -736,14 +736,14 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
             std::make_unique<glic::GlicGeminiWebWarmingObserver>(&tab);
       }
 
-      if (glic::GlicEnabling::IsEnabledForProfile(profile)) {
-        // The observer looks up the sender in its constructor, so the sender
-        // goes first (and is destroyed after it).
-        glic_selection_context_sender_ =
-            std::make_unique<glic::SelectionContextSender>(tab);
-        glic_selection_observer_ =
-            std::make_unique<glic::GlicSelectionObserver>(tab.GetContents());
+      if (auto* glic_service = glic::GlicKeyedService::Get(profile)) {
+        tab_subscriptions_.push_back(
+            glic_service->enabling().RegisterAllowedChanged(base::BindRepeating(
+                &TabFeatures::UpdateGlicSelectionState,
+                weak_factory_.GetWeakPtr(), base::Unretained(&tab),
+                base::Unretained(profile))));
       }
+      UpdateGlicSelectionState(&tab, profile);
       if (base::FeatureList::IsEnabled(
               features::kGlicSummarizeVideoSuggestion)) {
         glic_page_features_manager_ =
@@ -1527,6 +1527,25 @@ TabFeatures::SetTabContextualizationControllerForTesting(
   return tab_contextualization_controller_.get();
 }
 
+void TabFeatures::UpdateGlicSelectionState(tabs::TabInterface* tab,
+                                           Profile* profile) {
+  if (glic::GlicEnabling::IsEnabledForProfile(profile)) {
+    // The observer looks up the sender in its constructor, so the sender goes
+    // first (and is destroyed after it).
+    if (!glic_selection_context_sender_) {
+      glic_selection_context_sender_ =
+          std::make_unique<glic::SelectionContextSender>(*tab);
+    }
+    if (!glic_selection_observer_) {
+      glic_selection_observer_ =
+          std::make_unique<glic::GlicSelectionObserver>(*tab);
+    }
+  } else {
+    glic_selection_observer_.reset();
+    glic_selection_context_sender_.reset();
+  }
+}
+
 void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
                                       content::WebContents* old_contents,
                                       content::WebContents* new_contents) {
@@ -1736,12 +1755,6 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
     new_tab_page_preload_pipeline_manager_ =
         GetUserDataFactory().CreateInstance<NewTabPagePreloadPipelineManager>(
             *tab, *tab, new_contents);
-  }
-
-  if (glic_selection_observer_) {
-    glic_selection_observer_.reset();
-    glic_selection_observer_ =
-        std::make_unique<glic::GlicSelectionObserver>(new_contents);
   }
 
   if (web_payments_observer_) {

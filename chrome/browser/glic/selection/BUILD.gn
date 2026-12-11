@@ -214,6 +214,8 @@ source_set("browser_tests") {
     "//chrome/browser/lens:google_search_prompt_endpoint",
     "//chrome/browser/optimization_guide",
     "//chrome/browser/optimization_guide:test_support",
+    "//chrome/browser/resource_coordinator",
+    "//chrome/browser/resource_coordinator:utils",
     "//chrome/browser/search_engines",
     "//chrome/browser/signin",
     "//chrome/browser/ui:browser_actions",

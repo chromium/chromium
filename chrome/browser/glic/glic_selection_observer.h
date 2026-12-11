@@ -12,6 +12,7 @@
 #include "base/callback_list.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/glic/browser_ui/glic_selection_widget_controller_delegate.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
@@ -58,7 +59,7 @@ class GlicSelectionObserver
 
   static GlicSelectionObserver* From(tabs::TabInterface* tab);
 
-  explicit GlicSelectionObserver(content::WebContents* web_contents);
+  explicit GlicSelectionObserver(tabs::TabInterface& tab);
   ~GlicSelectionObserver() override;
 
   // `content::WebContentsObserver`:
@@ -134,6 +135,12 @@ class GlicSelectionObserver
   void ResetFollowUpSelection();
   void ProcessInputEvent(std::unique_ptr<blink::WebInputEvent> event);
 
+  void BindToWebContents(content::WebContents* web_contents);
+  void DetachInputEventObservers();
+  void WillDiscardContents(tabs::TabInterface* tab,
+                           content::WebContents* old_contents,
+                           content::WebContents* new_contents);
+
   void OnGlobalPanelShowHide();
   void EnsureSidePanelStateSubscription();
   void OnSidePanelStateChanged(GlicSidePanelCoordinator::State state);
@@ -142,14 +149,12 @@ class GlicSelectionObserver
   void ResetSelectionState();
   bool IsQuickAnswersEligible() const;
 
+  const raw_ref<tabs::TabInterface> tab_;
+
   // Set in the constructor when the tab already has a sender: `TabFeatures`
-  // creates the sender before the observer and destroys it after. Null when
-  // the observer is re-created for a discard (the new contents isn't tied to
-  // the tab yet) and in tests that attach a sender later; those look it up on
-  // use.
+  // creates the sender before the observer and destroys it after. Null in tests
+  // that attach a sender later; those look it up on use.
   raw_ptr<SelectionContextSender> selection_context_sender_ = nullptr;
-  base::CallbackListSubscription panel_state_subscription_;
-  base::CallbackListSubscription side_panel_state_subscription_;
   GlicSidePanelCoordinator::State last_side_panel_state_ =
       GlicSidePanelCoordinator::State::kClosed;
   std::u16string last_selected_text_;
@@ -180,8 +185,14 @@ class GlicSelectionObserver
 
   std::unique_ptr<GlicSelectionWidgetController> widget_controller_;
 
-  std::unique_ptr<ui::ScopedUnownedUserData<GlicSelectionObserver>>
-      scoped_unowned_user_data_;
+  ui::ScopedUnownedUserData<GlicSelectionObserver> scoped_unowned_user_data_;
+
+  // Declared after state members so `base::Unretained(this)` is safe.
+  base::CallbackListSubscription panel_state_subscription_;
+  base::CallbackListSubscription side_panel_state_subscription_;
+  base::CallbackListSubscription discard_contents_subscription_;
+
+  // Invalidated on `WillDiscardContents()` to cancel stale WebContents tasks.
   base::WeakPtrFactory<GlicSelectionObserver> weak_ptr_factory_{this};
 };
 

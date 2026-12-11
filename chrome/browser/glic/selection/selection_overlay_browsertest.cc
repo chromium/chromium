@@ -42,6 +42,7 @@
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/host/glic_web_contents_warming_pool.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/public/provider_features.h"
@@ -59,12 +60,15 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"
+#include "chrome/browser/resource_coordinator/utils.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/selection/features.h"
 #include "chrome/browser/selection/feedback_zip_builder.h"
 #include "chrome/browser/selection/metrics_logger.h"
 #include "chrome/browser/selection/mojom/action.mojom.h"
 #include "chrome/browser/selection/page_context.h"
+#include "chrome/browser/selection/page_selection.h"
 #include "chrome/browser/selection/prompt_endpoint.h"
 #include "chrome/browser/selection/suggestion.h"
 #include "chrome/browser/selection/suggestion_service.h"
@@ -116,6 +120,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "extensions/common/switches.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
@@ -4606,37 +4611,145 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPrewarmBrowserTest,
       "SmartSelection.InlineCue.ClickToOverlayRenderedTime.Ready", 0);
 }
 
+namespace {
+
+[[nodiscard]] testing::AssertionResult ExpectToolbarInvokePreselectsText(
+    tabs::TabInterface& tab) {
+  content::WebContents* web_contents = tab.GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  CHECK(controller);
+  auto* selection_observer = GlicSelectionObserver::From(&tab);
+  if (!selection_observer) {
+    return testing::AssertionFailure() << "GlicSelectionObserver missing";
+  }
+  web_contents->Focus();
+  if (!SelectAllAndWaitForBounds(web_contents)) {
+    return testing::AssertionFailure() << "SelectAllAndWaitForBounds failed";
+  }
+  if (!base::test::RunUntil([selection_observer]() {
+        return selection_observer->GetCurrentSelectionBounds().has_value();
+      })) {
+    return testing::AssertionFailure()
+           << "Timeout waiting for GlicSelectionObserver selection bounds";
+  }
+
+  InvokeSelectionOverlay(tab, ::selection::EntryPoint::kToolbarButton);
+
+  if (auto result =
+          RunUntilEqual([controller]() { return controller->state(); },
+                        SelectionOverlayController::State::kOverlay,
+                        "Timeout waiting for overlay to reach kOverlay");
+      !result.has_value()) {
+    return testing::AssertionFailure() << result.error();
+  }
+  const size_t region_count = controller->GetSelectedRegionCount();
+  controller->Close();
+  if (region_count != 1u) {
+    return testing::AssertionFailure()
+           << "Expected 1 pre-selected region, got " << region_count;
+  }
+  return testing::AssertionSuccess();
+}
+
+}  // namespace
+
 // With the panel closed, the toolbar entry point opens the overlay directly
 // and pre-selects the current text selection.
 IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
                        InvokeSelectionOverlayPreselectsTextSelection) {
   tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
-  content::WebContents* web_contents = tab->GetContents();
-  auto* controller =
-      SelectionOverlayController::FromTabWebContents(web_contents);
-  ASSERT_TRUE(controller);
-  auto* selection_observer = GlicSelectionObserver::From(tab);
-  ASSERT_TRUE(selection_observer);
-  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
-  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
-    return selection_observer->GetCurrentSelectionBounds().has_value();
-  }));
   ASSERT_FALSE(GlicSidePanelCoordinator::IsShowing(tab));
 
   base::HistogramTester histogram_tester;
-  InvokeSelectionOverlay(*tab, ::selection::EntryPoint::kToolbarButton);
+  ASSERT_TRUE(ExpectToolbarInvokePreselectsText(*tab));
 
-  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
-                          SelectionOverlayController::State::kOverlay,
-                          "Timeout waiting for overlay to reach kOverlay"));
-  EXPECT_EQ(controller->GetSelectedRegionCount(), 1u);
   EXPECT_FALSE(GlicSidePanelCoordinator::IsShowing(tab));
   histogram_tester.ExpectUniqueSample("SmartSelection.Invocation.ByEntryPoint",
                                       ::selection::EntryPoint::kToolbarButton,
                                       1);
   histogram_tester.ExpectTotalCount("Glic.Invoke.InvocationSource", 0);
+}
 
-  controller->Close();
+// Discarding and reloading a tab preserves text pre-selection.
+IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
+                       InvokeSelectionOverlayPreselectsTextAfterTabDiscard) {
+  auto focused_tab_strip_model_override =
+      resource_coordinator::GetTabLifecycleUnitSource()
+          ->SetFocusedTabStripModelForTesting(GetBrowser()->GetTabStripModel());
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  CreateAndActivateTab(GetSimpleTestUrl());
+
+  ASSERT_TRUE(GetTabListInterface()->DiscardTab(tab->GetHandle()));
+  content::TestNavigationObserver nav_observer(tab->GetContents());
+  GetTabListInterface()->ActivateTab(tab->GetHandle());
+  nav_observer.Wait();
+
+  ASSERT_TRUE(ExpectToolbarInvokePreselectsText(*tab));
+}
+
+// Tabs opened before Glic is enabled still pre-select text once enabled.
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayPromptBrowserTest,
+    InvokeSelectionOverlayPreselectsTextWhenEnabledAfterTabCreation) {
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  ASSERT_FALSE(GlicEnabling::IsEnabledForProfile(GetProfile()));
+
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  EXPECT_EQ(GlicSelectionObserver::From(tab), nullptr);
+  EXPECT_EQ(::selection::PageSelection::From(tab), nullptr);
+
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  ASSERT_TRUE(GlicEnabling::IsEnabledForProfile(GetProfile()));
+  EXPECT_NE(::selection::PageSelection::From(tab), nullptr);
+
+  ASSERT_TRUE(ExpectToolbarInvokePreselectsText(*tab));
+
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  EXPECT_EQ(GlicSelectionObserver::From(tab), nullptr);
+  EXPECT_EQ(::selection::PageSelection::From(tab), nullptr);
+}
+
+// Discarding a tab while Glic is disabled still pre-selects text once enabled.
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayPromptBrowserTest,
+    InvokeSelectionOverlayPreselectsTextWhenDiscardedWhileDisabledThenEnabled) {
+  auto focused_tab_strip_model_override =
+      resource_coordinator::GetTabLifecycleUnitSource()
+          ->SetFocusedTabStripModelForTesting(GetBrowser()->GetTabStripModel());
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+  ASSERT_FALSE(GlicEnabling::IsEnabledForProfile(GetProfile()));
+
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  CreateAndActivateTab(GetSimpleTestUrl());
+
+  ASSERT_TRUE(GetTabListInterface()->DiscardTab(tab->GetHandle()));
+  content::TestNavigationObserver nav_observer(tab->GetContents());
+  GetTabListInterface()->ActivateTab(tab->GetHandle());
+  nav_observer.Wait();
+  EXPECT_EQ(GlicSelectionObserver::From(tab), nullptr);
+  EXPECT_EQ(::selection::PageSelection::From(tab), nullptr);
+
+  GetProfile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
+  ASSERT_TRUE(GlicEnabling::IsEnabledForProfile(GetProfile()));
+  EXPECT_NE(::selection::PageSelection::From(tab), nullptr);
+
+  ASSERT_TRUE(ExpectToolbarInvokePreselectsText(*tab));
 }
 
 // With the panel open, the toolbar entry point hands the capture to the panel

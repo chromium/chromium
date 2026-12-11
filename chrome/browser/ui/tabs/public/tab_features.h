@@ -456,6 +456,10 @@ class TabFeatures {
                            content::WebContents* old_contents,
                            content::WebContents* new_contents);
 
+  // Creates or destroys the Glic selection sender and observer to match
+  // `GlicEnabling::IsEnabledForProfile(profile)`.
+  void UpdateGlicSelectionState(tabs::TabInterface* tab, Profile* profile);
+
   std::unique_ptr<TabUIHelper> tab_ui_helper_;
 
   std::unique_ptr<permissions::PermissionIndicatorsTabData>
@@ -512,7 +516,7 @@ class TabFeatures {
   std::unique_ptr<enterprise_net::EnterpriseProxyTabHelper>
       enterprise_proxy_tab_helper_;
 
-  // Holds subscriptions for TabInterface callbacks.
+  // Holds subscriptions for TabInterface and feature-lifecycle callbacks.
   std::vector<base::CallbackListSubscription> tab_subscriptions_;
 
   // Responsible for managing the "Intent Picker" page action.

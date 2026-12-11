@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/strings/string_util.h"
@@ -97,30 +98,44 @@ GlicSelectionObserver* GlicSelectionObserver::From(tabs::TabInterface* tab) {
   return tab ? Get(tab->GetUnownedUserDataHost()) : nullptr;
 }
 
-GlicSelectionObserver::GlicSelectionObserver(content::WebContents* web_contents)
-    : content::WebContentsObserver(web_contents) {
-  CHECK(web_contents);
-  last_web_contents_size_ = web_contents->GetSize();
-  shake_trigger_ = std::make_unique<ShakeTrigger>(web_contents, *this);
-
-  auto* tab_interface = tabs::TabInterface::MaybeGetFromContents(web_contents);
-  if (tab_interface) {
-    selection_context_sender_ = SelectionContextSender::From(
-        base::PassKey<GlicSelectionObserver>(), tab_interface);
-    scoped_unowned_user_data_ =
-        std::make_unique<ui::ScopedUnownedUserData<GlicSelectionObserver>>(
-            tab_interface->GetUnownedUserDataHost(), *this);
-    EnsureSidePanelStateSubscription();
-  }
+GlicSelectionObserver::GlicSelectionObserver(tabs::TabInterface& tab)
+    : tab_(tab),
+      selection_context_sender_(
+          SelectionContextSender::From(base::PassKey<GlicSelectionObserver>(),
+                                       &tab)),
+      scoped_unowned_user_data_(tab.GetUnownedUserDataHost(), *this) {
+  content::WebContents* contents = tab_->GetContents();
+  CHECK(contents);
+  EnsureSidePanelStateSubscription();
 
   if (auto* service = GlicKeyedService::Get(
-          Profile::FromBrowserContext(web_contents->GetBrowserContext()))) {
+          Profile::FromBrowserContext(contents->GetBrowserContext()))) {
+    // Safe because `panel_state_subscription_` unsubscribes on destruction.
     panel_state_subscription_ =
         service->instance_coordinator().AddGlobalShowHideCallback(
             base::BindRepeating(&GlicSelectionObserver::OnGlobalPanelShowHide,
-                                weak_ptr_factory_.GetWeakPtr()));
+                                base::Unretained(this)));
   }
 
+  // Safe because `discard_contents_subscription_` unsubscribes on destruction.
+  discard_contents_subscription_ =
+      tab_->RegisterWillDiscardContents(base::BindRepeating(
+          &GlicSelectionObserver::WillDiscardContents, base::Unretained(this)));
+
+  BindToWebContents(contents);
+}
+
+GlicSelectionObserver::~GlicSelectionObserver() {
+  widget_controller_.reset();
+  DetachInputEventObservers();
+}
+
+void GlicSelectionObserver::BindToWebContents(
+    content::WebContents* web_contents) {
+  CHECK(web_contents);
+  Observe(web_contents);
+  last_web_contents_size_ = web_contents->GetSize();
+  shake_trigger_ = std::make_unique<ShakeTrigger>(web_contents, *this);
   widget_controller_ =
       std::make_unique<GlicSelectionWidgetController>(web_contents, *this);
 
@@ -130,9 +145,7 @@ GlicSelectionObserver::GlicSelectionObserver(content::WebContents* web_contents)
       });
 }
 
-GlicSelectionObserver::~GlicSelectionObserver() {
-  widget_controller_.reset();
-
+void GlicSelectionObserver::DetachInputEventObservers() {
   base::flat_set<content::RenderWidgetHost*> unique_rwhs;
   for (const auto& frame_token : observed_frames_) {
     content::RenderFrameHost* rfh =
@@ -145,6 +158,24 @@ GlicSelectionObserver::~GlicSelectionObserver() {
     rwh->RemoveInputEventObserver(this);
   }
   observed_frames_.clear();
+}
+
+void GlicSelectionObserver::WillDiscardContents(
+    tabs::TabInterface* tab,
+    content::WebContents* old_contents,
+    content::WebContents* new_contents) {
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  widget_controller_.reset();
+  shake_trigger_.reset();
+  DetachInputEventObservers();
+  last_selected_text_.clear();
+  ResetPendingSelection();
+  last_selection_frame_token_.reset();
+  is_key_selection_ = false;
+  bounds_retry_count_ = 0;
+  is_selecting_ = false;
+  ResetFollowUpSelection();
+  BindToWebContents(new_contents);
 }
 
 void GlicSelectionObserver::OnTextSelectionChanged(
@@ -253,10 +284,8 @@ SelectionContextSender* GlicSelectionObserver::GetSelectionContextSender()
   if (selection_context_sender_) {
     return selection_context_sender_;
   }
-  auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents());
   return SelectionContextSender::From(base::PassKey<GlicSelectionObserver>(),
-                                      tab_interface);
+                                      &*tab_);
 }
 
 void GlicSelectionObserver::OnGlobalPanelShowHide() {
@@ -288,9 +317,7 @@ bool GlicSelectionObserver::IsTextSelectionSharingEnabled() const {
 }
 
 bool GlicSelectionObserver::IsSidePanelOpen() const {
-  auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents());
-  return tab_interface && GlicSidePanelCoordinator::IsShowing(tab_interface);
+  return GlicSidePanelCoordinator::IsShowing(&*tab_);
 }
 
 void GlicSelectionObserver::RenderFrameCreated(
@@ -401,11 +428,6 @@ void GlicSelectionObserver::UpdateSelectionState(
     bool is_pending_selection,
     SelectionSource source) {
   last_selected_text_ = selected_text;
-  auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents());
-  if (!tab_interface) {
-    return;
-  }
 
   auto* sender = GetSelectionContextSender();
   if (source == SelectionSource::kContextMenu) {
@@ -424,7 +446,7 @@ void GlicSelectionObserver::UpdateSelectionState(
     return;
   }
 
-  BrowserWindowInterface* bwi = tab_interface->GetBrowserWindowInterface();
+  BrowserWindowInterface* bwi = tab_->GetBrowserWindowInterface();
   if (!bwi) {
     if (sender) {
       sender->SetText(selected_text);
@@ -629,16 +651,14 @@ void GlicSelectionObserver::EnsureSidePanelStateSubscription() {
   if (side_panel_state_subscription_) {
     return;
   }
-  auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents());
-  auto* coordinator = tab_interface
-                          ? GlicSidePanelCoordinator::GetForTab(tab_interface)
-                          : nullptr;
+  auto* coordinator = GlicSidePanelCoordinator::GetForTab(&*tab_);
   if (coordinator) {
     last_side_panel_state_ = coordinator->state();
+    // Safe because `side_panel_state_subscription_` unsubscribes on
+    // destruction.
     side_panel_state_subscription_ = coordinator->AddStateCallback(
         base::BindRepeating(&GlicSelectionObserver::OnSidePanelStateChanged,
-                            weak_ptr_factory_.GetWeakPtr()));
+                            base::Unretained(this)));
   }
 }
 
@@ -674,7 +694,7 @@ bool GlicSelectionObserver::IsQuickAnswersEligible() const {
           features::kQuickAnswersSelectionSuggestions)) {
     return true;
   }
-  auto* tool = QuickAnswersTool::FromTabWebContents(web_contents());
+  auto* tool = QuickAnswersTool::From(&*tab_);
   return tool && tool->IsEligible();
 }
 
