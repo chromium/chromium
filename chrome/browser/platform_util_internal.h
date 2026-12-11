@@ -5,7 +5,9 @@
 #ifndef CHROME_BROWSER_PLATFORM_UTIL_INTERNAL_H_
 #define CHROME_BROWSER_PLATFORM_UTIL_INTERNAL_H_
 
+#include "base/auto_reset.h"
 #include "base/functional/callback_forward.h"
+#include "build/build_config.h"
 #include "chrome/browser/platform_util.h"
 
 namespace base {
@@ -24,7 +26,16 @@ namespace internal {
 void PlatformOpenVerifiedItem(const base::FilePath& path, OpenItemType type);
 
 // Prevent shell or external applications from being invoked during testing.
+// Process-wide and irreversible; prefer the scoped variant below where tests
+// share a process.
 void DisableShellOperationsForTesting();
+
+#if !BUILDFLAG(IS_CHROMEOS)
+// Prevents shell or external applications from being invoked while the
+// returned object is alive, restoring the previous state afterwards. Not
+// available on ChromeOS, where the file manager hook cannot be re-enabled.
+[[nodiscard]] base::AutoReset<bool> DisableShellOperationsForScopeForTesting();
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Returns false if DisableShellOperationsForTesting() has been called.
 bool AreShellOperationsAllowed();

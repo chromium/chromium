@@ -39,6 +39,12 @@ bool AreShellOperationsAllowed() {
   return g_shell_operations_allowed;
 }
 
+#if !BUILDFLAG(IS_CHROMEOS)
+base::AutoReset<bool> DisableShellOperationsForScopeForTesting() {
+  return base::AutoReset<bool>(&g_shell_operations_allowed, false);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
 void SetOpenItemThreadObserverForTesting(base::RepeatingClosure observer) {
   GetOpenItemThreadObserverForTesting() = std::move(observer);
 }

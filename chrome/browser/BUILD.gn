@@ -5144,7 +5144,9 @@ source_set("core_unit_tests") {
   }
 
   if (is_win || is_mac || is_linux) {
+    sources += [ "platform_util_unittest.cc" ]
     deps += [
+      ":platform_util_internal",
       "//chrome/browser/child_module",
       "//chrome/common/child_module",
     ]
@@ -5450,7 +5452,10 @@ if (!is_android) {
     }
 
     if (is_chromeos) {
-      sources += [ "browser_process_platform_part_ash_browsertest.cc" ]
+      sources += [
+        "browser_process_platform_part_ash_browsertest.cc",
+        "platform_util_browsertest.cc",
+      ]
       deps += [
         ":browser_process_platform_part",
         "//chrome/browser/ash/app_mode",
@@ -5459,16 +5464,12 @@ if (!is_android) {
         "//chrome/browser/prefs:util",
         "//chrome/browser/ui/profiles:test_support",
         "//chrome/browser/ui/startup",
+        "//chrome/test/base:testing_profile",
       ]
     }
 
     if (!is_chromeos) {
       sources += [ "chrome_multiprofile_startup_browsertest.cc" ]
-    }
-
-    if (toolkit_views) {
-      sources += [ "platform_util_browsertest.cc" ]
-      deps += [ "//chrome/test/base:testing_profile" ]
     }
   }
 
