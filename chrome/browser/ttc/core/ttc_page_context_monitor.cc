@@ -41,7 +41,8 @@ TtcPageContextMonitor::TtcPageContextMonitor(
     SessionControllerImpl& session_controller,
     const actor::EnterprisePolicyChecker* enterprise_policy_checker,
     PageContextInvalidatedCallback on_page_context_invalidated,
-    PageContextFetchedCallback on_page_context_fetched)
+    PageContextFetchedCallback on_page_context_fetched,
+    bool refresh_immediately)
     : content::WebContentsObserver(&web_contents),
       session_controller_(session_controller),
       enterprise_policy_checker_(enterprise_policy_checker),
@@ -50,9 +51,19 @@ TtcPageContextMonitor::TtcPageContextMonitor(
   CHECK(on_page_context_invalidated_);
   CHECK(on_page_context_fetched_);
   session_controller_observation_.Observe(&session_controller);
+  if ((refresh_immediately ||
+       session_controller_->GetSpeaker() == Speaker::kUser) &&
+      !web_contents.ShouldShowLoadingUI()) {
+    RefreshPageContext();
+  }
 }
 
 TtcPageContextMonitor::~TtcPageContextMonitor() = default;
+
+bool TtcPageContextMonitor::HasPendingRefresh() const {
+  return fetch_weak_ptr_factory_.HasWeakPtrs() ||
+         weak_ptr_factory_.HasWeakPtrs();
+}
 
 bool TtcPageContextMonitor::IsFetchingForTesting() const {
   return fetch_weak_ptr_factory_.HasWeakPtrs();

@@ -619,6 +619,7 @@ source_set("browser_tests") {
     "//components/optimization_guide/content/browser",
     "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/optimization_guide/content/browser:page_context_eligibility_api",
+    "//components/optimization_guide/content/browser:test_support",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/search_engines",
     "//components/tabs:public",

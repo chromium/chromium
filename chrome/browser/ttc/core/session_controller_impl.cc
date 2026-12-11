@@ -291,6 +291,7 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
     if (pointer_snapshot_cache_) {
       pointer_snapshot_cache_->Clear();
     }
+    page_context_monitor_.reset();
   }
 }
 
@@ -538,29 +539,24 @@ void SessionControllerImpl::SendTextInput(const std::string& text) {
 
 void SessionControllerImpl::OnVoiceFocusedContentsChanged(
     content::WebContents* web_contents) {
+  if (session_lifecycle_ == SessionLifecycle::kFinished) {
+    return;
+  }
   if (page_context_monitor_ || web_contents) {
     UpdateVoiceFocusedContents(web_contents);
   }
   // Even if there are no contents before and after: the first report still
   // tells observers the window.
-  if (session_lifecycle_ != SessionLifecycle::kFinished) {
-    for (SessionController::Observer& observer : observers_) {
-      observer.OnVoiceFocusChanged();
-    }
+  for (SessionController::Observer& observer : observers_) {
+    observer.OnVoiceFocusChanged();
   }
 }
 
 void SessionControllerImpl::UpdateVoiceFocusedContents(
     content::WebContents* web_contents) {
+  const bool had_pending_refresh =
+      page_context_monitor_ && page_context_monitor_->HasPendingRefresh();
   page_context_monitor_.reset();
-  if (web_contents) {
-    page_context_monitor_ = std::make_unique<TtcPageContextMonitor>(
-        *web_contents, *this, service_->enterprise_policy_checker(),
-        base::BindRepeating(&Conversation::OnPageContextInvalidated,
-                            base::Unretained(conversation_.get())),
-        base::BindRepeating(&SessionControllerImpl::OnPageContextFetched,
-                            base::Unretained(this)));
-  }
   if (pointer_tracker_) {
     // Positions were relative to the old contents.
     pointer_tracker_->Clear();
@@ -573,6 +569,15 @@ void SessionControllerImpl::UpdateVoiceFocusedContents(
     pointer_snapshot_cache_->SetWebContents(web_contents);
   }
   conversation_->OnPageContextInvalidated();
+  if (web_contents) {
+    page_context_monitor_ = std::make_unique<TtcPageContextMonitor>(
+        *web_contents, *this, service_->enterprise_policy_checker(),
+        base::BindRepeating(&Conversation::OnPageContextInvalidated,
+                            base::Unretained(conversation_.get())),
+        base::BindRepeating(&SessionControllerImpl::OnPageContextFetched,
+                            base::Unretained(this)),
+        /*refresh_immediately=*/had_pending_refresh);
+  }
 }
 
 void SessionControllerImpl::OnPointerSnapshotCaptureStarted(

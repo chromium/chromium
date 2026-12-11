@@ -97,15 +97,13 @@ class TtcPageContextProtocolBrowserTest : public AppBrowserTestBase {
     SimulateResponse(frame);
   }
 
-  // Simulates a server-reported user turn start, completing any active user
-  // turn first so repeated calls transition `SessionController` to `kUser`,
-  // and returns the resulting `ContextUpdate`.
+  // Simulates a complete user turn (`TURN_STARTED` followed by `TURN_COMPLETED`
+  // once context arrives) and returns the resulting `ContextUpdate`.
   proto::ContextUpdate TriggerUserTurnAndTakeContextUpdate() {
-    if (session_controller()->GetSpeaker() == Speaker::kUser) {
-      RespondUserTurnState(proto::UserTurnStateUpdate::TURN_COMPLETED);
-    }
     RespondUserTurnState(proto::UserTurnStateUpdate::TURN_STARTED);
-    return TakeNextContextUpdate();
+    proto::ContextUpdate update = TakeNextContextUpdate();
+    RespondUserTurnState(proto::UserTurnStateUpdate::TURN_COMPLETED);
+    return update;
   }
 
   void RespondModelTurnState(proto::ModelTurnStateUpdate::State state,
@@ -397,6 +395,35 @@ IN_PROC_BROWSER_TEST_F(TtcPageContextProtocolBrowserTest,
   EXPECT_EQ(loaded_update.active_tab().url(), main_url.spec());
   EXPECT_EQ(loaded_update.active_tab().title(), "iframe test");
   EXPECT_TRUE(loaded_update.has_annotated_page_content());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TtcPageContextProtocolBrowserTest,
+    SwitchingTabsWhileUserTurnActiveClearsThenSendsNewContext) {
+  const GURL first_url = embedded_test_server()->GetURL("/title2.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), first_url));
+
+  const GURL second_url = embedded_test_server()->GetURL("/simple.html");
+  ASSERT_TRUE(AddTabAtIndex(1, second_url, ui::PAGE_TRANSITION_TYPED));
+
+  StartSession();
+
+  // Keep the user turn active (`TURN_STARTED` without `TURN_COMPLETED`).
+  RespondUserTurnState(proto::UserTurnStateUpdate::TURN_STARTED);
+  proto::ContextUpdate initial_update = TakeNextContextUpdate();
+  EXPECT_EQ(initial_update.active_tab().url(), second_url.spec());
+  EXPECT_TRUE(initial_update.has_annotated_page_content());
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+
+  ExpectClearedContextUpdate(TakeNextContextUpdate());
+
+  proto::ContextUpdate switched_update = TakeNextContextUpdate();
+  EXPECT_EQ(switched_update.active_tab().url(), first_url.spec());
+  EXPECT_EQ(switched_update.active_tab().title(), "Title Of Awesomeness");
+  ASSERT_TRUE(switched_update.has_annotated_page_content());
+  EXPECT_THAT(CollectText(switched_update.annotated_page_content().root_node()),
+              testing::Contains(testing::HasSubstr("This page has a title.")));
 }
 
 }  // namespace
