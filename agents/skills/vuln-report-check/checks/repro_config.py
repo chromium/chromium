@@ -145,6 +145,12 @@ CANONICAL_CRASH_LOG_NAMES = frozenset(
 )
 WINDOWS_PATH_RE = re.compile(r'[A-Za-z]:\\')
 NONE_LIKE_STRINGS = frozenset({'none', 'n/a', 'na', 'not applicable'})
+# A `user_interaction` text that says no gesture is needed, such as
+# "None with these flags: ...". Such a value must be JSON null instead.
+# Matched against the lowercased text.
+NO_GESTURE_RE = re.compile(
+    r'(?:none|nothing|no|n/a|na|not applicable)(?![a-z])'
+)
 PLACEHOLDER_RE = re.compile(
     r'\[(?:x\.x\.x\.x|goes here|steps go here|stable, beta, or dev|'
     r'tab, browser, etc\.|please indicate [^\]]{0,200}|'
@@ -993,6 +999,12 @@ def _check_context(
     Each must be JSON null or a real description, not "none" or template
     text. A simple text search of the report flags a null value when the
     report mentions host or policy setup, or a user action such as a click.
+    `user_interaction` has two states: null (no input needed with the listed
+    flags) or the gestures a person must make. A text that only says no
+    gesture is needed fails, so that the two states stay easy to tell apart.
+    A `chrome-desktop` report that needs a user action goes to a human:
+    automated reproduction sends no clicks or key presses. d8 has no window,
+    so a d8 report that names a user action fails report quality.
     """
     steps_text = ''
     # Only look for user actions in the "Steps to reproduce" part and after,
@@ -1035,6 +1047,14 @@ def _check_context(
                 f'"{key}" must be null or a concrete description, got'
                 f' "{_quote(value)}"'
             )
+        elif key == 'user_interaction' and NO_GESTURE_RE.match(
+            value.strip().lower()
+        ):
+            submission.set_field(key, common.INVALID, None)
+            problems.append(
+                '"user_interaction" must be null when the PoC needs no gesture'
+                f' with the listed flags, got "{_quote(value)}"'
+            )
         else:
             submission.set_field(key, common.VALUE, value.strip())
     if problems:
@@ -1044,7 +1064,7 @@ def _check_context(
             'Use JSON null when nothing is needed; otherwise describe the setup'
             ' or gesture.',
         )
-    return [
+    checks = [
         common.Check(
             'config.context',
             common.PASS,
@@ -1052,6 +1072,35 @@ def _check_context(
             axis=common.AXIS_QUALITY,
         )
     ]
+    # Other environments already go to a human in `_check_environment`; d8 has
+    # no window, so a gesture there is a mistake in the file.
+    names_gesture = values['user_interaction'] is not None
+    if names_gesture and values['environment'] == 'd8':
+        checks.append(
+            common.Check(
+                'config.user_interaction',
+                common.FAIL,
+                '"user_interaction" names a gesture, but d8 has no window to'
+                ' interact with.',
+                fix='Set "user_interaction": null, or use environment'
+                ' "chrome-desktop" if the bug needs the browser.',
+                axis=common.AXIS_QUALITY,
+            )
+        )
+    if names_gesture and values['environment'] == 'chrome-desktop':
+        checks.append(
+            common.Check(
+                'config.user_interaction.repro',
+                common.PASS,
+                'A required user gesture routes to manual verification.',
+                fix='If the bug also reproduces with no gesture, set'
+                ' "user_interaction": null so it gets verified automatically'
+                ' and faster.',
+                axis=common.AXIS_REPRO,
+                manual=True,
+            )
+        )
+    return checks
 
 
 def _vrp_flag_problems(

@@ -23,6 +23,8 @@ The checker does not test this. Report a blocker under **Must fix**.
   or manual clicks or key presses.
 - `pass` for synthetic `.click()` / `dispatchEvent()` on load that needs no user
   activation.
+- A gesture stated in `user_interaction` in `repro.json` routes the report to a
+  human (`auto_repro: MANUAL`); do not report it as a blocker.
 
 ### `supported_apis`
 

@@ -22,7 +22,7 @@ is required; use JSON `null` for "none". Unknown extra keys only give a tip.
 | `chrome_version`   | `x.x.x.x`; d8 also accepts a V8 version `x.x.x`                                                               |
 | `crash_log`        | Attached symbolized trace (`asan.txt`, `logcat.txt`, `tombstone.txt`) or `null`; recommended, tip only        |
 | `preconditions`    | Short setup description (policy, profile, `chrome://flags`, `/etc/hosts`, hardware, other software) or `null` |
-| `user_interaction` | Each required gesture (click, permission grant, install) or `null`                                            |
+| `user_interaction` | `null` when the PoC needs no input with the listed `flags`; otherwise each gesture a person must make         |
 
 Rules worth knowing:
 
@@ -50,6 +50,12 @@ Rules worth knowing:
   fails.
 - `null` for `user_interaction` or `preconditions` fails when the report steps
   say "click" or edit `/etc/hosts`.
+- `user_interaction` is `null` when the PoC triggers with no input when run with
+  the listed `flags`. Otherwise it lists each gesture a person must make (click,
+  key press, permission grant, install). A text that says no gesture is needed
+  (`"None"`, `"None with these flags"`) fails; put explanations in the report.
+- For `chrome-desktop`, a `user_interaction` other than `null` routes the report
+  to a human (`auto_repro: MANUAL`). For `d8` it fails report quality.
 
 ## Attachment names
 
@@ -109,6 +115,7 @@ Changes for other setups (keep the other keys):
 
 ```json
 {"server": {"file": "server.py", "port": 8000}}
+{"user_interaction": "Click Allow in the permission prompt, then press Enter."}
 {"environment": "d8", "binary": "d8", "poc": "poc.js", "chrome_version": "13.2.152",
  "flags": ["--run-as-security-poc", "--allow-natives-syntax"]}
 {"environment": "chrome-android", "binary": null, "operating_system": ["Android"],
