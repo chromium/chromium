@@ -15,7 +15,9 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_timeouts.h"
 #include "base/threading/platform_thread.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -307,6 +309,55 @@ TEST_P(WaitableEventWatcherTest, MultipleWatchersAutomatic) {
   // The other watcher should have been signaled.
   EXPECT_EQ(1, counter1);
   EXPECT_EQ(1, counter2);
+}
+
+TEST_P(WaitableEventWatcherTest, IgnoreStaleCallbacks) {
+  test::TaskEnvironment task_environment(GetParam());
+
+  WaitableEvent event(WaitableEvent::ResetPolicy::AUTOMATIC,
+                      WaitableEvent::InitialState::NOT_SIGNALED);
+
+  WaitableEventWatcher watcher;
+
+  // Post the first task but do not let it run.
+  bool first_callback_ran = false;
+  ASSERT_TRUE(watcher.StartWatching(
+      &event,
+      BindLambdaForTesting([&](WaitableEvent*) { first_callback_ran = true; }),
+      SequencedTaskRunner::GetCurrentDefault()));
+  event.Signal();
+
+  // Wait for the callback task to be pending.
+  const TimeTicks deadline = TimeTicks::Now() + TestTimeouts::action_timeout();
+  while (task_environment.MainThreadIsIdle()) {
+    ASSERT_LT(TimeTicks::Now(), deadline)
+        << "The signaled watch did not post its callback task";
+    PlatformThread::YieldCurrentThread();
+  }
+
+  watcher.StopWatching();
+
+  // Start a new watch and let it wait. When the run loop runs, the old pending
+  // task should not run or affect the current watch.
+  bool second_callback_ran = false;
+  RunLoop run_loop;
+  ASSERT_TRUE(watcher.StartWatching(&event,
+                                    BindLambdaForTesting([&](WaitableEvent*) {
+                                      second_callback_ran = true;
+                                      run_loop.Quit();
+                                    }),
+                                    SequencedTaskRunner::GetCurrentDefault()));
+  RunLoop().RunUntilIdle();
+
+  ASSERT_FALSE(first_callback_ran);
+  ASSERT_FALSE(second_callback_ran);
+
+  // Signal and now the second task should run.
+  event.Signal();
+  run_loop.Run();
+
+  EXPECT_FALSE(first_callback_ran);
+  EXPECT_TRUE(second_callback_ran);
 }
 
 // To help detect errors around deleting WaitableEventWatcher, an additional

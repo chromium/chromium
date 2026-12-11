@@ -5,6 +5,7 @@
 #include "base/synchronization/waitable_event_watcher.h"
 
 #include "base/apple/scoped_dispatch_object.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 
@@ -29,8 +30,8 @@ bool WaitableEventWatcher::StartWatching(
     EventCallback callback,
     scoped_refptr<SequencedTaskRunner> task_runner) {
   DCHECK(task_runner->RunsTasksInCurrentSequence());
-  DCHECK(!storage_->dispatch_source ||
-         dispatch_source_testcancel(storage_->dispatch_source.get()));
+  // Starting a new watch while one is active is not supported.
+  DCHECK(!callback_);
 
   // Keep a reference to the receive right, so that if the event is deleted
   // out from under the watcher, a signal can still be observed.
@@ -80,6 +81,8 @@ bool WaitableEventWatcher::StartWatching(
 void WaitableEventWatcher::StopWatching() {
   callback_.Reset();
   receive_right_ = nullptr;
+  // Drop any pending task so it cannot invoke a subsequent watch's callback.
+  weak_ptr_factory_.InvalidateWeakPtrs();
   if (storage_->dispatch_source) {
     dispatch_source_cancel(storage_->dispatch_source.get());
     storage_->dispatch_source.reset();
@@ -87,11 +90,9 @@ void WaitableEventWatcher::StopWatching() {
 }
 
 void WaitableEventWatcher::InvokeCallback() {
-  // The callback can be null if StopWatching() is called between signaling
-  // and the |callback_| getting run on the target task runner.
-  if (callback_.is_null()) {
-    return;
-  }
+  // `StopWatching()` invalidates `weak_ptr_factory_` and the dispatch source
+  // cancels itself before posting this task, so `callback_` cannot be null.
+  CHECK(callback_);
   storage_->dispatch_source.reset();
   receive_right_ = nullptr;
   std::move(callback_).Run();
