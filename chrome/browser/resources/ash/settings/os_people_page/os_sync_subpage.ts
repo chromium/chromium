@@ -471,9 +471,10 @@ export class OsSettingsSyncSubpageElement extends
     }
 
     this.browserProxy_.setDecryptionPassphrase(this.existingPassphrase_)
-        .then(
-            sucessfullySet => this.handlePageStatusChanged_(
-                this.computePageStatusAfterPassphraseChange_(sucessfullySet)));
+        .then(sucessfullySet => {
+          this.handlePageStatusChanged_(
+              this.computePageStatusAfterPassphraseChange_(sucessfullySet));
+        });
 
     this.existingPassphrase_ = '';
   }

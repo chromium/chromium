@@ -47,12 +47,14 @@ class OsSettingsAddLanguagesDialogElement extends PolymerElement {
     // avoid this assertion.
     return this.languages!.supported
         .filter(language => this.languageHelper.canEnableLanguage(language))
-        .map(language => ({
-               id: language.code,
-               name: this.getDisplayText_(language),
-               searchTerms: [language.displayName, language.nativeDisplayName],
-               disabledByPolicy: false,
-             }));
+        .map(language => {
+          return {
+            id: language.code,
+            name: this.getDisplayText_(language),
+            searchTerms: [language.displayName, language.nativeDisplayName],
+            disabledByPolicy: false,
+          };
+        });
   }
 
   /**

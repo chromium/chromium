@@ -159,10 +159,11 @@ class CrostiniPortForwardingAddPortDialog extends PolymerElement {
     if (!this.isValidPortNumber(this.$.portNumberInput.value)) {
       return PortState.INVALID;
     }
-    if (this.allPorts.find(
-            portSetting => portSetting.port_number ===
-                    Number(this.$.portNumberInput.value) &&
-                portSetting.protocol_type === this.inputProtocolIndex_)) {
+    if (this.allPorts.find(portSetting => {
+          return portSetting.port_number ===
+              Number(this.$.portNumberInput.value) &&
+              portSetting.protocol_type === this.inputProtocolIndex_;
+        })) {
       return PortState.DUPLICATE;
     }
     return PortState.VALID;

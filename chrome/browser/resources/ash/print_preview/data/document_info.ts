@@ -116,10 +116,11 @@ export class PrintPreviewDocumentInfoElement extends
     this.addWebUiListener(
         'page-layout-ready',
         (pageLayout: PageLayoutInfo, allPagesHaveCustomSize: boolean,
-         allPagesHaveCustomOrientation: boolean) =>
-            this.onPageLayoutReady_(
-                pageLayout, allPagesHaveCustomSize,
-                allPagesHaveCustomOrientation));
+         allPagesHaveCustomOrientation: boolean) => {
+          this.onPageLayoutReady_(
+              pageLayout, allPagesHaveCustomSize,
+              allPagesHaveCustomOrientation);
+        });
   }
 
   /**

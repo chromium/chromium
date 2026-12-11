@@ -299,12 +299,12 @@ export class OsSettingsAppsPageElement extends OsSettingsAppsPageElementBase {
 
     this.addFocusConfig(routes.APP_MANAGEMENT, '#appManagementRow');
     this.addFocusConfig(routes.APP_NOTIFICATIONS, '#appNotificationsRow');
-    this.addFocusConfig(
-        routes.ANDROID_APPS_DETAILS,
-        () => this.shadowRoot!.querySelector<HTMLElement>(
-            this.androidAppsInfo.playStoreEnabled ?
-                '#androidApps .subpage-arrow' :
-                '#arcEnable'));
+    this.addFocusConfig(routes.ANDROID_APPS_DETAILS, () => {
+      return this.shadowRoot!.querySelector<HTMLElement>(
+          this.androidAppsInfo.playStoreEnabled ?
+              '#androidApps .subpage-arrow' :
+              '#arcEnable');
+    });
   }
 
   override currentRouteChanged(newRoute: Route, oldRoute?: Route): void {

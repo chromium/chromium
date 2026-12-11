@@ -179,10 +179,12 @@ export class SettingsGuestOsSharedUsbDevicesElement extends
   private hasSharedDevices_(
       sharedUsbDevices: SharedUsbDevice[],
       containerInfos: ContainerInfo[]): boolean {
-    return sharedUsbDevices.some(
-        dev => containerInfos.some(
-            info => dev.device.guestId &&
-                equalContainerId(dev.device.guestId, info.id)));
+    return sharedUsbDevices.some(dev => {
+      return containerInfos.some(info => {
+        return dev.device.guestId &&
+            equalContainerId(dev.device.guestId, info.id);
+      });
+    });
   }
 
   private onGuestOsSharedUsbDevicesChanged_(devices: GuestOsSharedUsbDevice[]):
@@ -246,9 +248,9 @@ export class SettingsGuestOsSharedUsbDevicesElement extends
   }
 
   private byGuestId_(id: GuestId): (device: SharedUsbDevice) => boolean {
-    return (dev: SharedUsbDevice) =>
-               (!!dev.device.guestId &&
-                equalContainerId(dev.device.guestId, id));
+    return (dev: SharedUsbDevice) => {
+      return !!dev.device.guestId && equalContainerId(dev.device.guestId, id);
+    };
   }
 
   private onAddUsbClick_(): void {

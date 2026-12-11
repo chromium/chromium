@@ -81,12 +81,14 @@ class OsSettingsAddInputMethodsDialogElement extends PolymerElement {
           }
           return true;
         })
-        .map(inputMethod => ({
-               id: inputMethod.id,
-               name: inputMethod.displayName,
-               searchTerms: inputMethod.tags,
-               disabledByPolicy: !!inputMethod.isProhibitedByPolicy,
-             }))
+        .map(inputMethod => {
+          return {
+            id: inputMethod.id,
+            name: inputMethod.displayName,
+            searchTerms: inputMethod.tags,
+            disabledByPolicy: !!inputMethod.isProhibitedByPolicy,
+          };
+        })
         .sort((a, b) => {
           if (a.disabledByPolicy === b.disabledByPolicy) {
             return 0;

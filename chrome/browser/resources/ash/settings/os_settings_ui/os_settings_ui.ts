@@ -251,22 +251,24 @@ export class OsSettingsUiElement extends OsSettingsUiElementBase {
     document.fonts.load('bold 12px Roboto');
     setGlobalScrollTarget(this.$.container);
 
-    const scrollToTop = (top: number): Promise<void> => new Promise(resolve => {
-      if (this.$.container.scrollTop === top) {
-        resolve();
-        return;
-      }
+    const scrollToTop = (top: number): Promise<void> => {
+      return new Promise(resolve => {
+        if (this.$.container.scrollTop === top) {
+          resolve();
+          return;
+        }
 
-      this.$.container.scrollTo({top: top, behavior: 'auto'});
-      const onScroll = (): void => {
-        this.scrollEndDebouncer_ = Debouncer.debounce(
-            this.scrollEndDebouncer_, timeOut.after(75), () => {
-              this.$.container.removeEventListener('scroll', onScroll);
-              resolve();
-            });
-      };
-      this.$.container.addEventListener('scroll', onScroll);
-    });
+        this.$.container.scrollTo({top: top, behavior: 'auto'});
+        const onScroll = (): void => {
+          this.scrollEndDebouncer_ = Debouncer.debounce(
+              this.scrollEndDebouncer_, timeOut.after(75), () => {
+                this.$.container.removeEventListener('scroll', onScroll);
+                resolve();
+              });
+        };
+        this.$.container.addEventListener('scroll', onScroll);
+      });
+    };
     this.addEventListener(
         'scroll-to-top',
         (e: CustomEvent<{top: number, callback: () => void}>) => {

@@ -135,9 +135,10 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
         });
     this.addWebUiListener(
         'soda-download-progress-changed',
-        (sodaDownloadProgress: string, languageCode: string) =>
-            this.onSodaDownloadProgressChangedForLanguage_(
-                sodaDownloadProgress, languageCode));
+        (sodaDownloadProgress: string, languageCode: string) => {
+          this.onSodaDownloadProgressChangedForLanguage_(
+              sodaDownloadProgress, languageCode);
+        });
     this.browserProxy_.liveCaptionSectionReady();
   }
 
@@ -263,13 +264,14 @@ export class SettingsLiveCaptionElement extends SettingsLiveCaptionElementBase {
           installedLanguagePack =>
               installedLanguagePack.code === language.code);
     });
-    return installable.map(
-        language => ({
-          id: language.code,
-          name: this.getDisplayText_(language),
-          searchTerms: [language.displayName, language.nativeDisplayName],
-          disabledByPolicy: false,
-        }));
+    return installable.map(language => {
+      return {
+        id: language.code,
+        name: this.getDisplayText_(language),
+        searchTerms: [language.displayName, language.nativeDisplayName],
+        disabledByPolicy: false,
+      };
+    });
   }
 
   /**

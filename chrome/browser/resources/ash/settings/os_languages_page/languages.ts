@@ -282,10 +282,11 @@ export class SettingsLanguagesElement extends SettingsLanguagesElementBase
         this.languageSettingsPrivate_.getTranslateTargetLanguage().then(
             result => args.translateTarget = result));
 
-    promises.push(this.languageSettingsPrivate_.getInputMethodLists().then(
-        lists => args.supportedInputMethods =
-            lists.componentExtensionImes.concat(
-                lists.thirdPartyExtensionImes)));
+    promises.push(
+        this.languageSettingsPrivate_.getInputMethodLists().then(lists => {
+          args.supportedInputMethods = lists.componentExtensionImes.concat(
+              lists.thirdPartyExtensionImes);
+        }));
 
     promises.push(this.inputMethodPrivate_.getCurrentInputMethod().then(
         result => args.currentInputMethodId = result));

@@ -419,23 +419,22 @@ export class SettingsInternetDetailPageElement extends
   override beforeDeepLinkAttempt(settingId: Setting): boolean {
     // Manually show the deep links for settings in shared elements.
     if (settingId === Setting.kCellularRoaming) {
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () =>
-              this.shadowRoot!.querySelector('cellular-roaming-toggle-button')
-                  ?.getCellularRoamingToggle() ||
-              null);
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector('cellular-roaming-toggle-button')
+                   ?.getCellularRoamingToggle() ||
+            null;
+      });
       // Stop deep link attempt since we completed it manually.
       return false;
     }
 
     if (settingId === Setting.kCellularApn) {
       this.networkExpanded_ = true;
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () => this.shadowRoot!.querySelector('network-apnlist')
-                    ?.getApnSelect() ||
-              null);
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector('network-apnlist')
+                   ?.getApnSelect() ||
+            null;
+      });
       return false;
     }
 
@@ -443,22 +442,22 @@ export class SettingsInternetDetailPageElement extends
         settingId === Setting.kWifiAutoConfigureIp ||
         settingId === Setting.kCellularAutoConfigureIp) {
       this.networkExpanded_ = true;
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () => this.shadowRoot!.querySelector('network-ip-config')
-                    ?.getAutoConfigIpToggle() ||
-              null);
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector('network-ip-config')
+                   ?.getAutoConfigIpToggle() ||
+            null;
+      });
       return false;
     }
 
     if (settingId === Setting.kEthernetDns || settingId === Setting.kWifiDns ||
         settingId === Setting.kCellularDns) {
       this.networkExpanded_ = true;
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () => this.shadowRoot!.querySelector('network-nameservers')
-                    ?.getNameserverRadioButtons() ||
-              null);
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector('network-nameservers')
+                   ?.getNameserverRadioButtons() ||
+            null;
+      });
       return false;
     }
 
@@ -466,11 +465,11 @@ export class SettingsInternetDetailPageElement extends
         settingId === Setting.kWifiProxy ||
         settingId === Setting.kCellularProxy) {
       this.proxyExpanded_ = true;
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () => this.shadowRoot!.querySelector('network-proxy-section')
-                    ?.getAllowSharedToggle() ||
-              null);
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector('network-proxy-section')
+                   ?.getAllowSharedToggle() ||
+            null;
+      });
       return false;
     }
 
@@ -722,16 +721,16 @@ export class SettingsInternetDetailPageElement extends
     // testing.
     afterNextRender(this, () => {
       if (simLockStatus && !!simLockStatus.lockType) {
-        this.afterRenderShowDeepLink_(
-            settingId,
-            () => this.shadowRoot!.querySelector(
-                                      'network-siminfo')!.getUnlockButton());
+        this.afterRenderShowDeepLink_(settingId, () => {
+          return this.shadowRoot!.querySelector(
+                                     'network-siminfo')!.getUnlockButton();
+        });
         return;
       }
-      this.afterRenderShowDeepLink_(
-          settingId,
-          () => this.shadowRoot!.querySelector(
-                                    'network-siminfo')!.getSimLockToggle());
+      this.afterRenderShowDeepLink_(settingId, () => {
+        return this.shadowRoot!.querySelector(
+                                   'network-siminfo')!.getSimLockToggle();
+      });
     });
   }
 

@@ -282,9 +282,10 @@ export class OsSearchResultRowElement extends OsSearchResultRowElementBase {
           innerHtmlTokenNoAccents.match(new RegExp(regExpStr, 'g')) || [];
 
       // Return matches with original accents restored.
-      return matchesNoAccents.map(
-          match => innerHtmlToken.toLocaleLowerCase().substr(
-              innerHtmlTokenNoAccents.indexOf(match), match.length));
+      return matchesNoAccents.map(match => {
+        return innerHtmlToken.toLocaleLowerCase().substr(
+            innerHtmlTokenNoAccents.indexOf(match), match.length);
+      });
     };
 
     // Contains lowercase segments of the innerHtmlToken that may or may not
@@ -493,9 +494,11 @@ export class OsSearchResultRowElement extends OsSearchResultRowElementBase {
     const queryTokens = this.generateQueryTokens_(normalizedQuery);
 
     // Get innerHtmlTokens with bold tags around matching segments.
-    const innerHtmlTokensWithBoldTags = this.resultText_.split(/\s/).map(
-        innerHtmlToken => this.getModifiedInnerHtmlToken_(
-            innerHtmlToken, normalizedQuery, queryTokens));
+    const innerHtmlTokensWithBoldTags =
+        this.resultText_.split(/\s/).map(innerHtmlToken => {
+          return this.getModifiedInnerHtmlToken_(
+              innerHtmlToken, normalizedQuery, queryTokens);
+        });
 
     // Get all blankspace types.
     const blankspaces = this.resultText_.match(/\s/g);

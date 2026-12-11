@@ -288,9 +288,10 @@ export class OsSettingsAddItemsDialogElement extends
       return this.items;
     }
 
-    return this.items.filter(
-        item => this.matchesSearchQuery_(item.name) ||
-            item.searchTerms.some(term => this.matchesSearchQuery_(term)));
+    return this.items.filter(item => {
+      return this.matchesSearchQuery_(item.name) ||
+          item.searchTerms.some(term => this.matchesSearchQuery_(term));
+    });
   }
 
   private getSuggestedItems_(): Item[] {

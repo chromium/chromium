@@ -600,10 +600,13 @@ export class DestinationStore extends EventTarget {
     if (destination.capabilities === null) {
       this.nativeLayer_.getPrinterCapabilities(destination.id, destination.type)
           .then(
-              (caps) => this.onCapabilitiesSet_(
-                  destination.origin, destination.id, caps),
-              () => this.onGetCapabilitiesFail_(
-                  destination.origin, destination.id));
+              (caps) => {
+                this.onCapabilitiesSet_(
+                    destination.origin, destination.id, caps);
+              },
+              () => {
+                this.onGetCapabilitiesFail_(destination.origin, destination.id);
+              });
     } else {
       this.sendSelectedDestinationUpdateEvent_();
     }

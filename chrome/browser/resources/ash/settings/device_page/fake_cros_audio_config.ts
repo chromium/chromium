@@ -254,8 +254,10 @@ export class FakeCrosAudioConfig implements FakeCrosAudioConfigInterface {
     }
 
     const activeIndex = this.audioSystemProperties.inputDevices.findIndex(
-        (device: AudioDevice) => device.isActive &&
-            device.noiseCancellationState !== AudioEffectState.kNotSupported);
+        (device: AudioDevice) => {
+          return device.isActive &&
+              device.noiseCancellationState !== AudioEffectState.kNotSupported;
+        });
     if (activeIndex === -1) {
       return;
     }
@@ -273,8 +275,10 @@ export class FakeCrosAudioConfig implements FakeCrosAudioConfigInterface {
     }
 
     const activeIndex = this.audioSystemProperties.inputDevices.findIndex(
-        (device: AudioDevice) => device.isActive &&
-            device.styleTransferState !== AudioEffectState.kNotSupported);
+        (device: AudioDevice) => {
+          return device.isActive &&
+              device.styleTransferState !== AudioEffectState.kNotSupported;
+        });
     if (activeIndex === -1) {
       return;
     }
@@ -310,8 +314,10 @@ export class FakeCrosAudioConfig implements FakeCrosAudioConfigInterface {
     }
 
     const activeIndex = this.audioSystemProperties.inputDevices.findIndex(
-        (device: AudioDevice) => device.isActive &&
-            device.hfpMicSrState !== AudioEffectState.kNotSupported);
+        (device: AudioDevice) => {
+          return device.isActive &&
+              device.hfpMicSrState !== AudioEffectState.kNotSupported;
+        });
     if (activeIndex === -1) {
       return;
     }

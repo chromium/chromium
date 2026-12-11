@@ -510,9 +510,10 @@ export class OsSettingsMenuElement extends OsSettingsMenuElementBase {
     const isBluetoothOn =
         properties.systemState === BluetoothSystemState.kEnabled ||
         properties.systemState === BluetoothSystemState.kEnabling;
-    const connectedDevices = properties.pairedDevices.filter(
-        (device) => device.deviceProperties.connectionState ===
-            DeviceConnectionState.kConnected);
+    const connectedDevices = properties.pairedDevices.filter((device) => {
+      return device.deviceProperties.connectionState ===
+          DeviceConnectionState.kConnected;
+    });
     this.updateBluetoothMenuItemDescription_(isBluetoothOn, connectedDevices);
   }
 

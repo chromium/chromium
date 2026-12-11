@@ -201,17 +201,19 @@ export class AppLanguageSelectionDialogElement extends
     let filteredItems;
     if (this.searchQuery_.length === 0) {
       // Filter out elements in suggestedList
-      filteredItems = this.app.supportedLocales.filter(
-          locale => !this.suggestedLanguages_.some(
-              suggestedLanguage =>
-                  suggestedLanguage.localeTag === locale.localeTag));
+      filteredItems = this.app.supportedLocales.filter(locale => {
+        return !this.suggestedLanguages_.some(
+            suggestedLanguage =>
+                suggestedLanguage.localeTag === locale.localeTag);
+      });
     } else {
       // Filter out based on search query.
-      filteredItems = this.app.supportedLocales.filter(
-          locale => locale.displayName.toLocaleLowerCase().includes(
-                        this.searchQuery_) ||
-              locale.nativeDisplayName.toLocaleLowerCase().includes(
-                  this.searchQuery_));
+      filteredItems = this.app.supportedLocales.filter(locale => {
+        return locale.displayName.toLocaleLowerCase().includes(
+                   this.searchQuery_) ||
+            locale.nativeDisplayName.toLocaleLowerCase().includes(
+                this.searchQuery_);
+      });
     }
     return filteredItems.sort(
         (a, b) => a.displayName.localeCompare(b.displayName));

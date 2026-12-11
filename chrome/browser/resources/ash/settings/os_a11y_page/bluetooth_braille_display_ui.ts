@@ -127,10 +127,12 @@ export class BluetoothBrailleDisplayUiElement extends
     if (displays.length === 0) {
       this.brailleDisplayMenuOptions_ = [BLANK_BRAILLE_DISPLAY_MENU_ITEM];
     } else {
-      this.brailleDisplayMenuOptions_ = displays.map(display => ({
-                                                       value: display.address,
-                                                       name: display.name!,
-                                                     }));
+      this.brailleDisplayMenuOptions_ = displays.map(display => {
+        return {
+          value: display.address,
+          name: display.name!,
+        };
+      });
       // If the blank option was selected, update the display selection.
       if (this.brailleDisplayAddressPref_.value === '') {
         this.set(

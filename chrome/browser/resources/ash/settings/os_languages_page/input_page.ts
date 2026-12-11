@@ -472,9 +472,10 @@ export class OsSettingsInputPageElement extends OsSettingsInputPageElementBase {
     return !this.languages!
                 // Safety: `LanguagesModel.inputMethods` is always defined on
                 // CrOS.
-                .inputMethods!.enabled.some(
-                    inputMethod => inputMethod.id !== targetInputMethod.id &&
-                        this.languageHelper.isComponentIme(inputMethod));
+                .inputMethods!.enabled.some(inputMethod => {
+                  return inputMethod.id !== targetInputMethod.id &&
+                      this.languageHelper.isComponentIme(inputMethod);
+                });
   }
 
   private getRemoveInputMethodTooltip_(

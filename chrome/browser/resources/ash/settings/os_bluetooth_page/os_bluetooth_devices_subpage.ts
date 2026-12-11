@@ -170,12 +170,16 @@ export class SettingsBluetoothDevicesSubpageElement extends
         this.systemProperties.systemState === BluetoothSystemState.kEnabled ||
         this.systemProperties.systemState === BluetoothSystemState.kEnabling;
 
-    this.connectedDevices_ = this.systemProperties.pairedDevices.filter(
-        device => device.deviceProperties.connectionState ===
-            DeviceConnectionState.kConnected);
-    this.unconnectedDevices_ = this.systemProperties.pairedDevices.filter(
-        device => device.deviceProperties.connectionState !==
-            DeviceConnectionState.kConnected);
+    this.connectedDevices_ =
+        this.systemProperties.pairedDevices.filter(device => {
+          return device.deviceProperties.connectionState ===
+              DeviceConnectionState.kConnected;
+        });
+    this.unconnectedDevices_ =
+        this.systemProperties.pairedDevices.filter(device => {
+          return device.deviceProperties.connectionState !==
+              DeviceConnectionState.kConnected;
+        });
   }
 
   private focusLastSelectedDeviceItem_(): void {

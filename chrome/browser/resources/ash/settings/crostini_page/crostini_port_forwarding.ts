@@ -168,9 +168,10 @@ export class CrostiniPortForwardingElement extends CrostiniPortForwardingBase {
   private onCrostiniPortsChanged_(ports: CrostiniPortSetting[]): void {
     this.splice('allPorts_', 0, this.allPorts_.length);
     for (const port of ports) {
-      port.is_active = this.activePorts_.some(
-          activePort => activePort.port_number === port.port_number &&
-              activePort.protocol_type === port.protocol_type);
+      port.is_active = this.activePorts_.some(activePort => {
+        return activePort.port_number === port.port_number &&
+            activePort.protocol_type === port.protocol_type;
+      });
       port.container_id = port.container_id || {
         vm_name: port['vm_name'] || DEFAULT_CROSTINI_VM,
         container_name: port['container_name'] || DEFAULT_CROSTINI_CONTAINER,
@@ -187,11 +188,10 @@ export class CrostiniPortForwardingElement extends CrostiniPortForwardingBase {
     for (let i = 0; i < this.allPorts_.length; i++) {
       this.set(
           `allPorts_.${i}.${'is_active'}`,
-          this.activePorts_.some(
-              activePort =>
-                  activePort.port_number === this.allPorts_[i].port_number &&
-                  activePort.protocol_type ===
-                      this.allPorts_[i].protocol_type));
+          this.activePorts_.some(activePort => {
+            return activePort.port_number === this.allPorts_[i].port_number &&
+                activePort.protocol_type === this.allPorts_[i].protocol_type;
+          }));
     }
   }
 
@@ -258,9 +258,10 @@ export class CrostiniPortForwardingElement extends CrostiniPortForwardingBase {
   private showContainerId_(allPorts: CrostiniPortSetting[], id: GuestId):
       boolean {
     return allPorts.some(port => equalContainerId(port.container_id, id)) &&
-        allPorts.some(
-            port => !equalContainerId(
-                port.container_id, DEFAULT_CROSTINI_GUEST_ID));
+        allPorts.some(port => {
+          return !equalContainerId(
+              port.container_id, DEFAULT_CROSTINI_GUEST_ID);
+        });
   }
 
   private containerLabel_(id: GuestId): string {

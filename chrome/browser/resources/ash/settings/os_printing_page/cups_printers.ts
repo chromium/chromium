@@ -277,9 +277,9 @@ export class SettingsCupsPrintersElement extends
     // This request is made in the constructor to fetch the # of saved
     // printers for determining whether the nearby printers section should
     // start open or closed.
-    this.browserProxy_.getCupsSavedPrintersList().then(
-        savedPrinters => this.nearbyPrintersExpanded_ =
-            savedPrinters.printerList.length === 0);
+    this.browserProxy_.getCupsSavedPrintersList().then(savedPrinters => {
+      this.nearbyPrintersExpanded_ = savedPrinters.printerList.length === 0;
+    });
   }
 
   override connectedCallback(): void {

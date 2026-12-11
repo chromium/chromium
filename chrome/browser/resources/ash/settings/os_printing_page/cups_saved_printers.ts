@@ -173,9 +173,10 @@ export class SettingsCupsSavedPrintersElement extends
     this.visiblePrinterCounter_ = MIN_VISIBLE_PRINTERS;
 
     addWebUiListener(
-        'local-printers-updated',
-        (printers: CupsPrinterInfo[]) => printers.forEach(
-            printer => this.onPrinterStatusReceived_(printer.printerStatus)));
+        'local-printers-updated', (printers: CupsPrinterInfo[]) => {
+          printers.forEach(
+              printer => this.onPrinterStatusReceived_(printer.printerStatus));
+        });
   }
 
   override ready(): void {

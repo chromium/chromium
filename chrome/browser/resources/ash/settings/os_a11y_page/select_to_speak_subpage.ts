@@ -396,10 +396,11 @@ export class SettingsSelectToSpeakSubpageElement extends
 
     // Sort voices by language, with the preferred language on top.
     const voiceLanguagesList = Array.from(languageDisplayNames.keys());
-    voiceLanguagesList.sort(
-        (lang1, lang2) => (Number(lang2 === preferredLang) -
-                           Number(lang1 === preferredLang)) ||
-            lang1.localeCompare(lang2));
+    voiceLanguagesList.sort((lang1, lang2) => {
+      return (Number(lang2 === preferredLang) -
+              Number(lang1 === preferredLang)) ||
+          lang1.localeCompare(lang2);
+    });
 
     // Populate local select.
     voiceLanguagesList.forEach(voiceLang => {
@@ -416,9 +417,10 @@ export class SettingsSelectToSpeakSubpageElement extends
       languageDisplayNames: Map<string, string>,
       languageOptions: DropdownMenuOptionList): void {
     const supportedLanguagesList = Array.from(languageDisplayNames.keys());
-    supportedLanguagesList.sort(
-        (lang1, lang2) => languageDisplayNames.get(lang1)!.localeCompare(
-            languageDisplayNames.get(lang2)!));
+    supportedLanguagesList.sort((lang1, lang2) => {
+      return languageDisplayNames.get(lang1)!.localeCompare(
+          languageDisplayNames.get(lang2)!);
+    });
     supportedLanguagesList.forEach(language => {
       languageOptions.push(
           {value: language, name: languageDisplayNames.get(language)!});
@@ -462,10 +464,12 @@ export class SettingsSelectToSpeakSubpageElement extends
       voiceList.sort((a, b) => a.displayName!.localeCompare(b.displayName!));
     }
 
-    voiceList.forEach(voice => options.push({
-      value: voice.voiceName,
-      label: voice.displayName!,
-    }));
+    voiceList.forEach(voice => {
+      options.push({
+        value: voice.voiceName,
+        label: voice.displayName!,
+      });
+    });
   }
 
   /**

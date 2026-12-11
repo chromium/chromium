@@ -539,10 +539,10 @@ export class SettingsDisplayElement extends SettingsDisplayElementBase {
         const mirroringSourceId = displays[0].mirroringSourceId;
         this.mirroringExcludedId_ =
             this.displays
-                .filter(
-                    display =>
-                        !this.mirroringDestinationIds.includes(display.id) &&
-                        display.id !== mirroringSourceId)[0]
+                .filter(display => {
+                  return !this.mirroringDestinationIds.includes(display.id) &&
+                      display.id !== mirroringSourceId;
+                })[0]
                 .id;
       } else {
         this.mirroringExcludedId_ = this.invalidDisplayId_;

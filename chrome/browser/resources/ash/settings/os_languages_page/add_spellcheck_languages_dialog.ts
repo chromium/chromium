@@ -69,16 +69,17 @@ class OsSettingsAddSpellcheckLanguagesDialogElement extends PolymerElement {
     // This assertion of `this.languages` is potentially unsafe and could fail.
     // TODO(b/265553377): Prove that this assertion is safe, or rewrite this to
     // avoid this assertion.
-    return this.languages!.spellCheckOffLanguages.map(
-        spellCheckLang => ({
-          id: spellCheckLang.language.code,
-          name: this.getDisplayText_(spellCheckLang.language),
-          searchTerms: [
-            spellCheckLang.language.displayName,
-            spellCheckLang.language.nativeDisplayName,
-          ],
-          disabledByPolicy: spellCheckLang.isManaged,
-        }));
+    return this.languages!.spellCheckOffLanguages.map(spellCheckLang => {
+      return {
+        id: spellCheckLang.language.code,
+        name: this.getDisplayText_(spellCheckLang.language),
+        searchTerms: [
+          spellCheckLang.language.displayName,
+          spellCheckLang.language.nativeDisplayName,
+        ],
+        disabledByPolicy: spellCheckLang.isManaged,
+      };
+    });
   }
 
   /**

@@ -71,21 +71,23 @@ export class SettingsDisplayNightLightElement extends
       scheduleTypesList_: {
         type: Array,
         // clang-format off
-        value: () => [
-          {
-            name: loadTimeData.getString('displayNightLightScheduleNever'),
-            value: NightLightScheduleType.NEVER,
-          },
-          {
-            name: loadTimeData.getString(
-                'displayNightLightScheduleSunsetToSunRise'),
-            value: NightLightScheduleType.SUNSET_TO_SUNRISE,
-          },
-          {
-            name: loadTimeData.getString('displayNightLightScheduleCustom'),
-            value: NightLightScheduleType.CUSTOM,
-          },
-        ],
+        value: () => {
+          return [
+            {
+              name: loadTimeData.getString('displayNightLightScheduleNever'),
+              value: NightLightScheduleType.NEVER,
+            },
+            {
+              name: loadTimeData.getString(
+                  'displayNightLightScheduleSunsetToSunRise'),
+              value: NightLightScheduleType.SUNSET_TO_SUNRISE,
+            },
+            {
+              name: loadTimeData.getString('displayNightLightScheduleCustom'),
+              value: NightLightScheduleType.CUSTOM,
+            },
+          ];
+        },
         // clang-format on
       },
 

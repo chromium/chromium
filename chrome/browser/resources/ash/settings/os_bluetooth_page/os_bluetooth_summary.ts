@@ -193,9 +193,10 @@ export class SettingsBluetoothSummaryElement extends
       return [];
     }
 
-    return pairedDevices.filter(
-        device => device.deviceProperties.connectionState ===
-            DeviceConnectionState.kConnected);
+    return pairedDevices.filter(device => {
+      return device.deviceProperties.connectionState ===
+          DeviceConnectionState.kConnected;
+    });
   }
 
   private getBluetoothStatusIconName_(): string {
