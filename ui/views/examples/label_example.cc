@@ -13,6 +13,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
@@ -247,8 +248,34 @@ void LabelExample::AlignmentChanged() {
 }
 
 void LabelExample::ElidingChanged() {
-  custom_label_->SetElideBehavior(static_cast<gfx::ElideBehavior>(
-      elide_behavior_->GetSelectedIndex().value()));
+  const auto elide_behavior = static_cast<gfx::ElideBehavior>(
+      elide_behavior_->GetSelectedIndex().value());
+  // Multiline labels only support NO_ELIDE and ELIDE_TAIL (see
+  // Label::SetMultiLine()) so uncheck and disable the "Multiline" checkbox
+  // for other elide behaviors.
+  const bool multiline_allowed =
+      elide_behavior == gfx::NO_ELIDE || elide_behavior == gfx::ELIDE_TAIL;
+  if (!multiline_allowed) {
+    multiline_->SetChecked(false);
+    custom_label_->SetMultiLine(false);
+  }
+  multiline_->SetEnabled(multiline_allowed);
+
+  // Text selection is broken for elide behaviors that remove text from the
+  // beginning or middle of the string, since the text to display index mapping
+  // is not updated (see crbug.com/1085014), so uncheck and disable the
+  // "Selectable" checkbox for those elide behaviors.
+  const bool selection_allowed = elide_behavior != gfx::ELIDE_HEAD &&
+                                 elide_behavior != gfx::ELIDE_MIDDLE &&
+                                 elide_behavior != gfx::ELIDE_EMAIL;
+  if (!selection_allowed) {
+    selectable_->SetChecked(false);
+    custom_label_->SetSelectable(false);
+  }
+  selectable_->SetEnabled(selection_allowed &&
+                          custom_label_->IsSelectionSupported());
+
+  custom_label_->SetElideBehavior(elide_behavior);
 }
 
 void LabelExample::OnViewThemeChanged(View* observed_view) {

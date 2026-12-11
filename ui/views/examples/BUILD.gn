@@ -501,6 +501,7 @@ test("views_examples_unittests") {
     "examples_unittest.cc",
     "examples_unittest_main.cc",
     "examples_window_unittest.cc",
+    "label_example_unittest.cc",
   ]
 
   deps = [

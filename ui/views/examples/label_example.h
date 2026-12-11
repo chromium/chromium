@@ -48,6 +48,8 @@ class VIEWS_EXAMPLES_EXPORT LabelExample : public ExampleBase,
   void OnViewIsDeleting(View* observed_view) override;
 
  private:
+  friend class LabelExampleTest;
+
   // Add a customizable label and various controls to modify its presentation.
   void AddCustomLabel(View* container);
 
