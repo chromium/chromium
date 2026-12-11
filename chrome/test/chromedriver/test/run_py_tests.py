@@ -4767,7 +4767,7 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
       'minPinLength',
       'credBlob',
       'prf',
-      'cmtgKey',
+      'cmtgKeys',
     ]:
       self.assertEqual(
         is_desktop, self._driver.capabilities['webauthn:extension:' + extension]
@@ -6031,7 +6031,7 @@ class ChromeDriverSecureContextTest(ChromeDriverBaseTestWithWebServer):
       hasResidentKey=True,
       hasUserVerification=True,
       isUserVerified=True,
-      extensions=['cmtgKey'],
+      extensions=['cmtgKeys'],
     )
 
     safe_credential_id = self.URLSafeBase64Encode("cred-safe")
@@ -6105,7 +6105,7 @@ class ChromeDriverSecureContextTest(ChromeDriverBaseTestWithWebServer):
       hasResidentKey=True,
       hasUserVerification=True,
       isUserVerified=True,
-      extensions=['cmtgKey'],
+      extensions=['cmtgKeys'],
     )
 
     # Try adding a credential with cmtgKeys not being a list.

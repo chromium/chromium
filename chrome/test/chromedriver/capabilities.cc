@@ -1431,7 +1431,7 @@ Status Capabilities::Parse(const base::DictValue& desired_caps,
       base::BindRepeating(&ParseBoolean, nullptr);
   parser_map["webauthn:extension:largeBlob"] =
       base::BindRepeating(&ParseBoolean, nullptr);
-  parser_map["webauthn:extension:cmtgKey"] =
+  parser_map["webauthn:extension:cmtgKeys"] =
       base::BindRepeating(&ParseBoolean, nullptr);
   // See https://github.com/fedidcg/FedCM/pull/478
   parser_map["fedcm:accounts"] = base::BindRepeating(&ParseBoolean, nullptr);

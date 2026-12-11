@@ -1076,17 +1076,17 @@ TEST(ParseCapabilities, VirtualAuthenticatorsLargeBlobNotBool) {
 TEST(ParseCapabilities, VirtualAuthenticatorsCmtgKeyBool) {
   Capabilities capabilities;
   base::DictValue caps;
-  caps.Set("webauthn:extension:cmtgKey", true);
+  caps.Set("webauthn:extension:cmtgKeys", true);
   EXPECT_TRUE(capabilities.Parse(caps).IsOk());
 
-  caps.Set("webauthn:extension:cmtgKey", false);
+  caps.Set("webauthn:extension:cmtgKeys", false);
   EXPECT_TRUE(capabilities.Parse(caps).IsOk());
 }
 
 TEST(ParseCapabilities, VirtualAuthenticatorsCmtgKeyNotBool) {
   Capabilities capabilities;
   base::DictValue caps;
-  caps.Set("webauthn:extension:cmtgKey", "not a bool");
+  caps.Set("webauthn:extension:cmtgKeys", "not a bool");
   EXPECT_FALSE(capabilities.Parse(caps).IsOk());
 }
 

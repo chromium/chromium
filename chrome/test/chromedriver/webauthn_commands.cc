@@ -240,7 +240,7 @@ Status ExecuteAddVirtualAuthenticator(WebView* web_view,
         mapped_params.SetByDottedPath("options.hasMinPinLength", true);
       } else if (extension_string == "prf") {
         mapped_params.SetByDottedPath("options.hasPrf", true);
-      } else if (extension_string == "cmtgKey") {
+      } else if (extension_string == "cmtgKeys") {
         mapped_params.SetByDottedPath("options.hasCmtgKey", true);
       } else {
         return Status(kUnsupportedOperation,
