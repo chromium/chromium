@@ -45,6 +45,19 @@ class AILanguageModel : public AIContextBoundObject,
   // starts using proto instead of string value for the request.
   static constexpr uint32_t kMinVersionUsingProto = 2;
 
+  // Outcome of the repetition guard for an unconstrained prompt generation.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(AILanguageModelRepetitionGuardOutcome)
+  enum class RepetitionGuardOutcome {
+    kNoRepeats = 0,
+    kRepeatsCompleted = 1,
+    kRepeatsTruncated = 2,
+    kHalted = 3,
+    kMaxValue = kHalted,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/ai/enums.xml:AILanguageModelRepetitionGuardOutcome)
+
   // The Context class manages the history of prompt input and output. Context
   // is stored in a FIFO and kept below a limited number of tokens when overflow
   // occurs.

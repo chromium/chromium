@@ -26,6 +26,17 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(AILanguageModelRepetitionGuardOutcome) -->
+
+<enum name="AILanguageModelRepetitionGuardOutcome">
+  <int value="0" label="NoRepeats"/>
+  <int value="1" label="RepeatsCompleted"/>
+  <int value="2" label="RepeatsTruncated"/>
+  <int value="3" label="Halted"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ai/ai_language_model.h:AILanguageModelRepetitionGuardOutcome) -->
+
 <!-- LINT.IfChange(AILanguageModelSamplingMode) -->
 
 <enum name="AILanguageModelSamplingMode">

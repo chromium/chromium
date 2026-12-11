@@ -5,11 +5,13 @@
 #include "chrome/browser/ai/ai_language_model.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -37,6 +39,7 @@
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_telemetry_logger.h"
 #include "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
+#include "components/optimization_guide/core/model_execution/repetition_checker.h"
 #include "components/optimization_guide/core/model_execution/session_impl.h"
 #include "components/optimization_guide/core/model_execution/substitution.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
@@ -341,6 +344,9 @@ ConvertToOnDeviceExecutionResult(
       // output limit.
       return optimization_guide::OnDeviceRequestTelemetryLogger::Result::
           kUsedOnDevice;
+    case blink::mojom::ModelStreamingResponseStatus::kErrorResponseLowQuality:
+      return optimization_guide::OnDeviceRequestTelemetryLogger::Result::
+          kResponseHadRepeats;
     case blink::mojom::ModelStreamingResponseStatus::kErrorSessionDestroyed:
     case blink::mojom::ModelStreamingResponseStatus::kErrorFailedToCountTokens:
     case blink::mojom::ModelStreamingResponseStatus::kErrorUnknown:
@@ -349,6 +355,53 @@ ConvertToOnDeviceExecutionResult(
     default:
       NOTREACHED();
   }
+}
+
+// Bounds the trailing UTF-8 byte window checked by `HasRepeatingSuffix()` so
+// per-chunk repetition checks stay fast on long responses.
+constexpr size_t kRepetitionGuardMaxWindowBytes = 2048;
+
+struct RepetitionGuardConfig {
+  int min_repeat_bytes = 0;
+  int min_consecutive_repeats = 0;
+  bool halt = false;
+};
+
+std::optional<RepetitionGuardConfig> GetRepetitionGuardConfig() {
+  if (!base::FeatureList::IsEnabled(
+          features::kAILanguageModelRepetitionGuard)) {
+    return std::nullopt;
+  }
+  const int min_repeat_bytes =
+      features::kAILanguageModelRepetitionGuardMinRepeatBytes.Get();
+  const int min_consecutive_repeats =
+      features::kAILanguageModelRepetitionGuardMinConsecutiveRepeats.Get();
+  if (min_repeat_bytes <= 0 || min_consecutive_repeats <= 1 ||
+      static_cast<size_t>(min_repeat_bytes) >
+          kRepetitionGuardMaxWindowBytes /
+              static_cast<size_t>(min_consecutive_repeats)) {
+    return std::nullopt;
+  }
+  return RepetitionGuardConfig{
+      .min_repeat_bytes = min_repeat_bytes,
+      .min_consecutive_repeats = min_consecutive_repeats,
+      .halt = features::kAILanguageModelRepetitionGuardHalt.Get(),
+  };
+}
+
+bool HasRepeatingResponseSuffix(const RepetitionGuardConfig& config,
+                                std::string_view text) {
+  if (text.size() > kRepetitionGuardMaxWindowBytes) {
+    text.remove_prefix(text.size() - kRepetitionGuardMaxWindowBytes);
+  }
+  return optimization_guide::HasRepeatingSuffix(
+      config.min_repeat_bytes, config.min_consecutive_repeats, text);
+}
+
+void LogRepetitionGuardOutcome(
+    AILanguageModel::RepetitionGuardOutcome outcome) {
+  base::UmaHistogramEnumeration(
+      "AI.Session.LanguageModel.RepetitionGuardOutcome", outcome);
 }
 
 }  // namespace
@@ -387,6 +440,12 @@ class AILanguageModel::PromptState
         telemetry_logger_(std::move(telemetry_logger)) {
     CHECK(telemetry_logger_);
     if (mode_ == Mode::kAppendAndGenerate) {
+      // TODO(crbug.com/593082605): Follow up with detection-only metrics for
+      // constrained responses (bucketed separately), since constrained decoding
+      // can loop too.
+      if (!constraint_) {
+        repetition_guard_config_ = GetRepetitionGuardConfig();
+      }
       // `kUsedOnDevice` represents a completed generation and will be
       // overwritten in `OnError()` if execution fails or is cancelled.
       telemetry_logger_->set_result(
@@ -630,6 +689,27 @@ class AILanguageModel::PromptState
     }
     output_tokens_++;
     full_response_ += chunk->text;
+    if (repetition_guard_config_ && !has_repeats_detected_ &&
+        !chunk->text.empty() &&
+        HasRepeatingResponseSuffix(*repetition_guard_config_, full_response_)) {
+      has_repeats_detected_ = true;
+      if (logger_ && logger_->ShouldEnableDebugLogs()) {
+        OPTIMIZATION_GUIDE_LOGGER(
+            optimization_guide_common::mojom::LogSource::MODEL_EXECUTION,
+            logger_.get())
+            << (repetition_guard_config_->halt
+                    ? "Halting PromptApi response due to repeating suffix:\n"
+                    : "Detected repeating suffix in PromptApi response:\n")
+            << full_response_;
+      }
+      if (repetition_guard_config_->halt) {
+        LogRepetitionGuardOutcome(
+            AILanguageModel::RepetitionGuardOutcome::kHalted);
+        OnError(blink::mojom::ModelStreamingResponseStatus::
+                    kErrorResponseLowQuality);
+        return;
+      }
+    }
     responder_->OnStreaming(chunk->text);
   }
 
@@ -662,7 +742,17 @@ class AILanguageModel::PromptState
     uint64_t total_generated_tokens =
         uint64_t{summary->output_token_count} + thought_chunks_ +
         (thought_chunks_ > 0 ? kTruncationTokenSlack : 0u);
-    if (total_generated_tokens >= max_output_tokens_) {
+    const bool truncated = total_generated_tokens >= max_output_tokens_;
+    if (repetition_guard_config_) {
+      LogRepetitionGuardOutcome(
+          !has_repeats_detected_
+              ? AILanguageModel::RepetitionGuardOutcome::kNoRepeats
+              : (truncated ? AILanguageModel::RepetitionGuardOutcome::
+                                 kRepeatsTruncated
+                           : AILanguageModel::RepetitionGuardOutcome::
+                                 kRepeatsCompleted));
+    }
+    if (truncated) {
       OnError(blink::mojom::ModelStreamingResponseStatus::
                   kErrorResponseExceedsMaxTokens);
       return;
@@ -755,6 +845,8 @@ class AILanguageModel::PromptState
   std::vector<on_device_model::mojom::ToolCallPtr> tool_calls_;
 
   base::WeakPtr<OptimizationGuideLogger> logger_;
+  std::optional<RepetitionGuardConfig> repetition_guard_config_;
+  bool has_repeats_detected_ = false;
   // The maximum number of tokens allowed for output.
   uint32_t max_output_tokens_ = 0;
   Mode mode_;

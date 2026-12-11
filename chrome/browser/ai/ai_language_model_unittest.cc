@@ -16,10 +16,12 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/current_thread.h"
 #include "base/test/gmock_expected_support.h"
@@ -377,6 +379,32 @@ class AILanguageModelTest : public AITestUtils::AITestBase {
 
     auto result = language_model_client.result().Take();
     EXPECT_OK(result);
+  }
+
+  static std::vector<std::string> MakeRepeatingLoopChunks() {
+    // "#PetHacks " has a 10-byte period; with default min_repeat_bytes=20 and
+    // min_consecutive_repeats=5, its 20-byte double period
+    // ("#PetHacks #PetHacks ") repeats 5 times on chunk 10.
+    return std::vector<std::string>(12, "#PetHacks ");
+  }
+
+  void ExpectPromptHaltedForRepetition(
+      blink::mojom::AILanguageModel& session,
+      const std::vector<std::string>& chunks,
+      size_t expected_streamed_chunks,
+      std::vector<std::string>* out_thoughts = nullptr) {
+    fake_broker_->settings().set_execute_result(chunks);
+    AITestUtils::TestStreamingResponder responder;
+    session.Prompt(MakeInput("p"), /*constraint=*/nullptr,
+                   /*thinking_effort=*/std::nullopt, responder.BindRemote());
+    EXPECT_FALSE(responder.WaitForCompletion());
+    EXPECT_EQ(
+        responder.error_status(),
+        blink::mojom::ModelStreamingResponseStatus::kErrorResponseLowQuality);
+    EXPECT_EQ(responder.responses().size(), expected_streamed_chunks);
+    if (out_thoughts) {
+      *out_thoughts = responder.thoughts();
+    }
   }
 
  protected:
@@ -4197,6 +4225,258 @@ TEST_F(AILanguageModelThinkingModeTest, ThinkingEffortTelemetry) {
                                      ThinkingEffort::kHigh, 1);
   histogram_tester.ExpectTotalCount("AI.Session.LanguageModel.ThinkingEffort",
                                     6);
+}
+
+TEST_F(AILanguageModelTest, RepetitionGuardDetectOnlyAndHaltTelemetry) {
+  using Outcome = AILanguageModel::RepetitionGuardOutcome;
+  using Result = optimization_guide::OnDeviceRequestTelemetryLogger::Result;
+  constexpr auto kLowQuality =
+      blink::mojom::ModelStreamingResponseStatus::kErrorResponseLowQuality;
+  constexpr char kOutcomeHistogram[] =
+      "AI.Session.LanguageModel.RepetitionGuardOutcome";
+
+  // Fake counts 1 token/byte: 12-chunk loop (120B) completes below
+  // max_output_tokens=150, while a 16-chunk loop (160B) truncates at the limit.
+  SetSolutionConfig([&]() {
+    auto solution_config = CreateSolution();
+    solution_config.mutable_feature()
+        ->mutable_input_config()
+        ->set_max_context_tokens(512);
+    solution_config.mutable_feature()
+        ->mutable_output_config()
+        ->set_max_output_tokens(150);
+    solution_config.mutable_model_versions()
+        ->mutable_on_device_model_service_version()
+        ->mutable_on_device_base_model_metadata()
+        ->set_base_model_name("gemma4_component");
+    return solution_config;
+  }());
+
+  const std::vector<std::string> repeating_chunks = MakeRepeatingLoopChunks();
+  std::vector<std::string> constrained_repeating_chunks = {
+      "Hint: constrained_decoding ", "Constraint: regex .*"};
+  constrained_repeating_chunks.insert(constrained_repeating_chunks.end(),
+                                      repeating_chunks.begin(),
+                                      repeating_chunks.end());
+
+  // Default behavior: detection-only telemetry records distinct outcomes for
+  // no repeats, repeats completing normally, and repeats truncated at max
+  // tokens, while skipping constrained responses.
+  {
+    auto session = CreateSession();
+    base::HistogramTester histogram_tester;
+
+    EXPECT_THAT(Prompt(*session, MakeInput("normal")),
+                ElementsAre("UnormalEM"));
+    histogram_tester.ExpectBucketCount(kOutcomeHistogram, Outcome::kNoRepeats,
+                                       1);
+
+    fake_broker_->settings().set_execute_result(repeating_chunks);
+    EXPECT_THAT(Prompt(*session, MakeInput("tags")),
+                ElementsAreArray(repeating_chunks));
+    histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                       Outcome::kRepeatsCompleted, 1);
+
+    {
+      fake_broker_->settings().set_execute_result(
+          std::vector<std::string>(16, "#PetHacks "));
+      AITestUtils::TestStreamingResponder responder;
+      session->Prompt(MakeInput("truncated"), /*constraint=*/nullptr,
+                      /*thinking_effort=*/std::nullopt, responder.BindRemote());
+      EXPECT_FALSE(responder.WaitForCompletion());
+      EXPECT_EQ(responder.error_status(),
+                blink::mojom::ModelStreamingResponseStatus::
+                    kErrorResponseExceedsMaxTokens);
+    }
+    histogram_tester.ExpectBucketCount(kOutcomeHistogram,
+                                       Outcome::kRepeatsTruncated, 1);
+    histogram_tester.ExpectUniqueSample(
+        "OptimizationGuide.ModelExecution.OnDeviceExecuteModelResult.PromptApi",
+        Result::kUsedOnDevice, 3);
+
+    fake_broker_->settings().set_execute_result(repeating_chunks);
+    EXPECT_THAT(
+        Prompt(*session, MakeInput("constrained"),
+               on_device_model::mojom::ResponseConstraint::NewRegex(".*")),
+        ElementsAreArray(constrained_repeating_chunks));
+    histogram_tester.ExpectTotalCount(kOutcomeHistogram, 3);
+  }
+
+  // Disabling the feature stops detection and telemetry.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        features::kAILanguageModelRepetitionGuard);
+    auto session = CreateSession();
+    base::HistogramTester histogram_tester;
+    fake_broker_->settings().set_execute_result(repeating_chunks);
+    EXPECT_THAT(Prompt(*session, MakeInput("disabled")),
+                ElementsAreArray(repeating_chunks));
+    histogram_tester.ExpectTotalCount(kOutcomeHistogram, 0);
+  }
+
+  // Enabling `halt` terminates unconstrained loops, records failure telemetry,
+  // skips constrained responses, and leaves session context clean.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kAILanguageModelRepetitionGuard, {{"halt", "true"}});
+  fake_broker_->settings().set_execute_result({});
+
+  auto session = CreateSession();
+  EXPECT_THAT(Prompt(*session, MakeInput("first")), ElementsAre("UfirstEM"));
+
+  base::HistogramTester histogram_tester;
+  ExpectPromptHaltedForRepetition(*session, repeating_chunks, 9u);
+  histogram_tester.ExpectUniqueSample(kOutcomeHistogram, Outcome::kHalted, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceExecuteModelResult.PromptApi",
+      Result::kResponseHadRepeats, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceExecuteModelResult.PromptApi."
+      "Gemma4",
+      Result::kResponseHadRepeats, 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelCompleted", 0);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelCompleted.PromptApi", 0);
+
+  // Both prompts fail because the fake replays the same looping result; verify
+  // the queued prompt drains cleanly without deadlock and aborted turns are not
+  // committed to session context.
+  {
+    AITestUtils::TestStreamingResponder first;
+    AITestUtils::TestStreamingResponder queued;
+    session->Prompt(MakeInput("loop"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, first.BindRemote());
+    session->Prompt(MakeInput("queued"), /*constraint=*/nullptr,
+                    /*thinking_effort=*/std::nullopt, queued.BindRemote());
+    EXPECT_FALSE(first.WaitForCompletion());
+    EXPECT_EQ(first.error_status(), kLowQuality);
+    EXPECT_FALSE(queued.WaitForCompletion());
+    EXPECT_EQ(queued.error_status(), kLowQuality);
+  }
+  fake_broker_->settings().set_execute_result({});
+  EXPECT_THAT(Prompt(*session, MakeInput("next")),
+              ElementsAre("UfirstEM", "UnextEM"));
+
+  fake_broker_->settings().set_execute_result(repeating_chunks);
+  EXPECT_THAT(
+      Prompt(*session, MakeInput("constrained_halt"),
+             on_device_model::mojom::ResponseConstraint::NewRegex(".*")),
+      ElementsAreArray(constrained_repeating_chunks));
+}
+
+TEST_F(AILanguageModelTest, RepetitionGuardRespectsThresholdsAndBoundedWindow) {
+  SetSolutionConfig([&]() {
+    auto solution_config = CreateSolution();
+    solution_config.mutable_feature()
+        ->mutable_input_config()
+        ->set_max_context_tokens(4096);
+    solution_config.mutable_feature()
+        ->mutable_output_config()
+        ->set_max_output_tokens(4096);
+    return solution_config;
+  }());
+
+  const std::vector<std::string> kFourRepeats(4, "twenty-char-phrase!!");
+
+  // Below default thresholds: 4 repeats (< 5) and an 80-byte divider (< 100B)
+  // pass, while chunk-unaligned 7-byte slices across a 10-byte loop still halt
+  // once 5 copies of the 20-byte double period accumulate (chunk 15, 105B).
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kAILanguageModelRepetitionGuard, {{"halt", "true"}});
+    auto session = CreateSession();
+
+    fake_broker_->settings().set_execute_result(kFourRepeats);
+    EXPECT_EQ(Prompt(*session, MakeInput("a")).size(), 4u);
+
+    fake_broker_->settings().set_execute_result({std::string(80, '-')});
+    EXPECT_THAT(Prompt(*session, MakeInput("b")),
+                ElementsAre(std::string(80, '-')));
+
+    std::string loop = base::JoinString(MakeRepeatingLoopChunks(), "");
+    std::vector<std::string> unaligned;
+    for (size_t i = 0; i < loop.size(); i += 7) {
+      unaligned.push_back(loop.substr(i, 7));
+    }
+    ExpectPromptHaltedForRepetition(*session, unaligned, 14u);
+  }
+
+  // Custom Finch thresholds take effect: lowering `min_consecutive_repeats` to
+  // 4 halts `kFourRepeats` on the 4th chunk.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kAILanguageModelRepetitionGuard,
+        {{"halt", "true"},
+         {"min_repeat_bytes", "20"},
+         {"min_consecutive_repeats", "4"}});
+    auto session = CreateSession();
+    ExpectPromptHaltedForRepetition(*session, kFourRepeats, 3u);
+  }
+
+  // Bounded 2048-byte trailing window: a 2052-byte non-repeating multi-byte
+  // UTF-8 prefix plus a 100-byte repeat (text.size() > 2048) triggers even
+  // when `remove_prefix()` slices mid-codepoint inside the UTF-8 prefix.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kAILanguageModelRepetitionGuard, {{"halt", "true"}});
+    auto session = CreateSession();
+
+    std::string utf8_prefix;
+    for (int i = 0; i < 342; ++i) {
+      utf8_prefix += base::StringPrintf("\xE3\x81\x82%03d", i);
+    }
+    std::vector<std::string> prefixed_repeat(6, "twenty-char-phrase!!");
+    prefixed_repeat[0] = std::move(utf8_prefix);
+    ExpectPromptHaltedForRepetition(*session, prefixed_repeat, 5u);
+  }
+
+  // Unmatchable or invalid Finch params safely disable the guard.
+  const base::FieldTrialParams kDisabledConfigs[] = {
+      {{"halt", "true"},
+       {"min_repeat_bytes", "513"},
+       {"min_consecutive_repeats", "4"}},
+      {{"halt", "true"},
+       {"min_repeat_bytes", "20"},
+       {"min_consecutive_repeats", "1"}},
+      {{"halt", "true"},
+       {"min_repeat_bytes", "0"},
+       {"min_consecutive_repeats", "4"}},
+  };
+  const std::vector<std::string> repeating_chunks = MakeRepeatingLoopChunks();
+  for (size_t i = 0; const auto& params : kDisabledConfigs) {
+    SCOPED_TRACE(testing::Message() << "disabled config index " << i++);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kAILanguageModelRepetitionGuard, params);
+    auto session = CreateSession();
+    base::HistogramTester histogram_tester;
+    fake_broker_->settings().set_execute_result(repeating_chunks);
+    EXPECT_THAT(Prompt(*session, MakeInput("d")),
+                ElementsAreArray(repeating_chunks));
+    histogram_tester.ExpectTotalCount(
+        "AI.Session.LanguageModel.RepetitionGuardOutcome", 0);
+  }
+}
+
+// Thought chunks stream cleanly without shifting the visible-text loop halt.
+TEST_F(AILanguageModelThinkingModeTest,
+       RepetitionGuardHaltsTextLoopAfterThoughts) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kAILanguageModelRepetitionGuard, {{"halt", "true"}});
+  SetTokenLimits(/*max_context_tokens=*/4096, /*max_output_tokens=*/4096);
+
+  auto session = CreateSession(
+      MakeThinkingOptions(ThinkingEffort::kLow, /*include_thoughts=*/true));
+  std::vector<std::string> thoughts;
+  ExpectPromptHaltedForRepetition(*session, MakeRepeatingLoopChunks(), 9u,
+                                  &thoughts);
+  EXPECT_THAT(thoughts, ElementsAre("Thinking (budget=512)"));
 }
 
 }  // namespace

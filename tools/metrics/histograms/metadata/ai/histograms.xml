@@ -379,6 +379,20 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="AI.Session.LanguageModel.RepetitionGuardOutcome"
+    enum="AILanguageModelRepetitionGuardOutcome" expires_after="2027-06-11">
+  <owner>iahouma@google.com</owner>
+  <owner>msw@chromium.org</owner>
+  <owner>chrome-chia-dev@google.com</owner>
+  <owner>src/chrome/browser/ai/OWNERS</owner>
+  <summary>
+    Records the repetition guard outcome for an unconstrained `LanguageModel`
+    prompt generation when `AILanguageModelRepetitionGuard` is active. Recorded
+    once per response when generation completes, truncates at the output token
+    limit, or is halted early due to a repeating suffix.
+  </summary>
+</histogram>
+
 <histogram name="AI.Session.LanguageModel.ThinkingEffort"
     enum="AILanguageModelThinkingEffort" expires_after="2027-09-20">
   <owner>iahouma@google.com</owner>

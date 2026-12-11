@@ -14,6 +14,13 @@ BASE_DECLARE_FEATURE(kAILanguageModelOverrideConfiguration);
 extern const base::FeatureParam<int>
     kAILanguageModelOverrideConfigurationOutputBuffer;
 
+BASE_DECLARE_FEATURE(kAILanguageModelRepetitionGuard);
+BASE_DECLARE_FEATURE_PARAM(bool, kAILanguageModelRepetitionGuardHalt);
+BASE_DECLARE_FEATURE_PARAM(int, kAILanguageModelRepetitionGuardMinRepeatBytes);
+BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kAILanguageModelRepetitionGuardMinConsecutiveRepeats);
+
 }  // namespace features
 
 #endif  // CHROME_BROWSER_AI_FEATURES_H_
