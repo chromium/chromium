@@ -65,8 +65,9 @@ void SetOverlayIcon(HWND hwnd,
 
   base::win::ScopedGDIObject<HICON> icon;
   if (bitmap) {
-    CHECK_GE(bitmap.get()->width(), bitmap.get()->height(),
-             base::NotFatalUntil::M163);
+    // TODO(crbug.com/593838619): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK_GE(bitmap.get()->width(), bitmap.get()->height());
 
     // Maintain aspect ratio on resize, but prefer more square.
     // (We used to round down here, but rounding up produces nicer results.)
