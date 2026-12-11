@@ -969,7 +969,7 @@ BASE_FEATURE(kUndoChromeOsUseConsentLevelSignin,
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_IOS)
-BASE_FEATURE(kUseAccountInfoFetcherIos, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kUseAccountInfoFetcherIos, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
