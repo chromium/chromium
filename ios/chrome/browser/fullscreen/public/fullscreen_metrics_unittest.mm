@@ -350,9 +350,9 @@ TEST_F(FullscreenMetricsTest, RecordsEnterForcedByCode) {
       FullscreenModeTransitionTrigger::kForcedByCode, 1);
 }
 
-// Tests that LegacyFullscreenMediator records kForcedByUser when exiting
-// fullscreen.
-TEST_F(FullscreenMetricsTest, RecordsEnterForcedByUser) {
+// Tests that LegacyFullscreenMediator records kForcedByHideToolbars when
+// entering forced fullscreen via "Hide Toolbars".
+TEST_F(FullscreenMetricsTest, RecordsEnterForcedByHideToolbars) {
   model()->ResetForNavigation();
   model()->SetScrollViewHeight(200.0);
   model()->SetContentHeight(1000.0);
@@ -360,13 +360,13 @@ TEST_F(FullscreenMetricsTest, RecordsEnterForcedByUser) {
   base::HistogramTester histogram_tester;
   // Simulate user tap on "Hide Toolbar".
   mediator_->ForceEnterFullscreen(
-      true, FullscreenModeTransitionTrigger::kForcedByUser);
+      true, FullscreenModeTransitionTrigger::kForcedByHideToolbars);
 
   ASSERT_EQ(model()->progress(), 0.0);
 
   histogram_tester.ExpectUniqueSample(
       kEnterFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 }
 
 TEST_F(FullscreenMetricsTest, RecordsExitForcedByUser) {
@@ -399,7 +399,7 @@ TEST_F(FullscreenMetricsTest, RecordsExitForcedByUserOnForceExit) {
 
   mediator_->ForceEnterFullscreen(
       /*insets_update_enabled=*/true,
-      FullscreenModeTransitionTrigger::kForcedByUser);
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars);
   ASSERT_EQ(model()->progress(), 0.0);
 
   base::HistogramTester histogram_tester;
@@ -552,7 +552,7 @@ TEST_F(FullscreenMetricsTest, RecordsNoFullscreenTimeOnNavigation) {
   histogram_tester.ExpectTotalCount(kTimeInFullscreenHistogram, 0);
   histogram_tester.ExpectTotalCount(kTimeNotInFullscreenHistogram, 0);
 
-  // Still expect Exit triggered by code because ResetForNavigation is called.
+  // Still expect Exit triggered by ResetForNavigation.
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kForcedByCode, 1);
@@ -592,7 +592,7 @@ TEST_F(FullscreenMetricsTest, RecordsNoFullscreenTimeOnTabSwitch) {
   histogram_tester.ExpectTotalCount(kTimeInFullscreenHistogram, 0);
   histogram_tester.ExpectTotalCount(kTimeNotInFullscreenHistogram, 0);
 
-  // Still expect Exit triggered by code because ResetForNavigation is called.
+  // Still expect Exit triggered by ResetForNavigation.
   histogram_tester.ExpectUniqueSample(
       kExitFullscreenModeTransitionTriggerHistogram,
       FullscreenModeTransitionTrigger::kForcedByCode, 1);

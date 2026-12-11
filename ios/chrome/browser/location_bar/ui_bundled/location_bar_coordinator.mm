@@ -697,7 +697,7 @@ struct AIHubBadgeActiveWindowsData : public base::SupportsUserData::Data {
       FullscreenController::FromBrowser(self.browser);
   fullscreenController->EnterForceFullscreenMode(
       /* insets_update_enabled */ true,
-      FullscreenModeTransitionTrigger::kForcedByUser);
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars);
 }
 
 #pragma mark - LocationBarBadgeCommands

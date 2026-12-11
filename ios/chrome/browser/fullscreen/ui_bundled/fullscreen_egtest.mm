@@ -922,11 +922,11 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                     forUserAction:@"Mobile.OmniboxContextMenu.HideToolbar"],
                 @"Mobile.OmniboxContextMenu.HideToolbar was not recorded");
 
-  // Verify kForcedByUser was recorded for Enter.
+  // Verify kForcedByHideToolbars was recorded for Enter.
   NSError* enterError = [MetricsAppInterface
        expectCount:1
          forBucket:static_cast<int>(
-                       FullscreenModeTransitionTrigger::kForcedByUser)
+                       FullscreenModeTransitionTrigger::kForcedByHideToolbars)
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Enter"];
   GREYAssertNil(enterError, @"Histogram error for Enter: %@", enterError);
 

@@ -134,6 +134,20 @@ UIEdgeInsets InterpolateInsets(UIEdgeInsets start,
 // abandoned.
 constexpr int kMaxNotificationPasses = 6;
 
+// Maps `feature` to its corresponding forced `FullscreenModeTransitionTrigger`.
+FullscreenModeTransitionTrigger TriggerForForcedFeature(
+    ForceFullscreenFeature feature) {
+  switch (feature) {
+    case ForceFullscreenFeature::kHideToolbars:
+      return FullscreenModeTransitionTrigger::kForcedByHideToolbars;
+    case ForceFullscreenFeature::kFindInPage:
+    case ForceFullscreenFeature::kLensOverlay:
+    case ForceFullscreenFeature::kAssistant:
+    case ForceFullscreenFeature::kKeyboard:
+      return FullscreenModeTransitionTrigger::kForcedByCode;
+  }
+}
+
 }  // namespace
 
 FullscreenBrowserAgent::FullscreenBrowserAgent(Browser* browser)
@@ -656,7 +670,9 @@ void FullscreenBrowserAgent::DecrementDisabledCounter(PassKey pass_key) {
   if (disabled_count_ > 0) {
     disabled_count_--;
     if (disabled_count_ == 0 && IsForceFullscreen()) {
-      EnterFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
+      // Re-enter forced fullscreen using the active forced feature's trigger.
+      EnterFullscreen(pass_key,
+                      TriggerForForcedFeature(*forced_features_.begin()),
                       /*animated=*/true);
     }
   }
@@ -675,19 +691,18 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
   } else {
     forced_features_.Remove(feature);
   }
+  // Skip transitioning (and recording the metric) if forced state did not
+  // change.
   if (was_forced == IsForceFullscreen()) {
     return;
   }
+  FullscreenModeTransitionTrigger trigger = TriggerForForcedFeature(feature);
   if (IsForceFullscreen()) {
     was_collapsed_before_force_ =
         IsChromeNextIaEnabled() && State() == FullscreenState::kUICollapsed;
     if (!IsEnabled()) {
       return;
     }
-    FullscreenModeTransitionTrigger trigger =
-        feature == ForceFullscreenFeature::kHideToolbars
-            ? FullscreenModeTransitionTrigger::kForcedByUser
-            : FullscreenModeTransitionTrigger::kForcedByCode;
     EnterFullscreen(pass_key, trigger, /*animated=*/true);
   } else {
     const bool was_collapsed =

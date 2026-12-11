@@ -866,6 +866,7 @@ TEST_F(FullscreenBrowserAgentTest, WillShutDown) {
 
 // Test forcing fullscreen mode for a single feature.
 TEST_F(FullscreenBrowserAgentTest, ForceFullscreenSingleFeature) {
+  base::HistogramTester histogram_tester;
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
@@ -877,11 +878,33 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenSingleFeature) {
                          ForceFullscreenFeature::kHideToolbars);
   EXPECT_TRUE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 
   agent->ForceFullscreen(PassKey(), /*enable=*/false,
                          ForceFullscreenFeature::kHideToolbars);
   EXPECT_FALSE(agent->IsForceFullscreen());
   EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 1);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kFindInPage);
+  EXPECT_TRUE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 1);
+
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kFindInPage);
+  EXPECT_FALSE(agent->IsForceFullscreen());
+  EXPECT_EQ(FullscreenState::kUIExpanded, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kExitFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 2);
 }
 
 // Test forcing fullscreen mode with multiple features.
@@ -1024,7 +1047,7 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
   EXPECT_TRUE(agent->IsForceFullscreen());
   histogram_tester.ExpectUniqueSample(
       kEnterFullscreenModeTransitionTriggerHistogram,
-      FullscreenModeTransitionTrigger::kForcedByUser, 1);
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 
   agent->ExitForceFullscreen(PassKey(),
                              FullscreenModeTransitionTrigger::kForcedByUser);
@@ -1053,6 +1076,7 @@ TEST_F(FullscreenBrowserAgentTest, ExitForceFullscreen) {
 
 // Test interaction between disabled counter and forced fullscreen mode.
 TEST_F(FullscreenBrowserAgentTest, ForceFullscreenWithDisabledCounter) {
+  base::HistogramTester histogram_tester;
   FullscreenBrowserAgent::CreateForBrowser(browser_.get());
   FullscreenBrowserAgent* agent =
       FullscreenBrowserAgent::FromBrowser(browser_.get());
@@ -1068,6 +1092,9 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenWithDisabledCounter) {
   agent->DecrementDisabledCounter(PassKey());
   EXPECT_TRUE(agent->IsEnabled());
   EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectUniqueSample(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars, 1);
 
   // Adding a disabler while forced fullscreen is active must expand toolbars,
   // and releasing it must re-enter forced fullscreen.
@@ -1078,6 +1105,21 @@ TEST_F(FullscreenBrowserAgentTest, ForceFullscreenWithDisabledCounter) {
   agent->DecrementDisabledCounter(PassKey());
   EXPECT_TRUE(agent->IsEnabled());
   EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars, 2);
+
+  // Non-`kHideToolbars` forced features still re-enter with `kForcedByCode`.
+  agent->ForceFullscreen(PassKey(), /*enable=*/false,
+                         ForceFullscreenFeature::kHideToolbars);
+  agent->IncrementDisabledCounter(PassKey(), /*animated=*/false);
+  agent->ForceFullscreen(PassKey(), /*enable=*/true,
+                         ForceFullscreenFeature::kFindInPage);
+  agent->DecrementDisabledCounter(PassKey());
+  EXPECT_EQ(FullscreenState::kUICollapsed, agent->State());
+  histogram_tester.ExpectBucketCount(
+      kEnterFullscreenModeTransitionTriggerHistogram,
+      FullscreenModeTransitionTrigger::kForcedByCode, 1);
 }
 
 // Tests that `ClearForceFullscreen()` clears the specified feature without

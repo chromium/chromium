@@ -93,7 +93,7 @@ void LegacyFullscreenMediator::ForceEnterFullscreen(
     bool insets_update_enabled,
     FullscreenModeTransitionTrigger trigger) {
   fullscreen_enter_trigger_ = trigger;
-  if (trigger == FullscreenModeTransitionTrigger::kForcedByUser) {
+  if (trigger == FullscreenModeTransitionTrigger::kForcedByHideToolbars) {
     model_->set_manually_forced(true);
   }
   bool was_force_fullscreen = model_->IsForceFullscreenMode();
