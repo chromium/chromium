@@ -11,13 +11,12 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
-#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/host/context/glic_tab_data.h"
-#include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
@@ -58,27 +57,24 @@ class GlicProfileMetrics {
   // `pref_registrar_` during service shutdown.
   void Shutdown();
 
-  // Called when the web client reports submitted user input. Updates onboarding
-  // progression and records the FRE-to-first-query metrics once if the FRE was
-  // accepted earlier in this browser session.
+  // Called when the web client reports submitted user input. Forwards to
+  // `onboarding_tracker_`.
   void OnUserInputSubmitted(ukm::SourceId source_id = ukm::kInvalidSourceId);
 
-  // Called when an instance is invoked. Updates `invocation_source_` and
-  // forwards to `onboarding_tracker_`.
+  // Called when an instance is invoked. Forwards to `onboarding_tracker_`.
   void OnInvoke(mojom::InvocationSource source, ukm::SourceId source_id);
 
-  // Called when the FRE opt-in flow actually renders to the user.
+  // Called when the FRE opt-in flow actually renders to the user. Forwards to
+  // `onboarding_tracker_`.
   void OnFreOptInShown(ukm::SourceId source_id);
 
   // Called when the web client reports a response stopped, with its cause.
-  // Records the Glic.Fre.FirstResponse* histograms for the first response
-  // after the first query following FRE acceptance.
+  // Forwards to `onboarding_tracker_`.
   void OnResponseStopped(mojom::ResponseStopCause cause);
 
   // ----Public API called by other glic classes-----
-  // Called when the user accepts the consumer FRE. Records the acceptance time
-  // and invocation source used by the FRE-to-first-query metrics logged in
-  // OnUserInputSubmitted().
+  // Called when the user accepts the consumer FRE. Forwards to
+  // `onboarding_tracker_`.
   void OnFreAccepted();
 
   // Records user preferences for the profile. Called when the GlicKeyedService
@@ -97,32 +93,6 @@ class GlicProfileMetrics {
 
   // Records the time from startup until Glic was enabled for the profile.
   void RecordStartupEnablement();
-
-  // Time at which the FRE was accepted (set in OnFreAccepted()). Cleared
-  // after the FRE-to-first-query metrics are recorded in
-  // OnUserInputSubmitted(); null otherwise.
-  base::TimeTicks fre_accepted_time_;
-
-  // Time at which the first query after FRE acceptance was submitted (set
-  // in OnUserInputSubmitted() while `fre_accepted_time_` was set). Cleared
-  // after the Glic.Fre.FirstResponse* metrics are recorded in
-  // OnResponseStopped(); null otherwise.
-  base::TimeTicks first_query_after_fre_time_;
-
-  // Invocation source passed to the most recent OnInvoke() call. Snapshotted
-  // into `onboarding_invocation_source_` by OnFreAccepted().
-  mojom::InvocationSource invocation_source_ =
-      mojom::InvocationSource::kUnsupported;
-
-  // Snapshot of `invocation_source_` taken in OnFreAccepted(), i.e. the
-  // source of the most recent glic open before the user accepted the FRE.
-  // Kept separately because `invocation_source_` is overwritten whenever
-  // glic is opened again before the first query. Recorded to
-  // Glic.Fre.UserInput.InvocationSource by the first OnUserInputSubmitted()
-  // call after FRE acceptance (while `fre_accepted_time_` is set). Not reset
-  // after use.
-  mojom::InvocationSource onboarding_invocation_source_ =
-      mojom::InvocationSource::kUnsupported;
 
   // Used to record impressions of glic entry points.
   base::RepeatingTimer impression_timer_;

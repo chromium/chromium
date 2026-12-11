@@ -162,39 +162,15 @@ void GlicProfileMetrics::RecordGlicProfilePreferences() {
 }
 
 void GlicProfileMetrics::OnFreAccepted() {
-  // Store the current time and invocation source for FRE-to-first-query.
-  fre_accepted_time_ = base::TimeTicks::Now();
-  onboarding_invocation_source_ = invocation_source_;
+  onboarding_tracker_->OnFreAccepted();
 }
 
 void GlicProfileMetrics::OnUserInputSubmitted(ukm::SourceId source_id) {
   onboarding_tracker_->OnPrompt(source_id);
-
-  // A new input before the first post-FRE query reported a response
-  // supersedes it: whatever answers now is not the first response.
-  first_query_after_fre_time_ = base::TimeTicks();
-  if (!fre_accepted_time_.is_null()) {
-    base::TimeDelta delta = base::TimeTicks::Now() - fre_accepted_time_;
-    base::RecordAction(base::UserMetricsAction("Glic.Fre.InputSubmitted"));
-    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
-    // Gemini Enterprise profiles never record this.
-    base::UmaHistogramLongTimes("Glic.FreToFirstQueryTime", delta);
-    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
-    // Gemini Enterprise profiles never record this.
-    base::UmaHistogramCustomTimes("Glic.FreToFirstQueryTimeMax24H", delta,
-                                  base::Milliseconds(1), base::Hours(24), 50);
-    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
-    // Gemini Enterprise profiles never record this.
-    base::UmaHistogramEnumeration("Glic.Fre.UserInput.InvocationSource",
-                                  onboarding_invocation_source_);
-    fre_accepted_time_ = base::TimeTicks();
-    first_query_after_fre_time_ = base::TimeTicks::Now();
-  }
 }
 
 void GlicProfileMetrics::OnInvoke(mojom::InvocationSource source,
                                   ukm::SourceId source_id) {
-  invocation_source_ = source;
   onboarding_tracker_->OnInvoke(source, source_id);
 }
 
@@ -203,18 +179,7 @@ void GlicProfileMetrics::OnFreOptInShown(ukm::SourceId source_id) {
 }
 
 void GlicProfileMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
-  if (first_query_after_fre_time_.is_null()) {
-    return;
-  }
-  base::RecordAction(base::UserMetricsAction("Glic.Fre.FirstResponse"));
-  // Justification: Consumer FRE funnel metric matching Glic.Fre.UserInput.*.
-  base::UmaHistogramEnumeration("Glic.Fre.FirstResponse.StopCause", cause);
-  // Justification: Consumer FRE funnel metric matching
-  // Glic.FreToFirstQueryTime.
-  base::UmaHistogramMediumTimes(
-      "Glic.Fre.FirstResponseTime",
-      base::TimeTicks::Now() - first_query_after_fre_time_);
-  first_query_after_fre_time_ = base::TimeTicks();
+  onboarding_tracker_->OnResponseStopped(cause);
 }
 
 void GlicProfileMetrics::OnImpressionTimerFired() {

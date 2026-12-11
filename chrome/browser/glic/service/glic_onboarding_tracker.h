@@ -5,8 +5,11 @@
 #ifndef CHROME_BROWSER_GLIC_SERVICE_GLIC_ONBOARDING_TRACKER_H_
 #define CHROME_BROWSER_GLIC_SERVICE_GLIC_ONBOARDING_TRACKER_H_
 
+#include <variant>
+
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
 #include "chrome/browser/glic/host/glic.mojom-shared.h"
 #include "chrome/browser/glic/service/glic_onboarding_status.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
@@ -20,7 +23,9 @@ namespace glic {
 class GlicEnabling;
 
 // Tracks profile onboarding milestones (Invoke, OptIn, and Prompt) and persists
-// them in local profile preferences. Owned by GlicProfileMetrics.
+// them in local profile preferences, as well as the one-shot consumer post-FRE
+// funnel (FRE accepted -> first query -> first response). Owned by
+// GlicProfileMetrics.
 class GlicOnboardingTracker {
  public:
   GlicOnboardingTracker(Profile* profile, GlicEnabling* enabling);
@@ -30,11 +35,26 @@ class GlicOnboardingTracker {
 
   void OnInvoke(mojom::InvocationSource source, ukm::SourceId source_id);
   void OnFreOptInShown(ukm::SourceId source_id);
+  // Called when the user accepts the consumer FRE (not triggered on consent
+  // pref changes, so Gemini Enterprise profiles do not record consumer FRE
+  // funnel metrics).
+  void OnFreAccepted();
   void OnPrompt(ukm::SourceId source_id);
+  void OnResponseStopped(mojom::ResponseStopCause cause);
 
   OnboardingStatus GetStatus() const;
 
  private:
+  struct AwaitingFirstQuery {
+    base::TimeTicks fre_accepted_time;
+    mojom::InvocationSource invocation_source;
+  };
+  struct AwaitingFirstResponse {
+    base::TimeTicks first_query_time;
+  };
+  using PostFreState =
+      std::variant<std::monostate, AwaitingFirstQuery, AwaitingFirstResponse>;
+
   void MigrateInitialOnboardingStatus(Profile* profile);
   void OnConsentChanged();
   void RecordFunnelStep(OnboardingFunnelStep step,
@@ -50,6 +70,8 @@ class GlicOnboardingTracker {
   mojom::InvocationSource last_invocation_source_ =
       mojom::InvocationSource::kUnsupported;
   ukm::SourceId last_source_id_ = ukm::kInvalidSourceId;
+
+  PostFreState post_fre_state_;
 };
 
 }  // namespace glic

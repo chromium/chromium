@@ -39,7 +39,8 @@ class GlicOnboardingTrackerTest : public testing::Test {
   }
 
  protected:
-  content::BrowserTaskEnvironment task_environment_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   TestingProfileManager testing_profile_manager_{
       TestingBrowserProcess::GetGlobal()};
   raw_ptr<TestingProfile> profile_;
@@ -426,6 +427,163 @@ TEST_F(GlicOnboardingTrackerTest, Ukm_InvalidSourceIdFallsBackToNoURLSourceId) {
       ukm_recorder.GetEntriesByName(ukm::builders::Glic_Onboarding::kEntryName);
   ASSERT_EQ(entries.size(), 1u);
   EXPECT_EQ(entries[0]->source_id, ukm::NoURLSourceId());
+}
+
+TEST_F(GlicOnboardingTrackerTest, PostFre_FirstQueryAndFirstResponseFlow) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnInvoke(mojom::InvocationSource::kOsButton, ukm::kInvalidSourceId);
+  tracker.OnFreAccepted();
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  task_environment_.FastForwardBy(base::Milliseconds(250));
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUser);
+
+  // Subsequent prompts and responses must not re-record post-FRE metrics.
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kOther);
+
+  histogram_tester.ExpectUniqueSample("Glic.FreToFirstQueryTime", 100, 1);
+  histogram_tester.ExpectUniqueSample("Glic.FreToFirstQueryTimeMax24H", 100, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Fre.UserInput.InvocationSource",
+                                      mojom::InvocationSource::kOsButton, 1);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.InputSubmitted"), 1);
+
+  histogram_tester.ExpectUniqueSample("Glic.Fre.FirstResponse.StopCause",
+                                      mojom::ResponseStopCause::kUser, 1);
+  histogram_tester.ExpectUniqueTimeSample("Glic.Fre.FirstResponseTime",
+                                          base::Milliseconds(250), 1);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.FirstResponse"), 1);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_SnapshotPreservedAcrossSubsequentInvoke) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnInvoke(mojom::InvocationSource::kOsButton, ukm::kInvalidSourceId);
+  tracker.OnFreAccepted();
+  tracker.OnInvoke(mojom::InvocationSource::kTopChromeButton,
+                   ukm::kInvalidSourceId);
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+
+  histogram_tester.ExpectUniqueSample("Glic.Fre.UserInput.InvocationSource",
+                                      mojom::InvocationSource::kOsButton, 1);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_ImplicitInvocationSourcesIgnoredBeforeAccept) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnInvoke(mojom::InvocationSource::kTopChromeButton,
+                   ukm::kInvalidSourceId);
+  tracker.OnInvoke(mojom::InvocationSource::kTabRestore, ukm::kInvalidSourceId);
+  tracker.OnInvoke(mojom::InvocationSource::kReshowInactive,
+                   ukm::kInvalidSourceId);
+  tracker.OnInvoke(mojom::InvocationSource::kDetachAttachButton,
+                   ukm::kInvalidSourceId);
+  tracker.OnFreAccepted();
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+
+  histogram_tester.ExpectUniqueSample("Glic.Fre.UserInput.InvocationSource",
+                                      mojom::InvocationSource::kTopChromeButton,
+                                      1);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_FirstResponseNotReportedWithoutFreAcceptance) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.FirstResponse"), 0);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_FirstResponseNotReportedWhenFirstQuerySuperseded) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnFreAccepted();
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 1);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
+  EXPECT_EQ(user_action_tester.GetActionCount("Glic.Fre.FirstResponse"), 0);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_ResponseStoppedBeforeFirstQueryKeepsAcceptedState) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnFreAccepted();
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+  task_environment_.FastForwardBy(base::Milliseconds(50));
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  task_environment_.FastForwardBy(base::Milliseconds(75));
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester.ExpectUniqueSample("Glic.FreToFirstQueryTime", 50, 1);
+  histogram_tester.ExpectUniqueTimeSample("Glic.Fre.FirstResponseTime",
+                                          base::Milliseconds(75), 1);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_ReAcceptingWhileAwaitingFirstResponseResetsState) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  tracker.OnFreAccepted();
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  // Re-accepting supersedes AwaitingFirstResponse with AwaitingFirstQuery.
+  tracker.OnFreAccepted();
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
+
+  // A subsequent prompt + response records from the re-armed state.
+  task_environment_.FastForwardBy(base::Milliseconds(40));
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  task_environment_.FastForwardBy(base::Milliseconds(60));
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUser);
+
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 2);
+  histogram_tester.ExpectUniqueSample("Glic.Fre.FirstResponse.StopCause",
+                                      mojom::ResponseStopCause::kUser, 1);
+  histogram_tester.ExpectUniqueTimeSample("Glic.Fre.FirstResponseTime",
+                                          base::Milliseconds(60), 1);
+}
+
+TEST_F(GlicOnboardingTrackerTest,
+       PostFre_ConsentPrefChangeAloneDoesNotArmMetrics) {
+  base::HistogramTester histogram_tester;
+  GlicOnboardingTracker tracker(profile_, enabling_.get());
+
+  profile_->GetPrefs()->SetInteger(
+      prefs::kGlicCompletedFre, static_cast<int>(prefs::FreStatus::kCompleted));
+  tracker.OnPrompt(ukm::kInvalidSourceId);
+  tracker.OnResponseStopped(mojom::ResponseStopCause::kUnknown);
+
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTime", 0);
+  histogram_tester.ExpectTotalCount("Glic.FreToFirstQueryTimeMax24H", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.UserInput.InvocationSource", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponse.StopCause", 0);
+  histogram_tester.ExpectTotalCount("Glic.Fre.FirstResponseTime", 0);
 }
 
 }  // namespace glic

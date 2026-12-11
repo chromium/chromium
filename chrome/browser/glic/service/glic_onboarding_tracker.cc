@@ -5,8 +5,10 @@
 #include "chrome/browser/glic/service/glic_onboarding_tracker.h"
 
 #include <utility>
+#include <variant>
 
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/time/time.h"
@@ -149,6 +151,13 @@ void GlicOnboardingTracker::OnFreOptInShown(ukm::SourceId source_id) {
                    last_invocation_source_, source_id);
 }
 
+void GlicOnboardingTracker::OnFreAccepted() {
+  post_fre_state_ = AwaitingFirstQuery{
+      .fre_accepted_time = base::TimeTicks::Now(),
+      .invocation_source = last_invocation_source_,
+  };
+}
+
 void GlicOnboardingTracker::OnPrompt(ukm::SourceId source_id) {
   pref_service_->SetTime(prefs::kGlicLastPromptTime, base::Time::Now());
   OnboardingStatus current_status = GetStatus();
@@ -167,6 +176,47 @@ void GlicOnboardingTracker::OnPrompt(ukm::SourceId source_id) {
     onboarding_status_.SetStatus(OnboardingStatus::kPromptAndOptIn);
     base::RecordAction(base::UserMetricsAction("Glic.Onboarding.Completed"));
   }
+
+  if (auto* awaiting = std::get_if<AwaitingFirstQuery>(&post_fre_state_)) {
+    const AwaitingFirstQuery state = *awaiting;
+    const base::TimeTicks now = base::TimeTicks::Now();
+    post_fre_state_ = AwaitingFirstResponse{.first_query_time = now};
+
+    const base::TimeDelta delta = now - state.fre_accepted_time;
+    base::RecordAction(base::UserMetricsAction("Glic.Fre.InputSubmitted"));
+    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
+    // Gemini Enterprise profiles never record this.
+    base::UmaHistogramLongTimes("Glic.FreToFirstQueryTime", delta);
+    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
+    // Gemini Enterprise profiles never record this.
+    base::UmaHistogramCustomTimes("Glic.FreToFirstQueryTimeMax24H", delta,
+                                  base::Milliseconds(1), base::Hours(24), 50);
+    // Justification: Only the consumer FRE store calls OnFreAccepted(), so
+    // Gemini Enterprise profiles never record this.
+    base::UmaHistogramEnumeration("Glic.Fre.UserInput.InvocationSource",
+                                  state.invocation_source);
+  } else {
+    // A new input before the first post-FRE query reported a response
+    // supersedes it: whatever answers now is not the first response.
+    post_fre_state_ = std::monostate{};
+  }
+}
+
+void GlicOnboardingTracker::OnResponseStopped(mojom::ResponseStopCause cause) {
+  auto* awaiting = std::get_if<AwaitingFirstResponse>(&post_fre_state_);
+  if (!awaiting) {
+    return;
+  }
+  const base::TimeTicks first_query_time = awaiting->first_query_time;
+  post_fre_state_ = std::monostate{};
+
+  base::RecordAction(base::UserMetricsAction("Glic.Fre.FirstResponse"));
+  // Justification: Consumer FRE funnel metric matching Glic.Fre.UserInput.*.
+  base::UmaHistogramEnumeration("Glic.Fre.FirstResponse.StopCause", cause);
+  // Justification: Consumer FRE funnel metric matching
+  // Glic.FreToFirstQueryTime.
+  base::UmaHistogramMediumTimes("Glic.Fre.FirstResponseTime",
+                                base::TimeTicks::Now() - first_query_time);
 }
 
 }  // namespace glic
