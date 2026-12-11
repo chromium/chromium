@@ -77,7 +77,8 @@ class COMPONENT_EXPORT(GFX) SurfaceControl {
   // Returns true if API to enable back pressure is supported.
   static COMPONENT_EXPORT(GFX) bool SupportsSetEnableBackPressure();
 
-  // Returns true if per-layer ASurfaceTransaction_setSecure is supported.
+  // Returns true if per-layer SetSecure is supported (via
+  // ASurfaceTransaction_setSecure or the gated Android 10-17 fallback).
   static bool SupportsSetSecure();
 
   // Applies transaction. Used to emulate webview functor interface, where we

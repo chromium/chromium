@@ -7,15 +7,25 @@
 #include <android/data_space.h>
 #include <android/hdr_metadata.h>
 #include <dlfcn.h>
+#include <pthread.h>
+
+#include <atomic>
+#include <cstdint>
+#include <string>
 
 #include "base/android/android_info.h"
+#include "base/android/jni_android.h"
+#include "base/android/scoped_java_ref.h"
 #include "base/atomic_sequence_num.h"
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/system/sys_info.h"
@@ -23,6 +33,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "skia/ext/skcolorspace_trfn.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 #include "ui/gfx/color_space.h"
@@ -146,7 +157,13 @@ using pASurfaceTransaction_setSecure =
 }
 
 namespace gfx {
+
 namespace {
+
+// Enables Android 10-17 SetSecure fallback via SurfaceControl.nativeSetFlags
+// when ASurfaceTransaction_setSecure is unavailable.
+BASE_FEATURE(kAndroidSurfaceControlLegacySetSecure,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 base::AtomicSequenceNumber g_next_transaction_id;
 
@@ -570,6 +587,151 @@ void OnTransactiOnCommittedOnAnyThread(void* context,
   delete ack_ctx;
 }
 
+// Temporary Android 10-17 fallback when libandroid.so does not export
+// ASurfaceTransaction_setSecure. Delete this class and its GetSetSecureFn()
+// call site once minSdkVersion > SDK_VERSION_CINNAMON_BUN.
+//
+// SurfaceControl is loaded in many processes that never query SetSecure, so
+// initialization is deferred until the first GetIfAvailable() call when the
+// feature and SDK checks pass.
+class LegacySetSecure {
+ public:
+  // Returns a function pointer matching ASurfaceTransaction_setSecure if the
+  // fallback is enabled and resolved, or nullptr otherwise. Does not inspect
+  // `failed_` so SupportsSetSecure() stays constant for the process lifetime.
+  static pASurfaceTransaction_setSecure GetIfAvailable() {
+    if (!IsAllowed()) {
+      return nullptr;
+    }
+    return GetInstance().IsValid() ? &SetSecure : nullptr;
+  }
+
+ private:
+  friend class base::NoDestructor<LegacySetSecure>;
+
+  static LegacySetSecure& GetInstance() {
+    static base::NoDestructor<LegacySetSecure> instance;
+    return *instance;
+  }
+
+  static void SetSecure(ASurfaceTransaction* transaction,
+                        ASurfaceControl* surface,
+                        bool is_secure) {
+    GetInstance().SetSecureImpl(transaction, surface, is_secure);
+  }
+
+  void SetSecureImpl(ASurfaceTransaction* transaction,
+                     ASurfaceControl* surface,
+                     bool is_secure) {
+    if (failed_.load(std::memory_order_relaxed)) {
+      return;
+    }
+    CHECK(transaction);
+    CHECK(surface);
+
+    // ASurfaceTransaction* and ASurfaceControl* alias the native pointers
+    // accepted by SurfaceControl.nativeSetFlags(long, long, int, int).
+    // 0x80 is SurfaceControl.SECURE / layer_state_t::eLayerSecure.
+    constexpr int32_t kLayerFlagSecure = 0x80;
+    const auto transaction_ptr =
+        static_cast<int64_t>(reinterpret_cast<uintptr_t>(transaction));
+    const auto surface_ptr =
+        static_cast<int64_t>(reinterpret_cast<uintptr_t>(surface));
+    const int32_t flags = is_secure ? kLayerFlagSecure : 0;
+
+    JNIEnv* env = base::android::AttachCurrentThread();
+    env->CallStaticVoidMethod(surface_control_class_.obj(), native_set_flags_,
+                              transaction_ptr, surface_ptr, flags,
+                              /*mask=*/kLayerFlagSecure);
+    if (std::string error = ConsumeExceptionMessage(env);
+        !error.empty() && !failed_.exchange(true, std::memory_order_relaxed)) {
+      LOG(ERROR) << "LegacySetSecure: SurfaceControl.nativeSetFlags threw; "
+                    "disabling fallback: "
+                 << error;
+    }
+  }
+
+  LegacySetSecure() {
+    // ART's hidden-API check inspects Java frames on the calling thread's
+    // stack. Resolving on a fresh native pthread has no Java frames, matching
+    // base/android/input_hint_checker.cc.
+    pthread_t thread;
+    auto resolve_entry = [](void* arg) -> void* {
+      JNIEnv* env =
+          base::android::AttachCurrentThreadWithName("LegacySetSecure");
+      static_cast<LegacySetSecure*>(arg)->ResolveOnNativeThread(env);
+      jni_zero::DetachCurrentThread();
+      return nullptr;
+    };
+    if (int err = pthread_create(&thread, nullptr, resolve_entry, this);
+        err == 0) {
+      pthread_join(thread, nullptr);
+    } else {
+      LOG(ERROR) << "LegacySetSecure: pthread_create failed: " << err;
+    }
+  }
+
+  static std::string ConsumeExceptionMessage(JNIEnv* env) {
+    if (!env->ExceptionCheck()) {
+      return {};
+    }
+    jthrowable raw_throwable = env->ExceptionOccurred();
+    env->ExceptionClear();
+    if (!raw_throwable) {
+      return "unknown exception";
+    }
+    return base::android::GetJavaExceptionInfo(
+        env, base::android::ScopedJavaLocalRef<jthrowable>::Adopt(
+                 env, raw_throwable));
+  }
+
+  static bool IsAllowed() {
+    return base::android::IsJavaAvailable() && SurfaceControl::IsSupported() &&
+           base::android::android_info::sdk_int() <=
+               base::android::android_info::SDK_VERSION_CINNAMON_BUN &&
+           base::FeatureList::IsEnabled(kAndroidSurfaceControlLegacySetSecure);
+  }
+
+  bool IsValid() const { return surface_control_class_ && native_set_flags_; }
+
+  void ResolveOnNativeThread(JNIEnv* env) {
+    jclass raw_class = env->FindClass("android/view/SurfaceControl");
+    if (std::string error = ConsumeExceptionMessage(env);
+        !error.empty() || !raw_class) {
+      LOG(ERROR)
+          << "LegacySetSecure: failed to find android/view/SurfaceControl"
+          << (error.empty() ? "" : ": " + error);
+      return;
+    }
+    auto local_class =
+        base::android::ScopedJavaLocalRef<jclass>::Adopt(env, raw_class);
+
+    jmethodID method_id =
+        env->GetStaticMethodID(local_class.obj(), "nativeSetFlags", "(JJII)V");
+    if (std::string error = ConsumeExceptionMessage(env);
+        !error.empty() || !method_id) {
+      LOG(ERROR)
+          << "LegacySetSecure: failed to find SurfaceControl.nativeSetFlags"
+          << (error.empty() ? "" : ": " + error);
+      return;
+    }
+    surface_control_class_ =
+        base::android::ScopedJavaGlobalRef<jclass>(env, local_class);
+    native_set_flags_ = method_id;
+  }
+
+  base::android::ScopedJavaGlobalRef<jclass> surface_control_class_;
+  jmethodID native_set_flags_ = nullptr;
+  std::atomic<bool> failed_{false};
+};
+
+pASurfaceTransaction_setSecure GetSetSecureFn() {
+  if (auto fn = SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn) {
+    return fn;
+  }
+  return LegacySetSecure::GetIfAvailable();
+}
+
 }  // namespace
 
 // static
@@ -691,8 +853,7 @@ bool SurfaceControl::SupportsSetEnableBackPressure() {
 }
 
 bool SurfaceControl::SupportsSetSecure() {
-  return SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn !=
-         nullptr;
+  return GetSetSecureFn() != nullptr;
 }
 
 void SurfaceControl::SetStubImplementationForTesting() {
@@ -1071,9 +1232,9 @@ void SurfaceControl::Transaction::SetEnableBackPressure(const Surface& surface,
 
 void SurfaceControl::Transaction::SetSecure(const Surface& surface,
                                             bool is_secure) {
-  CHECK(SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn);
-  SurfaceControlMethods::Get().ASurfaceTransaction_setSecureFn(
-      transaction_, surface.surface(), is_secure);
+  auto set_secure_fn = GetSetSecureFn();
+  CHECK(set_secure_fn);
+  set_secure_fn(transaction_, surface.surface(), is_secure);
 }
 
 }  // namespace gfx
