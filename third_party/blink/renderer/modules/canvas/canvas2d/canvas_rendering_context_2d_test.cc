@@ -321,6 +321,22 @@ void RunIdleTasks() {
   blink::test::RunPendingTasks();
 }
 
+// Returns true if every pixel of `surface` is `color`.
+bool AllPixelsAre(SkSurface& surface, SkColor color) {
+  SkPixmap pixmap;
+  if (!surface.peekPixels(&pixmap)) {
+    return false;
+  }
+  for (int y = 0; y < pixmap.height(); ++y) {
+    for (int x = 0; x < pixmap.width(); ++x) {
+      if (pixmap.getColor(x, y) != color) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 // Helper class to registers an event listener and wait for it to fire.
@@ -681,6 +697,41 @@ TEST_P(CanvasRenderingContext2DTest, NoRecreationOfResourceProviderAfterDraw) {
   ASSERT_TRUE(surface);
   Context2D()->fillRect(3, 3, 1, 1);
   EXPECT_EQ(surface, Context2D()->GetSoftwareSurfaceForTesting());
+}
+
+// Tests that new software backings are transparent black, which relies on
+// SkSurfaces::Raster() zero-initializing its pixels. This has security
+// implications: not clearing re-used memory could leak private data.
+TEST_P(CanvasRenderingContext2DTest, NewSoftwareBackingIsTransparentBlack) {
+  CreateContext();
+  ASSERT_TRUE(Context2D()->InitializeBacking());
+  SkSurface* surface = Context2D()->GetSoftwareSurfaceForTesting();
+  ASSERT_TRUE(surface);
+  EXPECT_TRUE(AllPixelsAre(*surface, SK_ColorTRANSPARENT));
+
+  // Dirty and drop the backing. The new backing must not show its pixels.
+  surface->getCanvas()->clear(SK_ColorRED);
+  Context2D()->ResetBacking();
+  ASSERT_TRUE(Context2D()->InitializeBacking());
+  surface = Context2D()->GetSoftwareSurfaceForTesting();
+  ASSERT_TRUE(surface);
+  EXPECT_TRUE(AllPixelsAre(*surface, SK_ColorTRANSPARENT));
+}
+
+// Tests that a new software backing of an `{alpha: false}` canvas is opaque
+// black.
+TEST_P(CanvasRenderingContext2DTest, NewOpaqueSoftwareBackingIsOpaqueBlack) {
+  CanvasContextCreationAttributesCore opaque_attrs;
+  opaque_attrs.alpha = false;
+  CanvasElement().GetCanvasRenderingContext(GetExecutionContext(), String("2d"),
+                                            opaque_attrs);
+  auto* context = static_cast<CanvasRenderingContext2D*>(
+      CanvasElement().RenderingContext());
+  ASSERT_NE(context, nullptr);
+  ASSERT_TRUE(context->InitializeBacking());
+  SkSurface* surface = context->GetSoftwareSurfaceForTesting();
+  ASSERT_TRUE(surface);
+  EXPECT_TRUE(AllPixelsAre(*surface, SK_ColorBLACK));
 }
 
 TEST_P(CanvasRenderingContext2DTest,

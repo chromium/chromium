@@ -689,9 +689,12 @@ void BaseRenderingContext2D::CreateSoftwareSurface() {
   if (!surface_) {
     return;
   }
-  surface_->getCanvas()->clear(alpha_type == kOpaque_SkAlphaType
-                                   ? SkColors::kBlack
-                                   : SkColors::kTransparent);
+  // SkSurfaces::Raster() zero-initializes its pixels to transparent black, so
+  // only opaque canvases need a clear. This is security-sensitive, see
+  // NewSoftwareBackingIsTransparentBlack.
+  if (alpha_type == kOpaque_SkAlphaType) {
+    surface_->getCanvas()->clear(SkColors::kBlack);
+  }
   CanvasMemoryDumpProvider::Instance()->RegisterClient(this);
   sw_snapshot_paint_image_id_ = cc::PaintImage::GetNextId();
   sw_snapshot_paint_image_content_id_ = cc::PaintImage::kInvalidContentId;
