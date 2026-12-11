@@ -23,6 +23,7 @@ import org.chromium.android_webview.AwNavigationInitiator;
 import org.chromium.android_webview.common.PlatformServiceBridge;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
+import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.RequiresRestart;
@@ -237,6 +238,27 @@ public class AwPageLoadMetricsTest extends AwParameterizedTest {
                 postUrl,
                 new byte[] {1, 2, 3});
         postHistograms.assertExpected();
+    }
+
+    /** Verifies AwContents.navigate() records kWebViewNavigate in Navigation.InitiatorType. */
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testNavigationInitiatorMetricsForNavigate() throws Throwable {
+        final String data = "<html><head></head><body><p>Hello World</p></body></html>";
+        final String url = mWebServer.setResponse(MAIN_FRAME_FILE, data, null);
+
+        var navigateHistograms =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Navigation.InitiatorType.All",
+                                AwNavigationInitiator.WEBVIEW_NAVIGATE)
+                        .build();
+        CallbackHelper onPageFinishedHelper = mContentsClient.getOnPageFinishedHelper();
+        int currentCallCount = onPageFinishedHelper.getCallCount();
+        ThreadUtils.runOnUiThreadBlocking(() -> mTestContainerView.getAwContents().navigate(url));
+        onPageFinishedHelper.waitForCallback(currentCallCount);
+        navigateHistograms.assertExpected();
     }
 
     private String executeJavaScriptAndWaitForResult(String code) throws Throwable {

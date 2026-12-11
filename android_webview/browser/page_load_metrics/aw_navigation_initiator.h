@@ -34,10 +34,16 @@ enum class Id : int {
   // Navigation triggered from framework `WebView.loadUrl()`
   // (`AwContents.loadUrl()`).
   kWebViewLoadUrl = 201,
+
+  // Navigation triggered from AndroidX `WebViewCompat.navigate()`
+  // (`AwContents.navigate()`).
+  kWebViewNavigate = 202,
 };
 
 inline constexpr page_load_metrics::NavigationInitiator kWebViewLoadUrl{
     static_cast<int>(Id::kWebViewLoadUrl), "WebViewLoadUrl"};
+inline constexpr page_load_metrics::NavigationInitiator kWebViewNavigate{
+    static_cast<int>(Id::kWebViewNavigate), "WebViewNavigate"};
 // LINT.ThenChange(
 //     //tools/metrics/histograms/metadata/navigation/enums.xml:NavigationInitiatorType,
 //     //tools/metrics/histograms/metadata/preloading/histograms.xml:NavigationInitiator
@@ -51,6 +57,8 @@ inline constexpr std::optional<page_load_metrics::NavigationInitiator> FromId(
   switch (static_cast<Id>(id)) {
     case Id::kWebViewLoadUrl:
       return kWebViewLoadUrl;
+    case Id::kWebViewNavigate:
+      return kWebViewNavigate;
   }
   return std::nullopt;
 }

@@ -2684,6 +2684,11 @@ public class AwContents implements SmartClipProvider {
             loadUrlParams.setReferrer(new Referrer(params.referrer, ReferrerPolicy.DEFAULT));
         }
 
+        assert loadUrlParams.getNavigationUIDataSupplier() == null;
+        loadUrlParams.setNavigationUIDataSupplier(
+                () ->
+                        AwContentsJni.get()
+                                .createNavigationUIData(AwNavigationInitiator.WEBVIEW_NAVIGATE));
         NavigationResult result = mNavigationController.loadUrl(loadUrlParams);
         NavigationHandle handle = result.getNavigationHandle();
         if (handle == null) {

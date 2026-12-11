@@ -14,6 +14,7 @@ namespace {
 
 TEST(AwNavigationInitiatorTest, FromIdResolvesKnownAndUnknownIds) {
   EXPECT_EQ(kWebViewLoadUrl, FromId(kWebViewLoadUrl.id()));
+  EXPECT_EQ(kWebViewNavigate, FromId(kWebViewNavigate.id()));
   EXPECT_EQ(std::nullopt,
             FromId(page_load_metrics::navigation_initiator::kOther.id()));
   EXPECT_EQ(std::nullopt, FromId(999));
