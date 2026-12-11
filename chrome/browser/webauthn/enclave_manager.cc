@@ -4010,12 +4010,9 @@ EnclaveManager::UvKeyState EnclaveManager::uv_key_state(
     PlatformUvSupport platform_uv_support) const {
   CHECK(IsReady());
 
-  if (base::FeatureList::IsEnabled(
-          device::kWebAuthnCreatePinWhenSystemUvDisabled)) {
-    if (platform_uv_support == PlatformUvSupport::kNoUvKey) {
-      // Cannot use any UV keys if there is no UV key support.
-      return UvKeyState::kNone;
-    }
+  if (platform_uv_support == PlatformUvSupport::kNoUvKey) {
+    // Cannot use any UV keys if there is no UV key support.
+    return UvKeyState::kNone;
   }
 
 #if BUILDFLAG(IS_WIN)

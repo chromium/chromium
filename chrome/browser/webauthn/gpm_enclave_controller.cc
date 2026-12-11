@@ -16,7 +16,6 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/span.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/time_formatting.h"
@@ -72,7 +71,6 @@
 #include "device/fido/enclave/constants.h"
 #include "device/fido/enclave/metrics.h"
 #include "device/fido/enclave/types.h"
-#include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/fido_types.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -1081,15 +1079,10 @@ void GPMEnclaveController::OnGPMCreationSelected() {
           break;
 
         case EnclaveUserVerificationMethod::kUnsatisfiable:
-          if (base::FeatureList::IsEnabled(
-                  device::kWebAuthnCreatePinWhenSystemUvDisabled)) {
-            // The user needs to create a new PIN, so show the onboarding
-            // screen.
-            setting_new_pin_for_uv_ = true;
-            model_->SetStep(Step::kGPMTrustThisComputerCreation);
-          } else {
-            model_->SetStep(Step::kGPMError);
-          }
+          // The user needs to create a new PIN, so show the onboarding
+          // screen.
+          setting_new_pin_for_uv_ = true;
+          model_->SetStep(Step::kGPMTrustThisComputerCreation);
           break;
 
         case EnclaveUserVerificationMethod::
@@ -1160,15 +1153,10 @@ void GPMEnclaveController::OnGPMPasskeySelected(
           break;
 
         case EnclaveUserVerificationMethod::kUnsatisfiable:
-          if (base::FeatureList::IsEnabled(
-                  device::kWebAuthnCreatePinWhenSystemUvDisabled)) {
-            // The user needs to create a new PIN, so show the onboarding
-            // screen.
-            setting_new_pin_for_uv_ = true;
-            model_->SetStep(Step::kGPMTrustThisComputerAssertion);
-          } else {
-            model_->SetStep(Step::kGPMError);
-          }
+          // The user needs to create a new PIN, so show the onboarding
+          // screen.
+          setting_new_pin_for_uv_ = true;
+          model_->SetStep(Step::kGPMTrustThisComputerAssertion);
           break;
 
         case EnclaveUserVerificationMethod::

@@ -139,11 +139,6 @@ BASE_DECLARE_FEATURE(kWebAuthnHybridUseFrameNetworkContext);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnRemoteDesktopAllowedOriginsMachinePolicy);
 
-// Prompt the user to set a new PIN when user verification is required to
-// fulfill a GPM passkey operation but no system UV or GPM PIN is available.
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(kWebAuthnCreatePinWhenSystemUvDisabled);
-
 #if BUILDFLAG(IS_WIN)
 // Enables support for PRF on create on Windows.
 COMPONENT_EXPORT(FIDO_PUBLIC)
