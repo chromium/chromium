@@ -39,6 +39,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace extensions {
 
@@ -640,7 +641,9 @@ class DriverApiAgentTest : public DriverApiTest {
  public:
   DriverApiAgentTest() {
     feature_list_.InitWithFeatures(
-        {features::kAgents, extensions_features::kApiAgent}, {});
+        {features::kAgents, features::kAgentsOriginGating,
+         extensions_features::kApiAgent},
+        {});
   }
 
  protected:
@@ -937,6 +940,96 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
 
   ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
   ASSERT_TRUE(WaitForConnectionCount(0));
+}
+
+// `AgentNavigationThrottle` gates `browsingContext.navigate` calls (including
+// redirects) in a tab belonging to an active task's write set, and auto-approve
+// allows unlisted HTTP(S) destinations while still blocking non-HTTP(S)
+// schemes.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, GatesBidiNavigateByTaskOrigins) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* extension = LoadTestExtension(kAgentDriverManifest);
+  ASSERT_TRUE(extension);
+
+  const GURL start_url =
+      embedded_test_server()->GetURL("start.example", "/title1.html");
+  const GURL same_origin_url =
+      embedded_test_server()->GetURL("start.example", "/title2.html");
+  const GURL allowed_url =
+      embedded_test_server()->GetURL("allowed.example", "/title1.html");
+  const GURL blocked_url =
+      embedded_test_server()->GetURL("blocked.example", "/title1.html");
+  const GURL redirect_url = embedded_test_server()->GetURL(
+      "allowed.example", "/server-redirect?" + blocked_url.spec());
+
+  content::WebContents* tab = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(tab, start_url));
+  const std::string context_id =
+      tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::Agent::Conversation conversation;
+  conversation.id = "conv-1";
+  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
+  agents::Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {
+      tabs::TabInterface::GetFromContents(tab)->GetHandle()};
+  task.permissions.allowed_origins = {url::Origin::Create(allowed_url)};
+  ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", std::move(task)));
+
+  ASSERT_TRUE(StartSession(*extension, 0));
+
+  auto navigate = [&](const GURL& url) {
+    base::DictValue params;
+    params.Set("context", context_id);
+    params.Set("url", url.spec());
+    params.Set("wait", "complete");
+    return SendCommand(*extension, 0, "browsingContext.navigate",
+                       *base::WriteJson(params));
+  };
+
+  // Same-origin and task-allowed cross-origin navigations succeed.
+  base::DictValue response = navigate(same_origin_url);
+  EXPECT_TRUE(Succeeded(response)) << response;
+  EXPECT_EQ(tab->GetLastCommittedURL(), same_origin_url);
+
+  response = navigate(allowed_url);
+  ASSERT_TRUE(Succeeded(response)) << response;
+  ASSERT_EQ(tab->GetLastCommittedURL(), allowed_url);
+
+  // Disallowed destinations and redirects to disallowed origins reject with
+  // ERR_ABORTED and leave the tab on its previous page.
+  response = navigate(blocked_url);
+  EXPECT_EQ(GetErrorCode(response), "unknown error") << response;
+  EXPECT_EQ(response.FindStr("message"), "net::ERR_ABORTED") << response;
+  EXPECT_EQ(tab->GetLastCommittedURL(), allowed_url);
+  EXPECT_FALSE(tab->GetPrimaryMainFrame()->IsErrorDocument());
+
+  response = navigate(redirect_url);
+  EXPECT_EQ(GetErrorCode(response), "unknown error") << response;
+  EXPECT_EQ(response.FindStr("message"), "net::ERR_ABORTED") << response;
+  EXPECT_EQ(tab->GetLastCommittedURL(), allowed_url);
+  EXPECT_FALSE(tab->GetPrimaryMainFrame()->IsErrorDocument());
+
+  // Auto-approve allows unlisted HTTP(S) destinations while still blocking
+  // non-HTTP(S) schemes.
+  service->SetAutoApprovePermissions(true);
+  response = navigate(blocked_url);
+  ASSERT_TRUE(Succeeded(response)) << response;
+  ASSERT_EQ(tab->GetLastCommittedURL(), blocked_url);
+
+  response = navigate(GURL("chrome://version/"));
+  EXPECT_EQ(GetErrorCode(response), "unknown error") << response;
+  EXPECT_EQ(response.FindStr("message"), "net::ERR_ABORTED") << response;
+  EXPECT_EQ(tab->GetLastCommittedURL(), blocked_url);
+  EXPECT_FALSE(tab->GetPrimaryMainFrame()->IsErrorDocument());
+
+  ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
+  EXPECT_EQ(TakeNext(*extension, 0), "disconnected");
+  EXPECT_TRUE(WaitForConnectionCount(0));
+  EXPECT_EQ(CountReceived(*extension, 0), "0");
 }
 
 }  // namespace
