@@ -133,58 +133,20 @@ public class BookmarkBarVisibilityProviderTest {
         // Case: Construct w/ feature disallowed and setting disabled.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(false);
         BookmarkBarUtils.setSettingEnabledForTesting(false);
-        BookmarkBarVisibilityProvider provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2)).onVisibilityChanged(false);
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroy(/* expectedVisibility= */ false);
 
         // Case: Construct w/ feature disallowed and setting enabled.
         BookmarkBarUtils.setSettingEnabledForTesting(true);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        // Called 2 times because mXrSpaceModeSupplier will also call it when initialized.
-        verify(mObserver, times(2)).onVisibilityChanged(false);
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroy(/* expectedVisibility= */ false);
 
         // Case: Construct w/ feature allowed and setting disabled.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
         BookmarkBarUtils.setSettingEnabledForTesting(false);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        // Called 2 times because mXrSpaceModeSupplier will also call it when initialized.
-        verify(mObserver, times(2)).onVisibilityChanged(false);
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroy(/* expectedVisibility= */ false);
 
         // Case: Construct w/ feature allowed and setting enabled.
         BookmarkBarUtils.setSettingEnabledForTesting(true);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2)).onVisibilityChanged(true);
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroy(/* expectedVisibility= */ true);
     }
 
     @Test
@@ -299,89 +261,28 @@ public class BookmarkBarVisibilityProviderTest {
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(false);
         when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
                 .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
-        BookmarkBarVisibilityProvider provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2))
-                .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature disallowed and state ALWAYS_SHOW.
         when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
                 .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        // Called 2 times because mXrSpaceModeSupplier will also call it when initialized.
-        verify(mObserver, times(2))
-                .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature allowed and state ALWAYS_HIDE.
         BookmarkBarUtils.setActivityStateBookmarkBarCompatibleForTesting(true);
         when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
                 .thenReturn(BookmarkBarVisibilityState.ALWAYS_HIDE);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2))
-                .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_HIDE);
 
         // Case: Construct w/ feature allowed and state ALWAYS_SHOW.
         when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
                 .thenReturn(BookmarkBarVisibilityState.ALWAYS_SHOW);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2))
-                .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ALWAYS_SHOW);
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ALWAYS_SHOW);
 
         // Case: Construct w/ feature allowed and state ONLY_SHOW_ON_NTP.
         when(mPrefService.getInteger(Pref.BOOKMARK_BAR_VISIBILITY_STATE))
                 .thenReturn(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
-        provider = createProvider();
-        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
-        verify(mObserver, times(2))
-                .onVisibilityChanged_TriState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
-        clearInvocations(mObserver);
-
-        // Clean up.
-        provider.destroy();
-        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
-        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
-        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        verifyConstructAndDestroyTriState(BookmarkBarVisibilityState.ONLY_SHOW_ON_NTP);
     }
 
     @Test
@@ -587,5 +488,33 @@ public class BookmarkBarVisibilityProviderTest {
             set.remove(value);
             return null;
         };
+    }
+
+    private void verifyConstructAndDestroy(boolean expectedVisibility) {
+        BookmarkBarVisibilityProvider provider = createProvider();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        // Called 2 times because mXrSpaceModeSupplier will also call it when initialized.
+        verify(mObserver, times(2)).onVisibilityChanged(expectedVisibility);
+        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        clearInvocations(mObserver);
+
+        provider.destroy();
+        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
+        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+    }
+
+    private void verifyConstructAndDestroyTriState(@BookmarkBarVisibilityState int expectedState) {
+        BookmarkBarVisibilityProvider provider = createProvider();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        // Called 2 times because mXrSpaceModeSupplier will also call it when initialized.
+        verify(mObserver, times(2)).onVisibilityChanged_TriState(expectedState);
+        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
+        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
+        clearInvocations(mObserver);
+
+        provider.destroy();
+        verify(mObserver, never()).onVisibilityChanged_TriState(anyInt());
+        verify(mObserver, never()).onVisibilityChanged(anyBoolean());
+        verify(mObserver, never()).onItemWidthConstraintsChanged(anyInt(), anyInt());
     }
 }
