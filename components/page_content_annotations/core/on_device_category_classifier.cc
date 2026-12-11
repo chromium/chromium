@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/barrier_callback.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/task/task_traits.h"
@@ -15,6 +16,7 @@
 #include "components/optimization_guide/core/delivery/optimization_guide_model_provider.h"
 #include "components/page_content_annotations/core/category_classifier_model_handler.h"
 #include "components/page_content_annotations/core/page_content_annotation_type.h"
+#include "components/page_content_annotations/core/page_content_annotations_features.h"
 
 namespace page_content_annotations {
 
@@ -51,6 +53,14 @@ OnDeviceCategoryClassifier::OnDeviceCategoryClassifier(
           optimization_guide_model_provider_,
           base::ThreadPool::CreateSequencedTaskRunner(
               {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+  if (base::FeatureList::IsEnabled(features::kOnDeviceTravelClassifier)) {
+    category_classifier_model_handlers_[CategoryType::kTravel] =
+        std::make_unique<CategoryClassifierModelHandler>(
+            optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER,
+            optimization_guide_model_provider_,
+            base::ThreadPool::CreateSequencedTaskRunner(
+                {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+  }
 }
 
 OnDeviceCategoryClassifier::~OnDeviceCategoryClassifier() = default;

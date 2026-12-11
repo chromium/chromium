@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 
+#import <optional>
 #import <string_view>
 
 #import "base/metrics/histogram_functions.h"
@@ -51,14 +52,17 @@ IOSGeminiAspectRatioBucket GetAspectRatioBucket(double aspect_ratio) {
   return IOSGeminiAspectRatioBucket::kVeryWide;
 }
 
-// Returns the category-specific interaction histogram name for `category`.
-std::string_view ContextualCueInteractionCategoryHistogram(
+// Returns the category-specific interaction histogram name for `category`, or
+// std::nullopt if no histogram is defined yet.
+std::optional<std::string_view> ContextualCueInteractionCategoryHistogram(
     page_content_annotations::CategoryType category) {
   switch (category) {
     case page_content_annotations::CategoryType::kEducation:
       return kContextualCueInteractionEducationHistogram;
     case page_content_annotations::CategoryType::kShopping:
       return kContextualCueInteractionShoppingHistogram;
+    case page_content_annotations::CategoryType::kTravel:
+      return std::nullopt;
   }
 }
 
@@ -969,6 +973,10 @@ void RecordContextualCueShown(
       case page_content_annotations::CategoryType::kShopping:
         cue_category = IOSContextualCueCategory::kShopping;
         break;
+      case page_content_annotations::CategoryType::kTravel:
+        // Travel cue metrics are not wired up on iOS yet; fall back to
+        // kUnknown.
+        break;
     }
   }
   base::UmaHistogramEnumeration(kContextualCueShownCategoryHistogram,
@@ -1003,7 +1011,10 @@ void RecordContextualCueInteraction(
   }
 
   if (category.has_value()) {
-    base::UmaHistogramEnumeration(
-        ContextualCueInteractionCategoryHistogram(*category), interaction);
+    if (std::optional<std::string_view> histogram =
+            ContextualCueInteractionCategoryHistogram(*category);
+        histogram.has_value()) {
+      base::UmaHistogramEnumeration(*histogram, interaction);
+    }
   }
 }

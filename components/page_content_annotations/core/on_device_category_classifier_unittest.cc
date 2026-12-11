@@ -8,7 +8,9 @@
 #include <optional>
 
 #include "base/files/file_path.h"
+#include "base/path_service.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "components/optimization_guide/core/delivery/model_info.h"
@@ -16,6 +18,7 @@
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
 #include "components/optimization_guide/proto/category_classifier_metadata.pb.h"
 #include "components/page_content_annotations/core/page_content_annotation_type.h"
+#include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -50,6 +53,11 @@ class FakeOptimizationGuideModelProvider
     observers_[optimization_target] = observer;
   }
 
+  bool HasObserver(
+      optimization_guide::proto::OptimizationTarget optimization_target) const {
+    return observers_.contains(optimization_target);
+  }
+
   void PushModel(
       optimization_guide::proto::OptimizationTarget optimization_target,
       const optimization_guide::ModelInfo& model_info) {
@@ -67,7 +75,16 @@ class FakeOptimizationGuideModelProvider
 
 class OnDeviceCategoryClassifierTest : public testing::Test {
  public:
-  OnDeviceCategoryClassifierTest() = default;
+  explicit OnDeviceCategoryClassifierTest(
+      bool enable_travel_classifier = false) {
+    if (enable_travel_classifier) {
+      scoped_feature_list_.InitAndEnableFeature(
+          features::kOnDeviceTravelClassifier);
+    } else {
+      scoped_feature_list_.InitAndDisableFeature(
+          features::kOnDeviceTravelClassifier);
+    }
+  }
   ~OnDeviceCategoryClassifierTest() override = default;
 
   void SetUp() override {
@@ -79,13 +96,23 @@ class OnDeviceCategoryClassifierTest : public testing::Test {
   void TearDown() override {
     classifier_.reset();
     model_provider_.reset();
+    task_environment_.RunUntilIdle();
   }
 
  protected:
+  // Initialized before `task_environment_` and destroyed after it.
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_;
   std::unique_ptr<FakeOptimizationGuideModelProvider> model_provider_;
   MockEmbedderMetadataProvider embedder_metadata_provider_;
   std::unique_ptr<OnDeviceCategoryClassifier> classifier_;
+};
+
+class OnDeviceCategoryClassifierTravelEnabledTest
+    : public OnDeviceCategoryClassifierTest {
+ public:
+  OnDeviceCategoryClassifierTravelEnabledTest()
+      : OnDeviceCategoryClassifierTest(/*enable_travel_classifier=*/true) {}
 };
 
 TEST_F(OnDeviceCategoryClassifierTest, SkipsIfEmbedderVersionMissing) {
@@ -128,6 +155,12 @@ TEST_F(OnDeviceCategoryClassifierTest, ExecutesIfVersionsMatch) {
       optimization_guide::proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER,
       model_info);
 
+  EXPECT_FALSE(model_provider_->HasObserver(
+      optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER));
+  model_provider_->PushModel(
+      optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER,
+      model_info);
+
   std::vector<float> data(768, 0.0f);
   data[0] = 1.0f;
   passage_embeddings::Embedding embedding(std::move(data));
@@ -141,6 +174,73 @@ TEST_F(OnDeviceCategoryClassifierTest, ExecutesIfVersionsMatch) {
       "OptimizationGuide.ModelExecutor.TaskExecutionLatency.EduClassifier", 1);
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.ModelExecutor.TaskExecutionLatency.ShoppingClassifier",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecutor.TaskExecutionLatency.TravelClassifier",
+      0);
+}
+
+TEST_F(OnDeviceCategoryClassifierTravelEnabledTest,
+       ExecutesTravelClassifierWhenFeatureEnabled) {
+  EXPECT_TRUE(model_provider_->HasObserver(
+      optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER));
+
+  base::HistogramTester histogram_tester;
+  classifier_->EmbedderMetadataUpdated(passage_embeddings::EmbedderMetadata(
+      /*model_version=*/1, /*output_size=*/768, /*input_window_size=*/512));
+
+  base::FilePath test_data_dir;
+  ASSERT_TRUE(
+      base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &test_data_dir));
+  optimization_guide::proto::CategoryClassifierMetadata metadata;
+  metadata.set_required_embedder_version(1);
+  optimization_guide::proto::Any wrapped_metadata =
+      optimization_guide::AnyWrapProto(metadata);
+
+  // Use a real TFLite model only for Travel so XNNPACK initializes on a single
+  // worker thread (avoiding upstream xnn_initialize TSan races across sibling
+  // sequences) while still verifying Edu and Shopping handlers execute.
+  optimization_guide::ModelInfo dummy_model_info = {
+      .model_file_path = base::FilePath(FILE_PATH_LITERAL("model.tflite")),
+      .model_metadata = wrapped_metadata,
+  };
+  optimization_guide::ModelInfo travel_model_info = {
+      .model_file_path =
+          test_data_dir
+              .AppendASCII("components/test/data/page_content_annotations")
+              .AppendASCII("edu_classifier.tflite"),
+      .model_metadata = wrapped_metadata,
+  };
+
+  model_provider_->PushModel(
+      optimization_guide::proto::OPTIMIZATION_TARGET_EDU_CLASSIFIER,
+      dummy_model_info);
+  model_provider_->PushModel(
+      optimization_guide::proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER,
+      dummy_model_info);
+  model_provider_->PushModel(
+      optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER,
+      travel_model_info);
+
+  std::vector<float> data(768, 0.0f);
+  data[0] = 1.0f;
+  passage_embeddings::Embedding embedding(std::move(data));
+
+  base::test::TestFuture<std::vector<Category>> future;
+  classifier_->ClassifyTextEmbeddings(embedding, {}, future.GetCallback());
+
+  ASSERT_TRUE(future.Wait());
+  EXPECT_THAT(future.Get(),
+              testing::UnorderedElementsAre(testing::Field(
+                  &Category::category_type, CategoryType::kTravel)));
+
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecutor.TaskExecutionLatency.EduClassifier", 1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecutor.TaskExecutionLatency.ShoppingClassifier",
+      1);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecutor.TaskExecutionLatency.TravelClassifier",
       1);
 }
 

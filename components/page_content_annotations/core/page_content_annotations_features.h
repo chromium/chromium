@@ -158,6 +158,12 @@ BASE_DECLARE_FEATURE(
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
 BASE_DECLARE_FEATURE(kOnDeviceCategoryClassifier);
 
+// Enables registering the on-device travel category classifier optimization
+// target with the optimization guide model provider when
+// `OnDeviceCategoryClassifier` is instantiated.
+COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
+BASE_DECLARE_FEATURE(kOnDeviceTravelClassifier);
+
 // Returns whether page content annotations should be enabled.
 COMPONENT_EXPORT(PAGE_CONTENT_ANNOTATIONS_FEATURES)
 bool ShouldEnablePageContentAnnotations();

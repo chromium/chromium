@@ -516,9 +516,11 @@ TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierObserver) {
   task_environment_.FastForwardBy(kWaitForTitleDelay + kBatchTimeout +
                                   base::Milliseconds(1));
 
+  base::HistogramTester histogram_tester;
   std::vector<Category> categories = {
       {CategoryType::kEducation, 0.5},
       {CategoryType::kShopping, 0.8},
+      {CategoryType::kTravel, 0.7},
   };
 
   EXPECT_CALL(observer, OnPageContentAnnotated(_, _))
@@ -527,14 +529,28 @@ TEST_F(PageContentAnnotationsServiceTest, CategoryClassifierObserver) {
         EXPECT_EQ(visit.url, url);
         EXPECT_EQ(result.GetType(), AnnotationType::kCategoryClassifier);
         const std::vector<Category>& results = result.GetCategoryResults();
-        EXPECT_EQ(results.size(), 2u);
+        EXPECT_EQ(results.size(), 3u);
         EXPECT_EQ(results[0].category_type, CategoryType::kEducation);
         EXPECT_EQ(results[0].score, 0.5f);
         EXPECT_EQ(results[1].category_type, CategoryType::kShopping);
         EXPECT_EQ(results[1].score, 0.8f);
+        EXPECT_EQ(results[2].category_type, CategoryType::kTravel);
+        EXPECT_EQ(results[2].score, 0.7f);
       });
 
   bridge_ptr->Notify(url, /*source_id=*/0, categories);
+
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "EducationScore",
+      50, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier."
+      "ShoppingScore",
+      80, 1);
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.PageContentAnnotations.CategoryClassifier.TravelScore",
+      70, 1);
 
   service_->RemoveObserver(AnnotationType::kCategoryClassifier, &observer);
 }

@@ -41,9 +41,10 @@ std::string AnnotationTypeToString(AnnotationType type);
 enum class CategoryType {
   kEducation = 0,
   kShopping = 1,
+  kTravel = 2,
 
   // Add new types above this line.
-  kMaxValue = kShopping,
+  kMaxValue = kTravel,
 };
 
 struct Category {

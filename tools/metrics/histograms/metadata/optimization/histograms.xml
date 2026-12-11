@@ -2281,6 +2281,18 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
+    name="OptimizationGuide.PageContentAnnotations.CategoryClassifier.TravelScore"
+    units="%" expires_after="2027-12-01">
+  <owner>sophiechang@chromium.org</owner>
+  <owner>chrome-intelligence-core@google.com</owner>
+  <summary>
+    Records the score (0-100) produced by the On Device Category Classifier for
+    the Travel category. Recorded once for every page load classified by the
+    Travel classifier.
+  </summary>
+</histogram>
+
+<histogram
     name="OptimizationGuide.PageContentAnnotations.GoogleSearchMetadataExtracted"
     enum="Boolean" expires_after="2026-03-29">
   <owner>sophiechang@chromium.org</owner>
