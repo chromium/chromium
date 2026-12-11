@@ -16,6 +16,7 @@
 #include "components/services/storage/public/mojom/storage_service.mojom.h"
 #include "components/services/storage/storage_service_impl.h"
 #include "content/child/child_process.h"
+#include "content/child/child_thread_impl.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/utility/content_utility_client.h"
@@ -32,6 +33,7 @@
 #include "mojo/public/cpp/bindings/interface_endpoint_client.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/bindings/service_factory.h"
+#include "sandbox/policy/switches.h"
 #include "services/audio/service_factory.h"
 #include "services/data_decoder/data_decoder_service.h"
 #include "services/network/network_service.h"
@@ -51,7 +53,6 @@
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/linux/sandbox_linux.h"
-#include "sandbox/policy/switches.h"
 #endif
 
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
@@ -355,11 +356,14 @@ auto RunVideoCapture(
 auto RunOnDeviceModel(
     mojo::PendingReceiver<on_device_model::mojom::OnDeviceModelService>
         receiver) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  if (!base::CommandLine::ForCurrentProcess()->HasSwitch(
+  // When running in-process (e.g. `--single-process`) or with `--no-sandbox`,
+  // pre-sandbox initialization and sandbox engagement may not run.
+  if (!ChildThreadImpl::current()->IsInBrowserProcess() &&
+      !base::CommandLine::ForCurrentProcess()->HasSwitch(
           sandbox::policy::switches::kNoSandbox)) {
     CHECK(on_device_model::WasPreSandboxInitCalled());
 
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
     // Sandbox must have been properly initialized (see crbug.com/499278708).
     auto* sandbox_linux = sandbox::policy::SandboxLinux::GetInstance();
     if (sandbox_linux->seccomp_bpf_supported() &&
@@ -368,10 +372,8 @@ auto RunOnDeviceModel(
                 kOnDeviceModelExecutionMultiThreadedSandbox)) {
       CHECK(sandbox_linux->seccomp_bpf_started());
     }
-  }
-#else
-  CHECK(on_device_model::WasPreSandboxInitCalled());
 #endif
+  }
   return on_device_model::OnDeviceModelService::Create(std::move(receiver));
 }
 

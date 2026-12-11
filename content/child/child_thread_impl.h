@@ -137,6 +137,8 @@ class ChildThreadImpl : public IPC::Listener, virtual public ChildThread {
 
   virtual void OnBindReceiver(mojo::GenericPendingReceiver receiver);
 
+  bool IsInBrowserProcess() const;
+
  protected:
   friend class ChildProcess;
 
@@ -157,8 +159,6 @@ class ChildThreadImpl : public IPC::Listener, virtual public ChildThread {
   void OnChannelConnected(int32_t peer_pid) override;
   void OnChannelError() override;
   bool on_channel_error_called() const { return on_channel_error_called_; }
-
-  bool IsInBrowserProcess() const;
 
   // Received memory pressure signal sent by the browser process.
   virtual void OnMemoryPressureFromBrowserReceived(
