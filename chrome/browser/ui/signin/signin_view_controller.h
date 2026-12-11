@@ -210,6 +210,15 @@ class SigninViewController {
       const AccountSwitchingBubbleData& bubble_data,
       base::OnceCallback<void(signin::AccountSwitchingPromoResult)> callback);
 
+  // Shows the Smart Account Switching post-switch confirmation bubble anchored
+  // to the profile avatar button for the profile's current primary account.
+  // Branches internally on
+  // `switches::kAccountPreviewSwitchingAccountDesktopArm` to display the
+  // in-profile ("Account changed") or new-profile ("Profile created") avatar
+  // pill and confirmation copy. Does nothing if no eligible primary account or
+  // visible avatar button is available.
+  void ShowAccountSwitchingConfirmationBubble();
+
   // Shows the Dice web sign-in interception bubble and returns a handle that
   // closes the bubble when destroyed. Replaces any existing interception
   // bubble currently shown by this controller.
@@ -377,6 +386,12 @@ class SigninViewController {
       views::BubbleAnchor anchor,
       base::ScopedClosureRunner keep_visible);
 
+  void OnAccountSwitchingConfirmationBubbleAnchorResolved(
+      const CoreAccountId& expected_account_id,
+      base::ScopedClosureRunner reset_pending,
+      views::BubbleAnchor anchor,
+      base::ScopedClosureRunner keep_visible);
+
   void OnAccountSwitchingBubbleClosed(views::Widget::ClosedReason reason);
 
   // Resolves the avatar button anchor and shows the Dice web sign-in
@@ -446,6 +461,9 @@ class SigninViewController {
   // Switching prompt bubble.
   base::OnceCallback<void(signin::AccountSwitchingPromoResult)>
       pending_account_switching_bubble_callback_;
+  // True while waiting for the avatar anchor of the Smart Account Switching
+  // post-switch confirmation bubble.
+  bool is_pending_account_switching_confirmation_bubble_ = false;
 
   // State for the active or pending Dice web sign-in interception bubble.
   std::unique_ptr<PendingInterceptBubble> pending_intercept_bubble_;

@@ -1097,6 +1097,29 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
       [&]() { return !IsShowingSigninAvatarUi(browser()); }));
 }
 
+IN_PROC_BROWSER_TEST_F(
+    SigninUiUtilSigninAvatarUiBrowserTest,
+    AccountSwitchingConfirmationBubbleCountsAsSigninAvatarUi) {
+  signin::MakePrimaryAccountAvailable(GetIdentityManager(), "primary@gmail.com",
+                                      signin::ConsentLevel::kSignin);
+  ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
+
+  SigninViewController::From(browser())
+      ->ShowAccountSwitchingConfirmationBubble();
+  EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton(browser());
+  ASSERT_NE(avatar_button, nullptr);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return avatar_button->HasExplicitButtonState(); }));
+  EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
+
+  SigninViewController::From(browser())->CloseBubbleSignin();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !IsShowingSigninAvatarUi(browser()); }));
+}
+
 IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
                        CrossDeviceSigninQrBubbleCountsAsSigninAvatarUi) {
   signin::MakePrimaryAccountAvailable(GetIdentityManager(), "user@gmail.com",

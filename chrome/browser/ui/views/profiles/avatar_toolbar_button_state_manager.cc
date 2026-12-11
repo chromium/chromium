@@ -524,6 +524,14 @@ class OnSigninCoordinator : public signin::IdentityManager::Observer,
         return;
       case signin::PrimaryAccountChangeEvent::Type::kSet:
         has_signed_in_in_current_session_ = true;
+        // Smart Account Switching shows its own post-switch confirmation bubble
+        // and aligned avatar pill ("Account changed" or "Profile created"), so
+        // suppress the generic "Making Chrome yours" pill.
+        if (event.GetSetPrimaryAccountAccessPoint() ==
+            signin_metrics::AccessPoint::kAccountSwitchingPromo) {
+          Collapse();
+          return;
+        }
         Trigger();
         return;
       case signin::PrimaryAccountChangeEvent::Type::kCleared:

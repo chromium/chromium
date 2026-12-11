@@ -709,7 +709,10 @@ if (toolkit_views) {
 
 if (enable_dice_support) {
   source_set("account_switching_bubble_views") {
-    sources = [ "account_switching_bubble_views.cc" ]
+    sources = [
+      "account_switching_bubble_views.cc",
+      "account_switching_confirmation_bubble_views.cc",
+    ]
     deps = [
       "//base",
       "//base:i18n",
@@ -1496,6 +1499,7 @@ source_set("browser_tests") {
     sources += [
       "account_switching_bubble_browsertest.cc",
       "account_switching_bubble_ui_browsertest.cc",
+      "account_switching_confirmation_bubble_browsertest.cc",
       "cross_device_signin_qr_bubble_ui_browsertest.cc",
     ]
     deps += [

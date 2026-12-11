@@ -3337,6 +3337,135 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(avatar_button->HasExplicitButtonState());
 }
 
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerWebUIAvatarOverflowBrowserTest,
+    ShowAccountSwitchingConfirmationBubble_PopupWithoutAvatarButton) {
+  SetPrimaryAccount();
+  BrowserWindowInterface* popup_browser =
+      CreateBrowserForPopup(browser()->GetProfile());
+  ASSERT_TRUE(popup_browser);
+
+  views::AnyWidgetObserver widget_observer(views::test::AnyWidgetTestPasskey{});
+  bool bubble_shown = false;
+  widget_observer.set_shown_callback(
+      base::BindLambdaForTesting([&](views::Widget* widget) {
+        if (widget->GetName() == "AccountSwitchingConfirmationBubbleViews") {
+          bubble_shown = true;
+        }
+      }));
+
+  SigninViewController::From(popup_browser)
+      ->ShowAccountSwitchingConfirmationBubble();
+  EXPECT_FALSE(
+      SigninViewController::From(popup_browser)->ShowsOrHasPendingBubble());
+  EXPECT_FALSE(bubble_shown);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    SigninViewControllerWebUIAvatarOverflowBrowserTest,
+    ShowAccountSwitchingConfirmationBubble_OverflowedWebUIAvatar) {
+  SetPrimaryAccount();
+  ASSERT_NO_FATAL_FAILURE(OverflowWebUIToolbar());
+
+  // Closing the bubble while RunWhenVisible is pending cancels display.
+  {
+    SigninViewController::From(browser())
+        ->ShowAccountSwitchingConfirmationBubble();
+    EXPECT_TRUE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+    SigninViewController::From(browser())->CloseBubbleSignin();
+    EXPECT_FALSE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+    ASSERT_NO_FATAL_FAILURE(DrainPendingAvatarPopOutAndExpectNoBubble(
+        "AccountSwitchingConfirmationBubbleViews"));
+  }
+
+  // Showing the confirmation bubble pops out the overflowed WebUI avatar
+  // button, expands it to the "Account changed" pill, anchors to its screen
+  // bounds with TOP_RIGHT arrow, and keeps it visible until closed.
+  {
+    AvatarToolbarButtonInterface* avatar_button =
+        ToolbarButtonProvider::From(browser())
+            ->GetAvatarToolbarButtonInterface();
+    ASSERT_TRUE(avatar_button);
+    EXPECT_FALSE(avatar_button->HasExplicitButtonState());
+
+    views::NamedWidgetShownWaiter widget_waiter(
+        views::test::AnyWidgetTestPasskey{},
+        "AccountSwitchingConfirmationBubbleViews");
+    SigninViewController::From(browser())
+        ->ShowAccountSwitchingConfirmationBubble();
+
+    views::Widget* bubble_widget = widget_waiter.WaitIfNeededAndGet();
+    ASSERT_TRUE(bubble_widget);
+    ASSERT_TRUE(WaitForAvatarElementVisible(true));
+    EXPECT_TRUE(avatar_button->HasExplicitButtonState());
+    AvatarToolbarButtonTestAccessor avatar_accessor(browser());
+    EXPECT_TRUE(avatar_accessor.WaitForText(
+        l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED)));
+    ui::TrackedElement* avatar_el =
+        BrowserElements::From(browser())->GetElement(
+            kToolbarAvatarButtonElementId);
+    ASSERT_TRUE(avatar_el);
+    auto* bubble_delegate =
+        bubble_widget->widget_delegate()->AsBubbleDialogDelegate();
+    ASSERT_TRUE(bubble_delegate);
+    EXPECT_EQ(bubble_delegate->arrow(), views::BubbleBorder::TOP_RIGHT);
+    EXPECT_EQ(bubble_delegate->GetAnchorRect(), avatar_el->GetScreenBounds());
+
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    SigninViewController::From(browser())->CloseBubbleSignin();
+    destroyed_waiter.Wait();
+    EXPECT_FALSE(avatar_button->HasExplicitButtonState());
+    EXPECT_TRUE(WaitForAvatarElementVisible(false));
+  }
+
+  // Calling ShowAccountSwitchingConfirmationBubble() again while a previous
+  // RunWhenVisible is pending supersedes the first request without its
+  // dropped reset runner clearing the new pending state.
+  {
+    ASSERT_TRUE(WaitForAvatarElementVisible(false));
+    SigninViewController::From(browser())
+        ->ShowAccountSwitchingConfirmationBubble();
+    EXPECT_TRUE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+
+    views::NamedWidgetShownWaiter widget_waiter(
+        views::test::AnyWidgetTestPasskey{},
+        "AccountSwitchingConfirmationBubbleViews");
+    SigninViewController::From(browser())
+        ->ShowAccountSwitchingConfirmationBubble();
+    EXPECT_TRUE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+
+    views::Widget* bubble_widget = widget_waiter.WaitIfNeededAndGet();
+    ASSERT_TRUE(bubble_widget);
+    EXPECT_TRUE(WaitForAvatarElementVisible(true));
+    views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
+    SigninViewController::From(browser())->CloseBubbleSignin();
+    destroyed_waiter.Wait();
+    EXPECT_TRUE(WaitForAvatarElementVisible(false));
+  }
+
+  // Signing out while RunWhenVisible is pending aborts showing the bubble.
+  {
+    ASSERT_TRUE(WaitForAvatarElementVisible(false));
+    SigninViewController::From(browser())
+        ->ShowAccountSwitchingConfirmationBubble();
+    EXPECT_TRUE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+
+    identity_test_env()->ClearPrimaryAccount();
+    ASSERT_NO_FATAL_FAILURE(DrainPendingAvatarPopOutAndExpectNoBubble(
+        "AccountSwitchingConfirmationBubbleViews"));
+    EXPECT_FALSE(
+        SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+    EXPECT_FALSE(ToolbarButtonProvider::From(browser())
+                     ->GetAvatarToolbarButtonInterface()
+                     ->HasExplicitButtonState());
+  }
+}
+
 // Tests the profile customization dialog for the existing (signed-in or
 // signed-out) profile. The signed-in profile creation and edit profile versions
 // of the dialog behave the same: "Done" saves the name and the secondary button
