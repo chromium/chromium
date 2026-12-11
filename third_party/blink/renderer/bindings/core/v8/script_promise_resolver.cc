@@ -94,7 +94,8 @@ void ScriptPromiseResolverBase::RejectWithDOMException(
   ScriptState::Scope scope(script_state_.Get());
   v8::Isolate* isolate = script_state_->GetIsolate();
   auto exception =
-      V8ThrowDOMException::CreateOrDie(isolate, exception_code, message);
+      V8ThrowDOMException::CreateOrEmpty(isolate, exception_code, message);
+  CHECK(!exception.IsEmpty());
   ApplyContextToException(
       script_state_, exception, exception_context_.GetType(),
       exception_context_.GetClassName(), exception_context_.GetPropertyName());
@@ -110,9 +111,10 @@ void ScriptPromiseResolverBase::RejectWithSecurityError(
   }
   ScriptState::Scope scope(script_state_.Get());
   v8::Isolate* isolate = script_state_->GetIsolate();
-  auto exception = V8ThrowDOMException::CreateOrDie(
+  auto exception = V8ThrowDOMException::CreateOrEmpty(
       isolate, DOMExceptionCode::kSecurityError, sanitized_message,
       unsanitized_message);
+  CHECK(!exception.IsEmpty());
   ApplyContextToException(
       script_state_, exception, exception_context_.GetType(),
       exception_context_.GetClassName(), exception_context_.GetPropertyName());

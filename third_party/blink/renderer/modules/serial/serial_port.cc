@@ -367,11 +367,15 @@ ScriptPromise<IDLUndefined> SerialPort::close(ScriptState* script_state,
     }
   }
   if (writable_) {
-    ScriptValue reason(script_state->GetIsolate(),
-                       V8ThrowDOMException::CreateOrDie(
-                           script_state->GetIsolate(),
-                           DOMExceptionCode::kInvalidStateError, kPortClosed));
-    writable_->abort(script_state, reason, exception_state);
+    v8::Isolate* isolate = script_state->GetIsolate();
+    v8::Local<v8::Value> exception = V8ThrowDOMException::CreateOrEmpty(
+        isolate, DOMExceptionCode::kInvalidStateError, kPortClosed);
+    if (exception.IsEmpty()) {
+      AbortClose();
+      return EmptyPromise();
+    }
+    writable_->abort(script_state, ScriptValue(isolate, exception),
+                     exception_state);
     if (exception_state.HadException()) {
       AbortClose();
       return EmptyPromise();
@@ -407,6 +411,7 @@ void SerialPort::AbortClose() {
   DCHECK(IsClosing());
   // Dropping |close_resolver_| is okay because the Promise it is attached to
   // won't be returned to script in this case.
+  close_resolver_->Detach();
   close_resolver_ = nullptr;
 }
 

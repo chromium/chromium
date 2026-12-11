@@ -115,12 +115,13 @@ void UDPReadableStreamWrapper::ErrorStream(int32_t error_code) {
   // ScriptValue.
   ScriptState::Scope scope{script_state};
 
-  auto exception = V8ThrowDOMException::CreateOrDie(
+  auto exception = V8ThrowDOMException::CreateOrEmpty(
       script_state->GetIsolate(), DOMExceptionCode::kNetworkError,
       String{"Stream aborted by the remote: " +
              net::ErrorToString(error_code)});
-
-  Controller()->Error(exception);
+  if (!exception.IsEmpty()) {
+    Controller()->Error(exception);
+  }
 
   std::move(on_close_).Run(exception, error_code);
 }

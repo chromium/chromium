@@ -160,9 +160,11 @@ void SerialPortUnderlyingSink::SignalError(SerialSendError error) {
   } else {
     ScriptState::Scope script_state_scope(script_state_);
     v8::Isolate* isolate = script_state_->GetIsolate();
-    controller_->error(script_state_,
-                       ScriptValue(isolate, V8ThrowDOMException::CreateOrDie(
-                                                isolate, code, message)));
+    v8::Local<v8::Value> exception =
+        V8ThrowDOMException::CreateOrEmpty(isolate, code, message);
+    if (!exception.IsEmpty()) {
+      controller_->error(script_state_, ScriptValue(isolate, exception));
+    }
   }
 
   serial_port_->UnderlyingSinkClosed();

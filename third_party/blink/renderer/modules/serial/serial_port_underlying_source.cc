@@ -103,40 +103,51 @@ void SerialPortUnderlyingSource::SignalErrorOnClose(SerialReceiveError error) {
   ScriptState::Scope script_state_scope(script_state_);
 
   v8::Isolate* isolate = script_state_->GetIsolate();
-  v8::Local<v8::Value> exception;
+  DOMExceptionCode code;
+  const char* message;
   switch (error) {
     case SerialReceiveError::NONE:
       NOTREACHED();
     case SerialReceiveError::DISCONNECTED:
       [[fallthrough]];
     case SerialReceiveError::DEVICE_LOST:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kNetworkError,
-          "The device has been lost.");
+      code = DOMExceptionCode::kNetworkError;
+      message = "The device has been lost.";
       break;
     case SerialReceiveError::BREAK:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kBreakError, "Break received");
+      code = DOMExceptionCode::kBreakError;
+      message = "Break received";
       break;
     case SerialReceiveError::FRAME_ERROR:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kFramingError, "Framing error");
+      code = DOMExceptionCode::kFramingError;
+      message = "Framing error";
       break;
     case SerialReceiveError::OVERRUN:
       [[fallthrough]];
     case SerialReceiveError::BUFFER_OVERFLOW:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kBufferOverrunError, "Buffer overrun");
+      code = DOMExceptionCode::kBufferOverrunError;
+      message = "Buffer overrun";
       break;
     case SerialReceiveError::PARITY_ERROR:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kParityError, "Parity error");
+      code = DOMExceptionCode::kParityError;
+      message = "Parity error";
       break;
     case SerialReceiveError::SYSTEM_ERROR:
-      exception = V8ThrowDOMException::CreateOrDie(
-          isolate, DOMExceptionCode::kUnknownError,
-          "An unknown system error has occurred.");
+      code = DOMExceptionCode::kUnknownError;
+      message = "An unknown system error has occurred.";
       break;
+  }
+
+  v8::Local<v8::Value> exception =
+      V8ThrowDOMException::CreateOrEmpty(isolate, code, message);
+  if (exception.IsEmpty()) {
+    Close();
+    if (pending_pull_) {
+      pending_pull_->Detach();
+      pending_pull_ = nullptr;
+    }
+    serial_port_->UnderlyingSourceClosed();
+    return;
   }
 
   if (data_pipe_) {

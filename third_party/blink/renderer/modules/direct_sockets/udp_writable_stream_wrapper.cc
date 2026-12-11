@@ -239,13 +239,17 @@ void UDPWritableStreamWrapper::ErrorStream(int32_t error_code) {
   auto message =
       String{"Stream aborted by the remote: " + net::ErrorToString(error_code)};
 
-  auto exception = V8ThrowDOMException::CreateOrDie(
+  auto exception = V8ThrowDOMException::CreateOrEmpty(
       script_state->GetIsolate(), DOMExceptionCode::kNetworkError, message);
 
   if (write_promise_resolver_) {
-    write_promise_resolver_->Reject(exception);
+    if (exception.IsEmpty()) {
+      write_promise_resolver_->Detach();
+    } else {
+      write_promise_resolver_->Reject(exception);
+    }
     write_promise_resolver_ = nullptr;
-  } else {
+  } else if (!exception.IsEmpty()) {
     Controller()->error(script_state,
                         ScriptValue(script_state->GetIsolate(), exception));
   }

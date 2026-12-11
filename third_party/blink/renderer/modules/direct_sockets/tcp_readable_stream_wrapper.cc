@@ -191,10 +191,15 @@ void TCPReadableStreamWrapper::ErrorStream(int32_t error_code) {
 
   SetState(State::kAborted);
 
-  auto exception = V8ThrowDOMException::CreateOrDie(
+  auto exception = V8ThrowDOMException::CreateOrEmpty(
       script_state->GetIsolate(), DOMExceptionCode::kNetworkError,
       String{"Stream aborted by the remote: " +
              net::ErrorToString(error_code)});
+  if (exception.IsEmpty()) {
+    ResetPipe();
+    std::move(on_close_).Run(v8::Local<v8::Value>(), error_code);
+    return;
+  }
 
   if (data_pipe_) {
     pending_exception_.Reset(script_state->GetIsolate(), exception);
