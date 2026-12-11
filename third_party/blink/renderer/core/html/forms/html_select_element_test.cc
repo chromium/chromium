@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/core/layout/layout_box.h"
 #include "third_party/blink/renderer/core/layout/layout_theme.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
@@ -112,6 +113,57 @@ TEST_F(HTMLSelectElementTest, SetAutofillValuePreservesEditedState) {
   EXPECT_EQ(select->UserHasEditedTheField(), true);
 }
 
+// A non-HTML element or a nested <select> that ends an <optgroup> must not
+// leave the optgroup "open", or later sibling <optgroup>s are treated as
+// nested and their <option>s are dropped from the list items. A nested
+// <optgroup> that follows such an element must still be ignored.
+TEST_F(HTMLSelectElementTest,
+       ListItemsAfterOptGroupsEndingWithSvgAndNestedSelect) {
+  SetHtmlInnerHTML(
+      "<!DOCTYPE HTML><select id='sel'>"
+      "<optgroup id='g1'><option id='a'>a</option></optgroup>"
+      "<optgroup id='g2'><option id='b'>b</option></optgroup>"
+      "<optgroup id='g3'><option id='c'>c</option></optgroup>"
+      "<optgroup id='g4'><option id='d'>d</option></optgroup>"
+      "<optgroup id='g5'><option id='e'>e</option></optgroup>"
+      "</select>");
+  auto* select = To<HTMLSelectElement>(GetElementById("sel"));
+  auto create_svg = [&]() {
+    return GetDocument().createElementNS(
+        svg_names::kNamespaceURI, AtomicString("g"), ASSERT_NO_EXCEPTION);
+  };
+  auto create_select = [&]() {
+    return GetDocument().CreateElementForBinding(AtomicString("select"));
+  };
+  auto create_nested_optgroup = [&]() {
+    Element* optgroup =
+        GetDocument().CreateElementForBinding(AtomicString("optgroup"));
+    optgroup->AppendChild(
+        GetDocument().CreateElementForBinding(AtomicString("option")));
+    return optgroup;
+  };
+  // The foreign element is the last child of the <optgroup>.
+  GetElementById("g1")->AppendChild(create_svg());
+  GetElementById("g2")->AppendChild(create_select());
+  // The foreign element is followed by a nested <optgroup>.
+  GetElementById("g4")->AppendChild(create_svg());
+  GetElementById("g4")->AppendChild(create_nested_optgroup());
+  GetElementById("g5")->AppendChild(create_select());
+  GetElementById("g5")->AppendChild(create_nested_optgroup());
+
+  const auto& items = select->GetListItems();
+  ASSERT_EQ(10u, items.size());
+  EXPECT_EQ(GetElementById("g1"), items[0]);
+  EXPECT_EQ(GetElementById("a"), items[1]);
+  EXPECT_EQ(GetElementById("g2"), items[2]);
+  EXPECT_EQ(GetElementById("b"), items[3]);
+  EXPECT_EQ(GetElementById("g3"), items[4]);
+  EXPECT_EQ(GetElementById("c"), items[5]);
+  EXPECT_EQ(GetElementById("g4"), items[6]);
+  EXPECT_EQ(GetElementById("d"), items[7]);
+  EXPECT_EQ(GetElementById("g5"), items[8]);
+  EXPECT_EQ(GetElementById("e"), items[9]);
+}
 
 TEST_F(HTMLSelectElementTest, ListBoxSuggestedOptionScrollTargetGroup) {
   StringBuilder html;

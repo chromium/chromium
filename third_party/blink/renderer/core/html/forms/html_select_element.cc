@@ -728,39 +728,36 @@ void HTMLSelectElement::RecalcListItems() const {
   for (Element* current_element = ElementTraversal::FirstWithin(*this);
        current_element && list_items_.size() < kMaxListItems;) {
     auto* current_html_element = DynamicTo<HTMLElement>(current_element);
-    if (!current_html_element) {
-      current_element = ElementTraversal::Next(*current_element, this);
-      continue;
-    }
-
-    // If there is a nested <select>, then its descendant <option>s belong to
-    // it, not this.
-    if (IsA<HTMLSelectElement>(current_html_element)) {
-      current_element =
-          ElementTraversal::NextSkippingChildren(*current_element, this);
-      continue;
-    }
-
     bool skip_children = false;
-    // If the parser is allowed to have more than just <option>s and
-    // <optgroup>s, then we need to iterate over all descendants.
-    if (auto* current_optgroup =
-            DynamicTo<HTMLOptGroupElement>(*current_html_element)) {
-      if (current_ancestor_optgroup) {
-        // For compat, don't look at descendants of a nested <optgroup>.
+    // Every element must go through the traversal below so that
+    // current_ancestor_optgroup is cleared once its end is reached.
+    if (!current_html_element) {
+      // Not a list item, but HTML descendants can still be.
+    } else if (IsA<HTMLSelectElement>(current_html_element)) {
+      // If there is a nested <select>, then its descendant <option>s belong to
+      // it, not this.
+      skip_children = true;
+    } else {
+      // If the parser is allowed to have more than just <option>s and
+      // <optgroup>s, then we need to iterate over all descendants.
+      if (auto* current_optgroup =
+              DynamicTo<HTMLOptGroupElement>(*current_html_element)) {
+        if (current_ancestor_optgroup) {
+          // For compat, don't look at descendants of a nested <optgroup>.
+          skip_children = true;
+        } else {
+          current_ancestor_optgroup = current_optgroup;
+          list_items_.push_back(current_html_element);
+        }
+      } else if (ShouldIgnoreDescendantsForElementTraversals(
+                     current_html_element)) {
         skip_children = true;
-      } else {
-        current_ancestor_optgroup = current_optgroup;
+      }
+
+      if (IsA<HTMLHRElement>(current_html_element) ||
+          IsA<HTMLOptionElement>(current_html_element)) {
         list_items_.push_back(current_html_element);
       }
-    } else if (ShouldIgnoreDescendantsForElementTraversals(
-                   current_html_element)) {
-      skip_children = true;
-    }
-
-    if (IsA<HTMLHRElement>(current_html_element) ||
-        IsA<HTMLOptionElement>(current_html_element)) {
-      list_items_.push_back(current_html_element);
     }
 
     Element* (*next_element_fn)(const Node&, const Node*) =
