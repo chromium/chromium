@@ -173,6 +173,7 @@ const char kSigninURL[] = "/signin";
 const char kSyncDuringOAuthOutageURL[] = "/sync/outage";
 const char kSignoutURL[] = "/signout";
 const char kAddAccountURL[] = "/AddSession";
+constexpr char kBlankPageURL[] = "/blank";
 
 // Test response that does not complete synchronously. It must be unblocked by
 // calling the completion closure.
@@ -228,9 +229,20 @@ void AddCanShowHistorySyncOptInsWithoutMinorModeCapability(
   signin::UpdateAccountInfoForAccount(identity_manager, account_info);
 }
 
-}  // namespace
-
 namespace FakeGaia {
+
+// Handler for a blank Gaia page with no Dice headers.
+std::unique_ptr<HttpResponse> HandleBlankPageURL(const HttpRequest& request) {
+  if (!net::test_server::ShouldHandle(request, kBlankPageURL)) {
+    return nullptr;
+  }
+
+  auto http_response = std::make_unique<BasicHttpResponse>();
+  http_response->set_content_type("text/html");
+  http_response->set_content("<html><body></body></html>");
+  http_response->AddCustomHeader("Cache-Control", "no-store");
+  return std::move(http_response);
+}
 
 // Handler for the signin page on the embedded test server.
 // The response has the content of the Dice request header in its body, and has
@@ -465,6 +477,8 @@ std::unique_ptr<HttpResponse> HandleChromeSigninEmbeddedURL(
 
 }  // namespace FakeGaia
 
+}  // namespace
+
 class DiceBrowserTest : public InProcessBrowserTest,
                         public AccountReconcilor::Observer,
                         public signin::IdentityManager::Observer {
@@ -486,6 +500,8 @@ class DiceBrowserTest : public InProcessBrowserTest,
         reconcilor_blocked_count_(0),
         reconcilor_unblocked_count_(0),
         reconcilor_started_count_(0) {
+    https_server_.RegisterDefaultHandler(
+        base::BindRepeating(&FakeGaia::HandleBlankPageURL));
     https_server_.RegisterDefaultHandler(base::BindRepeating(
         &FakeGaia::HandleSigninURL, main_email_,
         base::BindRepeating(&DiceBrowserTest::OnSigninRequest,
@@ -573,6 +589,74 @@ class DiceBrowserTest : public InProcessBrowserTest,
     WaitForReconcilorUnblockedCount(1);
 
     base::RunLoop().RunUntilIdle();
+  }
+
+  // Navigates to a blank top-level Gaia page (with no Dice response headers)
+  // and waits for the navigation's AccountReconcilor lock to be released.
+  void NavigateToBlankGaiaPage() {
+    NavigateToURL(kBlankPageURL);
+    EXPECT_EQ(1, reconcilor_blocked_count_);
+    WaitForReconcilorUnblockedCount(1);
+  }
+
+  // Verifies that the Dice request header sent to Gaia matches the expected
+  // value (including `primary_account_id` if `primary_account_gaia_id` is
+  // non-empty).
+  void ExpectDiceRequestHeader(const GaiaId& primary_account_gaia_id) {
+    std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
+    std::string primary_account_part =
+        primary_account_gaia_id.empty()
+            ? ""
+            : base::StrCat({"primary_account_id=",
+                            primary_account_gaia_id.ToString(), ","});
+    EXPECT_EQ(
+        base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
+                           "%slinked_accounts=1,"
+                           "signin_mode=all_accounts,"
+                           "signout_mode=show_confirmation",
+                           signin::DiceHeaderHelper::GetDiceProtocolVersion(),
+                           client_id.c_str(), GetDeviceId().c_str(),
+                           primary_account_part.c_str()),
+        dice_request_header_);
+  }
+
+  // Verifies that a Dice signin request sent the expected request header,
+  // fetched and stored the refresh token, and blocked/unblocked the reconcilor.
+  void VerifySigninWithDice(int expected_reconcilor_blocked_count) {
+    ExpectDiceRequestHeader(GaiaId());
+
+    // Check that the token was requested and added to the token service.
+    SendRefreshTokenResponse();
+    EXPECT_TRUE(
+        GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+
+    EXPECT_EQ(expected_reconcilor_blocked_count, reconcilor_blocked_count_);
+    WaitForReconcilorUnblockedCount(expected_reconcilor_blocked_count);
+    EXPECT_EQ(1, reconcilor_started_count_);
+  }
+
+  // Verifies that signing out the main account put it in a persistent auth
+  // error state without removing the secondary account, revoked the main token
+  // on the server, and blocked/unblocked the reconcilor.
+  void VerifyMainAccountSignedOut(int expected_reconcilor_blocked_count) {
+    // Token for main account is revoked on server but not notified in the
+    // client.
+    WaitForTokenRevokedCount(1);
+    EXPECT_EQ(0, token_revoked_notification_count_);
+
+    // Check that the user is in error state.
+    EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
+                                      signin::ConsentLevel::kSignin));
+    EXPECT_TRUE(
+        GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+    EXPECT_TRUE(
+        GetIdentityManager()->HasAccountWithRefreshTokenInPersistentErrorState(
+            GetMainAccountID()));
+    EXPECT_TRUE(GetIdentityManager()->HasAccountWithRefreshToken(
+        GetSecondaryAccountID()));
+
+    EXPECT_EQ(expected_reconcilor_blocked_count, reconcilor_blocked_count_);
+    WaitForReconcilorUnblockedCount(expected_reconcilor_blocked_count);
   }
 
   // InProcessBrowserTest:
@@ -844,30 +928,39 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Signin) {
   // Navigate to Gaia and sign in.
   NavigateToURL(kSigninURL);
 
-  // Check that the Dice request header was sent.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
-
-  base::HistogramTester histogram_tester;
-  // Check that the token was requested and added to the token service.
-  SendRefreshTokenResponse();
-  EXPECT_TRUE(
-      GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
+  VerifySigninWithDice(/*expected_reconcilor_blocked_count=*/1);
   // Sync should not be enabled.
   EXPECT_TRUE(GetIdentityManager()
                   ->GetPrimaryAccountId(signin::ConsentLevel::kSignin)
                   .empty());
+}
 
-  EXPECT_EQ(1, reconcilor_blocked_count_);
-  WaitForReconcilorUnblockedCount(1);
-  EXPECT_EQ(1, reconcilor_started_count_);
+// Checks that signin via XMLHttpRequest from a top-level Gaia page triggers
+// the fetch for a refresh token and strips the Dice response header.
+// Note: fetch() goes through the same path as XMLHttpRequest, covered by
+// `SignoutViaFetch` below.
+IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SigninViaXHR) {
+  EXPECT_EQ(0, reconcilor_started_count_);
+
+  NavigateToBlankGaiaPage();
+  const int initial_reconcilor_blocked_count = reconcilor_blocked_count_;
+
+  // Trigger sign-in via XMLHttpRequest and verify that the Dice response
+  // header is stripped before JS can read it.
+  EXPECT_EQ(true, content::EvalJs(
+                      browser()->tab_strip_model()->GetActiveWebContents(),
+                      content::JsReplace(
+                          R"(new Promise((resolve, reject) => {
+                         const xhr = new XMLHttpRequest();
+                         xhr.open('GET', $1);
+                         xhr.onload = () => resolve(
+                             xhr.getResponseHeader($2) === null);
+                         xhr.onerror = () => reject('XHR failed');
+                         xhr.send();
+                       }))",
+                          kSigninURL, kDiceResponseHeader)));
+
+  VerifySigninWithDice(initial_reconcilor_blocked_count + 1);
 }
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
@@ -1069,15 +1162,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SupportOAuthOutageInDice) {
   dice_response_handler->SetTaskRunner(task_runner);
   NavigateToURL(base::StrCat({kSigninURL, "?outage=true"}));
   // Check that the Dice request header was sent.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(GaiaId());
   // Check that the reconcilor was blocked and not unblocked before timeout.
   EXPECT_EQ(1, reconcilor_blocked_count_);
   EXPECT_EQ(0, reconcilor_unblocked_count_);
@@ -1103,15 +1188,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest,
   dice_response_handler->SetTaskRunner(task_runner);
   NavigateToURL(base::StrCat({kSigninURL, "?outage=true"}));
   // Check that the Dice request header was sent.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(GaiaId());
   // Check that the reconcilor was blocked.
   EXPECT_EQ(1, reconcilor_blocked_count_);
   EXPECT_EQ(0, reconcilor_unblocked_count_);
@@ -1135,16 +1212,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, Reauth) {
   NavigateToURL(kSigninURL);
 
   // Check that the Dice request header was sent.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(base::StringPrintf(
-                "version=%s,client_id=%s,device_id=%s,"
-                "primary_account_id=%s,linked_accounts=1,"
-                "signin_mode=all_accounts,"
-                "signout_mode=show_confirmation",
-                signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                client_id.c_str(), GetDeviceId().c_str(),
-                signin::GetTestGaiaIdForEmail(main_email_).ToString().c_str()),
-            dice_request_header_);
+  ExpectDiceRequestHeader(signin::GetTestGaiaIdForEmail(main_email_));
 
   // Check that the token was requested and added to the token service.
   SendRefreshTokenResponse();
@@ -1167,23 +1235,28 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutMainAccount) {
   // Signout from main account.
   SignOutWithDice(kMainAccount);
 
-  // Check that the user is in error state.
-  EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
-                                    signin::ConsentLevel::kSignin));
-  EXPECT_TRUE(
-      GetIdentityManager()->HasAccountWithRefreshToken(GetMainAccountID()));
-  EXPECT_TRUE(
-      GetIdentityManager()->HasAccountWithRefreshTokenInPersistentErrorState(
-          GetMainAccountID()));
-  EXPECT_TRUE(GetIdentityManager()->HasAccountWithRefreshToken(
-      GetSecondaryAccountID()));
+  VerifyMainAccountSignedOut(/*expected_reconcilor_blocked_count=*/1);
+}
 
-  // Token for main account is revoked on server but not notified in the client.
-  EXPECT_EQ(0, token_revoked_notification_count_);
-  WaitForTokenRevokedCount(1);
+// Checks that signout via fetch() from a top-level Gaia page invalidates the
+// main account.
+// Note: XMLHttpRequest goes through the same path as fetch(), covered by
+// `SigninViaXHR` above.
+IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignoutViaFetch) {
+  // Start from a signed-in state.
+  ASSERT_NO_FATAL_FAILURE(SetupSignedInAccounts());
 
-  EXPECT_EQ(1, reconcilor_blocked_count_);
-  WaitForReconcilorUnblockedCount(1);
+  NavigateToBlankGaiaPage();
+  const int initial_reconcilor_blocked_count = reconcilor_blocked_count_;
+
+  // Signout from main account via fetch().
+  ASSERT_TRUE(content::ExecJs(
+      browser()->tab_strip_model()->GetActiveWebContents(),
+      content::JsReplace(
+          "fetch($1).then(response => response.text())",
+          base::StringPrintf("%s?%i", kSignoutURL, kMainAccount))));
+
+  VerifyMainAccountSignedOut(initial_reconcilor_blocked_count + 1);
 }
 
 // Checks that signing out from a secondary account does not delete the main
@@ -1380,15 +1453,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignInAfterToken) {
   SendEnableSyncResponse();
 
   // Check that the Dice request header was sent, with signout confirmation.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(GaiaId());
 
   content::WebContents* tab_contents =
       browser()->GetTabStripModel()->GetActiveWebContents();
@@ -1489,15 +1554,7 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, ProfileSignInBeforeToken) {
   AddCanShowHistorySyncOptInsWithoutMinorModeCapability(GetIdentityManager());
 
   // Check that the Dice request header was sent, with signout confirmation.
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(GaiaId());
 
   ASSERT_TRUE(base::test::RunUntil([&] {
     return SigninViewController::From(browser())->ShowsModalDialog();
@@ -2754,19 +2811,11 @@ IN_PROC_BROWSER_TEST_F(DiceLinkedAccountsBrowserTest,
   static constexpr char kInitiatorEmail[] = "initiator@gmail.com";
   static constexpr char kLinkedSecondaryEmail1[] =
       "linked_secondary1@gmail.com";
-  std::string client_id = GaiaUrls::GetInstance()->oauth2_chrome_client_id();
 
   // While signed out, verify `linked_accounts=1` is sent without
   // `primary_account_id`.
   NavigateToURL(kLinkedSigninURL);
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(GaiaId());
   WaitForReconcilorUnblockedCount(1);
 
   // Sign in the primary account.
@@ -2780,15 +2829,7 @@ IN_PROC_BROWSER_TEST_F(DiceLinkedAccountsBrowserTest,
       {kInitiatorEmail, kLinkedSecondaryEmail1},
       FormatMetaHeader(kInitiatorEmail, /*primary_is_connected=*/true)));
 
-  EXPECT_EQ(
-      base::StringPrintf("version=%s,client_id=%s,device_id=%s,"
-                         "primary_account_id=%s,linked_accounts=1,"
-                         "signin_mode=all_accounts,"
-                         "signout_mode=show_confirmation",
-                         signin::DiceHeaderHelper::GetDiceProtocolVersion(),
-                         client_id.c_str(), GetDeviceId().c_str(),
-                         primary_info.GetGaiaId().ToString().c_str()),
-      dice_request_header_);
+  ExpectDiceRequestHeader(primary_info.GetGaiaId());
 
   // Verify both token requests arrive in parallel (`FetchMode::kAll`) before
   // either response is sent.
