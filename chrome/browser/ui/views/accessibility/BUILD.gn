@@ -199,7 +199,9 @@ if (!is_android) {
         "//components/live_caption:constants",
         "//components/on_device_translation/buildflags",
         "//components/soda",
+        "//content/test:test_support",
         "//ui/views:test_support",
+        "//url",
       ]
 
       if (enable_on_device_translation) {
@@ -221,10 +223,7 @@ if (!is_android) {
       if (use_atk) {
         sources += [ "browser_accessibility_uitest_auralinux.cc" ]
         configs += [ "//build/config/linux/atk" ]
-        deps += [
-          "//chrome/browser/devtools:test_support",
-          "//content/test:test_support",
-        ]
+        deps += [ "//chrome/browser/devtools:test_support" ]
       }
     }
   }
