@@ -24,8 +24,11 @@
 #include "chrome/browser/tab/collection_storage_observer.h"
 #include "chrome/browser/tab/node_hash_cache.h"
 #include "chrome/browser/tab/protocol/children.pb.h"
+#include "chrome/browser/tab/protocol/tab_state.pb.h"
+#include "chrome/browser/tab/protocol/tab_strip_collection_state.pb.h"
 #include "chrome/browser/tab/restore_entity_tracker.h"
 #include "chrome/browser/tab/storage_collection_synchronizer.h"
+#include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/storage_loaded_data.h"
 #include "chrome/browser/tab/storage_package.h"
@@ -166,6 +169,21 @@ struct LoadedWindowNodes {
   raw_ptr<TestRestoreEntityTracker> tracker = nullptr;
 };
 
+base::FilePath GetTabDbPath(const base::ScopedTempDir& db_dir) {
+  return db_dir.GetPath()
+      .Append(FILE_PATH_LITERAL("Tabs"))
+      .Append(FILE_PATH_LITERAL("TabDB"));
+}
+
+std::unique_ptr<StorageDatabaseConnection> CreateDatabaseConnection(
+    const base::ScopedTempDir& db_dir,
+    StorageDatabaseConnection::OnRecoveryCallback on_recovery =
+        base::NullCallback()) {
+  return std::make_unique<StorageDatabaseConnection>(
+      GetTabDbPath(db_dir), sql::DatabaseOptions(),
+      sql::Database::Tag("TabStateStorage"), std::move(on_recovery));
+}
+
 std::unique_ptr<TabStateStorageDatabase> CreateInitializedDatabase(
     base::ScopedTempDir& db_dir) {
   if (!db_dir.CreateUniqueTempDir()) {
@@ -173,12 +191,97 @@ std::unique_ptr<TabStateStorageDatabase> CreateInitializedDatabase(
     return nullptr;
   }
   auto db = std::make_unique<TabStateStorageDatabase>(
-      db_dir.GetPath(), /*support_off_the_record_data=*/false);
+      CreateDatabaseConnection(db_dir),
+      /*support_off_the_record_data=*/false);
   if (!db->Initialize()) {
     ADD_FAILURE() << "Failed to initialize TabStateStorageDatabase.";
     return nullptr;
   }
   return db;
+}
+
+std::vector<uint8_t> SerializeChildrenIds(const std::vector<StorageId>& ids) {
+  tabs_pb::Children proto;
+  for (const auto& id : ids) {
+    StorageIdToTokenProto(id, proto.add_storage_id());
+  }
+  std::vector<uint8_t> bytes(proto.ByteSizeLong());
+  proto.SerializeToArray(bytes.data(), bytes.size());
+  return bytes;
+}
+
+std::vector<uint8_t> SerializeTabStatePayload(int tab_id) {
+  tabs_pb::TabState proto;
+  proto.set_tab_id(tab_id);
+  std::vector<uint8_t> bytes(proto.ByteSizeLong());
+  proto.SerializeToArray(bytes.data(), bytes.size());
+  return bytes;
+}
+
+std::vector<uint8_t> SerializeTabStripPayload(StorageId active_id) {
+  tabs_pb::TabStripCollectionState proto;
+  StorageIdToTokenProto(active_id, proto.mutable_active_tab_storage_id());
+  std::vector<uint8_t> bytes(proto.ByteSizeLong());
+  proto.SerializeToArray(bytes.data(), bytes.size());
+  return bytes;
+}
+
+void SeedSingleTabTree(TabStateStorageDatabase& db,
+                       std::string_view window_tag,
+                       int tab_id) {
+  StorageId root_id = StorageId::Create();
+  StorageId unpinned_id = StorageId::Create();
+  StorageId tab_storage_id = StorageId::Create();
+  auto* tx = db.CreateTransaction();
+  EXPECT_TRUE(db.SaveNode(tx, root_id, window_tag, false,
+                          TabStorageType::kTabStrip,
+                          SerializeTabStripPayload(tab_storage_id),
+                          SerializeChildrenIds({unpinned_id})));
+  EXPECT_TRUE(db.SaveNode(tx, unpinned_id, window_tag, false,
+                          TabStorageType::kUnpinned, {},
+                          SerializeChildrenIds({tab_storage_id})));
+  EXPECT_TRUE(db.SaveNode(tx, tab_storage_id, window_tag, false,
+                          TabStorageType::kTab,
+                          SerializeTabStatePayload(tab_id), {}));
+  EXPECT_TRUE(db.CloseTransaction(tx));
+}
+
+struct WindowTabSeed {
+  std::string_view window_tag;
+  int tab_id;
+};
+
+std::unique_ptr<TabStateStorageDatabase> SeedAndCorruptIndexDatabase(
+    base::ScopedTempDir& db_dir,
+    const std::vector<WindowTabSeed>& seeds,
+    std::vector<bool>* recovery_razed_events) {
+  {
+    std::unique_ptr<TabStateStorageDatabase> db =
+        CreateInitializedDatabase(db_dir);
+    if (!db) {
+      return nullptr;
+    }
+    for (const auto& seed : seeds) {
+      SeedSingleTabTree(*db, seed.window_tag, seed.tab_id);
+    }
+  }
+  if (!sql::test::CorruptIndexRootPage(GetTabDbPath(db_dir),
+                                       "nodes_window_index")) {
+    ADD_FAILURE() << "Failed to corrupt nodes_window_index.";
+    return nullptr;
+  }
+  auto recovered_db = std::make_unique<TabStateStorageDatabase>(
+      CreateDatabaseConnection(
+          db_dir,
+          base::BindLambdaForTesting([recovery_razed_events](bool razed) {
+            recovery_razed_events->push_back(razed);
+          })),
+      /*support_off_the_record_data=*/false);
+  if (!recovered_db->Initialize()) {
+    ADD_FAILURE() << "Failed to initialize recovered database.";
+    return nullptr;
+  }
+  return recovered_db;
 }
 
 LoadedWindowNodes LoadWindowNodes(TabStateStorageDatabase& db,
@@ -1032,7 +1135,7 @@ TEST_F(TabStateStorageServiceTest,
   ASSERT_TRUE(base::WriteFile(
       db_dir.GetPath().Append(FILE_PATH_LITERAL("Tabs")), "blocking file"));
 
-  TabStateStorageDatabase db(db_dir.GetPath(),
+  TabStateStorageDatabase db(CreateDatabaseConnection(db_dir),
                              /*support_off_the_record_data=*/false);
   EXPECT_FALSE(db.Initialize());
   EXPECT_EQ(db.CreateTransaction(), nullptr);
@@ -1060,12 +1163,10 @@ TEST_F(TabStateStorageServiceTest,
        LoadAllNodes_QueryFailure_EmitsDatabaseError) {
   base::ScopedTempDir db_dir;
   ASSERT_TRUE(db_dir.CreateUniqueTempDir());
-  const base::FilePath db_path = db_dir.GetPath()
-                                     .Append(FILE_PATH_LITERAL("Tabs"))
-                                     .Append(FILE_PATH_LITERAL("TabDB"));
+  const base::FilePath db_path = GetTabDbPath(db_dir);
 
   {
-    TabStateStorageDatabase db(db_dir.GetPath(),
+    TabStateStorageDatabase db(CreateDatabaseConnection(db_dir),
                                /*support_off_the_record_data=*/false);
     ASSERT_TRUE(db.Initialize());
     auto* tx = db.CreateTransaction();
@@ -1076,7 +1177,7 @@ TEST_F(TabStateStorageServiceTest,
   }
   ASSERT_TRUE(sql::test::CorruptIndexRootPage(db_path, "nodes_window_index"));
 
-  TabStateStorageDatabase db(db_dir.GetPath(),
+  TabStateStorageDatabase db(CreateDatabaseConnection(db_dir),
                              /*support_off_the_record_data=*/false);
   ASSERT_TRUE(db.Initialize());
   LoadedWindowNodes loaded = LoadWindowNodes(db, "test_window");
@@ -1085,6 +1186,27 @@ TEST_F(TabStateStorageServiceTest,
   ASSERT_EQ(loaded.data->GetLoadingContext().warnings().size(), 1u);
   EXPECT_EQ(loaded.data->GetLoadingContext().warnings()[0].status,
             StorageLoadWarningCode::kDatabaseError);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       DatabaseRecovery_CorruptIndexMidTransaction_RollsBackSafelyAndReopens) {
+  base::ScopedTempDir db_dir;
+  std::vector<bool> recovery_razed_events;
+  std::unique_ptr<TabStateStorageDatabase> recovered_db =
+      SeedAndCorruptIndexDatabase(db_dir, {{"test_window", 55}},
+                                  &recovery_razed_events);
+  ASSERT_NE(recovered_db, nullptr);
+
+  auto* tx = recovered_db->CreateTransaction();
+  ASSERT_NE(tx, nullptr);
+  ASSERT_FALSE(tx->HasFailed());
+  EXPECT_FALSE(
+      recovered_db->ClearNodesForWindowExcept(tx, "test_window", false, {}));
+  tx->MarkFailed();
+  EXPECT_FALSE(recovered_db->CloseTransaction(tx));
+  EXPECT_EQ(recovery_razed_events, std::vector<bool>{false});
+
+  EXPECT_EQ(1, recovered_db->CountTabsForWindow("test_window", false));
 }
 
 }  // namespace

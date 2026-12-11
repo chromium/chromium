@@ -10,14 +10,17 @@
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/task/thread_pool.h"
+#include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_package.h"
 #include "chrome/browser/tab/tab_state_storage_database.h"
 #include "chrome/browser/tab/tab_state_storage_updater.h"
+#include "sql/database.h"
 
 namespace tabs {
 
@@ -53,8 +56,13 @@ TabStateStorageBackend::~TabStateStorageBackend() {
 }
 
 void TabStateStorageBackend::Initialize() {
+  CHECK(!profile_path_.empty());
+  auto connection = std::make_unique<StorageDatabaseConnection>(
+      profile_path_.Append(FILE_PATH_LITERAL("Tabs"))
+          .Append(FILE_PATH_LITERAL("TabDB")),
+      sql::DatabaseOptions(), sql::Database::Tag("TabStateStorage"));
   database_ = std::make_unique<TabStateStorageDatabase>(
-      profile_path_, support_off_the_record_data_);
+      std::move(connection), support_off_the_record_data_);
   db_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&TabStateStorageDatabase::Initialize,

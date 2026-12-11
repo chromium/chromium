@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/test/task_environment.h"
 #include "base/token.h"
@@ -17,15 +18,28 @@
 #include "chrome/browser/tab/protocol/tab_state.pb.h"
 #include "chrome/browser/tab/protocol/tab_strip_collection_state.pb.h"
 #include "chrome/browser/tab/restore_entity_tracker.h"
+#include "chrome/browser/tab/storage_database_connection.h"
 #include "chrome/browser/tab/storage_id.h"
 #include "chrome/browser/tab/tab_group_collection_data.h"
 #include "chrome/browser/tab/tab_state_storage_database.h"
 #include "chrome/browser/tab/tab_storage_type.h"
 #include "components/tab_groups/tab_group_color.h"
+#include "sql/database.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace tabs {
+namespace {
+
+std::unique_ptr<StorageDatabaseConnection> CreateDatabaseConnection(
+    const base::FilePath& profile_path) {
+  return std::make_unique<StorageDatabaseConnection>(
+      profile_path.Append(FILE_PATH_LITERAL("Tabs"))
+          .Append(FILE_PATH_LITERAL("TabDB")),
+      sql::DatabaseOptions(), sql::Database::Tag("TabStateStorage"));
+}
+
+}  // namespace
 
 class TestRestoreEntityTracker : public RestoreEntityTracker {
  public:
@@ -125,7 +139,8 @@ class StorageLoadedDataTest : public ::testing::Test {
   void SetUp() override {
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     db_ = std::make_unique<TabStateStorageDatabase>(
-        temp_dir_.GetPath(), /*support_off_the_record_data=*/false);
+        CreateDatabaseConnection(temp_dir_.GetPath()),
+        /*support_off_the_record_data=*/false);
     ASSERT_TRUE(db_->Initialize());
   }
 
@@ -838,8 +853,9 @@ TEST(StorageLoadedDataBuilderTest,
   base::test::TaskEnvironment task_environment;
   base::ScopedTempDir closed_dir;
   ASSERT_TRUE(closed_dir.CreateUniqueTempDir());
-  TabStateStorageDatabase closed_db(closed_dir.GetPath(),
-                                    /*support_off_the_record_data=*/false);
+  TabStateStorageDatabase closed_db(
+      CreateDatabaseConnection(closed_dir.GetPath()),
+      /*support_off_the_record_data=*/false);
   ASSERT_EQ(closed_db.CreateTransaction(), nullptr);
 
   StorageId root_id = StorageId::Create();
