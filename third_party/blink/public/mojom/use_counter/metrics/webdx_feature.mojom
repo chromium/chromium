@@ -538,6 +538,7 @@ enum WebDXFeature {
   kSharedWorkers = 474,
   kWasmJspi = 475,
   kProgressFunction = 476,
+  kSiblingCount = 477,
 
   // Add new features immediately above this line. Don't change assigned
   // numbers of any item, and don't reuse removed slots.

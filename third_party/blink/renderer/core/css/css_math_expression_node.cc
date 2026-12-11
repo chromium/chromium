@@ -4660,6 +4660,10 @@ class CSSMathExpressionNodeParser {
     if (function_id == CSSValueID::kRangeIndex) {
       return MakeGarbageCollected<CSSMathExpressionRangeIndexFunction>();
     }
+    if (function_id == CSSValueID::kSiblingCount ||
+        function_id == CSSValueID::kSiblingIndex) {
+      context_.Count(WebDXFeature::kSiblingCount);
+    }
     cssvalue::CSSScopedKeywordValue* scoped_function =
         MakeGarbageCollected<cssvalue::CSSScopedKeywordValue>(function_id);
     return MakeGarbageCollected<CSSMathExpressionSiblingFunction>(
