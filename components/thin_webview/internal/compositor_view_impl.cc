@@ -66,7 +66,13 @@ CompositorViewImpl::CompositorViewImpl(
       SkColor4f::FromColor(background_color.value()));
 }
 
-CompositorViewImpl::~CompositorViewImpl() = default;
+CompositorViewImpl::~CompositorViewImpl() {
+  // Preserve child surface controls so the last rendered frame remains visible
+  // until Android destroys the host SurfaceView (e.g. during Activity
+  // recreation, when ThinWebView is destroyed before the old window is
+  // replaced).
+  compositor_->PreserveChildSurfaceControls();
+}
 
 void CompositorViewImpl::SurfaceCreated(JNIEnv* env) {
   compositor_->SetRootLayer(root_layer_);
