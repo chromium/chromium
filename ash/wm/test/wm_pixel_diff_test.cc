@@ -24,6 +24,7 @@
 #include "ash/wm/window_cycle/window_cycle_controller.h"
 #include "ash/wm/window_cycle/window_cycle_list.h"
 #include "ash/wm/window_cycle/window_cycle_view.h"
+#include "ash/wm/window_restore/informed_restore_constants.h"
 #include "ash/wm/window_restore/informed_restore_contents_data.h"
 #include "ash/wm/window_restore/informed_restore_controller.h"
 #include "ash/wm/window_state.h"
@@ -34,6 +35,7 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/window.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/widget/widget.h"
 
 namespace ash {
@@ -220,6 +222,37 @@ TEST_P(WmPixelDiffTest, InformedRestoreNoScreenshotDialog) {
       GenerateScreenshotName("informed_restore_no_screenshot"),
       /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 3 : 1,
       widget));
+}
+
+TEST_P(WmPixelDiffTest, InformedRestoreWithScreenshotDialog) {
+  ash::Shell::Get()->session_controller()->GetActivePrefService()->SetBoolean(
+      prefs::kShowInformedRestoreOnboarding, false);
+
+  UpdateDisplay("1600x1000");
+
+  auto data = std::make_unique<InformedRestoreContentsData>();
+  data->image = CreateSolidColorTestImage(
+      gfx::Size(informed_restore::kPreviewContainerWidth, 215), SK_ColorBLUE);
+  data->apps_infos.emplace_back(app_constants::kChromeAppId, "Chrome",
+                                /*window_id=*/1);
+  for (int i = 2; i < 8; ++i) {
+    data->apps_infos.emplace_back(
+        "test_id", base::StrCat({"Window ", base::NumberToString(i)}),
+        /*window_id=*/i);
+  }
+
+  Shell::Get()->informed_restore_controller()->MaybeStartInformedRestoreSession(
+      std::move(data));
+  WaitForOverviewEntered();
+
+  OverviewGrid* grid = GetOverviewGridForRoot(Shell::GetPrimaryRootWindow());
+  ASSERT_TRUE(grid);
+  auto* widget = OverviewGridTestApi(grid).informed_restore_widget();
+  ASSERT_TRUE(widget);
+
+  EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
+      GenerateScreenshotName("informed_restore_with_screenshot"),
+      /*revision_number=*/0, widget));
 }
 
 }  // namespace ash
