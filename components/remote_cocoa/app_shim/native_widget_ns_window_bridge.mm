@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 
 #include "base/apple/bridging.h"
 #import "base/apple/foundation_util.h"
@@ -2102,7 +2103,10 @@ void NativeWidgetNSWindowBridge::SetActivationIndependence(bool independence) {
 void NativeWidgetNSWindowBridge::SetAspectRatio(
     const gfx::SizeF& aspect_ratio,
     const gfx::Size& excluded_margin) {
-  DCHECK(!aspect_ratio.IsEmpty());
+  if (aspect_ratio.IsEmpty()) {
+    [window_delegate_ setAspectRatio:std::nullopt excludedMargin:gfx::Size()];
+    return;
+  }
   [window_delegate_ setAspectRatio:aspect_ratio.width() / aspect_ratio.height()
                     excludedMargin:excluded_margin];
 }

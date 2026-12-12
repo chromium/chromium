@@ -150,9 +150,18 @@
   DCHECK(!_parent->target_fullscreen_state());
 }
 
-- (void)setAspectRatio:(float)aspectRatio
+- (void)setAspectRatio:(std::optional<float>)aspectRatio
         excludedMargin:(const gfx::Size&)excludedMargin {
-  _aspectRatio = aspectRatio;
+  if (!aspectRatio.has_value()) {
+    _aspectRatio.reset();
+    _excludedMargin = gfx::Size();
+    _resizingHorizontally.reset();
+    return;
+  }
+  if (!std::isfinite(*aspectRatio) || *aspectRatio <= 0.0f) {
+    return;
+  }
+  _aspectRatio = *aspectRatio;
   _excludedMargin = excludedMargin;
 }
 

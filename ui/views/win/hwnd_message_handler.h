@@ -214,9 +214,10 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // that no display was specified, so the current display may be used.
   virtual void SetFullscreen(bool fullscreen, int64_t target_display_id);
 
-  // Updates the aspect ratio of the window.
-  virtual void SetAspectRatio(float aspect_ratio,
-                              const gfx::Size& excluded_mar);
+  // Updates the aspect ratio of the window. Passing `std::nullopt` resets the
+  // aspect ratio constraint.
+  virtual void SetAspectRatio(std::optional<float> aspect_ratio,
+                              const gfx::Size& excluded_margin);
 
   // Updates the window style to reflect whether it can be resized or maximized.
   virtual void SizeConstraintsChanged();

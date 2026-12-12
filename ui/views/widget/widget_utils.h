@@ -15,6 +15,10 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
+namespace gfx {
+class SizeF;
+}
+
 namespace ui {
 class Layer;
 }
@@ -72,6 +76,10 @@ struct VIEWS_EXPORT LayerRelation {
 // Analyzes the relationship between two layers in the layer tree.
 VIEWS_EXPORT LayerRelation GetLayerRelation(ui::Layer* first,
                                             ui::Layer* second);
+
+// Returns true if `aspect_ratio` has finite positive dimensions and a finite
+// positive width-to-height ratio.
+VIEWS_EXPORT bool IsValidAspectRatio(const gfx::SizeF& aspect_ratio);
 
 }  // namespace views
 

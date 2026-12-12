@@ -8,6 +8,7 @@
 #import <Cocoa/Cocoa.h>
 #include <CoreFoundation/CoreFoundation.h>
 
+#include <algorithm>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -44,6 +45,8 @@
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/clamp_float_geometry.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #import "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/native_theme/native_theme.h"
@@ -59,6 +62,7 @@
 #include "ui/views/widget/native_widget_delegate.h"
 #include "ui/views/widget/widget_aura_utils.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/widget/widget_utils.h"
 #include "ui/views/window/native_frame_view_mac.h"
 
 using remote_cocoa::mojom::WindowVisibilityState;
@@ -968,9 +972,19 @@ void NativeWidgetMac::SetAspectRatio(const gfx::SizeF& aspect_ratio,
   if (!GetNSWindowMojo()) {
     return;
   }
+  if (aspect_ratio.IsEmpty()) {
+    GetNSWindowMojo()->SetAspectRatio(gfx::SizeF(), gfx::Size());
+    return;
+  }
+  if (!IsValidAspectRatio(aspect_ratio)) {
+    return;
+  }
   gfx::SizeF sanitized_aspect_ratio(
       std::max(0.0f, gfx::ClampFloatGeometry(aspect_ratio.width())),
       std::max(0.0f, gfx::ClampFloatGeometry(aspect_ratio.height())));
+  if (sanitized_aspect_ratio.IsEmpty()) {
+    return;
+  }
   GetNSWindowMojo()->SetAspectRatio(sanitized_aspect_ratio, excluded_margin);
 }
 

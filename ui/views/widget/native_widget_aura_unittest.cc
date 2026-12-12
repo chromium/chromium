@@ -4,6 +4,7 @@
 
 #include "ui/views/widget/native_widget_aura.h"
 
+#include <limits>
 #include <memory>
 #include <utility>
 
@@ -33,6 +34,8 @@
 #include "ui/events/event_utils.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/widget_test.h"
@@ -1321,6 +1324,49 @@ TEST_F(NativeWidgetAuraTest, ShowWithSynchronousWindowDestruction) {
   // The NativeWidgetAura is deleted inside window_->Show(); the tail of
   // NativeWidgetAura::Show() must not touch |this| afterwards.
   widget->Show();
+}
+
+TEST_F(NativeWidgetAuraTest, SetAspectRatioResetsWhenEmpty) {
+  Widget widget;
+  NativeWidgetAura* native_widget = Init(root_window(), &widget);
+  aura::Window* window = widget.GetNativeWindow();
+  ASSERT_TRUE(window);
+  EXPECT_EQ(nullptr, window->GetProperty(aura::client::kAspectRatio));
+
+  constexpr gfx::SizeF kAspectRatio(2.0f, 1.0f);
+  widget.SetAspectRatio(kAspectRatio);
+  ASSERT_NE(nullptr, window->GetProperty(aura::client::kAspectRatio));
+  EXPECT_EQ(kAspectRatio, *window->GetProperty(aura::client::kAspectRatio));
+
+  // Non-finite ratios are ignored without clearing the active aspect ratio,
+  // both via Widget and directly on NativeWidgetAura.
+  gfx::SizeF nan_size(1.0f, 1.0f);
+  nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+  for (const gfx::SizeF& invalid_size : {
+           gfx::SizeF(std::numeric_limits<float>::infinity(), 1.0f),
+           gfx::SizeF(1.0f, std::numeric_limits<float>::infinity()),
+           gfx::SizeF(std::numeric_limits<float>::infinity(),
+                      std::numeric_limits<float>::infinity()),
+           nan_size,
+       }) {
+    widget.SetAspectRatio(invalid_size);
+    ASSERT_NE(nullptr, window->GetProperty(aura::client::kAspectRatio));
+    EXPECT_EQ(kAspectRatio, *window->GetProperty(aura::client::kAspectRatio));
+
+    native_widget->SetAspectRatio(invalid_size, gfx::Size());
+    ASSERT_NE(nullptr, window->GetProperty(aura::client::kAspectRatio));
+    EXPECT_EQ(kAspectRatio, *window->GetProperty(aura::client::kAspectRatio));
+  }
+
+  // Empty sizes clear the aspect ratio property.
+  for (const gfx::SizeF& empty_size :
+       {gfx::SizeF(), gfx::SizeF(0.0f, 100.0f), gfx::SizeF(100.0f, 0.0f)}) {
+    widget.SetAspectRatio(kAspectRatio);
+    ASSERT_NE(nullptr, window->GetProperty(aura::client::kAspectRatio));
+
+    widget.SetAspectRatio(empty_size);
+    EXPECT_EQ(nullptr, window->GetProperty(aura::client::kAspectRatio));
+  }
 }
 
 }  // namespace views

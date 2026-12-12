@@ -1081,7 +1081,8 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // widget, will be `aspect_ratio`.
   //
   // Once set, some platforms ensure the content will only size to integer
-  // multiples of |aspect_ratio|.
+  // multiples of `aspect_ratio`. Passing an empty `aspect_ratio` resets the
+  // aspect ratio constraint.
   void SetAspectRatio(const gfx::SizeF& aspect_ratio);
 
   // Flashes the frame of the window to draw attention to it. Currently only

@@ -5,10 +5,12 @@
 #include "ui/views/widget/widget_utils.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <vector>
 
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/views/widget/widget.h"
 
 #if defined(USE_AURA)
@@ -106,6 +108,16 @@ LayerRelation GetLayerRelation(ui::Layer* first, ui::Layer* second) {
   }
 
   return relation;
+}
+
+bool IsValidAspectRatio(const gfx::SizeF& aspect_ratio) {
+  if (!std::isfinite(aspect_ratio.width()) ||
+      !std::isfinite(aspect_ratio.height()) || aspect_ratio.width() <= 0.0f ||
+      aspect_ratio.height() <= 0.0f) {
+    return false;
+  }
+  const float ratio = aspect_ratio.width() / aspect_ratio.height();
+  return std::isfinite(ratio) && ratio > 0.0f;
 }
 
 }  // namespace views

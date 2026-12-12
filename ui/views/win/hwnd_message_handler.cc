@@ -12,6 +12,8 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cmath>
+#include <optional>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -1210,14 +1212,20 @@ void HWNDMessageHandler::SetFullscreen(bool fullscreen,
   }
 }
 
-void HWNDMessageHandler::SetAspectRatio(float aspect_ratio,
+void HWNDMessageHandler::SetAspectRatio(std::optional<float> aspect_ratio,
                                         const gfx::Size& excluded_margin) {
-  // If the aspect ratio is not in the valid range, do nothing.
-  // TODO(crbug.com/593751469): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK_GT(aspect_ratio, 0.0f);
+  if (!aspect_ratio.has_value()) {
+    aspect_ratio_.reset();
+    excluded_margin_dip_ = gfx::Size();
+    return;
+  }
 
-  aspect_ratio_ = aspect_ratio;
+  // If the aspect ratio is not in the valid range, do nothing.
+  if (!std::isfinite(*aspect_ratio) || *aspect_ratio <= 0.0f) {
+    return;
+  }
+
+  aspect_ratio_ = *aspect_ratio;
   excluded_margin_dip_ = excluded_margin;
 
   // When the aspect ratio is set, size the window to adhere to it. This keeps

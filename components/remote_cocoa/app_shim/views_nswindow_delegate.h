@@ -5,10 +5,11 @@
 #ifndef COMPONENTS_REMOTE_COCOA_APP_SHIM_VIEWS_NSWINDOW_DELEGATE_H_
 #define COMPONENTS_REMOTE_COCOA_APP_SHIM_VIEWS_NSWINDOW_DELEGATE_H_
 
-#include "base/memory/raw_ptr.h"
-
 #import <Cocoa/Cocoa.h>
 
+#include <optional>
+
+#include "base/memory/raw_ptr.h"
 #include "components/remote_cocoa/app_shim/remote_cocoa_app_shim_export.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -61,12 +62,14 @@ REMOTE_COCOA_APP_SHIM_EXPORT
 - (void)onActiveSpaceChanged:(NSNotification*)notification;
 
 // Set the aspect ratio of the window. Window resizes will be constrained in an
-// attempt to maintain the aspect ratio.
+// attempt to maintain the aspect ratio. Passing `std::nullopt` resets the
+// aspect ratio constraint.
+//
 // Cocoa provides this functionality via the [NSWindow aspectRatio] property,
 // but its implementation prioritizes the aspect ratio over the minimum size:
 // one of the dimensions can go below the minimum size if that's what it takes
 // to maintain the aspect ratio. This is unacceptable for us.
-- (void)setAspectRatio:(float)aspectRatio
+- (void)setAspectRatio:(std::optional<float>)aspectRatio
         excludedMargin:(const gfx::Size&)excludedMargin;
 
 @end

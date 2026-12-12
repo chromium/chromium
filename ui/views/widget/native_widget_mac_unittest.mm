@@ -6,6 +6,7 @@
 
 #import <Cocoa/Cocoa.h>
 
+#include <limits>
 #include <vector>
 
 #import "base/apple/foundation_util.h"
@@ -54,6 +55,8 @@
 #include "ui/display/screen.h"
 #import "ui/events/test/cocoa_test_event_utils.h"
 #include "ui/events/test/event_generator.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #import "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
@@ -4541,6 +4544,67 @@ TEST_F(NativeWidgetMacTest, ImmersiveFullscreenWithTransparentTitlebar) {
   bridge->DisableImmersiveFullscreen();
   EXPECT_FALSE(bridge->ImmersiveFullscreenEnabled());
   EXPECT_EQ(accessory_count, window.titlebarAccessoryViewControllers.count);
+
+  widget->CloseNow();
+}
+
+TEST_F(NativeWidgetMacTest, SetAspectRatioResetsWhenEmpty) {
+  Widget* widget = CreateTopLevelPlatformWidget();
+  widget->SetBounds(gfx::Rect(100, 100, 400, 200));
+  widget->Show();
+  NSWindow* window = widget->GetNativeWindow().GetNativeNSWindow();
+  id<NSWindowDelegate> delegate = [window delegate];
+  ASSERT_TRUE(delegate);
+
+  constexpr gfx::SizeF kAspectRatio(2.0f, 1.0f);
+  const NSSize target_size = NSMakeSize(400, 400);
+
+  // Initially resizing is unconstrained.
+  EXPECT_TRUE(NSEqualSizes(
+      [delegate windowWillResize:window toSize:target_size], target_size));
+
+  // Setting a 2:1 aspect ratio constrains resizing.
+  widget->SetAspectRatio(kAspectRatio);
+  const NSSize constrained_size = [delegate windowWillResize:window
+                                                      toSize:target_size];
+  ASSERT_FALSE(NSEqualSizes(constrained_size, target_size));
+
+  // Non-finite ratios are ignored without modifying or clearing the active
+  // aspect ratio, both via Widget and directly on NativeWidgetMac. Construct a
+  // NaN component via InvScale because gfx::SizeF's constructor clamps NaN to
+  // 0 (empty).
+  gfx::SizeF nan_size(1.0f, 1.0f);
+  nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+  for (const gfx::SizeF& invalid_size : {
+           gfx::SizeF(std::numeric_limits<float>::infinity(), 1.0f),
+           gfx::SizeF(1.0f, std::numeric_limits<float>::infinity()),
+           gfx::SizeF(std::numeric_limits<float>::infinity(),
+                      std::numeric_limits<float>::infinity()),
+           nan_size,
+       }) {
+    widget->SetAspectRatio(invalid_size);
+    EXPECT_TRUE(NSEqualSizes([delegate windowWillResize:window
+                                                 toSize:target_size],
+                             constrained_size));
+    widget->native_widget_private()->SetAspectRatio(invalid_size, gfx::Size());
+    EXPECT_TRUE(NSEqualSizes([delegate windowWillResize:window
+                                                 toSize:target_size],
+                             constrained_size));
+  }
+
+  // Passing an empty aspect ratio resets the constraint so resizing is no
+  // longer constrained.
+  for (const gfx::SizeF& empty_size :
+       {gfx::SizeF(), gfx::SizeF(0.0f, 100.0f), gfx::SizeF(100.0f, 0.0f)}) {
+    widget->SetAspectRatio(kAspectRatio);
+    ASSERT_TRUE(NSEqualSizes([delegate windowWillResize:window
+                                                 toSize:target_size],
+                             constrained_size));
+
+    widget->SetAspectRatio(empty_size);
+    EXPECT_TRUE(NSEqualSizes(
+        [delegate windowWillResize:window toSize:target_size], target_size));
+  }
 
   widget->CloseNow();
 }

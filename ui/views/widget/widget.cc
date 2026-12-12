@@ -45,6 +45,8 @@
 #include "ui/events/event_utils.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/accessibility/tree/widget_ax_manager.h"
@@ -1415,6 +1417,14 @@ void Widget::SetOpacity(float opacity) {
 
 void Widget::SetAspectRatio(const gfx::SizeF& aspect_ratio) {
   if (!native_widget_) {
+    return;
+  }
+
+  if (aspect_ratio.IsEmpty()) {
+    native_widget_->SetAspectRatio(aspect_ratio, gfx::Size());
+    return;
+  }
+  if (!IsValidAspectRatio(aspect_ratio)) {
     return;
   }
 

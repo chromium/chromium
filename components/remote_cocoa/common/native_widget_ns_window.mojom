@@ -256,9 +256,10 @@ interface NativeWidgetNSWindow {
   // NSWindows is set as well.
   SetActivationIndependence(bool independence);
 
-  // Set the aspect ratio of the NSWindow. `aspect_ratio` must not be empty.
-  // The aspect ratio refers to the client area only; system-drawn window
-  // decorations like a title bar are not considered in the aspect ratio.
+  // Set the aspect ratio of the NSWindow. Passing an empty `aspect_ratio`
+  // resets the aspect ratio constraint. The aspect ratio refers to the client
+  // area only; system-drawn window decorations like a title bar are not
+  // considered in the aspect ratio.
   //
   // `excluded_margin` is the amount of client area to ignore when computing
   // the aspect ratio.  This allows for client-drawn window decorations to be

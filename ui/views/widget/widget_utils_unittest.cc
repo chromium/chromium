@@ -4,10 +4,12 @@
 
 #include "ui/views/widget/widget_utils.h"
 
+#include <limits>
 #include <memory>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/compositor/layer.h"
+#include "ui/gfx/geometry/size_f.h"
 
 namespace views {
 
@@ -113,6 +115,44 @@ TEST_F(WidgetUtilsTest, GetLayerRelation_Nullptr) {
   EXPECT_EQ(relation.common_parent, nullptr);
   EXPECT_EQ(relation.ancestor_of_first, nullptr);
   EXPECT_EQ(relation.ancestor_of_second, nullptr);
+}
+
+TEST_F(WidgetUtilsTest, IsValidAspectRatioValid) {
+  EXPECT_TRUE(IsValidAspectRatio(gfx::SizeF(2.0f, 1.0f)));
+  EXPECT_TRUE(IsValidAspectRatio(gfx::SizeF(1.0f, 2.0f)));
+}
+
+TEST_F(WidgetUtilsTest, IsValidAspectRatioEmpty) {
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF()));
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(0.0f, 1.0f)));
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(1.0f, 0.0f)));
+}
+
+TEST_F(WidgetUtilsTest, IsValidAspectRatioNonfinite) {
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(kInf, 1.0f)));
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(1.0f, kInf)));
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(kInf, kInf)));
+
+  gfx::SizeF nan_size(1.0f, 1.0f);
+  nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+  EXPECT_FALSE(IsValidAspectRatio(nan_size));
+}
+
+TEST_F(WidgetUtilsTest, IsValidAspectRatioNegative) {
+  // Negative components are reachable via InvScale.
+  gfx::SizeF negative_size(2.0f, 1.0f);
+  negative_size.InvScale(-1.0f);
+  EXPECT_FALSE(IsValidAspectRatio(negative_size));
+}
+
+TEST_F(WidgetUtilsTest, IsValidAspectRatioOverflowAndUnderflow) {
+  constexpr float kMax = std::numeric_limits<float>::max();
+  EXPECT_FALSE(IsValidAspectRatio(gfx::SizeF(kMax, 1.0e-5f)));
+
+  gfx::SizeF underflow_size(1.0f, kMax);
+  underflow_size.InvScale(1.0e10f, 1.0f);
+  EXPECT_FALSE(IsValidAspectRatio(underflow_size));
 }
 
 }  // namespace views

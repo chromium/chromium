@@ -48,6 +48,7 @@
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/native_theme/native_theme_aura.h"
 #include "ui/views/buildflags.h"
@@ -61,6 +62,7 @@
 #include "ui/views/widget/tooltip_manager_aura.h"
 #include "ui/views/widget/widget_aura_utils.h"
 #include "ui/views/widget/widget_delegate.h"
+#include "ui/views/widget/widget_utils.h"
 #include "ui/views/widget/window_reorderer.h"
 #include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/core/scoped_animation_disabler.h"
@@ -955,15 +957,22 @@ void NativeWidgetAura::SetOpacity(float opacity) {
 
 void NativeWidgetAura::SetAspectRatio(const gfx::SizeF& aspect_ratio,
                                       const gfx::Size& excluded_margin) {
-  CHECK(!aspect_ratio.IsEmpty(), base::NotFatalUntil::M163);
+  if (!window_) {
+    return;
+  }
+  if (aspect_ratio.IsEmpty()) {
+    window_->ClearProperty(aura::client::kAspectRatio);
+    return;
+  }
+  if (!IsValidAspectRatio(aspect_ratio)) {
+    return;
+  }
   if (excluded_margin.width() > 0 || excluded_margin.height() > 0) {
     NOTIMPLEMENTED_LOG_ONCE();
   }
-  if (window_) {
-    // aura::client::kAspectRatio is owned, which allows for passing by value.
-    window_->SetProperty(aura::client::kAspectRatio, aspect_ratio);
-    // TODO(crbug.com/40887946): send `excluded_margin`.
-  }
+  // aura::client::kAspectRatio is owned, which allows for passing by value.
+  window_->SetProperty(aura::client::kAspectRatio, aspect_ratio);
+  // TODO(crbug.com/40887946): send `excluded_margin`.
 }
 
 void NativeWidgetAura::FlashFrame(bool flash) {

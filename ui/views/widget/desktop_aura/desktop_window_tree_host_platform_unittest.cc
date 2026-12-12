@@ -5,17 +5,24 @@
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
 
 #include <array>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <utility>
+#include <vector>
 
+#include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/test/mock_log.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/test/aura_test_utils.h"
@@ -33,11 +40,14 @@
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/platform_window/platform_window.h"
 #include "ui/views/accessible_pane_view.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/default_frame_view.h"
@@ -1039,6 +1049,125 @@ TEST_F(DesktopWindowTreeHostPlatformTest, NoAcceleratedWidget) {
   EXPECT_EQ(host->GetAcceleratedWidget(), gfx::kNullAcceleratedWidget);
   EXPECT_FALSE(aura::WindowTreeHost::GetForAcceleratedWidget(
       gfx::kNullAcceleratedWidget));
+
+  widget->CloseNow();
+}
+
+namespace {
+
+class AspectRatioStubWindow : public ui::StubWindow {
+ public:
+  // `recorded_aspect_ratios` must be non-null and outlive this window.
+  AspectRatioStubWindow(ui::PlatformWindowDelegate* delegate,
+                        gfx::AcceleratedWidget widget,
+                        const gfx::Rect& bounds,
+                        std::vector<gfx::SizeF>* recorded_aspect_ratios)
+      : StubWindow(delegate, false, bounds),
+        recorded_aspect_ratios_(CHECK_DEREF(recorded_aspect_ratios)) {
+    InitDelegateWithWidget(delegate, widget);
+  }
+
+  void SetAspectRatio(const gfx::SizeF& aspect_ratio) override {
+    recorded_aspect_ratios_->push_back(aspect_ratio);
+  }
+
+ private:
+  const raw_ref<std::vector<gfx::SizeF>> recorded_aspect_ratios_;
+};
+
+class AspectRatioPlatformWindowFactoryDelegate
+    : public aura::WindowTreeHostPlatform::
+          PlatformWindowFactoryDelegateForTesting {
+ public:
+  AspectRatioPlatformWindowFactoryDelegate() {
+    aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+        this);
+  }
+  AspectRatioPlatformWindowFactoryDelegate(
+      const AspectRatioPlatformWindowFactoryDelegate&) = delete;
+  AspectRatioPlatformWindowFactoryDelegate& operator=(
+      const AspectRatioPlatformWindowFactoryDelegate&) = delete;
+  ~AspectRatioPlatformWindowFactoryDelegate() override {
+    aura::WindowTreeHostPlatform::SetPlatformWindowFactoryDelegateForTesting(
+        nullptr);
+  }
+
+  std::unique_ptr<ui::PlatformWindow> Create(
+      aura::WindowTreeHostPlatform* host) override {
+    return std::make_unique<AspectRatioStubWindow>(
+        host, ++last_accelerated_widget_, gfx::Rect(100, 100, 100, 100),
+        &recorded_aspect_ratios_);
+  }
+
+  const std::vector<gfx::SizeF>& recorded_aspect_ratios() const {
+    return recorded_aspect_ratios_;
+  }
+
+  void ClearRecordedAspectRatios() { recorded_aspect_ratios_.clear(); }
+
+ private:
+  std::vector<gfx::SizeF> recorded_aspect_ratios_;
+  gfx::AcceleratedWidget last_accelerated_widget_ = gfx::kNullAcceleratedWidget;
+};
+
+}  // namespace
+
+TEST_F(DesktopWindowTreeHostPlatformTest,
+       SetAspectRatioResetsWhenEmptyAndIgnoresInvalid) {
+  AspectRatioPlatformWindowFactoryDelegate
+      scoped_platform_window_factory_delegate;
+
+  std::unique_ptr<Widget> widget = CreateWidgetWithNativeWidget();
+  auto* host_platform = DesktopWindowTreeHostPlatform::GetHostForWidget(
+      widget->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
+  ASSERT_TRUE(host_platform);
+  DesktopWindowTreeHost* host = host_platform;
+
+  constexpr gfx::SizeF kAspectRatio(2.0f, 1.0f);
+  constexpr gfx::Size kExcludedMargin(10, 20);
+
+  // Valid aspect ratios are forwarded to the PlatformWindow.
+  host->SetAspectRatio(kAspectRatio, gfx::Size());
+  EXPECT_THAT(scoped_platform_window_factory_delegate.recorded_aspect_ratios(),
+              testing::ElementsAre(kAspectRatio));
+  scoped_platform_window_factory_delegate.ClearRecordedAspectRatios();
+
+  // Empty sizes are forwarded to PlatformWindow::SetAspectRatio and must not
+  // trigger NOTIMPLEMENTED_LOG_ONCE() even if excluded_margin is non-empty.
+  // Non-finite ratios must be ignored without forwarding or logging.
+  {
+    base::test::MockLog log;
+    EXPECT_CALL(log, Log).Times(testing::AnyNumber());
+    EXPECT_CALL(log, Log(logging::LOGGING_ERROR, testing::_, testing::_,
+                         testing::_, testing::HasSubstr("Not implemented")))
+        .Times(0);
+    log.StartCapturingLogs();
+
+    gfx::SizeF nan_size(1.0f, 1.0f);
+    nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+    for (const gfx::SizeF& invalid_size : {
+             gfx::SizeF(std::numeric_limits<float>::infinity(), 1.0f),
+             gfx::SizeF(1.0f, std::numeric_limits<float>::infinity()),
+             gfx::SizeF(std::numeric_limits<float>::infinity(),
+                        std::numeric_limits<float>::infinity()),
+             nan_size,
+         }) {
+      host->SetAspectRatio(invalid_size, kExcludedMargin);
+    }
+    EXPECT_TRUE(scoped_platform_window_factory_delegate.recorded_aspect_ratios()
+                    .empty());
+
+    constexpr std::array<gfx::SizeF, 3> kEmptySizes = {
+        gfx::SizeF(), gfx::SizeF(0.0f, 100.0f), gfx::SizeF(100.0f, 0.0f)};
+    for (const gfx::SizeF& empty_size : kEmptySizes) {
+      host->SetAspectRatio(empty_size, kExcludedMargin);
+    }
+    EXPECT_THAT(
+        scoped_platform_window_factory_delegate.recorded_aspect_ratios(),
+        testing::ElementsAreArray(kEmptySizes));
+
+    log.StopCapturingLogs();
+  }
 
   widget->CloseNow();
 }

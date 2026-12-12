@@ -237,6 +237,7 @@ class VIEWS_EXPORT NativeWidgetPrivate : public NativeWidget {
   virtual void SetOpacity(float opacity) = 0;
   // The size of the widget will be set such that it is in the same proportion
   // as `aspect_ratio` after subtracting `excluded_margin` from the widget size.
+  // Passing an empty `aspect_ratio` resets the aspect ratio constraint.
   //
   // This allows the aspect ratio to refer to just a subrectangle of the widget,
   // to leave room for, e.g., a client-drawn title bar or window decorations.

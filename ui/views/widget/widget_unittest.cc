@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <algorithm>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -27,6 +28,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "cc/paint/display_item_list.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -53,6 +55,8 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
@@ -6485,6 +6489,49 @@ TEST_P(WidgetSetAspectRatioTest, SetAspectRatioIncludesMargin) {
   const gfx::SizeF aspect_ratio(1.5f, 1.0f);
   EXPECT_CALL(*native_widget(), SetAspectRatio(aspect_ratio, margin()));
   widget()->SetAspectRatio(aspect_ratio);
+}
+
+TEST_P(WidgetSetAspectRatioTest, SetAspectRatioForwardsEmptyAspectRatio) {
+  const gfx::Rect root_view_bounds(0, 0, 100, 200);
+  ASSERT_GT(root_view_bounds.width(), margin().width());
+  ASSERT_GT(root_view_bounds.height(), margin().height());
+  widget()->non_client_view()->SetBoundsRect(root_view_bounds);
+
+  // Empty aspect ratios are forwarded with an empty excluded margin so the
+  // native widget resets its aspect ratio constraint.
+  EXPECT_CALL(*native_widget(), SetAspectRatio(gfx::SizeF(), gfx::Size()));
+  EXPECT_CALL(*native_widget(),
+              SetAspectRatio(gfx::SizeF(0.0f, 1.0f), gfx::Size()));
+  EXPECT_CALL(*native_widget(),
+              SetAspectRatio(gfx::SizeF(1.0f, 0.0f), gfx::Size()));
+  widget()->SetAspectRatio(gfx::SizeF());
+  widget()->SetAspectRatio(gfx::SizeF(0.0f, 1.0f));
+  widget()->SetAspectRatio(gfx::SizeF(1.0f, 0.0f));
+}
+
+TEST_P(WidgetSetAspectRatioTest, SetAspectRatioIgnoresInvalidAspectRatio) {
+  const gfx::Rect root_view_bounds(0, 0, 100, 200);
+  ASSERT_GT(root_view_bounds.width(), margin().width());
+  ASSERT_GT(root_view_bounds.height(), margin().height());
+  widget()->non_client_view()->SetBoundsRect(root_view_bounds);
+
+  EXPECT_CALL(*native_widget(), SetAspectRatio).Times(0);
+
+  constexpr float kInf = std::numeric_limits<float>::infinity();
+  widget()->SetAspectRatio(gfx::SizeF(kInf, 1.0f));
+  widget()->SetAspectRatio(gfx::SizeF(1.0f, kInf));
+  widget()->SetAspectRatio(gfx::SizeF(kInf, kInf));
+
+  gfx::SizeF nan_size(1.0f, 1.0f);
+  nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+  widget()->SetAspectRatio(nan_size);
+
+  gfx::SizeF negative_size(2.0f, 1.0f);
+  negative_size.InvScale(-1.0f);
+  widget()->SetAspectRatio(negative_size);
+
+  constexpr float kMax = std::numeric_limits<float>::max();
+  widget()->SetAspectRatio(gfx::SizeF(kMax, 1.0e-5f));
 }
 
 INSTANTIATE_TEST_SUITE_P(WidgetSetAspectRatioTestInstantiation,

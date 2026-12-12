@@ -9,7 +9,9 @@
 #include <oleacc.h>
 #include <wrl/client.h>
 
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -66,6 +68,7 @@
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/size_f.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/desktop_window_tree_host_win_test_api.h"
@@ -77,6 +80,7 @@
 #include "ui/views/views_features.h"
 #include "ui/views/widget/desktop_aura/desktop_drag_drop_client_win.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
+#include "ui/views/widget/desktop_aura/desktop_window_tree_host.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/win/hwnd_message_handler.h"
@@ -2438,6 +2442,84 @@ TEST_F(DesktopWindowTreeHostWinTest,
 
   EXPECT_EQ(expected,
             ::SendMessage(hwnd, WM_NCHITTEST, 0, MAKELPARAM(pt.x, pt.y)));
+}
+
+TEST_F(DesktopWindowTreeHostWinTest,
+       SetAspectRatioResetsWhenEmptyAndIgnoresInvalid) {
+  Widget widget;
+  Widget::InitParams params = CreateParams(
+      Widget::InitParams::CLIENT_OWNS_WIDGET, Widget::InitParams::TYPE_WINDOW);
+  params.bounds = gfx::Rect(100, 100, 400, 200);
+  widget.Init(std::move(params));
+  widget.Show();
+
+  DesktopWindowTreeHostWin* host_win = static_cast<DesktopWindowTreeHostWin*>(
+      widget.GetNativeWindow()->GetHost());
+  DesktopWindowTreeHost* host = host_win;
+  HWNDMessageHandler* handler =
+      DesktopWindowTreeHostWinTestApi(host_win).GetHwndMessageHandler();
+  HWND hwnd = handler->hwnd();
+
+  auto send_sizing = [hwnd](const gfx::Rect& proposed) {
+    RECT rect = proposed.ToRECT();
+    ::SendMessage(hwnd, WM_SIZING, WMSZ_BOTTOMRIGHT,
+                  reinterpret_cast<LPARAM>(&rect));
+    return gfx::Rect(rect);
+  };
+
+  // Initially resizing is unconstrained.
+  constexpr gfx::Rect kSquareRect(100, 100, 400, 400);
+  EXPECT_EQ(kSquareRect, send_sizing(kSquareRect));
+
+  // Setting a 2:1 aspect ratio constrains interactive WM_SIZING resizes.
+  constexpr gfx::SizeF kAspectRatio(2.0f, 1.0f);
+  host->SetAspectRatio(kAspectRatio, gfx::Size());
+  const gfx::Rect expected_bounds = widget.GetWindowBoundsInScreen();
+  const gfx::Rect constrained_rect = send_sizing(kSquareRect);
+  ASSERT_NE(kSquareRect, constrained_rect);
+
+  // Non-positive and non-finite ratios must be ignored without crashing or
+  // modifying/clearing the active aspect ratio, both via
+  // DesktopWindowTreeHostWin and directly on HWNDMessageHandler.
+  gfx::SizeF nan_size(1.0f, 1.0f);
+  nan_size.InvScale(std::numeric_limits<float>::quiet_NaN());
+  for (const gfx::SizeF& invalid_size : {
+           gfx::SizeF(std::numeric_limits<float>::infinity(), 1.0f),
+           gfx::SizeF(1.0f, std::numeric_limits<float>::infinity()),
+           gfx::SizeF(std::numeric_limits<float>::infinity(),
+                      std::numeric_limits<float>::infinity()),
+           nan_size,
+       }) {
+    host->SetAspectRatio(invalid_size, gfx::Size());
+    EXPECT_EQ(expected_bounds, widget.GetWindowBoundsInScreen());
+    EXPECT_EQ(constrained_rect, send_sizing(kSquareRect));
+  }
+
+  handler->SetAspectRatio(0.0f, gfx::Size());
+  handler->SetAspectRatio(-1.0f, gfx::Size());
+  handler->SetAspectRatio(std::numeric_limits<float>::quiet_NaN(), gfx::Size());
+  handler->SetAspectRatio(std::numeric_limits<float>::infinity(), gfx::Size());
+  EXPECT_EQ(expected_bounds, widget.GetWindowBoundsInScreen());
+  EXPECT_EQ(constrained_rect, send_sizing(kSquareRect));
+
+  // Empty sizes must not trigger CHECKs or divide by zero, must not resize the
+  // window, and must reset the aspect ratio constraint.
+  for (const gfx::SizeF& empty_size :
+       {gfx::SizeF(), gfx::SizeF(0.0f, 100.0f), gfx::SizeF(100.0f, 0.0f)}) {
+    host->SetAspectRatio(kAspectRatio, gfx::Size());
+    ASSERT_EQ(constrained_rect, send_sizing(kSquareRect));
+
+    host->SetAspectRatio(empty_size, gfx::Size());
+    EXPECT_EQ(expected_bounds, widget.GetWindowBoundsInScreen());
+    EXPECT_EQ(kSquareRect, send_sizing(kSquareRect));
+  }
+
+  // Passing std::nullopt directly to HWNDMessageHandler also resets.
+  host->SetAspectRatio(kAspectRatio, gfx::Size());
+  ASSERT_EQ(constrained_rect, send_sizing(kSquareRect));
+  handler->SetAspectRatio(std::nullopt, gfx::Size());
+  EXPECT_EQ(expected_bounds, widget.GetWindowBoundsInScreen());
+  EXPECT_EQ(kSquareRect, send_sizing(kSquareRect));
 }
 
 class DesktopWindowTreeHostWinFractionalScaleTest : public DesktopWidgetTest {
