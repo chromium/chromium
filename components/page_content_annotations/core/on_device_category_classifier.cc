@@ -12,6 +12,8 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "components/optimization_guide/core/delivery/optimization_guide_model_provider.h"
@@ -42,25 +44,22 @@ OnDeviceCategoryClassifier::OnDeviceCategoryClassifier(
   if (embedder_metadata_provider) {
     embedder_metadata_observation_.Observe(embedder_metadata_provider);
   }
+  scoped_refptr<base::SequencedTaskRunner> model_executor_task_runner =
+      base::ThreadPool::CreateSequencedTaskRunner(
+          {base::MayBlock(), base::TaskPriority::BEST_EFFORT});
   category_classifier_model_handlers_[CategoryType::kEducation] =
       std::make_unique<CategoryClassifierModelHandler>(
           optimization_guide::proto::OPTIMIZATION_TARGET_EDU_CLASSIFIER,
-          optimization_guide_model_provider_,
-          base::ThreadPool::CreateSequencedTaskRunner(
-              {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+          optimization_guide_model_provider_, model_executor_task_runner);
   category_classifier_model_handlers_[CategoryType::kShopping] =
       std::make_unique<CategoryClassifierModelHandler>(
           optimization_guide::proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER,
-          optimization_guide_model_provider_,
-          base::ThreadPool::CreateSequencedTaskRunner(
-              {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+          optimization_guide_model_provider_, model_executor_task_runner);
   if (base::FeatureList::IsEnabled(features::kOnDeviceTravelClassifier)) {
     category_classifier_model_handlers_[CategoryType::kTravel] =
         std::make_unique<CategoryClassifierModelHandler>(
             optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER,
-            optimization_guide_model_provider_,
-            base::ThreadPool::CreateSequencedTaskRunner(
-                {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
+            optimization_guide_model_provider_, model_executor_task_runner);
   }
 }
 

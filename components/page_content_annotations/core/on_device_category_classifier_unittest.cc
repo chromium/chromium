@@ -202,14 +202,7 @@ TEST_F(OnDeviceCategoryClassifierTravelEnabledTest,
   optimization_guide::proto::Any wrapped_metadata =
       optimization_guide::AnyWrapProto(metadata);
 
-  // Use a real TFLite model only for Travel so XNNPACK initializes on a single
-  // worker thread (avoiding upstream xnn_initialize TSan races across sibling
-  // sequences) while still verifying Edu and Shopping handlers execute.
-  optimization_guide::ModelInfo dummy_model_info = {
-      .model_file_path = base::FilePath(FILE_PATH_LITERAL("model.tflite")),
-      .model_metadata = wrapped_metadata,
-  };
-  optimization_guide::ModelInfo travel_model_info = {
+  optimization_guide::ModelInfo model_info = {
       .model_file_path =
           test_data_dir
               .AppendASCII("components/test/data/page_content_annotations")
@@ -219,13 +212,13 @@ TEST_F(OnDeviceCategoryClassifierTravelEnabledTest,
 
   model_provider_->PushModel(
       optimization_guide::proto::OPTIMIZATION_TARGET_EDU_CLASSIFIER,
-      dummy_model_info);
+      model_info);
   model_provider_->PushModel(
       optimization_guide::proto::OPTIMIZATION_TARGET_SHOPPING_CLASSIFIER,
-      dummy_model_info);
+      model_info);
   model_provider_->PushModel(
       optimization_guide::proto::OPTIMIZATION_TARGET_TRAVEL_CLASSIFIER,
-      travel_model_info);
+      model_info);
 
   std::vector<float> data(768, 0.0f);
   data[0] = 1.0f;
@@ -235,9 +228,12 @@ TEST_F(OnDeviceCategoryClassifierTravelEnabledTest,
   classifier_->ClassifyTextEmbeddings(&embedding, {}, future.GetCallback());
 
   ASSERT_TRUE(future.Wait());
-  EXPECT_THAT(future.Get(),
-              testing::UnorderedElementsAre(testing::Field(
-                  &Category::category_type, CategoryType::kTravel)));
+  EXPECT_THAT(
+      future.Get(),
+      testing::UnorderedElementsAre(
+          testing::Field(&Category::category_type, CategoryType::kEducation),
+          testing::Field(&Category::category_type, CategoryType::kShopping),
+          testing::Field(&Category::category_type, CategoryType::kTravel)));
 
   histogram_tester.ExpectTotalCount(
       "OptimizationGuide.ModelExecutor.TaskExecutionLatency.EduClassifier", 1);
