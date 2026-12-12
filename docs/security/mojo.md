@@ -208,6 +208,42 @@ the previous section), then such data should be verified before being used.
       may be terminated by calling the `ReceivedBadMessage` function (separate
       implementations exist for `//content`, `//chrome` and other layers).
 
+#### Marking unverified parameters
+
+> **Experimental:** `[Unverified]` is experimental and optional (not required
+> for now).
+
+When validation is context-independent, prefer `StructTraits` typemaps so
+invalid messages are rejected during deserialization. When validation depends on
+receiver-side context, you can annotate untrusted Mojom request parameters with
+`[Unverified]`:
+
+```c++
+interface ShareService {
+  Share(string title, [Unverified] url.mojom.Url url) => (ShareError error);
+};
+```
+
+Good candidates for `[Unverified]` include parameters that:
+
+* Identify a resource or use state owned by the higher-trust process (for example,
+  a frame ID that must refer to a subframe).
+* Trigger a risky action on the higher-trust side (for example, navigation
+  parameters).
+* Cannot be validated on the lower-trust side (for example, checking a URL
+  against browser-side user settings).
+
+In C++, `[Unverified]` wraps the parameter in `mojo::Unverified<T>`, requiring
+the receiver to call `std::move(param).Extract(validator)` before using the
+value. `[Unverified]` ensures an explicit validation step is present and visible
+during IPC review, but does **not** guarantee the validator logic is complete;
+the receiver must still call `mojo::ReportBadMessage()` and return on failure.
+
+See the [Mojom IDL reference](/mojo/public/tools/bindings/README.md#attributes)
+and [C++ Bindings
+guide](/mojo/public/cpp/bindings/README.md#unverified-parameters) for syntax,
+usage, and full constraints.
+
 
 ### Don't leak UnguessableTokens
 

@@ -1968,6 +1968,88 @@ throughout and converted to invalid UTF-8, so if your blink::String may contain
 invalid UTF-16, don't represent it on the wire with a mojo string - use a mojo
 ByteString instead.
 
+## Unverified Parameters
+
+*** note
+**Experimental:** `[Unverified]` and `mojo::Unverified<T>` are experimental and
+not required for now.
+***
+
+Marking a Mojom request parameter with
+[`[Unverified]`](/mojo/public/tools/bindings/README.md#attributes) wraps that
+parameter in [`mojo::Unverified<T>`](/mojo/public/cpp/bindings/unverified.h) on
+the receiving C++ interface (including Blink bindings,
+`[GenerateDirectReturnStub]` / JNI bridges, and MojoLPM). Callers still pass
+normal unwrapped arguments through remotes.
+
+```mojom
+interface MyInterface {
+  MyMethod(string safe_string, [Unverified] string risky_string);
+};
+```
+
+```cpp
+// Sender side passes unwrapped values:
+remote->MyMethod("safe", "risky");
+
+// Receiver side gets mojo::Unverified<T> by value (included via .mojom.h):
+class MyInterfaceImpl : public mojom::MyInterface {
+ public:
+  void MyMethod(const std::string& safe_string,
+                mojo::Unverified<std::string> risky_string) override {
+    base::expected<std::string, std::string> validated =
+        std::move(risky_string).Extract(
+            [](const std::string& value) -> base::expected<void, std::string> {
+              if (value.size() > kMaxSize) {
+                return base::unexpected("risky_string is too large");
+              }
+              return base::ok();
+            });
+    if (!validated.has_value()) {
+      mojo::ReportBadMessage(validated.error());
+      return;
+    }
+    // Use validated.value().
+  }
+};
+```
+
+### `mojo::Unverified<T>` Behavior
+
+* `mojo::Unverified<T>` is move-only and owns `T`.
+* `std::move(param).Extract(validator)` is single-use.
+* Destroying `mojo::Unverified<T>` without calling `Extract()` is allowed and destroys `T`.
+* Receivers must inspect the result, reject invalid messages (for example via
+  `mojo::ReportBadMessage()`), and `return`.
+
+### Proxy and Testing Differences
+
+When an interface has any `[Unverified]` parameter, its proxy (`FooProxy`) and
+implementation (`Foo`) have different method signatures, so `FooProxy` does not
+inherit from `Foo` (both inherit from `FooInterfaceCommon`). As a result:
+
+* `remote.get()` (`FooProxy*`) is no longer implicitly convertible to `Foo*`.
+* `FooAsyncWaiter` has constructors accepting either `FooProxy*` or `Foo*`.
+* `FooInterceptorForTesting` overrides the wrapped `mojo::Unverified<T>`
+  receiver signatures.
+
+### Current Gaps and Future Work
+
+The following gaps are tracked under <https://crbug.com/570738039>:
+
+* **Validator callables:** `Extract()` currently accepts only
+  `base::FunctionRef`; supporting `base::OnceCallback` or templated callables
+  is planned.
+* **Bad-message reporting helper:** Adding an `Extract()` variant that calls
+  `mojo::ReportBadMessage()` automatically on failure is under consideration.
+* **Response parameters:** Only request parameters are supported today;
+  response parameters are not yet supported.
+* **Other languages:** Only C++, JNI, and MojoLPM generators support
+  `[Unverified]`; other language generators fail at build time (set
+  `generate_legacy_js = false` on C++-only `mojom()` targets if needed).
+* **Type and placement limits:** Top-level handles and interface endpoints,
+  nested handles, `[Native]` structs, and struct/union fields are disallowed.
+
 ## Versioning Considerations
 
 For general documentation of versioning in the Mojom IDL see
