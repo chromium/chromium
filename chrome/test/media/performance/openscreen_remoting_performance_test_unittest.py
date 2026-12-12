@@ -347,5 +347,178 @@ class RunTestsWorkflowTest(unittest.TestCase):
         )
 
 
+class CastRemotingModeTest(unittest.TestCase):
+    def test_get_chrome_options_cast_mode_omits_headless_and_disable_gpu(self):
+        cast_opts = remoting_test._get_chrome_options(
+            remoting_test.RECEIVER_TYPE_CAST
+        )
+        self.assertNotIn('--headless=new', cast_opts)
+        self.assertNotIn('--disable-gpu', cast_opts)
+        self.assertIn('--media-router-cast-allow-all-ips', cast_opts)
+
+        android_opts = remoting_test._get_chrome_options('android')
+        self.assertIn('--headless=new', android_opts)
+        self.assertIn('--disable-gpu', android_opts)
+
+    def test_start_tab_mirroring_retries_and_succeeds(self):
+        driver = mock.MagicMock()
+        driver.execute_cdp_cmd.side_effect = [
+            common.WEBDRIVER_ERRORS[0]('sink not ready'),
+            None,
+        ]
+        with mock.patch.object(remoting_test.time, 'sleep') as sleep_mock:
+            remoting_test.start_tab_mirroring(
+                driver, 'Sabrina-Lab', max_retries=3
+            )
+
+        self.assertEqual(driver.execute_cdp_cmd.call_count, 2)
+        driver.execute_cdp_cmd.assert_called_with(
+            'Cast.startTabMirroring', {'sinkName': 'Sabrina-Lab'}
+        )
+        sleep_mock.assert_called_once_with(1)
+
+    def test_start_tab_mirroring_raises_after_exhausting_retries(self):
+        driver = mock.MagicMock()
+        driver.execute_cdp_cmd.side_effect = common.WEBDRIVER_ERRORS[0](
+            'sink unavailable'
+        )
+        with mock.patch.object(remoting_test.time, 'sleep'):
+            with self.assertRaisesRegex(
+                RuntimeError, 'Failed to start tab mirroring to Sabrina-Lab'
+            ):
+                remoting_test.start_tab_mirroring(
+                    driver, 'Sabrina-Lab', max_retries=2
+                )
+
+    def test_run_tests_cast_mode_skips_android_adb_setup(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            results_path = os.path.join(tmp_dir, 'output.json')
+            reporter = test_results.TestReporter(output_path=results_path)
+            with (
+                mock.patch.object(common, 'RECORDINGS_DIR', f'{tmp_dir}/rec'),
+                mock.patch.object(common, 'TRACES_DIR', f'{tmp_dir}/traces'),
+                mock.patch.object(common, 'teardown_test_environment'),
+                mock.patch.object(common, 'cleanup_binaries'),
+                mock.patch.object(common, 'finalize_results'),
+                mock.patch.object(
+                    remoting_test, 'setup_android_receiver'
+                ) as setup_android,
+                mock.patch.object(
+                    remoting_test, 'install_chrome_on_android'
+                ) as install_android,
+                mock.patch.object(
+                    remoting_test, 'configure_android_chrome'
+                ) as config_android,
+                mock.patch.object(
+                    remoting_test,
+                    'setup_test_environment',
+                    return_value=(mock.MagicMock(), None, '161.0.8198.0'),
+                ) as setup_env,
+                mock.patch.object(remoting_test, 'run_video_case') as run_video,
+                mock.patch.object(
+                    remoting_test.sys,
+                    'argv',
+                    [
+                        'openscreen_remoting_performance_test.py',
+                        '--receiver-type=cast',
+                        '--receiver=Sabrina-Lab',
+                        '--fullscreen',
+                    ],
+                ),
+            ):
+                with reporter:
+                    remoting_test._run_tests(reporter)
+
+            with open(results_path, encoding='utf-8') as f:
+                results_json = json.load(f)
+
+        setup_android.assert_not_called()
+        install_android.assert_not_called()
+        config_android.assert_not_called()
+        setup_env.assert_called_once()
+        self.assertEqual(run_video.call_count, len(common.VIDEOS))
+        self.assertEqual(
+            results_json['tests'][test_results.SETUP_CASE]['actual'], 'PASS'
+        )
+
+    def test_run_performance_test_cast_mode_starts_and_stops_mirroring(self):
+        driver = mock.MagicMock()
+        video_el = mock.MagicMock()
+        driver.execute_cdp_cmd.return_value = {}
+        args = mock.MagicMock(
+            receiver='Sabrina-Lab',
+            receiver_type=remoting_test.RECEIVER_TYPE_CAST,
+            fullscreen=True,
+        )
+
+        with (
+            mock.patch.object(remoting_test, 'WebDriverWait') as wait_cls,
+            mock.patch.object(
+                remoting_test, '_wait_js_condition', return_value=True
+            ),
+            mock.patch.object(remoting_test.common, 'StartProcess'),
+            mock.patch.object(remoting_test.time, 'sleep') as sleep_mock,
+            mock.patch.object(
+                remoting_test.common.video_analyzer,
+                'from_original_video',
+                return_value={'smoothness': 99.0},
+            ),
+            mock.patch.object(remoting_test.common, 'calculate_psnr_ssim'),
+            mock.patch.object(remoting_test, 'FUCHSIA_INFRA_AVAILABLE', False),
+            mock.patch.object(
+                remoting_test.os.path, 'exists', return_value=False
+            ),
+        ):
+            wait_cls.return_value.until.return_value = video_el
+            remoting_test.run_performance_test('1080p60fps.mp4', driver, args)
+
+        cdp_calls = [c.args for c in driver.execute_cdp_cmd.call_args_list]
+        self.assertIn(('Cast.enable', {'presentationUrl': ''}), cdp_calls)
+        self.assertIn(
+            ('Cast.startTabMirroring', {'sinkName': 'Sabrina-Lab'}), cdp_calls
+        )
+        self.assertIn(
+            (
+                'Runtime.evaluate',
+                {
+                    'expression': (
+                        "document.getElementById('video').requestFullscreen()"
+                    ),
+                    'userGesture': True,
+                    'awaitPromise': True,
+                },
+            ),
+            cdp_calls,
+        )
+        self.assertIn(
+            ('Cast.stopCasting', {'sinkName': 'Sabrina-Lab'}), cdp_calls
+        )
+        self.assertEqual(
+            driver.execute_script.call_args_list,
+            [
+                mock.call(
+                    'arguments[0].pause(); arguments[0].currentTime = 0;',
+                    video_el,
+                ),
+                mock.call(
+                    'arguments[0].currentTime = 0; arguments[0].play();',
+                    video_el,
+                ),
+            ],
+        )
+        self.assertIn(
+            mock.call(remoting_test.CAST_TEARDOWN_SETTLE_SEC),
+            sleep_mock.call_args_list,
+        )
+
+    def test_request_video_fullscreen_raises_on_exception_details(self):
+        driver = mock.MagicMock()
+        driver.execute_cdp_cmd.return_value = {
+            'exceptionDetails': {'text': 'TypeError: not granted'}
+        }
+        with self.assertRaisesRegex(RuntimeError, 'Failed to enter fullscreen'):
+            remoting_test.request_video_fullscreen(driver)
+
+
 if __name__ == '__main__':
     unittest.main()
