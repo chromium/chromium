@@ -67,10 +67,66 @@ class AddNotificationWaiter : public message_center::MessageCenterObserver {
   base::RunLoop run_loop_;
 };
 
+// Waits for the update notification to be added, updated, or (optionally)
+// removed after the async slow-boot check completes.
+class NotificationChangeWaiter : public message_center::MessageCenterObserver {
+ public:
+  explicit NotificationChangeWaiter(bool wait_for_removal = false)
+      : wait_for_removal_(wait_for_removal) {
+    message_center::MessageCenter::Get()->AddObserver(this);
+  }
+  ~NotificationChangeWaiter() override {
+    message_center::MessageCenter::Get()->RemoveObserver(this);
+  }
+
+  void Wait() { run_loop_.Run(); }
+
+  // message_center::MessageCenterObserver:
+  void OnNotificationAdded(const std::string& notification_id) override {
+    if (!wait_for_removal_ && notification_id == kNotificationId) {
+      run_loop_.Quit();
+    }
+  }
+  void OnNotificationUpdated(const std::string& notification_id) override {
+    if (!wait_for_removal_ && notification_id == kNotificationId) {
+      run_loop_.Quit();
+    }
+  }
+  void OnNotificationRemoved(const std::string& notification_id,
+                             bool by_user) override {
+    if (wait_for_removal_ && notification_id == kNotificationId) {
+      run_loop_.Quit();
+    }
+  }
+
+ private:
+  const bool wait_for_removal_;
+  base::RunLoop run_loop_;
+};
+
 void ShowDefaultUpdateNotification() {
   Shell::Get()->system_tray_model()->ShowUpdateIcon(
       UpdateSeverity::kLow, /*factory_reset_required=*/false,
       /*rollback=*/false);
+}
+
+// Shows the default update notification and waits for the async slow-boot
+// check and MessageCenter update to complete.
+void ShowDefaultUpdateNotificationAndWait() {
+  NotificationChangeWaiter waiter;
+  ShowDefaultUpdateNotification();
+  waiter.Wait();
+}
+
+// Updates the required relaunch countdown to `remaining` and waits for the
+// resulting MessageCenter add or update to complete.
+void SetRequiredRelaunchRemainingTimeAndWait(base::TimeDelta remaining) {
+  NotificationChangeWaiter waiter;
+  Shell::Get()->system_tray_model()->SetRelaunchNotificationState({
+      .requirement_type = RelaunchNotificationState::kRequired,
+      .rounded_time_until_reboot_required = remaining,
+  });
+  waiter.Wait();
 }
 
 }  // namespace
@@ -618,9 +674,11 @@ TEST_F(UpdateNotificationControllerTest, SetUpdateNotificationRequiredMinutes) {
       IDS_RELAUNCH_REQUIRED_BODY, base::ASCIIToUTF16(kDomain));
 
   ASSERT_TRUE(HasNotification());
+  // <= 5m remaining escalates to CRITICAL_WARNING so Do Not Disturb does not
+  // suppress imminent reboot warnings.
   CompareNotificationColor(
-      /*expected_color=*/kSystemNotificationColorWarning,
-      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysWarning);
+      /*expected_color=*/kSystemNotificationColorCriticalWarning,
+      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysError);
   ExpectNotificationIcon(::features::IsRoundedIconsEnabled()
                              ? vector_icons::kDomainIcon
                              : vector_icons::kBusinessOldIcon);
@@ -650,9 +708,11 @@ TEST_F(UpdateNotificationControllerTest, SetUpdateNotificationRequiredSeconds) {
       IDS_RELAUNCH_REQUIRED_BODY, base::ASCIIToUTF16(kDomain));
 
   ASSERT_TRUE(HasNotification());
+  // <= 5m remaining escalates to CRITICAL_WARNING so Do Not Disturb does not
+  // suppress imminent reboot warnings.
   CompareNotificationColor(
-      /*expected_color=*/kSystemNotificationColorWarning,
-      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysWarning);
+      /*expected_color=*/kSystemNotificationColorCriticalWarning,
+      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysError);
   ExpectNotificationIcon(::features::IsRoundedIconsEnabled()
                              ? vector_icons::kDomainIcon
                              : vector_icons::kBusinessOldIcon);
@@ -744,6 +804,100 @@ TEST_F(UpdateNotificationControllerTest, VisibilityAfterDeferredUpdateOff) {
 
   // The notification is not visible.
   ASSERT_FALSE(HasNotification());
+}
+
+// In normal mode (Do Not Disturb off), verifies that a dismissed or timed-out
+// required relaunch popup stays hidden within the same urgency tier,
+// re-surfaces when crossing 1h (WARNING), 5m (CRITICAL_WARNING), and 1m
+// (CRITICAL_WARNING), and resets urgency tracking when the update state clears.
+TEST_F(UpdateNotificationControllerTest,
+       RePopsRequiredNotificationAtUrgencyThresholds) {
+  auto* message_center = message_center::MessageCenter::Get();
+
+  // Initial required notification (> 1h) appears as a popup.
+  ShowDefaultUpdateNotificationAndWait();
+  SetRequiredRelaunchRemainingTimeAndWait(base::Days(3));
+  ASSERT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Simulate popup auto-dismissal (30m timeout) or user swipe.
+  message_center->MarkSinglePopupAsShown(kNotificationId,
+                                         /*mark_notification_as_read=*/false);
+  ASSERT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Still above 1h: stays hidden in the notification center.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Hours(2));
+  EXPECT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Crossing 1h re-surfaces the popup at WARNING level.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Hours(1));
+  ASSERT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+  CompareNotificationColor(
+      /*expected_color=*/kSystemNotificationColorWarning,
+      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysWarning);
+
+  // Dismiss again; updates within the 1h tier stay hidden.
+  message_center->MarkSinglePopupAsShown(kNotificationId,
+                                         /*mark_notification_as_read=*/false);
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(10));
+  EXPECT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Crossing 5m re-surfaces the popup at CRITICAL_WARNING level.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(5));
+  ASSERT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+  CompareNotificationColor(
+      /*expected_color=*/kSystemNotificationColorCriticalWarning,
+      /*expected_color_id_for_jelly=*/cros_tokens::kCrosSysError);
+
+  // Dismiss again; updates within the 5m tier stay hidden.
+  message_center->MarkSinglePopupAsShown(kNotificationId,
+                                         /*mark_notification_as_read=*/false);
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(3));
+  EXPECT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Crossing 1m re-surfaces the popup one final time.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(1));
+  EXPECT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Clearing the update resets urgency tracking so a future update pops up.
+  {
+    NotificationChangeWaiter waiter(/*wait_for_removal=*/true);
+    Shell::Get()->system_tray_model()->ResetUpdateState();
+    waiter.Wait();
+  }
+  EXPECT_FALSE(HasNotification());
+
+  ShowDefaultUpdateNotificationAndWait();
+  SetRequiredRelaunchRemainingTimeAndWait(base::Hours(1));
+  EXPECT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+}
+
+// In Do Not Disturb (quiet mode), verifies that required relaunch warnings
+// above 5m (including 1h) stay suppressed, while imminent 5m and 1m warnings
+// escalate to CRITICAL_WARNING and break through as popups.
+TEST_F(UpdateNotificationControllerTest,
+       ImminentRequiredNotificationBypassesDoNotDisturb) {
+  auto* message_center = message_center::MessageCenter::Get();
+
+  message_center->SetQuietMode(true);
+  ShowDefaultUpdateNotificationAndWait();
+
+  // Warnings above 5m (3d and 1h) use WARNING and respect Do Not Disturb.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Days(3));
+  EXPECT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+  SetRequiredRelaunchRemainingTimeAndWait(base::Hours(1));
+  EXPECT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Crossing 5m escalates to CRITICAL_WARNING and bypasses Do Not Disturb.
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(5));
+  EXPECT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
+
+  // Dismissing the 5m popup still lets the final 1m warning break through.
+  message_center->MarkSinglePopupAsShown(kNotificationId,
+                                         /*mark_notification_as_read=*/false);
+  ASSERT_FALSE(message_center->FindPopupNotificationById(kNotificationId));
+
+  SetRequiredRelaunchRemainingTimeAndWait(base::Minutes(1));
+  EXPECT_TRUE(message_center->FindPopupNotificationById(kNotificationId));
 }
 
 }  // namespace ash

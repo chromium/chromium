@@ -46,6 +46,19 @@ class ASH_EXPORT UpdateNotificationController : public UpdateObserver {
  private:
   friend class UpdateNotificationControllerTest;
 
+  // Urgency tiers for required relaunch notifications, ordered from least to
+  // most urgent. Escalating to a higher tier re-surfaces the popup.
+  enum class RelaunchUrgency {
+    kNone,
+    kInitial,
+    kOneHour,
+    kFiveMinutes,
+    kOneMinute,
+  };
+
+  static RelaunchUrgency GetRelaunchUrgency(
+      const RelaunchNotificationState& state);
+
   bool ShouldShowUpdate() const;
   bool ShouldShowDeferredUpdate() const;
   std::u16string GetTitle() const;
@@ -60,6 +73,7 @@ class ASH_EXPORT UpdateNotificationController : public UpdateObserver {
 
   base::FilePath slow_boot_file_path_;
   bool slow_boot_file_path_exists_ = false;
+  RelaunchUrgency relaunch_urgency_ = RelaunchUrgency::kNone;
   raw_ptr<ShutdownConfirmationDialog> confirmation_dialog_ = nullptr;
 
   base::WeakPtrFactory<UpdateNotificationController> weak_ptr_factory_{this};

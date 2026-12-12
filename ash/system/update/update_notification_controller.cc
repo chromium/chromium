@@ -24,6 +24,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
+#include "base/time/time.h"
 #include "chromeos/ash/components/dbus/update_engine/update_engine_client.h"
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -81,6 +82,7 @@ UpdateNotificationController::~UpdateNotificationController() {
 void UpdateNotificationController::GenerateUpdateNotification(
     std::optional<bool> slow_boot_file_path_exists) {
   if (!ShouldShowUpdate()) {
+    relaunch_urgency_ = RelaunchUrgency::kNone;
     message_center::MessageCenter::Get()->RemoveNotification(
         kNotificationId, false /* by_user */);
     return;
@@ -89,6 +91,17 @@ void UpdateNotificationController::GenerateUpdateNotification(
   if (slow_boot_file_path_exists != std::nullopt) {
     slow_boot_file_path_exists_ = slow_boot_file_path_exists.value();
   }
+
+  const RelaunchUrgency urgency =
+      GetRelaunchUrgency(model_->relaunch_notification_state());
+  // Re-surface the popup when a required relaunch escalates to a more urgent
+  // countdown tier (1h, 5m, 1m) after the initial popup was dismissed or timed
+  // out. Removing before adding forces a fresh popup and lets CRITICAL_WARNING
+  // bypass Do Not Disturb via PushNotification().
+  const bool should_repop =
+      urgency > relaunch_urgency_ &&
+      !MessageCenter::Get()->FindPopupNotificationById(kNotificationId);
+  relaunch_urgency_ = urgency;
 
   message_center::RichNotificationData data;
   data.pinned = true;
@@ -120,6 +133,10 @@ void UpdateNotificationController::GenerateUpdateNotification(
     notification->SetSystemPriority();
   }
 
+  if (should_repop) {
+    MessageCenter::Get()->RemoveNotification(kNotificationId,
+                                             /*by_user=*/false);
+  }
   MessageCenter::Get()->AddNotification(std::move(notification));
 }
 
@@ -257,18 +274,43 @@ const gfx::VectorIcon& UpdateNotificationController::GetIcon() const {
                                              : vector_icons::kBusinessOldIcon;
 }
 
+// static
+UpdateNotificationController::RelaunchUrgency
+UpdateNotificationController::GetRelaunchUrgency(
+    const RelaunchNotificationState& state) {
+  if (state.requirement_type != RelaunchNotificationState::kRequired) {
+    return RelaunchUrgency::kNone;
+  }
+  const base::TimeDelta remaining = state.rounded_time_until_reboot_required;
+  if (remaining <= base::Minutes(1)) {
+    return RelaunchUrgency::kOneMinute;
+  }
+  if (remaining <= base::Minutes(5)) {
+    return RelaunchUrgency::kFiveMinutes;
+  }
+  if (remaining <= base::Hours(1)) {
+    return RelaunchUrgency::kOneHour;
+  }
+  return RelaunchUrgency::kInitial;
+}
+
 message_center::SystemNotificationWarningLevel
 UpdateNotificationController::GetWarningLevel() const {
+  const auto& relaunch_state = model_->relaunch_notification_state();
+  // Use CRITICAL_WARNING for imminent required reboots (<= 5m) so Do Not
+  // Disturb cannot suppress the final countdown warnings.
+  if (GetRelaunchUrgency(relaunch_state) >= RelaunchUrgency::kFiveMinutes) {
+    return message_center::SystemNotificationWarningLevel::CRITICAL_WARNING;
+  }
   if (model_->rollback() &&
-      (model_->relaunch_notification_state().requirement_type ==
+      (relaunch_state.requirement_type ==
            RelaunchNotificationState::kRequired ||
-       model_->relaunch_notification_state().requirement_type ==
+       relaunch_state.requirement_type ==
            RelaunchNotificationState::kRecommendedAndOverdue)) {
     return message_center::SystemNotificationWarningLevel::CRITICAL_WARNING;
   }
   if (model_->rollback() ||
-      model_->relaunch_notification_state().requirement_type ==
-          RelaunchNotificationState::kRequired) {
+      relaunch_state.requirement_type == RelaunchNotificationState::kRequired) {
     return message_center::SystemNotificationWarningLevel::WARNING;
   }
   return message_center::SystemNotificationWarningLevel::NORMAL;
