@@ -20,35 +20,49 @@ TEST(DatabaseIdentifierTest, CreateIdentifierFromOrigin) {
     std::string origin;
     std::string expectedIdentifier;
   } cases[] = {
-    {"http://google.com", "http_google.com_0"},
-    {"http://google.com:80", "http_google.com_0"},
-    {"https://www.google.com", "https_www.google.com_0"},
-    {"https://www.google.com:443", "https_www.google.com_0"},
-    {"http://foo_bar_baz.org", "http_foo_bar_baz.org_0"},
-    {"http://nondefaultport.net:8001", "http_nondefaultport.net_8001"},
-    {"http://invalidportnumber.org:70000", "__0"},
-    {"http://invalidportnumber.org:-6", "__0"},
-    {"http://%E2%98%83.unicode.com", "http_xn--n3h.unicode.com_0"},
-    {"http://\xe2\x98\x83.unicode.com", "http_xn--n3h.unicode.com_0"},
-    {"http://\xf0\x9f\x92\xa9.unicode.com", "http_xn--ls8h.unicode.com_0"},
-    {"file:///", "file__0"},
-    {"data:", "__0"},
-    {"about:blank", "__0"},
-    {"non-standard://foobar.com", "__0"},
-    {"http://[::1]:8080", "http_[__1]_8080"},
-    {"http://[3ffe:2a00:100:7031::1]", "http_[3ffe_2a00_100_7031__1]_0"},
-    {"http://[::ffff:8190:3426]", "http_[__ffff_8190_3426]_0"},
+      {"http://google.com", "http_google.com_0"},
+      {"http://google.com:80", "http_google.com_0"},
+      {"http://google.com:0", "http_google.com_00"},
+      {"http://google.com:443", "http_google.com_443"},
+      {"http://google.com:65535", "http_google.com_65535"},
+      {"https://www.google.com", "https_www.google.com_0"},
+      {"https://www.google.com:443", "https_www.google.com_0"},
+      {"https://www.google.com:0", "https_www.google.com_00"},
+      {"https://www.google.com:80", "https_www.google.com_80"},
+      {"http://foo_bar_baz.org", "http_foo_bar_baz.org_0"},
+      {"http://foo_bar_baz.org:0", "http_foo_bar_baz.org_00"},
+      {"http://nondefaultport.net:8001", "http_nondefaultport.net_8001"},
+      {"http://invalidportnumber.org:70000", "__0"},
+      {"http://invalidportnumber.org:-6", "__0"},
+      {"http://%E2%98%83.unicode.com", "http_xn--n3h.unicode.com_0"},
+      {"http://\xe2\x98\x83.unicode.com", "http_xn--n3h.unicode.com_0"},
+      {"http://\xf0\x9f\x92\xa9.unicode.com", "http_xn--ls8h.unicode.com_0"},
+      {"file:///", "file__0"},
+      {"data:", "__0"},
+      {"about:blank", "__0"},
+      {"non-standard://foobar.com", "__0"},
+      {"http://[::1]", "http_[__1]_0"},
+      {"http://[::1]:8080", "http_[__1]_8080"},
+      {"http://[::1]:0", "http_[__1]_00"},
+      {"http://[3ffe:2a00:100:7031::1]", "http_[3ffe_2a00_100_7031__1]_0"},
+      {"http://[::ffff:8190:3426]", "http_[__ffff_8190_3426]_0"},
   };
 
-  for (const auto& test_case : cases) {
+  for (const OriginTestCase& test_case : cases) {
+    SCOPED_TRACE(test_case.origin);
     GURL origin_url(test_case.origin);
     url::Origin origin = url::Origin::Create(origin_url);
 
-    EXPECT_EQ(test_case.expectedIdentifier, GetIdentifierFromOrigin(origin_url))
-        << "test case " << test_case.origin;
+    EXPECT_EQ(test_case.expectedIdentifier,
+              GetIdentifierFromOrigin(origin_url));
 
-    EXPECT_EQ(test_case.expectedIdentifier, GetIdentifierFromOrigin(origin))
-        << "test case " << test_case.origin;
+    std::string identifier = GetIdentifierFromOrigin(origin);
+    EXPECT_EQ(test_case.expectedIdentifier, identifier);
+
+    if (!origin.opaque()) {
+      EXPECT_TRUE(IsValidOriginIdentifier(identifier));
+      EXPECT_EQ(origin, GetOriginFromIdentifier(identifier));
+    }
   }
 }
 
@@ -166,21 +180,19 @@ auto cases = std::to_array<Case>({
   // clang-format on
 
   for (size_t i = 0; i < std::size(cases); ++i) {
+    SCOPED_TRACE(testing::Message()
+                 << "test case " << i << " :\"" << cases[i].hostname << "\"");
     GURL origin_url("http://" + cases[i].hostname);
     url::Origin origin = url::Origin::Create(origin_url);
-    EXPECT_EQ(cases[i].expected, GetIdentifierFromOrigin(origin_url))
-        << "test case " << i << " :\"" << cases[i].hostname << "\"";
-    EXPECT_EQ(cases[i].expected, GetIdentifierFromOrigin(origin))
-        << "test case " << i << " :\"" << cases[i].hostname << "\"";
+    EXPECT_EQ(cases[i].expected, GetIdentifierFromOrigin(origin_url));
+    EXPECT_EQ(cases[i].expected, GetIdentifierFromOrigin(origin));
     EXPECT_EQ(GetIdentifierFromOrigin(origin_url),
               GetIdentifierFromOrigin(origin));
     if (cases[i].shouldRoundTrip) {
       EXPECT_EQ(GetOriginURLFromIdentifier(GetIdentifierFromOrigin(origin_url)),
-                origin_url)
-          << "test case " << i << " :\"" << cases[i].hostname << "\"";
+                origin_url);
       EXPECT_EQ(GetOriginFromIdentifier(GetIdentifierFromOrigin(origin)),
-                origin)
-          << "test case " << i << " :\"" << cases[i].hostname << "\"";
+                origin);
     }
   }
 }
@@ -188,53 +200,33 @@ auto cases = std::to_array<Case>({
 TEST(DatabaseIdentifierTest, ExtractOriginDataFromIdentifier) {
   struct IdentifierTestCase {
     std::string str;
-    std::string expected_scheme;
-    std::string expected_host;
-    int expected_port;
     GURL expected_origin;
-    bool expected_unique;
   };
 
-  // clang-format off
   IdentifierTestCase valid_cases[] = {
-    {"http_google.com_0",
-     "http", "google.com", 0, GURL("http://google.com"), false},
-    {"https_google.com_0",
-     "https", "google.com", 0, GURL("https://google.com"), false},
-    {"ftp_google.com_0",
-     "ftp", "google.com", 0, GURL("ftp://google.com"), false},
-    {"unknown_google.com_0",
-     "unknown", "", 0, GURL("unknown://"), false},
-    {"http_nondefaultport.net_8001",
-     "http", "nondefaultport.net", 8001,
-     GURL("http://nondefaultport.net:8001"), false},
-    {"file__0",
-     "", "", 0, GURL("file:///"), true},
-    {"__0",
-     "", "", 0, GURL(), true},
-    {"http_foo_bar_baz.org_0",
-     "http", "foo_bar_baz.org", 0, GURL("http://foo_bar_baz.org"), false},
-    {"http_xn--n3h.unicode.com_0",
-     "http", "xn--n3h.unicode.com", 0,
-      GURL("http://xn--n3h.unicode.com"), false},
-    {"http_dot.com_0", "http", "dot.com", 0, GURL("http://dot.com"), false},
-    {"http_escaped=fun.com_0", "http", "escaped=fun.com", 0,
-      GURL("http://escaped=fun.com"), false},
-    // Currently, SPACE (%20) and ASTERISK (%2A) are exceptions.
-    // See https://crbug.com/1416013 for details.
-    {"http_escaped%20fun.com_0", "http", "escaped%20fun.com", 0,
-      GURL("http://escaped%20fun.com"), false},
-    {"http_escaped%2Afun.com_0", "http", "escaped%2afun.com", 0,
-      GURL("http://escaped%2afun.com"), false},
-    {"http_[__1]_8080",
-     "http", "[::1]", 8080, GURL("http://[::1]:8080"), false},
-    {"http_[3ffe_2a00_100_7031__1]_0",
-     "http", "[3ffe:2a00:100:7031::1]", 0,
-      GURL("http://[3ffe:2a00:100:7031::1]"), false},
-    {"http_[__ffff_8190_3426]_0",
-     "http", "[::ffff:8190:3426]", 0, GURL("http://[::ffff:8190:3426]"), false},
+      {"http_google.com_0", GURL("http://google.com")},
+      {"http_google.com_00", GURL("http://google.com:0")},
+      {"https_google.com_0", GURL("https://google.com")},
+      {"https_google.com_00", GURL("https://google.com:0")},
+      {"ftp_google.com_0", GURL("ftp://google.com")},
+      {"unknown_google.com_0", GURL("unknown://")},
+      {"http_nondefaultport.net_8001", GURL("http://nondefaultport.net:8001")},
+      {"file__0", GURL("file:///")},
+      {"__0", GURL()},
+      {"http_foo_bar_baz.org_0", GURL("http://foo_bar_baz.org")},
+      {"http_xn--n3h.unicode.com_0", GURL("http://xn--n3h.unicode.com")},
+      {"http_dot.com_0", GURL("http://dot.com")},
+      {"http_escaped=fun.com_0", GURL("http://escaped=fun.com")},
+      // Currently, SPACE (%20) and ASTERISK (%2A) are exceptions.
+      // See https://crbug.com/1416013 for details.
+      {"http_escaped%20fun.com_0", GURL("http://escaped%20fun.com")},
+      {"http_escaped%2Afun.com_0", GURL("http://escaped%2afun.com")},
+      {"http_[__1]_8080", GURL("http://[::1]:8080")},
+      {"http_[__1]_00", GURL("http://[::1]:0")},
+      {"http_[3ffe_2a00_100_7031__1]_0",
+       GURL("http://[3ffe:2a00:100:7031::1]")},
+      {"http_[__ffff_8190_3426]_0", GURL("http://[::ffff:8190:3426]")},
   };
-  // clang-format on
 
   for (const auto& valid_case : valid_cases) {
     GURL actual_origin = GetOriginURLFromIdentifier(valid_case.str);
@@ -243,16 +235,27 @@ TEST(DatabaseIdentifierTest, ExtractOriginDataFromIdentifier) {
   }
 
   std::string bogus_components[] = {
-    "", "_", "__", std::string("\x00", 1), std::string("http_\x00_0", 8),
-    "ht\x7ctp_badscheme.com_0", "http_unescaped_percent_%.com_0",
-    "http_port_too_big.net_75000", "http_port_too_small.net_-25",
-    "http_shouldbeescaped\x7c.com_0", "http_latin1\x8a.org_8001",
-    "http_\xe2\x98\x83.unicode.com_0",
-    "http_dot%252ecom_0",
-    "HtTp_NonCanonicalRepresenTation_0",
-    "http_non_ascii.\xa1.com_0",
-    "http_not_canonical_escape%3d_0",
-    "http_bytes_after_port_0abcd",
+      "",
+      "_",
+      "__",
+      std::string("\x00", 1),
+      std::string("http_\x00_0", 8),
+      "ht\x7ctp_badscheme.com_0",
+      "http_unescaped_percent_%.com_0",
+      "http_port_too_big.net_75000",
+      "http_port_too_small.net_-25",
+      "http_shouldbeescaped\x7c.com_0",
+      "http_latin1\x8a.org_8001",
+      "http_\xe2\x98\x83.unicode.com_0",
+      "http_dot%252ecom_0",
+      "HtTp_NonCanonicalRepresenTation_0",
+      "http_non_ascii.\xa1.com_0",
+      "http_not_canonical_escape%3d_0",
+      "http_bytes_after_port_0abcd",
+      "http_google.com_000",
+      "http_google.com_080",
+      "http_google.com_+80",
+      "http_google.com_-0",
   };
 
   for (const auto& bogus_component : bogus_components) {
@@ -290,11 +293,14 @@ TEST(DatabaseIdentifierTest, OriginIdentifiers) {
 
 TEST(DatabaseIdentifierTest, IsValidOriginIdentifier) {
   TestValidOriginIdentifier(true,  "http_bar_0");
+  TestValidOriginIdentifier(true, "http_bar_00");
   TestValidOriginIdentifier(false,  "");
   TestValidOriginIdentifier(false, "bad..id");
   TestValidOriginIdentifier(false, "bad/id");
   TestValidOriginIdentifier(false, "bad\\id");
   TestValidOriginIdentifier(false, "http_bad:0_2");
+  TestValidOriginIdentifier(false, "http_bar_000");
+  TestValidOriginIdentifier(false, "http_bar_080");
   TestValidOriginIdentifier(false, std::string("bad\0id", 6));
 }
 
