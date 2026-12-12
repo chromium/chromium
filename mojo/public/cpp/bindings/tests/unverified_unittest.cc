@@ -14,6 +14,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/gmock_expected_support.h"
@@ -49,7 +51,7 @@ static_assert(std::is_nothrow_move_assignable_v<
 
 template <typename U>
 concept CanExtract =
-    requires(U&& u, mojo::Unverified<int32_t>::Validator validator) {
+    requires(U&& u, mojo::Unverified<int32_t>::ValidatorFn validator) {
       std::forward<U>(u).Extract(validator);
     };
 
@@ -547,7 +549,7 @@ TEST(UnverifiedTest, ValidatorVariantsAndEmptyErrorString) {
     }
     return base::unexpected("non-positive");
   };
-  mojo::Unverified<int32_t>::Validator validator(check_positive);
+  mojo::Unverified<int32_t>::ValidatorFn validator(check_positive);
   mojo::Unverified<int32_t> ref_ok(1);
   EXPECT_THAT(std::move(ref_ok).Extract(validator), base::test::ValueIs(1));
 
@@ -563,6 +565,23 @@ TEST(UnverifiedTest, ValidatorVariantsAndEmptyErrorString) {
                     return base::unexpected("");
                   }),
               base::test::ErrorIs(""));
+}
+
+TEST(UnverifiedTest, ExtractWithCallback) {
+  ValidatorHelper helper(/*max_size=*/5);
+  EXPECT_THAT(
+      mojo::Unverified<std::string>("hello").Extract(base::BindOnce(
+          &ValidatorHelper::ValidateMaxSize, base::Unretained(&helper))),
+      base::test::ValueIs("hello"));
+  EXPECT_THAT(mojo::Unverified<std::string>("exceeds_max")
+                  .Extract(base::BindOnce(&ValidatorHelper::ValidateMaxSize,
+                                          base::Unretained(&helper))),
+              base::test::ErrorIs("Too Big"));
+
+  // base::RepeatingCallback implicitly converts to ValidatorCb.
+  auto repeating_cb = base::BindRepeating(&ValidateNonNegative);
+  EXPECT_THAT(mojo::Unverified<int32_t>(7).Extract(repeating_cb),
+              base::test::ValueIs(7));
 }
 
 TEST(UnverifiedDeathTest, ExtractTwiceAfterSuccessChecks) {
@@ -630,6 +649,11 @@ TEST(UnverifiedDeathTest, ReentrantExtractInsideValidatorChecks) {
         });
     // NOLINTEND(bugprone-use-after-move)
   });
+}
+
+TEST(UnverifiedDeathTest, ExtractWithNullCallbackChecks) {
+  EXPECT_CHECK_DEATH(std::ignore = mojo::Unverified<int32_t>(10).Extract(
+                         mojo::Unverified<int32_t>::ValidatorCb()));
 }
 
 }  // namespace

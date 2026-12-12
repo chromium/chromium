@@ -2017,7 +2017,9 @@ class MyInterfaceImpl : public mojom::MyInterface {
 ### `mojo::Unverified<T>` Behavior
 
 * `mojo::Unverified<T>` is move-only and owns `T`.
-* `std::move(param).Extract(validator)` is single-use.
+* `std::move(param).Extract(validator)` is single-use and accepts any callable
+  convertible to `ValidatorFn` (`base::FunctionRef`) or a non-null
+  `ValidatorCb` (`base::OnceCallback`, including `base::RepeatingCallback`).
 * Destroying `mojo::Unverified<T>` without calling `Extract()` is allowed and destroys `T`.
 * Receivers must inspect the result, reject invalid messages (for example via
   `mojo::ReportBadMessage()`), and `return`.
@@ -2037,9 +2039,9 @@ inherit from `Foo` (both inherit from `FooInterfaceCommon`). As a result:
 
 The following gaps are tracked under <https://crbug.com/570738039>:
 
-* **Validator callables:** `Extract()` currently accepts only
-  `base::FunctionRef`; supporting `base::OnceCallback` or templated callables
-  is planned.
+* **Validator callables:** `Extract()` currently accepts `base::FunctionRef`
+  and `base::OnceCallback` (including `base::RepeatingCallback`); supporting
+  templated callables is under consideration.
 * **Bad-message reporting helper:** Adding an `Extract()` variant that calls
   `mojo::ReportBadMessage()` automatically on failure is under consideration.
 * **Response parameters:** Only request parameters are supported today;

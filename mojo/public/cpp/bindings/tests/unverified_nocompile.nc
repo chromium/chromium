@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "base/types/expected.h"
 
 namespace mojo::test::unverified_nocompile {
@@ -74,10 +75,19 @@ void CannotExtractFromConstRvalue(const mojo::Unverified<int32_t> wrapper) {
 }
 
 void CannotPassNullValidator(mojo::Unverified<int32_t> wrapper) {
-  auto result = std::move(wrapper).Extract(nullptr);  // expected-error {{no matching member function for call to 'Extract'}}
+  auto result = std::move(wrapper).Extract(nullptr);  // expected-error {{conversion function from 'std::nullptr_t' to 'ValidatorCb'}}
   (void)result;
-  mojo::Unverified<int32_t>::Validator null_validator;  // expected-error {{call to deleted constructor of 'mojo::Unverified<int32_t>::Validator'}}
+  mojo::Unverified<int32_t>::ValidatorFn null_validator;  // expected-error {{call to deleted constructor of 'mojo::Unverified<int32_t>::ValidatorFn'}}
   (void)null_validator;
+}
+
+void CannotMisuseCallbackValidator(
+    mojo::Unverified<int32_t>& lvalue,
+    mojo::Unverified<int32_t>::ValidatorCb cb,
+    base::OnceCallback<void(const int32_t&)> wrong_sig_cb) {
+  (void)lvalue.Extract(mojo::Unverified<int32_t>::ValidatorCb());  // expected-error {{call to deleted member function 'Extract'}}
+  (void)mojo::Unverified<int32_t>(1).Extract(cb);  // expected-error {{call to deleted constructor of 'ValidatorCb'}}
+  (void)mojo::Unverified<int32_t>(1).Extract(std::move(wrong_sig_cb));  // expected-error {{no matching member function for call to 'Extract'}}
 }
 
 struct NonMovable {

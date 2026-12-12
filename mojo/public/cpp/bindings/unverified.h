@@ -5,13 +5,16 @@
 #ifndef MOJO_PUBLIC_CPP_BINDINGS_UNVERIFIED_H_
 #define MOJO_PUBLIC_CPP_BINDINGS_UNVERIFIED_H_
 
+#include <concepts>
 #include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
 
 #include "base/check.h"
+#include "base/functional/callback.h"
 #include "base/functional/function_ref.h"
+#include "base/functional/is_callback.h"
 #include "base/types/expected.h"
 
 namespace mojo {
@@ -30,10 +33,10 @@ class Unverified final {
                 "move-constructible, non-array object type.");
 
  public:
-  // TODO(crbug.com/570738039): We should probably also allow
-  // base::OnceCallback and/or functions via templating.
-  using Validator =
+  using ValidatorFn =
       base::FunctionRef<base::expected<void, std::string>(const T&)>;
+  using ValidatorCb =
+      base::OnceCallback<base::expected<void, std::string>(const T&)>;
 
   explicit Unverified(T&& value) : value_(std::in_place, std::move(value)) {}
   explicit Unverified(const T& value)
@@ -64,7 +67,10 @@ class Unverified final {
 
   // Non-consuming `Extract()` is disallowed; callers must move from `this`
   // (e.g., `std::move(param).Extract(...)`).
-  base::expected<T, std::string> Extract(Validator validator) const& = delete;
+  template <typename F>
+    requires(!base::IsBaseCallback<F> && std::convertible_to<F &&, ValidatorFn>)
+  base::expected<T, std::string> Extract(F&& validator) const& = delete;
+  base::expected<T, std::string> Extract(ValidatorCb validator) const& = delete;
 
   // Synchronously runs `validator` against a const reference to the underlying
   // value. If `validator` returns `base::ok()`, ownership of the underlying
@@ -72,14 +78,34 @@ class Unverified final {
   // Otherwise, the underlying value is immediately destroyed and
   // `base::unexpected("...")` is returned.
   //
+  // Accepts any callable convertible to `ValidatorFn` (e.g., lambda, function
+  // pointer, functor, or `base::FunctionRef`) or a non-null `ValidatorCb`
+  // (including `base::RepeatingCallback`).
+  //
   // Consumes `this` and can only be called a single time; `CHECK`s if called on
-  // an already-extracted or moved-from instance.
+  // an already-extracted or moved-from instance, or if `validator` is a null
+  // callback.
   //
   // Note that Extract() does not call mojo::ReportBadMessage() on failure
   // (callers remain responsible for rejecting invalid IPC).
   // TODO(crbug.com/570738039): Consider adding a variant that does call
   // mojo::ReportBadMessage() on failure
-  base::expected<T, std::string> Extract(Validator validator) && {
+  template <typename F>
+    requires(!base::IsBaseCallback<F> && std::convertible_to<F &&, ValidatorFn>)
+  base::expected<T, std::string> Extract(F&& validator) && {
+    return ExtractImpl(ValidatorFn(std::forward<F>(validator)));
+  }
+
+  base::expected<T, std::string> Extract(ValidatorCb validator) && {
+    CHECK(validator) << "mojo::Unverified::Extract() called with a null "
+                        "validator callback";
+    return ExtractImpl([&validator](const T& value) {
+      return std::move(validator).Run(value);
+    });
+  }
+
+ private:
+  base::expected<T, std::string> ExtractImpl(ValidatorFn validator) {
     CHECK(value_.has_value()) << "mojo::Unverified::Extract() called twice or "
                                  "on a moved-from instance";
     base::expected<T, std::string> out(std::in_place, std::move(*value_));
@@ -91,7 +117,6 @@ class Unverified final {
     return out;
   }
 
- private:
   std::optional<T> value_;
 };
 
