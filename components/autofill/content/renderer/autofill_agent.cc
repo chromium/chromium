@@ -681,33 +681,26 @@ void AutofillAgent::DidDispatchDOMContentLoadedEvent() {
 
 void AutofillAgent::DidChangeScrollOffset(
     blink::mojom::ScrollType scroll_type) {
-  if (config_.focus_requires_scroll) {
-    if (ShouldHidePopupOnScroll(scroll_type) &&
-        popup_state_.is_maybe_visible() &&
-        !hide_popup_on_scroll_weak_factory_.HasWeakPtrs()) {
-      // Defer HidePopup() so scroll handling cannot synchronously mutate DOM
-      // (e.g. via ClearPreviewedForm()) and dispatch JS while Blink is
-      // mid-scroll (see crbug.com/589800520).
-      if (auto* render_frame = unsafe_render_frame()) {
-        render_frame->GetTaskRunner(blink::TaskType::kInternalUserInteraction)
-            ->PostTask(FROM_HERE,
-                       base::BindOnce(
-                           &AutofillAgent::HidePopup,
-                           hide_popup_on_scroll_weak_factory_.GetWeakPtr()));
-      }
-    }
+  // Beware of reentrancy issues with Blink. See HidePopupOnScroll() for
+  // details.
+  if (!popup_state_.is_maybe_visible() ||
+      (config_.focus_requires_scroll &&
+       !ShouldHidePopupOnScroll(scroll_type))) {
     return;
   }
-
-  // Post a task here since scroll offset may change during layout.
   if (hide_popup_on_scroll_weak_factory_.HasWeakPtrs()) {
+    // To prevent flooding the browser process with HidePopup() messages, ignore
+    // scroll events while HidePopupOnScroll() is already pending.
     return;
   }
+  // Defer scroll handling so it cannot synchronously mutate the DOM (e.g. via
+  // ClearPreviewedForm()) and dispatch JS while Blink is mid-scroll or
+  // mid-layout (see crbug.com/589800520).
   if (auto* render_frame = unsafe_render_frame()) {
     render_frame->GetTaskRunner(blink::TaskType::kInternalUserInteraction)
         ->PostTask(
             FROM_HERE,
-            base::BindOnce(&AutofillAgent::DidChangeScrollOffsetImpl,
+            base::BindOnce(&AutofillAgent::HidePopupOnScroll,
                            hide_popup_on_scroll_weak_factory_.GetWeakPtr()));
   }
 }
@@ -779,15 +772,21 @@ AutofillAgent::FindFormAndFieldForFormControlElement(
       });
 }
 
-void AutofillAgent::DidChangeScrollOffsetImpl() {
+void AutofillAgent::HidePopupOnScroll() {
+  if (!popup_state_.is_maybe_visible()) {
+    return;
+  }
+  if (config_.focus_requires_scroll) {
+    HidePopup();
+    return;
+  }
   WebDocument document = GetDocument();
   if (!document) {
     return;
   }
   WebFormControlElement element =
       document.FocusedElement().DynamicTo<WebFormControlElement>();
-  if (!element || config_.focus_requires_scroll ||
-      !popup_state_.is_maybe_visible()) {
+  if (!element) {
     return;
   }
 
