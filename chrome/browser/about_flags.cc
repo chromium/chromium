@@ -2041,6 +2041,15 @@ const FeatureEntry::FeatureVariation kOmniboxMultimodalInputVariants[] = {
     {"Ask Hint", kOmniboxAimHint, nullptr},
 };
 
+const FeatureEntry::FeatureParam kOmniboxDebounceKeyboardVisibilityInUrlBar[] =
+    {{"debounce_url_bar", "true"}};
+
+const FeatureEntry::FeatureVariation
+    kOmniboxDebounceKeyboardVisibilityVariants[] = {
+        {"With UrlBar debouncing (150ms)",
+         kOmniboxDebounceKeyboardVisibilityInUrlBar, nullptr},
+};
+
 #endif  // BUILDFLAG(IS_ANDROID)
 
 const FeatureEntry::Choice kOmniboxTruncateSearchUrlChoices[] = {
@@ -6885,7 +6894,9 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxDebounceKeyboardVisibilityName,
      flag_descriptions::kOmniboxDebounceKeyboardVisibilityDescription,
      kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kOmniboxDebounceKeyboardVisibility)},
+     FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kOmniboxDebounceKeyboardVisibility,
+                                    kOmniboxDebounceKeyboardVisibilityVariants,
+                                    "OmniboxDebounceKeyboardVisibility")},
 
     {"omnibox-url-bar-aim-natural-text-ime",
      flag_descriptions::kOmniboxUrlBarAimNaturalTextImeName,

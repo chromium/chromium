@@ -135,6 +135,8 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_DEBOUNCE_KEYBOARD_VISIBILITY,
                     FeatureState.ENABLED_IN_PROD);
 
+    private static final BooleanCachedFeatureParam sDebounceKeyboardVisibilityInUrlBar =
+            newBooleanParam(sDebounceKeyboardVisibility, "debounce_url_bar", false);
     public static final CachedFlag sOmniboxSiteSearch =
             newFlag(OmniboxFeatureList.OMNIBOX_SITE_SEARCH, FeatureState.ENABLED_IN_TEST);
 
@@ -463,7 +465,11 @@ public class OmniboxFeatures {
 
     private static @Nullable Boolean sDebounceKeyboardVisibilityForTesting;
 
-    /** Returns whether keyboard visibility transitions should be debounced. */
+    /**
+     * Returns whether the base Omnibox keyboard-visibility mitigation kill switch is enabled
+     * (suppresses the legacy NTP fakebox accessibility focus reset and gates {@link
+     * #shouldDebounceKeyboardVisibilityInUrlBar()}).
+     */
     public static boolean isDebounceKeyboardVisibilityEnabled() {
         if (sDebounceKeyboardVisibilityForTesting != null) {
             return sDebounceKeyboardVisibilityForTesting;
@@ -475,6 +481,21 @@ public class OmniboxFeatures {
     public static void setDebounceKeyboardVisibilityForTesting(@Nullable Boolean value) {
         sDebounceKeyboardVisibilityForTesting = value;
         ResettersForTesting.register(() -> sDebounceKeyboardVisibilityForTesting = null);
+    }
+
+    /**
+     * Returns whether {@code UrlBarCoordinator} should debounce keyboard visibility transitions.
+     * Gated separately from {@link #isDebounceKeyboardVisibilityEnabled()} so the legacy NTP
+     * fakebox accessibility workaround stays suppressed even when UrlBar debouncing is disabled.
+     */
+    public static boolean shouldDebounceKeyboardVisibilityInUrlBar() {
+        return isDebounceKeyboardVisibilityEnabled()
+                && sDebounceKeyboardVisibilityInUrlBar.getValue();
+    }
+
+    /** Modifies the {@code debounce_url_bar} parameter for testing. */
+    public static void setDebounceKeyboardVisibilityInUrlBarForTesting(boolean value) {
+        sDebounceKeyboardVisibilityInUrlBar.setForTesting(value);
     }
 
     /**

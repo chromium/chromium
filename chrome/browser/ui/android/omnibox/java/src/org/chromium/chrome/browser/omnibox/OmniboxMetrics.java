@@ -51,7 +51,7 @@ public class OmniboxMetrics {
             "NewTabPage.Incognito.OmniboxAutofocus.OnFocus.ZeroSuggestSuppressed";
 
     public static final String HISTOGRAM_FOCUS_TO_IME_ANIMATION_START =
-            "Android.Omnibox.SuggestionList.FocusToImeAnimationStart";
+            "Android.Omnibox.SuggestionList.FocusToImeAnimationStart2";
 
     /**
      * The amount of time it takes to process a touch down event. A touch down event can send a

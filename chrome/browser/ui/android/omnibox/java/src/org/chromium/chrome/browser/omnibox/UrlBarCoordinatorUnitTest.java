@@ -24,7 +24,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.FrameLayout;
 
-import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -80,7 +79,6 @@ public class UrlBarCoordinatorUnitTest {
 
     @Before
     public void setUp() {
-        OmniboxFeatures.setDebounceKeyboardVisibilityForTesting(true);
         OmniboxResourceProvider.setUrlBarPrimaryTextColorForTesting(Color.LTGRAY);
         OmniboxResourceProvider.setUrlBarHintTextColorForTesting(Color.LTGRAY);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -103,13 +101,28 @@ public class UrlBarCoordinatorUnitTest {
                         /* keyDownListener= */ null);
     }
 
-    @After
-    public void tearDown() {
-        OmniboxFeatures.setDebounceKeyboardVisibilityForTesting(null);
+    @Test
+    public void setKeyboardVisibility_defaultParamFalse_callsDelegateImmediately() {
+        // By default, sDebounceKeyboardVisibilityInUrlBar is false while
+        // sDebounceKeyboardVisibility stays enabled (for LocationBarMediator's a11y fix).
+        assertTrue(OmniboxFeatures.isDebounceKeyboardVisibilityEnabled());
+        assertFalse(OmniboxFeatures.shouldDebounceKeyboardVisibilityInUrlBar());
+
+        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
+        verify(mKeyboardVisibilityDelegate).showKeyboard(mUrlBar);
+
+        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
+        verify(mKeyboardVisibilityDelegate).hideKeyboard(mUrlBar);
+
+        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
+        assertTrue(mUrlBar.mCursorVisible);
+        mCoordinator.keyboardObscuringChanged(/* isObscuring= */ false);
+        assertFalse(mUrlBar.mCursorVisible);
     }
 
     @Test
     public void setKeyboardVisibility_flagDisabled_usesOriginalLogic() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         OmniboxFeatures.setDebounceKeyboardVisibilityForTesting(false);
 
         // Show keyboard is called immediately
@@ -123,8 +136,9 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_showFromHidden_schedulesDebounce() {
-        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
 
+        mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
         verify(mKeyboardVisibilityDelegate, never()).showKeyboard(any());
 
         // When runnable fires, keyboard is shown
@@ -134,6 +148,8 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_showWhenAlreadyShowingOrShown_noOp() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
+
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
 
         // Subsequent show requests while SHOWING are no-ops
@@ -151,6 +167,8 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_hideWhileShowing_cancelsDebounceWithoutCallingHide() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
+
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
 
         // Hide requested while show is still pending: cancels without scheduling hide
@@ -163,6 +181,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_hideFromShown_schedulesDebounce() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
 
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
@@ -175,6 +194,8 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_hideWhenAlreadyHidingOrHidden_noOp() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
+
         // Initial state is HIDDEN -> hide is no-op
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
@@ -192,6 +213,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_showWhileHiding_cancelsHideWithoutCallingShow() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.keyboardObscuringChanged(/* isObscuring= */ true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ false);
 
@@ -204,6 +226,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void keyboardObscuringChanged_updatesCursorAndCancelsPending() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
 
         // OS notifies that keyboard showed
@@ -219,6 +242,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_hideAfterShowRunnableFiresBeforeOsCallback_schedulesHide() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate).showKeyboard(mUrlBar);
@@ -233,6 +257,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_lateOsShowAfterHideRunnableFires_retriggersHide() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate).showKeyboard(mUrlBar);
@@ -251,6 +276,7 @@ public class UrlBarCoordinatorUnitTest {
 
     @Test
     public void setKeyboardVisibility_hideAfterTransientOsHideDuringShow_schedulesHide() {
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(true);
         mCoordinator.setKeyboardVisibility(/* showKeyboard= */ true);
         RobolectricUtil.runAllBackgroundAndUiIncludingDelayed();
         verify(mKeyboardVisibilityDelegate).showKeyboard(mUrlBar);

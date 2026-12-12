@@ -2417,6 +2417,8 @@ public class LocationBarMediatorUnitTest {
     @Test
     public void testSetUrlFocusChangeInProgress_accessibilityWorkaroundSuppressedByFlag() {
         OmniboxFeatures.setDebounceKeyboardVisibilityForTesting(true);
+        OmniboxFeatures.setDebounceKeyboardVisibilityInUrlBarForTesting(false);
+        assertFalse(OmniboxFeatures.shouldDebounceKeyboardVisibilityInUrlBar());
         mMediator.addUrlFocusChangeListener(mUrlCoordinator);
         mMediator.setUrlFocusChangeInProgress(/* inProgress= */ true);
         mMediator.onFinishNativeInitialization();

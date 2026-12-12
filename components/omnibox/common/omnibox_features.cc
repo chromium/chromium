@@ -357,9 +357,10 @@ BASE_FEATURE(kOmniboxAimPopupRequireEligibility, ENABLED);
 // OmniboxEditModel.
 BASE_FEATURE(kWebUISearchboxWithoutModelController, DISABLED);
 
-// If enabled, debounces soft keyboard show/hide transitions in the Omnibox and
-// suppresses the legacy NTP fakebox accessibility focus reset that hides the
-// keyboard right after showing it. See crbug.com/534375541.
+// If enabled, suppresses the legacy NTP fakebox accessibility focus reset that
+// hides the keyboard right after showing it, and optionally debounces soft
+// keyboard visibility transitions in UrlBarCoordinator (controlled by the
+// `debounce_url_bar` boolean param, default false). See crbug.com/534375541.
 // Enabled by default; retained as a kill switch.
 BASE_FEATURE(kOmniboxDebounceKeyboardVisibility, ENABLED);
 

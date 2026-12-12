@@ -188,6 +188,7 @@ class AutocompleteMediator
     private final Callback<Boolean> mOnShouldAutocompleteChanged = state -> onInputChanged();
     private final Callback<@AutocompleteState Integer> mOnAutocompleteStateChanged =
             this::onAutocompleteStateChanged;
+    private @AutocompleteState int mLastAutocompleteState = AutocompleteState.DISABLED;
     private final NonNullObservableSupplier<Boolean> mUrlTextWrappingSupplier;
     private final Callback<Boolean> mOnUrlTextWrappingChanged = _ -> onUrlTextWrappingChanged();
 
@@ -530,6 +531,9 @@ class AutocompleteMediator
         setFuseboxAttachmentModelList(mSessionState.getFuseboxAttachmentModelList());
         mNavigationPrefetcher.beginInput();
 
+        boolean shouldArmFocusToImeMetric =
+                mAutocompleteInput != null
+                        && mAutocompleteInput.getAutocompleteState() == AutocompleteState.ENABLED;
         if (!alreadyInInput) {
             // Propagate the information about omnibox session state change to all the processors
             // first.
@@ -542,11 +546,14 @@ class AutocompleteMediator
 
             updateModel();
 
-            mDeferredIMEWindowInsetApplicationCallback.attach(mWindowAndroid);
+            mDeferredIMEWindowInsetApplicationCallback.attach(
+                    mWindowAndroid, shouldArmFocusToImeMetric);
 
             dismissDeleteDialog(DialogDismissalCause.DISMISSED_BY_NATIVE);
 
             mOmniboxFocusResultedInNavigation = false;
+        } else if (!shouldArmFocusToImeMetric) {
+            mDeferredIMEWindowInsetApplicationCallback.cancelFocusToImeAnimationMetric();
         }
 
         if (mAutocompleteInput == null) return;
@@ -686,6 +693,7 @@ class AutocompleteMediator
         }
         mAutocompleteInput = input;
         if (mAutocompleteInput != null) {
+            mLastAutocompleteState = mAutocompleteInput.getAutocompleteState();
             mAutocompleteInput
                     .getRequestTypeSupplier()
                     .addSyncObserver(mOnAutocompleteRequestTypeChanged);
@@ -704,6 +712,8 @@ class AutocompleteMediator
             mAutocompleteInput
                     .getAutocompleteStateSupplier()
                     .addSyncObserver(mOnAutocompleteStateChanged);
+        } else {
+            mLastAutocompleteState = AutocompleteState.DISABLED;
         }
     }
 
@@ -1487,10 +1497,21 @@ class AutocompleteMediator
     }
 
     private void onAutocompleteStateChanged(@AutocompleteState int state) {
+        @AutocompleteState int previousState = mLastAutocompleteState;
+        mLastAutocompleteState = state;
         if (state == AutocompleteState.ENABLED) {
+            // Only re-arm when exiting STANDBY_NO_FOCUS (which subsequently requests UrlBar focus
+            // and the soft IME). STANDBY -> ENABLED transitions (e.g. hardware-keyboard typing,
+            // arrow navigation, enterAiMode()) do not request the soft IME.
+            if (previousState == AutocompleteState.STANDBY_NO_FOCUS) {
+                mDeferredIMEWindowInsetApplicationCallback.armFocusToImeAnimationMetric();
+            }
             onInputChanged();
-        } else if (state == AutocompleteState.STANDBY) {
-            stopAutocomplete(AutocompleteStopReason.CLOBBERED);
+        } else {
+            mDeferredIMEWindowInsetApplicationCallback.cancelFocusToImeAnimationMetric();
+            if (state == AutocompleteState.STANDBY) {
+                stopAutocomplete(AutocompleteStopReason.CLOBBERED);
+            }
         }
     }
 

@@ -3586,8 +3586,8 @@ inline constexpr char kOmniboxCrossDeviceTabZeroSuggestDescription[] =
 inline constexpr char kOmniboxDebounceKeyboardVisibilityName[] =
     "Debounce Keyboard Visibility";
 inline constexpr char kOmniboxDebounceKeyboardVisibilityDescription[] =
-    "Enables debouncing of show and hide transitions for the soft keyboard in "
-    "the Omnibox.";
+    "Suppresses the legacy NTP fakebox accessibility focus reset and "
+    "optionally debounces soft keyboard show/hide transitions in the Omnibox.";
 
 inline constexpr char kOmniboxUrlBarAimNaturalTextImeName[] =
     "Omnibox UrlBar AI Mode Natural Text IME";

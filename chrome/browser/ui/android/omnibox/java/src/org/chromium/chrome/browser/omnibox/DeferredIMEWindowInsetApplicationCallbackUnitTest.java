@@ -5,10 +5,12 @@
 package org.chromium.chrome.browser.omnibox;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.view.View;
@@ -26,13 +28,16 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
+import org.robolectric.shadows.ShadowPausedSystemClock;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.insets.InsetObserver.WindowInsetsConsumer.InsetConsumerSource;
 
 import java.lang.ref.WeakReference;
+import java.time.Duration;
 
 /** Unit tests for {@link DeferredIMEWindowInsetApplicationCallback}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -73,7 +78,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
 
     @Test
     public void testAnimatedkeyboardShowHide() {
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         mCallback.onPrepare(mAnimation);
 
         WindowInsetsCompat windowInsets =
@@ -104,7 +109,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
 
     @Test
     public void testAnimatedkeyboardShow_noNavBar() {
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         mCallback.onPrepare(mAnimation);
 
         WindowInsetsCompat windowInsets =
@@ -122,7 +127,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
     public void testAnimatedkeyboardShow_horizontalNavBar() {
         Insets horizontalNavbarInsets = Insets.of(0, 0, 84, 0);
 
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         mCallback.onPrepare(mAnimation);
 
         WindowInsetsCompat windowInsets =
@@ -154,7 +159,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
 
     @Test
     public void testAttachDetach() {
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         verify(mInsetObserver).addWindowInsetsAnimationListener(mCallback);
         verify(mInsetObserver)
                 .addInsetsConsumer(
@@ -169,7 +174,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
     @Test
     public void testAttachDetach_ActivityFinishing() {
         mActivity.finish();
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         verify(mInsetObserver, never()).addWindowInsetsAnimationListener(mCallback);
         verify(mInsetObserver, never())
                 .addInsetsConsumer(
@@ -183,7 +188,7 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
 
     @Test
     public void testConcurrentAnimations_respectFinalOnly() {
-        mCallback.attach(mWindowAndroid);
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
         mCallback.onPrepare(mAnimation);
 
         WindowInsetsCompat windowInsets =
@@ -210,5 +215,210 @@ public class DeferredIMEWindowInsetApplicationCallbackUnitTest {
         verify(mUpdateRunnable, never()).run();
         mCallback.onEnd(mAnimation);
         assertEquals(0, mCallback.getCurrentKeyboardHeight());
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_recordedOnceOnFirstImePrepare() {
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+
+        // Non-IME animations must not trigger the metric.
+        WindowInsetsAnimationCompat statusBarAnim =
+                new WindowInsetsAnimationCompat(WindowInsetsCompat.Type.statusBars(), null, 160);
+        try (var noRecordWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.onPrepare(statusBarAnim);
+        }
+
+        ShadowPausedSystemClock.advanceBy(Duration.ofMillis(42));
+
+        // First IME animation records the exact elapsed ms once; subsequent IME animations
+        // (e.g. hide) in the same focus session do not re-record.
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START, 42)
+                        .build()) {
+            mCallback.onPrepare(mAnimation);
+            mCallback.onPrepare(mAnimation2);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_recordedAcrossMultipleSessions() {
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectAnyRecordTimes(
+                                OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START, 2)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.onPrepare(mAnimation2);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedAfterUnanimatedShow() {
+        WindowInsetsCompat visibleImeInsets =
+                mBaseWindowInsets
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 384))
+                        .build();
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            // IME appears without an animation, then later hides with an animation.
+            mCallback.onApplyWindowInsets(mView, visibleImeInsets);
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedWhenDetachedBeforePrepare() {
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedWhenWindowDestroyed() {
+        when(mWindowAndroid.isDestroyed()).thenReturn(true);
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedWhenActivityFinishing() {
+        mActivity.finish();
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedWhenKeyboardAlreadyShowing() {
+        WindowInsetsCompat visibleImeInsets =
+                mBaseWindowInsets
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 384))
+                        .build();
+        doAnswer(
+                        inv -> {
+                            mCallback.onApplyWindowInsets(mView, visibleImeInsets);
+                            return null;
+                        })
+                .when(mInsetObserver)
+                .retriggerOnApplyWindowInsets();
+
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            // Keyboard was already visible; next onPrepare is a hide animation and must not log.
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_notRecordedWhenAttachedUnarmed() {
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ false);
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_reArmedAfterStandbyRecordsFromReArm() {
+        mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ false);
+        // Simulate multi-second dwell time in STANDBY / Fusebox picker before active focus.
+        ShadowPausedSystemClock.advanceBy(Duration.ofSeconds(5));
+
+        mCallback.armFocusToImeAnimationMetric();
+        ShadowPausedSystemClock.advanceBy(Duration.ofMillis(35));
+
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START, 35)
+                        .build()) {
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_cancelledWhenEnteringStandby() {
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+            mCallback.cancelFocusToImeAnimationMetric();
+            // Subsequent IME animation (e.g. web page input while in DRAFTING_NO_FOCUS) must not
+            // log.
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
+    }
+
+    @Test
+    public void testFocusToImeAnimationStartMetric_reArmIgnoredWhenDetachedOrImeVisible() {
+        // Re-arming while detached is a no-op.
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.armFocusToImeAnimationMetric();
+            mCallback.onPrepare(mAnimation);
+        }
+
+        // Re-arming while IME is already visible is a no-op.
+        WindowInsetsCompat visibleImeInsets =
+                mBaseWindowInsets
+                        .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 384))
+                        .build();
+        doAnswer(
+                        inv -> {
+                            mCallback.onApplyWindowInsets(mView, visibleImeInsets);
+                            return null;
+                        })
+                .when(mInsetObserver)
+                .retriggerOnApplyWindowInsets();
+
+        try (var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords(OmniboxMetrics.HISTOGRAM_FOCUS_TO_IME_ANIMATION_START)
+                        .build()) {
+            mCallback.attach(mWindowAndroid, /* armFocusToImeMetric= */ false);
+            mCallback.armFocusToImeAnimationMetric();
+            mCallback.onPrepare(mAnimation);
+            mCallback.detach();
+        }
     }
 }

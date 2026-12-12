@@ -7419,7 +7419,7 @@
   {
     "name": "omnibox-debounce-keyboard-visibility",
     "owners": [ "ender@google.com", "chrome-mobile-search@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 170
   },
   {
     "name": "omnibox-debug-logs",

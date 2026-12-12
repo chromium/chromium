@@ -2516,7 +2516,46 @@ public class AutocompleteMediatorUnitTest {
     @Test
     public void setSessionState_attachesImeCallback() {
         mMediator.beginInput(createEmptySession());
-        verify(mDeferredImeCallback).attach(mWindowAndroid);
+        verify(mDeferredImeCallback).attach(mWindowAndroid, /* armFocusToImeMetric= */ true);
+
+        mMediator.endInput();
+        verify(mDeferredImeCallback).detach();
+    }
+
+    @Test
+    public void setSessionState_standbyNoFocusArmsFocusToImeMetricOnEnabled() {
+        FuseboxSessionState session = createEmptySession();
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.STANDBY_NO_FOCUS);
+
+        mMediator.beginInput(session);
+        verify(mDeferredImeCallback).attach(mWindowAndroid, /* armFocusToImeMetric= */ false);
+
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.ENABLED);
+        verify(mDeferredImeCallback).armFocusToImeAnimationMetric();
+
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.STANDBY);
+        verify(mDeferredImeCallback).cancelFocusToImeAnimationMetric();
+
+        // Subsequent STANDBY -> ENABLED (e.g. HW keyboard typing / arrow key / enterAiMode())
+        // must not re-arm the metric.
+        clearInvocations(mDeferredImeCallback);
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.ENABLED);
+        verify(mDeferredImeCallback, never()).armFocusToImeAnimationMetric();
+
+        mMediator.endInput();
+        verify(mDeferredImeCallback).detach();
+    }
+
+    @Test
+    public void setSessionState_standbyToEnabledDoesNotArmFocusToImeMetric() {
+        FuseboxSessionState session = createEmptySession();
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.STANDBY);
+
+        mMediator.beginInput(session);
+        verify(mDeferredImeCallback).attach(mWindowAndroid, /* armFocusToImeMetric= */ false);
+
+        session.getAutocompleteInput().setAutocompleteState(AutocompleteState.ENABLED);
+        verify(mDeferredImeCallback, never()).armFocusToImeAnimationMetric();
 
         mMediator.endInput();
         verify(mDeferredImeCallback).detach();

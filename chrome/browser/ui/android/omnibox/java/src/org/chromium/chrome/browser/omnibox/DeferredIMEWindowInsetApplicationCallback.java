@@ -12,6 +12,7 @@ import androidx.core.view.WindowInsetsAnimationCompat;
 import androidx.core.view.WindowInsetsAnimationCompat.BoundsCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import org.chromium.base.metrics.TimingMetric;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.base.WindowAndroid;
@@ -34,9 +35,11 @@ public class DeferredIMEWindowInsetApplicationCallback
     private static final int NO_DEFERRED_KEYBOARD_HEIGHT = -1;
     private int mDeferredKeyboardHeight = NO_DEFERRED_KEYBOARD_HEIGHT;
     private int mKeyboardHeight;
+    private boolean mIsImeVisible;
     private boolean mAnimationInProgress;
     private @Nullable WindowInsetsAnimationCompat mCurrentAnimation;
     private @Nullable InsetObserver mInsetObserver;
+    private @Nullable TimingMetric mFocusToImeAnimationMetric;
     private final Runnable mOnUpdateCallback;
 
     /**
@@ -51,9 +54,13 @@ public class DeferredIMEWindowInsetApplicationCallback
     /**
      * Attaches this callback to the root of the given window, activating interception of its IME
      * window insets and listening for IME animation updates. Attach will be skipped if the window's
-     * activity that is already finishing.
+     * activity is already finishing.
+     *
+     * @param windowAndroid The window to attach to.
+     * @param armFocusToImeMetric Whether to arm the focus-to-IME-animation timing metric if the IME
+     *     is currently hidden. Should be false for standby/unfocused sessions.
      */
-    public void attach(WindowAndroid windowAndroid) {
+    public void attach(WindowAndroid windowAndroid, boolean armFocusToImeMetric) {
         // If the activity is finishing or the window is destroyed this attach is a no-op.
         if (windowAndroid.isDestroyed()) return;
 
@@ -68,7 +75,30 @@ public class DeferredIMEWindowInsetApplicationCallback
         insetObserver.addWindowInsetsAnimationListener(this);
         insetObserver.addInsetsConsumer(
                 this, InsetConsumerSource.DEFERRED_IME_WINDOW_INSET_APPLICATION_CALLBACK);
+        mIsImeVisible = false;
         insetObserver.retriggerOnApplyWindowInsets();
+        if (armFocusToImeMetric) {
+            armFocusToImeAnimationMetric();
+        } else {
+            cancelFocusToImeAnimationMetric();
+        }
+    }
+
+    /**
+     * Arms the focus-to-IME-animation timing metric if attached and the IME is currently hidden and
+     * not already animating.
+     */
+    public void armFocusToImeAnimationMetric() {
+        if (mInsetObserver == null || mIsImeVisible || mAnimationInProgress) {
+            mFocusToImeAnimationMetric = null;
+            return;
+        }
+        mFocusToImeAnimationMetric = OmniboxMetrics.recordTimeFromFocusToImeAnimation();
+    }
+
+    /** Discards any pending focus-to-IME-animation timing metric without recording. */
+    public void cancelFocusToImeAnimationMetric() {
+        mFocusToImeAnimationMetric = null;
     }
 
     /** Detaches this callback from the root of the given window. */
@@ -82,7 +112,9 @@ public class DeferredIMEWindowInsetApplicationCallback
         mAnimationInProgress = false;
         mDeferredKeyboardHeight = NO_DEFERRED_KEYBOARD_HEIGHT;
         mKeyboardHeight = 0;
+        mIsImeVisible = false;
         mInsetObserver = null;
+        mFocusToImeAnimationMetric = null;
     }
 
     public int getCurrentKeyboardHeight() {
@@ -92,6 +124,10 @@ public class DeferredIMEWindowInsetApplicationCallback
     @Override
     public void onPrepare(WindowInsetsAnimationCompat animation) {
         if ((animation.getTypeMask() & WindowInsetsCompat.Type.ime()) == 0) return;
+        if (mFocusToImeAnimationMetric != null) {
+            mFocusToImeAnimationMetric.close();
+            mFocusToImeAnimationMetric = null;
+        }
         mAnimationInProgress = true;
         mCurrentAnimation = animation;
         mDeferredKeyboardHeight = NO_DEFERRED_KEYBOARD_HEIGHT;
@@ -122,6 +158,14 @@ public class DeferredIMEWindowInsetApplicationCallback
             View view, WindowInsetsCompat windowInsetsCompat) {
         int newKeyboardHeight = 0;
         Insets imeInsets = windowInsetsCompat.getInsets(WindowInsetsCompat.Type.ime());
+        boolean isImeVisible =
+                imeInsets.bottom > 0 || windowInsetsCompat.isVisible(WindowInsetsCompat.Type.ime());
+        mIsImeVisible = isImeVisible;
+        if (isImeVisible && !mAnimationInProgress) {
+            // The IME became visible without an animation; discard the pending focus-to-animation
+            // metric so a subsequent animated hide does not log focus-to-hide elapsed time.
+            mFocusToImeAnimationMetric = null;
+        }
         if (imeInsets.bottom > 0) {
             Insets systemBarInsets =
                     windowInsetsCompat.getInsets(WindowInsetsCompat.Type.systemBars());

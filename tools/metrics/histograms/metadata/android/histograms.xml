@@ -4916,23 +4916,27 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Android.Omnibox.SuggestionList.FocusToImeAnimationStart"
+<histogram name="Android.Omnibox.SuggestionList.FocusToImeAnimationStart2"
     units="ms" expires_after="2027-10-01">
   <owner>pnoland@chromium.org</owner>
   <owner>ender@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
-    Records the wall time elapsed between focusing the omnibox and invocation of
-    the onPrepare method signalling the start of an IME (soft keyboard)
-    animation.
+    Replacement for Android.Omnibox.SuggestionList.FocusToImeAnimationStart
+    recorded via DeferredIMEWindowInsetApplicationCallback rather than
+    SuggestionsListAnimationDriver. Records the wall time elapsed between
+    attaching DeferredIMEWindowInsetApplicationCallback on omnibox focus and
+    invocation of the onPrepare method signalling the start of an IME (soft
+    keyboard) animation.
 
-    Recorded once per omnibox focus on devices when suggestion list animation is
-    enabled, which requires API level 30+ and &quot;controllable&quot; IME
-    insets (which excludes, e.g. most devices with a hardware keyboard
-    attached). This metric is recorded even if the animation is cancelled due to
-    timeout, but is not recorded if the onPrepare method is never called.
-
-    Note: There is a recording gap between: 2025.09-2026.08.
+    Recorded once per active omnibox focus (or STANDBY_NO_FOCUS -&gt; ENABLED
+    transition) across phones and tablets where WindowInsetsAnimationCompat
+    dispatches onPrepare (including API 29 compat callbacks) when the IME is
+    initially hidden. Not armed during STANDBY / STANDBY_NO_FOCUS sessions or
+    STANDBY -&gt; ENABLED transitions that do not request the soft IME, and
+    discarded if the omnibox loses focus, enters STANDBY / DRAFTING_NO_FOCUS, or
+    the IME appears without an animation before onPrepare is called. Starts
+    after Profile availability on cold start.
   </summary>
 </histogram>
 
