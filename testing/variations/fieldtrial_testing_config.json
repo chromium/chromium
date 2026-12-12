@@ -6679,6 +6679,24 @@
             ]
         }
     ],
+    "ContextualTasksSidePanelContentHeight_Desktop": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "ContentHeight",
+                    "enable_features": [
+                        "ContextualTasksSidePanelContentHeight"
+                    ]
+                }
+            ]
+        }
+    ],
     "ContextualTasksTabAndClickBehavior": [
         {
             "platforms": [
