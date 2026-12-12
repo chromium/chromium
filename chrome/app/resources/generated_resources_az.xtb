@@ -882,6 +882,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="1947136734041527201">Kimlik xidməti ilə sahib olduğunuz hesabdan istifadə edərək vebsaytlara daxil olmağa imkan verir</translation>
 <translation id="1949054568937504107">Regionunuzda populyar</translation>
 <translation id="1949332606889020901">Xəta ID-ləri</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> canlı)</translation>
 <translation id="1949980990364952348">Tətbiq adı</translation>
 <translation id="1951823516285577843">Alternativ tapın</translation>
 <translation id="1953626242273481999">Xətaların uzaqdan aradan qaldırılmasına icazə verilsin?</translation>
@@ -2110,6 +2111,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="3275464924531706548"><ph name="HEADER" /> başlığını yığcamlaşdırın</translation>
 <translation id="3275778913554317645">Pəncərə kimi açın</translation>
 <translation id="3277325180914877290">Mətni böyüdün</translation>
+<translation id="3278775704893809168">Şaquli tablara keçməklə səhifə başlıqlarının görünməsini təmin edin və tab qruplarını asanlıqla idarə edin</translation>
 <translation id="3280237271814976245">Saxlama formatı:</translation>
 <translation id="3280243678470289153">Chrome'da qalın</translation>
 <translation id="3282210178675490297">Tab <ph name="APP_NAME" /> ilə paylaşılır</translation>
@@ -2855,6 +2857,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> səhifəsindən geri qayıdın</translation>
 <translation id="4031179711345676612">Mikrofona icazə verildi</translation>
 <translation id="4031527940632463547">Sensorlar blok edilib</translation>
+<translation id="4032175885665689035">Tablar çoxdur?</translation>
 <translation id="4033471457476425443">Yeni qovluq əlavə edin</translation>
 <translation id="4033963223187371752">Güvənli saytlar güvənli olmayan şəkillər və ya veb çərçivələr kimi məzmun yerləşdirə bilər</translation>
 <translation id="4034824040120875894">Printer</translation>
@@ -6452,6 +6455,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8018298733481692628">Bu profil silinsin?</translation>
 <translation id="8018313076035239964">Veb saytların istifadə etdiyi məlumatlara və sizə hansı kontenti göstərə biləcəklərinə nəzarət edin</translation>
 <translation id="801927266093816478">Saytların kukilər və datanızdan istifadə qaydasını idarə edin</translation>
+<translation id="8019287756929464919">Bu funksiyalardan bəziləri Google-a data göndərir. Təfərrüatlar üçün müvafiq ayarları nəzərdən keçirin</translation>
 <translation id="802154636333426148">Endirmə alınmadı</translation>
 <translation id="8023133589013344428">ChromeOS Flex ayarlarında dilləri idarə edin</translation>
 <translation id="8023801379949507775">Artırmaları indi güncəlləşdirin</translation>
@@ -6592,6 +6596,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8163152278172770963">Saytlara şəkildə şəkil rejiminə avtomatik daxil olmaq icazəsi verməyin</translation>
 <translation id="8163708146810922598">ən köhnə</translation>
 <translation id="8164842729077473463">Bu saytın qorunan kontenti oxutmaq üçün identifikatorlardan istifadə etməyini bloklamağa davam edin</translation>
+<translation id="8165789580595874008">İndi sınayın</translation>
 <translation id="8168423969194642240">Artıq iş üçün yaradılmış Gemini ilə axtarış edə bilərsiniz. O, məlumat tapa və ya təşkilatınızın faylları və xidmətləri əsasında cavablar təqdim edə bilər.</translation>
 <translation id="8168435359814927499">Kontent</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Oxuma Siyahısına Tab əlavə edin}other{Oxuma Siyahısına Tablar əlavə edin}}</translation>
@@ -6683,6 +6688,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8260177673299865994">Daha güvənli endirin</translation>
 <translation id="8261378640211443080">Bu artırma <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> siyahısında yoxdur və xəbəriniz olmadan əlavə edilmiş ola bilər.</translation>
 <translation id="8261506727792406068">Silin</translation>
+<translation id="8262511836401011407">Daha çox səhifə başlığına baxın</translation>
 <translation id="8263149565724023141">Əlaqəli tətbiqlər</translation>
 <translation id="8263228331881858381">Giriş açarı saxlanıldı</translation>
 <translation id="8264024885325823677">Bu ayar inzibatçınız tərəfindən idarə edilir.</translation>
@@ -6806,6 +6812,7 @@ Açar faylınızı güvənli yerdə saxlayın.</translation>
 <translation id="8398877366907290961">Hər halda davam edin</translation>
 <translation id="8399282673057829204">Parola baxın</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Əlfəcin}=1{Əlfəcin ({SELECTED_ITEMS})}other{Əlfəcin ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Tabları yan tərəfə köçürməyi sınayın</translation>
 <translation id="8403807918453631441">Parollarınızı yadda saxladıqda <ph name="BRAND" /> onları yoxlaya bilər</translation>
 <translation id="8405118833120731611">{0,plural, =1{Bu profili bağlayın}other{Bu profili bağlayın (# pəncərə)}}</translation>
 <translation id="8407199357649073301">Giriş Səviyyəsi:</translation>

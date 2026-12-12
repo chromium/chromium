@@ -1398,6 +1398,7 @@
 <translation id="5355191726083956201">बेहतर सुरक्षा की सुविधा चालू है</translation>
 <translation id="5359436665022446585">लिंक खोलने की सुविधा को और बेहतर बनाएं</translation>
 <translation id="536067926684072644">बुकमार्क दिखाएं</translation>
+<translation id="5363863932842622610">इसमें ऐसी साइट शामिल है जिसमें संवेदनशील जानकारी मौजूद हो सकती है</translation>
 <translation id="5364647308446127983">{count,plural, =1{{count} पासकी इंपोर्ट नहीं की जा सकी}one{{count} पासकी इंपोर्ट नहीं की जा सकी}other{{count} पासकी इंपोर्ट नहीं की जा सकीं}}</translation>
 <translation id="5371112366564891538">टेक्स्ट का साइज़ बढ़ाएं</translation>
 <translation id="5376135254804080693">सभी से चुने हुए का निशान हटाएं</translation>
@@ -1877,6 +1878,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6815692190508268848">दिखने से जुड़ी पिछली सेटिंग लागू की गईं</translation>
 <translation id="681631578600400068">ड्राइविंग लाइसेंस की जानकारी सेव करें</translation>
 <translation id="6825078212112407882">{count,plural, =1{आपके Google खाते, {email} में बुकमार्क सेव किया गया}one{आपके Google खाते, {email} में {count} बुकमार्क सेव किया गया}other{आपके Google खाते, {email} में {count} बुकमार्क सेव किए गए}}</translation>
+<translation id="6825385364789506352">फ़िलहाल, Gemini आपका टास्क पूरा नहीं कर सका. कुछ देर बाद कोशिश करें.</translation>
 <translation id="6830728435402077660">सुरक्षित नहीं है</translation>
 <translation id="6831043979455480757">अनुवाद करें</translation>
 <translation id="6842136130964845393">यह पक्का करने के लिए कि आप हमेशा अपने सेव किए गए पासवर्ड ऐक्सेस सकें, अपनी पहचान की पुष्टि करें</translation>

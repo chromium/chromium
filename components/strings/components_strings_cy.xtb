@@ -858,6 +858,7 @@ Fel arall, bydd eich gosodiadau preifatrwydd yn rhwystro hyn. Bydd hyn yn caniat
 <translation id="2413528052993050574">Ni allai'r gweinydd hwn brofi ei fod yn <ph name="DOMAIN" />; mae'n bosib bod ei dystysgrif ddiogelwch wedi'i dirymu. Gall hyn gael ei achosi gan gamffurfweddiad neu ymosodwr yn rhyng-gipio'ch cysylltiad.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Tywyll</translation>
+<translation id="2425492359998362660">Heb ei lofnodi</translation>
 <translation id="2429702686644080813">Mewngofnodwch i gadw'ch fideo</translation>
 <translation id="2429716554270894715">Ffabrig (Gwrth-ddŵr)</translation>
 <translation id="2436186046335138073">Rhoi caniatâd i <ph name="HANDLER_HOSTNAME" /> agor pob dolen <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@ Fel arall, bydd eich gosodiadau preifatrwydd yn rhwystro hyn. Bydd hyn yn caniat
 <translation id="2679659833697380">Mae eich gwybodaeth wedi'i chadw i'ch dyfais</translation>
 <translation id="2683195745483370038">Cafwyd canlyniadau eraill</translation>
 <translation id="2686919536310834199">Anfon adborth ar gyfer Helpu fi i ysgrifennu.</translation>
+<translation id="2687416458665007743">Dysgu rhagor a rheoli yn y gosodiadau</translation>
 <translation id="2687555958734450033">Ffit orau</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Iawn, parhau</translation>
@@ -1171,6 +1173,7 @@ Fel arall, bydd eich gosodiadau preifatrwydd yn rhwystro hyn. Bydd hyn yn caniat
 <translation id="2962073860865348475">12 x 18 modfedd</translation>
 <translation id="2965779286557330949">Dim ond ychydig eiliadau...</translation>
 <translation id="2967098518029543669">Cadwch ef yn eich Cyfrif Google,</translation>
+<translation id="2970246374182665350">Tra byddwch wedi mewngofnodi, gall <ph name="DOMAIN" /> gadarnhau <ph name="EMAIL" /> ar wefannau a gefnogir fel nad oes rhaid i chi wirio'ch mewnflwch. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Ailwneud</translation>
 <translation id="2974468223369775963">Ni fu modd cadw'r IBAN hwn yn eich Cyfrif Google. Mae wedi'i gadw i Chrome ar y ddyfais hon yn lle hynny. Bydd Chrome yn gofyn i chi eto y tro nesaf y byddwch yn defnyddio'r IBAN hwn.</translation>
 <translation id="297667759942911166">Cydweithio mewn grwpiau tab</translation>
