@@ -8,11 +8,17 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
 import android.content.res.Resources;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.ImageButton;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.view.ViewCompat;
@@ -20,13 +26,22 @@ import androidx.core.view.ViewCompat;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.ttc.TtcWaveformView.Mode;
+import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
+import org.chromium.components.browser_ui.widget.ListItemBuilder;
 import org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView;
+import org.chromium.ui.listmenu.BasicListMenu;
+import org.chromium.ui.listmenu.ListMenuHost;
+import org.chromium.ui.listmenu.ListMenuItemProperties;
+import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
+import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 
 /**
  * The large-screen TTC voice plate: a floating pill with the session's waveform, a button to mute
- * the microphone, a debug-only button to save the session's trace, and a button to end the session.
- * It's a {@link FloatingPillView}, which its owner shows in the window's floating pill container on
- * the bottom edge of the toolbar, next to e.g. auto browse's "Take over task" button.
+ * the microphone, a debug-only button to save the session's trace, and a menu button whose menu
+ * pins TTC to the toolbar or ends the session. It's a {@link FloatingPillView}, which its owner
+ * shows in the window's floating pill container on the bottom edge of the toolbar, next to e.g.
+ * auto browse's "Take over task" button.
  */
 @NullMarked
 class TtcVoicePlateView {
@@ -34,7 +49,10 @@ class TtcVoicePlateView {
     private final TtcWaveformView mWaveform;
     private final ImageButton mPauseButton;
     private final ImageButton mSaveTraceButton;
-    private final ImageButton mCloseButton;
+    private final ImageButton mMenuButton;
+    private final ListMenuHost mMenuHost;
+    private View.@Nullable OnClickListener mOnPinToToolbarClickListener;
+    private View.@Nullable OnClickListener mOnCloseClickListener;
 
     /** Inflates the voice plate, hidden and without a parent. */
     static TtcVoicePlateView create(Context context) {
@@ -63,7 +81,7 @@ class TtcVoicePlateView {
         setMicMuted(false);
 
         // A debug-only button for developers and dogfooders to save the session's debug trace to a
-        // file, before the close button as on desktop. Hidden until setOnSaveTraceClickListener()
+        // file, before the menu button as on desktop. Hidden until setOnSaveTraceClickListener()
         // gives it a listener.
         mSaveTraceButton =
                 mPill.addButton(
@@ -74,14 +92,77 @@ class TtcVoicePlateView {
                         v -> {});
         mSaveTraceButton.setVisibility(View.GONE);
 
-        // Ends the session, as on desktop. Added last, so it's at the end of the pill. Its click
-        // listener is set by setOnCloseClickListener().
-        mCloseButton =
+        // Opens the plate's menu. Added last, so it's at the end of the pill.
+        mMenuButton =
                 mPill.addButton(
                         assumeNonNull(
-                                ContextCompat.getDrawable(pill.getContext(), R.drawable.btn_close)),
-                        res.getString(R.string.close),
-                        v -> {});
+                                ContextCompat.getDrawable(
+                                        pill.getContext(), R.drawable.ic_more_vert_24dp)),
+                        res.getString(R.string.ttc_voice_plate_more_options),
+                        this::showMenu);
+        // Highlighted while its menu shows (activated), as on desktop. Layered under the pill
+        // buttons' usual ripple rather than swapped with it, since a LayerDrawable, unlike a
+        // StateListDrawable, lets the borderless ripple draw outside the button as theirs do.
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(ContextCompat.getColor(pill.getContext(), R.color.control_highlight_color));
+        StateListDrawable highlight = new StateListDrawable();
+        highlight.addState(new int[] {android.R.attr.state_activated}, circle);
+        // Detached first: setBackground() clears the outgoing background's callback, which would
+        // otherwise be the ripple's callback to the new layer, and stop it from animating.
+        Drawable ripple = assumeNonNull(mMenuButton.getBackground());
+        mMenuButton.setBackground(null);
+        mMenuButton.setBackground(new LayerDrawable(new Drawable[] {highlight, ripple}));
+        mMenuHost = new ListMenuHost(mMenuButton, /* attrs= */ null, mMenuButton::setActivated);
+        // As on desktop: below the button rather than covering it, towards the button's end, and
+        // a click outside the menu, e.g. on the button again, only closes it.
+        mMenuHost.setMenuVerticalOverlapAnchor(false);
+        mMenuHost.setMenuHorizontalOrientation(HorizontalOrientation.LAYOUT_DIRECTION);
+        mMenuHost.setMenuTouchModal(true);
+        mMenuHost.setDelegate(this::createMenu, /* overrideOnClickListener= */ false);
+    }
+
+    private void showMenu(View view) {
+        mMenuHost.showMenu();
+    }
+
+    @VisibleForTesting
+    BasicListMenu createMenu() {
+        // BasicListMenu leaves running an item's CLICK_LISTENER to its delegate.
+        return BrowserUiListMenuUtils.getBasicListMenu(
+                mPill.getContext(),
+                createMenuItems(),
+                (item, view) -> {
+                    View.OnClickListener listener = item.get(ListMenuItemProperties.CLICK_LISTENER);
+                    if (listener != null) listener.onClick(view);
+                });
+    }
+
+    /** Returns the menu's items, with the listeners set when the menu opens. */
+    @VisibleForTesting
+    ModelList createMenuItems() {
+        ModelList items = new ModelList();
+        items.add(
+                createMenuItem(
+                        R.string.ttc_overflow_menu_pin,
+                        R.drawable.ic_keep_24dp,
+                        mOnPinToToolbarClickListener));
+        items.add(BasicListMenu.buildMenuDivider(/* isIncognito= */ false));
+        items.add(
+                createMenuItem(
+                        R.string.ttc_overflow_menu_close,
+                        R.drawable.btn_close,
+                        mOnCloseClickListener));
+        return items;
+    }
+
+    private static ListItem createMenuItem(
+            @StringRes int titleId,
+            @DrawableRes int iconId,
+            View.@Nullable OnClickListener listener) {
+        ListItemBuilder item = new ListItemBuilder().withTitleRes(titleId).withStartIconRes(iconId);
+        if (listener != null) item.withClickListener(listener);
+        return item.build();
     }
 
     /** Returns the plate's view, to add it to the window's floating pill container. */
@@ -91,6 +172,8 @@ class TtcVoicePlateView {
 
     void setVisible(boolean visible) {
         mPill.setVisibility(visible ? View.VISIBLE : View.GONE);
+        // The menu is for the plate, so it goes away with it, e.g. when the session ends.
+        if (!visible) mMenuHost.dismiss();
     }
 
     /** Sets whether the waveform shows bars that follow the microphone level, or resting dots. */
@@ -149,8 +232,14 @@ class TtcVoicePlateView {
         mSaveTraceButton.setVisibility(listener != null ? View.VISIBLE : View.GONE);
     }
 
+    /** Sets the listener of the menu's "Pin to toolbar" item. */
+    void setOnPinToToolbarClickListener(View.@Nullable OnClickListener listener) {
+        mOnPinToToolbarClickListener = listener;
+    }
+
+    /** Sets the listener of the menu's item that ends the session. */
     void setOnCloseClickListener(View.@Nullable OnClickListener listener) {
-        mCloseButton.setOnClickListener(listener);
+        mOnCloseClickListener = listener;
     }
 
     FloatingPillView getPillForTesting() {
@@ -169,7 +258,11 @@ class TtcVoicePlateView {
         return mSaveTraceButton;
     }
 
-    ImageButton getCloseButtonForTesting() {
-        return mCloseButton;
+    ImageButton getMenuButtonForTesting() {
+        return mMenuButton;
+    }
+
+    ListMenuHost getMenuHostForTesting() {
+        return mMenuHost;
     }
 }

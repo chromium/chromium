@@ -8333,6 +8333,15 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_TTC_VOICE_PLATE_SAVE_TRACE" desc="Accessibility label and tooltip of a debug-only button, shown to developers and dogfooders, that saves a trace of the session to a file, on the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice." translateable="false">
         Save trace
       </message>
+      <message name="IDS_TTC_VOICE_PLATE_MORE_OPTIONS" desc="Accessibility label and tooltip of the button that opens a menu of more options, on the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice." translateable="false">
+        More options
+      </message>
+      <message name="IDS_TTC_OVERFLOW_MENU_PIN" desc="Menu item, in the menu of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice, that opens the settings where the user can add the button for talking to Chrome to the toolbar." translateable="false">
+        Pin to toolbar
+      </message>
+      <message name="IDS_TTC_OVERFLOW_MENU_CLOSE" desc="Menu item, in the menu of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice, that stops talking to Chrome. TTC is a placeholder name for the feature." translateable="false">
+        Close TTC
+      </message>
       <message name="IDS_TTC_VOICE_PLATE_TITLE" desc="Placeholder accessibility pane title and label of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice." translateable="false">
         TTC
       </message>

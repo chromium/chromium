@@ -26,6 +26,8 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.Activit
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -120,8 +122,8 @@ class TtcSessionMediator
         mLifecycleDispatcher = lifecycleDispatcher;
         mEntryPoint = entryPoint;
         mCustomTabLauncher = customTabLauncher;
-        // Tapping the pill ends the session. TtcKeyedService#endSession() is a no-op when no
-        // session is active.
+        // Tapping the pill, or the voice plate's menu item, ends the session.
+        // TtcKeyedService#endSession() is a no-op when no session is active.
         mModel.set(
                 TtcSessionProperties.ON_CLICK_LISTENER,
                 v -> {
@@ -135,6 +137,15 @@ class TtcSessionMediator
                     if (mService == null) return;
                     mService.setMicMuted(!mModel.get(TtcSessionProperties.MIC_MUTED));
                 });
+        // There's no toggle: TTC is pinned by choosing it as the toolbar shortcut. Unless settings
+        // open in a tab (SettingsInTab), they open as a SettingsActivity over this window, which
+        // stops it, so the window tracker ends the session if no other window shows it.
+        // TODO(crbug.com/596140652): Keep the session alive while Chrome's settings show.
+        mModel.set(
+                TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
+                v ->
+                        SettingsNavigationFactory.createSettingsNavigation()
+                                .startSettings(v.getContext(), SettingsFragment.ADAPTIVE_TOOLBAR));
         // Before observing the profile, so that the entry point's observers hear about the button
         // once, when the service state is known.
         mEntryPoint.setToggleHandler(this::toggleSession);

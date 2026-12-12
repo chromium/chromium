@@ -36,8 +36,10 @@ android_library("java") {
     "//chrome/browser/flags:java",
     "//chrome/browser/preferences:java",
     "//chrome/browser/profiles/android:java",
+    "//chrome/browser/settings:factory_java",
     "//chrome/browser/ui/android/floating_pill:java",
     "//chrome/browser/ui/android/strings:ui_strings_grd",
+    "//components/browser_ui/settings/android:java",
     "//components/browser_ui/strings/android:browser_ui_strings_grd",
     "//components/browser_ui/styles/android:java",
     "//components/browser_ui/styles/android:java_resources",
@@ -97,7 +99,7 @@ android_resources("java_resources") {
 }
 
 # The TTC settings page. Separate from :java so that the session UI, and the
-# toolbar that depends on it, don't depend on settings.
+# toolbar that depends on it, don't depend on the settings pages.
 android_library("settings_java") {
   sources = [
     "java/src/org/chromium/chrome/browser/ttc/settings/TtcSettings.java",

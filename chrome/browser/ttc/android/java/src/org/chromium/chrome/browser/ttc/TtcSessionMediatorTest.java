@@ -55,6 +55,9 @@ import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
+import org.chromium.components.browser_ui.settings.SettingsNavigation;
+import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -97,6 +100,7 @@ public class TtcSessionMediatorTest {
     @Mock private ActivityLifecycleDispatcher mLifecycleDispatcher;
     @Mock private ActivityLifecycleDispatcher mOtherLifecycleDispatcher;
     @Mock private ModalDialogManager mModalDialogManager;
+    @Mock private SettingsNavigation mSettingsNavigation;
     @Mock private UserPrefs.Natives mUserPrefsJni;
     @Mock private PrefService mPrefService;
     @Mock private TtcShortcutHandler.Natives mShortcutHandlerJni;
@@ -389,6 +393,17 @@ public class TtcSessionMediatorTest {
 
         mModel.get(TtcSessionProperties.ON_CLICK_LISTENER).onClick(null);
         verify(mService).endSession();
+    }
+
+    @Test
+    public void testPinToToolbarOpensToolbarShortcutSettings() {
+        SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
+        createMediator();
+
+        View view = new View(ApplicationProvider.getApplicationContext());
+        mModel.get(TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER).onClick(view);
+        verify(mSettingsNavigation)
+                .startSettings(view.getContext(), SettingsFragment.ADAPTIVE_TOOLBAR);
     }
 
     @Test

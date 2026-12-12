@@ -25,7 +25,10 @@ class TtcSessionProperties {
     /** The user's microphone level in [0, 1], used to animate the microphone icon. */
     static final WritableFloatPropertyKey AUDIO_LEVEL = new WritableFloatPropertyKey();
 
-    /** Click listener for the pill, set by the mediator. Tapping the pill ends the session. */
+    /**
+     * Click listener that ends the session, set by the mediator: for tapping the pill, or the voice
+     * plate's menu item.
+     */
     static final WritableObjectPropertyKey<View.OnClickListener> ON_CLICK_LISTENER =
             new WritableObjectPropertyKey<>();
 
@@ -54,6 +57,13 @@ class TtcSessionProperties {
             new WritableObjectPropertyKey<>();
 
     /**
+     * Click listener for the voice plate's "Pin to toolbar" menu item, set by the mediator. It
+     * opens the toolbar shortcut settings, where TTC can be chosen as the shortcut.
+     */
+    static final WritableObjectPropertyKey<View.OnClickListener> ON_PIN_TO_TOOLBAR_CLICK_LISTENER =
+            new WritableObjectPropertyKey<>();
+
+    /**
      * The {@link TtcWaveformView.Mode} of the voice plate's waveform: bars following {@link
      * #AUDIO_LEVEL} while the session is listening, resting dots otherwise.
      */
@@ -68,6 +78,7 @@ class TtcSessionProperties {
         ON_PAUSE_CLICK_LISTENER,
         PAUSE_ENABLED,
         ON_SAVE_TRACE_CLICK_LISTENER,
+        ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
         WAVEFORM_MODE
     };
 }
