@@ -8,6 +8,7 @@ import concurrent.futures
 import itertools
 import json
 import logging
+import math
 import os
 import re
 import subprocess
@@ -26,6 +27,7 @@ chromium_src_dir = os.path.dirname(os.path.dirname(script_dir))
 # https://buganizer.corp.google.com/issues/522382682
 
 COVERAGE_API_URL = 'https://analysis.chromium.org/coverage/p/chromium/file'
+COVERAGE_DIR_API_URL = 'https://analysis.chromium.org/coverage/p/chromium/dir'
 MAX_FINDIT_API_RETRIES = 3
 FINDIT_API_TIMEOUT = 10.0
 # Cap concurrent Findit requests across all files so we don't overload it.
@@ -311,9 +313,22 @@ def map_changed_lines_to_report_lines(
   return report_lines
 
 
+def findit_fuzzer_name(fuzzer: Optional[str]) -> str:
+  """Returns the Findit coverage name for a fuzzer's GN label.
+
+  Findit looks up coverage by executable name. That is the target name after
+  ':', with any trailing '__generate' stripped for FUZZ_TEST wrappers (see
+  //testing/test.gni). For None, returns 'any', Findit's name for the coverage
+  of all fuzzers combined.
+  """
+  if fuzzer is None:
+    return 'any'
+  return fuzzer.rsplit(':', 1)[-1].removesuffix('__generate')
+
+
 def find_affected_fuzzers_for_file(
   file_path: str, out_dir: str, all_fuzzers: Set[str], revision: str
-) -> Tuple[str, Set[str]]:
+) -> Tuple[str, Dict[str, Set[int]]]:
   """Finds fuzzers whose Findit coverage report covers at least one line
   changed by revision in file_path.
 
@@ -329,9 +344,10 @@ def find_affected_fuzzers_for_file(
     revision: The CL's commit.
 
   Returns:
-    A (gn_path, fuzzers) pair: file_path as a source-absolute path (e.g.
-    '//base/foo.cc') and the GN labels of the fuzzers that cover its changed
-    lines.
+    A (gn_path, fuzzers) pair. gn_path is file_path as a source-absolute path
+    (e.g. '//base/foo.cc'). fuzzers maps the GN label of each fuzzer that
+    covers a changed line to the changed lines it covers, as line numbers in
+    the coverage report.
 
   Raises:
     subprocess.CalledProcessError: If git fails (for example, when the
@@ -351,11 +367,11 @@ def find_affected_fuzzers_for_file(
       gn_path,
       e,
     )
-    return gn_path, set()
+    return gn_path, {}
 
   candidate_fuzzers = reverse_deps & all_fuzzers
   if not candidate_fuzzers:
-    return gn_path, set()
+    return gn_path, {}
 
   # TODO: Include newly added fuzzers as it will not have Findit Fuzzing
   # Coverage API hits.
@@ -366,7 +382,7 @@ def find_affected_fuzzers_for_file(
   coverage_report = get_findit_coverage(gn_path)
   if coverage_report is None:
     logging.info('No coverage data for %s, dropping its fuzzers.', gn_path)
-    return gn_path, set()
+    return gn_path, {}
 
   report_lines = map_changed_lines_to_report_lines(
     changed_lines, revision, coverage_report, rel_path
@@ -381,22 +397,17 @@ def find_affected_fuzzers_for_file(
     logging.info(
       'No fuzzer covers the lines of %s changed by %s.', gn_path, revision
     )
-    return gn_path, set()
+    return gn_path, {}
 
-  def covers_changed_lines(fuzzer: str) -> bool:
-    # Findit looks up coverage by executable name. For a FUZZ_TEST wrapper,
-    # that's the GN target name without '__generate' (see //testing/test.gni).
-    fuzzer_name = fuzzer.rsplit(':', 1)[-1].removesuffix('__generate')
+  def covered_changed_lines(fuzzer: str) -> Set[int]:
     # Request the same revision as the aggregated report so report_lines line
     # numbers match.
     fuzzer_coverage_report = get_findit_coverage(
-      gn_path, fuzzer_name, coverage_report.revision
+      gn_path, fuzzer, coverage_report.revision
     )
     if fuzzer_coverage_report is None:
-      return False
-    return any(
-      line in fuzzer_coverage_report.covered_lines for line in report_lines
-    )
+      return set()
+    return report_lines & fuzzer_coverage_report.covered_lines.keys()
 
   logging.info(
     'Fetching Findit coverage of %s for %d candidate fuzzers...',
@@ -409,11 +420,13 @@ def find_affected_fuzzers_for_file(
     max_workers=MAX_CONCURRENT_FINDIT_REQUESTS
   ) as executor:
     futures = {
-      fuzzer: executor.submit(covers_changed_lines, fuzzer)
+      fuzzer: executor.submit(covered_changed_lines, fuzzer)
       for fuzzer in candidate_fuzzers
     }
   covering_fuzzers = {
-    fuzzer for fuzzer, future in futures.items() if future.result()
+    fuzzer: lines
+    for fuzzer, future in futures.items()
+    if (lines := future.result())
   }
 
   logging.info(
@@ -431,9 +444,11 @@ def get_affected_fuzzers(
   out_dir: str,
   all_fuzzers: List[str],
   revision: str,
-) -> Dict[str, Set[str]]:
-  """Maps each modified file to the fuzzers that cover its changed lines."""
-  affected_map: Dict[str, Set[str]] = {}
+) -> Dict[str, Set[Tuple[str, int]]]:
+  """Maps each fuzzer to the changed lines it covers, as (gn_path,
+  report line) pairs.
+  """
+  affected_map: Dict[str, Set[Tuple[str, int]]] = {}
   all_fuzzers_set = set(all_fuzzers)
 
   with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
@@ -448,35 +463,125 @@ def get_affected_fuzzers(
       logging.info(
         'File "%s" affects %d fuzzers.', gn_path, len(affected_fuzzers)
       )
-      affected_map[gn_path] = affected_fuzzers
+      for fuzzer, lines in affected_fuzzers.items():
+        affected_map.setdefault(fuzzer, set()).update(
+          (gn_path, line) for line in lines
+        )
 
   return affected_map
 
 
 def pick_fuzzers(
-  affected_fuzzers_map: Dict[str, Set[str]], max_fuzzers: int
+  fuzzer_to_changed_lines_map: Dict[str, Set[Tuple[str, int]]],
+  fuzzer_to_line_count_map: Dict[str, Optional[int]],
+  total_fuzzed_lines: Optional[int],
+  max_fuzzers: int,
 ) -> List[str]:
-  """Returns the GN labels of the first max_fuzzers relevant fuzzers."""
-  # TODO(b/560236802): This is a placeholder. Rank the fuzzers by inverse
-  # document frequency (IDF) instead and return the top ones.
-  fuzzers: Set[str] = set()
-  for fuzzer_file_name in affected_fuzzers_map.values():
-    fuzzers.update(fuzzer_file_name)
-  picked = sorted(fuzzers)[:max_fuzzers]
-  return picked
+  """Picks up to `max_fuzzers` fuzzers that best cover the changed lines.
+
+  Picks one fuzzer at a time by TF-IDF: (uncovered changed lines it hits) *
+  ln(lines any fuzzer covers / lines this fuzzer covers). The log weight favors
+  narrow fuzzers over broad ones (0 if either count is missing).
+
+  Fuzzers with no new lines left lose to any fuzzer that still has some. Once
+  the picked fuzzers cover every line the remaining fuzzers cover, we start a
+  new round in which those lines count as uncovered again.
+
+  Args:
+    fuzzer_to_changed_lines_map: Maps the GN label of each affected fuzzer to
+      the changed lines it covers, as (gn_path, report line) pairs.
+    fuzzer_to_line_count_map: Maps the GN label of each affected fuzzer to the
+      number of lines it covers in Findit's latest report, or None if unknown.
+    total_fuzzed_lines: The number of lines all fuzzers combined cover in
+      Findit's latest report, or None if unknown.
+    max_fuzzers: The maximum number of fuzzers to pick.
+
+  Returns:
+    The GN labels of the picked fuzzers, in pick order.
+  """
+  weights: Dict[str, float] = {}
+  for fuzzer in fuzzer_to_changed_lines_map:
+    count = fuzzer_to_line_count_map[fuzzer]
+    # count and total_fuzzed_lines come from separate Findit reports that can
+    # be from different commits, so count can exceed total_fuzzed_lines. Cap it
+    # at total_fuzzed_lines so the weight is 0, as for a fuzzer covering every
+    # fuzzed line. Otherwise the weight would be negative and rank the fuzzer
+    # below fuzzers that cover no new lines.
+    weights[fuzzer] = (
+      math.log(total_fuzzed_lines / min(count, total_fuzzed_lines))
+      if total_fuzzed_lines and count
+      else 0.0
+    )
+
+  remaining_fuzzers = set(fuzzer_to_changed_lines_map)
+  lines_to_cover = set().union(*fuzzer_to_changed_lines_map.values())
+  picked_fuzzers: List[str] = []
+
+  def rank(fuzzer: str) -> Tuple[float, int, str]:
+    newly_covered_count = len(
+      fuzzer_to_changed_lines_map[fuzzer] & lines_to_cover
+    )
+    return -newly_covered_count * weights[fuzzer], -newly_covered_count, fuzzer
+
+  while remaining_fuzzers and len(picked_fuzzers) < max_fuzzers:
+    fuzzer = min(remaining_fuzzers, key=rank)
+    remaining_fuzzers.remove(fuzzer)
+    newly_covered_lines = fuzzer_to_changed_lines_map[fuzzer] & lines_to_cover
+    logging.info(
+      'Picked %s, covering %d more changed lines (weight %.2f).',
+      fuzzer,
+      len(newly_covered_lines),
+      weights[fuzzer],
+    )
+    picked_fuzzers.append(fuzzer)
+    lines_to_cover -= newly_covered_lines
+    if not lines_to_cover:
+      # The picked fuzzers cover every line the remaining fuzzers cover, so
+      # start a new round.
+      lines_to_cover = set().union(
+        *(fuzzer_to_changed_lines_map[f] for f in remaining_fuzzers)
+      )
+  return picked_fuzzers
+
+
+def get_findit_covered_line_count(
+  fuzzer: Optional[str] = None,
+) -> Optional[int]:
+  """Returns how many lines a fuzzer covers in Findit's latest report.
+
+  Args:
+    fuzzer: GN label of the fuzzer, or None for all fuzzers combined.
+
+  Returns:
+    The number of lines, or None if the request fails or the response is
+    malformed.
+  """
+  response = _fetch_findit_json(
+    COVERAGE_DIR_API_URL, '//', fuzzer, revision=None
+  )
+  if response is None:
+    return None
+  try:
+    summaries = response['data']['metadata']['summaries']
+    return {s['name']: s['covered'] for s in summaries}['line']
+  except (KeyError, TypeError) as e:
+    logging.warning(
+      'Malformed %s line count response: %r', findit_fuzzer_name(fuzzer), e
+    )
+    return None
 
 
 def get_findit_coverage(
   file_path: str,
-  fuzzer_name: str = 'any',
+  fuzzer: Optional[str] = None,
   revision: Optional[str] = None,
 ) -> Optional[FinditCoverage]:
   """Fetches fuzzing coverage data for a file from the Findit Coverage API.
 
   Args:
     file_path: Path of the source file.
-    fuzzer_name: Fuzzer name (e.g. 'base_json_reader_fuzzer'), or 'any' for
-      coverage aggregated across all LibFuzzer/FUZZ_TEST fuzzers.
+    fuzzer: GN label of the fuzzer (e.g. '//base:base_json_reader_fuzzer'), or
+      None for coverage aggregated across all LibFuzzer/FUZZ_TEST fuzzers.
     revision: Commit of the coverage run to fetch, or None for the latest.
 
   Returns:
@@ -495,7 +600,43 @@ def get_findit_coverage(
   gn_path = (
     file_path if file_path.startswith('//') else f'//{file_path.lstrip("/")}'
   )
+  response = _fetch_findit_json(COVERAGE_API_URL, gn_path, fuzzer, revision)
+  if response is None:
+    return None
+  try:
+    return parse_findit_response(response, gn_path)
+  except (KeyError, TypeError, ValueError) as e:
+    logging.warning(
+      'Malformed %s coverage response for %s: %r',
+      findit_fuzzer_name(fuzzer),
+      gn_path,
+      e,
+    )
+    return None
 
+
+def _fetch_findit_json(
+  endpoint: str,
+  gn_path: str,
+  fuzzer: Optional[str],
+  revision: Optional[str],
+) -> Optional[Dict]:
+  """Fetches a JSON response from the Findit Coverage API.
+
+  Args:
+    endpoint: COVERAGE_API_URL for a file's line coverage, or
+      COVERAGE_DIR_API_URL for a directory's coverage summary.
+    gn_path: Source-absolute path of the file or directory, e.g.
+      '//base/json/json_reader.cc' or '//'.
+    fuzzer: GN label of the fuzzer, or None for the coverage aggregated across
+      all LibFuzzer/FUZZ_TEST fuzzers.
+    revision: Commit of the coverage run to fetch, or None for the latest.
+
+  Returns:
+    The decoded response, or None if the request fails or the response isn't
+    JSON.
+  """
+  fuzzer_name = findit_fuzzer_name(fuzzer)
   # Findit coverage API uses 'fuzz' for Libfuzzer and FUZZ_TEST coverage.
   params_dict = {
     'path': gn_path,
@@ -506,7 +647,7 @@ def get_findit_coverage(
   if revision:
     params_dict['revision'] = revision
   params = urllib.parse.urlencode(params_dict)
-  url = f'{COVERAGE_API_URL}?{params}'
+  url = f'{endpoint}?{params}'
 
   req = urllib.request.Request(
     url, headers={'User-Agent': 'Chromium-FindAffectedFuzzers/1.0'}
@@ -518,7 +659,7 @@ def get_findit_coverage(
       with _findit_request_semaphore:
         with urllib.request.urlopen(req, timeout=FINDIT_API_TIMEOUT) as resp:
           response = json.loads(resp.read().decode('utf-8'))
-      return parse_findit_response(response, gn_path)
+      return response
     except urllib.error.HTTPError as e:
       # Retry on 429 (rate limit) and on 500, 502, 503 and 504 (transient
       # server errors), except on a 500 for a single fuzzer: Findit answers
@@ -535,18 +676,18 @@ def get_findit_coverage(
       error_args = (e.code, fuzzer_name, gn_path, e.reason)
     except (urllib.error.URLError, TimeoutError) as e:
       should_retry = True
-      error_msg = 'Network error fetching coverage for %s: %s'
-      error_args = (gn_path, e)
-    except (json.JSONDecodeError, KeyError, TypeError) as e:
-      # The request succeeded but the response isn't JSON or doesn't have the
-      # expected fields, e.g. because the API changed and retrying won't help.
+      error_msg = 'Network error fetching %s coverage for %s: %s'
+      error_args = (fuzzer_name, gn_path, e)
+    except json.JSONDecodeError as e:
+      # The request succeeded but the response isn't JSON, e.g. because the API
+      # changed and retrying won't help.
       should_retry = False
-      error_msg = 'Malformed coverage response for %s: %r'
-      error_args = (gn_path, e)
+      error_msg = 'Malformed %s coverage response for %s: %r'
+      error_args = (fuzzer_name, gn_path, e)
     except Exception as e:
       should_retry = False
-      error_msg = 'Unexpected error fetching coverage for %s: %s'
-      error_args = (gn_path, e)
+      error_msg = 'Unexpected error fetching %s coverage for %s: %s'
+      error_args = (fuzzer_name, gn_path, e)
 
     if should_retry and attempt < MAX_FINDIT_API_RETRIES - 1:
       time.sleep(1.0 * (attempt + 1))
@@ -579,7 +720,8 @@ def parse_findit_response(
     case. We also return None if Findit couldn't load the file's content.
 
   Raises:
-    KeyError, TypeError: if the response doesn't have the expected fields.
+    KeyError, TypeError, ValueError: if the response doesn't have the expected
+      format.
   """
   if response['path'] != file_path:
     # TODO(crbug.com/578475336): This is a temporary check. We should expect a
@@ -687,7 +829,26 @@ def main():
     modified_files, args.out_dir, all_fuzzers, args.revision
   )
 
-  fuzzers = pick_fuzzers(affected_fuzzers_map, args.max_fuzzers)
+  if len(affected_fuzzers_map) <= args.max_fuzzers:
+    # Sort so the output doesn't depend on which file's thread finished first.
+    fuzzers = sorted(affected_fuzzers_map)
+  else:
+    with concurrent.futures.ThreadPoolExecutor(
+      max_workers=MAX_CONCURRENT_FINDIT_REQUESTS
+    ) as executor:
+      total_fuzzed_lines_future = executor.submit(get_findit_covered_line_count)
+      fuzzer_to_line_count_map = dict(
+        zip(
+          affected_fuzzers_map,
+          executor.map(get_findit_covered_line_count, affected_fuzzers_map),
+        )
+      )
+    fuzzers = pick_fuzzers(
+      affected_fuzzers_map,
+      fuzzer_to_line_count_map,
+      total_fuzzed_lines_future.result(),
+      args.max_fuzzers,
+    )
   with open(args.output_json, 'w') as f:
     json.dump({'fuzzers': fuzzers}, f, indent=2)
   return 0
