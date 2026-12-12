@@ -578,6 +578,10 @@ BASE_DECLARE_FEATURE(kSkipImageClassificationScoringForNonPageLoadTriggers);
 // Controls the daily quota for the suspicious site trigger.
 BASE_DECLARE_FEATURE(kSuspiciousSiteTriggerQuotaFeature);
 
+// Preserves active suspicious site warnings across same-origin non-HTTP(S)
+// navigations. Acts as a kill switch.
+BASE_DECLARE_FEATURE(kSuspiciousSiteWarningPersistOnNonHttpNavigation);
+
 // Enables HaTS surveys for users encountering suspicious site warnings.
 BASE_DECLARE_FEATURE(kSuspiciousSiteWarningSurvey);
 extern const base::FeatureParam<std::string>

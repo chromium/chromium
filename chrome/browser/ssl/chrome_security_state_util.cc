@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/feature_list.h"
 #include "base/notreached.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lookalikes/safety_tip_web_contents_observer.h"
@@ -23,8 +24,14 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/page_type.h"
+#include "content/public/common/url_constants.h"
 #include "url/gurl.h"
+#include "url/origin.h"
+#include "url/scheme_host_port.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(FULL_SAFE_BROWSING)
 #include "chrome/browser/safe_browsing/password_protection/chrome_password_protection_service.h"
@@ -32,6 +39,7 @@
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #include "chrome/browser/safe_browsing/safe_browsing_service.h"
+#include "components/safe_browsing/core/common/features.h"
 #endif
 
 namespace chrome_security_state {
@@ -46,6 +54,47 @@ GetMaliciousContentStatusOverrideForTesting() {
   static std::optional<security_state::MaliciousContentStatus> override;
   return override;
 }
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+// Returns whether `web_contents`' primary main frame HTTP(S) origin or opaque
+// precursor tuple has a pending or allowlisted
+// `SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE` entry. Returns false unless
+// `kSuspiciousSiteWarningPersistOnNonHttpNavigation` is enabled and `entry`
+// is the hostless, non-error, non-`view-source:` last committed entry.
+// `sb_ui_manager`, `web_contents`, and `entry` must be non-null.
+// TODO(crbug.com/581328205): Move this helper and
+// `GetMaliciousContentStatusForEntry()` into `chrome/browser/safe_browsing`.
+bool HasSuspiciousSiteWarningForOrigin(SafeBrowsingUIManager* sb_ui_manager,
+                                       content::WebContents* web_contents,
+                                       content::NavigationEntry* entry) {
+  if (entry->GetURL().has_host() ||
+      !base::FeatureList::IsEnabled(
+          safe_browsing::kSuspiciousSiteWarningPersistOnNonHttpNavigation) ||
+      entry->IsViewSourceMode() ||
+      entry->GetURL().SchemeIs(content::kViewSourceScheme) ||
+      entry->GetPageType() == content::PAGE_TYPE_ERROR ||
+      entry != web_contents->GetController().GetLastCommittedEntry()) {
+    return false;
+  }
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  if (!main_frame) {
+    return false;
+  }
+  const url::SchemeHostPort& origin_tuple =
+      main_frame->GetLastCommittedOrigin().GetTupleOrPrecursorTupleIfOpaque();
+  if (!origin_tuple.IsValid() || (origin_tuple.scheme() != url::kHttpScheme &&
+                                  origin_tuple.scheme() != url::kHttpsScheme)) {
+    return false;
+  }
+  safe_browsing::SBThreatType origin_threat_type =
+      safe_browsing::SBThreatType::SB_THREAT_TYPE_UNUSED;
+  return sb_ui_manager->IsUrlAllowlistedOrPendingForWebContents(
+             origin_tuple.GetURL(), /*entry=*/nullptr, web_contents,
+             /*allowlist_only=*/false, &origin_threat_type) &&
+         origin_threat_type == safe_browsing::SBThreatType::
+                                   SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+}
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 security_state::MaliciousContentStatus GetMaliciousContentStatusForEntry(
     content::WebContents* web_contents,
@@ -67,8 +116,17 @@ security_state::MaliciousContentStatus GetMaliciousContentStatusForEntry(
   const scoped_refptr<SafeBrowsingUIManager> sb_ui_manager =
       sb_service->ui_manager();
   safe_browsing::SBThreatType threat_type;
-  if (sb_ui_manager->IsUrlAllowlistedOrPendingForWebContents(
-          entry->GetURL(), entry, web_contents, false, &threat_type)) {
+  bool is_allowlisted_or_pending =
+      sb_ui_manager->IsUrlAllowlistedOrPendingForWebContents(
+          entry->GetURL(), entry, web_contents, /*allowlist_only=*/false,
+          &threat_type);
+  if (!is_allowlisted_or_pending &&
+      HasSuspiciousSiteWarningForOrigin(sb_ui_manager.get(), web_contents,
+                                        entry)) {
+    is_allowlisted_or_pending = true;
+    threat_type = SB_THREAT_TYPE_WARNABLE_SUSPICIOUS_SITE;
+  }
+  if (is_allowlisted_or_pending) {
     switch (threat_type) {
       case SB_THREAT_TYPE_UNUSED:
       case SB_THREAT_TYPE_SAFE:

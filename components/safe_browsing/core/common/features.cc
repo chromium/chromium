@@ -578,6 +578,9 @@ BASE_FEATURE(kSuspiciousSiteTriggerQuotaFeature,
              "SafeBrowsingSuspiciousSiteTriggerQuota",
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kSuspiciousSiteWarningPersistOnNonHttpNavigation,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 BASE_FEATURE(kSuspiciousSiteWarningSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
 constexpr base::FeatureParam<std::string> kSuspiciousSiteWarningSurveyTriggerId{
     &kSuspiciousSiteWarningSurvey, "SuspiciousSiteWarningSurveyTriggerId",

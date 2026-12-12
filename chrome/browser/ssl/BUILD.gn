@@ -144,6 +144,7 @@ source_set("impl") {
     "//components/password_manager/core/browser:metrics_util",
     "//components/pref_registry",
     "//components/safe_browsing/core/browser:safe_browsing_metrics_collector",
+    "//components/safe_browsing/core/common:features",
   ]
 
   if (enable_captive_portal_detection) {
@@ -307,6 +308,21 @@ source_set("unit_tests") {
   if (is_android) {
     sources += [ "known_interception_disclosure_message_delegate_unittest.cc" ]
     deps += [ "//components/messages/android:test_support" ]
+  }
+
+  if (safe_browsing_mode != 0) {
+    sources += [ "chrome_security_state_util_unittest.cc" ]
+    deps += [
+      "//base/test:test_support",
+      "//chrome/browser/safe_browsing:test_support",
+      "//chrome/test/base:testing_browser_process",
+      "//components/safe_browsing/content/browser",
+      "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
+      "//components/safe_browsing/core/common:features",
+      "//components/security_state/core",
+      "//content/public/browser",
+      "//url",
+    ]
   }
 }
 
