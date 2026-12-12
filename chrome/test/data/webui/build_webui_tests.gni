@@ -128,6 +128,34 @@ template("build_webui_tests") {
     if (defined(invoker.ts_deps)) {
       deps += invoker.ts_deps
     }
+    _manifest_files = []
+    _manifest_deps = []
+    if (defined(invoker.webui_deps)) {
+      assert(invoker.webui_deps != [], "webui_deps cannot be empty.")
+      foreach(webui_dep, invoker.webui_deps) {
+        webui_dep_dir = get_label_info(webui_dep, "dir")
+        webui_dep_name = get_label_info(webui_dep, "name")
+        webui_dep_gen_dir = get_label_info(webui_dep, "target_gen_dir")
+        assert(
+            webui_dep_name == "build_manifest",
+            "webui_deps entries must reference a build_webui() ':build_manifest' target, got '${webui_dep}'.")
+        assert(
+            filter_include([ webui_dep_dir ], [ "//ui/webui/resources/*" ]) ==
+                [] && webui_dep_dir != "//ui/webui/resources",
+            "Shared '//ui/webui/resources/*' targets should be listed in 'ts_deps' rather than 'webui_deps', got '${webui_dep}'.")
+        webui_ts_dep = "${webui_dep_dir}:build_ts"
+        if (defined(invoker.ts_deps)) {
+          foreach(_dep, invoker.ts_deps) {
+            assert(
+                get_label_info(_dep, "label_no_toolchain") != webui_ts_dep,
+                "'${webui_ts_dep}' should not be listed in ts_deps when '${webui_dep}' is in webui_deps.")
+          }
+        }
+        deps += [ webui_ts_dep ]
+        _manifest_deps += [ webui_dep ]
+        _manifest_files += [ "${webui_dep_gen_dir}/build_manifest.json" ]
+      }
+    }
     if (defined(invoker.mojo_deps)) {
       assert(invoker.mojo_deps != [], "mojo_deps cannot be empty.")
       assert(!defined(invoker.mojo_files) && !defined(invoker.mojo_files_deps),
@@ -144,16 +172,21 @@ template("build_webui_tests") {
       if (!has_shared_mojo_dep) {
         deps += [ "//ui/webui/resources/mojo:build_ts" ]
       }
-      manifest_files = []
-      manifest_deps = invoker.mojo_deps
+      _manifest_deps += invoker.mojo_deps
       foreach(mojo_lib, invoker.mojo_deps) {
         mojo_lib_dir = get_label_info(mojo_lib, "dir")
         mojo_lib_name = get_label_info(mojo_lib, "name")
         mojo_lib_gen_dir = get_label_info(mojo_lib, "target_gen_dir")
         deps += [ "${mojo_lib_dir}:${mojo_lib_name}_ts" ]
-        manifest_files +=
+        _manifest_files +=
             [ "${mojo_lib_gen_dir}/${mojo_lib_name}_manifest.json" ]
       }
+    }
+    if (_manifest_files != []) {
+      manifest_files = _manifest_files
+      manifest_deps = _manifest_deps
+    } else {
+      not_needed([ "_manifest_deps" ])
     }
     extra_deps = [ ":preprocess" ]
 

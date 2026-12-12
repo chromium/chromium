@@ -858,25 +858,26 @@ Under the cover, build_webui() defines the following targets
 13. `stylelint("lint_css")`
 14. `group("lint")`
 15. `merge_js_source_maps("merge_source_maps")`
-16. `bundle_js("build_bundle")`
-17. `minify_js("build_min_js")`
-18. `generate_code_cache("build_code_cache")`
-19. `generate_grd("build_grd")`
-20. `generate_grd("build_grdp")`
-21. `grit("resources")`
-22. `generate_zip("build_zip")`
+16. `generated_file("build_manifest")`
+17. `bundle_js("build_bundle")`
+18. `minify_js("build_min_js")`
+19. `generate_code_cache("build_code_cache")`
+20. `generate_grd("build_grd")`
+21. `generate_grd("build_grdp")`
+22. `grit("resources")`
+23. `generate_zip("build_zip")`
 
 Some targets are only conditionally defined based on `build_webui()` input
 parameters.
 
-Only `:build_ts`, `:resources`, `:build_grdp`, `:build_zip`, and (when
-`generate_code_cache = true`) `:code_cache_resources`,
-`:code_cache_resources_pak`, `:build_code_cache_grdp`, and `:build_code_cache`
-are public and can be referred to from other parts of the build. Note that with
-`generate_grdp = true`, `:build_code_cache_grdp` only depends on
-`:build_code_cache_manifest`, so consumers of `:build_code_cache_grdp` must also
-depend on `:build_code_cache` directly (e.g. via `pak_deps`) to pull in the
-generated `.code_cache` files.
+Only `:build_ts`, `:build_manifest` (when `ts_composite = true`), `:resources`,
+`:build_grdp`, `:build_zip`, and (when `generate_code_cache = true`)
+`:code_cache_resources`, `:code_cache_resources_pak`, `:build_code_cache_grdp`,
+and `:build_code_cache` are public and can be referred to from other parts of
+the build. Note that with `generate_grdp = true`, `:build_code_cache_grdp` only
+depends on `:build_code_cache_manifest`, so consumers of
+`:build_code_cache_grdp` must also depend on `:build_code_cache` directly
+(e.g. via `pak_deps`) to pull in the generated `.code_cache` files.
 
 #### **Arguments**
 ```
@@ -981,7 +982,12 @@ optimize_webui_host: See |host| in bundle_js().
 optimize_webui_excludes: See |excludes| in bundle_js(). Optional.
 optimize_webui_external_paths: See |external_paths| in optimize_webui().
                                Optional.
-optimize_webui_in_files: See |js_module_in_files| in bundle_js().
+optimize_webui_in_files: See |js_module_in_files| in bundle_js(). For bundled
+                         UIs whose tests use `webui_deps`, specify
+                         `optimize_webui_*` params unconditionally (outside
+                         `if (optimize)`) so `:build_manifest` still restricts
+                         exports to the barrel files when
+                         `optimize_webui = false`.
 generate_code_cache: Specifies whether code cache resources should be generated
                      for the minified files. Use
                      `generate_code_cache = enable_webui_generate_code_cache` to
@@ -1140,8 +1146,14 @@ ts_tsconfig_base: See |tsconfig_base| in ts_library(). Optional parameter. If
                   '//chrome/test/data/webui/tsconfig_base.json' is used.
 ts_composite: See |composite| in ts_library(). Defaults to false, optional.
 ts_definitions: See |definitions| in ts_library(). Optional parameter.
-ts_deps: See |deps| in ts_library(). Required parameter.
+ts_deps: See |deps| in ts_library(). Optional parameter.
 ts_path_mappings: See |path_mappings| in ts_library(). Optional parameter.
+webui_deps: List of build_webui() `:build_manifest` targets used by the tests.
+            Automatically wires each target's `:build_ts` dependency and
+            exports manifest into TypeScript path mappings. Bundled UIs should
+            specify `optimize_webui_*` params unconditionally (outside
+            `if (optimize)`) so `:build_manifest` restricts exports even when
+            `optimize_webui = false`. Optional parameter.
 mojo_deps: List of webui_mojo_library() targets used by the tests. Optional
            parameter.
 

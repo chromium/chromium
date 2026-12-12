@@ -829,6 +829,42 @@ template("build_webui") {
     }
   }
 
+  # Generate a manifest of public JS exports for this target so WebUI test
+  # targets (`build_webui_tests()` via `webui_deps`) can resolve repo-relative
+  # imports from this UI. When `optimize_webui_in_files` is specified, only
+  # those entrypoints are exported so tests import from public barrels rather
+  # than internal files.
+  if (defined(invoker.ts_composite) && invoker.ts_composite) {
+    ts_js_outputs =
+        rebase_path(filter_include(get_target_outputs(":build_ts"), [ "*.js" ]),
+                    ts_out_dir)
+    if (defined(invoker.optimize_webui_in_files)) {
+      assert(invoker.optimize_webui_in_files != [],
+             "optimize_webui_in_files must not be empty.")
+      unknown_in_files =
+          filter_exclude(invoker.optimize_webui_in_files, ts_js_outputs)
+      assert(
+          unknown_in_files == [],
+          "optimize_webui_in_files entries must be .js outputs of :build_ts: " +
+              string_join(", ", unknown_in_files))
+      exports_js_files = invoker.optimize_webui_in_files
+    } else {
+      exports_js_files = ts_js_outputs
+    }
+
+    assert(exports_js_files != [])
+
+    generated_file("build_manifest") {
+      outputs = [ "$target_gen_dir/build_manifest.json" ]
+      output_conversion = "json"
+      contents = {
+        base_dir = rebase_path(ts_out_dir, root_build_dir)
+        import_path_prefix = rebase_path(target_gen_dir, root_gen_dir)
+        files = exports_js_files
+      }
+    }
+  }
+
   if (bundle) {
     bundle_js("build_bundle") {
       visibility = [ ":build_min_js" ]
@@ -860,6 +896,17 @@ template("build_webui") {
         external_paths_manifests += mojo_lib_manifests
       }
     }
+  } else if (!optimize && defined(invoker.optimize_webui_in_files)) {
+    assert(
+        defined(invoker.optimize_webui_host),
+        "optimize_webui_host must be specified if optimize_webui_in_files is provided.")
+    not_needed(invoker,
+               [
+                 "optimize_webui_excludes",
+                 "optimize_webui_external_paths",
+                 "optimize_webui_host",
+                 "optimize_webui_in_files",
+               ])
   }
 
   if (minify) {
