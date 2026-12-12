@@ -6,6 +6,7 @@
 
 #import <memory>
 #import <optional>
+#import <utility>
 
 #import "base/memory/raw_ptr.h"
 #import "base/test/run_until.h"
@@ -443,6 +444,33 @@ TEST_F(GeminiActorTaskStoreTest, StateChangeIsPublished) {
               kActuationHeaderCloseItemIdentifier);
   EXPECT_NSEQ(HeaderContent(ActuationWorklogDisplayModeMinimized).title,
               l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE));
+}
+
+// Tests that `actuationActive` is true only while the task is neither paused
+// nor terminal.
+TEST_F(GeminiActorTaskStoreTest, ActuationActiveForTaskStates) {
+  const std::pair<actor::ActorTaskState, bool> kExpectations[] = {
+      {kInit, true},          {kActing, true},         {kReflecting, true},
+      {kWaitingOnUser, true}, {kPausedByActor, false}, {kPausedByUser, false},
+      {kCancelled, false},    {kFinished, false},      {kFailed, false},
+  };
+  for (const auto& [state, expected_active] : kExpectations) {
+    SCOPED_TRACE(static_cast<int>(state));
+    GeminiActorTaskStore* store =
+        [[GeminiActorTaskStore alloc] initWithTaskID:task_id_
+                                        actorService:nullptr];
+    FakeTaskDataSourceObserver* observer =
+        [[FakeTaskDataSourceObserver alloc] init];
+    [store addObserver:observer];
+    [store didRegisterAsObserverForTaskID:task_id_
+                                taskTitle:@(kTaskTitle)
+                               taskUpdate:nil
+                             currentState:kActing
+                                webStates:@[]];
+    [store actorTaskWithID:task_id_ didChangeState:state fromState:kActing];
+    EXPECT_EQ(observer.state.actuationActive, expected_active);
+    [store disconnect];
+  }
 }
 
 // Tests that the worklog ends with a single task done item once the task
@@ -1569,6 +1597,7 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
 
   // Drain remaining notifications before checking that no entry is added.
   actor::FlushCurrentSequence();
+  EXPECT_FALSE(observer_.state.actuationActive);
   EXPECT_EQ(observer_.items.count, item_count);
   EXPECT_NSEQ(HeaderPrimaryItemIdentifier(),
               kActuationHeaderCloseItemIdentifier);
@@ -1583,6 +1612,8 @@ TEST_F(GeminiActorTaskStoreTest, PauseShowsResumeCard) {
   // The resume is enqueued as a command.
   actor::FlushCurrentSequence();
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return observer_.state.actuationActive; }));
 }
 
 // Tests that the resume card is discarded when the task is resumed from outside

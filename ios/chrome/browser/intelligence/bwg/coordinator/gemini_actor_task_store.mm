@@ -47,6 +47,24 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
   }
 }
 
+// Returns whether `state` represents an actively running (neither paused nor
+// terminal) task.
+bool IsActuationActive(actor::ActorTaskState state) {
+  switch (state) {
+    case actor::ActorTaskState::kInit:
+    case actor::ActorTaskState::kActing:
+    case actor::ActorTaskState::kReflecting:
+    case actor::ActorTaskState::kWaitingOnUser:
+      return true;
+    case actor::ActorTaskState::kPausedByActor:
+    case actor::ActorTaskState::kPausedByUser:
+    case actor::ActorTaskState::kCancelled:
+    case actor::ActorTaskState::kFinished:
+    case actor::ActorTaskState::kFailed:
+      return false;
+  }
+}
+
 }  // namespace
 
 @implementation GeminiActorTaskStore {
@@ -341,7 +359,7 @@ ActuationWorklogItem* TaskEndItemForState(actor::ActorTaskState state) {
 - (void)publishState {
   GeminiIntervention* intervention = _pendingIntervention;
   _state = [[ActuationWorklogState alloc]
-      initWithActuationActive:!actor::IsTerminalState(_taskState)
+      initWithActuationActive:IsActuationActive(_taskState)
                 headerContent:ActuationHeaderContentVariantsForTask(
                                   _taskTitle, _taskState, _latestTaskUpdate)
                       entries:_entries
