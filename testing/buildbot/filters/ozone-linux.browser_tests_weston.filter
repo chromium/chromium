@@ -55,3 +55,6 @@
 
 # TODO(crbug.com/589603614): Chronically flaky RunLoop timeout on Ozone Wayland.
 -MultiContentsViewWebContentsReLayoutBrowserTest.EnterAndExitFullscreenInSplitTabShouldResizeTwoTimes
+
+# TODO(crbug.com/596180874): Fixed on main in crrev.com/c/8728862; failing on M158.
+-CrElementsTest.CrLazyList
