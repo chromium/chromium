@@ -190,14 +190,14 @@ std::u16string GetAccessibilityBaseLabel(const AutocompleteMatch& match,
                     static_cast<size_t>(AutocompleteMatchType::kMaxValue) + 1,
                 "message_ids must have all AutocompleteMatchType elements");
 
-  // Document provider should use its full display text; description has
-  // already been constructed via IDS_DRIVE_SUGGESTION_DESCRIPTION_TEMPLATE.
-  // TODO(skare) http://crbug.com/951109: format as string in grd so this isn't
-  // special-cased.
+  // Document suggestions read their title, their description (already built
+  // from `IDS_CONTENT_SUGGESTION_DESCRIPTION_TEMPLATE`) and the match text. The
+  // label has three placeholders, so it is built here rather than in the
+  // switch below.
   if (match.type == AutocompleteMatchType::kDocumentSuggestion) {
-    std::u16string doc_string =
-        match.contents + u", " + match.description + u", " + match_text;
-    return doc_string;
+    return l10n_util::GetStringFUTF16(IDS_ACC_AUTOCOMPLETE_DOCUMENT,
+                                      match.contents, match.description,
+                                      match_text);
   }
 
   // Standalone action suggestions must use the associated accessibility hint.

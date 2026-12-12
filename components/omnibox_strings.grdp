@@ -489,6 +489,9 @@
   <message name="IDS_ACC_AUTOCOMPLETE_CLIPBOARD_URL" desc="Text for screenreaders describing a URL from a clipboard.">
     Search for clipboard URL, <ph name="SHORT_URL">$1<ex>www.chromium.org</ex></ph>
   </message>
+  <message name="IDS_ACC_AUTOCOMPLETE_DOCUMENT" desc="Text for screenreaders describing a document suggestion, such as a file from Google Drive. DOCUMENT_TITLE is the document's title, DOCUMENT_DETAILS describes its date, owner and type, and SHORT_URL is the document URL." is_accessibility_with_no_ui="true">
+    <ph name="DOCUMENT_TITLE">$1<ex>Quarterly report</ex></ph>, <ph name="DOCUMENT_DETAILS">$2<ex>Jan 5 - Jane Doe - Google Docs</ex></ph>, <ph name="SHORT_URL">$3<ex>docs.google.com/document/d/abc</ex></ph>
+  </message>
   <message name="IDS_ACC_SEARCH_ICON" desc="Text for screenreaders describing a search icon image.">
     Search icon
   </message>

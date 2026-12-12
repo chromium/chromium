@@ -62,6 +62,20 @@ TEST(AutocompleteMatchTypeTest, AccessibilityLabelHistoryEmbeddings) {
                                                            1, 3));
 }
 
+TEST(AutocompleteMatchTypeTest, AccessibilityLabelDocument) {
+  const std::u16string kTestTitle = u"Quarterly report";
+  const std::u16string kTestDetails = u"Jan 5 - Jane Doe - Google Docs";
+  const std::u16string kTestUrl = u"docs.google.com/document/d/abc";
+
+  AutocompleteMatch match;
+  match.type = omnibox::AutocompleteMatchType::kDocumentSuggestion;
+  match.contents = kTestTitle;
+  match.description = kTestDetails;
+  EXPECT_EQ(kTestTitle + u", " + kTestDetails + u", " + kTestUrl + u", 2 of 3",
+            omnibox::AutocompleteMatchToAccessibilityLabel(
+                match, u"", kTestUrl, 1, 3));
+}
+
 TEST(AutocompleteMatchTypeTest, AccessibilityLabelSearch) {
   const std::u16string& kSearch = u"gondola";
   const std::u16string& kTrendingSearchesHeader = u"Trending searches";
