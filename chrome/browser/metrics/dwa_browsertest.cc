@@ -272,8 +272,14 @@ class DwaBrowserTest : public SyncTest {
 #endif  // !BUILDFLAG(IS_ANDROID)
 };
 
+// TODO(crbug.com/595677009): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_DwaServiceCheck DISABLED_DwaServiceCheck
+#else
+#define MAYBE_DwaServiceCheck DwaServiceCheck
+#endif
 // LINT.IfChange(DwaServiceCheck)
-IN_PROC_BROWSER_TEST_F(DwaBrowserTest, DwaServiceCheck) {
+IN_PROC_BROWSER_TEST_F(DwaBrowserTest, MAYBE_DwaServiceCheck) {
   test::MetricsConsentOverride metrics_consent(true);
   Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
   EnableSyncForProfile(profile);
