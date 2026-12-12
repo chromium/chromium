@@ -101,6 +101,7 @@ source_set("actor") {
     "transport/credential_selection_payload.h",
     "transport/credential_selection_yield_handler.h",
     "transport/tab_context_item_uploader.h",
+    "transport/yield_screenshot_payload.h",
   ]
   public_deps = [
     ":types",
@@ -331,6 +332,7 @@ source_set("impl") {
     "transport/credential_selection_payload.cc",
     "transport/credential_selection_yield_handler.cc",
     "transport/tab_context_item_uploader.cc",
+    "transport/yield_screenshot_payload.cc",
   ]
   deps = [
     ":actor",
@@ -374,6 +376,7 @@ source_set("impl") {
     "//chrome/common",
     "//components/actor/core:journal",
     "//components/actor/core:logging",
+    "//components/actor/transport/proto:yield_screenshot_payload_proto",
     "//components/affiliations/core/browser:affiliations",
     "//components/affiliations/core/browser/domain_matching",
     "//components/autofill/content/browser",
@@ -682,6 +685,7 @@ source_set("unit_tests") {
     "transport/credential_selection_payload_unittest.cc",
     "transport/credential_selection_yield_handler_unittest.cc",
     "transport/tab_context_item_uploader_unittest.cc",
+    "transport/yield_screenshot_payload_unittest.cc",
   ]
   deps = [
     ":actor",
@@ -714,6 +718,7 @@ source_set("unit_tests") {
     "//chrome/test/base:chrome_render_view_host_test_harness",
     "//chrome/test/base:testing_browser_process",
     "//components/actor/core:journal",
+    "//components/actor/transport/proto:yield_screenshot_payload_proto",
     "//components/affiliations/core/browser:test_support",
     "//components/affiliations/core/browser/domain_matching",
     "//components/autofill/content/browser",
