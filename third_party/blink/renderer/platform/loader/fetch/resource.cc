@@ -71,6 +71,11 @@
 
 namespace blink {
 
+// Feature that prevents resources from being reused if the Service Worker skip
+// policy differs between the existing and new requests.
+BASE_FEATURE(kPreventDifferentSkipServiceWorkerResourceReuse,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 String GetAsAttributeFromResourceType(ResourceType type) {
   switch (type) {
     case ResourceType::kImage:
@@ -843,6 +848,13 @@ Resource::MatchStatus Resource::CanReuse(const FetchParameters& params) const {
 
   // Use GetResourceRequest to get the const resource_request_.
   const ResourceRequestHead& current_request = GetResourceRequest();
+
+  if (base::FeatureList::IsEnabled(
+          kPreventDifferentSkipServiceWorkerResourceReuse) &&
+      current_request.GetSkipServiceWorker() !=
+          new_request.GetSkipServiceWorker()) {
+    return MatchStatus::kSkipServiceWorkerDoesNotMatch;
+  }
 
   // If credentials mode is defferent from the the previous request, re-fetch
   // the resource.

@@ -30,6 +30,7 @@
 
 #include "base/auto_reset.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory_coordinator/memory_consumer.h"
 #include "base/task/single_thread_task_runner.h"
@@ -71,6 +72,9 @@ class Clock;
 }
 
 namespace blink {
+
+PLATFORM_EXPORT BASE_DECLARE_FEATURE(
+    kPreventDifferentSkipServiceWorkerResourceReuse);
 
 class BackgroundResponseProcessorFactory;
 class BlobDataHandle;
@@ -159,6 +163,9 @@ class PLATFORM_EXPORT Resource : public GarbageCollected<Resource>,
 
     // Match fails due to different script types.
     kScriptTypeDoesNotMatch,
+
+    // Match fails due to different ServiceWorker policies (SkipServiceWorker).
+    kSkipServiceWorkerDoesNotMatch,
   };
 
   Resource(const Resource&) = delete;

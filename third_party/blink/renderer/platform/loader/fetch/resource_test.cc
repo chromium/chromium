@@ -9,6 +9,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/loader/fetch/fetch_parameters.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_response.h"
@@ -557,6 +558,37 @@ TEST_F(ResourceTest, GarbageCollection) {
 
   EXPECT_FALSE(weak_client);
   EXPECT_FALSE(weak_resource);
+}
+
+TEST_F(ResourceTest, CanReuseSkipServiceWorker) {
+  const KURL url("https://localhost/test.js");
+  scoped_refptr<const SecurityOrigin> origin = SecurityOrigin::Create(url);
+
+  ResourceRequest cache_request(url);
+  cache_request.SetRequestorOrigin(origin);
+  cache_request.SetSkipServiceWorker(false);
+
+  auto* resource = MakeGarbageCollected<MockResource>(cache_request);
+  resource->FinishForTest();
+
+  // Same skip_service_worker should match.
+  {
+    ResourceRequest request(url);
+    request.SetRequestorOrigin(origin);
+    request.SetSkipServiceWorker(false);
+    FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+    EXPECT_EQ(Resource::MatchStatus::kOk, resource->CanReuse(params));
+  }
+
+  // Different skip_service_worker should not match.
+  {
+    ResourceRequest request(url);
+    request.SetRequestorOrigin(origin);
+    request.SetSkipServiceWorker(true);
+    FetchParameters params = FetchParameters::CreateForTest(std::move(request));
+    EXPECT_EQ(Resource::MatchStatus::kSkipServiceWorkerDoesNotMatch,
+              resource->CanReuse(params));
+  }
 }
 
 }  // namespace blink
