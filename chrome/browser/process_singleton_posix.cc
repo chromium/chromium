@@ -63,6 +63,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/containers/unique_ptr_adapters.h"
+#include "base/files/file.h"
 #include "base/files/file_descriptor_watcher_posix.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -428,47 +429,120 @@ std::string GenerateCookie() {
   return base::NumberToString(base::RandUint64());
 }
 
-bool CheckCookie(const base::FilePath& path, const base::FilePath& cookie) {
-  return (cookie == ReadLink(path));
+enum class CookieCheckResult {
+  kMatch,
+  kMissing,
+  kInvalid,
+};
+
+CookieCheckResult CheckCookie(const base::FilePath& path,
+                              const base::FilePath& cookie) {
+  base::FilePath remote_cookie;
+  if (base::ReadSymbolicLink(path, &remote_cookie)) {
+    return remote_cookie == cookie ? CookieCheckResult::kMatch
+                                   : CookieCheckResult::kInvalid;
+  }
+  return errno == ENOENT ? CookieCheckResult::kMissing
+                         : CookieCheckResult::kInvalid;
+}
+
+bool IsOwnedPrivateDir(const base::FilePath& path) {
+  base::stat_wrapper_t statbuf;
+  return base::File::Lstat(path.StripTrailingSeparators(), &statbuf) == 0 &&
+         S_ISDIR(statbuf.st_mode) && statbuf.st_uid == geteuid() &&
+         (statbuf.st_mode & base::FILE_PERMISSION_MASK) ==
+             base::FILE_PERMISSION_USER_MASK;
+}
+
+bool VerifySocketPeerMatchesLock(int sock, const base::FilePath& lock_path) {
+  std::string hostname;
+  int lock_pid = 0;
+  if (!ParseProcessSingletonLock(lock_path, &hostname, &lock_pid) ||
+      hostname != net::GetHostName() || lock_pid <= 0) {
+    return false;
+  }
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+  struct ucred cred = {};
+  socklen_t cred_len = sizeof(cred);
+  if (getsockopt(sock, SOL_SOCKET, SO_PEERCRED, &cred, &cred_len) != 0 ||
+      cred_len != sizeof(cred)) {
+    return false;
+  }
+  return cred.uid == geteuid() && cred.pid == static_cast<pid_t>(lock_pid);
+#elif BUILDFLAG(IS_MAC)
+  uid_t peer_uid = 0;
+  gid_t peer_gid = 0;
+  pid_t peer_pid = 0;
+  socklen_t pid_len = sizeof(peer_pid);
+  if (getpeereid(sock, &peer_uid, &peer_gid) != 0 ||
+      getsockopt(sock, SOL_LOCAL, LOCAL_PEERPID, &peer_pid, &pid_len) != 0 ||
+      pid_len != sizeof(peer_pid)) {
+    return false;
+  }
+  return peer_uid == geteuid() && peer_pid == static_cast<pid_t>(lock_pid);
+#else
+  return false;
+#endif
 }
 
 bool ConnectSocket(ScopedSocket* socket,
                    const base::FilePath& socket_path,
-                   const base::FilePath& cookie_path) {
+                   const base::FilePath& cookie_path,
+                   const base::FilePath& lock_path) {
   base::FilePath socket_target;
   if (base::ReadSymbolicLink(socket_path, &socket_target)) {
     // It's a symlink. Read the cookie.
     base::FilePath cookie = ReadLink(cookie_path);
     if (cookie.empty())
       return false;
-    base::FilePath remote_cookie = socket_target.DirName().
-                             Append(chrome::kSingletonCookieFilename);
-    // Verify the cookie before connecting.
-    if (!CheckCookie(remote_cookie, cookie))
-      return false;
-    // Now we know the directory was (at that point) created by the profile
-    // owner. Try to connect.
+    base::FilePath socket_dir = socket_target.DirName();
+    base::FilePath remote_cookie =
+        socket_dir.Append(chrome::kSingletonCookieFilename);
+    // Verify the cookie before connecting. If `remote_cookie` was removed by
+    // periodic temp-dir cleanup (e.g. `systemd-tmpfiles --clean` or macOS
+    // `dirhelper`) while `SingletonSocket` remained live, verify the directory
+    // is owned by this user before connecting and fall back to kernel
+    // peer-credential verification after connecting; still reject a present
+    // but mismatched cookie immediately.
+    switch (CheckCookie(remote_cookie, cookie)) {
+      case CookieCheckResult::kMatch:
+        break;
+      case CookieCheckResult::kMissing:
+        if (!IsOwnedPrivateDir(socket_dir)) {
+          return false;
+        }
+        break;
+      case CookieCheckResult::kInvalid:
+        return false;
+    }
+    // Try to connect to the socket.
     SockaddrUn addr;
     socklen_t socklen;
     if (!SetupSockAddr(socket_target.value(), &addr, &socklen)) {
       // If a sockaddr couldn't be initialized due to too long of a socket
-      // path, we can be sure there isn't already a Chrome running with this
-      // socket path, since it would have hit the CHECK() on the path length.
+      // path, there cannot already be a Chrome running with this socket path,
+      // since it would have hit the LOG(FATAL) on the path length.
       return false;
     }
     int ret = HANDLE_EINTR(
         connect(socket->fd(), reinterpret_cast<sockaddr*>(&addr), socklen));
     if (ret != 0)
       return false;
-    // Check the cookie again. We only link in /tmp, which is sticky, so, if the
-    // directory is still correct, it must have been correct in-between when we
-    // connected. POSIX, sadly, lacks a connectat().
-    if (!CheckCookie(remote_cookie, cookie)) {
-      socket->Reset();
-      return false;
+    // Check the cookie again in case the directory in sticky /tmp changed
+    // right before `connect()`.
+    switch (CheckCookie(remote_cookie, cookie)) {
+      case CookieCheckResult::kMatch:
+        return true;
+      case CookieCheckResult::kMissing:
+        if (VerifySocketPeerMatchesLock(socket->fd(), lock_path)) {
+          return true;
+        }
+        break;
+      case CookieCheckResult::kInvalid:
+        break;
     }
-    // Success!
-    return true;
+    socket->Reset();
+    return false;
   } else if (errno == EINVAL) {
     // It exists, but is not a symlink (or some other error we detect
     // later). Just connect to it directly; this is an older version of Chrome.
@@ -560,7 +634,10 @@ class ProcessSingleton::LinuxWatcher
     SocketReader(const SocketReader&) = delete;
     SocketReader& operator=(const SocketReader&) = delete;
 
-    ~SocketReader() { CloseSocket(fd_); }
+    ~SocketReader() {
+      fd_watch_controller_.reset();
+      CloseSocket(fd_);
+    }
 
     // Finish handling the incoming message by optionally sending back an ACK
     // message and removing this SocketReader.
@@ -813,7 +890,7 @@ ProcessSingleton::NotifyResult ProcessSingleton::NotifyOtherProcessWithTimeout(
   int pid = 0;
   for (int retries = 0; retries <= retry_attempts; ++retries) {
     // Try to connect to the socket.
-    if (ConnectSocket(&socket, socket_path_, cookie_path_)) {
+    if (ConnectSocket(&socket, socket_path_, cookie_path_, lock_path_)) {
 #if BUILDFLAG(IS_MAC)
       // On Mac, we want the open process' pid in case there are
       // Apple Events to forward. See crbug.com/40546317.
