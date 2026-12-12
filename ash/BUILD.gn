@@ -4875,6 +4875,7 @@ test("ash_pixeltests") {
     "user_education/welcome_tour/welcome_tour_dialog_pixeltest.cc",
     "utility/arc_curve_path_util_pixeltest.cc",
     "wm/desks/templates/saved_desk_pixeltest.cc",
+    "wm/gestures/back_gesture/back_gesture_pixeltest.cc",
     "wm/overview/birch/birch_bar_pixeltest.cc",
     "wm/snap_group/snap_group_pixeltest.cc",
     "wm/test/coral_pixel_diff_test.cc",
