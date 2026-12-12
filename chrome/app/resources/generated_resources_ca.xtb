@@ -882,6 +882,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1947136734041527201">Et permet iniciar la sessió en llocs web amb un servei d'identitat utilitzant el compte que ja tens</translation>
 <translation id="1949054568937504107">Populars a la teva regió</translation>
 <translation id="1949332606889020901">Identificadors de bloquejos</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> en temps real)</translation>
 <translation id="1949980990364952348">Nom de l'aplicació</translation>
 <translation id="1951823516285577843">Cerca una alternativa</translation>
 <translation id="1953626242273481999">Vols permetre la depuració remota?</translation>
@@ -2105,6 +2106,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3275464924531706548">Replega <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Obre com a finestra</translation>
 <translation id="3277325180914877290">Fes el text més gran</translation>
+<translation id="3278775704893809168">Mantén els títols de les pàgines visibles i gestiona els grups de pestanyes fàcilment canviant a les pestanyes verticals</translation>
 <translation id="3280237271814976245">Desa &amp;com a...</translation>
 <translation id="3280243678470289153">Continua a Chrome</translation>
 <translation id="3282210178675490297">S'està compartint una pestanya amb <ph name="APP_NAME" /></translation>
@@ -2849,6 +2851,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4029556917477724407">Enrere des de la pàgina <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">El micròfon es pot utilitzar</translation>
 <translation id="4031527940632463547">Sensors bloquejats</translation>
+<translation id="4032175885665689035">Tens massa pestanyes?</translation>
 <translation id="4033471457476425443">Afegeix una carpeta nova</translation>
 <translation id="4033963223187371752">Els llocs web segurs poden incrustar contingut com ara imatges o marcs web que no siguin segurs</translation>
 <translation id="4034824040120875894">Impressora</translation>
@@ -6446,6 +6449,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8018298733481692628">Vols suprimir aquest perfil?</translation>
 <translation id="8018313076035239964">Controla quina informació poden utilitzar i quin contingut et poden mostrar els llocs web</translation>
 <translation id="801927266093816478">Gestiona com els llocs web utilitzen les galetes i les teves dades</translation>
+<translation id="8019287756929464919">Algunes d'aquestes funcions envien dades a Google. Revisa la configuració corresponent per obtenir més informació.</translation>
 <translation id="802154636333426148">Error de baixada</translation>
 <translation id="8023133589013344428">Gestiona els idiomes a la configuració de ChromeOS Flex</translation>
 <translation id="8023801379949507775">Actualitza les extensions ara </translation>
@@ -6586,6 +6590,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8163152278172770963">No permetis que els llocs web entrin automàticament al mode d'imatge sobre imatge</translation>
 <translation id="8163708146810922598">la més antiga</translation>
 <translation id="8164842729077473463">Continua impedint que aquest lloc web utilitzi identificadors per reproduir contingut protegit</translation>
+<translation id="8165789580595874008">Prova-ho ara</translation>
 <translation id="8168423969194642240">Ara pots navegar amb una versió de Gemini dissenyada per a la feina. Pot trobar informació o oferir respostes basades en els fitxers i els serveis de la teva organització.</translation>
 <translation id="8168435359814927499">Contingut</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Afegeix la pestanya a la llista de lectura}other{Afegeix les pestanyes a la llista de lectura}}</translation>
@@ -6677,6 +6682,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8260177673299865994">Millora la protecció de les baixades</translation>
 <translation id="8261378640211443080">Aquesta extensió no apareix a <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> i és possible que s'hagi afegit sense que ho sapigueu.</translation>
 <translation id="8261506727792406068">Suprimeix</translation>
+<translation id="8262511836401011407">Mostra més dels títols de les pàgines</translation>
 <translation id="8263149565724023141">Aplicacions relacionades</translation>
 <translation id="8263228331881858381">La clau d'accés s'ha desat</translation>
 <translation id="8264024885325823677">El teu administrador gestiona aquesta opció de configuració.</translation>
@@ -6800,6 +6806,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8398877366907290961">Continua igualment</translation>
 <translation id="8399282673057829204">Mostra la contrasenya</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Adreces d'interès}=1{Adreces d'interès ({SELECTED_ITEMS})}other{Adreces d'interès ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Prova de moure les pestanyes cap al costat</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> pot comprovar les teves contrasenyes quan les deses</translation>
 <translation id="8405118833120731611">{0,plural, =1{Tanca aquest perfil}other{Tanca aquest perfil (# finestres)}}</translation>
 <translation id="8407199357649073301">Nivell de registre:</translation>

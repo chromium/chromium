@@ -1398,6 +1398,7 @@
 <translation id="5355191726083956201">La protecció millorada està activada</translation>
 <translation id="5359436665022446585">Millor obertura d'enllaços</translation>
 <translation id="536067926684072644">Mostra adreces d'interès</translation>
+<translation id="5363863932842622610">Inclou un lloc web que pot tenir informació sensible</translation>
 <translation id="5364647308446127983">{count,plural, =1{No s'ha pogut importar {count} clau d'accés}other{No s'han pogut importar {count} claus d'accés}}</translation>
 <translation id="5371112366564891538">Augmenta la mida del text</translation>
 <translation id="5376135254804080693">Desselecciona-ho tot</translation>
@@ -1877,6 +1878,7 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="6815692190508268848">S'han aplicat les teves preferències d'aparença</translation>
 <translation id="681631578600400068">Desa el permís de conduir</translation>
 <translation id="6825078212112407882">{count,plural, =1{L'adreça d'interès s'ha desat al teu Compte de Google, {email}}other{S'han desat {count} adreces d'interès al teu Compte de Google, {email}}}</translation>
+<translation id="6825385364789506352">Gemini no pot completar la tasca en aquest moment. Torna-ho a provar més tard.</translation>
 <translation id="6830728435402077660">No segura</translation>
 <translation id="6831043979455480757">Tradueix</translation>
 <translation id="6842136130964845393">Per assegurar-te de poder accedir a les contrasenyes desades en qualsevol moment, verifica la teva identitat</translation>
