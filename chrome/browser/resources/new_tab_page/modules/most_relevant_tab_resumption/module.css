@@ -91,7 +91,8 @@ a:focus-visible {
 
 .url-visit-title,
 .url-visit-domain,
-.url-visit-device {
+.url-visit-device,
+#zeroState .url-visit-description {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -135,6 +136,23 @@ cr-icon-button {
 
 .url-visit:hover cr-icon-button {
     display: block;
+}
+
+#zeroState .icon {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+}
+
+#zeroStateIcon {
+  --iron-icon-height: 20px;
+  --iron-icon-width: 20px;
+  color: var(--color-new-tab-page-secondary-foreground);
+}
+
+#zeroState .url-visit-description {
+  display: block;
 }
 
 #seeMoreButtonContainer {

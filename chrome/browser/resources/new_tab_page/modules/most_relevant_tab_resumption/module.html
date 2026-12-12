@@ -46,6 +46,22 @@
         </cr-icon-button>
       </a>
     `)}
+    ${this.widgetPlatformEnabled_ && this.urlVisits.length === 0 ? html`
+      <div id="zeroState" class="url-visit">
+        <div class="icon">
+          <cr-icon id="zeroStateIcon" icon="cr:history" aria-hidden="true">
+          </cr-icon>
+        </div>
+        <div class="url-visit-info">
+          <div class="url-visit-title">
+            ${this.i18n('modulesTabResumptionZeroStateTitle')}
+          </div>
+          <div class="url-visit-description">
+            ${this.i18n('modulesTabResumptionZeroStateText')}
+          </div>
+        </div>
+      </div>
+    ` : ''}
   </div>
   <div id="seeMoreButtonContainer">
     <a href="chrome://history/syncedTabs"

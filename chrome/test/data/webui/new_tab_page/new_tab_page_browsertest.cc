@@ -615,3 +615,10 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesMostRelevantTabResumptionModuleTest,
           "runMochaSuite('NewTabPageModulesMostRelevantTabResumptionModuleTest "
           "Core')");
 }
+
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesMostRelevantTabResumptionModuleTest,
+                       WidgetPlatform) {
+  RunTest("new_tab_page/modules/most_relevant_tab_resumption/module_test.js",
+          "runMochaSuite('NewTabPageModulesMostRelevantTabResumptionModuleTest "
+          "WidgetPlatform')");
+}

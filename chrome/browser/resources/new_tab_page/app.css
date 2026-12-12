@@ -69,7 +69,7 @@
 :host([widget-platform-enabled]) {
   --ntp-module-border-radius: 24px;
   --ntp-module-item-border-radius: 16px;
-  --ntp-module-padding: 16px 16px 10px 16px;
+  --ntp-module-padding: 16px;
 }
 
 @container rhsWrapper (min-width: 560px) {
