@@ -79,7 +79,7 @@ void DocumentModuleScriptFetcher::NotifyFinished(Resource* resource) {
       script_resource, mojom::blink::ScriptType::kModule);
 
   ScriptStreamer::RecordStreamingHistogram(ScriptSchedulingType::kAsync,
-                                           streamer, not_streamed_reason);
+                                           streamer);
 
   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("v8.compile"),
               "DocumentModuleScriptFetcher::NotifyFinished",

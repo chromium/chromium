@@ -54,9 +54,6 @@ class CORE_EXPORT ScriptStreamer : public GarbageCollected<ScriptStreamer> {
   // For tracking why some scripts are not streamed. Not streaming is part of
   // normal operation (e.g., script already loaded, script too small) and
   // doesn't necessarily indicate a failure.
-  //
-  // The enum values were used in histograms and thus do not change existing
-  // enum values when modifying.
   enum class NotStreamingReason {
     kAlreadyLoaded,  // DEPRECATED
     kNotHTTP,
@@ -90,8 +87,6 @@ class CORE_EXPORT ScriptStreamer : public GarbageCollected<ScriptStreamer> {
     kEncodingNotSupportedBackground,
 
     kNonModuleWithWasmMimeType,
-    // Pseudo values that should never be seen in reported metrics
-    kMaxValue = kNonModuleWithWasmMimeType,
     kInvalid = -1,
   };
 
@@ -108,8 +103,7 @@ class CORE_EXPORT ScriptStreamer : public GarbageCollected<ScriptStreamer> {
   virtual void Trace(Visitor*) const {}
 
   static void RecordStreamingHistogram(ScriptSchedulingType type,
-                                       bool can_use_streamer,
-                                       ScriptStreamer::NotStreamingReason);
+                                       bool can_use_streamer);
 
   // Returns false if we cannot stream the given encoding.
   static bool ConvertEncoding(const AtomicString& encoding_name,

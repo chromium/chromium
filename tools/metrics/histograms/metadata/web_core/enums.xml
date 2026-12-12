@@ -301,38 +301,6 @@ chromium-metrics-reviews@google.com.
   <int value="139" label="AlignCenter"/>
 </enum>
 
-<enum name="NotStreamingReason">
-  <int value="0" label="DEPRECATED: Already loaded"/>
-  <int value="1" label="Not HTTP"/>
-  <int value="2" label="Revalidation"/>
-  <int value="3" label="Context not valid"/>
-  <int value="4" label="Encoding not supported"/>
-  <int value="5" label="Thread busy"/>
-  <int value="6" label="V8 cannot stream"/>
-  <int value="7" label="Script too small"/>
-  <int value="8" label="No resource buffer"/>
-  <int value="9" label="Code-cache available for script"/>
-  <int value="10" label="Streamer not ready when GetSource called"/>
-  <int value="11" label="Internal script"/>
-  <int value="12" label="Streaming was never started"/>
-  <int value="13" label="An error had occurred before GetSource was called"/>
-  <int value="14" label="Streaming was disabled"/>
-  <int value="15" label="Second use of a script resource"/>
-  <int value="16" label="Worker script"/>
-  <int value="17" label="Module script"/>
-  <int value="18" label="No data pipe"/>
-  <int value="19" label="Loading cancelled"/>
-  <int value="20" label="Non JavaScript module"/>
-  <int value="21" label="Disabled by feature list"/>
-  <int value="22" label="Script type missmatch"/>
-  <int value="23" label="BackgroundResponseProcessor will be used"/>
-  <int value="24" label="Non JavaScript module (background)"/>
-  <int value="25" label="Code-cache available for script (background)"/>
-  <int value="26" label="Script too small (background)"/>
-  <int value="27" label="An error had occurred (background)"/>
-  <int value="28" label="Encoding not supported (background)"/>
-</enum>
-
 <enum name="V8CodeCacheGetMetadataType">
   <int value="0" label="None"/>
   <int value="1" label="Hot timestamp"/>

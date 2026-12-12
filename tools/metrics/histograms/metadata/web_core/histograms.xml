@@ -287,35 +287,11 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="WebCore.Scripts.Async.NotStreamingReason"
-    enum="NotStreamingReason" expires_after="2024-09-18">
-  <owner>leszeks@chromium.org</owner>
-  <owner>v8-runtime@google.com</owner>
-  <summary>
-    Reason for not streaming an async script.
-
-    Warning: This histogram was expired from 2023-12-10 to 2024-03-19. Data may
-    be missing.
-  </summary>
-</histogram>
-
 <histogram name="WebCore.Scripts.Async.StartedStreaming" enum="BooleanStreamed"
     expires_after="2023-08-08">
   <owner>leszeks@chromium.org</owner>
   <owner>v8-runtime@google.com</owner>
   <summary>Whether an async script was streamed or not.</summary>
-</histogram>
-
-<histogram name="WebCore.Scripts.Deferred.NotStreamingReason"
-    enum="NotStreamingReason" expires_after="2024-09-18">
-  <owner>leszeks@chromium.org</owner>
-  <owner>v8-runtime@google.com</owner>
-  <summary>
-    Reason for not streaming a deferred script.
-
-    Warning: This histogram was expired from 2023-12-10 to 2024-03-19. Data may
-    be missing.
-  </summary>
 </histogram>
 
 <histogram name="WebCore.Scripts.Deferred.StartedStreaming"
@@ -325,19 +301,6 @@ chromium-metrics-reviews@google.com.
   <summary>Whether a deferred script was streamed or not.</summary>
 </histogram>
 
-<histogram name="WebCore.Scripts.Other.NotStreamingReason"
-    enum="NotStreamingReason" expires_after="2024-09-18">
-  <owner>leszeks@chromium.org</owner>
-  <owner>v8-runtime@google.com</owner>
-  <summary>
-    Reason for not streaming an other (not async, deferred or parser blocking)
-    script.
-
-    Warning: This histogram was expired from 2023-12-10 to 2024-03-19. Data may
-    be missing.
-  </summary>
-</histogram>
-
 <histogram name="WebCore.Scripts.Other.StartedStreaming" enum="BooleanStreamed"
     expires_after="2023-06-01">
   <owner>leszeks@chromium.org</owner>
@@ -345,18 +308,6 @@ chromium-metrics-reviews@google.com.
   <summary>
     Whether an other (not async, deferred or parser blocking) script was
     streamed or not.
-  </summary>
-</histogram>
-
-<histogram name="WebCore.Scripts.ParsingBlocking.NotStreamingReason"
-    enum="NotStreamingReason" expires_after="2024-09-18">
-  <owner>leszeks@chromium.org</owner>
-  <owner>v8-runtime@google.com</owner>
-  <summary>
-    Reason for not streaming a parsing blocking script.
-
-    Warning: This histogram was expired from 2023-10-08 to 2024-03-19. Data may
-    be missing.
   </summary>
 </histogram>
 

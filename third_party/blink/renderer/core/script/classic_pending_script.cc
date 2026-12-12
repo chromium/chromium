@@ -559,9 +559,7 @@ ClassicScript* ClassicPendingScript::GetSource() const {
     }
 
     DCHECK(!GetResource());
-    ScriptStreamer::RecordStreamingHistogram(
-        GetSchedulingType(), streamer,
-        ScriptStreamer::NotStreamingReason::kInlineScript);
+    ScriptStreamer::RecordStreamingHistogram(GetSchedulingType(), streamer);
 
     return ClassicScript::Create(
         source_text_for_inline_script_,
@@ -581,9 +579,8 @@ ClassicScript* ClassicPendingScript::GetSource() const {
   DCHECK(GetResource()->IsLoaded());
   RecordThirdPartyRequestWithCookieIfNeeded(GetResource()->GetResponse());
 
-  ScriptStreamer::RecordStreamingHistogram(
-      GetSchedulingType(), classic_script_->Streamer(),
-      classic_script_->NotStreamingReason());
+  ScriptStreamer::RecordStreamingHistogram(GetSchedulingType(),
+                                           classic_script_->Streamer());
 
   TRACE_EVENT(TRACE_DISABLED_BY_DEFAULT("v8.compile"),
               "ClassicPendingScript::GetSource",
