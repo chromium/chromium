@@ -28,6 +28,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceHeaderFragmentCompat;
+import androidx.preference.PreferenceScreen;
 import androidx.slidingpanelayout.widget.SlidingPaneLayout;
 
 import org.chromium.base.IntentUtils;
@@ -898,6 +899,55 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
 
         return indexData.getBreadcrumbEntries(
                 fragment.getClass().getName(), fragment.getArguments());
+    }
+
+    /**
+     * Returns whether the detail pane shows a sub-page that URL navigation put there, e.g. "Theme"
+     * opened from "Appearance", as opposed to the page of a main menu row.
+     *
+     * <p>Under SettingsInTabUrlNav a sub-page replaces the detail fragment instead of being pushed
+     * onto the fragment back stack. Its title is therefore the only one tracked, exactly as for a
+     * top-level page, so the two have to be told apart some other way. https://crbug.com/596046011
+     */
+    boolean isShowingUrlNavSubPage() {
+        if (!mShownInTab || !ChromeFeatureList.sSettingsInTabUrlNav.isEnabled() || !isAdded()) {
+            return false;
+        }
+
+        // Pages on the fragment back stack, e.g. those opened from search, did not come from URL
+        // navigation. They have a previous title to go back to instead.
+        FragmentManager fragmentManager = getChildFragmentManager();
+        if (fragmentManager.getBackStackEntryCount() > 0 || isSettingsSearchOpen()) return false;
+
+        Fragment detail = fragmentManager.findFragmentById(R.id.preferences_detail);
+        if (detail == null
+                || !(fragmentManager.findFragmentById(R.id.preferences_header)
+                        instanceof MainSettings mainSettings)) {
+            return false;
+        }
+
+        // The page that a main menu row opens is a top-level page. Ask the menu rather than the
+        // page, because rows such as "Homepage" move under another page depending on the device
+        // or on an experiment.
+        PreferenceScreen rows = mainSettings.getPreferenceScreen();
+        String pageClassName = detail.getClass().getName();
+        for (int i = 0; i < rows.getPreferenceCount(); i++) {
+            Preference row = rows.getPreference(i);
+            if (row.isVisible() && pageClassName.equals(row.getFragment())) return false;
+        }
+        return true;
+    }
+
+    /**
+     * Leaves the sub-page reported by {@link #isShowingUrlNavSubPage}: goes back to the settings
+     * page it was opened from or, if it was not opened from one, to main settings.
+     */
+    void navigateUpFromUrlNavSubPage() {
+        if (isAdded()
+                && SettingsNavigationFactory.createSettingsNavigation(requireContext())
+                        instanceof SettingsInTabNavigationDelegate delegate) {
+            delegate.navigateUp();
+        }
     }
 
     // Replaces the detailed pane added in super.onCreateView with a new one that displays

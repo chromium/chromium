@@ -16,10 +16,12 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.Assert.assertTrue;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.base.test.util.Batch.PER_CLASS;
 
+import android.content.res.Resources;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageButton;
@@ -28,17 +30,18 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.test.filters.MediumTest;
 
+import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import org.chromium.base.FeatureOverrides;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
@@ -58,17 +61,16 @@ import java.util.List;
  * Integration tests focusing exclusively on back button navigation behavior in {@link
  * SettingsPage}.
  *
- * <p>The detailed pane title back button only appears when sub-pages are pushed onto the fragment
- * back stack. Under SettingsInTabUrlNav, sub-pages replace the detail fragment and back navigation
- * goes through the tab's navigation history instead, so the button is not shown by design.
- * TODO(crbug.com/521895796): Cover back navigation under SettingsInTabUrlNav.
+ * <p>The detailed pane title back button appears on sub-pages only, never on the page of a main
+ * menu row. Without SettingsInTabUrlNav, sub-pages are pushed onto the fragment back stack and the
+ * button pops it. With SettingsInTabUrlNav, sub-pages replace the detail fragment and the button
+ * navigates the tab instead.
  */
 @RunWith(ChromeJUnit4ClassRunner.class)
 @Batch(PER_CLASS)
 @CommandLineFlags.Add({ChromeSwitches.DISABLE_FIRST_RUN_EXPERIENCE})
 @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
-@DisableFeatures(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV)
-@Restriction(DeviceFormFactor.DESKTOP)
+@Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
 public class SettingsPageBackButtonTest {
     private static final long TIMEOUT_MS = 20000L;
 
@@ -78,6 +80,12 @@ public class SettingsPageBackButtonTest {
     @Before
     public void setUp() {
         mActivityTestRule.startMainActivityOnBlankPage();
+
+        // The back button is next to the detailed pane title, which only two-column mode shows.
+        Resources res = mActivityTestRule.getActivity().getResources();
+        int minWidth = res.getDimensionPixelSize(R.dimen.settings_min_multi_column_screen_width);
+        Assume.assumeTrue(
+                "Test requires two-column mode.", res.getDisplayMetrics().widthPixels >= minWidth);
     }
 
     private Fragment getDetailFragment() {
@@ -191,10 +199,45 @@ public class SettingsPageBackButtonTest {
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
     }
 
-    /** Verify whether back button navigation works by itself under default settings. */
+    /**
+     * Waits for the detailed pane title to show "Privacy and security", the page of a main menu
+     * row, then verifies that there is no back button next to it.
+     */
+    private void waitForPrivacyTitleWithoutBackButton() {
+        waitForView(
+                allOf(
+                        withText(R.string.prefs_privacy_security),
+                        isDescendantOfA(withId(R.id.settings_title_in_detailed_pane))));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View titleContainer =
+                            mActivityTestRule
+                                    .getActivity()
+                                    .findViewById(R.id.settings_title_in_detailed_pane);
+                    assertTrue(findViewsWithId(titleContainer, R.id.back_button).isEmpty());
+                });
+    }
+
+    /** Verify that the back button pops a sub-page off the fragment back stack. */
     @Test
     @MediumTest
-    public void testBackButton_defaultSettings() {
+    public void testBackButton_fragmentBackStack() {
+        FeatureOverrides.disable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
+        doTestBackButton();
+    }
+
+    /**
+     * Regression test for crbug.com/596046011: under URL navigation a sub-page replaces the detail
+     * fragment instead of being pushed onto the fragment back stack, and still has a back button.
+     */
+    @Test
+    @MediumTest
+    public void testBackButton_urlNav() {
+        FeatureOverrides.enable(ChromeFeatureList.SETTINGS_IN_TAB_URL_NAV);
+        doTestBackButton();
+    }
+
+    private void doTestBackButton() {
         mActivityTestRule.loadUrl(UrlConstants.SETTINGS_URL);
 
         // 1. Click "Privacy and security" in main settings left pane
@@ -225,6 +268,7 @@ public class SettingsPageBackButtonTest {
                 },
                 TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+        waitForPrivacyTitleWithoutBackButton();
 
         // 2. Click "Delete browsing data" pane to push a sub-fragment.
         var detailSettingsListMatcher =
@@ -279,8 +323,10 @@ public class SettingsPageBackButtonTest {
         // - The "Delete browsing data" preference button inside the fragment list is present again.
         // - The "Delete browsing data" breadcrumb title is gone.
         // - The suboption "Cookies and site data" is gone.
+        // - The back button is gone.
         waitForView(clearBrowsingDataPreferenceMatcher);
         onView(clearBrowsingDataBreadcrumbMatcher).check(doesNotExist());
         onView(cookiesAndSiteDataOptionMatcher).check(doesNotExist());
+        waitForPrivacyTitleWithoutBackButton();
     }
 }

@@ -386,13 +386,19 @@ class MultiColumnTitleUpdater implements MultiColumnSettings.Observer {
         float scaleX = LocalizationUtils.isLayoutRtl() ? -1f : 1f;
 
         int prevIndex = titles.size() - 2;
-        mHasBackButton = mShownInTab && prevIndex >= mFirstVisibleTitleIndex;
         // Do not show the back button if the previous title is hidden (e.g. Search results).
+        boolean hasPrevTitle = prevIndex >= mFirstVisibleTitleIndex;
+        // Under URL navigation a sub-page replaces the detail fragment instead of being pushed
+        // onto the fragment back stack, so it has no previous title, but it still needs a way
+        // back. https://crbug.com/596046011
+        boolean isUrlNavSubPage =
+                !hasPrevTitle && !titles.isEmpty() && mMultiColumnSettings.isShowingUrlNavSubPage();
+        mHasBackButton = mShownInTab && (hasPrevTitle || isUrlNavSubPage);
         if (mHasBackButton) {
             // Set up a back button to go to the section for the previous title.
             // TODO(crbug.com/545663479): Move this back button out of the containing scrollView,
             // as we always want to show it, even if we have to scroll the title text.
-            var prevTitle = titles.get(prevIndex);
+            var prevTitle = hasPrevTitle ? titles.get(prevIndex) : null;
             var backButton = new ChromeImageButton(mContext);
             // Assign a stable resource ID so UI tests and accessibility tools
             // can directly look up the title back button without looping over
@@ -415,7 +421,11 @@ class MultiColumnTitleUpdater implements MultiColumnSettings.Observer {
                         if (handleBackAction()) {
                             return;
                         }
-                        navigateToTitle(prevTitle, prevIndex);
+                        if (prevTitle != null) {
+                            navigateToTitle(prevTitle, prevIndex);
+                        } else {
+                            mMultiColumnSettings.navigateUpFromUrlNavSubPage();
+                        }
                     });
             // Set both tooltip and accessibility content description.
             TooltipCompat.setTooltipText(backButton, mContext.getString(R.string.back));

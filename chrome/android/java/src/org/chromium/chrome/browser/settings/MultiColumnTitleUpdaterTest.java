@@ -77,9 +77,29 @@ public class MultiColumnTitleUpdaterTest {
     public static class FakeMultiColumnSettings extends MultiColumnSettings {
         private List<Title> mFakeTitles = new ArrayList<>();
         private View mDetailView;
+        private boolean mFakeShowingUrlNavSubPage;
+        private int mNavigateUpCount;
 
         void setDetailView(View detailView) {
             mDetailView = detailView;
+        }
+
+        void setFakeShowingUrlNavSubPage(boolean showingUrlNavSubPage) {
+            mFakeShowingUrlNavSubPage = showingUrlNavSubPage;
+        }
+
+        int getNavigateUpCount() {
+            return mNavigateUpCount;
+        }
+
+        @Override
+        boolean isShowingUrlNavSubPage() {
+            return mFakeShowingUrlNavSubPage;
+        }
+
+        @Override
+        void navigateUpFromUrlNavSubPage() {
+            mNavigateUpCount++;
         }
 
         @Override
@@ -209,6 +229,56 @@ public class MultiColumnTitleUpdaterTest {
         assertEquals(1, mContainer.getChildCount());
         assertTrue(mContainer.getChildAt(0) instanceof TextView);
         assertFalse(mContainer.getChildAt(0).isClickable());
+    }
+
+    /**
+     * Regression test for crbug.com/596046011: under URL navigation a sub-page replaces the detail
+     * fragment, so it only ever has one title, but it still needs a way back.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
+    public void testSingleTitle_urlNavSubPage_showsBackButton() {
+        List<MultiColumnSettings.Title> titles = new ArrayList<>();
+        titles.add(new MultiColumnSettings.Title("uuid1", createTitleSupplier("Theme"), 0, null));
+        mMultiColumnSettings.setFakeTitles(titles);
+        mMultiColumnSettings.setFakeShowingUrlNavSubPage(true);
+
+        MultiColumnTitleUpdater updater = createMultiColumnTitleUpdater(/* shownInTab= */ true);
+
+        updater.onTitleUpdated();
+
+        assertEquals(2, mContainer.getChildCount());
+        assertTrue(mContainer.getChildAt(0) instanceof ChromeImageButton);
+        assertEquals(R.id.back_button, mContainer.getChildAt(0).getId());
+        assertEquals("Theme", ((TextView) mContainer.getChildAt(1)).getText().toString());
+
+        // There is no previous title to pop back to, so the tab navigates up instead.
+        mContainer.getChildAt(0).performClick();
+        assertEquals(1, mMultiColumnSettings.getNavigateUpCount());
+        verify(mTitleTapCallback, never()).onResult(any());
+    }
+
+    /**
+     * A page pushed onto the fragment back stack, e.g. one that has no URL, goes back to the title
+     * before it rather than navigating the tab.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.SETTINGS_IN_TAB)
+    public void testMultipleTitles_urlNavSubPage_backButtonGoesToPreviousTitle() {
+        List<MultiColumnSettings.Title> titles = new ArrayList<>();
+        titles.add(
+                new MultiColumnSettings.Title("uuid1", createTitleSupplier("Appearance"), 0, null));
+        titles.add(new MultiColumnSettings.Title("uuid2", createTitleSupplier("Theme"), 1, null));
+        mMultiColumnSettings.setFakeTitles(titles);
+        mMultiColumnSettings.setFakeShowingUrlNavSubPage(true);
+
+        MultiColumnTitleUpdater updater = createMultiColumnTitleUpdater(/* shownInTab= */ true);
+        updater.onTitleUpdated();
+
+        assertEquals(2, mContainer.getChildCount());
+        mContainer.getChildAt(0).performClick();
+        verify(mTitleTapCallback).onResult("appearance_entry");
+        assertEquals(0, mMultiColumnSettings.getNavigateUpCount());
     }
 
     @Test
