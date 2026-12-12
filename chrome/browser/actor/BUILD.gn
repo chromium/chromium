@@ -101,6 +101,7 @@ source_set("actor") {
     "transport/credential_selection_payload.h",
     "transport/credential_selection_yield_handler.h",
     "transport/tab_context_item_uploader.h",
+    "transport/yield_screenshot_capturer.h",
     "transport/yield_screenshot_payload.h",
   ]
   public_deps = [
@@ -332,6 +333,7 @@ source_set("impl") {
     "transport/credential_selection_payload.cc",
     "transport/credential_selection_yield_handler.cc",
     "transport/tab_context_item_uploader.cc",
+    "transport/yield_screenshot_capturer.cc",
     "transport/yield_screenshot_payload.cc",
   ]
   deps = [
@@ -685,6 +687,7 @@ source_set("unit_tests") {
     "transport/credential_selection_payload_unittest.cc",
     "transport/credential_selection_yield_handler_unittest.cc",
     "transport/tab_context_item_uploader_unittest.cc",
+    "transport/yield_screenshot_capturer_unittest.cc",
     "transport/yield_screenshot_payload_unittest.cc",
   ]
   deps = [
