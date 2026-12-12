@@ -112,11 +112,13 @@ static_library("enterprise") {
     "//components/certificate_matching",
     "//components/device_signals/core/browser",
     "//components/device_signals/core/common:features",
+    "//components/enterprise/common/proto:chrome_reporting_entity",
     "//components/enterprise/common/proto:saas_usage_report_event",
     "//components/enterprise/connectors/core:constants",
     "//components/enterprise/device_attestation",
     "//components/enterprise/device_attestation:common",
     "//components/enterprise/isolated_mode",
+    "//components/metrics:library_support",
     "//components/policy/core/browser",
     "//components/policy/core/common",
     "//components/policy/proto",
@@ -246,6 +248,7 @@ source_set("unit_tests") {
     "//components/enterprise/browser/identifiers:test_support",
     "//components/enterprise/client_certificates:unit_tests",
     "//components/enterprise/common/proto:browser_events_proto",
+    "//components/enterprise/common/proto:chrome_reporting_entity",
     "//components/enterprise/common/proto:saas_usage_report_event",
     "//components/enterprise/connectors/core:constants",
     "//components/enterprise/device_attestation:test_support",
@@ -259,6 +262,7 @@ source_set("unit_tests") {
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/content_analysis_sdk:liblcasdk",
+    "//third_party/metrics_proto",
   ]
 
   if (!is_chromeos) {

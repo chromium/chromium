@@ -80,6 +80,7 @@ source_set("enterprise") {
     "//components/enterprise/buildflags",
     "//components/enterprise/client_certificates/core:profile_context_delegate",
     "//components/enterprise/common:files_scan_data",
+    "//components/enterprise/common/proto:chrome_reporting_entity",
     "//components/enterprise/common/proto:connectors_proto",
     "//components/enterprise/common/proto:legacy_tech_events_proto",
     "//components/enterprise/connectors/core",
@@ -538,6 +539,7 @@ source_set("impl") {
     "//components/enterprise/client_certificates/core:management_delegate",
     "//components/enterprise/client_certificates/core:profile_context_delegate",
     "//components/enterprise/common:files_scan_data",
+    "//components/enterprise/common/proto:chrome_reporting_entity",
     "//components/enterprise/common/proto:connectors_proto",
     "//components/enterprise/common/proto:extensions_workflow_events_proto",
     "//components/enterprise/connectors/core",
@@ -767,7 +769,6 @@ source_set("impl") {
       "connectors/analysis/content_analysis_info.cc",
       "connectors/common.cc",
     ]
-    deps += [ "//components/enterprise/common/proto:chrome_reporting_entity" ]
   }
 
   if (enterprise_cloud_content_analysis || is_android) {

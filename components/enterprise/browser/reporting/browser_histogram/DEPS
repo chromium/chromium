@@ -1,0 +1,9 @@
+include_rules = [
+  "+components/metrics/histogram_encoder.h",
+]
+
+specific_include_rules = {
+  r".*_unittest\.cc": [
+    "+third_party/metrics_proto/histogram_event.pb.h",
+  ],
+}
