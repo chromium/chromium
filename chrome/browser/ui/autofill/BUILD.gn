@@ -308,7 +308,6 @@ source_set("unit_tests") {
     "autofill_client_provider_unittest.cc",
     "autofill_suggestion_controller_unittest.cc",
     "chrome_autofill_client_unittest.cc",
-    "chrome_otp_phish_guard_delegate_unittest.cc",
   ]
 
   deps = [
@@ -380,6 +379,10 @@ source_set("unit_tests") {
     "//ui/gfx/geometry",
     "//ui/gfx/range",
   ]
+
+  if (safe_browsing_mode != 0) {
+    sources += [ "chrome_otp_phish_guard_delegate_unittest.cc" ]
+  }
 
   if (is_android) {
     deps += [
