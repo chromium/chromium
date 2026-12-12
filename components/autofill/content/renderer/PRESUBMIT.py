@@ -33,6 +33,19 @@ def CheckNoBannedFunctions(input_api, output_api):
             r'\bUnassociatedFormControls\b',
             'Consider GetOwnedFormControls() instead.',
         ),
+        (
+            r'\b(base::)?(OneShot|Repeating|RetainingOneShot|Deadline|'
+            r'Metronome)Timer\b',
+            'Consider FrameBoundOneShotTimer instead so timers bind to a '
+            'frame task runner and respect page pause/freeze (see its documentation for further details).',
+        ),
+        (
+            r'\b(base::)?(SingleThread|Sequenced)TaskRunner::'
+            r'GetCurrent(Default|BestEffort)\b',
+            'Consider RenderFrame::GetTaskRunner() or '
+            'blink::WebLocalFrame::GetTaskRunner() instead so tasks are '
+            'attributed to a frame and respect page pause/freeze.',
+        ),
     ]
     for f in input_api.AffectedSourceFiles(file_filter):
         for line_num, line in f.ChangedContents():

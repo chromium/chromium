@@ -24,6 +24,8 @@ static_library("renderer") {
     "form_cache.h",
     "form_submission_tracker.cc",
     "form_submission_tracker.h",
+    "frame_bound_timer.cc",
+    "frame_bound_timer.h",
     "html_based_username_detector.cc",
     "html_based_username_detector.h",
     "html_based_username_detector_vocabulary.h",

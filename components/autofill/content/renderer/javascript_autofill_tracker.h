@@ -11,10 +11,11 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
+#include "components/autofill/content/renderer/frame_bound_timer.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "components/autofill/core/common/mojom/autofill_types.mojom.h"
 #include "components/autofill/core/common/unique_ids.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 
@@ -87,7 +88,8 @@ class JavaScriptAutofillTracker {
 
   // Timer used to wait for a sequence of JS changes to complete before
   // analyzing them.
-  base::OneShotTimer timer_;
+  FrameBoundOneShotTimer timer_{*web_frame_,
+                                blink::TaskType::kInternalAutofill};
 };
 
 }  // namespace autofill
