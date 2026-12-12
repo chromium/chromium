@@ -73,6 +73,8 @@ class HorizontalTabStripRegionViewOld : public TabStripRegionView {
   TabStripComboButton* combo_button() { return combo_button_; }
 
   // TabStripRegionView:
+  agents::AgentToolbarButtonsContainer* GetAgentToolbarButtonsContainer()
+      override;
   void InitializeTabStrip() override;
   void ResetTabStrip() override;
   gfx::Size GetMinimumSize() const override;
@@ -166,6 +168,8 @@ class HorizontalTabStripRegionViewNew : public BaseTabStripRegionView {
   views::Button* new_tab_button_for_testing();
 
   // TabStripRegionView:
+  agents::AgentToolbarButtonsContainer* GetAgentToolbarButtonsContainer()
+      override;
   gfx::Size GetMinimumSize() const override;
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& available_size) const override;

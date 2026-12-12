@@ -104,6 +104,10 @@ class TopControlsSlideControllerTest;
 class VerticalTabStripRegionView;
 class WebAppFrameToolbarView;
 
+namespace agents {
+class AgentToolbarButtonsContainer;
+}  // namespace agents
+
 namespace gfx {
 class AnimationRunner;
 }  // namespace gfx
@@ -285,6 +289,15 @@ class BrowserView : public BrowserWindow,
 
   // Accessor for the TabStrip.
   TabStrip* horizontal_tab_strip_for_testing();
+
+  // Returns the agent buttons container hosted in the horizontal tab strip, or
+  // nullptr if none exists.
+  agents::AgentToolbarButtonsContainer*
+  GetTabStripAgentToolbarButtonsContainer();
+
+  // Synchronizes toolbar agent buttons visibility with the horizontal tab
+  // strip's Glic/agent button state.
+  void UpdateAgentButtonsVisibility();
 
   // Accessor for the Toolbar.
   const ToolbarView* toolbar() const { return toolbar_; }

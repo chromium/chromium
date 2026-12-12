@@ -13,6 +13,8 @@
 #include "base/functional/bind.h"
 #include "base/notimplemented.h"
 #include "chrome/browser/actor/ui/actor_ui_metrics.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble.h"
 #include "chrome/browser/glic/browser_ui/activity_list_bubble/glic_activity_list_bubble_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_actor_nudge_controller.h"
@@ -37,6 +39,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/frame_separator.h"
 #include "chrome/browser/ui/views/tabs/glic/glic_and_actor_buttons_container.h"
@@ -87,6 +90,17 @@ TabStripActionContainer::TabStripActionContainer(
           browser_window_interface_->GetProfile()) &&
       !base::FeatureList::IsEnabled(
           features::kGlicHorizontalTabToolbarButton)) {
+    if (agents::AgentService* agent_service =
+            agents::AgentServiceFactory::GetForProfile(
+                browser_window_interface_->GetProfile())) {
+      agent_buttons_container_ =
+          AddChildView(std::make_unique<agents::AgentToolbarButtonsContainer>(
+              browser_window_interface_, *agent_service,
+              agents::AgentToolbarButtonsContainer::Style::kTabStrip));
+      agent_buttons_container_->SetCanShow(false);
+      agent_buttons_container_->SetProperty(views::kCrossAxisAlignmentKey,
+                                            views::LayoutAlignment::kCenter);
+    }
     if ((base::FeatureList::IsEnabled(features::kGlicActorUi) &&
          features::kGlicActorUiTaskIcon.Get()) ||
         base::FeatureList::IsEnabled(features::kGlicActivityHub)) {
@@ -362,6 +376,12 @@ void TabStripActionContainer::UpdateButtonBorders(
 
   if (glic_button_) {
     UpdateGlicActorButtonContainerBorders();
+  }
+  if (agent_buttons_container_) {
+    const int min_vertical_inset =
+        std::min(border_insets.top(), border_insets.bottom());
+    agent_buttons_container_->UpdateButtonBorders(
+        gfx::Insets::VH(min_vertical_inset, 0));
   }
 }
 
@@ -763,6 +783,13 @@ void TabStripActionContainer::UpdateGlicButtonVisibility() {
       !base::FeatureList::IsEnabled(features::kGlicHorizontalTabToolbarButton);
 
   glic_button_->SetVisible(is_glic_visible);
+  if (agent_buttons_container_) {
+    agent_buttons_container_->SetCanShow(is_glic_visible);
+    if (auto* browser_view =
+            BrowserView::GetBrowserViewForBrowser(browser_window_interface_)) {
+      browser_view->UpdateAgentButtonsVisibility();
+    }
+  }
 
   if (glic_actor_button_container_) {
     // glic_actor_button_container_ should only be visible when glic_button_ is

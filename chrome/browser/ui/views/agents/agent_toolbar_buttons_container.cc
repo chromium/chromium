@@ -13,37 +13,82 @@
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/views/agents/agent_button_base.h"
+#include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/views/controls/button/label_button.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/view_utils.h"
 
 namespace agents {
 
+namespace {
+
+// Default spacing between agent buttons in the tab strip before
+// UpdateButtonBorders() supplies the frame's vertical inset (6px on non-touch
+// desktop, matching TabStripGlicButton's left border inset).
+constexpr int kDefaultTabStripButtonSpacing = 6;
+
+}  // namespace
+
 AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
     BrowserWindowInterface* browser,
-    AgentService& agent_service)
-    : browser_(browser), agent_service_(agent_service), flyout_(browser) {
-  // Space the buttons like other toolbar buttons.
-  SetLayoutManager(std::make_unique<views::BoxLayout>(
+    AgentService& agent_service,
+    Style style)
+    : browser_(browser),
+      agent_service_(agent_service),
+      style_(style),
+      flyout_(browser) {
+  const int between_child_spacing =
+      style_ == Style::kTabStrip
+          ? kDefaultTabStripButtonSpacing
+          : GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin);
+  layout_manager_ = SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-      GetLayoutConstant(LayoutConstant::kToolbarIconDefaultMargin)));
+      between_child_spacing));
+  layout_manager_->set_cross_axis_alignment(
+      views::BoxLayout::CrossAxisAlignment::kCenter);
   UpdateButtons();
-  SetVisible(!children().empty());
+  UpdateVisibility();
   agent_service_observation_.Observe(&agent_service);
 }
 
 AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
   // The buttons refer to this container, so destroy them first.
+  buttons_.clear();
   RemoveAllChildViews();
 }
 
-void AgentToolbarButtonsContainer::ShowFlyout(AgentToolbarButton* button) {
+void AgentToolbarButtonsContainer::SetCanShow(bool can_show) {
+  if (can_show_ == can_show) {
+    return;
+  }
+  can_show_ = can_show;
+  UpdateVisibility();
+  PreferredSizeChanged();
+}
+
+void AgentToolbarButtonsContainer::UpdateButtonBorders(
+    const gfx::Insets& border_insets) {
+  if (style_ != Style::kTabStrip || button_border_insets_ == border_insets) {
+    return;
+  }
+  button_border_insets_ = border_insets;
+  layout_manager_->set_between_child_spacing(
+      border_insets.top() > 0 ? border_insets.top()
+                              : kDefaultTabStripButtonSpacing);
+  for (AgentButtonBase* button : buttons_) {
+    button->UpdateButtonBorder(button_border_insets_);
+  }
+  PreferredSizeChanged();
+}
+
+void AgentToolbarButtonsContainer::ShowFlyout(AgentButtonBase* button) {
   agent_service_->MarkConversationsSeen(button->extension_id());
-  flyout_.ShowForHover(button, button->extension_id());
+  flyout_.ShowForHover(button->GetLabelButton(), button->extension_id());
 }
 
 void AgentToolbarButtonsContainer::MarkConversationsSeen(
@@ -57,9 +102,8 @@ void AgentToolbarButtonsContainer::CloseFlyout() {
 
 bool AgentToolbarButtonsContainer::HasButtonFor(
     const extensions::ExtensionId& extension_id) const {
-  return std::ranges::any_of(children(), [&](const views::View* view) {
-    return views::AsViewClass<AgentToolbarButton>(view)->extension_id() ==
-           extension_id;
+  return std::ranges::any_of(buttons_, [&](const AgentButtonBase* button) {
+    return button->extension_id() == extension_id;
   });
 }
 
@@ -91,12 +135,16 @@ void AgentToolbarButtonsContainer::OnBoundsChanged(
   MaybeCloseFlyoutWhenHidden();
 }
 
+void AgentToolbarButtonsContainer::UpdateVisibility() {
+  SetVisible(can_show_ && !children().empty());
+}
+
 void AgentToolbarButtonsContainer::MaybeCloseFlyoutWhenHidden() {
   if (IsDrawn() && !bounds().IsEmpty()) {
     return;
   }
-  for (views::View* child : children()) {
-    views::AsViewClass<AgentToolbarButton>(child)->CancelPendingFlyout();
+  for (AgentButtonBase* button : buttons_) {
+    button->CancelPendingFlyout();
   }
   CloseFlyout();
 }
@@ -107,34 +155,41 @@ void AgentToolbarButtonsContainer::OnAgentsChanged() {
 
 void AgentToolbarButtonsContainer::UpdateButtons() {
   const std::vector<Agent>& agents = agent_service_->agents();
-  // Only used before RemoveAllChildViews() below invalidates it.
-  const auto& buttons = children();
   const bool same_agents = std::ranges::equal(
-      agents, buttons, [](const Agent& agent, const views::View* view) {
-        return agent.extension_id ==
-               views::AsViewClass<AgentToolbarButton>(view)->extension_id();
+      agents, buttons_, [](const Agent& agent, const AgentButtonBase* button) {
+        return agent.extension_id == button->extension_id();
       });
   if (same_agents) {
     for (size_t i = 0; i < agents.size(); ++i) {
-      views::AsViewClass<AgentToolbarButton>(buttons[i])
-          ->UpdateFromAgent(agents[i]);
+      buttons_[i]->UpdateFromAgent(agents[i]);
     }
     return;
   }
   // The flyout may be anchored to a button that is about to be removed.
   CloseFlyout();
+  buttons_.clear();
   RemoveAllChildViews();
   for (const Agent& agent : agents) {
-    AddChildView(std::make_unique<AgentToolbarButton>(browser_, agent, *this));
+    if (style_ == Style::kTabStrip) {
+      auto* button = AddChildView(
+          std::make_unique<AgentTabStripButton>(browser_, agent, *this));
+      if (!button_border_insets_.IsEmpty()) {
+        button->UpdateButtonBorder(button_border_insets_);
+      }
+      buttons_.push_back(button);
+    } else {
+      auto* button = AddChildView(
+          std::make_unique<AgentToolbarButton>(browser_, agent, *this));
+      buttons_.push_back(button);
+    }
   }
-  SetVisible(!agents.empty());
+  UpdateVisibility();
   UpdateActiveSidePanelButton();
   PreferredSizeChanged();
 }
 
 void AgentToolbarButtonsContainer::UpdateActiveSidePanelButton() {
-  for (views::View* child : children()) {
-    auto* button = views::AsViewClass<AgentToolbarButton>(child);
+  for (AgentButtonBase* button : buttons_) {
     button->SetSidePanelActive(active_side_panel_extension_id_.has_value() &&
                                button->extension_id() ==
                                    *active_side_panel_extension_id_);

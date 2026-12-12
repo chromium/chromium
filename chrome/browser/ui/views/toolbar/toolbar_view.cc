@@ -699,6 +699,7 @@ void ToolbarView::Init() {
   if (glic::GlicEnabling::IsProfileEligible(browser_view_->GetProfile())) {
     UpdateGlicButtonVisibility();
   }
+  UpdateAgentButtonsVisibility();
 
   InitLayout();
 
@@ -746,6 +747,7 @@ void ToolbarView::OnVerticalTabStripModeChanged(
   }
   UpdateGlicButtonVisibility();
   UpdateGlicSecondaryButtonVisibility();
+  UpdateAgentButtonsVisibility();
   // Invalidate the layout cache so responsive buttons (forward, home, split,
   // etc) re-evaluate their visibility against the final toolbar width, clearing
   // out any zeroed out state from intermediate layout passes.
@@ -1248,6 +1250,40 @@ void ToolbarView::UpdateGlicButtonVisibility() {
   bool is_secondary_button_visible =
       glic_secondary_button_ && glic_secondary_button_->IsVisible();
   glic_button_->UpdateStyle(is_glic_left_of_profile && !is_secondary_button_visible);
+}
+
+void ToolbarView::UpdateAgentButtonsVisibility() {
+  const bool show_in_tabstrip = IsGlicShownInTabStrip();
+  auto* tabstrip_container =
+      browser_view_->GetTabStripAgentToolbarButtonsContainer();
+  if (!agent_buttons_container_) {
+    if (tabstrip_container && !show_in_tabstrip) {
+      tabstrip_container->SetActiveSidePanelExtensionId(std::nullopt);
+    }
+    return;
+  }
+
+  if (tabstrip_container) {
+    auto* from_container =
+        show_in_tabstrip ? agent_buttons_container_.get() : tabstrip_container;
+    auto* to_container =
+        show_in_tabstrip ? tabstrip_container : agent_buttons_container_.get();
+    if (const auto& active_id =
+            from_container->active_side_panel_extension_id()) {
+      to_container->SetActiveSidePanelExtensionId(active_id);
+      from_container->SetActiveSidePanelExtensionId(std::nullopt);
+    }
+  }
+  agent_buttons_container_->SetCanShow(!show_in_tabstrip);
+}
+
+bool ToolbarView::IsGlicShownInTabStrip() const {
+  if (should_display_vertical_tabs_) {
+    return false;
+  }
+  auto* tabstrip_container =
+      browser_view_->GetTabStripAgentToolbarButtonsContainer();
+  return tabstrip_container && tabstrip_container->can_show();
 }
 
 void ToolbarView::SetGlicSecondaryButtonShowState(bool show) {
@@ -1977,6 +2013,9 @@ PinnedToolbarActions* ToolbarView::GetPinnedToolbarActions() {
 
 agents::AgentToolbarButtonsContainer*
 ToolbarView::GetAgentToolbarButtonsContainer() {
+  if (IsGlicShownInTabStrip()) {
+    return browser_view_->GetTabStripAgentToolbarButtonsContainer();
+  }
   return agent_buttons_container_;
 }
 

@@ -1132,6 +1132,20 @@ ContentsWebView* BrowserView::contents_web_view_for_testing() {
   return static_cast<ContentsWebView*>(GetContentsView());
 }
 
+agents::AgentToolbarButtonsContainer*
+BrowserView::GetTabStripAgentToolbarButtonsContainer() {
+  return horizontal_tab_strip_region_view_
+             ? horizontal_tab_strip_region_view_
+                   ->GetAgentToolbarButtonsContainer()
+             : nullptr;
+}
+
+void BrowserView::UpdateAgentButtonsVisibility() {
+  if (toolbar_) {
+    toolbar_->UpdateAgentButtonsVisibility();
+  }
+}
+
 views::LabelButton* BrowserView::GetGlicButton() {
   auto* controller = tabs::VerticalTabStripStateController::From(browser_);
   if ((vertical_tab_strip_region_view_ && controller &&

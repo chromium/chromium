@@ -572,6 +572,13 @@ HorizontalTabStripRegionViewOld::GetExpandOnHoverLock(
   return nullptr;
 }
 
+agents::AgentToolbarButtonsContainer*
+HorizontalTabStripRegionViewOld::GetAgentToolbarButtonsContainer() {
+  return tab_strip_action_container_
+             ? tab_strip_action_container_->agent_buttons_container()
+             : nullptr;
+}
+
 bool HorizontalTabStripRegionViewOld::HasLeadingButtons() const {
   if (combo_button_ && combo_button_->GetVisible() &&
       ((combo_button_->start_button() &&
@@ -1039,6 +1046,13 @@ void HorizontalTabStripRegionViewNew::AddTabStripView(
   const size_t index = combo_button_ ? 1 : 0;
   AddChildViewAt(std::move(view), index);
   UpdateTabStripMargin();
+}
+
+agents::AgentToolbarButtonsContainer*
+HorizontalTabStripRegionViewNew::GetAgentToolbarButtonsContainer() {
+  return tab_strip_action_container_
+             ? tab_strip_action_container_->agent_buttons_container()
+             : nullptr;
 }
 
 void HorizontalTabStripRegionViewNew::UpdateButtonBorders() {

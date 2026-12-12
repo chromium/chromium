@@ -6,5 +6,10 @@
 
 #include "ui/base/metadata/metadata_impl_macros.h"
 
+agents::AgentToolbarButtonsContainer*
+TabStripRegionView::GetAgentToolbarButtonsContainer() {
+  return nullptr;
+}
+
 BEGIN_METADATA(TabStripRegionView)
 END_METADATA

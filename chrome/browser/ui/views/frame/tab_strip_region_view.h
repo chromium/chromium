@@ -15,6 +15,10 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/accessible_pane_view.h"
 
+namespace agents {
+class AgentToolbarButtonsContainer;
+}  // namespace agents
+
 namespace tabs {
 struct TabData;
 }
@@ -59,6 +63,8 @@ class TabStripRegionView : public views::AccessiblePaneView,
   virtual void ResetTabStrip() = 0;
 
   // -- View State Queries --
+  virtual agents::AgentToolbarButtonsContainer*
+  GetAgentToolbarButtonsContainer();
   virtual bool IsTabStripEditable() const = 0;
   virtual void DisableTabStripEditingForTesting() = 0;
   virtual bool IsTabStripCloseable() const = 0;

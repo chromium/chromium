@@ -18,6 +18,9 @@
 #include "ui/views/mouse_watcher.h"
 #include "ui/views/view.h"
 
+namespace agents {
+class AgentToolbarButtonsContainer;
+}  // namespace agents
 namespace gfx {
 class Insets;
 }
@@ -50,6 +53,9 @@ class TabStripActionContainer : public views::View,
 
   views::LabelButton* GetGlicButtonForTesting() { return glic_button_; }
   views::Separator* GetSeparatorForTesting() { return separator_; }
+  agents::AgentToolbarButtonsContainer* agent_buttons_container() {
+    return agent_buttons_container_;
+  }
 
   // Disables mouse-hover expansion locking for testing while the returned
   // object is alive.
@@ -166,6 +172,8 @@ class TabStripActionContainer : public views::View,
 
   raw_ptr<views::Separator> separator_ = nullptr;
 
+  raw_ptr<agents::AgentToolbarButtonsContainer> agent_buttons_container_ =
+      nullptr;
   raw_ptr<GlicAndActorButtonsContainer> glic_actor_button_container_ = nullptr;
   raw_ptr<glic::TabStripGlicButton> glic_button_ = nullptr;
   raw_ptr<glic::TabStripGlicActorTaskIcon> glic_secondary_button_ = nullptr;

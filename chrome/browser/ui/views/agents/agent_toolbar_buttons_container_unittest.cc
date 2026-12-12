@@ -9,15 +9,24 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/no_destructor.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_window_controller.h"
+#include "chrome/browser/themes/theme_helper.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
+#include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "content/public/browser/page_navigator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -32,14 +41,20 @@
 #include "ui/events/event_utils.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/accessibility/view_accessibility.h"
+#include "ui/views/animation/ink_drop.h"
+#include "ui/views/animation/ink_drop_state.h"
+#include "ui/views/style/platform_style.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_drawing_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -80,10 +95,13 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
   }
 
   // Hosts a container in a widget, so that theming and layout run.
-  AgentToolbarButtonsContainer* CreateContainerInWidget() {
+  AgentToolbarButtonsContainer* CreateContainerInWidget(
+      AgentToolbarButtonsContainer::Style style =
+          AgentToolbarButtonsContainer::Style::kToolbar) {
     widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
-    auto* container = widget_->SetContentsView(
-        std::make_unique<AgentToolbarButtonsContainer>(&browser_, *service_));
+    auto* container =
+        widget_->SetContentsView(std::make_unique<AgentToolbarButtonsContainer>(
+            &browser_, *service_, style));
     widget_->Show();
     widget_->LayoutRootViewIfNecessary();
     return container;
@@ -485,6 +503,374 @@ TEST_F(AgentToolbarButtonsContainerTest,
   // side panel) triggers LabelButton::AddLayerToRegion(), which creates a
   // ui::Layer on image_container_view() and ink_drop_container(). The overlay
   // must stay stacked above every sibling layer in the shared parent layer.
+  button->SetSidePanelActive(true);
+
+  ui::Layer* overlay_layer = overlay->layer();
+  ui::Layer* parent_layer = overlay_layer->parent();
+  ASSERT_TRUE(parent_layer);
+  const auto& layer_children = parent_layer->children();
+  const auto overlay_it = std::ranges::find(layer_children, overlay_layer);
+  ASSERT_NE(overlay_it, layer_children.end());
+  const size_t overlay_index =
+      static_cast<size_t>(std::distance(layer_children.begin(), overlay_it));
+
+  int sibling_layer_count = 0;
+  for (views::View* child : button->children()) {
+    if (child == overlay) {
+      continue;
+    }
+    for (ui::Layer* sibling_layer : child->GetLayersInOrder()) {
+      if (sibling_layer->parent() != parent_layer) {
+        continue;
+      }
+      ++sibling_layer_count;
+      const auto sibling_it = std::ranges::find(layer_children, sibling_layer);
+      ASSERT_NE(sibling_it, layer_children.end());
+      const size_t sibling_index = static_cast<size_t>(
+          std::distance(layer_children.begin(), sibling_it));
+      EXPECT_LT(sibling_index, overlay_index);
+    }
+  }
+  EXPECT_GT(sibling_layer_count, 0);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, SetCanShowHidesAndRestoresContainer) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  ASSERT_TRUE(container->GetVisible());
+
+  container->SetCanShow(false);
+  EXPECT_FALSE(container->can_show());
+  EXPECT_FALSE(container->GetVisible());
+
+  // Updating agents while disallowed keeps the container hidden.
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdA);
+  agents.back().title = u"Agent A";
+  service_->SetAgentsForTesting(std::move(agents));
+  EXPECT_EQ(1u, container->children().size());
+  EXPECT_FALSE(container->GetVisible());
+
+  container->SetCanShow(true);
+  EXPECT_TRUE(container->can_show());
+  EXPECT_TRUE(container->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleMatchesGlicButtonStyling) {
+  ON_CALL(browser_, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto paint_as_active_lock = widget_->LockPaintAsActive();
+  container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
+  widget_->LayoutRootViewIfNecessary();
+
+  ASSERT_EQ(2u, container->children().size());
+  auto* button_a =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button_b =
+      views::AsViewClass<AgentTabStripButton>(container->children()[1]);
+  ASSERT_TRUE(button_a);
+  ASSERT_TRUE(button_b);
+
+  EXPECT_EQ(TabStripControlButton::kButtonSize,
+            button_a->GetContentsBounds().size());
+  EXPECT_EQ(10, button_a->GetCornerRadius());
+  EXPECT_EQ(10, button_a->GetLeftCornerRadius());
+  EXPECT_EQ(10, button_a->GetRightCornerRadius());
+  EXPECT_EQ(ui::kColorSysBase, button_a->GetBackgroundColor());
+  EXPECT_EQ(ui::kColorSysOnSurface, button_a->GetForegroundColor());
+  EXPECT_EQ(gfx::Insets::VH(6, 0), button_a->GetInsets());
+  EXPECT_EQ(6, button_b->x() - button_a->bounds().right());
+
+  const gfx::Size expected_icon_size(TabStripControlButton::kIconSize,
+                                     TabStripControlButton::kIconSize);
+  EXPECT_EQ(expected_icon_size,
+            button_a->GetImage(views::Button::STATE_NORMAL).size());
+  EXPECT_EQ(expected_icon_size,
+            button_b->GetImage(views::Button::STATE_NORMAL).size());
+  EXPECT_FALSE(button_a->GetFlipCanvasOnPaintForRTLUI());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStylePreservesBorderInsetsAcrossRebuilds) {
+  service_->SetAgentsForTesting({});
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
+
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdA);
+  agents.back().title = u"Agent A";
+  service_->SetAgentsForTesting(std::move(agents));
+
+  ASSERT_EQ(1u, container->children().size());
+  auto* button =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+  EXPECT_EQ(gfx::Insets::VH(6, 0), button->GetInsets());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleAppliesCustomExtensionThemeFallback) {
+  class FakeThemeService : public ThemeService {
+   public:
+    explicit FakeThemeService(Profile* profile)
+        : ThemeService(profile, GetFakeThemeHelper()) {}
+
+    bool UsingExtensionTheme() const override {
+      return is_using_extension_theme_;
+    }
+    void set_using_extension_theme(bool value) {
+      is_using_extension_theme_ = value;
+    }
+
+   private:
+    static const ThemeHelper& GetFakeThemeHelper() {
+      static base::NoDestructor<ThemeHelper> helper;
+      return *helper;
+    }
+
+    bool is_using_extension_theme_ = false;
+  };
+
+  FakeThemeService* fake_theme_service = nullptr;
+  ThemeServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(),
+      base::BindRepeating(
+          [](FakeThemeService** out_service, content::BrowserContext* context)
+              -> std::unique_ptr<KeyedService> {
+            auto service = std::make_unique<FakeThemeService>(
+                Profile::FromBrowserContext(context));
+            *out_service = service.get();
+            return service;
+          },
+          &fake_theme_service));
+  ON_CALL(browser_, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto paint_as_active_lock = widget_->LockPaintAsActive();
+  auto* button =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+  ASSERT_TRUE(fake_theme_service);
+
+  EXPECT_EQ(ui::kColorSysBase, button->GetBackgroundColor());
+  EXPECT_EQ(ui::kColorSysOnSurface, button->GetForegroundColor());
+
+  fake_theme_service->set_using_extension_theme(true);
+  button->OnThemeChanged();
+  EXPECT_EQ(kColorNewTabButtonCRBackgroundFrameActive,
+            button->GetBackgroundColor());
+  EXPECT_EQ(kColorTabForegroundInactiveFrameActive,
+            button->GetForegroundColor());
+
+  fake_theme_service->set_using_extension_theme(false);
+  button->OnThemeChanged();
+  EXPECT_EQ(ui::kColorSysBase, button->GetBackgroundColor());
+  EXPECT_EQ(ui::kColorSysOnSurface, button->GetForegroundColor());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleClickPreservesActiveSidePanelHighlight) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_animations(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  AgentWindowController window_controller(browser_, *service_);
+  MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto* button_a =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_TRUE(button_a);
+
+  // When a side panel highlight remains active across click handling,
+  // NotifyClick must not clobber ACTIVATED with ACTION_TRIGGERED.
+  container->SetActiveSidePanelExtensionId(kExtensionIdA);
+  ASSERT_TRUE(button_a->is_side_panel_active());
+  ASSERT_EQ(
+      views::InkDropState::ACTIVATED,
+      views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
+
+  EXPECT_CALL(side_panel_ui, Close(_, _));
+  EXPECT_CALL(browser_, OpenURL(_, _)).Times(0);
+  views::test::ButtonTestApi(button_a).NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow(), 0, 0));
+  EXPECT_EQ(
+      views::InkDropState::ACTIVATED,
+      views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
+
+  // When no side panel is active, clicking opens the agent website and plays
+  // the standard tab strip button ripple. On platforms without ink drop ripples
+  // (macOS), the zero-duration ACTION_TRIGGERED ripple immediately settles to
+  // HIDDEN.
+  container->SetActiveSidePanelExtensionId(std::nullopt);
+  EXPECT_CALL(browser_, OpenURL(_, _));
+  views::test::ButtonTestApi(button_a).NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow(), 0, 0));
+  EXPECT_EQ(
+      views::PlatformStyle::kUseRipples ? views::InkDropState::ACTION_TRIGGERED
+                                        : views::InkDropState::HIDDEN,
+      views::InkDrop::Get(button_a)->GetInkDrop()->GetTargetInkDropState());
+
+  // Hover starts the flyout timer and hiding the container cancels it.
+  ui::MouseEvent enter(ui::EventType::kMouseEntered, gfx::Point(), gfx::Point(),
+                       ui::EventTimeForNow(), 0, 0);
+  button_a->OnMouseEntered(enter);
+  EXPECT_TRUE(button_a->IsShowFlyoutTimerRunningForTesting());
+  container->SetCanShow(false);
+  EXPECT_FALSE(button_a->IsShowFlyoutTimerRunningForTesting());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleUpdateButtonBordersResetsSpacingOnEmptyInsets) {
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto* button_a =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  auto* button_b =
+      views::AsViewClass<AgentTabStripButton>(container->children()[1]);
+  ASSERT_TRUE(button_a);
+  ASSERT_TRUE(button_b);
+
+  container->UpdateButtonBorders(gfx::Insets::VH(8, 0));
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_EQ(gfx::Insets::VH(8, 0), button_a->GetInsets());
+  EXPECT_EQ(8, button_b->x() - button_a->bounds().right());
+
+  // Re-applying identical insets is a no-op.
+  container->UpdateButtonBorders(gfx::Insets::VH(8, 0));
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_EQ(gfx::Insets::VH(8, 0), button_a->GetInsets());
+  EXPECT_EQ(8, button_b->x() - button_a->bounds().right());
+
+  // Resetting to empty insets clears button borders and restores default 6px
+  // spacing.
+  container->UpdateButtonBorders(gfx::Insets());
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_EQ(gfx::Insets(), button_a->GetInsets());
+  EXPECT_EQ(6, button_b->x() - button_a->bounds().right());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleRendersStatusOverlayInsideContentsBounds) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  ON_CALL(browser_, GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto paint_as_active_lock = widget_->LockPaintAsActive();
+  container->UpdateButtonBorders(gfx::Insets::VH(6, 0));
+  widget_->LayoutRootViewIfNecessary();
+
+  auto* button_a =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_TRUE(button_a);
+  views::View* overlay = button_a->StatusOverlayForTesting();
+  ASSERT_TRUE(overlay);
+  EXPECT_EQ(button_a->GetContentsBounds(), overlay->bounds());
+  EXPECT_EQ(TabStripControlButton::kButtonSize, overlay->size());
+  EXPECT_FALSE(overlay->GetVisible());
+
+  // Changing border insets repositions the status overlay to the new contents
+  // bounds.
+  container->UpdateButtonBorders(gfx::Insets::VH(8, 0));
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_EQ(button_a->GetContentsBounds(), overlay->bounds());
+
+  const gfx::Rect overlay_bounds = overlay->GetLocalBounds();
+  const gfx::Rect bottom_right_quadrant(
+      overlay_bounds.width() / 2, overlay_bounds.height() / 2,
+      overlay_bounds.width() - overlay_bounds.width() / 2,
+      overlay_bounds.height() - overlay_bounds.height() / 2);
+
+  auto count_matching_pixels = [](const SkBitmap& bitmap, const gfx::Rect& rect,
+                                  SkColor target) {
+    int count = 0;
+    for (int y = rect.y(); y < rect.bottom(); ++y) {
+      for (int x = rect.x(); x < rect.right(); ++x) {
+        if (bitmap.getColor(x, y) == target) {
+          ++count;
+        }
+      }
+    }
+    return count;
+  };
+
+  const ui::ColorProvider* color_provider = button_a->GetColorProvider();
+  ASSERT_TRUE(color_provider);
+  const SkColor primary_color = color_provider->GetColor(ui::kColorSysPrimary);
+  const SkColor completed_color =
+      color_provider->GetColor(ui::kColorAlertLowSeverity);
+  const SkColor active_halo_color =
+      color_provider->GetColor(button_a->GetBackgroundColor());
+
+  Agent::Conversation ongoing;
+  ongoing.id = "c1";
+  ongoing.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+  EXPECT_EQ(Agent::Status::kOngoing, button_a->status());
+  EXPECT_EQ(u"Agent A - Working", button_a->GetTooltipText());
+  EXPECT_TRUE(overlay->GetVisible());
+  EXPECT_TRUE(button_a->IsSpinnerRunningForTesting());
+  const SkBitmap ongoing_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(ongoing_bitmap, overlay_bounds, primary_color), 10);
+
+  Agent::Conversation finished;
+  finished.id = "c1";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
+  EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+  const SkBitmap finished_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(count_matching_pixels(finished_bitmap, bottom_right_quadrant,
+                                  completed_color),
+            10);
+  EXPECT_GT(count_matching_pixels(finished_bitmap, bottom_right_quadrant,
+                                  active_halo_color),
+            10);
+
+  Agent::Conversation needs_input;
+  needs_input.id = "c1";
+  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {needs_input}));
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_a->status());
+  EXPECT_EQ(u"Agent A - Needs your input", button_a->GetTooltipText());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+  const SkBitmap input_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(input_bitmap, bottom_right_quadrant, primary_color),
+      10);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       TabStripStyleStatusOverlayLayerStaysAboveImageAndInkDrop) {
+  Agent::Conversation finished;
+  finished.id = "c1";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+
+  AgentToolbarButtonsContainer* container =
+      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
+  auto* button =
+      views::AsViewClass<AgentTabStripButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+  views::View* overlay = button->StatusOverlayForTesting();
+  ASSERT_TRUE(overlay);
+  ASSERT_TRUE(overlay->layer());
+  EXPECT_FALSE(overlay->layer()->fills_bounds_opaquely());
+
+  // TabStripControlButton uses LayerRegion::kAbove for its ink drop; activating
+  // the anchor highlight must still keep the status overlay stacked above both
+  // the image container and ink drop layers.
   button->SetSidePanelActive(true);
 
   ui::Layer* overlay_layer = overlay->layer();

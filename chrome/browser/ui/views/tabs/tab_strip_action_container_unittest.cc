@@ -25,6 +25,9 @@
 #include "base/time/time.h"
 #include "cc/paint/display_item_list.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
@@ -39,6 +42,8 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/glic/wayfinding_cue.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
@@ -2072,4 +2077,87 @@ TEST_F(TabStripActionContainerAgentsTest,
   EXPECT_TRUE(glic_button->GetText().empty());
   EXPECT_EQ(glic_button->GetContentsBounds().size(),
             TabStripControlButton::kButtonSize);
+}
+
+TEST_F(TabStripActionContainerAgentsTest,
+       AgentButtonsAppearLeftOfGlicButtonWhenGlicShown) {
+  base::AutoReset<bool> disable_hover_lock =
+      TabStripActionContainer::DisableHoverLockForTesting();
+  gfx::ScopedAnimationDurationScaleMode disable_animations(
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+  BuildGlicContainer(/*use_otr_profile=*/false);
+
+  agents::AgentService* agent_service =
+      agents::AgentServiceFactory::GetForProfile(
+          browser_window_interface_->GetProfile());
+  ASSERT_TRUE(agent_service);
+  agents::Agent agent_a("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  agent_a.title = u"Agent A";
+  agent_a.icon = agents::Agent::GetPlaceholderIcon();
+  agents::Agent agent_b("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  agent_b.title = u"Agent B";
+  agent_b.icon = agents::Agent::GetPlaceholderIcon();
+  agent_service->SetAgentsForTesting({std::move(agent_a), std::move(agent_b)});
+
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  agents::AgentToolbarButtonsContainer* agent_container =
+      container->agent_buttons_container();
+  auto* glic_button = views::AsViewClass<glic::TabStripGlicButton>(
+      container->GetGlicButtonForTesting());
+  ASSERT_TRUE(agent_container);
+  ASSERT_TRUE(glic_button);
+
+  // Glic is shown by default in this fixture, so agent buttons are visible
+  // immediately left of the Glic button.
+  EXPECT_TRUE(glic_button->GetVisible());
+  EXPECT_TRUE(agent_container->GetVisible());
+  ASSERT_EQ(2u, agent_container->children().size());
+
+  const std::optional<size_t> agent_index =
+      container->GetIndexOf(agent_container);
+  const std::optional<size_t> glic_index = container->GetIndexOf(glic_button);
+  ASSERT_TRUE(agent_index.has_value());
+  ASSERT_TRUE(glic_index.has_value());
+  EXPECT_LT(*agent_index, *glic_index);
+  EXPECT_LE(agent_container->bounds().right(), glic_button->x());
+  for (size_t i = *agent_index + 1; i < *glic_index; ++i) {
+    EXPECT_FALSE(container->children()[i]->GetVisible());
+  }
+
+  auto* agent_button = views::AsViewClass<agents::AgentTabStripButton>(
+      agent_container->children()[0]);
+  ASSERT_TRUE(agent_button);
+  EXPECT_EQ(agent_button->GetContentsBounds().size(),
+            glic_button->GetContentsBounds().size());
+  EXPECT_EQ(agent_button->GetLeftCornerRadius(),
+            glic_button->GetLeftCornerRadius());
+  EXPECT_EQ(agent_button->GetRightCornerRadius(),
+            glic_button->GetRightCornerRadius());
+
+  // Toggling split secondary button preserves left-of-Glic ordering.
+  container->ShowGlicSecondaryButton();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_LT(*container->GetIndexOf(agent_container),
+            *container->GetIndexOf(container->glic_actor_button_container()));
+  container->HideGlicSecondaryButton();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_LT(*container->GetIndexOf(agent_container),
+            *container->GetIndexOf(glic_button));
+
+  // Hiding Glic hides the tab strip agent buttons, and showing Glic restores
+  // them.
+  container->SetGlicShowState(false);
+  EXPECT_FALSE(agent_container->GetVisible());
+  container->SetGlicShowState(true);
+  EXPECT_TRUE(agent_container->GetVisible());
 }

@@ -8,6 +8,9 @@
 #include "base/test/run_until.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/context_hub/record_replay/skill_recording_service.h"
 #include "chrome/browser/context_hub/record_replay/skill_recording_service_factory.h"
 #include "chrome/browser/glic/browser_ui/glic_split_button_ui_state.h"
@@ -29,8 +32,13 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/layout_constants.h"
+#include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/glic/glic_button_interface.h"
 #include "chrome/browser/ui/views/interaction/browser_elements_views.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
@@ -704,6 +712,18 @@ class TabStripGlicButtonAgentsTest : public InProcessBrowserTest {
         GlicButtonInterface::FromBrowser(browser()));
   }
 
+  // Ensures `toolbar` is wide enough that FlexLayout does not overflow the
+  // toolbar agent container on narrow test displays (where the OS may clamp
+  // top-level widget bounds). SetSize() lays out `toolbar` directly; callers
+  // must not call RunScheduledLayout() afterward, as that re-lays out the root
+  // widget and restores the clamped size.
+  static void EnsureToolbarFitsPreferredWidth(ToolbarView* toolbar) {
+    if (const int preferred_width = toolbar->GetPreferredSize().width();
+        toolbar->width() < preferred_width) {
+      toolbar->SetSize(gfx::Size(preferred_width, toolbar->height()));
+    }
+  }
+
  private:
   static std::vector<base::test::FeatureRef> GetEnabledFeatures() {
     std::vector<base::test::FeatureRef> enabled =
@@ -736,6 +756,213 @@ IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
   EXPECT_EQ(button->GetRightCornerRadius(), 10);
   EXPECT_EQ(button->GetViewAccessibility().GetCachedName(),
             l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP));
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripGlicButtonAgentsTest,
+                       AgentButtonsMoveToTabStripLeftOfGlic) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  auto paint_as_active_lock = browser_view->GetWidget()->LockPaintAsActive();
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  constexpr char kAgentIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  constexpr char kAgentIdB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  agents::Agent b(kAgentIdB);
+  b.title = u"Agent B";
+  b.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a), std::move(b)});
+
+  views::test::RunScheduledLayout(browser_view);
+
+  ToolbarView* toolbar = browser_view->toolbar();
+  ToolbarButtonProvider* button_provider =
+      ToolbarButtonProvider::From(browser());
+  ASSERT_TRUE(button_provider);
+  TabStripGlicButton* glic_btn = glic_button();
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  agents::AgentToolbarButtonsContainer* toolbar_container =
+      toolbar->agent_buttons_container_for_testing();
+  ASSERT_TRUE(glic_btn);
+  ASSERT_TRUE(tabstrip_container);
+  ASSERT_TRUE(toolbar_container);
+
+  // When Gemini is visible in the tab strip, agent buttons appear in the tab
+  // strip immediately left of Gemini and are hidden in the toolbar.
+  EXPECT_TRUE(glic_btn->GetVisible());
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+
+  views::View* action_container = tabstrip_container->parent();
+  ASSERT_EQ(action_container, glic_btn->parent());
+  const std::optional<size_t> agent_index =
+      action_container->GetIndexOf(tabstrip_container);
+  const std::optional<size_t> glic_index =
+      action_container->GetIndexOf(glic_btn);
+  ASSERT_TRUE(agent_index.has_value());
+  ASSERT_TRUE(glic_index.has_value());
+  EXPECT_LT(*agent_index, *glic_index);
+  EXPECT_LE(tabstrip_container->bounds().right(), glic_btn->x());
+  for (size_t i = *agent_index + 1; i < *glic_index; ++i) {
+    EXPECT_FALSE(action_container->children()[i]->GetVisible());
+  }
+
+  // Tab strip agent buttons match TabStripGlicButton's shape, vertical
+  // alignment, and background color.
+  ASSERT_EQ(2u, tabstrip_container->children().size());
+  auto* tabstrip_agent_a = views::AsViewClass<agents::AgentTabStripButton>(
+      tabstrip_container->children()[0]);
+  ASSERT_TRUE(tabstrip_agent_a);
+  EXPECT_EQ(tabstrip_agent_a->GetContentsBounds().size(),
+            glic_btn->GetContentsBounds().size());
+  EXPECT_EQ(tabstrip_agent_a->GetLeftCornerRadius(),
+            glic_btn->GetLeftCornerRadius());
+  EXPECT_EQ(tabstrip_agent_a->GetRightCornerRadius(),
+            glic_btn->GetRightCornerRadius());
+  EXPECT_EQ(tabstrip_agent_a->GetBackgroundColor(),
+            glic_btn->GetBackgroundColor());
+  gfx::Rect agent_contents_screen = tabstrip_agent_a->GetContentsBounds();
+  views::View::ConvertRectToScreen(tabstrip_agent_a, &agent_contents_screen);
+  gfx::Rect glic_contents_screen = glic_btn->GetContentsBounds();
+  views::View::ConvertRectToScreen(glic_btn, &glic_contents_screen);
+  EXPECT_EQ(agent_contents_screen.y(), glic_contents_screen.y());
+  EXPECT_EQ(agent_contents_screen.height(), glic_contents_screen.height());
+
+  // Set an active side panel extension on the tab strip container.
+  button_provider->GetAgentToolbarButtonsContainer()
+      ->SetActiveSidePanelExtensionId(kAgentIdA);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+
+  // Unpinning Gemini hides the tab strip agent buttons and moves them back to
+  // the toolbar, preserving active side panel state.
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_FALSE(glic_btn->GetVisible());
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_TRUE(toolbar_container->can_show());
+  EnsureToolbarFitsPreferredWidth(toolbar);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            toolbar_container);
+  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
+      toolbar_container->children()[0]);
+  ASSERT_TRUE(toolbar_agent_a);
+  EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
+  EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
+
+  // Re-pinning Gemini moves agent buttons and active state back to tab strip.
+  prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(glic_btn->GetVisible());
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+  EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
+
+  // Switching to vertical tabs moves Gemini and agent buttons to the toolbar
+  // (preserving active state), and switching back returns them to the tabstrip.
+  auto* vertical_tabs_controller =
+      tabs::VerticalTabStripStateController::From(browser());
+  ASSERT_TRUE(vertical_tabs_controller);
+  vertical_tabs_controller->SetVerticalTabsEnabled(true);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(toolbar_container->can_show());
+  EnsureToolbarFitsPreferredWidth(toolbar);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->bounds().IsEmpty());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            toolbar_container);
+  EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
+
+  vertical_tabs_controller->SetVerticalTabsEnabled(false);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->can_show());
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    TabStripGlicButtonAgentsTest,
+    AgentButtonsStayExclusiveWhenTabStripGlicTogglesDirectly) {
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  ToolbarView* toolbar = browser_view->toolbar();
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  constexpr char kAgentIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  agents::Agent a(kAgentIdA);
+  a.title = u"Agent A";
+  a.icon = agents::Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({std::move(a)});
+
+  // Unpin Gemini so agent buttons start in the toolbar.
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicPinnedToTabstrip, false);
+  views::test::RunScheduledLayout(browser_view);
+
+  ToolbarButtonProvider* button_provider =
+      ToolbarButtonProvider::From(browser());
+  ASSERT_TRUE(button_provider);
+  agents::AgentToolbarButtonsContainer* tabstrip_container =
+      browser_view->GetTabStripAgentToolbarButtonsContainer();
+  agents::AgentToolbarButtonsContainer* toolbar_container =
+      toolbar->agent_buttons_container_for_testing();
+  ASSERT_TRUE(tabstrip_container);
+  ASSERT_TRUE(toolbar_container);
+  ASSERT_FALSE(tabstrip_container->GetVisible());
+  ASSERT_TRUE(toolbar_container->can_show());
+  EnsureToolbarFitsPreferredWidth(toolbar);
+  ASSERT_TRUE(toolbar_container->GetVisible());
+
+  button_provider->GetAgentToolbarButtonsContainer()
+      ->SetActiveSidePanelExtensionId(kAgentIdA);
+  auto* tabstrip_agent_a = views::AsViewClass<agents::AgentTabStripButton>(
+      tabstrip_container->children()[0]);
+  auto* toolbar_agent_a = views::AsViewClass<agents::AgentToolbarButton>(
+      toolbar_container->children()[0]);
+  ASSERT_TRUE(tabstrip_agent_a);
+  ASSERT_TRUE(toolbar_agent_a);
+  ASSERT_TRUE(toolbar_agent_a->is_side_panel_active());
+
+  // Showing the tab strip Glic button directly via TabStripActionContainer
+  // (e.g., when a secondary button attaches while unpinned) must hide the
+  // toolbar container so agent buttons are never duplicated.
+  auto* action_container =
+      views::AsViewClass<TabStripActionContainer>(tabstrip_container->parent());
+  ASSERT_TRUE(action_container);
+  action_container->SetGlicShowState(true);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_TRUE(tabstrip_container->GetVisible());
+  EXPECT_FALSE(toolbar_container->can_show());
+  EXPECT_FALSE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            tabstrip_container);
+  EXPECT_TRUE(tabstrip_agent_a->is_side_panel_active());
+  EXPECT_FALSE(toolbar_agent_a->is_side_panel_active());
+
+  action_container->SetGlicShowState(false);
+  views::test::RunScheduledLayout(browser_view);
+  EXPECT_FALSE(tabstrip_container->GetVisible());
+  EXPECT_TRUE(toolbar_container->can_show());
+  EnsureToolbarFitsPreferredWidth(toolbar);
+  EXPECT_TRUE(toolbar_container->GetVisible());
+  EXPECT_EQ(button_provider->GetAgentToolbarButtonsContainer(),
+            toolbar_container);
+  EXPECT_FALSE(tabstrip_agent_a->is_side_panel_active());
+  EXPECT_TRUE(toolbar_agent_a->is_side_panel_active());
 }
 
 class ToolbarGlicButtonAgentsTest : public InProcessBrowserTest {
