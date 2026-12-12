@@ -8,7 +8,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
-#include "base/run_loop.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
@@ -792,6 +792,252 @@ TEST_F(HlsNetworkAccessImplUnittest,
                                     future.GetCallback());
   auto result = future.Take();
   ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       TestSegmentReadKeyFailureWaitsForMediaSegment) {
+  auto segment = MakeSegment(std::nullopt, std::nullopt, InitMode::kAbsent,
+                             "https://example.net/enc.key");
+
+  const GURL key_uri("https://example.net/enc.key");
+  const GURL media_uri("https://example.com/content.mp4");
+
+  base::test::TestFuture<void> key_settled;
+  base::test::TestFuture<base::OnceCallback<void(bool)>> media_init_future;
+
+  // Cross-origin key fails immediately (e.g. non-2xx, ORB, or CORP).
+  EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsFailure(mock);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              std::move(cb).Run(false);
+              task_environment_.GetMainThreadTaskRunner()->PostTaskAndReply(
+                  FROM_HERE, base::DoNothing(), key_settled.GetCallback());
+            });
+      });
+
+  // Media segment stays pending until explicitly answered.
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              media_init_future.SetValue(std::move(cb));
+            });
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(500));
+        EXPECT_CALL(*mock, Read(500, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> result_future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    result_future.GetCallback());
+
+  ASSERT_TRUE(key_settled.Wait());
+  auto media_init_cb = media_init_future.Take();
+  EXPECT_FALSE(result_future.IsReady());
+
+  std::move(media_init_cb).Run(true);
+  auto result = result_future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       TestSegmentReadTaintedKeySuccessWaitsForMediaSegment) {
+  auto segment = MakeSegment(std::nullopt, std::nullopt, InitMode::kAbsent,
+                             "https://example.net/enc.key");
+
+  const GURL key_uri("https://example.net/enc.key");
+  const GURL media_uri("https://example.com/content.mp4");
+
+  base::test::TestFuture<void> key_settled;
+  base::test::TestFuture<base::OnceCallback<void(bool)>> media_init_future;
+
+  // Cross-origin tainted key succeeds immediately.
+  EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(
+                [](int64_t, base::span<uint8_t> data, DataSource::ReadCB cb) {
+                  std::ranges::fill(data.first<16>(), 'x');
+                  std::move(cb).Run(16);
+                });
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
+              std::move(cb).Run(0);
+              task_environment_.GetMainThreadTaskRunner()->PostTask(
+                  FROM_HERE, key_settled.GetCallback());
+            });
+        EXPECT_CALL(*mock, WouldTaintOrigin())
+            .WillRepeatedly(testing::Return(true));
+      });
+
+  // Media segment stays pending until explicitly answered.
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              media_init_future.SetValue(std::move(cb));
+            });
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(500));
+        EXPECT_CALL(*mock, Read(500, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(0));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> result_future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    result_future.GetCallback());
+
+  ASSERT_TRUE(key_settled.Wait());
+  auto media_init_cb = media_init_future.Take();
+  EXPECT_FALSE(result_future.IsReady());
+
+  std::move(media_init_cb).Run(true);
+  auto result = result_future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       TestSegmentReadInitFailureWaitsForMediaSegment) {
+  auto segment =
+      MakeSegment(std::nullopt, std::make_tuple(100, 100), InitMode::kPresent);
+
+  const GURL init_uri("https://foo.com");
+  const GURL media_uri("https://example.com/content.mp4");
+
+  base::test::TestFuture<void> init_settled;
+  base::test::TestFuture<base::OnceCallback<void(bool)>> media_init_future;
+
+  // Init segment fails immediately.
+  EXPECT_CALL(*factory_, Setup(_, init_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsFailure(mock);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              std::move(cb).Run(false);
+              task_environment_.GetMainThreadTaskRunner()->PostTaskAndReply(
+                  FROM_HERE, base::DoNothing(), init_settled.GetCallback());
+            });
+      });
+
+  // Media segment stays pending until explicitly answered.
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              media_init_future.SetValue(std::move(cb));
+            });
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(500));
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> result_future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/true,
+                                    /*include_init_segment=*/true,
+                                    result_future.GetCallback());
+
+  ASSERT_TRUE(init_settled.Wait());
+  auto media_init_cb = media_init_future.Take();
+  EXPECT_FALSE(result_future.IsReady());
+
+  std::move(media_init_cb).Run(true);
+  auto result = result_future.Take();
+  EXPECT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       TestSegmentReadMediaFailureWaitsForKeyAndInit) {
+  auto segment = MakeSegment(std::nullopt, std::make_tuple(100, 100),
+                             InitMode::kPresent, "https://example.com/enc.key");
+
+  const GURL key_uri("https://example.com/enc.key");
+  const GURL init_uri("https://foo.com");
+  const GURL media_uri("https://example.com/content.mp4");
+
+  base::test::TestFuture<base::OnceCallback<void(bool)>> key_init_future;
+  base::test::TestFuture<void> key_settled;
+  base::test::TestFuture<base::OnceCallback<void(bool)>> init_init_future;
+  base::test::TestFuture<void> media_settled;
+
+  // Key stays pending until explicitly answered.
+  EXPECT_CALL(*factory_, Setup(_, key_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              key_init_future.SetValue(std::move(cb));
+            });
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(
+                [](int64_t, base::span<uint8_t> data, DataSource::ReadCB cb) {
+                  std::ranges::fill(data.first<16>(), 'x');
+                  std::move(cb).Run(16);
+                });
+        EXPECT_CALL(*mock, Read(16, SpanSizeEq(16384), _))
+            .WillOnce([&](int64_t, base::span<uint8_t>, DataSource::ReadCB cb) {
+              std::move(cb).Run(0);
+              task_environment_.GetMainThreadTaskRunner()->PostTask(
+                  FROM_HERE, key_settled.GetCallback());
+            });
+      });
+
+  // Init segment stays pending until explicitly answered.
+  EXPECT_CALL(*factory_, Setup(_, init_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              init_init_future.SetValue(std::move(cb));
+            });
+        EXPECT_CALL(*mock, Read(100, SpanSizeEq(100), _))
+            .WillOnce(base::test::RunOnceCallback<2>(100));
+      });
+
+  // Media segment fails immediately.
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([&](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsFailure(mock);
+        EXPECT_CALL(*mock, Initialize(_))
+            .WillOnce([&](base::OnceCallback<void(bool)> cb) {
+              std::move(cb).Run(false);
+              task_environment_.GetMainThreadTaskRunner()->PostTaskAndReply(
+                  FROM_HERE, base::DoNothing(), media_settled.GetCallback());
+            });
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> result_future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    result_future.GetCallback());
+
+  ASSERT_TRUE(media_settled.Wait());
+  auto key_init_cb = key_init_future.Take();
+  auto init_init_cb = init_init_future.Take();
+  EXPECT_FALSE(result_future.IsReady());
+
+  std::move(key_init_cb).Run(true);
+  ASSERT_TRUE(key_settled.Wait());
+  EXPECT_FALSE(result_future.IsReady());
+
+  std::move(init_init_cb).Run(true);
+  auto result = result_future.Take();
+  EXPECT_FALSE(result.has_value());
   EXPECT_EQ(std::move(result).error().code(),
             HlsDemuxerStatus::Codes::kNetworkReadStopped);
 }
