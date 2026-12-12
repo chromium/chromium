@@ -100,7 +100,7 @@ void LiveCaptionController::RegisterProfilePrefs(
                                user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
 
   registry->RegisterListPref(
-      prefs::kLiveCaptionMediaFoundationRendererErrorSilenced,
+      prefs::kLiveCaptionUnsupportedRendererErrorSilenced,
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
 }
 

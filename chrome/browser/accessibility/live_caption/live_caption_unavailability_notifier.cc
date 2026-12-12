@@ -112,7 +112,7 @@ bool LiveCaptionUnavailabilityNotifier::
 
 bool LiveCaptionUnavailabilityNotifier::ErrorSilencedForOrigin() {
   return profile_prefs_
-      ->GetList(prefs::kLiveCaptionMediaFoundationRendererErrorSilenced)
+      ->GetList(prefs::kLiveCaptionUnsupportedRendererErrorSilenced)
       .contains(render_frame_host().GetLastCommittedOrigin().Serialize());
 }
 
@@ -145,7 +145,7 @@ void LiveCaptionUnavailabilityNotifier::
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext())
           ->GetPrefs();
   ScopedListPrefUpdate update(
-      prefs, prefs::kLiveCaptionMediaFoundationRendererErrorSilenced);
+      prefs, prefs::kLiveCaptionUnsupportedRendererErrorSilenced);
   if (checked) {
     update->Append(render_frame_host().GetLastCommittedOrigin().Serialize());
   } else {
