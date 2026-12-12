@@ -46,6 +46,17 @@ void InitNode(ContentNode* node,
   attributes->mutable_interaction_info()->set_document_scoped_z_order(z_order);
 }
 
+// Adds one of the boxes of a `node` that is laid out in several.
+void AddFragment(ContentNode* node, const gfx::Rect& bounds) {
+  auto* box = node->mutable_content_attributes()
+                  ->mutable_geometry()
+                  ->add_fragment_visible_bounding_boxes();
+  box->set_x(bounds.x());
+  box->set_y(bounds.y());
+  box->set_width(bounds.width());
+  box->set_height(bounds.height());
+}
+
 // The origin of the main document of the pages that the tests make.
 url::Origin PageOrigin() {
   return url::Origin::Create(GURL("https://page.test"));
@@ -193,6 +204,107 @@ TEST(PointerHitTestTest, PartOfAControlIsTheControl) {
   EXPECT_EQ(*description->FindString("text"), "Buy");
 }
 
+// The page content's hit test goes by one box per node, and has a block in
+// front of the content of all its lines but the last. Neither keeps a link in
+// running text from being found.
+TEST(PointerHitTestTest, LinkInRunningText) {
+  AnnotatedPageContent page = MakePage();
+  // A paragraph of two lines of 40 device pixels. A link is on the first.
+  ContentNode* paragraph = page.mutable_root_node()->add_children_nodes();
+  InitNode(paragraph, optimization_guide::proto::CONTENT_ATTRIBUTE_PARAGRAPH,
+           10, gfx::Rect(0, 0, 400, 80), 6);
+  ContentNode* link = paragraph->add_children_nodes();
+  InitNode(link, optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR, 12,
+           gfx::Rect(100, 0, 80, 40), 2);
+  InitNode(link->add_children_nodes(),
+           optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT, 13,
+           gfx::Rect(100, 0, 80, 40), 3);
+  // Text after the link that wraps onto the second line. Its box is both
+  // lines from edge to edge.
+  ContentNode* wrapped = paragraph->add_children_nodes();
+  InitNode(wrapped, optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT, 14,
+           gfx::Rect(0, 0, 400, 80), 4);
+  AddFragment(wrapped, gfx::Rect(180, 0, 220, 40));
+  AddFragment(wrapped, gfx::Rect(0, 40, 240, 40));
+  // A button after the text, on the second line.
+  InitNode(paragraph->add_children_nodes(),
+           optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL, 15,
+           gfx::Rect(260, 40, 100, 40), 5);
+
+  // On the link, which the paragraph is in front of. The link is described,
+  // not its text.
+  std::optional<base::DictValue> description =
+      DescribeNodeAtPoint(page, gfx::PointF(70, 10), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 12);
+
+  // On the button, likewise.
+  description = DescribeNodeAtPoint(page, gfx::PointF(150, 30), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 15);
+
+  // On the wrapped text. What is not part of a link or control is described
+  // as the page content's hit test finds it: here, as the paragraph.
+  description = DescribeNodeAtPoint(page, gfx::PointF(50, 30), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 10);
+
+  // Text that runs on to the paragraph's last line is in front of the
+  // paragraph, and its box holds the link.
+  wrapped->mutable_content_attributes()
+      ->mutable_interaction_info()
+      ->set_document_scoped_z_order(7);
+  description = DescribeNodeAtPoint(page, gfx::PointF(70, 10), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 12);
+}
+
+// A link that wraps is found on each of its lines. Its box also holds what is
+// next to it on those lines.
+TEST(PointerHitTestTest, WrappedLink) {
+  AnnotatedPageContent page = MakePage();
+  // A paragraph of two lines of 40 device pixels: plain text, then a link
+  // that starts on the first line and ends on the second.
+  ContentNode* paragraph = page.mutable_root_node()->add_children_nodes();
+  InitNode(paragraph, optimization_guide::proto::CONTENT_ATTRIBUTE_PARAGRAPH,
+           10, gfx::Rect(0, 0, 400, 80), 5);
+  InitNode(paragraph->add_children_nodes(),
+           optimization_guide::proto::CONTENT_ATTRIBUTE_TEXT, 11,
+           gfx::Rect(0, 0, 300, 40), 2);
+  ContentNode* link = paragraph->add_children_nodes();
+  InitNode(link, optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR, 20,
+           gfx::Rect(0, 0, 400, 80), 3);
+  AddFragment(link, gfx::Rect(300, 0, 100, 40));
+  AddFragment(link, gfx::Rect(0, 40, 120, 40));
+
+  // On each line of the link, which the paragraph is in front of.
+  for (const gfx::PointF& point : {gfx::PointF(175, 10), gfx::PointF(30, 30)}) {
+    std::optional<base::DictValue> description =
+        DescribeNodeAtPoint(page, point, kScaleFactor);
+    ASSERT_TRUE(description);
+    EXPECT_EQ(description->FindInt("dom_node_id"), 20);
+  }
+  // On the plain text, which is in the link's box.
+  std::optional<base::DictValue> description =
+      DescribeNodeAtPoint(page, gfx::PointF(50, 10), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 10);
+
+  // A link that ends on the paragraph's last line is in front of the
+  // paragraph.
+  link->mutable_content_attributes()
+      ->mutable_interaction_info()
+      ->set_document_scoped_z_order(6);
+  description = DescribeNodeAtPoint(page, gfx::PointF(175, 10), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 20);
+  // TODO(crbug.com/596137853): On the plain text this should be the
+  // paragraph. The page content's hit test finds the link there, by its box.
+  description = DescribeNodeAtPoint(page, gfx::PointF(50, 10), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 20);
+}
+
 // An element in an iframe is identified by the iframe's document, and the
 // frontmost element wins.
 TEST(PointerHitTestTest, ElementInIframeHasItsDocumentsId) {
@@ -238,6 +350,16 @@ TEST(PointerHitTestTest, NothingFromFramesOfOtherOrigins) {
   ASSERT_TRUE(description);
   EXPECT_EQ(description->FindInt("dom_node_id"), 10);
   EXPECT_EQ(*description->FindString("text"), "Sponsored");
+
+  // Nor is the frame described where the card is in front of it, as a block
+  // is of the content of all its lines but the last.
+  auto* card_info =
+      card->mutable_content_attributes()->mutable_interaction_info();
+  card_info->set_document_scoped_z_order(4);
+  description = DescribeNodeAtPoint(page, gfx::PointF(70, 70), kScaleFactor);
+  ASSERT_TRUE(description);
+  EXPECT_EQ(description->FindInt("dom_node_id"), 10);
+  card_info->set_document_scoped_z_order(2);
 
   // A frame with an opaque origin, e.g. a sandboxed one of the page's own
   // site, or whose content was left out, is of another origin too.

@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/get_pointer/pointer_hit_test.h"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +15,7 @@
 #include "base/strings/string_util.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
@@ -75,15 +77,92 @@ std::string CollectText(const ContentNode& root,
   return std::string(base::TruncateUTF8ToByteSize(text, kMaxTextBytes));
 }
 
+bool Contains(const optimization_guide::proto::BoundingRect& box,
+              const gfx::Point& point) {
+  return gfx::Rect(box.x(), box.y(), box.width(), box.height()).Contains(point);
+}
+
+// Whether `node` is laid out in fragments, as text that wraps over lines is,
+// and `point` is in none of them. The node's box spans its lines from edge to
+// edge, so `point` can be in the box and still be next to the node.
+bool MissesFragments(const ContentNode& node, const gfx::Point& point) {
+  const auto& fragments =
+      node.content_attributes().geometry().fragment_visible_bounding_boxes();
+  return !fragments.empty() &&
+         std::ranges::none_of(fragments, [&](const auto& fragment) {
+           return Contains(fragment, point);
+         });
+}
+
+bool IsFrame(const ContentNode& node) {
+  return node.content_attributes().attribute_type() ==
+         optimization_guide::proto::CONTENT_ATTRIBUTE_IFRAME;
+}
+
+// Returns the frontmost child of `node` at `point`, if any. A child that is
+// laid out in fragments is at the point only if one of them holds it.
+const ContentNode* FrontmostChildAt(const ContentNode& node,
+                                    const gfx::Point& point) {
+  const ContentNode* front = nullptr;
+  int front_z_order = 0;
+  for (const ContentNode& child : node.children_nodes()) {
+    const ContentAttributes& attributes = child.content_attributes();
+    const auto& interaction_info = attributes.interaction_info();
+    if (interaction_info.has_document_scoped_z_order() &&
+        (!front ||
+         interaction_info.document_scoped_z_order() > front_z_order) &&
+        Contains(attributes.geometry().visible_bounding_box(), point) &&
+        !MissesFragments(child, point)) {
+      front = &child;
+      front_z_order = interaction_info.document_scoped_z_order();
+    }
+  }
+  return front;
+}
+
+// Returns the innermost link or form control at `point`, in device pixels, if
+// any. `path` ends at the node that the page content's hit test found. For a
+// link in running text that is the paragraph, or text near the link: the hit
+// test goes by one box per node, and it has a block in front of the content of
+// all the block's lines but the last.
+//
+// Only links and controls are looked for. For other content the innermost
+// node is often a short run of text between two links, which says less about
+// what the user means than the block that the hit test finds.
+const ContentNode* FindControlAt(const std::vector<const ContentNode*>& path,
+                                 const gfx::Point& point) {
+  // Start at the node found, or above it if the point is only next to it, but
+  // not above its document.
+  size_t start = path.size() - 1;
+  while (start > 0 && !IsFrame(*path[start - 1]) &&
+         MissesFragments(*path[start], point)) {
+    --start;
+  }
+  // Down through the frontmost child at the point, for as long as there is
+  // one, but never into a frame: its content is another document.
+  const ContentNode* control = nullptr;
+  for (const ContentNode* node = path[start]; node && !IsFrame(*node);
+       node = FrontmostChildAt(*node, point)) {
+    const auto type = node->content_attributes().attribute_type();
+    if (type == optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR ||
+        type == optimization_guide::proto::CONTENT_ATTRIBUTE_FORM_CONTROL) {
+      control = node;
+    }
+  }
+  return control;
+}
+
 // Returns the link or form control that `target` is part of, if any, and
 // `target` otherwise: the hit test finds the innermost node, e.g. a button's
 // text, but the control is what the user means and what tools act on. Looks
-// no further than `target`'s own document.
+// no further than `target`'s own document. A link or control that
+// FindControlAt() finds at `point` comes first.
 //
 // `target` is looked for below `root`, without entering frames of other
 // origins; returns nullptr if it is not found there.
 const ContentNode* FindControlOrSelf(const ContentNode& root,
                                      const ContentNode& target,
+                                     const gfx::Point& point,
                                      const AnnotatedPageContent& page_content) {
   // Depth-first, keeping the path from `root` to the node being visited.
   std::vector<const ContentNode*> path;
@@ -102,6 +181,12 @@ const ContentNode* FindControlOrSelf(const ContentNode& root,
       }
       continue;
     }
+    if (const ContentNode* control = FindControlAt(path, point)) {
+      return control;
+    }
+    // TODO(crbug.com/596137853): `point` may be only next to `target`, where
+    // `target` is a link or text that wraps. Start this walk where
+    // FindControlAt() starts its own.
     for (const ContentNode* ancestor : base::Reversed(path)) {
       switch (ancestor->content_attributes().attribute_type()) {
         case optimization_guide::proto::CONTENT_ATTRIBUTE_ANCHOR:
@@ -160,15 +245,15 @@ std::optional<base::DictValue> DescribeNodeAtPoint(
     return std::nullopt;
   }
   // The page content's geometry is in device pixels relative to the viewport.
+  const gfx::Point device_point =
+      gfx::ToFlooredPoint(gfx::ScalePoint(point, scale_factor));
   std::optional<optimization_guide::TargetNodeInfo> target =
-      optimization_guide::FindNodeAtPoint(
-          page_content,
-          gfx::ToFlooredPoint(gfx::ScalePoint(point, scale_factor)));
+      optimization_guide::FindNodeAtPoint(page_content, device_point);
   if (!target) {
     return std::nullopt;
   }
-  const ContentNode* found =
-      FindControlOrSelf(page_content.root_node(), *target->node, page_content);
+  const ContentNode* found = FindControlOrSelf(
+      page_content.root_node(), *target->node, device_point, page_content);
   // The hit test looks in an open popup, e.g. a <select>'s, first. A popup
   // that the page's main document opened is the page's own content; one
   // opened from a frame might be of another origin, so is left alone.
@@ -178,7 +263,7 @@ std::optional<base::DictValue> DescribeNodeAtPoint(
               .document_identifier()
               .serialized_token()) {
     found = FindControlOrSelf(page_content.popup_window().root_node(),
-                              *target->node, page_content);
+                              *target->node, device_point, page_content);
   }
   if (!found) {
     return std::nullopt;

@@ -6,8 +6,10 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -260,6 +262,63 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
   EXPECT_GT(dict.FindIntByDottedPath("selection.bounds.height").value_or(0),
             image_height);
   EXPECT_FALSE(pointer->image_data.empty());
+}
+
+// A link in running text is the element at a point on it, on whichever line
+// of its paragraph the link is.
+IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest, LinkInRunningText) {
+  static constexpr char kHtml[] = R"html(
+      <p style="width: 300px">
+        Like that of the related <a id="apple" href="#apple">apple</a>, the
+        pear fruit is a <a id="pome" href="#pome">pome</a>, which in most wild
+        species is small, but in some cultivated forms is long and
+        <a id="broad" href="#broad">broad</a>.
+      </p>
+  )html";
+  // In the order pointed at. The last is on the paragraph's last line.
+  static constexpr auto kLinks =
+      std::to_array<std::string_view>({"apple", "pome", "broad"});
+  ASSERT_TRUE(
+      content::NavigateToURL(web_contents(), GetUrl("/actor/blank.html")));
+  ASSERT_TRUE(content::ExecJs(
+      web_contents(),
+      content::JsReplace("document.body.innerHTML = $1", kHtml)));
+
+  // A request has the latest place first.
+  std::vector<PointerLocation> locations;
+  for (std::string_view id : std::views::reverse(kLinks)) {
+    locations.push_back({.point = content::GetCenterCoordinatesOfElementWithId(
+                             web_contents(), id),
+                         .is_press = true});
+  }
+  ActResultFuture result;
+  const GetPointerToolResult* pointer =
+      ActAndGetResult(MakeRequest(std::move(locations)), result);
+  ASSERT_TRUE(pointer);
+  const base::ListValue* points = pointer->dict.FindList("points");
+  ASSERT_TRUE(points);
+  ASSERT_EQ(points->size(), 3u);
+  // The answer is in the order pointed at.
+  const base::DictValue& apple = (*points)[0].GetDict();
+  EXPECT_EQ(apple.FindStrByDottedPath("node.type"), "anchor");
+  EXPECT_EQ(apple.FindStrByDottedPath("node.text"), "apple");
+  const base::DictValue& pome = (*points)[1].GetDict();
+  EXPECT_EQ(pome.FindStrByDottedPath("node.type"), "anchor");
+  EXPECT_EQ(pome.FindStrByDottedPath("node.text"), "pome");
+  const base::DictValue& broad = (*points)[2].GetDict();
+  EXPECT_EQ(broad.FindStrByDottedPath("node.type"), "anchor");
+  EXPECT_EQ(broad.FindStrByDottedPath("node.text"), "broad");
+  // Each link has a node id of its own.
+  const std::optional<int> apple_id =
+      apple.FindIntByDottedPath("node.dom_node_id");
+  const std::optional<int> pome_id =
+      pome.FindIntByDottedPath("node.dom_node_id");
+  const std::optional<int> broad_id =
+      broad.FindIntByDottedPath("node.dom_node_id");
+  EXPECT_TRUE(apple_id && pome_id && broad_id);
+  EXPECT_NE(apple_id, pome_id);
+  EXPECT_NE(apple_id, broad_id);
+  EXPECT_NE(pome_id, broad_id);
 }
 
 // Like the actor's other tools, this one only runs on pages that the actor
