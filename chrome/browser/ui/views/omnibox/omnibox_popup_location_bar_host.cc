@@ -84,9 +84,14 @@ void OmniboxPopupLocationBarHost::OnContentPresented(
 
 void OmniboxPopupLocationBarHost::Hide() {
   presentation_weak_factory_.InvalidateWeakPtrs();
+  if (!content_) {
+    return;
+  }
+  // Always drop a pending context menu request and reset the presented state,
+  // even when not shown, so neither can carry over to a later show.
+  content_->CancelPendingContextMenuRequest();
+  content_->OnPopupWidgetPresentedChanged(false);
   if (IsShown()) {
-    content_->CancelPendingContextMenuRequest();
-    content_->OnPopupWidgetPresentedChanged(false);
     ClearFocusFromContent();
     content_->SetVisible(false);
     content_->HideUI();
