@@ -486,9 +486,8 @@ ComposeboxQueryController::ComposeboxQueryController(
 }
 
 ComposeboxQueryController::~ComposeboxQueryController() {
-  for (auto& observer : observers_) {
-    observer.OnControllerDestroyed();
-  }
+  observers_.NotifyAllowReentrancy(
+      &ContextUploadStatusObserver::OnControllerDestroyed);
 }
 
 // static
@@ -670,11 +669,14 @@ void ComposeboxQueryController::CreateSearchUrl(
     // clears the stashed request (callback) and calls this function:
     // the stashed request should always be empty here.
     assert(!has_stashed_search_url_request());
-    // Pause the url creation until all pending uploads are complete.
-    pending_search_url_request_ =
-        base::BindOnce(&ComposeboxQueryController::BeforeCreateSearchUrl,
-                       weak_ptr_factory_.GetWeakPtr(),
-                       std::move(search_url_request_info), std::move(callback));
+    // Pause the url creation until all pending uploads are complete. Wrap the
+    // callback with `base::BindPostTaskToCurrentDefault()` so resuming or
+    // failing a stashed request never synchronously re-enters callers (e.g.,
+    // destroying the controller mid-`StartFileUploadFlow()`).
+    pending_search_url_request_ = base::BindOnce(
+        &ComposeboxQueryController::BeforeCreateSearchUrl,
+        weak_ptr_factory_.GetWeakPtr(), std::move(search_url_request_info),
+        base::BindPostTaskToCurrentDefault(std::move(callback)));
     return;
   }
 
@@ -1441,8 +1443,10 @@ lens::LensOverlayClientContext ComposeboxQueryController::CreateClientContext()
 
 bool ComposeboxQueryController::DeleteFile(
     const base::UnguessableToken& file_token) {
-  MarkContextUploadAsInTerminalState(file_token);
-  return !!active_files_.erase(file_token);
+  const base::UnguessableToken token_copy = file_token;
+  bool deleted = !!active_files_.erase(token_copy);
+  MarkContextUploadAsInTerminalState(token_copy);
+  return deleted;
 }
 
 void ComposeboxQueryController::ClearFiles() {
