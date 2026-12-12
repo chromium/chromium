@@ -376,6 +376,23 @@ TEST_F(GeminiSessionHandlerTest, TestDifferentInputTypes) {
       IOSGeminiFirstPromptSubmissionMethod::kUnknown, 1);
 }
 
+// Tests that a contextual cue prompt is recorded with its own submission
+// method.
+TEST_F(GeminiSessionHandlerTest, TestContextualCueInputTypeRecorded) {
+  [session_handler_ didSendQueryWithInputType:gemini::InputType::kContextualCue
+                     isNanoBananaToolSelected:NO
+                          imagesAttachedCount:0
+                               longPressImage:NO
+                          pageContextAttached:YES];
+
+  histogram_tester_.ExpectUniqueSample(
+      kFirstPromptSubmissionMethodHistogram,
+      IOSGeminiFirstPromptSubmissionMethod::kContextualCue, 1);
+  histogram_tester_.ExpectUniqueSample(
+      kPromptSubmissionMethodHistogram,
+      IOSGeminiFirstPromptSubmissionMethod::kContextualCue, 1);
+}
+
 // Tests that updateSessionWithClientID handles invalid client IDs gracefully.
 TEST_F(GeminiSessionHandlerTest, TestUpdateSessionWithInvalidClientID) {
   NSString* invalid_client_id = @"invalid_id_999";

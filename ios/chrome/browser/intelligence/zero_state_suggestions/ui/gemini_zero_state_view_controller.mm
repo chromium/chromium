@@ -88,6 +88,7 @@ NSString* AccessibilityIdentifierForSuggestion(ZeroStateSuggestion* suggestion,
     case gemini::InputType::kEditMenuPrompt:
     case gemini::InputType::kAppSwitcherSummarize:
     case gemini::InputType::kLivePrompt:
+    case gemini::InputType::kContextualCue:
       return GeminiZeroStateSuggestionChipAccessibilityIdentifier(index);
   }
   NOTREACHED();
