@@ -1371,16 +1371,13 @@ libfuzzer_mac_asan_builder(
 libfuzzer_mac_asan_builder(
     name = "mac-arm64-libfuzzer-asan-rel",
     description_html = "This builder uploads libfuzzer fuzzers for Mac ARM64 using ASan.",
-    # TODO(b/538747304): Add to scheduler by removing the next two lines.
-    schedule = "triggered",
-    triggered_by = [],
     builderless = True,
     cores = None,  # Use any bot in the builderless pool.
     cpu = cpu.ARM64,
     # TODO(b/538747304): Enable gardening once green enough.
     gardener_rotations = args.ignore_default(None),
     target_arch = builder_config.target_arch.ARM,
-    args_to_exclude_from_test_builder = ["schedule", "triggered_by", "gardener_rotations"],
+    args_to_exclude_from_test_builder = ["gardener_rotations"],
     clusterfuzz_archive_path = "mac-release-asan/libfuzzer-mac-arm64-release",
     console_short_name = "arm64",
     execution_timeout = 4 * time.hour,
