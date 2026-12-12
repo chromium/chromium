@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+"""Unit tests for view_searchbox_config_icons.py."""
+
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+
+import view_searchbox_config_icons as viewer
+
+
+SAMPLE_PROTO = """
+syntax = 'proto3';
+package omnibox;
+
+enum IconResourceIds {
+  reserved 80;
+
+  //////////////////////////////////////////////////////////////////
+  // Section divider
+  //////////////////////////////////////////////////////////////////
+
+  // Place icon
+  PLACE = 0;
+
+  // Search icon
+  SEARCH = 13;
+
+  // Banana emoji icon
+  // LINT: LEGACY_NAMES
+  BANANA = 100;
+
+  // Icon: Google Symbols 2:pro_model
+  // For AIM.
+  PTM_TOOL = 109;
+}
+
+enum IconPositions {
+  UNKNOWN = 0;
+  LEFT = 1;
+}
+"""
+
+SAMPLE_ICONSET = """
+import '//resources/cr_elements/cr_icon/cr_iconset.js';
+import {getTrustedHTML} from '//resources/js/static_types.js';
+
+// Registering icons with `<cr-iconset name="wrong_comment_name">`
+const div = document.createElement('div');
+if (document.documentElement.hasAttribute('webui-rounded-icons')) {
+  div.innerHTML = getTrustedHTML`
+<cr-iconset name="searchbox_config">
+  <svg>
+    <defs>
+      <!-- IconResourceIds::SEARCH (proto ID: 13) -->
+      <g id="13" viewBox="0 0 16 16">
+        <path d="M1 1h14v14H1z"/>
+      </g>
+      <!-- IconResourceIds::BANANA (proto ID: 100) -->
+      <g id="100" viewBox="0 0 24 24">
+        <path d="M2 2h20v20H2z" fill="url(#p)"/>
+        <defs>
+          <pattern id="p" patternContentUnits="objectBoundingBox"/>
+        </defs>
+      </g>
+    </defs>
+  </svg>
+</cr-iconset>`;
+} else {
+  div.innerHTML = getTrustedHTML`
+<cr-iconset name="searchbox_config">
+  <svg>
+    <defs>
+      <!-- IconResourceIds::SEARCH (proto ID: 13) -->
+      <g id="13" viewBox="0 0 16 16">
+        <path d="M0 0h16v16H0z"/>
+      </g>
+      <!-- IconResourceIds::BANANA (proto ID: 100) -->
+      <g id="100" viewBox="0 0 24 24">
+        <path d="M0 0h24v24H0z"/>
+      </g>
+    </defs>
+  </svg>
+</cr-iconset>`;
+}
+
+const ptmToolDiv = document.createElement('div');
+ptmToolDiv.innerHTML = getTrustedHTML`
+<svg>
+  <!-- IconResourceIds::PTM_TOOL (proto ID: 109) -->
+  <!-- Full-color SVGs can't be tinted, so CSS picks one per theme. -->
+  <g id="109" viewBox="0 0 140 140">
+    <style>
+      .ptm-tool-light {
+        display: var(--cr-composebox-ptm-tool-light-display, inline);
+      }
+      .ptm-tool-dark {
+        display: var(--cr-composebox-ptm-tool-dark-display, none);
+      }
+    </style>
+    <image class="ptm-tool-light" width="140" height="140"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_light.svg">
+    </image>
+    <image class="ptm-tool-dark" width="140" height="140"
+        href="//resources/cr_components/searchbox/icons/ptm_tool_dark.svg">
+    </image>
+  </g>
+</svg>`;
+div.querySelector('cr-iconset > svg > defs')!.appendChild(
+    ptmToolDiv.querySelector('g')!);
+"""
+
+
+def _write_temp_file(directory, filename, content):
+    path = os.path.join(directory, filename)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write(content)
+    return path
+
+
+class ViewSearchboxConfigIconsTest(unittest.TestCase):
+    def test_parse_proto_enums(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            proto_path = _write_temp_file(temp_dir, 'icons.proto', SAMPLE_PROTO)
+            proto_map = viewer.parse_proto_enums(proto_path)
+
+            self.assertIn(0, proto_map)
+            self.assertEqual(proto_map[0]['name'], 'PLACE')
+            self.assertEqual(proto_map[0]['comment'], 'Place icon')
+
+            self.assertIn(13, proto_map)
+            self.assertEqual(proto_map[13]['name'], 'SEARCH')
+            self.assertEqual(proto_map[13]['comment'], 'Search icon')
+
+            # LINT directives must be excluded from parsed comments.
+            self.assertIn(100, proto_map)
+            self.assertEqual(proto_map[100]['name'], 'BANANA')
+            self.assertEqual(proto_map[100]['comment'], 'Banana emoji icon')
+
+            self.assertIn(109, proto_map)
+            self.assertEqual(proto_map[109]['name'], 'PTM_TOOL')
+            self.assertEqual(
+                proto_map[109]['comment'],
+                'Icon: Google Symbols 2:pro_model For AIM.',
+            )
+            self.assertNotIn(1, proto_map)
+
+            # Fallback when a custom proto does not declare IconResourceIds.
+            custom_proto = _write_temp_file(
+                temp_dir,
+                'custom.proto',
+                'enum CustomIcons {\n  // Custom icon\n  FOO = 7;\n}\n',
+            )
+            custom_map = viewer.parse_proto_enums(custom_proto)
+            self.assertEqual(
+                custom_map, {7: {'name': 'FOO', 'comment': 'Custom icon'}}
+            )
+            self.assertEqual(viewer.parse_proto_enums('/nonexistent.proto'), {})
+
+    def test_parse_iconset_file(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'icons.html.ts', SAMPLE_ICONSET
+            )
+            name, icons = viewer.parse_iconset_file(iconset_path)
+
+            # Commented <cr-iconset name="wrong_comment_name"> must be ignored.
+            self.assertEqual(name, 'searchbox_config')
+            self.assertEqual(len(icons), 3)
+            self.assertIn('13', icons)
+            self.assertIn('100', icons)
+            self.assertIn('109', icons)
+
+            self.assertEqual(icons['13']['int_id'], 13)
+            self.assertIn('rounded', icons['13']['variants'])
+            self.assertIn('default', icons['13']['variants'])
+            self.assertEqual(
+                icons['13']['variants']['rounded']['viewBox'], '0 0 16 16'
+            )
+            # Case-sensitive SVG attributes must remain untouched.
+            self.assertIn(
+                'patternContentUnits="objectBoundingBox"',
+                icons['100']['variants']['rounded']['svg'],
+            )
+
+            # Icons appended outside the rounded/default if/else apply to both.
+            self.assertEqual(icons['109']['int_id'], 109)
+            self.assertIn('rounded', icons['109']['variants'])
+            self.assertIn('default', icons['109']['variants'])
+            self.assertEqual(
+                icons['109']['variants']['rounded']['viewBox'], '0 0 140 140'
+            )
+            self.assertIn('IconResourceIds::PTM_TOOL', icons['109']['comment'])
+
+    def test_parse_iconset_nested_g_size_and_rounded_icons_attr(self):
+        sample = """
+if (document.documentElement.hasAttribute('rounded-icons')) {
+  div.innerHTML = getTrustedHTML`
+<cr-iconset name="custom_set" size="20">
+  <!-- Non-adjacent section comment -->
+  <svg>
+    <defs>
+      <g id="1">
+        <g transform="translate(2, 2)">
+          <path d="M1 1h10v10H1z"/>
+        </g>
+      </g>
+      <!-- Comment for icon 2 -->
+      <g id="2" viewBox='0 0 24 24" onload="alert(1)'><path d="M0 0"/></g>
+      <g id="3"/>
+    </defs>
+  </svg>
+</cr-iconset>`;
+} else {
+  div.innerHTML = getTrustedHTML`
+<cr-iconset name="custom_set" size="20">
+  <svg>
+    <defs>
+      <g id="1"><path d="M0 0"/></g>
+      <g id="2"><path d="M2 2"/></g>
+      <g id="3"/>
+    </defs>
+  </svg>
+</cr-iconset>`;
+}
+"""
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(temp_dir, 'icons.html.ts', sample)
+            name, icons = viewer.parse_iconset_file(iconset_path)
+
+            self.assertEqual(name, 'custom_set')
+            self.assertEqual(set(icons.keys()), {'1', '2', '3'})
+            self.assertEqual(icons['1']['comment'], '')
+            self.assertEqual(icons['2']['comment'], 'Comment for icon 2')
+            self.assertEqual(
+                icons['1']['variants']['rounded']['viewBox'], '0 0 20 20'
+            )
+            # Malformed viewBox falls back to the iconset's default viewBox.
+            self.assertEqual(
+                icons['2']['variants']['rounded']['viewBox'], '0 0 20 20'
+            )
+            self.assertIn(
+                '<g transform="translate(2, 2)">',
+                icons['1']['variants']['rounded']['svg'],
+            )
+            self.assertIn('</g>', icons['1']['variants']['rounded']['svg'])
+            self.assertEqual(icons['3']['variants']['rounded']['svg'], '')
+            self.assertIn('default', icons['1']['variants'])
+
+    def test_parse_multi_iconset_literals_and_cr_reset(self):
+        sample = (
+            "if (document.documentElement.hasAttribute('rounded-icons')) {\n"
+            '  div.innerHTML = getTrustedHTML`\n'
+            '<cr-iconset name="set_a" size="20">\r'
+            '<svg><defs><g id="1"><path d="M1 1"/></g></defs></svg>'
+            '</cr-iconset>\n'
+            '<cr-iconset name="set_b">'
+            '<svg><defs><g id="2"><path d="M2 2"/></g></defs></svg>'
+            '</cr-iconset>`;\n'
+            '} else {\n'
+            '  div.innerHTML = getTrustedHTML`\n'
+            '<cr-iconset name="set_a" size="20">'
+            '<svg><defs><g id="3"><path d="M3 3"/></g></defs></svg>'
+            '</cr-iconset>`;\n'
+            '}\n'
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(temp_dir, 'multi.html.ts', sample)
+            name, icons = viewer.parse_iconset_file(iconset_path)
+
+            self.assertEqual(name, 'set_a')
+            # Both iconsets in the rounded literal belong to 'rounded'.
+            self.assertEqual(list(icons['1']['variants']), ['rounded'])
+            self.assertEqual(list(icons['2']['variants']), ['rounded'])
+            # Second <cr-iconset> omits size, so default viewBox resets to 24.
+            self.assertEqual(
+                icons['1']['variants']['rounded']['viewBox'], '0 0 20 20'
+            )
+            self.assertEqual(
+                icons['2']['variants']['rounded']['viewBox'], '0 0 24 24'
+            )
+            self.assertEqual(
+                icons['1']['variants']['rounded']['svg'], '<path d="M1 1"/>'
+            )
+            # Else literal belongs to 'default'.
+            self.assertEqual(list(icons['3']['variants']), ['default'])
+
+    def test_non_numeric_ids_and_sort_order(self):
+        sample = (
+            '<cr-iconset name="mixed"><svg><defs>'
+            '<g id="100"><path d="M0 0"/></g>'
+            '<g id="beta"><path d="M1 1"/></g>'
+            '<g id="2"><path d="M2 2"/></g>'
+            '<g id="alpha"><path d="M3 3"/></g>'
+            '</defs></svg></cr-iconset>'
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(temp_dir, 'mixed.html', sample)
+            _, icons = viewer.parse_iconset_file(iconset_path)
+            icons_data = viewer._build_icons_data(icons, {}, camel_case=False)
+
+            self.assertEqual(
+                [d['id'] for d in icons_data], ['2', '100', 'alpha', 'beta']
+            )
+            self.assertEqual(icons_data[0]['int_id'], 2)
+            self.assertEqual(icons_data[1]['int_id'], 100)
+            self.assertIsNone(icons_data[2]['int_id'])
+            self.assertEqual(icons_data[2]['name'], 'alpha')
+            self.assertIsNone(icons_data[3]['int_id'])
+            self.assertEqual(icons_data[3]['name'], 'beta')
+
+    def test_filename_fallback_and_missing_file(self):
+        with self.assertRaises(FileNotFoundError):
+            viewer.parse_iconset_file('/nonexistent/path/icons.html.ts')
+
+        plain_svg = '<svg><g id="1"><path d="M0 0"/></g></svg>'
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'my_icons.html', plain_svg
+            )
+            name, icons = viewer.parse_iconset_file(iconset_path)
+            self.assertEqual(name, 'my_icons')
+            self.assertEqual(list(icons['1']['variants']), ['default'])
+
+    def test_main_json_output(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            iconset_path = _write_temp_file(
+                temp_dir, 'icons.html.ts', SAMPLE_ICONSET
+            )
+            proto_path = _write_temp_file(temp_dir, 'icons.proto', SAMPLE_PROTO)
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                rc = viewer.main(
+                    [
+                        '--file',
+                        iconset_path,
+                        '--proto',
+                        proto_path,
+                        '--json',
+                    ]
+                )
+
+            self.assertEqual(rc, 0)
+            parsed = json.loads(stdout.getvalue())
+            self.assertEqual(parsed['iconset'], 'searchbox_config')
+            self.assertEqual(
+                [ic['id'] for ic in parsed['icons']], ['13', '100', '109']
+            )
+            self.assertEqual(
+                [ic['name'] for ic in parsed['icons']],
+                ['SEARCH', 'BANANA', 'PTM_TOOL'],
+            )
+            self.assertEqual(parsed['icons'][0]['int_id'], 13)
+            self.assertNotIn('intId', parsed['icons'][0])
+            self.assertEqual(
+                parsed['icons'][2]['comment'],
+                'Icon: Google Symbols 2:pro_model For AIM.',
+            )
+            self.assertIn(
+                '//resources/cr_components/searchbox/icons/ptm_tool_light.svg',
+                parsed['icons'][2]['variants']['rounded']['svg'],
+            )
+
+
+if __name__ == '__main__':
+    unittest.main()
