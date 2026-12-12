@@ -100,6 +100,18 @@ void CastSessionTracker::HandleReceiverStatusMessage(
   }
 
   auto it = sessions_by_sink_id_.find(sink_id);
+  if (it != sessions_by_sink_id_.end() &&
+      it->second->session_id() != session->session_id()) {
+    // The receiver switched to a different session without reporting an idle
+    // status first. Treat this as removal of the old session followed by
+    // addition of the new one, so state tied to the old session is torn down.
+    sessions_by_sink_id_.erase(it);
+    for (auto& observer : observers_) {
+      observer.OnSessionRemoved(sink);
+    }
+    it = sessions_by_sink_id_.find(sink_id);
+  }
+
   if (it == sessions_by_sink_id_.end()) {
     it = sessions_by_sink_id_.emplace(sink_id, std::move(session)).first;
   } else {

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/media/router/providers/cast/cast_session_tracker.h"
 
+#include <string_view>
+
 #include "base/memory/raw_ptr.h"
 #include "base/test/values_test_util.h"
 #include "chrome/browser/media/router/providers/cast/test_util.h"
@@ -114,6 +116,14 @@ class CastSessionTrackerTest : public testing::Test {
 
     session_ = session_tracker_.GetSessions().begin()->second.get();
     ASSERT_TRUE(session_);
+  }
+
+  void SendReceiverStatus(std::string_view json) {
+    session_tracker_.OnInternalMessage(
+        sink_.cast_data().cast_channel_id,
+        cast_channel::InternalMessage(
+            cast_channel::CastMessageType::kReceiverStatus, kSourceId,
+            kDestinationId, kReceiverNamespace, ParseJsonDict(json)));
   }
 
  protected:
@@ -427,6 +437,65 @@ TEST_F(CastSessionTrackerTest, MediaNamespaceNotFiltered) {
   AddSinkAndSendReceiverStatusResponse();
   EXPECT_TRUE(session_->message_namespaces().contains(kMediaNamespace));
   EXPECT_TRUE(session_->message_namespaces().contains(kFakeCastNamespace));
+}
+
+TEST_F(CastSessionTrackerTest, UpdateSessionWithSameSessionId) {
+  AddSinkAndSendReceiverStatusResponse();
+
+  // A status update for the same session updates the cached session in place.
+  EXPECT_CALL(observer_, OnSessionRemoved(_)).Times(0);
+  EXPECT_CALL(observer_, OnSessionAddedOrUpdated(sink_, _));
+  SendReceiverStatus(R"({
+    "status": {
+        "applications": [{
+          "appId": "ABCDEFGH",
+          "displayName": "App display name",
+          "namespaces": [{"name": "urn:x-cast:com.google.cast.media"}],
+          "sessionId": "theSessionId",
+          "statusText": "Updated status",
+          "transportId": "theTransportId"
+        }]
+  }
+})");
+
+  CastSession* session = session_tracker_.GetSessionById("theSessionId");
+  ASSERT_TRUE(session);
+  EXPECT_EQ("Updated status", session->GetRouteDescription());
+}
+
+TEST_F(CastSessionTrackerTest, ReplaceSessionWhenSessionIdChanges) {
+  AddSinkAndSendReceiverStatusResponse();
+
+  // The receiver switches directly to a different session with no idle status
+  // in between. The old session must be removed before the new one is added,
+  // and the cached session must carry the new IDs.
+  testing::InSequence sequence;
+  EXPECT_CALL(observer_, OnSessionRemoved(sink_));
+  EXPECT_CALL(observer_, OnSessionAddedOrUpdated(sink_, _))
+      .WillOnce([](const MediaSinkInternal&, const CastSession& session) {
+        EXPECT_EQ("otherSessionId", session.session_id());
+        EXPECT_EQ("IJKLMNOP", session.app_id());
+        EXPECT_EQ("otherTransportId", session.destination_id());
+      });
+  SendReceiverStatus(R"({
+    "status": {
+        "applications": [{
+          "appId": "IJKLMNOP",
+          "displayName": "Other app",
+          "namespaces": [{"name": "urn:x-cast:com.google.cast.media"}],
+          "sessionId": "otherSessionId",
+          "statusText": "Other status",
+          "transportId": "otherTransportId"
+        }]
+  }
+})");
+
+  EXPECT_FALSE(session_tracker_.GetSessionById("theSessionId"));
+  CastSession* session = session_tracker_.GetSessionById("otherSessionId");
+  ASSERT_TRUE(session);
+  EXPECT_EQ("IJKLMNOP", session->app_id());
+  EXPECT_EQ("otherTransportId", session->destination_id());
+  EXPECT_EQ("Other status", session->GetRouteDescription());
 }
 
 }  // namespace media_router
