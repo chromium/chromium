@@ -11,8 +11,6 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
-#include "components/omnibox/browser/autocomplete_match_classification.h"
-#include "components/omnibox/browser/in_memory_url_index_types.h"
 
 void HistoryProvider::DeleteMatch(const AutocompleteMatch& match) {
   DCHECK(done_);
@@ -29,18 +27,6 @@ void HistoryProvider::DeleteMatch(const AutocompleteMatch& match) {
   history_service->DeleteURLs({match.destination_url});
 
   DeleteMatchFromMatches(match);
-}
-
-// static
-ACMatchClassifications HistoryProvider::SpansFromTermMatch(
-    const TermMatches& matches,
-    size_t text_length,
-    bool is_url) {
-  ACMatchClassification::Style non_match_style =
-      is_url ? ACMatchClassification::URL : ACMatchClassification::NONE;
-  return ClassifyTermMatches(matches, text_length,
-                             ACMatchClassification::MATCH | non_match_style,
-                             non_match_style);
 }
 
 HistoryProvider::HistoryProvider(AutocompleteProvider::Type type,

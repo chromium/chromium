@@ -886,6 +886,7 @@ source_set("unit_tests") {
     "autocomplete_grouper_groups_unittest.cc",
     "autocomplete_grouper_sections_unittest.cc",
     "autocomplete_input_unittest.cc",
+    "autocomplete_match_classification_unittest.cc",
     "autocomplete_match_type_unittest.cc",
     "autocomplete_match_unittest.cc",
     "autocomplete_provider_unittest.cc",

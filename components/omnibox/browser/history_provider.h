@@ -5,13 +5,10 @@
 #ifndef COMPONENTS_OMNIBOX_BROWSER_HISTORY_PROVIDER_H_
 #define COMPONENTS_OMNIBOX_BROWSER_HISTORY_PROVIDER_H_
 
-#include <stddef.h>
-
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
-#include "components/omnibox/browser/in_memory_url_index_types.h"
 
 struct AutocompleteMatch;
 
@@ -20,14 +17,6 @@ struct AutocompleteMatch;
 class HistoryProvider : public AutocompleteProvider {
  public:
   void DeleteMatch(const AutocompleteMatch& match) override;
-
-  // Fill and return an ACMatchClassifications structure given the |matches|
-  // to highlight.
-  // TODO (manukh) replace calls to SpansFromTermMatch with calls to
-  // ClassifyTermMatches (autocomplete_match_classification.h)
-  static ACMatchClassifications SpansFromTermMatch(const TermMatches& matches,
-                                                   size_t text_length,
-                                                   bool is_url);
 
  protected:
   HistoryProvider(AutocompleteProvider::Type type,
