@@ -534,6 +534,7 @@ class CORE_EXPORT HTMLInputElement
 
   void InitializeTypeInParsing();
   void UpdateType(const AtomicString&);
+  void CountSwitchUsageIfNeeded();
 
   void UpdateHasBeenPasswordField(const AtomicString& new_type_name);
 

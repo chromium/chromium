@@ -689,6 +689,7 @@ void HTMLInputElement::UpdateType(const AtomicString& type_attribute_value) {
     FormControlDisabledState::InputRangeGroupMembershipChanged(*this,
                                                                old_range_group);
   }
+  CountSwitchUsageIfNeeded();
 }
 
 void HTMLInputElement::SubtreeHasChanged() {
@@ -988,6 +989,7 @@ void HTMLInputElement::ParseAttribute(
         params.old_value.IsNull() != value.IsNull()) {
       input_type_view_->RebuildShadowSubtree();
     }
+    CountSwitchUsageIfNeeded();
   } else if (name == html_names::kMaxlengthAttr) {
     SetNeedsValidityCheck();
   } else if (name == html_names::kMinlengthAttr) {
@@ -2268,6 +2270,12 @@ bool HTMLInputElement::IsSwitch() const {
   return RuntimeEnabledFeatures::HTMLSwitchAttributeEnabled() &&
          FormControlType() == FormControlType::kInputCheckbox &&
          FastHasAttribute(html_names::kSwitchAttr);
+}
+
+void HTMLInputElement::CountSwitchUsageIfNeeded() {
+  if (IsSwitch()) {
+    UseCounter::CountWebDXFeature(GetDocument(), WebDXFeature::kSwitchControl);
+  }
 }
 
 bool HTMLInputElement::IsButton() const {

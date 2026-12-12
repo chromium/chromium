@@ -846,6 +846,50 @@ TEST_F(HTMLInputElementTest, SwitchAttributeValuePreservesShadowTree) {
   EXPECT_NE(track, input.UserAgentShadowRoot()->firstChild());
 }
 
+class HTMLInputElementSwitchUseCounterTest
+    : public HTMLInputElementTest,
+      public ::testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         HTMLInputElementSwitchUseCounterTest,
+                         ::testing::Bool());
+
+TEST_P(HTMLInputElementSwitchUseCounterTest, Parsed) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(GetParam());
+  SetBodyContent("<input id=test type=checkbox switch>");
+  EXPECT_EQ(GetParam(), GetDocument().IsWebDXFeatureCounted(
+                            mojom::blink::WebDXFeature::kSwitchControl));
+}
+
+TEST_P(HTMLInputElementSwitchUseCounterTest, ParsedSwitchBeforeType) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(GetParam());
+  SetBodyContent("<input id=test switch type=checkbox>");
+  EXPECT_EQ(GetParam(), GetDocument().IsWebDXFeatureCounted(
+                            mojom::blink::WebDXFeature::kSwitchControl));
+}
+
+TEST_P(HTMLInputElementSwitchUseCounterTest, AttributeAdded) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(GetParam());
+  SetBodyContent("<input id=test type=checkbox>");
+  EXPECT_FALSE(GetDocument().IsWebDXFeatureCounted(
+      mojom::blink::WebDXFeature::kSwitchControl));
+
+  TestElement().setAttribute(html_names::kSwitchAttr, g_empty_atom);
+  EXPECT_EQ(GetParam(), GetDocument().IsWebDXFeatureCounted(
+                            mojom::blink::WebDXFeature::kSwitchControl));
+}
+
+TEST_P(HTMLInputElementSwitchUseCounterTest, TypeChanged) {
+  ScopedHTMLSwitchAttributeForTest switch_attribute(GetParam());
+  SetBodyContent("<input id=test switch>");
+  EXPECT_FALSE(GetDocument().IsWebDXFeatureCounted(
+      mojom::blink::WebDXFeature::kSwitchControl));
+
+  TestElement().setAttribute(html_names::kTypeAttr, AtomicString("checkbox"));
+  EXPECT_EQ(GetParam(), GetDocument().IsWebDXFeatureCounted(
+                            mojom::blink::WebDXFeature::kSwitchControl));
+}
+
 TEST_F(HTMLInputElementTest, ChangingInputTypeCausesShadowRootToBeCreated) {
   GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(
       "<input type='checkbox' />");
