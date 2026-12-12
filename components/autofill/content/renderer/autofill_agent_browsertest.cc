@@ -54,6 +54,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/common/metrics/document_update_reason.h"
+#include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-shared.h"
 #include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-shared.h"
 #include "third_party/blink/public/platform/web_runtime_features.h"
 #include "third_party/blink/public/web/web_autofill_state.h"
@@ -1095,6 +1096,34 @@ TEST_F(AutofillAgentTestWithoutFocusRequiresScroll,
   EXPECT_CALL(autofill_driver(), TextFieldDidScroll).Times(0);
   test_api(autofill_agent())
       .DidChangeScrollOffset(blink::mojom::ScrollType::kUser);
+}
+
+// Tests that DidChangeScrollOffset() does not cancel unrelated AutofillAgent
+// callbacks such as OnTextFieldValueChanged().
+TEST_F(AutofillAgentTestWithoutFocusRequiresScroll,
+       DidChangeScrollOffsetDoesNotCancelOtherCallbacks) {
+  LoadHTML("<form><input id=ff></form>");
+
+  WebFormControlElement field =
+      GetWebElementById("ff").DynamicTo<WebFormControlElement>();
+  ASSERT_TRUE(field);
+  FieldRendererId field_id = form_util::GetFieldRendererId(field);
+  Focus("ff");
+  test_api(autofill_agent())
+      .ShowSuggestions(
+          field, AutofillSuggestionTriggerSource::kFormControlElementClicked,
+          /*form_cache=*/{}, /*password_request=*/std::nullopt);
+
+  GetMainFrame()->NotifyUserActivation(
+      blink::mojom::UserActivationNotificationType::kTest);
+  ExecuteJavaScriptForTests("document.getElementById('ff').value = 'a';");
+  test_api(autofill_agent()).TextFieldValueChanged(field);
+
+  EXPECT_CALL(autofill_driver(), TextFieldValueChanged(_, field_id, _));
+  EXPECT_CALL(autofill_driver(), TextFieldDidScroll(_, field_id));
+  test_api(autofill_agent())
+      .DidChangeScrollOffset(blink::mojom::ScrollType::kUser);
+  task_environment_.RunUntilIdle();
 }
 
 class AutofillAgentTestHidePopupOnScroll : public AutofillAgentTest {
