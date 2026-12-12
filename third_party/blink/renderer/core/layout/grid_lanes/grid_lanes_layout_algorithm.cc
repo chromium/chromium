@@ -778,7 +778,6 @@ LayoutUnit GridLanesLayoutAlgorithm::SetFinalFragmentGeometry(
 
     container_builder_.SetInflowBounds(LogicalRect(offset, size));
   }
-  container_builder_.SetMayHaveDescendantAboveBlockStart(false);
   return block_size;
 }
 

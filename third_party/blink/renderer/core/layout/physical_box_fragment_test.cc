@@ -230,6 +230,17 @@ TEST_F(PhysicalBoxFragmentTest, MayHaveDescendantAboveBlockStartBlockInInline) {
   EXPECT_TRUE(container2.MayHaveDescendantAboveBlockStart());
 }
 
+TEST_F(PhysicalBoxFragmentTest, MayHaveDescendantAboveBlockStartFlowRoot) {
+  SetBodyInnerHTML(R"HTML(
+    <div id="container" style="display: flow-root">
+      <div style="height: 100px"></div>
+      <div style="height: 100px; margin-top: -200px"></div>
+    </div>
+  )HTML");
+  const auto& container = GetPhysicalBoxFragmentByElementId("container");
+  EXPECT_FALSE(container.MayHaveDescendantAboveBlockStart());
+}
+
 TEST_F(PhysicalBoxFragmentTest, OverflowClipMarginVisualBox) {
   SetBodyInnerHTML(R"HTML(
     <style>

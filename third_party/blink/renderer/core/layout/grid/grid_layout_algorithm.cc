@@ -182,7 +182,6 @@ const LayoutResult* GridLayoutAlgorithm::LayoutInternal() {
 
     container_builder_.SetInflowBounds(LogicalRect(offset, size));
   }
-  container_builder_.SetMayHaveDescendantAboveBlockStart(false);
 
   // Grid is slightly different to other layout modes in that the contents of
   // the grid won't change if the initial block size changes definiteness (for

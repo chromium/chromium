@@ -251,14 +251,14 @@ void BoxFragmentBuilder::AddChild(
 #if DCHECK_IS_ON()
   needs_inflow_bounds_explicitly_set_ = relative_insets.has_value();
   needs_may_have_descendant_above_block_start_explicitly_set_ =
-      relative_insets.has_value();
+      relative_insets.has_value() && !is_new_fc_;
 #endif
 
   if (!relative_insets) {
     relative_insets = PhysicalBoxStrut();
     if (box_type_ != PhysicalFragment::BoxType::kInlineBox) {
       if (child.IsLineBox()) {
-        if (child.MayHaveDescendantAboveBlockStart()) [[unlikely]] {
+        if (!is_new_fc_ && child.MayHaveDescendantAboveBlockStart()) {
           may_have_descendant_above_block_start_ = true;
         }
       } else if (child.IsCSSBox()) {
@@ -272,14 +272,16 @@ void BoxFragmentBuilder::AddChild(
         // The |may_have_descendant_above_block_start_| flag is used to
         // determine if a fragment can be re-used when preceding floats are
         // present. This is relatively rare, and is true if:
-        //  - An inflow child is positioned above our block-start edge.
-        //  - Any inflow descendants (within the same formatting-context) which
-        //    *may* have a child positioned above our block-start edge.
-        if ((child_offset.block_offset < LayoutUnit() &&
-             !box_child.IsOutOfFlowPositioned()) ||
-            (!box_child.IsFormattingContextRoot() &&
-             box_child.MayHaveDescendantAboveBlockStart()))
+        //  - We don't establish a new formatting context, and
+        //  - An inflow child is positioned above our block-start edge, or any
+        //    inflow descendants (within the same formatting-context) *may* have
+        //    a child positioned above our block-start edge.
+        if (!is_new_fc_ && ((child_offset.block_offset < LayoutUnit() &&
+                             !box_child.IsOutOfFlowPositioned()) ||
+                            (!box_child.IsFormattingContextRoot() &&
+                             box_child.MayHaveDescendantAboveBlockStart()))) {
           may_have_descendant_above_block_start_ = true;
+        }
       }
 
       // If we are a scroll container, we need to track the maximum bounds of
