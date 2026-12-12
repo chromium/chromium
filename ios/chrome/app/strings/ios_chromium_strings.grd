@@ -525,6 +525,12 @@ Things to consider:
       <message name="IDS_IOS_GEMINI_ACTOR_CONSENT_TITLE" desc="Main title text for the Gemini Actor (Chromium auto browse) Consent page.">
         Get things done with Chromium auto browse
       </message>
+      <message name="IDS_IOS_GEMINI_SETTINGS_AUTO_BROWSE_FOOTER_TEXT" desc="Footer text below the Auto browse toggle in the Gemini Auto Browse settings page explaining what auto browse does. [iOS only]">
+        Gemini in Chromium uses auto browse to work in your tabs and complete tasks you give it. <ph name="BEGIN_LINK">BEGIN_LINK</ph>Learn more<ph name="END_LINK">END_LINK</ph>
+      </message>
+      <message name="IDS_IOS_GEMINI_SETTINGS_AUTO_BROWSE_TOGGLE_TITLE" desc="Title for the toggle switch on the Gemini Auto Browse settings page. [iOS only]">
+        Let Chromium browse for you
+      </message>
       <message name="IDS_IOS_GEMINI_SUGGESTIONS_ADAPT_DESCRIPTION" desc="Description explaining that Chromium adapts suggestions based on user selection or ignoring.">
         If you select or ignore a suggestion, Chromium will adapt to help show you more relevant suggestions in the future.
       </message>

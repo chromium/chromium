@@ -28,6 +28,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kIOSBWGPageContentSetting, true);
   registry->RegisterBooleanPref(prefs::kIOSGeminiCameraSetting, false);
   registry->RegisterBooleanPref(prefs::kIOSGeminiSuggestionsSetting, true);
+  registry->RegisterBooleanPref(prefs::kIOSGeminiAutoBrowseSetting, true);
   registry->RegisterDictionaryPref(prefs::kIOSContextualCueingVerticalUiState);
   registry->RegisterBooleanPref(prefs::kIOSGeminiLiveClosedCaptioningSetting,
                                 false);

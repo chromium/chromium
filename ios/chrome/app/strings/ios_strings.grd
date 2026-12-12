@@ -3571,6 +3571,24 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       <message name="IDS_IOS_GEMINI_ACTUATION_TASK_FAILED_SUBTITLE" desc="Subtitle of the worklog step shown when a Gemini browsing task fails, telling the user that Gemini can't complete the task and that they can try again later. [iOS only]">
         Gemini can’t complete your task at the moment. Try again later.
       </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_CONSIDER_SAFETY_DESCRIPTION" desc="Second point in the 'Things to consider' section of the Gemini Auto Browse settings page, reminding users to use Gemini safely and that they are responsible for Gemini's actions. [iOS only]">
+        Use Gemini carefully and <ph name="BEGIN_LINK">BEGIN_LINK</ph>safely<ph name="END_LINK">END_LINK</ph>. You are responsible for Gemini's actions during a task, including mistakes and <ph name="BEGIN_LINK">BEGIN_LINK</ph>unexpected results<ph name="END_LINK">END_LINK</ph> like purchases.
+      </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_CONSIDER_SHARING_DESCRIPTION" desc="First point in the 'Things to consider' section of the Gemini Auto Browse settings page, explaining that page content and URLs used during a task are shared with Google. [iOS only]">
+        The page content and URLs that Gemini uses during a task will be shared with Google and may be reviewed for safety.
+      </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_THINGS_TO_CONSIDER_HEADER" desc="Header for the 'Things to consider' section in the Gemini Auto Browse settings page. [iOS only]">
+        Things to consider
+      </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_WHEN_ON_HEADER" desc="Header for the 'When on' section in the Gemini Auto Browse settings page. [iOS only]">
+        When on
+      </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_WHEN_ON_STEPS_DESCRIPTION" desc="Second point in the 'When on' section of the Gemini Auto Browse settings page, explaining that Gemini shows its steps, confirms sensitive actions, and can be stopped anytime. [iOS only]">
+        Gemini shows its steps and tries to confirm before taking sensitive ones. You can stop or take over anytime.
+      </message>
+      <message name="IDS_IOS_GEMINI_AUTO_BROWSE_WHEN_ON_TASKS_DESCRIPTION" desc="First point in the 'When on' section of the Gemini Auto Browse settings page, describing examples of tasks Gemini can help with. [iOS only]">
+        Gemini can help you book appointments, create shopping carts, or do other tasks you give it.
+      </message>
       <message name="IDS_IOS_GEMINI_CONFIRMATION_CARD_APPROVE_PLAN_BUTTON" desc="Label of the button on the card Gemini shows in the chat before it starts a browsing task on the user's behalf. Tapping it approves Gemini's plan for the task. [iOS only]">
         Approve plan
       </message>
@@ -3768,6 +3786,9 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL">$2<ex>john.doe@
       </message>
       <message name="IDS_IOS_GEMINI_PROMO_CAROUSEL_SUMMARIZE_TAB_TEXT" desc="Text inside the browser tab in the Summarize carousel slide animation.">
           Market Report
+      </message>
+      <message name="IDS_IOS_GEMINI_SETTINGS_AUTO_BROWSE_TITLE" desc="Title for settings within Gemini related to Auto browse. Used as a section header, settings row title, and subpage title. [iOS only]">
+        Auto browse
       </message>
       <message name="IDS_IOS_GEMINI_SETTINGS_CAMERA_FOOTER_TEXT" desc="The footer text of a camera permission row in the Gemini settings pages.">
         Take photos and share with Gemini to create and remix images.

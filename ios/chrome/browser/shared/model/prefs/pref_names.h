@@ -870,6 +870,10 @@ inline constexpr char kIOSGeminiCameraSetting[] = "ios.gemini.camera.setting";
 inline constexpr char kIOSGeminiSuggestionsSetting[] =
     "ios.gemini.suggestions.setting";
 
+// A boolean specifying whether the Gemini Auto Browse setting is enabled.
+inline constexpr char kIOSGeminiAutoBrowseSetting[] =
+    "ios.gemini.auto_browse.setting";
+
 // A dictionary storing per-vertical UI state (consecutive Message ignores,
 // whether a Message was accepted, and whether the vertical permanently switched
 // from Message UI to Omnibox Chip UI) for contextual cueing.
