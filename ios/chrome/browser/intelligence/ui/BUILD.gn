@@ -4,13 +4,19 @@
 
 source_set("constants") {
   sources = [ "intelligence_ui_constants.h" ]
-  frameworks = [ "CoreGraphics.framework" ]
+  frameworks = [
+    "CoreGraphics.framework",
+    "Foundation.framework",
+  ]
+}
+
+bundle_data("lottie_resources") {
+  sources = [ "resources/intelligence_header_spinner.json" ]
+  outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
 }
 
 source_set("ui") {
   sources = [
-    "gradient_activity_indicator_view.h",
-    "gradient_activity_indicator_view.mm",
     "intelligence_header_configuration.h",
     "intelligence_header_configuration.mm",
     "intelligence_header_item.h",
@@ -20,31 +26,28 @@ source_set("ui") {
   ]
   deps = [
     ":constants",
+    ":lottie_resources",
     "//base",
     "//ios/chrome/browser/shared/ui:buildflags",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
+    "//ios/public/provider/chrome/browser/lottie:lottie_animation_api",
   ]
-  frameworks = [
-    "QuartzCore.framework",
-    "UIKit.framework",
-  ]
+  frameworks = [ "UIKit.framework" ]
 }
 
 source_set("unit_tests") {
   testonly = true
   sources = [ "intelligence_header_view_unittest.mm" ]
   deps = [
+    ":constants",
     ":ui",
     "//base",
     "//ios/chrome/browser/shared/ui/symbols",
     "//ios/chrome/test/app:test_support",
     "//testing/gtest",
   ]
-  frameworks = [
-    "QuartzCore.framework",
-    "UIKit.framework",
-  ]
+  frameworks = [ "UIKit.framework" ]
 }

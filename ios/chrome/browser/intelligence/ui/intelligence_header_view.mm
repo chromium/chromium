@@ -4,10 +4,10 @@
 
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_view.h"
 
+#import "base/apple/bundle_locations.h"
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/notreached.h"
-#import "ios/chrome/browser/intelligence/ui/gradient_activity_indicator_view.h"
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_item.h"
 #import "ios/chrome/browser/intelligence/ui/intelligence_ui_constants.h"
 #import "ios/chrome/browser/shared/ui/buildflags.h"
@@ -16,8 +16,14 @@
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/button_util.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
+#import "ios/public/provider/chrome/browser/lottie/lottie_animation_api.h"
+#import "ios/public/provider/chrome/browser/lottie/lottie_animation_configuration.h"
 
 namespace {
+
+// Name of the Lottie animation displayed around the leading icon while active.
+NSString* const kActivityIndicatorAnimationName =
+    @"intelligence_header_spinner";
 
 // Layout dimensions.
 const CGFloat kInnerContentSize = 32.0;
@@ -220,7 +226,7 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
 @implementation IntelligenceHeaderView {
   UIView* _iconContainer;
   UIImageView* _imageView;
-  GradientActivityIndicatorView* _activityIndicator;
+  id<LottieAnimation> _activityIndicator;
 
   UILabel* _titleLabel;
   UILabel* _subtitleLabel;
@@ -293,10 +299,12 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   _activity = activity;
   switch (_activity) {
     case IntelligenceHeaderActivity::kIdle:
-      [_activityIndicator stopAnimating];
+      [_activityIndicator stop];
+      [_activityIndicator animationView].hidden = YES;
       break;
     case IntelligenceHeaderActivity::kActive:
-      [_activityIndicator startAnimating];
+      [_activityIndicator animationView].hidden = NO;
+      [_activityIndicator play];
       break;
   }
 }
@@ -375,10 +383,23 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   _imageView.translatesAutoresizingMaskIntoConstraints = NO;
   [_iconContainer addSubview:_imageView];
 
-  _activityIndicator =
-      [[GradientActivityIndicatorView alloc] initWithFrame:CGRectZero];
-  _activityIndicator.translatesAutoresizingMaskIntoConstraints = NO;
-  [_iconContainer addSubview:_activityIndicator];
+  LottieAnimationConfiguration* animationConfig =
+      [[LottieAnimationConfiguration alloc] init];
+  animationConfig.animationName = kActivityIndicatorAnimationName;
+  animationConfig.bundle = base::apple::FrameworkBundle();
+  animationConfig.shouldLoop = YES;
+  _activityIndicator = ios::provider::GenerateLottieAnimation(animationConfig);
+  UIView* activityIndicatorView = [_activityIndicator animationView];
+  activityIndicatorView.translatesAutoresizingMaskIntoConstraints = NO;
+  activityIndicatorView.contentMode = UIViewContentModeScaleAspectFit;
+  activityIndicatorView.userInteractionEnabled = NO;
+  activityIndicatorView.isAccessibilityElement = YES;
+  activityIndicatorView.accessibilityTraits =
+      UIAccessibilityTraitUpdatesFrequently;
+  activityIndicatorView.accessibilityIdentifier =
+      kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier;
+  activityIndicatorView.hidden = YES;
+  [_iconContainer addSubview:activityIndicatorView];
 
   _titleLabel = [[UILabel alloc] init];
   _titleLabel.font =
@@ -438,8 +459,9 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
       .active = YES;
   AddSameCenterConstraints(_imageView, _iconContainer);
   AddSquareConstraints(_imageView, kLogoSize);
-  AddSameCenterConstraints(_activityIndicator, _imageView);
-  AddSquareConstraints(_activityIndicator, kSpinnerSize);
+  UIView* activityIndicatorView = [_activityIndicator animationView];
+  AddSameCenterConstraints(activityIndicatorView, _imageView);
+  AddSquareConstraints(activityIndicatorView, kSpinnerSize);
 }
 
 // Applies the content margins matching `density`. The vertical margins are

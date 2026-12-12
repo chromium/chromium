@@ -4,12 +4,10 @@
 
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_view.h"
 
-#import <QuartzCore/QuartzCore.h>
-
 #import "base/apple/foundation_util.h"
-#import "ios/chrome/browser/intelligence/ui/gradient_activity_indicator_view.h"
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_configuration.h"
 #import "ios/chrome/browser/intelligence/ui/intelligence_header_item.h"
+#import "ios/chrome/browser/intelligence/ui/intelligence_ui_constants.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -41,7 +39,6 @@ using chrome_test_util::FindViewById;
 
 constexpr CGFloat kIconPointSize = 14.0;
 constexpr CGFloat kTestHeaderWidth = 360.0;
-constexpr CGFloat kTestWindowDimension = 300.0;
 
 NSString* const kTestTitle = @"Assistant";
 NSString* const kTestSubtitle = @"Sharing current page";
@@ -122,10 +119,11 @@ TEST_F(IntelligenceHeaderViewTest,
   EXPECT_NSNE(icon_view.image, custom_icon);
 }
 
-// Tests that `activity` toggles the `GradientActivityIndicatorView` visibility.
+// Tests that `activity` toggles the activity indicator visibility.
 TEST_F(IntelligenceHeaderViewTest, ActivityTogglesActivityIndicator) {
-  GradientActivityIndicatorView* indicator =
-      FindViewByClass<GradientActivityIndicatorView>(header_view_);
+  UIView* indicator =
+      FindViewById(header_view_,
+                   kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier);
   ASSERT_NE(indicator, nil);
   EXPECT_TRUE(indicator.hidden);
 
@@ -136,33 +134,6 @@ TEST_F(IntelligenceHeaderViewTest, ActivityTogglesActivityIndicator) {
   header_view_.activity = IntelligenceHeaderActivity::kIdle;
   EXPECT_EQ(header_view_.activity, IntelligenceHeaderActivity::kIdle);
   EXPECT_TRUE(indicator.hidden);
-}
-
-// Tests that `GradientActivityIndicatorView` keeps its Core Animation layers
-// animating when detached from and reattached to a `UIWindow`.
-TEST_F(IntelligenceHeaderViewTest,
-       ActivityIndicatorAnimationsPersistAcrossWindowDetach) {
-  UIWindow* window =
-      [[UIWindow alloc] initWithFrame:CGRectMake(0.0, 0.0, kTestWindowDimension,
-                                                 kTestWindowDimension)];
-  [window addSubview:header_view_];
-  header_view_.activity = IntelligenceHeaderActivity::kActive;
-
-  GradientActivityIndicatorView* indicator =
-      FindViewByClass<GradientActivityIndicatorView>(header_view_);
-  ASSERT_NE(indicator, nil);
-  CALayer* gradient_layer = indicator.layer.sublayers.firstObject;
-  ASSERT_NE(gradient_layer, nil);
-  ASSERT_NE(gradient_layer.mask, nil);
-  EXPECT_GT(gradient_layer.animationKeys.count, 0u);
-  EXPECT_GT(gradient_layer.mask.animationKeys.count, 0u);
-
-  // Detach and reattach `header_view_` while `activity` remains `kActive`.
-  [header_view_ removeFromSuperview];
-  [window addSubview:header_view_];
-
-  EXPECT_GT(gradient_layer.animationKeys.count, 0u);
-  EXPECT_GT(gradient_layer.mask.animationKeys.count, 0u);
 }
 
 // Tests that `reset` clears content and accessories while preserving `density`.
@@ -429,8 +400,9 @@ TEST_F(IntelligenceHeaderViewTest,
   EXPECT_EQ(header_view_.primaryItem, primary_v1);
   EXPECT_NSEQ(header_view_.secondaryItems, @[ secondary_v1 ]);
 
-  GradientActivityIndicatorView* indicator =
-      FindViewByClass<GradientActivityIndicatorView>(header_view_);
+  UIView* indicator =
+      FindViewById(header_view_,
+                   kIntelligenceHeaderActivityIndicatorAccessibilityIdentifier);
   ASSERT_NE(indicator, nil);
   EXPECT_FALSE(indicator.hidden);
 
