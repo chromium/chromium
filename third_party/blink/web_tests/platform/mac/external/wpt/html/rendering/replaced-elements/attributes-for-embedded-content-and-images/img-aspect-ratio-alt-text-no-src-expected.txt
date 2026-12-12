@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] An image without src that renders alt text does not shrink its min-content width below its alt text
+  assert_between_inclusive: expected a number greater than or equal to 24 and less than or equal to 59.984375 but got 23.984375
+[FAIL] An image without src that renders alt text does not shrink its automatic minimum size in a flex container below its alt text
+  assert_between_inclusive: expected a number greater than or equal to 24 and less than or equal to 59.984375 but got 23.984375
+Harness: the test ran to completion.
+
