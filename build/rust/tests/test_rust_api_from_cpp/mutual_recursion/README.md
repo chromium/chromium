@@ -63,13 +63,20 @@ Notes:
 * `:parity` has `public_deps` on `:parity_headers`.  Therefore C++ callers
   can keep depending on `:parity` (and including `parity.h`), and every header
   is listed in only one target.
+* If `:parity` has both public and internal headers, keep all headers in
+  `:parity_headers`, list the public headers in `:parity_headers`'s `public`,
+  and add `friend = [ ":parity" ]`.  This keeps `:parity` headerless so
+  `check_includes_strict` continues to let dependents include headers from
+  `:parity_headers` while restricting internal headers to `:parity`.
 * `public_deps` and `public_configs` that the headers need belong on
   `:parity_headers` (and `:parity` gets them through its `public_deps`).
-  `deps` that only the `.cc` files need stay on `:parity`.  If the headers
-  `#include` headers from other targets, then these targets need to be
-  `public_deps` of `:parity_headers`.  Otherwise Crubit may not be able to
-  parse the headers (because it only gets the `public_configs` that reach it
-  through `bindings_target`).
+  `deps` that only the `.cc` files need stay on `:parity`; under
+  `check_includes_strict`, `:parity` should also list `:parity_headers`'s
+  `public_deps` in its own private `deps` if its `.cc` files `#include` headers
+  from them.  If the headers `#include` headers from other targets, then these
+  targets need to be `public_deps` of `:parity_headers`.  Otherwise Crubit may
+  not be able to parse the headers (because it only gets the `public_configs`
+  that reach it through `bindings_target`).
 * The definitions come from `:parity`.  Therefore every executable (e.g. an
   `.exe` or a component / `.dll` / `.so`) that uses the Rust code also needs
   to depend on `:parity` (see `:rust_unittests` in `BUILD.gn`).  A target that

@@ -7,7 +7,7 @@
 # LSC Context: https://docs.google.com/document/d/1LuFqCJwtzZHuLfoj9yuupZnlCqwnbDXBgmF70tCwxDE
 allow_circular_includes_from_untriaged = [
   "//ash:ash",
-  "//base:base",
+  "//base:base_headers",
   "//build/rust/tests/test_cxx_circular:test_cxx_circular_cxx_generated",
   "//chrome/browser/android:android",
   "//chrome/browser/apps/app_preload_service:app_preload_service",

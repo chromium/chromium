@@ -19,7 +19,6 @@ no_check_generated_targets_untriaged = [
   "//android_webview:libwebviewchromium__jni_registration_source_set",
   "//ash/public/cpp/app_list/vector_icons:vector_icons",
   "//ash/resources/vector_icons:vector_icons",
-  "//base/logging/rust_logger:rust_logger_cxx_generated",
   "//base/tracing/protos:chrome_track_event_resources",
   "//base/tracing/protos:chrome_track_event_zero",
   "//base:base_i18n_perftests__library__jni_registration_source_set",

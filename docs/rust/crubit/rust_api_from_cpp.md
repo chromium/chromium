@@ -451,8 +451,8 @@ public headers that `#include` headers from private `deps`.
 
 Correct dependencies can expose a dependency cycle when Rust code is added in
 the middle of a C++ target, and this Rust code calls back into the same C++
-target.  For example, `//base` has such Rust code (it uses `cxx` rather than
-Crubit, but the dependencies are the same):
+target.  For example, `//base` has such Rust code (it calls back into C++
+through `cxx` rather than Crubit, but the dependencies are the same):
 
 * `logging::InitLogging` (in `base/logging.cc`, in `//base`) calls the Rust
   function `init_rust_logging` (in `base/logging/rust_logger/lib.rs`, in
@@ -465,16 +465,20 @@ Crubit, but the dependencies are the same):
   `//base/logging/rust_logger` needs headers from `//base`, but it can't
   depend on `//base`.
 
+`//base` breaks this cycle with a headers-only target (`//base:base_headers`;
+see https://crrev.com/c/8752581 and the last option below).
+
 `cxx` doesn't parse C++ headers when it generates bindings, so missing
 dependencies of `cxx` bindings can go unnoticed (see
 `no_check_generated_targets` in [`//.gn`](/.gn)).  Crubit parses the headers,
 so these dependencies have to be declared.  Therefore a migration from `cxx` to
-Crubit may expose pre-existing dependency problems like the one above.
+Crubit may expose pre-existing dependency problems (e.g. hidden dependency
+cycles like the one above).
 
 There is no cycle when Rust only calls C++ APIs from lower layers (e.g. when
 Rust code in `//content/browser` calls APIs from `//base`).
 
-There are three ways to fix a dependency cycle:
+There are three options to fix a dependency cycle:
 
 * Restructure the code, so that Rust doesn't call back into the big target.
   For example, C++ can pass in the data that Rust needs, or pass a callback.
