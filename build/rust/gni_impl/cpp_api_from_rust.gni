@@ -38,8 +38,8 @@ import("//build/rust/gni_impl/crubit_shared_args.gni")
 #     Path where the generated `.h` file should be written.
 #
 #   original_attributes
-#     The original `cc_bindings_from_rs = { ... }` dictionary (the value of
-#     the `cc_bindings_from_rs` attribute of a target like
+#     The original `cpp_api_from_rust = { ... }` dictionary (the value of
+#     the `cpp_api_from_rust` attribute of a target like
 #     `rust_static_library`).
 #
 #   sources
@@ -272,9 +272,6 @@ template("cpp_api_from_rust") {
                              "deps",
                              "testonly",
                            ])
-    if (!defined(deps)) {
-      deps = []
-    }
     deps += [
       ":$_action_target_name",
       "//build/rust/crubit:cpp_api_from_rust_bindings_rs_deps",
@@ -293,8 +290,8 @@ template("cpp_api_from_rust") {
     # crates of a prebuilt Rust standard library.  This is why
     # `_h_target_name` is used as `_crate_name_base` below.)
     _crate_name_base = _h_target_name
-    _crate_name_suffix =
-        string_hash(get_label_info(_crate_name_base, "label_with_toolchain"))
+    _crate_name_suffix = string_hash(
+            get_label_info(":${_crate_name_base}", "label_with_toolchain"))
     crate_name = "${_crate_name_base}_crubit_${_crate_name_suffix}"
     output_name = crate_name
 
