@@ -17,10 +17,6 @@
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/accelerators/accelerator_map.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/base/ui_base_features.h"
-#endif
-
 namespace ui {
 
 // AcceleratorManger handles processing of accelerators. A delegate may be
@@ -101,11 +97,7 @@ class COMPONENT_EXPORT(UI_BASE) AcceleratorManager {
   bool IsEmpty() const { return accelerators_.empty(); }
 
 #if BUILDFLAG(IS_CHROMEOS)
-  void SetUsePositionalLookup(bool use_positional_lookup) {
-    CHECK(::features::IsImprovedKeyboardShortcutsEnabled(),
-          base::NotFatalUntil::M163);
-    accelerators_.set_use_positional_lookup(use_positional_lookup);
-  }
+  void SetUsePositionalLookup(bool use_positional_lookup);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
  private:

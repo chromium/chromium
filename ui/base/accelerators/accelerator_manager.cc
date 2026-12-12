@@ -10,6 +10,11 @@
 
 #include "base/check.h"
 #include "base/logging.h"
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ui/base/ui_base_features.h"
+#endif
 
 namespace ui {
 
@@ -111,6 +116,14 @@ bool AcceleratorManager::HasPriorityHandler(
   const AcceleratorTargetInfo* target_info = accelerators_.Find(accelerator);
   return target_info && target_info->HasPriorityHandler();
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+void AcceleratorManager::SetUsePositionalLookup(bool use_positional_lookup) {
+  CHECK(::features::IsImprovedKeyboardShortcutsEnabled(),
+        base::NotFatalUntil::M163);
+  accelerators_.set_use_positional_lookup(use_positional_lookup);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 AcceleratorManager::AcceleratorTargetInfo::AcceleratorTargetInfo() = default;
 

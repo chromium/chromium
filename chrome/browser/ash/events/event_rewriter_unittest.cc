@@ -53,6 +53,7 @@
 #include "ui/base/ime/ash/mock_input_method_manager_impl.h"
 #include "ui/base/ime/ash/scoped_input_method_manager_for_testing.h"
 #include "ui/base/shortcut_mapping_pref_delegate.h"
+#include "ui/base/ui_base_features.h"
 #include "ui/events/ash/caps_lock_event_rewriter.h"
 #include "ui/events/ash/discard_key_event_rewriter.h"
 #include "ui/events/ash/event_rewriter_ash.h"
