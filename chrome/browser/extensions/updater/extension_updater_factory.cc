@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/updater/extension_updater_factory.h"
 
 #include "chrome/browser/extensions/corrupted_extension_reinstaller_factory.h"
+#include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/external_install_manager_factory.h"
 #include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
@@ -51,6 +52,7 @@ ExtensionUpdaterFactory::ExtensionUpdaterFactory()
               .Build()) {
   DependsOn(CorruptedExtensionReinstallerFactory::GetInstance());
   DependsOn(DelayedInstallManagerFactory::GetInstance());
+  DependsOn(ExtensionManagementFactory::GetInstance());
   DependsOn(ExtensionPrefsFactory::GetInstance());
   DependsOn(ExtensionRegistrarFactory::GetInstance());
   DependsOn(ExtensionRegistryFactory::GetInstance());

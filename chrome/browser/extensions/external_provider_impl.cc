@@ -54,6 +54,7 @@
 #include "extensions/browser/external_install_info.h"
 #include "extensions/browser/external_provider_interface.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
+#include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/pref_names.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"
@@ -267,34 +268,18 @@ void ExternalProviderImpl::RetrieveExtensionsFromPrefs(
   InstallStageTracker* install_stage_tracker =
       InstallStageTrackerFactory::GetForBrowserContext(profile_);
 
-  // Restrict this check to enterprise policy download providers (where
-  // crx_location_ is kInvalidLocation and download_location_ is a policy
-  // download location for forced or recommended extensions).
-  bool is_download_policy_provider =
-      crx_location_ == ManifestLocation::kInvalidLocation &&
-      (download_location_ == ManifestLocation::kExternalPolicyDownload ||
-       download_location_ == ManifestLocation::kExternalPrefDownload);
   ExtensionManagement* extension_management =
       ExtensionManagementFactory::GetForBrowserContext(profile_);
   CHECK(extension_management);
 
+  const bool check_low_trust_block =
+      (download_location_ == ManifestLocation::kExternalPolicyDownload ||
+       download_location_ == ManifestLocation::kExternalPrefDownload) &&
+      extension_management->IsDseNtpOverrideBlockingActive();
+
   // Discover all the extensions this provider has.
   for (auto pref : *prefs_) {
     const std::string& extension_id = pref.first;
-
-    if (is_download_policy_provider &&
-        extension_management->IsExtensionBlockedByLowTrust(extension_id)) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-      PolicyDseNtpOverrideMetricsReporter::LogBlockAction(
-          LowTrustPolicyBlockAction::kSkippedDownload);
-#endif
-      LOG_POLICY(INFO, POLICY_PROCESSING)
-          << "[BlockLowTrustExtension] Skipped update download for policy "
-             "extension "
-          << extension_id
-          << ": Extension is blocked in a low-trust environment.";
-      continue;
-    }
 
 #if BUILDFLAG(IS_CHROMEOS)
     if (extension_id == kCameraAppId) {
@@ -569,6 +554,34 @@ void ExternalProviderImpl::RetrieveExtensionsFromPrefs(
                      << extension_id.c_str() << ".  Key " << kExternalUpdateUrl
                      << " has value \"" << *external_update_url
                      << "\", which is not a valid URL.";
+        continue;
+      }
+
+      // Avoid re-downloading CRXs already cached as low-trust-blocked.
+      if (check_low_trust_block &&
+          extension_management->IsExtensionBlockedByLowTrust(extension_id) &&
+          extension_management->IsPolicyDownload(download_location_,
+                                                 extension_id)) {
+        // Record metrics and failure state only for pure policy download
+        // providers (`crx_location_` == `kInvalidLocation`) so dual-listed
+        // registry/pref providers do not double-count.
+        if (crx_location_ == ManifestLocation::kInvalidLocation) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+          PolicyDseNtpOverrideMetricsReporter::LogBlockAction(
+              LowTrustPolicyBlockAction::kSkippedDownload);
+#endif
+          if (download_location_ == ManifestLocation::kExternalPolicyDownload) {
+            install_stage_tracker->ReportCrxInstallError(
+                extension_id,
+                InstallStageTracker::FailureReason::CRX_INSTALL_ERROR_DECLINED,
+                CrxInstallErrorDetail::DISALLOWED_BY_POLICY);
+          }
+          LOG_POLICY(INFO, POLICY_PROCESSING)
+              << "[BlockLowTrustExtension] Skipped update download for policy "
+                 "extension "
+              << extension_id
+              << ": Extension is blocked in a low-trust environment.";
+        }
         continue;
       }
       external_update_url_extensions->emplace_back(

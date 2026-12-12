@@ -50,8 +50,11 @@ std::string InstallStageTracker::GetFormattedInstallationData(
   if (data.install_error_detail) {
     str << "; install_error_detail: "
         << static_cast<int>(data.install_error_detail.value());
+    // `extension_type` is unset when an install is declined before a CRX is
+    // unpacked (e.g. a cached low-trust block skipping the download).
     if (data.install_error_detail.value() ==
-        CrxInstallErrorDetail::DISALLOWED_BY_POLICY) {
+            CrxInstallErrorDetail::DISALLOWED_BY_POLICY &&
+        data.extension_type) {
       str << "; extension_type: "
           << static_cast<int>(data.extension_type.value());
     }

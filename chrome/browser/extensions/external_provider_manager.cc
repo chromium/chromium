@@ -547,14 +547,8 @@ bool ExternalProviderManager::CheckForAndMaybeBlockPolicyTakeover(
     return false;
   }
 
-  // Is the incoming request trying to install a policy extension?
-  bool is_incoming_forced = Manifest::IsPolicyLocation(info.download_location);
-  bool is_incoming_recommended =
-      info.download_location == ManifestLocation::kExternalPrefDownload &&
-      extension_management->IsForcedOrRecommendedInstallConfigured(
-          info.extension_id, info.update_url.spec());
-
-  if (!is_incoming_forced && !is_incoming_recommended) {
+  if (!extension_management->IsPolicyDownload(info.download_location,
+                                              info.extension_id)) {
     return false;
   }
 

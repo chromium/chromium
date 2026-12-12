@@ -111,6 +111,16 @@
 #include "extensions/browser/load_error_reporter.h"
 #endif
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#include "base/test/scoped_feature_list.h"
+#include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/extensions/extension_management.h"
+#include "chrome/browser/extensions/extension_management_test_util.h"
+#include "chrome/browser/extensions/low_trust_policy_install_block_manager.h"
+#include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
+#endif
+
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 using base::Time;
@@ -2605,6 +2615,211 @@ TEST_F(ExtensionUpdaterTest, TestUpdatingDisabledExtensions) {
   updater.Start();
   updater.CheckNow(ExtensionUpdater::CheckParams());
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+class ExtensionUpdaterTestWithLowTrust : public ExtensionUpdaterTest {
+ public:
+  ExtensionUpdaterTestWithLowTrust() {
+    feature_list_.InitAndEnableFeature(kBlockPolicyDseNtpOverridesInLowTrust);
+  }
+
+  void SetUp() override {
+    ExtensionUpdaterTest::SetUp();
+    platform_management_.emplace(
+        policy::ManagementServiceFactory::GetForPlatform(),
+        policy::EnterpriseManagementAuthority::NONE);
+    profile_management_.emplace(
+        policy::ManagementServiceFactory::GetForProfile(profile()),
+        policy::EnterpriseManagementAuthority::NONE);
+  }
+
+  void TearDown() override {
+    profile_management_.reset();
+    platform_management_.reset();
+    ExtensionUpdaterTest::TearDown();
+  }
+
+ protected:
+  static constexpr char kUpdateUrl[] =
+      "https://clients2.google.com/service/update2/crx";
+
+  void ConfigureAutoInstallPolicy(const ExtensionId& id, bool forced) {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(profile()->AsTestingProfile()->GetTestingPrefService());
+    pref_updater.SetIndividualExtensionAutoInstalled(id, kUpdateUrl, forced);
+  }
+
+  void MarkLowTrustBlocked(const ExtensionId& id) {
+    ExtensionManagementFactory::GetForBrowserContext(profile())
+        ->low_trust_block_manager()
+        ->MarkBlocked(id, BlockedExtensionInfo{
+                              .override_type = util::DseNtpOverrideType::kDse,
+                              .update_url = kUpdateUrl});
+  }
+
+  bool AddPendingExternal(const ExtensionId& id, ManifestLocation location) {
+    return PendingExtensionManager::Get(profile())->AddFromExternalUpdateUrl(
+        id, std::string(), GURL(kUpdateUrl), location, Extension::NO_FLAGS,
+        /*mark_acknowledged=*/false);
+  }
+
+ private:
+  ExtensionUpdater::ScopedSkipScheduledCheckForTest skip_scheduled_checks_;
+  base::test::ScopedFeatureList feature_list_;
+  std::optional<policy::ScopedManagementServiceOverrideForTesting>
+      platform_management_;
+  std::optional<policy::ScopedManagementServiceOverrideForTesting>
+      profile_management_;
+};
+
+// Verifies that low-trust-blocked pending policy installs are skipped during
+// update checks while non-policy external installs and preserved user copies
+// still update, and that restoring trust resumes checking all extensions.
+TEST_F(ExtensionUpdaterTestWithLowTrust,
+       BlockedPendingPolicyExtensionsSkipped) {
+  using ::testing::Field;
+  using ::testing::Key;
+  using ::testing::UnorderedElementsAre;
+
+  const ExtensionId forced_id = crx_file::id_util::GenerateId("forced");
+  const ExtensionId recommended_id =
+      crx_file::id_util::GenerateId("recommended");
+  const ExtensionId external_only_id =
+      crx_file::id_util::GenerateId("external_only");
+
+  // Simulate an existing user install preserved after a blocked takeover.
+  ExtensionList installed_extensions;
+  CreateTestExtensions(/*id=*/1, /*count=*/1, &installed_extensions,
+                       /*update_url=*/nullptr, ManifestLocation::kInternal);
+  ASSERT_EQ(1u, installed_extensions.size());
+  const ExtensionId installed_user_id = installed_extensions[0]->id();
+  SetExtensions(installed_extensions, ExtensionList());
+
+  ConfigureAutoInstallPolicy(forced_id, /*forced=*/true);
+  ConfigureAutoInstallPolicy(recommended_id, /*forced=*/false);
+  for (const ExtensionId& id :
+       {forced_id, recommended_id, external_only_id, installed_user_id}) {
+    MarkLowTrustBlocked(id);
+  }
+
+  ASSERT_TRUE(
+      AddPendingExternal(forced_id, ManifestLocation::kExternalPolicyDownload));
+  ASSERT_TRUE(AddPendingExternal(recommended_id,
+                                 ManifestLocation::kExternalPrefDownload));
+  ASSERT_TRUE(AddPendingExternal(external_only_id,
+                                 ManifestLocation::kExternalPrefDownload));
+
+  // Route pending extensions through `MockUpdateService::StartUpdateCheck()`.
+  base::AutoReset<bool> use_update_service =
+      ExtensionUpdater::GetScopedUseUpdateServiceForTesting();
+  ExtensionDownloaderTestHelper helper;
+  TestDownloaderFactory factory(helper.url_loader_factory());
+  NiceMock<MockUpdateService> update_service;
+  ExtensionUpdater updater(profile());
+  updater.InitAndEnable(extension_prefs(), pref_service(), kUpdateFrequency,
+                        nullptr, factory.GetDownloaderFactory());
+  OverrideUpdateService(&updater, &update_service);
+  updater.Start();
+
+  // Low-trust: pending policy installs are filtered out.
+  EXPECT_CALL(
+      update_service,
+      StartUpdateCheck(Field(&ExtensionUpdateCheckParams::update_info,
+                             UnorderedElementsAre(Key(external_only_id),
+                                                  Key(installed_user_id))),
+                       _, _));
+  updater.CheckNow(ExtensionUpdater::CheckParams());
+  Mock::VerifyAndClearExpectations(&update_service);
+
+  // Trusted: all four extensions are checked.
+  policy::ScopedManagementServiceOverrideForTesting trusted_profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  EXPECT_CALL(update_service,
+              StartUpdateCheck(
+                  Field(&ExtensionUpdateCheckParams::update_info,
+                        UnorderedElementsAre(
+                            Key(forced_id), Key(recommended_id),
+                            Key(external_only_id), Key(installed_user_id))),
+                  _, _));
+  updater.CheckNow(ExtensionUpdater::CheckParams());
+}
+
+// Verifies that failed installs evict low-trust-blocked policy downloads from
+// `PendingExtensionManager` while keeping transient failures and non-policy
+// external installs pending.
+TEST_F(ExtensionUpdaterTestWithLowTrust,
+       OnInstallerDoneEvictsBlockedPendingPolicyInstall) {
+  const ExtensionId forced_id = crx_file::id_util::GenerateId("forced");
+  const ExtensionId recommended_id =
+      crx_file::id_util::GenerateId("recommended");
+  const ExtensionId transient_error_id =
+      crx_file::id_util::GenerateId("transient_error");
+  const ExtensionId external_only_id =
+      crx_file::id_util::GenerateId("external_only");
+
+  ConfigureAutoInstallPolicy(forced_id, /*forced=*/true);
+  ConfigureAutoInstallPolicy(recommended_id, /*forced=*/false);
+  ConfigureAutoInstallPolicy(transient_error_id, /*forced=*/true);
+  ASSERT_TRUE(
+      AddPendingExternal(forced_id, ManifestLocation::kExternalPolicyDownload));
+  ASSERT_TRUE(AddPendingExternal(recommended_id,
+                                 ManifestLocation::kExternalPrefDownload));
+  ASSERT_TRUE(AddPendingExternal(transient_error_id,
+                                 ManifestLocation::kExternalPolicyDownload));
+  ASSERT_TRUE(AddPendingExternal(external_only_id,
+                                 ManifestLocation::kExternalPrefDownload));
+
+  // Simulate low-trust declines recorded during `UserMayInstall()`; leave
+  // `transient_error_id` unblocked to verify non-low-trust errors retry.
+  for (const ExtensionId& id : {forced_id, recommended_id, external_only_id}) {
+    MarkLowTrustBlocked(id);
+  }
+
+  TestCrxInstallerFactory crx_installer_factory;
+  ExtensionUpdater updater(profile());
+  updater.InitAndEnable(extension_prefs(), pref_service(), kUpdateFrequency,
+                        nullptr, ExtensionDownloader::Factory());
+  updater.set_crx_installer_factory_for_test(&crx_installer_factory);
+  updater.Start();
+
+  auto run_failed_install = [&](const ExtensionId& id,
+                                const CrxInstallError& error) {
+    SCOPED_TRACE(id);
+    auto fake_installer = base::MakeRefCounted<FakeCrxInstaller>(profile());
+    crx_installer_factory.AddFakeCrxInstaller(id, fake_installer);
+
+    CRXFileInfo file(base::FilePath(FILE_PATH_LITERAL("test.crx")),
+                     crx_file::VerifierFormat::CRX3);
+    file.extension_id = id;
+    base::RunLoop run_loop;
+    static_cast<ExtensionDownloaderDelegate*>(&updater)
+        ->OnExtensionDownloadFinished(
+            file, /*file_ownership_passed=*/false, GURL(),
+            ExtensionDownloaderDelegate::PingResult(), /*request_ids=*/{},
+            base::IgnoreArgs<bool>(run_loop.QuitClosure()));
+    fake_installer->RunInstallerCallbacks(error);
+    run_loop.Run();
+  };
+
+  const CrxInstallError policy_declined(
+      CrxInstallErrorType::DECLINED,
+      CrxInstallErrorDetail::DISALLOWED_BY_POLICY);
+  const CrxInstallError transient_error(CrxInstallErrorType::OTHER,
+                                        CrxInstallErrorDetail::NONE);
+
+  run_failed_install(forced_id, policy_declined);
+  run_failed_install(recommended_id, policy_declined);
+  run_failed_install(transient_error_id, transient_error);
+  run_failed_install(external_only_id, policy_declined);
+
+  auto* pending_manager = PendingExtensionManager::Get(profile());
+  EXPECT_FALSE(pending_manager->IsIdPending(forced_id));
+  EXPECT_FALSE(pending_manager->IsIdPending(recommended_id));
+  EXPECT_TRUE(pending_manager->IsIdPending(transient_error_id));
+  EXPECT_TRUE(pending_manager->IsIdPending(external_only_id));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
 // crbug.com/40137079: Tests that removely disabled extensions that are part of
 // the blocklisted extensions are still receive updates.

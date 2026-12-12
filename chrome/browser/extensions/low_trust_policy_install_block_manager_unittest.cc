@@ -30,12 +30,17 @@
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/browser/test_extension_prefs.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/mojom/manifest.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/extensions/policy_dse_ntp_override_metrics_reporter.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "extensions/browser/pending_extension_manager.h"
+#include "url/gurl.h"
 #endif
 
 namespace extensions {
@@ -77,6 +82,10 @@ class LowTrustPolicyInstallBlockManagerTest : public testing::Test {
 
  protected:
   PrefService* pref_service() { return test_prefs_->prefs()->pref_service(); }
+  TestingProfile* profile() {
+    return Profile::FromBrowserContext(test_prefs_->browser_context())
+        ->AsTestingProfile();
+  }
   LowTrustPolicyInstallBlockManager* manager() { return manager_.get(); }
 
   // Populates the preference store with a representative set of entries for
@@ -213,6 +222,97 @@ TEST_F(LowTrustPolicyInstallBlockManagerTest, CleanupStaleRecords) {
       LowTrustPolicyBlockAction::kCacheClearedOnTtlExpiration, 5);
 #endif
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+// Verifies that `MarkBlocked()` does not mutate pending state and that
+// `EvictPendingPolicyInstall()` evicts only blocked policy downloads while
+// low-trust blocking is active.
+TEST_F(LowTrustPolicyInstallBlockManagerTest, EvictPendingPolicyInstall) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBlockPolicyDseNtpOverridesInLowTrust);
+
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::NONE);
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::NONE);
+
+  constexpr char kForcedId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  constexpr char kRecommendedId[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  constexpr char kUnblockedForcedId[] = "cccccccccccccccccccccccccccccccc";
+  constexpr char kExternalOnlyId[] = "dddddddddddddddddddddddddddddddd";
+  constexpr char kUserId[] = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  constexpr char kUpdateUrl[] =
+      "https://clients2.google.com/service/update2/crx";
+  const GURL update_url(kUpdateUrl);
+
+  // `ExtensionManagement` reads from `TestingProfile`'s prefs, not
+  // `test_prefs_`.
+  {
+    ExtensionManagementPrefUpdater<sync_preferences::TestingPrefServiceSyncable>
+        pref_updater(profile()->GetTestingPrefService());
+    pref_updater.SetIndividualExtensionAutoInstalled(kForcedId, kUpdateUrl,
+                                                     /*forced=*/true);
+    pref_updater.SetIndividualExtensionAutoInstalled(kRecommendedId, kUpdateUrl,
+                                                     /*forced=*/false);
+    pref_updater.SetIndividualExtensionAutoInstalled(
+        kUnblockedForcedId, kUpdateUrl, /*forced=*/true);
+  }
+
+  PendingExtensionManager* pending_manager =
+      PendingExtensionManager::Get(profile());
+  ASSERT_TRUE(pending_manager);
+
+  auto add_pending = [&](const ExtensionId& id,
+                         mojom::ManifestLocation location) {
+    return pending_manager->AddFromExternalUpdateUrl(
+        id, std::string(), update_url, location, Extension::NO_FLAGS,
+        /*mark_acknowledged=*/false);
+  };
+  EXPECT_TRUE(
+      add_pending(kForcedId, mojom::ManifestLocation::kExternalPolicyDownload));
+  EXPECT_TRUE(add_pending(kRecommendedId,
+                          mojom::ManifestLocation::kExternalPrefDownload));
+  EXPECT_TRUE(add_pending(kUnblockedForcedId,
+                          mojom::ManifestLocation::kExternalPolicyDownload));
+  EXPECT_TRUE(add_pending(kExternalOnlyId,
+                          mojom::ManifestLocation::kExternalPrefDownload));
+  EXPECT_TRUE(add_pending(kUserId, mojom::ManifestLocation::kInternal));
+
+  // `MarkBlocked()` only records the pref entry and does not mutate pending
+  // state.
+  const BlockedExtensionInfo info{
+      .override_type = util::DseNtpOverrideType::kDse,
+      .update_url = kUpdateUrl};
+  for (const char* id : {kForcedId, kRecommendedId, kExternalOnlyId, kUserId}) {
+    manager()->MarkBlocked(id, info);
+  }
+  EXPECT_TRUE(pending_manager->IsIdPending(kForcedId));
+  EXPECT_TRUE(pending_manager->IsIdPending(kRecommendedId));
+
+  for (const char* id : {kForcedId, kRecommendedId, kUnblockedForcedId,
+                         kExternalOnlyId, kUserId}) {
+    manager()->EvictPendingPolicyInstall(id, *pending_manager);
+  }
+
+  EXPECT_FALSE(pending_manager->IsIdPending(kForcedId));
+  EXPECT_FALSE(pending_manager->IsIdPending(kRecommendedId));
+  EXPECT_TRUE(pending_manager->IsIdPending(kUnblockedForcedId));
+  EXPECT_TRUE(pending_manager->IsIdPending(kExternalOnlyId));
+  EXPECT_TRUE(pending_manager->IsIdPending(kUserId));
+
+  // Once trust is restored, `EvictPendingPolicyInstall()` is a no-op even if
+  // the cached pref entry has not expired yet.
+  policy::ScopedManagementServiceOverrideForTesting trusted_profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  ASSERT_TRUE(
+      add_pending(kForcedId, mojom::ManifestLocation::kExternalPolicyDownload));
+  manager()->EvictPendingPolicyInstall(kForcedId, *pending_manager);
+  EXPECT_TRUE(pending_manager->IsIdPending(kForcedId));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
 class LowTrustPolicyInstallBlockManagerServiceTest
     : public ExtensionServiceTestBase {

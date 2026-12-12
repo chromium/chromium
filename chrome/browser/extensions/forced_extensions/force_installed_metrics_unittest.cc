@@ -1424,6 +1424,28 @@ TEST_F(ForceInstalledMetricsTest,
                                       1 /*Count of the sample*/);
 }
 
+// A policy decline can be reported before any CRX is unpacked (for example,
+// when a cached low-trust block skips the download), so the extension type is
+// unknown. Reporting and logging the failure must handle the missing type.
+TEST_F(ForceInstalledMetricsTest, DisallowedByPolicyErrorWithoutExtensionType) {
+  SetupForceList(ExtensionOrigin::kWebStore);
+
+  scoped_refptr<const Extension> ext1 = CreateNewExtension(
+      kExtensionName1, kExtensionId1, ExtensionStatus::kLoaded);
+  install_stage_tracker()->ReportCrxInstallError(
+      kExtensionId2,
+      InstallStageTracker::FailureReason::CRX_INSTALL_ERROR_DECLINED,
+      CrxInstallErrorDetail::DISALLOWED_BY_POLICY);
+
+  EXPECT_FALSE(fake_timer_->IsRunning());
+  EXPECT_FALSE(InstallStageTracker::GetFormattedInstallationData(
+                   install_stage_tracker()->Get(kExtensionId2))
+                   .empty());
+  histogram_tester_.ExpectBucketCount(
+      kPossibleNonMisconfigurationFailures,
+      1 /*Non-misconfiguration failure present*/, 1 /*Count of the sample*/);
+}
+
 // Session in which at least one non misconfiguration failure occurred.
 // Misconfiguration failure includes error KIOSK_MODE_ONLY, when force installed
 // extension fails to install with failure reason CRX_INSTALL_ERROR.

@@ -80,7 +80,15 @@
 #endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#include "base/test/run_until.h"
+#include "chrome/browser/extensions/extension_management_test_util.h"
+#include "chrome/browser/extensions/external_policy_loader.h"
+#include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
 #include "chrome/browser/extensions/policy_dse_ntp_override_metrics_reporter.h"
+#include "components/policy/core/common/policy_map.h"
+#include "components/policy/policy_constants.h"
+#include "extensions/browser/forced_extensions/install_stage_tracker.h"
+#include "extensions/browser/install/crx_install_error.h"
 #endif
 
 namespace extensions {
@@ -135,6 +143,29 @@ class ExternalProviderImplTest : public ExtensionServiceTestBase {
   ExtensionUpdater* extension_updater() {
     return ExtensionUpdater::Get(profile());
   }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+  static constexpr char kTestUpdateUrl[] =
+      "https://clients2.google.com/service/update2/crx";
+
+  ExternalProviderImpl* AddTestingExternalProvider(
+      const std::string& extension_id,
+      mojom::ManifestLocation crx_location,
+      mojom::ManifestLocation download_location) {
+    const std::string json =
+        base::StringPrintf(R"({"%s": {"external_update_url": "%s"}})",
+                           extension_id.c_str(), kTestUpdateUrl);
+    auto owned_provider = std::make_unique<ExternalProviderImpl>(
+        external_provider_manager(),
+        base::MakeRefCounted<ExternalTestingLoader>(
+            json, base::FilePath(FILE_PATH_LITERAL("//absolute/path"))),
+        profile(), crx_location, download_location, Extension::NO_FLAGS);
+    ExternalProviderImpl* provider = owned_provider.get();
+    external_provider_manager()->AddProviderForTesting(
+        std::move(owned_provider));
+    return provider;
+  }
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
   void InitService(bool autoupdate_enabled) {
 #if BUILDFLAG(IS_CHROMEOS)
@@ -445,23 +476,14 @@ TEST_F(ExternalProviderImplTest, WebAppMigrationFlag) {
 #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+// Verifies that cached low-trust-blocked forced policy extensions skip CRX
+// downloads and report a terminal policy decline in a low-trust environment,
+// and resume queueing once trust is restored.
 TEST_F(ExternalProviderImplTest, LowTrustBlockedScannerBypass) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kBlockPolicyDseNtpOverridesInLowTrust);
 
-  // Initialize service with external providers.
   InitService(/*autoupdate_enabled=*/false);
-
-  // Define a GPO force-install JSON (using update URL).
-  const std::string json = base::StringPrintf(
-      R"(
-        {
-          "%s": {
-            "external_update_url": "https://clients2.google.com/service/update2/crx"
-          }
-        }
-      )",
-      kGoodApp.app_id);
 
   // 1. Simulate an unmanaged (low trust) environment.
   policy::ScopedManagementServiceOverrideForTesting platform_management(
@@ -471,18 +493,12 @@ TEST_F(ExternalProviderImplTest, LowTrustBlockedScannerBypass) {
       policy::ManagementServiceFactory::GetForProfile(profile()),
       policy::EnterpriseManagementAuthority::NONE);
 
-  // Create the provider with policy locations and register it with the manager.
-  auto provider = std::make_unique<ExternalProviderImpl>(
-      external_provider_manager(),
-      base::MakeRefCounted<ExternalTestingLoader>(
-          json, base::FilePath(FILE_PATH_LITERAL("//absolute/path"))),
-      profile(), mojom::ManifestLocation::kInvalidLocation,
-      mojom::ManifestLocation::kExternalPolicyDownload, Extension::NO_FLAGS);
-  ExternalProviderImpl* raw_provider = provider.get();
-  external_provider_manager()->AddProviderForTesting(std::move(provider));
+  ExternalProviderImpl* provider = AddTestingExternalProvider(
+      kGoodApp.app_id, mojom::ManifestLocation::kInvalidLocation,
+      mojom::ManifestLocation::kExternalPolicyDownload);
 
   // Run the initial scan.
-  raw_provider->VisitRegisteredExtension();
+  provider->VisitRegisteredExtension();
 
   // First time: Since the extension is NOT yet in the blocked preference cache,
   // it should be added to the pending manager.
@@ -508,16 +524,27 @@ TEST_F(ExternalProviderImplTest, LowTrustBlockedScannerBypass) {
   // Run the scan again.
   {
     base::HistogramTester histograms;
-    raw_provider->VisitRegisteredExtension();
+    provider->VisitRegisteredExtension();
     histograms.ExpectUniqueSample("Extensions.LowTrustPolicyBlock.Action",
                                   LowTrustPolicyBlockAction::kSkippedDownload,
                                   1);
   }
 
-  // Second time: Since the extension is in the blocked cache and the
-  // environment is low-trust, it is skipped and not added to the pending
-  // manager.
+  // Cached block in a low-trust environment skips the download and reports a
+  // terminal policy decline so `ForceInstalledTracker` does not time out.
   EXPECT_FALSE(manager->IsIdPending(kGoodApp.app_id));
+  InstallStageTracker::InstallationData install_data =
+      InstallStageTrackerFactory::GetForBrowserContext(profile())->Get(
+          kGoodApp.app_id);
+  EXPECT_EQ(InstallStageTracker::FailureReason::CRX_INSTALL_ERROR_DECLINED,
+            install_data.failure_reason);
+  EXPECT_EQ(CrxInstallErrorDetail::DISALLOWED_BY_POLICY,
+            install_data.install_error_detail);
+  // No CRX was unpacked, so the extension type is unknown. Formatting the data
+  // (as `ForceInstalledMetrics` does when logging failures) must not crash.
+  EXPECT_FALSE(install_data.extension_type);
+  EXPECT_FALSE(
+      InstallStageTracker::GetFormattedInstallationData(install_data).empty());
 
   // 3. Simulate transition to a managed (trusted) environment.
   policy::ScopedManagementServiceOverrideForTesting trusted_profile_management(
@@ -525,7 +552,7 @@ TEST_F(ExternalProviderImplTest, LowTrustBlockedScannerBypass) {
       policy::EnterpriseManagementAuthority::CLOUD);
 
   // Run the scan again.
-  raw_provider->VisitRegisteredExtension();
+  provider->VisitRegisteredExtension();
 
   // Third time: Since the environment is now trusted, it should not be
   // skipped, and it should be added to the pending manager. The ID remains
@@ -607,31 +634,14 @@ TEST_F(ExternalProviderImplTest, LowTrustPolicyTakeoverPrevention) {
   policy::ScopedManagementServiceOverrideForTesting profile_management(
       management_service, policy::EnterpriseManagementAuthority::NONE);
 
-  // Define GPO policy that attempts to force-install the same extension.
-  const std::string json = base::StringPrintf(
-      R"(
-        {
-          "%s": {
-            "external_update_url": "https://clients2.google.com/service/update2/crx"
-          }
-        }
-      )",
-      user_extension->id().c_str());
-
-  auto provider = std::make_unique<ExternalProviderImpl>(
-      external_provider_manager(),
-      base::MakeRefCounted<ExternalTestingLoader>(
-          json, base::FilePath(FILE_PATH_LITERAL("//absolute/path"))),
-      profile(), mojom::ManifestLocation::kInvalidLocation,
-      mojom::ManifestLocation::kExternalPolicyDownload, Extension::NO_FLAGS);
-  ExternalProviderImpl* raw_provider = provider.get();
-
-  external_provider_manager()->AddProviderForTesting(std::move(provider));
+  ExternalProviderImpl* provider = AddTestingExternalProvider(
+      user_extension->id(), mojom::ManifestLocation::kInvalidLocation,
+      mojom::ManifestLocation::kExternalPolicyDownload);
 
   // Run the provider update loop. This will synchronously trigger the scan.
   {
     base::HistogramTester histograms;
-    raw_provider->VisitRegisteredExtension();
+    provider->VisitRegisteredExtension();
     histograms.ExpectUniqueSample(
         "Extensions.LowTrustPolicyBlock.Action",
         LowTrustPolicyBlockAction::kBlockedPolicyTakeoverOfUserInstall, 1);
@@ -654,7 +664,7 @@ TEST_F(ExternalProviderImplTest, LowTrustPolicyTakeoverPrevention) {
   policy::ScopedManagementServiceOverrideForTesting trusted_profile_management(
       management_service, policy::EnterpriseManagementAuthority::CLOUD);
 
-  raw_provider->VisitRegisteredExtension();
+  provider->VisitRegisteredExtension();
 
   // Verify that in a trusted environment, policy installation is permitted to
   // manage the extension, updating its location to kExternalPolicyDownload.
@@ -662,6 +672,165 @@ TEST_F(ExternalProviderImplTest, LowTrustPolicyTakeoverPrevention) {
   EXPECT_EQ(
       mojom::ManifestLocation::kExternalPolicyDownload,
       registry()->GetInstalledExtension(user_extension->id())->location());
+}
+
+// Verifies that shared `kExternalPrefDownload` providers skip low-trust-blocked
+// extensions only when policy is configured, without double-counting metrics.
+TEST_F(ExternalProviderImplTest,
+       LowTrustBlockedSkippedBySharedPrefProviderOnlyWhenPolicyConfigured) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBlockPolicyDseNtpOverridesInLowTrust);
+
+  InitService(/*autoupdate_enabled=*/false);
+
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::NONE);
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::NONE);
+
+  auto* extension_management =
+      ExtensionManagementFactory::GetForBrowserContext(profile());
+  auto set_policy = [&](ManagedInstallationMode mode) {
+    {
+      ExtensionManagementPolicyUpdater updater(policy_provider());
+      if (mode == ManagedInstallationMode::kAllowed) {
+        updater.UnsetPerExtensionSettings(kGoodApp.app_id);
+      } else {
+        updater.SetIndividualExtensionAutoInstalled(
+            kGoodApp.app_id, kTestUpdateUrl,
+            /*forced=*/mode == ManagedInstallationMode::kForced);
+      }
+    }
+    // Policy updates propagate asynchronously through `PolicyService`.
+    return base::test::RunUntil([&] {
+      return extension_management->GetConfiguredInstallationMode(
+                 kGoodApp.app_id, kTestUpdateUrl) == mode;
+    });
+  };
+
+  ASSERT_TRUE(set_policy(ManagedInstallationMode::kRecommended));
+  LowTrustPolicyInstallBlockManager* block_manager =
+      extension_management->low_trust_block_manager();
+  const BlockedExtensionInfo blocked_info{
+      .override_type = util::DseNtpOverrideType::kDse,
+      .update_url = kTestUpdateUrl};
+  block_manager->MarkBlocked(kGoodApp.app_id, blocked_info);
+
+  ExternalProviderImpl* recommended_provider = AddTestingExternalProvider(
+      kGoodApp.app_id, mojom::ManifestLocation::kInvalidLocation,
+      mojom::ManifestLocation::kExternalPrefDownload);
+  ExternalProviderImpl* registry_provider = AddTestingExternalProvider(
+      kGoodApp.app_id, mojom::ManifestLocation::kExternalRegistry,
+      mojom::ManifestLocation::kExternalPrefDownload);
+
+  auto* pending_manager = PendingExtensionManager::Get(profile());
+
+  // Recommended policy: both skip, only the pure policy provider logs metrics.
+  {
+    base::HistogramTester histograms;
+    recommended_provider->VisitRegisteredExtension();
+    registry_provider->VisitRegisteredExtension();
+    histograms.ExpectUniqueSample("Extensions.LowTrustPolicyBlock.Action",
+                                  LowTrustPolicyBlockAction::kSkippedDownload,
+                                  1);
+  }
+  EXPECT_FALSE(pending_manager->IsIdPending(kGoodApp.app_id));
+
+  // Forced policy: shared registry provider skips without logging metrics.
+  ASSERT_TRUE(set_policy(ManagedInstallationMode::kForced));
+  {
+    base::HistogramTester histograms;
+    registry_provider->VisitRegisteredExtension();
+    histograms.ExpectTotalCount("Extensions.LowTrustPolicyBlock.Action", 0);
+  }
+  EXPECT_FALSE(pending_manager->IsIdPending(kGoodApp.app_id));
+
+  // No policy: registry provider proceeds even if cached as blocked.
+  ASSERT_TRUE(set_policy(ManagedInstallationMode::kAllowed));
+  // Removing policy clears the block cache, so re-mark for the non-policy case.
+  block_manager->MarkBlocked(kGoodApp.app_id, blocked_info);
+
+  registry_provider->VisitRegisteredExtension();
+  EXPECT_TRUE(pending_manager->IsIdPending(kGoodApp.app_id));
+}
+
+// Verifies that scanning a recommended policy provider does not trigger a
+// reentrant `ExternalProviderImpl::SetPrefs()` call while iterating `prefs_`
+// when a low-trust-blocked extension still has deferred management settings.
+TEST_F(ExternalProviderImplTest, LowTrustDeferredSettingsReentrancy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kBlockPolicyDseNtpOverridesInLowTrust);
+
+  InitService(/*autoupdate_enabled=*/false);
+
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::NONE);
+  policy::ScopedManagementServiceOverrideForTesting profile_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::NONE);
+
+  constexpr char kId0[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  constexpr char kId1[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  constexpr char kId2[] = "cccccccccccccccccccccccccccccccc";
+
+  // A multi-ID entry sorting before `kId1` without `installation_mode` puts
+  // `kId1` in `ExtensionManagement::deferred_ids_`, while the later
+  // `normal_installed` entry populates `kId1` in `settings_by_id_` as
+  // recommended without clearing `deferred_ids_`.
+  base::DictValue policy_dict;
+  policy_dict.Set(base::StringPrintf("%s,%s", kId0, kId1),
+                  base::DictValue().Set("toolbar_pin", "default_unpinned"));
+  policy_dict.Set(kId1, base::DictValue()
+                            .Set("installation_mode", "normal_installed")
+                            .Set("update_url", kTestUpdateUrl));
+  policy_dict.Set(kId2, base::DictValue()
+                            .Set("installation_mode", "normal_installed")
+                            .Set("update_url", kTestUpdateUrl));
+
+  policy::PolicyMap policies;
+  policies.Set(policy::key::kExtensionSettings, policy::POLICY_LEVEL_MANDATORY,
+               policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
+               base::Value(std::move(policy_dict)), nullptr);
+  policy_provider()->UpdateChromePolicy(policies);
+
+  auto* extension_management =
+      ExtensionManagementFactory::GetForBrowserContext(profile());
+  // Wait for policy propagation using `GetRecommendedInstallList()` rather than
+  // `GetSettingsForId()`, which would flush `deferred_ids_` early.
+  {
+    SCOPED_TRACE("Waiting for recommended policy extension to propagate");
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return extension_management->GetRecommendedInstallList().contains(kId1);
+    }));
+  }
+
+  // Mark `kId1` blocked after policy propagation so policy refresh cleanup does
+  // not flush `deferred_ids_` before the provider scan.
+  extension_management->low_trust_block_manager()->MarkBlocked(
+      kId1,
+      BlockedExtensionInfo{.override_type = util::DseNtpOverrideType::kDse,
+                           .update_url = kTestUpdateUrl});
+  ASSERT_TRUE(extension_management->IsExtensionBlockedByLowTrust(kId1));
+
+  // Attach a real recommended `ExternalPolicyLoader` provider so any observer
+  // notification from `ExtensionManagement` synchronously replaces `prefs_`.
+  auto owned_provider = std::make_unique<ExternalProviderImpl>(
+      external_provider_manager(),
+      base::MakeRefCounted<ExternalPolicyLoader>(
+          profile(), extension_management, ExternalPolicyLoader::RECOMMENDED),
+      profile(), mojom::ManifestLocation::kInvalidLocation,
+      mojom::ManifestLocation::kExternalPrefDownload, Extension::NO_FLAGS);
+  ExternalProviderImpl* provider = owned_provider.get();
+  external_provider_manager()->AddProviderForTesting(std::move(owned_provider));
+
+  provider->VisitRegisteredExtension();
+
+  auto* pending_manager = PendingExtensionManager::Get(profile());
+  EXPECT_FALSE(pending_manager->IsIdPending(kId1));
+  EXPECT_TRUE(pending_manager->IsIdPending(kId2));
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 

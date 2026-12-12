@@ -28,6 +28,8 @@
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
+#include "extensions/browser/pending_extension_info.h"
+#include "extensions/browser/pending_extension_manager.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
@@ -187,8 +189,7 @@ void LowTrustPolicyInstallBlockManager::CleanupRemovedPolicyRecords() {
     // (matching by ID), so the cache entry is retained with the old update
     // URL. This is safe because metrics will still resolve the mode by ID,
     // and the entry will be cleared if the policy is removed entirely.
-    if (!extension_management_->IsForcedOrRecommendedInstallConfigured(
-            id, info.update_url)) {
+    if (!extension_management_->IsForcedOrRecommendedInstallConfigured(id)) {
       removed_ids.push_back(id);
     }
   }
@@ -268,6 +269,21 @@ void LowTrustPolicyInstallBlockManager::MarkBlocked(
   entry.Set(kUpdateUrlKey, info.update_url);
   entry.Set(kTimestampKey, base::TimeToValue(info.timestamp));
   update->Set(extension_id, std::move(entry));
+}
+
+void LowTrustPolicyInstallBlockManager::EvictPendingPolicyInstall(
+    const ExtensionId& extension_id,
+    PendingExtensionManager& pending_manager) {
+  if (!extension_management_->IsDseNtpOverrideBlockingActive() ||
+      !IsBlocked(extension_id)) {
+    return;
+  }
+  const PendingExtensionInfo* pending_info =
+      pending_manager.GetById(extension_id);
+  if (pending_info && extension_management_->IsPolicyDownload(
+                          pending_info->install_source(), extension_id)) {
+    pending_manager.Remove(extension_id);
+  }
 }
 
 void LowTrustPolicyInstallBlockManager::Clear(const ExtensionId& extension_id) {

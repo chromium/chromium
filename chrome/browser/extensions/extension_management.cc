@@ -239,22 +239,22 @@ ManagedInstallationMode ExtensionManagement::GetConfiguredInstallationMode(
 }
 
 bool ExtensionManagement::IsForcedOrRecommendedInstallConfigured(
-    const Extension& extension) {
-  ManagedInstallationMode mode = GetConfiguredInstallationMode(extension);
-  return mode == ManagedInstallationMode::kForced ||
-         mode == ManagedInstallationMode::kRecommended;
+    const Extension& extension) const {
+  return IsForcedOrRecommendedInstallConfigured(extension.id());
 }
 
 bool ExtensionManagement::IsForcedOrRecommendedInstallConfigured(
-    const ExtensionId& extension_id) {
-  return IsForcedOrRecommendedInstallConfigured(extension_id, std::string());
-}
-
-bool ExtensionManagement::IsForcedOrRecommendedInstallConfigured(
-    const ExtensionId& extension_id,
-    const std::string& update_url) {
-  ManagedInstallationMode mode =
-      GetConfiguredInstallationMode(extension_id, update_url);
+    const ExtensionId& extension_id) const {
+  // Forced and recommended install modes are only valid in per-ID settings and
+  // are eagerly parsed into `settings_by_id_` during `Refresh()` (never
+  // deferred). Read `settings_by_id_` directly instead of calling
+  // `GetSettingsForId()`, which can lazily load `deferred_ids_` and
+  // synchronously notify observers mid-iteration.
+  auto iter = settings_by_id_.find(extension_id);
+  if (iter == settings_by_id_.end()) {
+    return false;
+  }
+  ManagedInstallationMode mode = iter->second->installation_mode;
   return mode == ManagedInstallationMode::kForced ||
          mode == ManagedInstallationMode::kRecommended;
 }
@@ -269,6 +269,18 @@ bool ExtensionManagement::IsPolicyInstalled(const Extension& extension) {
   return extension.location() ==
              mojom::ManifestLocation::kExternalPrefDownload &&
          IsForcedOrRecommendedInstallConfigured(extension);
+}
+
+bool ExtensionManagement::IsPolicyDownload(
+    mojom::ManifestLocation location,
+    const ExtensionId& extension_id) const {
+  if (location == mojom::ManifestLocation::kExternalPolicyDownload) {
+    return true;
+  }
+  // Verify policy settings because `kExternalPrefDownload` is shared with
+  // non-policy external installs (such as local registry or pref loaders).
+  return location == mojom::ManifestLocation::kExternalPrefDownload &&
+         IsForcedOrRecommendedInstallConfigured(extension_id);
 }
 
 base::DictValue ExtensionManagement::GetForceInstallList() const {

@@ -216,24 +216,31 @@ class ExtensionManagement : public KeyedService,
 
   // Returns true if the policy configuration targets this extension for
   // automated installation (either forced or recommended), ignoring runtime
-  // overrides.
-  bool IsForcedOrRecommendedInstallConfigured(const Extension& extension);
+  // overrides. Reads `settings_by_id_` directly without loading
+  // `deferred_ids_` or notifying observers, since forced and recommended modes
+  // are only valid per extension ID and are never deferred during `Refresh()`.
+  //
+  // Use this variant when an installed `Extension` object is available.
+  bool IsForcedOrRecommendedInstallConfigured(const Extension& extension) const;
 
-  // Use this variant as a best-effort check when only the ID is available.
-  // Note that this will miss policies that target extensions by update URL.
-  bool IsForcedOrRecommendedInstallConfigured(const ExtensionId& extension_id);
-
-  // Use this variant when the extension is not installed (e.g. blocked) but
-  // we have cached metadata (like update URL) available, to ensure update-URL
-  // policies are correctly resolved.
-  bool IsForcedOrRecommendedInstallConfigured(const ExtensionId& extension_id,
-                                              const std::string& update_url);
+  // Use this variant when the extension is not installed (e.g. pending or
+  // blocked) and only the extension ID is available.
+  bool IsForcedOrRecommendedInstallConfigured(
+      const ExtensionId& extension_id) const;
 
   // Returns true if `extension` was installed via enterprise policy.
-  // This covers both policy-forced installations (kExternalPolicy,
-  // kExternalPolicyDownload) and policy-recommended installations
-  // (kExternalPrefDownload configured as recommended in policy).
+  // This covers both policy-forced installations (`kExternalPolicy`,
+  // `kExternalPolicyDownload`) and policy-recommended installations
+  // (`kExternalPrefDownload` configured as recommended in policy).
   bool IsPolicyInstalled(const Extension& extension);
+
+  // Pre-install counterpart to `IsPolicyInstalled()`. Returns true if
+  // `location` represents a policy download (`kExternalPolicyDownload`, or
+  // `kExternalPrefDownload` with forced or recommended policy configured).
+  // Unlike `IsPolicyInstalled()`, local CRX policy installs (`kExternalPolicy`)
+  // are excluded because they are not downloaded.
+  bool IsPolicyDownload(mojom::ManifestLocation location,
+                        const ExtensionId& extension_id) const;
 
   // Returns the list of blocked API permissions for `extension`.
   APIPermissionSet GetBlockedAPIPermissions(const Extension* extension);

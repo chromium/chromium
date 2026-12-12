@@ -31,6 +31,8 @@ class PrefRegistrySyncable;
 
 namespace extensions {
 
+class PendingExtensionManager;
+
 struct BlockedExtensionInfo {
   util::DseNtpOverrideType override_type = util::DseNtpOverrideType::kNone;
   std::string update_url;
@@ -75,6 +77,12 @@ class LowTrustPolicyInstallBlockManager
   // checks.
   void MarkBlocked(const ExtensionId& extension_id,
                    const BlockedExtensionInfo& info);
+
+  // Evicts a pending policy download for `extension_id` from `pending_manager`
+  // when low-trust blocking is active and `extension_id` is blocked, preventing
+  // periodic update checks from retrying the blocked download.
+  void EvictPendingPolicyInstall(const ExtensionId& extension_id,
+                                 PendingExtensionManager& pending_manager);
 
   // Removes an enterprise policy extension's low-trust blocked status from
   // preferences.

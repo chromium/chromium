@@ -27,6 +27,7 @@
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/external_install_manager.h"
 #include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
+#include "chrome/browser/extensions/low_trust_policy_install_block_manager.h"
 #include "chrome/browser/extensions/updater/extension_updater_factory.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
@@ -387,6 +388,11 @@ void ExtensionUpdater::EraseUnupdatableIds(std::set<ExtensionId>& ids) const {
         &kiosk_crx_manifest_update_url_ignored);
   }
 #endif
+  ExtensionManagement* extension_management =
+      ExtensionManagementFactory::GetForBrowserContext(profile_);
+  CHECK(extension_management);
+  const bool check_low_trust_block =
+      extension_management->IsDseNtpOverrideBlockingActive();
   std::erase_if(ids, [&](const ExtensionId& id) {
     // Don't update blocked extensions.
     if (registry_->blocked_extensions().Contains(id)) {
@@ -406,19 +412,23 @@ void ExtensionUpdater::EraseUnupdatableIds(std::set<ExtensionId>& ids) const {
         return true;
       }
       // Remove extensions that aren't in an autoupdatable location.
-      if (!Manifest::IsAutoUpdateableLocation(extension->location())) {
-        return true;
-      }
-    } else {
-      // Remove pending extensions that aren't from an autoupdatable
-      // source.
-      const PendingExtensionInfo* info =
-          pending_extension_manager_->GetById(id);
-      if (info && !Manifest::IsAutoUpdateableLocation(info->install_source())) {
-        return true;
-      }
+      return !Manifest::IsAutoUpdateableLocation(extension->location());
     }
-    return false;
+
+    // Remove pending extensions that aren't from an autoupdatable source.
+    const PendingExtensionInfo* info = pending_extension_manager_->GetById(id);
+    if (!info) {
+      return false;
+    }
+    const mojom::ManifestLocation source = info->install_source();
+    if (!Manifest::IsAutoUpdateableLocation(source)) {
+      return true;
+    }
+    // Defense-in-depth: skip pending policy downloads already cached as
+    // low-trust-blocked without mutating `PendingExtensionManager` here.
+    return check_low_trust_block &&
+           extension_management->IsPolicyDownload(source, id) &&
+           extension_management->IsExtensionBlockedByLowTrust(id);
   });
 }
 
@@ -971,6 +981,19 @@ void ExtensionUpdater::OnInstallerDone(
     // For that reason we don't notify finished requests yet.
     std::move(crx_file.callback).Run(true);
   } else {
+    // Failed update-URL installs remain pending and are retried on every update
+    // check; evict low-trust-blocked policy installs so retries do not extend
+    // their block TTL.
+    if (error) {
+      ExtensionManagement* extension_management =
+          ExtensionManagementFactory::GetForBrowserContext(profile_);
+      CHECK(extension_management);
+      if (LowTrustPolicyInstallBlockManager* block_manager =
+              extension_management->low_trust_block_manager()) {
+        block_manager->EvictPendingPolicyInstall(crx_file.info.extension_id,
+                                                 *pending_extension_manager_);
+      }
+    }
     for (const int request_id : crx_file.request_ids) {
       InProgressCheck& request = requests_in_progress_[request_id];
       request.in_progress_ids.erase(crx_file.info.extension_id);
