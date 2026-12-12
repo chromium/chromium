@@ -150,16 +150,6 @@ class ImageDataSettings;
 class MemoryManagedPaintCanvas;
 class SVGResource;
 
-static mojom::blink::ColorScheme GetColorSchemeFromCanvas(
-    HTMLCanvasElement* canvas) {
-  if (canvas && canvas->isConnected()) {
-    if (auto* style = canvas->GetComputedStyle()) {
-      return style->UsedColorScheme();
-    }
-  }
-  return mojom::blink::ColorScheme::kLight;
-}
-
 CanvasRenderingContext* CanvasRenderingContext2D::Factory::Create(
     ExecutionContext* execution_context,
     CanvasRenderingContextHost* host,
@@ -202,7 +192,7 @@ CanvasRenderingContext2D::CanvasRenderingContext2D(
   if (canvas->GetDocument().GetSettings() &&
       canvas->GetDocument().GetSettings()->GetAntialiasedClips2dCanvasEnabled())
     clip_antialiasing_ = kAntiAliased;
-  SetColorScheme(GetColorSchemeFromCanvas(canvas));
+  ColorSchemeMayHaveChanged();
 }
 
 V8RenderingContext* CanvasRenderingContext2D::AsV8RenderingContext() {
@@ -924,7 +914,9 @@ bool CanvasRenderingContext2D::ShouldDisableAccelerationBecauseOfReadback()
 }
 
 void CanvasRenderingContext2D::ColorSchemeMayHaveChanged() {
-  SetColorScheme(GetColorSchemeFromCanvas(canvas()));
+  const ComputedStyle* style =
+      canvas()->isConnected() ? canvas()->GetComputedStyle() : nullptr;
+  SetColorThemeInfo(style);
 }
 
 RespectImageOrientationEnum CanvasRenderingContext2D::RespectImageOrientation()

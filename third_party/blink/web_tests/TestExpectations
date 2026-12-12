@@ -353,6 +353,9 @@ crbug.com/1187575 external/wpt/html/canvas/element/fill-and-stroke-styles/2d.fil
 crbug.com/1187575 external/wpt/html/canvas/element/fill-and-stroke-styles/2d.strokeStyle.colorObject.html [ Failure ]
 crbug.com/1187575 external/wpt/html/canvas/element/fill-and-stroke-styles/2d.strokeStyle.colorObject.transparency.html [ Failure ]
 
+# Canvas currentColor cannot resolve an inline system-color keyword.
+crbug.com/536420071 external/wpt/html/canvas/element/fill-and-stroke-styles/2d.fillStyle.parse.current.systemcolor.html [ Failure ]
+
 # Windows subpixel anti-aliasing is inconsistently applied on windows
 crbug.com/396344375 [ Win ] external/wpt/html/canvas/element/fill-and-stroke-styles/2d.gradient.colorInterpolationMethod.html [ Failure ]
 crbug.com/396344375 [ Win ] external/wpt/html/canvas/element/fill-and-stroke-styles/2d.gradient.hueInterpolationMethod.html [ Failure ]
@@ -797,8 +800,6 @@ crbug.com/591099 external/wpt/css/css-overflow/text-overflow-015.html [ Failure 
 crbug.com/1445990 external/wpt/css/css-ui/outline-color-002.html [ Failure ]
 crbug.com/1445990 external/wpt/css/css-ui/outline-color-003.html [ Failure ]
 crbug.com/1445990 external/wpt/css/css-ui/outline-color-004.html [ Failure ]
-# This test requires AccentColor to mirror the computed accent-color.
-crbug.com/536420071 external/wpt/css/css-ui/accent-color-keyword-resolution.html [ Failure ]
 
 # [css-flexbox]
 

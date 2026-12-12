@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_canvas_fill_rule.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_image_smoothing_quality.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_typedefs.h"
+#include "third_party/blink/renderer/core/css/style_color.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_performance_monitor.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context.h"
@@ -80,6 +81,7 @@ class CanvasGradient;
 class CanvasImageSource;
 class CanvasPattern;
 class CanvasRenderingContextHost;
+class ComputedStyle;
 class DOMMatrix;
 class DOMMatrixInit;
 class ExceptionState;
@@ -453,13 +455,18 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
 
   virtual bool IsPaint2D() const { return false; }
 
-  void SetColorScheme(mojom::blink::ColorScheme color_scheme);
+  void SetColorThemeInfo(const ComputedStyle* style);
 
   // Returns the color provider stored in the Page via the Document.
   const ui::ColorProvider* GetColorProvider() const;
 
   // Returns whether the current Document may expose the system accent color.
   bool CanExposeSystemAccentColor() const;
+
+  // Synchronizes the color scheme and accent color inherited from the
+  // associated canvas element before parsing a style string. This ensures
+  // pending style changes are reflected in accent-dependent colors.
+  void SynchronizeColorThemeInfo();
 
   virtual RespectImageOrientationEnum RespectImageOrientation() const = 0;
 
@@ -519,10 +526,11 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
 
   // Returns the color from a string. This may return a cached value as well
   // as updating the cache (if possible).
-  bool ExtractColorFromV8StringAndUpdateCache(v8::Isolate* isolate,
-                                              v8::Local<v8::String> v8_string,
-                                              ExceptionState& exception_state,
-                                              Color& color);
+  ColorParseResult ExtractColorFromV8StringAndUpdateCache(
+      v8::Isolate* isolate,
+      v8::Local<v8::String> v8_string,
+      ExceptionState& exception_state,
+      Color& color);
 
   CanvasRenderingContext2DState::SaveType SaveLayerForState(
       const CanvasRenderingContext2DState& state,
@@ -628,16 +636,17 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
   RespectImageOrientationEnum RespectImageOrientationInternal(
       CanvasImageSource*);
 
-  // Parses the string as a color and returns the result of parsing.
-  ColorParseResult ParseColorOrCurrentColor(const String& color_string,
-                                            Color& color) const;
+  // Parses and resolves a color using this context's current color and theme.
+  ColorParseResult ParseAndResolveColor(const String& color_string,
+                                        Color& color);
 
   cc::PaintFlags GetClearFlags() const;
 
   bool origin_tainted_by_content_ = false;
   cc::UsePaintCache path2d_use_paint_cache_;
-  mojom::blink::ColorScheme color_scheme_ = mojom::blink::ColorScheme::kLight;
-  // Cache of recently used colors. Maintains LRU semantics.
+  ColorThemeInfo color_theme_info_;
+  // Cache of recently used colors. Excludes colors with accent dependencies.
+  // Maintains LRU semantics.
   HeapLinkedHashSet<Member<CachedColor>, CachedColorTraits> color_cache_;
 };
 

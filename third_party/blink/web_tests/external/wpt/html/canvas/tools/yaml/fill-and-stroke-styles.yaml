@@ -257,6 +257,25 @@
     @assert pixel 50,25 == 0,255,0,255;
   expected: green
 
+- name: 2d.fillStyle.parse.current.systemcolor
+  desc: currentColor resolves a system color from the canvas element
+  canvas_types: ['HtmlCanvas']
+  test_type: sync
+  size: [2, 1]
+  code: |
+    canvas.style.accentColor = 'initial';
+    canvas.style.color = 'AccentColor';
+
+    ctx.fillStyle = getComputedStyle(canvas).color;
+    ctx.fillRect(0, 0, 1, 1);
+
+    ctx.fillStyle = 'currentColor';
+    ctx.fillRect(1, 0, 1, 1);
+
+    assert_array_equals(
+        ctx.getImageData(1, 0, 1, 1).data,
+        ctx.getImageData(0, 0, 1, 1).data);
+
 - name: 2d.fillStyle.parse.current.stylesheet
   desc: currentColor should take into account color set by CSS stylesheet
   canvas_types: ['HtmlCanvas']

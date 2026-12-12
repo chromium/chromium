@@ -27,8 +27,9 @@ struct CachedColor final : public GarbageCollected<CachedColor> {
         color(color),
         parse_result(parse_result),
         hash_code(color_string->GetIdentityHash()) {
-    // Color-mix is not cached.
+    // Color functions are resolved before caching; accent colors bypass it.
     DCHECK_NE(parse_result, ColorParseResult::kColorFunction);
+    DCHECK_NE(parse_result, ColorParseResult::kAccentColor);
   }
 
   void Trace(Visitor* visitor) const { visitor->Trace(color_string); }

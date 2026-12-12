@@ -102,6 +102,13 @@ class CORE_EXPORT CSSValue : public GarbageCollected<CSSValue> {
   bool IsContrastColorValue() const {
     return class_type_ == kContrastColorClass;
   }
+  // Color functions retained as expressions rather than concrete CSSColor
+  // values.
+  bool IsColorFunctionValue() const {
+    return IsLightDarkValuePair() || IsAlphaColorValue() || IsColorMixValue() ||
+           IsRelativeColorValue() || IsContrastColorValue() ||
+           IsUnresolvedColorValue();
+  }
   bool IsCounterValue() const { return class_type_ == kCounterClass; }
   bool IsCounterContentValue() const {
     return class_type_ == kCounterContentClass;

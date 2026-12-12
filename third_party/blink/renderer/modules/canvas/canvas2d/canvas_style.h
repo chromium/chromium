@@ -146,16 +146,20 @@ enum class ColorParseResult {
   // The string identified the current color.
   kCurrentColor,
 
-  // The string contains a color-mix or relative color function, which may
-  // contain currentcolor.
+  // The string contains a color function, which may contain currentcolor.
   kColorFunction,
+
+  // The string contains AccentColor or AccentColorText, including in an
+  // inactive color-function branch.
+  kAccentColor,
 
   // Parsing failed.
   kParseFailed
 };
 
 // Parses the canvas color string and returns the result. If the result is
-// `kParsedColor`, `parsed_color` is set appropriately.
+// `kColor`, `kColorFunction`, or `kAccentColor`, `parsed_color` is set using
+// `theme_info`.
 ColorParseResult ParseCanvasColorString(const String& color_string,
                                         Color& parsed_color,
                                         const ColorThemeInfo& theme_info,

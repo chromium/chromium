@@ -949,4 +949,145 @@ TEST_F(CanvasRenderingContext2DAPITest,
   EXPECT_EQ(raster_filtered_pixel(tainted_record), SK_ColorTRANSPARENT);
 }
 
+TEST_F(CanvasRenderingContext2DAPITest, AccentColorTracksCanvasStyle) {
+  v8::HandleScope handle_scope(GetIsolate());
+  CreateContext();
+
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor,
+                                         "rgb(12, 34, 56)");
+  Context2D()->setShadowColor("AccentColor");
+  SetFillStyleString(Context2D(), GetScriptState(), "AccentColor");
+  SetStrokeStyleString(Context2D(), GetScriptState(), "AccentColor");
+  SetFillStyleString(Context2D(), GetScriptState(), "AccentColor");
+  SetStrokeStyleString(Context2D(), GetScriptState(), "AccentColor");
+  Context2D()->save();
+
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor,
+                                         "rgb(78, 90, 123)");
+  // Previously assigned colors are snapshots, not live style references.
+  EXPECT_EQ("#0c2238", GetFillStyleAsString(Context2D(), GetScriptState()));
+  Context2D()->setShadowColor("AccentColor");
+  EXPECT_EQ("#4e5a7b", Context2D()->shadowColor());
+  SetFillStyleString(Context2D(), GetScriptState(), "white");
+  SetStrokeStyleString(Context2D(), GetScriptState(), "white");
+
+  DummyExceptionStateForTesting exception_state;
+  Context2D()->restore(exception_state);
+  EXPECT_FALSE(exception_state.HadException());
+  EXPECT_EQ("#0c2238", GetFillStyleAsString(Context2D(), GetScriptState()));
+  SetFillStyleString(Context2D(), GetScriptState(), "AccentColor");
+  SetStrokeStyleString(Context2D(), GetScriptState(), "AccentColor");
+  EXPECT_EQ("#4e5a7b", GetFillStyleAsString(Context2D(), GetScriptState()));
+  EXPECT_EQ("#4e5a7b", GetStrokeStyleAsString(Context2D(), GetScriptState()));
+}
+
+TEST_F(CanvasRenderingContext2DAPITest, AccentColorTextTracksCanvasStyle) {
+  v8::HandleScope handle_scope(GetIsolate());
+  CreateContext();
+
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor, "black");
+  TrySettingColor(this, "AccentColorText", "#ffffff");
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor, "white");
+  TrySettingColor(this, "AccentColorText", "#000000");
+}
+
+TEST_F(CanvasRenderingContext2DAPITest, AccentColorFunctionsTrackCanvasStyle) {
+  v8::HandleScope handle_scope(GetIsolate());
+  CreateContext();
+
+  const struct {
+    const char* expression;
+    const char* with_black_accent;
+    const char* with_white_accent;
+  } cases[] = {
+      {"light-dark(AccentColor, red)", "#000000", "#ffffff"},
+      {"light-dark(AccentColorText, red)", "#ffffff", "#000000"},
+      {"contrast-color(AccentColor)", "#ffffff", "#000000"},
+      {"contrast-color(AccentColorText)", "#000000", "#ffffff"},
+  };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.expression);
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kColorScheme,
+                                           "light");
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor,
+                                           "black");
+    TrySettingColor(this, test.expression, test.with_black_accent);
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor,
+                                           "white");
+    SetFillStyleString(Context2D(), GetScriptState(), test.expression);
+    SetStrokeStyleString(Context2D(), GetScriptState(), test.expression);
+    Context2D()->setShadowColor(test.expression);
+    EXPECT_EQ(test.with_white_accent,
+              GetFillStyleAsString(Context2D(), GetScriptState()));
+    EXPECT_EQ(test.with_white_accent,
+              GetStrokeStyleAsString(Context2D(), GetScriptState()));
+    EXPECT_EQ(test.with_white_accent, Context2D()->shadowColor());
+  }
+}
+
+TEST_F(CanvasRenderingContext2DAPITest, AccentColorInInactiveLightDarkBranch) {
+  ScopedCSSAlphaColorFunctionForTest alpha_color(true);
+  v8::HandleScope handle_scope(GetIsolate());
+  CreateContext();
+
+  const struct {
+    const char* expression;
+    const char* light;
+    const char* dark;
+  } cases[] = {
+      {"light-dark(red, AccentColor)", "#ff0000", "#00ff00"},
+      {"light-dark(AccentColor, red)", "#00ff00", "#ff0000"},
+      {"light-dark(red, AccentColorText)", "#ff0000", "#000000"},
+      {"color-mix(in srgb, light-dark(red, AccentColor), white)",
+       "color(srgb 1 0.5 0.5)", "color(srgb 0.5 1 0.5)"},
+      {"rgb(from light-dark(red, AccentColor) r g b)", "color(srgb 1 0 0)",
+       "color(srgb 0 1 0)"},
+      {"contrast-color(light-dark(black, AccentColor))", "#ffffff", "#000000"},
+      {"alpha(from light-dark(red, AccentColor) / 0.5)",
+       "color(srgb 1 0 0 / 0.5)", "color(srgb 0 1 0 / 0.5)"},
+  };
+  for (const auto& test : cases) {
+    SCOPED_TRACE(test.expression);
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor, "lime");
+    CanvasElement().SetInlineStyleProperty(CSSPropertyID::kColorScheme, "dark");
+    UpdateAllLifecyclePhasesForTest();
+    for (bool dark : {false, true, false}) {
+      SCOPED_TRACE(dark);
+      CanvasElement().SetInlineStyleProperty(CSSPropertyID::kColorScheme,
+                                             dark ? "dark" : "light");
+      ASSERT_TRUE(CanvasElement().NeedsStyleRecalc());
+      const char* expected = dark ? test.dark : test.light;
+      // Exercise both the resolved-color cache and same-string shortcut.
+      for (int assignment = 0; assignment < 3; ++assignment) {
+        SetFillStyleString(Context2D(), GetScriptState(), test.expression);
+        SetStrokeStyleString(Context2D(), GetScriptState(), test.expression);
+        Context2D()->setShadowColor(test.expression);
+        EXPECT_EQ(expected,
+                  GetFillStyleAsString(Context2D(), GetScriptState()));
+        EXPECT_EQ(expected,
+                  GetStrokeStyleAsString(Context2D(), GetScriptState()));
+        EXPECT_EQ(expected, Context2D()->shadowColor());
+      }
+    }
+  }
+}
+
+TEST_F(CanvasRenderingContext2DAPITest, LiteralColorsDoNotSynchronizeStyle) {
+  v8::HandleScope handle_scope(GetIsolate());
+  CreateContext();
+  UpdateAllLifecyclePhasesForTest();
+  CanvasElement().SetInlineStyleProperty(CSSPropertyID::kAccentColor, "red");
+  ASSERT_TRUE(CanvasElement().NeedsStyleRecalc());
+
+  SetFillStyleString(Context2D(), GetScriptState(), "#123456");
+  SetFillStyleString(Context2D(), GetScriptState(), "#123456");
+  SetStrokeStyleString(Context2D(), GetScriptState(), "rgb(12, 34, 56)");
+  Context2D()->setShadowColor("blue");
+  EXPECT_TRUE(CanvasElement().NeedsStyleRecalc());
+
+  SetFillStyleString(Context2D(), GetScriptState(),
+                     "color-mix(in srgb, red, blue)");
+  EXPECT_TRUE(CanvasElement().NeedsStyleRecalc());
+}
+
 }  // namespace blink

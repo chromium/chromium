@@ -3679,9 +3679,7 @@ static const CSSValue& ComputeRegisteredPropertyValue(
                                           selected_value, context);
   }
 
-  if (value.IsAlphaColorValue() || value.IsColorMixValue() ||
-      value.IsRelativeColorValue() || value.IsContrastColorValue() ||
-      value.IsUnresolvedColorValue()) {
+  if (value.IsColorFunctionValue()) {
     return ComputeColorValue(css_to_length_conversion_data, value, document,
                              theme_info);
   }
