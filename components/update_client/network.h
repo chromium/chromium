@@ -37,6 +37,26 @@ class NetworkFetcher {
   using DownloadToFileCompleteCallback =
       base::OnceCallback<void(int net_error, int64_t content_size)>;
 
+  // The result of `DownloadToFileResumable()`.
+  struct ResumableDownloadResult {
+    // A net error code; `net::OK` (0) on success.
+    int net_error = 0;
+
+    // Bytes written by this call, excluding prior file contents. To resume,
+    // read the next `initial_offset` from the file's size on disk.
+    int64_t content_size = 0;
+
+    // True if the caller must delete the partial file instead of resuming from
+    // it.
+    bool invalidate_partial_file = false;
+
+    // True if a write or flush failed because the disk is full.
+    bool is_disk_full = false;
+  };
+
+  using DownloadToFileResumableCompleteCallback =
+      base::OnceCallback<void(ResumableDownloadResult result)>;
+
   // `content_length` is -1 if the value is not known.
   using ResponseStartedCallback =
       base::RepeatingCallback<void(int response_code, int64_t content_length)>;
@@ -83,6 +103,34 @@ class NetworkFetcher {
       ResponseStartedCallback response_started_callback,
       ProgressCallback progress_callback,
       DownloadToFileCompleteCallback download_to_file_complete_callback) = 0;
+
+  // Downloads `url` to `file_path`, appending after `initial_offset` bytes if
+  // the server honors the range, or rewriting from the start on HTTP 200.
+  //
+  // `initial_offset` must be non-negative (enforced by `CHECK`); if positive
+  // and the file's size on disk does not match `initial_offset`, the download
+  // fails with `invalidate_partial_file` set. `response_started_callback`'s
+  // `content_length` is the response body length for this request (the
+  // remaining range length on HTTP 206, or -1 if unknown). `progress_callback`
+  // and `ResumableDownloadResult::content_size` count only bytes written by
+  // this call; read the next `initial_offset` from the file's size on disk when
+  // resuming. `complete_callback` runs once; cancellation completes with
+  // `net::ERR_ABORTED` and keeps bytes written so far (deleting an empty new
+  // file).
+  //
+  // Returns a closure that cancels the download; running it after completion is
+  // a no-op. Do not start another download on this fetcher or to `file_path`
+  // until `complete_callback` runs. The default implementation ignores
+  // `initial_offset`, delegates to `DownloadToFile()`, and sets
+  // `invalidate_partial_file` on failure or cancellation instead of keeping
+  // partial bytes.
+  virtual base::OnceClosure DownloadToFileResumable(
+      const GURL& url,
+      const base::FilePath& file_path,
+      int64_t initial_offset,
+      ResponseStartedCallback response_started_callback,
+      ProgressCallback progress_callback,
+      DownloadToFileResumableCompleteCallback complete_callback);
 
  protected:
   NetworkFetcher() = default;
