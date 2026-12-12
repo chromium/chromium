@@ -8705,3 +8705,6 @@ crbug.com/594431295 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 # commit of the net::ERR_FILE_NOT_FOUND error page. Fix pending in crrev.com/c/8677279.
 crbug.com/566257733 tables/mozilla/bugs/bug137388-1.html [ Failure Pass ]
 crbug.com/566257733 tables/mozilla/bugs/bug137388-2.html [ Failure Pass ]
+
+# Gardener 2026-12-12 (M158 branch-only; fixed on main in crrev.com/c/8827429)
+crbug.com/573854557 [ Win ] http/tests/inspector-protocol/storage/quota-background-fetch.js [ Failure Pass ]
