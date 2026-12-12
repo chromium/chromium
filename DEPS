@@ -1827,7 +1827,7 @@ deps = {
 
   'src/clank': {
     'url': Var('chrome_git') + '/clank/internal/apps.git' + '@' +
-    '40746fdbe92809fe8d1bdf7d8beadf10b1cd7640',
+    '6973b198985aa652790335038203dcb1369b2106',
     'condition': 'checkout_android and checkout_src_internal',
   },
 
