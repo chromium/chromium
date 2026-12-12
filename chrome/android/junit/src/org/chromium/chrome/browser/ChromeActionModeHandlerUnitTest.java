@@ -34,6 +34,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
+import org.robolectric.annotation.Config;
 import org.robolectric.fakes.RoboMenu;
 import org.robolectric.shadows.ShadowPackageManager;
 
@@ -415,12 +416,14 @@ public class ChromeActionModeHandlerUnitTest {
         View view = createView(viewHeight);
 
         // Selection near bottom where placing below would overlap bottom controls.
+        // Bottom is extended to the view edge so the framework sees no free space below and places
+        // the action mode above the selection instead of over the bottom controls.
         int top = 1800;
         int bottom = 1950;
         Rect outRect = new Rect(20, top, 500, bottom);
         mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
         Assert.assertEquals(top, outRect.top);
-        Assert.assertEquals(viewHeight - bottomControlsHeight, outRect.bottom);
+        Assert.assertEquals(viewHeight, outRect.bottom);
     }
 
     @Test
@@ -462,14 +465,216 @@ public class ChromeActionModeHandlerUnitTest {
         View view = createView(viewHeight);
 
         // Large selection spanning towards the bottom controls when top controls are hidden.
-        // Top must NOT be collapsed to 0; bottom should be clamped to avoid extending into bottom
-        // controls.
+        // Top must NOT be collapsed to 0; bottom should be extended to report no free space below
+        // so the framework falls back to the top of the viewport instead of over bottom controls.
         int top = 50;
         int bottom = 1950;
         Rect outRect = new Rect(20, top, 500, bottom);
         mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
         Assert.assertEquals(top, outRect.top);
-        Assert.assertEquals(viewHeight - bottomControlsHeight, outRect.bottom);
+        Assert.assertEquals(viewHeight, outRect.bottom);
+    }
+
+    @Test
+    public void testAvoidOverlapWithTopControls_FrameworkToolbarHeightBudget() {
+        // Default Robolectric density is mdpi (1dp == 1px), so framework toolbar height with
+        // vertical margins is 48 + 2 * 8 = 64px.
+        final int statusBarHeight = 24;
+        final int topControlsHeight = 56;
+        final int bottomChinHeight = 48;
+        final int viewHeight = 1000;
+        final int viewportBottom = viewHeight - bottomChinHeight; // 952
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
+        Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomChinHeight);
+        Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getBottomControlOffset()).thenReturn(0);
+
+        View view =
+                createView(
+                        viewHeight,
+                        new Rect(0, statusBarHeight, 500, statusBarHeight + viewportBottom),
+                        statusBarHeight);
+
+        // 60px free below (inside the old 56dp..64dp gap): must collapse bottom to top controls
+        // edge so an overflowing toolbar does not fall back to the viewport top over the omnibox.
+        Rect outRect = new Rect(20, topControlsHeight, 400, viewportBottom - 60);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(topControlsHeight, outRect.bottom);
+
+        // Exactly 64px free below: framework has enough room below the selection.
+        outRect = new Rect(20, topControlsHeight, 400, viewportBottom - 64);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(viewportBottom - 64, outRect.bottom);
+
+        // 60px free between top controls and selection top (< 64px): must zero top so toolbar is
+        // placed below selection rather than overlapping top controls.
+        outRect = new Rect(20, topControlsHeight + 60, 400, topControlsHeight + 120);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(topControlsHeight + 120, outRect.bottom);
+    }
+
+    @Test
+    public void testAvoidOverlapWithTopControls_ViewportFitCoverNavBarInset() {
+        // Simulates edge-to-edge with viewport-fit=cover: bottom chin is hidden
+        // (visibleBottomControlsHeight == 0), while getWindowVisibleDisplayFrame still excludes the
+        // navigation bar inset.
+        final int statusBarHeight = 24;
+        final int navBarInset = 42;
+        final int topControlsHeight = 56;
+        final int viewHeight = 1000;
+        final int viewportBottom = viewHeight - navBarInset; // 958
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
+        Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(0);
+        Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(1.f);
+
+        View view =
+                createView(
+                        viewHeight,
+                        new Rect(0, statusBarHeight, 500, statusBarHeight + viewportBottom),
+                        statusBarHeight);
+
+        // 64px above viewHeight (936), which only leaves 22px above viewportBottom (958):
+        // must collapse bottom to topControlsHeight.
+        Rect outRect = new Rect(20, topControlsHeight, 400, viewHeight - 64);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(topControlsHeight, outRect.bottom);
+
+        // Exactly 64px above viewportBottom: fits below the selection.
+        outRect = new Rect(20, topControlsHeight, 400, viewportBottom - 64);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(viewportBottom - 64, outRect.bottom);
+    }
+
+    @Test
+    public void testAvoidOverlapWithBottomControls_BottomOmnibox() {
+        // Bottom-anchored address bar (56px) + gesture nav bar (24px) = 80px bottom controls.
+        final int statusBarHeight = 24;
+        final int navBarInset = 24;
+        final int bottomToolbarHeight = 56;
+        final int bottomControlsHeight = bottomToolbarHeight + navBarInset; // 80
+        final int viewHeight = 1000;
+        final int viewportBottom = viewHeight - navBarInset; // 976
+        final int bottomControlsTop = viewHeight - bottomControlsHeight; // 920
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(0);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(1.f);
+        Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomControlsHeight);
+        Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getBottomControlOffset()).thenReturn(0);
+
+        View view =
+                createView(
+                        viewHeight,
+                        new Rect(0, statusBarHeight, 500, statusBarHeight + viewportBottom),
+                        statusBarHeight);
+
+        // Selection extending near bottom controls: must report no free space below rather than
+        // shrinking bottom onto bottomControlsTop (which would let the framework place the toolbar
+        // inside the bottom omnibox band).
+        Rect outRect = new Rect(20, 20, 400, bottomControlsTop - 10);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(20, outRect.top);
+        Assert.assertEquals(viewHeight, outRect.bottom);
+
+        // Selection starting inside the bottom controls: top is clamped to bottomControlsTop so
+        // placing above the selection stays clear of the bottom omnibox.
+        outRect = new Rect(20, bottomControlsTop + 20, 400, bottomControlsTop + 50);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(bottomControlsTop, outRect.top);
+        Assert.assertEquals(viewHeight, outRect.bottom);
+
+        // Selection with >= 64px free above bottomControlsTop: left untouched.
+        outRect = new Rect(20, 20, 400, bottomControlsTop - 64);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(20, outRect.top);
+        Assert.assertEquals(bottomControlsTop - 64, outRect.bottom);
+    }
+
+    @Test
+    public void testAvoidOverlapWithTopControls_ShortViewportOverflowFallback() {
+        // Short viewport (e.g. landscape or IME visible): 288px tall at mdpi.
+        // With topControlsHeight = 56, toolbarHeight = 64, maxMinOverflowHeight = 184:
+        // a selection at [170, 240] has top >= 56 + 64 = 120, yet fails both above-overflow
+        // checks (170 < 184 and 288 - 170 + 64 = 182 < 184) and below check (288 - 240 < 64).
+        final int topControlsHeight = 56;
+        final int viewHeight = 1000;
+        final int viewportBottom = 288;
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
+
+        View view = createView(viewHeight, new Rect(0, 0, 1000, viewportBottom), 0);
+
+        Rect outRect = new Rect(20, 170, 400, 240);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(topControlsHeight, outRect.bottom);
+
+        // If there is >= 64px free below the selection, leave untouched.
+        outRect = new Rect(20, 170, 400, viewportBottom - 64);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(170, outRect.top);
+        Assert.assertEquals(viewportBottom - 64, outRect.bottom);
+    }
+
+    @Test
+    public void testAvoidOverlapWithControls_OutOfBoundsSelectionUntouched() {
+        final int topControlsHeight = 150;
+        final int bottomControlsHeight = 100;
+        final int viewHeight = 2000;
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
+        Mockito.when(mControlsState.getBottomControlsHeight()).thenReturn(bottomControlsHeight);
+        Mockito.when(mControlsState.getBottomControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getBottomControlOffset()).thenReturn(0);
+
+        View view = createView(viewHeight);
+
+        // Completely above the view.
+        Rect outRect = new Rect(20, -100, 500, -20);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(-100, outRect.top);
+        Assert.assertEquals(-20, outRect.bottom);
+
+        // Completely below the view.
+        outRect = new Rect(20, viewHeight + 20, 500, viewHeight + 100);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(viewHeight + 20, outRect.top);
+        Assert.assertEquals(viewHeight + 100, outRect.bottom);
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    public void testAvoidOverlapWithTopControls_HighDensityFrameworkBudget() {
+        // At xxhdpi (3x density), 64dp = 192px (48dp = 144px, 8dp = 24px), while 56dp = 168px.
+        final int topControlsHeight = 168;
+        final int viewHeight = 2000;
+        Mockito.when(mControlsState.getTopControlsHeight()).thenReturn(topControlsHeight);
+        Mockito.when(mControlsState.getTopControlHiddenRatio()).thenReturn(0.f);
+        Mockito.when(mControlsState.getTopControlOffset()).thenReturn(0);
+
+        View view = createView(viewHeight);
+
+        // 180px (60dp) free below: inside the old 56dp..64dp gap -> must collapse.
+        Rect outRect = new Rect(20, topControlsHeight, 500, viewHeight - 180);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(topControlsHeight, outRect.bottom);
+
+        // 192px (64dp) free below: fits below selection.
+        outRect = new Rect(20, topControlsHeight, 500, viewHeight - 192);
+        mActionModeCallback.onGetContentRect(mActionMode, view, outRect);
+        Assert.assertEquals(0, outRect.top);
+        Assert.assertEquals(viewHeight - 192, outRect.bottom);
     }
 
     @Test
@@ -500,7 +705,23 @@ public class ChromeActionModeHandlerUnitTest {
     }
 
     private View createView(int height) {
-        View view = new View(ContextUtils.getApplicationContext());
+        return createView(height, new Rect(0, 0, 1000, height), 0);
+    }
+
+    private View createView(int height, Rect visibleDisplayFrame, int topOnScreen) {
+        View view =
+                new View(ContextUtils.getApplicationContext()) {
+                    @Override
+                    public void getWindowVisibleDisplayFrame(Rect outRect) {
+                        outRect.set(visibleDisplayFrame);
+                    }
+
+                    @Override
+                    public void getLocationOnScreen(int[] outLocation) {
+                        outLocation[0] = 0;
+                        outLocation[1] = topOnScreen;
+                    }
+                };
         view.layout(0, 0, 0, height);
         return view;
     }
