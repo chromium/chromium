@@ -18,6 +18,7 @@
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animation_observer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/canvas.h"
@@ -114,8 +115,7 @@ class BackGestureContextualNudge::ContextualNudgeView
  public:
   explicit ContextualNudgeView(base::OnceCallback<void(bool)> callback)
       : callback_(std::move(callback)) {
-    SetPaintToLayer();
-    layer()->SetFillsBoundsOpaquely(false);
+    SetPaintToLayer(ui::LAYER_NOT_DRAWN);
 
     suggestion_view_ = AddChildView(std::make_unique<SuggestionView>(this));
     show_timer_.Start(

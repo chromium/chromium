@@ -20,6 +20,7 @@
 #include "ui/aura/window.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/compositor/paint_recorder.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
@@ -334,6 +335,7 @@ void BackGestureAffordance::CreateAffordanceWidget(const gfx::Point& location) {
       views::Widget::InitParams::WIDGET_OWNS_NATIVE_WIDGET,
       views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
+  params.layer_type = ui::LAYER_NOT_DRAWN;
   params.accept_events = true;
   params.name = "BackGestureAffordance";
   params.activatable = views::Widget::InitParams::Activatable::kNo;
