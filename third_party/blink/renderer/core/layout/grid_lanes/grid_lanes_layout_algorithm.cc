@@ -1562,7 +1562,9 @@ GridSizingTree GridLanesLayoutAlgorithm::ComputeGridLanesSizingTree(
     }
   }
 
-  CompleteFinalBaselineAlignment(&sizing_tree);
+  if (sizing_constraint == SizingConstraint::kLayout) {
+    CompleteFinalBaselineAlignment(&sizing_tree);
+  }
 
   auto& sizing_collection =
       sizing_tree.LayoutData().SizingCollection(grid_axis_direction);
