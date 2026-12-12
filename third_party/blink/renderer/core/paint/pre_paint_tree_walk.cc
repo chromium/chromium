@@ -434,7 +434,8 @@ bool PrePaintTreeWalk::ObjectRequiresTreeBuilderContext(
          object.ShouldCheckLayoutForPaintInvalidation() ||
          (!object.ChildPrePaintBlockedByDisplayLock() &&
           (object.DescendantNeedsPaintPropertyUpdate() ||
-           object.DescendantShouldCheckLayoutForPaintInvalidation()));
+           object.DescendantShouldCheckLayoutForPaintInvalidation() ||
+           object.SubtreePaintPropertyUpdateReasons()));
 }
 
 bool PrePaintTreeWalk::ContextRequiresChildTreeBuilderContext(
@@ -464,6 +465,7 @@ void PrePaintTreeWalk::CheckTreeBuilderContextState(
   DCHECK(!object.DescendantNeedsPaintPropertyUpdate());
   DCHECK(!object.DescendantShouldCheckLayoutForPaintInvalidation());
   DCHECK(!object.ShouldCheckLayoutForPaintInvalidation());
+  DCHECK(!object.SubtreePaintPropertyUpdateReasons());
   NOTREACHED() << "Unknown reason.";
 }
 #endif

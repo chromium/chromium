@@ -6,6 +6,7 @@
 
 #include "cc/base/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/renderer/core/display_lock/display_lock_document_state.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/html_names.h"
@@ -589,6 +590,69 @@ TEST_P(PrePaintTreeWalkTest,
       GetLayoutObjectByElementId("lock")->SubtreePaintPropertyUpdateReasons(),
       static_cast<unsigned>(SubtreePaintPropertyUpdateReason::kNone));
   EXPECT_TRUE(target_properties->Effect()->IsInDrawableCanvasSubtree());
+}
+
+TEST_P(PrePaintTreeWalkTest,
+       ForcedSubtreeUpdateReasonsNotClearedDuringForcedActivatableLockWalk) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #wrapper { columns: 1; contain: paint; width: 100px; height: 100px; }
+      #lock { column-span: all; contain: strict; width: 100px; height: 200px; }
+      #target { overflow: scroll; width: 50px; height: 50px; }
+    </style>
+    <div id="wrapper">
+      <div>
+        <div id="lock">
+          <div id="target"><div style="height: 200px"></div></div>
+        </div>
+      </div>
+    </div>
+  )HTML");
+
+  auto* wrapper = GetElementById("wrapper");
+  auto* lock = GetElementById("lock");
+  const auto* target_scroll = GetLayoutObjectByElementId("target")
+                                  ->FirstFragment()
+                                  .PaintProperties()
+                                  ->Scroll();
+  ASSERT_TRUE(target_scroll);
+
+  // Lock #lock and flush once while forced open to clear the blocked
+  // compositing-flag re-arm.
+  lock->setAttribute(html_names::kHiddenAttr, AtomicString("until-found"));
+  UpdateAllLifecyclePhasesForTest();
+  {
+    auto forced_scope = GetDocument()
+                            .GetDisplayLockDocumentState()
+                            .GetScopedForceActivatableLocks();
+    UpdateAllLifecyclePhasesForTest();
+  }
+
+  // Add a scroll node on #wrapper; the piercing update stops at #lock.
+  wrapper->setAttribute(html_names::kStyleAttr,
+                        AtomicString("overflow: scroll"));
+  UpdateAllLifecyclePhasesForTest();
+  const auto* wrapper_scroll =
+      wrapper->GetLayoutObject()->FirstFragment().PaintProperties()->Scroll();
+  ASSERT_TRUE(wrapper_scroll);
+  EXPECT_NE(target_scroll->Parent(), wrapper_scroll);
+  EXPECT_EQ(lock->GetLayoutObject()->SubtreePaintPropertyUpdateReasons(),
+            static_cast<unsigned>(
+                SubtreePaintPropertyUpdateReason::kPreviouslySkipped));
+  EXPECT_FALSE(lock->GetLayoutObject()->DescendantNeedsPaintPropertyUpdate());
+
+  // Force #lock open and run a PrePaint subtree walk on #wrapper (which walks
+  // spanner #lock directly, bypassing its DOM parent).
+  {
+    auto forced_scope = GetDocument()
+                            .GetDisplayLockDocumentState()
+                            .GetScopedForceActivatableLocks();
+    wrapper->GetLayoutObject()->MarkBlockingWheelEventHandlerChanged();
+    UpdateAllLifecyclePhasesForTest();
+  }
+  EXPECT_EQ(lock->GetLayoutObject()->SubtreePaintPropertyUpdateReasons(),
+            static_cast<unsigned>(SubtreePaintPropertyUpdateReason::kNone));
+  EXPECT_EQ(target_scroll->Parent(), wrapper_scroll);
 }
 
 class SoftNavigationPrePaintTreeWalkTest : public RenderingTest {
