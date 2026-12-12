@@ -110,9 +110,6 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.ZERO_SUGGEST_PREFETCH_ON_PAGE_LOAD_AND_TAB_SWITCH,
                     FeatureState.ENABLED_IN_TEST);
 
-    public static final CachedFlag sUrlBarWithoutLigatures =
-            newFlag(OmniboxFeatureList.URL_BAR_WITHOUT_LIGATURES, FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sUrlBarAimNaturalTextIme =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_URL_BAR_AIM_NATURAL_TEXT_IME,

@@ -670,9 +670,6 @@ BASE_FEATURE(kDiagnostics, "OmniboxDiagnostics", DISABLED);
 // Force the realbox on Android regardless of platform/configuration checks.
 BASE_FEATURE(kForceAndroidRealbox, DISABLED);
 
-// If enabled, disables ligatures in the URL bar on Android.
-BASE_FEATURE(kUrlBarWithoutLigatures, ENABLED);
-
 // When enabled, the UrlBar switches IME input type between URL entry
 // (TYPE_TEXT_VARIATION_URI) for conventional requests and natural text
 // composition for AI Mode requests, restarting input on transitions.
@@ -729,7 +726,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxPrefetchSelectedSuggestionsOmtAndroid,
       &kOmniboxEarlyInflation,
       &kRichAutocompletion,
-      &kUrlBarWithoutLigatures,
       &kOmniboxUrlBarAimNaturalTextIme,
       &kOmniboxMobileParityUpdateV2,
       &kPlatformAgnosticXGeo,

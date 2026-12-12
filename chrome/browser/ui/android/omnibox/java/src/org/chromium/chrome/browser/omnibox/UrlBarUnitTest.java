@@ -1961,20 +1961,8 @@ public class UrlBarUnitTest {
     }
 
     @Test
-    @EnableFeatures(OmniboxFeatureList.URL_BAR_WITHOUT_LIGATURES)
-    public void testUrlBarWithoutLigaturesEnabled() {
+    public void testUrlBarWithoutLigatures() {
         assertEquals("liga=0, clig=0, calt=0, dlig=0", mUrlBar.getFontFeatureSettings());
-    }
-
-    @Test
-    @DisableFeatures(OmniboxFeatureList.URL_BAR_WITHOUT_LIGATURES)
-    public void testUrlBarWithoutLigaturesDisabled() {
-        // With the feature off the UrlBar does not set any font features of its own, but it still
-        // inherits the UI-wide defaults from the root TextAppearance style, which disables the
-        // "liga" and "calt" features for all Chrome Android UI text.
-        assertEquals(
-                mActivity.getString(R.string.default_font_feature_settings),
-                mUrlBar.getFontFeatureSettings());
     }
 
     @Test
