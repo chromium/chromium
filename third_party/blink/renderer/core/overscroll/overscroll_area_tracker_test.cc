@@ -2888,9 +2888,11 @@ TEST(OverscrollAreaTrackerWebViewTest,
   ScopedCSSScrollSnapTypePairForTest scroll_snap_pair(true);
   ScopedOverscrollAreasForTest overscroll_areas(true);
   ScopedCanvasDrawElementForTest canvas_draw_element(true);
-  // Match production behavior where removing a focused subfield dispatches
-  // blur (OmitBlurEventOnElementRemoval is status: "test").
+  // Disable both OmitBlurEventOnElementRemoval and
+  // OmitBlurEventOnUserAgentShadowElementRemoval so removing a focused
+  // subfield dispatches blur and exercises the re-entrancy path.
   ScopedOmitBlurEventOnElementRemovalForTest omit_blur(false);
+  ScopedOmitBlurEventOnUserAgentShadowElementRemovalForTest omit_ua_blur(false);
 
   test::TaskEnvironment task_environment;
   frame_test_helpers::WebViewHelper web_view_helper;
