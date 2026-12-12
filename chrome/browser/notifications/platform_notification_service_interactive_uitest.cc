@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -12,6 +13,10 @@
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/metrics/histogram_base.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
@@ -670,19 +675,37 @@ IN_PROC_BROWSER_TEST_F(PlatformNotificationServiceBrowserTest,
   ASSERT_EQ("ok", RunScript("DisplayPersistentNotification()"));
   ASSERT_EQ(1u, WaitForDisplayedNotifications(true /* is_persistent */).size());
 
-  // Block permissions and wait until notification got closed.
-  base::RunLoop run_loop;
-  display_service_tester_->SetNotificationClosedClosure(run_loop.QuitClosure());
+  // Block permissions and wait until the notification closes and the
+  // revocation deletion count UMA is recorded across all loaded
+  // StoragePartitions.
+  base::RunLoop close_run_loop;
+  display_service_tester_->SetNotificationClosedClosure(
+      close_run_loop.QuitClosure());
+
+  // `GrantNotificationPermissionForTest()` above also triggers
+  // `OnContentSettingChanged`, which asynchronously records a `0` sample.
+  // Ignore `0` samples so we wait for the revocation sample.
+  base::RunLoop histogram_run_loop;
+  base::StatisticsRecorder::ScopedHistogramSampleObserver
+      revoke_histogram_observer(
+          "Notifications.Permissions.RevokeDeleteCount",
+          base::BindRepeating(
+              [](base::RepeatingClosure quit_closure,
+                 std::string_view /*histogram_name*/, uint64_t /*name_hash*/,
+                 base::HistogramBase::Sample32 sample) {
+                if (sample > 0) {
+                  quit_closure.Run();
+                }
+              },
+              histogram_run_loop.QuitClosure()));
+
   BlockNotificationPermissionForTest();
-  run_loop.Run();
+  close_run_loop.Run();
 
   // Notification should be closed after blocking permissions.
   ASSERT_EQ(0u, GetDisplayedNotifications(true /* is_persistent */).size());
 
-  // We are still in the process of closing the notification, but the recording
-  // of the number of closed notifications happens after that. Run loop until
-  // that is done to verify the UMA entry.
-  base::RunLoop().RunUntilIdle();
+  histogram_run_loop.Run();
   histogram_tester_.ExpectBucketCount(
       "Notifications.Permissions.RevokeDeleteCount",
       1 /* deleted_notifications */, 1 /* sample_count */);
