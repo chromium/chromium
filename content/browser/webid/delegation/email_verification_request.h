@@ -5,7 +5,10 @@
 #ifndef CONTENT_BROWSER_WEBID_DELEGATION_EMAIL_VERIFICATION_REQUEST_H_
 #define CONTENT_BROWSER_WEBID_DELEGATION_EMAIL_VERIFICATION_REQUEST_H_
 
+#include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/compiler_specific.h"
@@ -78,14 +81,26 @@ class CONTENT_EXPORT EmailVerificationRequest {
   EmailVerificationRequest& operator=(const EmailVerificationRequest&) = delete;
 
   // Checks if the given `email` is verifiable. This also checks if the user is
-  // logged in to the issuer. `on_dns_resolved_callback` is invoked immediately
-  // after DNS TXT record lookup confirms the domain supports EVP, before
-  // well-known and account metadata fetches begin.
-  virtual void CheckIfVerifiable(const std::string& email,
-                                 base::OnceClosure on_dns_resolved_callback,
-                                 EmailVerifier::IsVerifiableCallback callback);
+  // logged in to the issuer and whether the browser (built-in support), issuer
+  // (via `signing_alg_values_supported`), and relying party (via
+  // `relying_party_accepted_algs`, if provided) share a supported signing
+  // algorithm. On success, the negotiated algorithm is stored in
+  // `EmailVerifier::Result::signing_alg`.
+  // `relying_party_accepted_algs` is the list of fully-specified signing
+  // algorithms (RFC 9864) accepted by the relying party, or `std::nullopt` if
+  // omitted (no RP-side restriction). An explicit empty list (or one with no
+  // browser-supported algorithm) fails negotiation.
+  // `on_dns_resolved_callback` is invoked immediately after DNS TXT record
+  // lookup confirms the domain supports EVP, before well-known and account
+  // metadata fetches begin.
+  virtual void CheckIfVerifiable(
+      const std::string& email,
+      std::optional<std::vector<std::string>> relying_party_accepted_algs,
+      base::OnceClosure on_dns_resolved_callback,
+      EmailVerifier::IsVerifiableCallback callback);
 
-  // Issues the verification token.
+  // Issues the verification token using the signing algorithm negotiated in
+  // `result.signing_alg`.
   virtual void Verify(const EmailVerifier::Result& result,
                       const std::string& nonce,
                       EmailVerifier::OnEmailVerifiedCallback callback);
@@ -98,6 +113,7 @@ class CONTENT_EXPORT EmailVerificationRequest {
 
   void OnDnsRequestComplete(
       const std::string& email,
+      std::optional<std::vector<std::string>> relying_party_accepted_algs,
       base::OnceClosure on_dns_resolved_callback,
       EmailVerifier::IsVerifiableCallback callback,
       const std::optional<std::vector<std::string>>& text_records);
@@ -130,6 +146,7 @@ class CONTENT_EXPORT EmailVerificationRequest {
       scoped_refptr<base::RefCountedData<BrandIcon>> brand_icon,
       const url::Origin& issuer_origin,
       const std::string& email,
+      std::optional<std::vector<std::string>> relying_party_accepted_algs,
       EmailVerifier::IsVerifiableCallback callback);
   void OnTokenAndKeysFetchComplete(
       scoped_refptr<TokenResultOrError> token,

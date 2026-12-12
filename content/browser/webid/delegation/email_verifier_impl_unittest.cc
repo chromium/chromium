@@ -8,6 +8,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -55,8 +56,10 @@ class MockEmailVerificationRequest : public EmailVerificationRequest {
   MOCK_METHOD(void,
               CheckIfVerifiable,
               (const std::string&,
+               std::optional<std::vector<std::string>>,
                base::OnceClosure,
-               EmailVerifier::IsVerifiableCallback));
+               EmailVerifier::IsVerifiableCallback),
+              (override));
   MOCK_METHOD(void,
               Verify,
               (const EmailVerifier::Result&,
@@ -120,8 +123,8 @@ TEST_F(EmailVerifierImplTest, TestSingleRequest) {
       verifiable_cb;
 
   EXPECT_CALL(*request_ptr_is_verifiable,
-              CheckIfVerifiable("test@example.com", _, _))
-      .WillOnce(WithArgs<2>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test@example.com", _, _, _))
+      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -174,8 +177,8 @@ TEST_F(EmailVerifierImplTest, TestStatefulFlow) {
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   issuer.issuance_endpoint = kIssuanceEndpoint;
 
-  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _))
-      .WillOnce(WithArgs<2>([&](EmailVerifier::IsVerifiableCallback callback) {
+  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _))
+      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -246,16 +249,16 @@ TEST_F(EmailVerifierImplTest, TestTwoConcurrentRequests) {
 
   // Set up expectations and capture callbacks for the two requests.
   EXPECT_CALL(*request_ptr_is_verifiable1,
-              CheckIfVerifiable("test1@example.com", _, _))
-      .WillOnce(WithArgs<2>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test1@example.com", _, _, _))
+      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer1, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
       }));
 
   EXPECT_CALL(*request_ptr_is_verifiable2,
-              CheckIfVerifiable("test2@example.com", _, _))
-      .WillOnce(WithArgs<2>([&](EmailVerifier::IsVerifiableCallback callback) {
+              CheckIfVerifiable("test2@example.com", _, _, _))
+      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer2, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -350,8 +353,8 @@ TEST_F(EmailVerifierImplTest, ForwardsDurationAndStatus) {
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   issuer.issuance_endpoint = kIssuanceEndpoint;
 
-  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _))
-      .WillOnce(WithArgs<2>([&](EmailVerifier::IsVerifiableCallback callback) {
+  EXPECT_CALL(*request_ptr_is_verifiable, CheckIfVerifiable(kEmail, _, _, _))
+      .WillOnce(WithArgs<3>([&](EmailVerifier::IsVerifiableCallback callback) {
         std::move(callback).Run(
             issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
             base::Milliseconds(100));
@@ -410,8 +413,8 @@ TEST_F(EmailVerifierImplTest, DestroyingVerifierCancelsPendingRequests) {
 
   base::OnceClosure captured_dns_resolved_cb;
   EmailVerifier::IsVerifiableCallback captured_is_verifiable_cb;
-  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _))
-      .WillOnce(WithArgs<1, 2>(
+  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
+      .WillOnce(WithArgs<2, 3>(
           [&captured_dns_resolved_cb, &captured_is_verifiable_cb](
               base::OnceClosure dns_cb,
               EmailVerifier::IsVerifiableCallback cb) {
@@ -500,9 +503,9 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
   // 1. Destroying `EmailVerifierImpl` inside `on_dns_resolved_callback` cancels
   // the in-flight request safely.
   EmailVerifier::IsVerifiableCallback captured_dns_is_verifiable_cb;
-  EXPECT_CALL(*dns_request_ptr, CheckIfVerifiable(kEmail, _, _))
+  EXPECT_CALL(*dns_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
       .WillOnce(
-          WithArgs<1, 2>([&captured_dns_is_verifiable_cb](
+          WithArgs<2, 3>([&captured_dns_is_verifiable_cb](
                              base::OnceClosure dns_cb,
                              EmailVerifier::IsVerifiableCallback callback) {
             captured_dns_is_verifiable_cb = std::move(callback);
@@ -539,9 +542,9 @@ TEST_F(EmailVerifierImplTest, CompletedRequestsAndReentrantDestruction) {
   issuer.email = kEmail;
   issuer.issuer_origin = url::Origin::Create(GURL("https://example.com"));
 
-  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _))
+  EXPECT_CALL(*is_verifiable_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
       .WillOnce(
-          WithArgs<2>([&issuer](EmailVerifier::IsVerifiableCallback callback) {
+          WithArgs<3>([&issuer](EmailVerifier::IsVerifiableCallback callback) {
             std::move(callback).Run(
                 issuer, blink::mojom::EmailVerificationRequestResult::kSuccess,
                 base::Milliseconds(100));
@@ -617,16 +620,16 @@ TEST_F(EmailVerifierImplTest, ForwardsDnsResolvedCallback) {
                                                  base::Unretained(&builder)));
 
   base::MockCallback<base::OnceClosure> dns_resolved_cb;
-  EXPECT_CALL(*request_ptr, CheckIfVerifiable(kEmail, _, _))
-      .WillOnce(WithArgs<1>([](base::OnceClosure cb) { std::move(cb).Run(); }));
+  EXPECT_CALL(*request_ptr, CheckIfVerifiable(kEmail, _, _, _))
+      .WillOnce(WithArgs<2>([](base::OnceClosure cb) { std::move(cb).Run(); }));
 
   EXPECT_CALL(dns_resolved_cb, Run).Times(1);
 
   verifier.CheckIfVerifiable(kEmail, dns_resolved_cb.Get(), base::DoNothing());
 
   bool checked_null_cb = false;
-  EXPECT_CALL(*null_cb_request_ptr, CheckIfVerifiable(kEmail, _, _))
-      .WillOnce(WithArgs<1>([&checked_null_cb](base::OnceClosure cb) {
+  EXPECT_CALL(*null_cb_request_ptr, CheckIfVerifiable(kEmail, _, _, _))
+      .WillOnce(WithArgs<2>([&checked_null_cb](base::OnceClosure cb) {
         EXPECT_FALSE(cb);
         checked_null_cb = true;
       }));

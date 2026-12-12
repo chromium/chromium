@@ -8,6 +8,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/barrier_closure.h"
 #include "base/base64url.h"
@@ -48,22 +50,21 @@ using TokenResultOrError = EmailVerificationRequest::TokenResultOrError;
 using WellKnownOrError = EmailVerificationRequest::WellKnownOrError;
 using blink::mojom::EmailVerificationRequestResult;
 
-// Browser preference order when an issuer advertises multiple algorithms in
-// `signing_alg_values_supported`: prefer post-quantum ML-DSA over classical
-// schemes (with ML-DSA-44 preferred first per //crypto/README.md to balance
-// security margin and HTTP header size), and among classical schemes prefer
-// RS256 over 256-bit elliptic curves (ES256, Ed25519) as the interim fallback
-// while issuers migrate to post-quantum algorithms
+// Browser preference order when negotiating a signing algorithm across the
+// browser, the issuer (`signing_alg_values_supported`), and optionally the
+// relying party (`relying_party_accepted_algs`): prefer post-quantum ML-DSA
+// over classical schemes (with ML-DSA-44 preferred first per //crypto/README.md
+// to balance security margin and HTTP header size), and among classical schemes
+// prefer RS256 over 256-bit elliptic curves (ES256, Ed25519) as the interim
+// fallback while issuers migrate to post-quantum algorithms
 // (ML-DSA-44 > ML-DSA-65 > ML-DSA-87 > RS256 > ES256 > Ed25519), regardless of
-// the order listed by the issuer. Unsupported identifiers advertised alongside
-// supported ones are ignored.
+// the order listed by the issuer or relying party. Unsupported identifiers
+// advertised alongside supported ones are ignored.
 //
-// The Email Verification Protocol requires issuers to advertise fully-specified
-// identifiers (RFC 9864), so "Ed25519" is preferred over "EdDSA".
-//
-// TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer advertises
-// it. It is accepted alongside "Ed25519" only while deployed issuers migrate
-// off it.
+// The Email Verification Protocol requires fully-specified identifiers
+// (RFC 9864). Legacy "EdDSA" in an issuer's `signing_alg_values_supported`
+// falls back to "Ed25519" only when the relying party does not specify
+// `relying_party_accepted_algs` (crbug.com/561405995).
 //
 // TODO(crbug.com/593520518, crbug.com/593520521): Deprecate and remove
 // classical signing algorithms once issuers have migrated to post-quantum
@@ -87,17 +88,51 @@ constexpr AlgorithmPreference kPreferredAlgorithms[] = {
     {"RS256", [] { return crypto::keypair::PrivateKey::GenerateRsa2048(); }},
     {"ES256", [] { return crypto::keypair::PrivateKey::GenerateEcP256(); }},
     {"Ed25519", [] { return crypto::keypair::PrivateKey::GenerateEd25519(); }},
-    {"EdDSA", [] { return crypto::keypair::PrivateKey::GenerateEd25519(); }},
 };
 
-std::optional<crypto::keypair::PrivateKey> SelectSigningKey(
-    const std::vector<std::string>& signing_alg_values_supported) {
+const AlgorithmPreference* FindAlgorithm(std::string_view alg) {
   for (const auto& pref : kPreferredAlgorithms) {
-    if (std::ranges::contains(signing_alg_values_supported, pref.alg)) {
-      return pref.generate();
+    if (pref.alg == alg) {
+      return &pref;
     }
   }
-  return std::nullopt;
+  return nullptr;
+}
+
+bool HasBrowserSupportedAlgorithm(const std::vector<std::string>& rp_algs) {
+  return std::ranges::any_of(kPreferredAlgorithms,
+                             [&rp_algs](const auto& pref) {
+                               return std::ranges::contains(rp_algs, pref.alg);
+                             });
+}
+
+const AlgorithmPreference* FindPreferredAlgorithm(
+    const std::vector<std::string>& issuer_signing_alg_values_supported,
+    std::optional<std::vector<std::string>> relying_party_accepted_algs) {
+  for (const auto& pref : kPreferredAlgorithms) {
+    if (!std::ranges::contains(issuer_signing_alg_values_supported, pref.alg)) {
+      continue;
+    }
+    if (relying_party_accepted_algs &&
+        !std::ranges::contains(*relying_party_accepted_algs, pref.alg)) {
+      continue;
+    }
+    return &pref;
+  }
+  // TODO(crbug.com/561405995): drop "EdDSA" once no deployed issuer advertises
+  // it. Only applies when the relying party did not constrain accepted
+  // algorithms.
+  if (!relying_party_accepted_algs &&
+      std::ranges::contains(issuer_signing_alg_values_supported, "EdDSA")) {
+    return FindAlgorithm("Ed25519");
+  }
+  return nullptr;
+}
+
+std::optional<crypto::keypair::PrivateKey> GenerateSigningKey(
+    std::string_view signing_alg) {
+  const AlgorithmPreference* pref = FindAlgorithm(signing_alg);
+  return pref ? std::make_optional(pref->generate()) : std::nullopt;
 }
 
 std::string CreateContentDigestHeader(const std::string& post_data) {
@@ -334,6 +369,7 @@ EmailVerificationRequest::~EmailVerificationRequest() {
 
 void EmailVerificationRequest::CheckIfVerifiable(
     const std::string& email,
+    std::optional<std::vector<std::string>> relying_party_accepted_algs,
     base::OnceClosure on_dns_resolved_callback,
     EmailVerifier::IsVerifiableCallback callback) {
   is_verifiable_start_time_ = base::TimeTicks::Now();
@@ -360,6 +396,18 @@ void EmailVerificationRequest::CheckIfVerifiable(
     return;
   }
 
+  if (relying_party_accepted_algs &&
+      !HasBrowserSupportedAlgorithm(*relying_party_accepted_algs)) {
+    // TODO(crbug.com/596085308): Introduce a dedicated
+    // EmailVerificationRequestResult / UMA / DevTools issue for RP-side
+    // unsupported or empty accepted algorithms instead of overloading
+    // kWellKnownUnsupportedSigningAlgorithm.
+    CompleteIsVerifiableRequest(
+        std::move(callback), std::nullopt,
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+    return;
+  }
+
   // Step 3: Token Request
 
   // Step 3.1: the browser extracts the domain from the email address and
@@ -377,11 +425,13 @@ void EmailVerificationRequest::CheckIfVerifiable(
       hostname,
       base::BindOnce(&EmailVerificationRequest::OnDnsRequestComplete,
                      weak_ptr_factory_.GetWeakPtr(), email,
+                     std::move(relying_party_accepted_algs),
                      std::move(on_dns_resolved_callback), std::move(callback)));
 }
 
 void EmailVerificationRequest::OnDnsRequestComplete(
     const std::string& email,
+    std::optional<std::vector<std::string>> relying_party_accepted_algs,
     base::OnceClosure on_dns_resolved_callback,
     EmailVerifier::IsVerifiableCallback callback,
     const std::optional<std::vector<std::string>>& text_records) {
@@ -456,7 +506,9 @@ void EmailVerificationRequest::OnDnsRequestComplete(
   base::RepeatingClosure barrier = base::BarrierClosure(
       2, base::BindOnce(&EmailVerificationRequest::OnAccountStatusFetched,
                         weak_ptr_factory_.GetWeakPtr(), well_known, accounts,
-                        brand_icon, issuer_origin, email, std::move(callback)));
+                        brand_icon, issuer_origin, email,
+                        std::move(relying_party_accepted_algs),
+                        std::move(callback)));
 
   auto* permission_delegate = render_frame_host_->GetBrowserContext()
                                   ->GetFederatedIdentityPermissionContext();
@@ -597,6 +649,7 @@ void EmailVerificationRequest::OnAccountStatusFetched(
     scoped_refptr<base::RefCountedData<BrandIcon>> brand_icon,
     const url::Origin& issuer_origin,
     const std::string& email,
+    std::optional<std::vector<std::string>> relying_party_accepted_algs,
     EmailVerifier::IsVerifiableCallback callback) {
   if (!well_known->data.has_value()) {
     CompleteIsVerifiableRequest(std::move(callback), std::nullopt,
@@ -627,6 +680,20 @@ void EmailVerificationRequest::OnAccountStatusFetched(
     return;
   }
 
+  const AlgorithmPreference* selected_alg =
+      FindPreferredAlgorithm(well_known->data->signing_alg_values_supported,
+                             std::move(relying_party_accepted_algs));
+  if (!selected_alg) {
+    // TODO(crbug.com/596085308): Introduce a dedicated
+    // EmailVerificationRequestResult / UMA / DevTools issue when the relying
+    // party's accepted algorithms do not overlap with the issuer's supported
+    // algorithms instead of overloading kWellKnownUnsupportedSigningAlgorithm.
+    CompleteIsVerifiableRequest(
+        std::move(callback), std::nullopt,
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+    return;
+  }
+
   bool email_matched = false;
   for (const auto& account : accounts->data.value()) {
     if (base::EqualsCaseInsensitiveASCII(account->email, email)) {
@@ -646,8 +713,7 @@ void EmailVerificationRequest::OnAccountStatusFetched(
   result.issuer_origin = issuer_origin;
   result.issuance_endpoint = well_known->data->issuance_endpoint;
   result.jwks_uri = well_known->data->jwks_uri;
-  result.signing_alg_values_supported =
-      well_known->data->signing_alg_values_supported;
+  result.signing_alg = std::string(selected_alg->alg);
 
   // A logo that fails to download or decode does not fail the request.
   if (!brand_icon->data.image.IsEmpty()) {
@@ -672,7 +738,7 @@ void EmailVerificationRequest::Verify(
   // Both conditions are met! Proceed to generate keypair and send request.
 
   std::optional<crypto::keypair::PrivateKey> private_key =
-      SelectSigningKey(result.signing_alg_values_supported);
+      GenerateSigningKey(result.signing_alg);
 
   if (!private_key) {
     CompleteVerifyRequest(

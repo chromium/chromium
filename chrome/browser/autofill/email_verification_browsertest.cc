@@ -227,7 +227,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowRendererStorage) {
   result.email = "test@example.com";
   result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
+  result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
       .WillOnce(RunOnceCallback<2>(
@@ -464,7 +464,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest, FullFlowAutocomplete) {
   result.email = "test@example.com";
   result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
+  result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
       .WillOnce(RunOnceCallback<2>(
@@ -566,7 +566,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.email = "test@example.com";
   result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
+  result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
       .WillOnce(RunOnceCallback<2>(
@@ -650,7 +650,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.email = "test@example.com";
   result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
+  result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
       .WillOnce(RunOnceCallback<2>(
@@ -718,7 +718,7 @@ IN_PROC_BROWSER_TEST_F(EmailVerificationBrowserTest,
   result.email = "test@example.com";
   result.issuer_origin = url::Origin::Create(GURL("https://example.com"));
   result.issuance_endpoint = GURL("https://example.com/issuance");
-  result.signing_alg_values_supported.push_back("RS256");
+  result.signing_alg = "RS256";
 
   EXPECT_CALL(*verifier_ptr, CheckIfVerifiable("test@example.com", _, _))
       .WillOnce(RunOnceCallback<2>(

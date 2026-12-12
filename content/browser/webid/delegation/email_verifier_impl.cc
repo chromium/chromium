@@ -65,7 +65,8 @@ void EmailVerifierImpl::CheckIfVerifiable(
                            std::move(on_dns_resolved_callback))
           : base::OnceClosure();
   request_ptr->CheckIfVerifiable(
-      email, std::move(wrapped_dns_resolved_callback),
+      email, /*relying_party_accepted_algs=*/std::nullopt,
+      std::move(wrapped_dns_resolved_callback),
       base::BindOnce(&EmailVerifierImpl::OnCheckIfVerifiableComplete,
                      weak_ptr_factory_.GetWeakPtr(), request_ptr,
                      std::move(callback)));

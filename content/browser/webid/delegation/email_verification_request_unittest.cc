@@ -457,7 +457,8 @@ class EmailVerificationRequestTest : public RenderViewHostTestHarness {
       const std::string& expected_signature_key_alg,
       const std::string& evt_alg,
       blink::mojom::EmailVerificationRequestResult* out_status,
-      std::string* out_kb_jwt_alg);
+      std::string* out_kb_jwt_alg,
+      std::optional<std::vector<std::string>> accepted_algs = std::nullopt);
 
   void RunEd25519Verification(
       const std::vector<std::string>& signing_alg_values_supported,
@@ -487,7 +488,8 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
     const std::string& expected_signature_key_alg,
     const std::string& evt_alg,
     blink::mojom::EmailVerificationRequestResult* out_status,
-    std::string* out_kb_jwt_alg) {
+    std::string* out_kb_jwt_alg,
+    std::optional<std::vector<std::string>> accepted_algs) {
   NavigateAndCommit(GURL("https://rp.example.com"));
 
   auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
@@ -617,10 +619,12 @@ void EmailVerificationRequestTest::RunVerificationWithKey(
                          base::TimeDelta>
       is_verifiable;
   base::test::TestFuture<void> on_dns_resolved;
-  email_verification_request.CheckIfVerifiable(
-      kEmail, on_dns_resolved.GetCallback(), is_verifiable.GetCallback());
+  email_verification_request.CheckIfVerifiable(kEmail, std::move(accepted_algs),
+                                               on_dns_resolved.GetCallback(),
+                                               is_verifiable.GetCallback());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
+  EXPECT_EQ(issuer->signing_alg, expected_signature_key_alg);
 
   base::test::TestFuture<std::optional<std::string>,
                          blink::mojom::EmailVerificationRequestResult,
@@ -789,8 +793,9 @@ TEST_F(EmailVerificationRequestTest, SuccessfulVerification) {
   base::test::TestFuture<void> on_dns_resolved;
   std::string nonce = kNonce;
   base::Time before = base::Time::Now();
-  email_verification_request_.CheckIfVerifiable(
-      kEmail, on_dns_resolved.GetCallback(), is_verifiable.GetCallback());
+  email_verification_request_.CheckIfVerifiable(kEmail, std::nullopt,
+                                                on_dns_resolved.GetCallback(),
+                                                is_verifiable.GetCallback());
   EXPECT_TRUE(on_dns_resolved.IsReady());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
@@ -958,6 +963,184 @@ TEST_F(EmailVerificationRequestTest, AlgorithmPreferenceOrder) {
   }
 }
 
+// When the relying party specifies `relying_party_accepted_algs` and the issuer
+// specifies `signing_alg_values_supported`, the browser negotiates the 3-way
+// intersection (browser ∩ issuer ∩ RP) using the browser's preference order
+// (ML-DSA-44 > ML-DSA-65 > ML-DSA-87 > RS256 > ES256 > Ed25519).
+// Disjoint/incompatible negotiations are covered separately in
+// `AcceptedAlgsRejectedPrePrompt`.
+TEST_F(EmailVerificationRequestTest, AcceptedAlgsNegotiation) {
+  const struct {
+    const char* name;
+    std::vector<std::string> issuer_algs;
+    std::optional<std::vector<std::string>> rp_algs;
+    const char* expected_alg;
+    crypto::keypair::PrivateKey (*generate_issuer_key)();
+  } kCases[] = {
+      {"status quo: issuer advertises Ed25519 and RP omits accepted algs",
+       {"Ed25519"},
+       std::nullopt,
+       "Ed25519",
+       &crypto::keypair::PrivateKey::GenerateEd25519},
+      {"target state: issuer and RP both specify ML-DSA-44",
+       {"ML-DSA-44"},
+       std::vector<std::string>{"ML-DSA-44"},
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+      {"RP restricts issuer away from ML-DSA to RS256",
+       {"ML-DSA-44", "ML-DSA-65", "RS256", "ES256", "Ed25519"},
+       std::vector<std::string>{"RS256"},
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"browser preference order wins over RP listing order",
+       {"ML-DSA-44", "RS256", "ES256", "Ed25519"},
+       std::vector<std::string>{"Ed25519", "ES256"},
+       "ES256",
+       &crypto::keypair::PrivateKey::GenerateEcP256},
+      {"Browser selects ML-DSA-65 over RS256 even when the RP listed RS256 "
+       "first",
+       {"ML-DSA-44", "ML-DSA-65", "RS256"},
+       std::vector<std::string>{"RS256", "ML-DSA-65"},
+       "ML-DSA-65",
+       &crypto::keypair::PrivateKey::GenerateMldsa65},
+      {"ignores unsupported algorithms in RP accepted algs alongside valid "
+       "ones",
+       {"RS256", "Ed25519"},
+       std::vector<std::string>{"HS256", "none", "RS256"},
+       "RS256",
+       &crypto::keypair::PrivateKey::GenerateRsa2048},
+      {"omitted RP accepted algs falls back to browser and issuer intersection",
+       {"Ed25519", "ML-DSA-44"},
+       std::nullopt,
+       "ML-DSA-44",
+       &crypto::keypair::PrivateKey::GenerateMldsa44},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.name);
+    auto status =
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm;
+    std::string kb_jwt_alg;
+    ASSERT_NO_FATAL_FAILURE(RunVerificationWithKey(
+        test_case.generate_issuer_key(), test_case.issuer_algs,
+        test_case.expected_alg, test_case.expected_alg, &status, &kb_jwt_alg,
+        test_case.rp_algs));
+    EXPECT_EQ(status, EmailVerificationRequestResult::kSuccess);
+    EXPECT_EQ(kb_jwt_alg, test_case.expected_alg);
+  }
+}
+
+// Verifies that incompatible `relying_party_accepted_algs` values fail
+// pre-prompt in CheckIfVerifiable() (and fast-fail before DNS/network when no
+// algorithm is browser-supported, including deprecated "EdDSA").
+TEST_F(EmailVerificationRequestTest, AcceptedAlgsRejectedPrePrompt) {
+  NavigateAndCommit(GURL("https://rp.example.com"));
+  const std::string kEmail = "test@example.com";
+  const GURL kIssuerUrl = GURL("https://issuer.example.com");
+  const GURL kIssuanceEndpoint = GURL("https://issuer.example.com/token");
+  const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
+
+  // 1. Explicit empty list, browser-unsupported algorithms, and deprecated
+  // "EdDSA" all fail fast before any DNS or well-known network request.
+  for (const std::vector<std::string>& unsupported_rp_algs :
+       {std::vector<std::string>{}, std::vector<std::string>{"HS256", "none"},
+        std::vector<std::string>{"EdDSA"}}) {
+    auto mock_dns = std::make_unique<NiceMock<MockDnsRequest>>();
+    auto mock_net =
+        std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+    auto mock_idp = std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+
+    EXPECT_CALL(*mock_dns, SendRequest).Times(0);
+    EXPECT_CALL(*mock_net, FetchWellKnown).Times(0);
+    EXPECT_CALL(*mock_net, SendTokenRequest).Times(0);
+
+    EmailVerificationRequest request(
+        std::move(mock_net), std::move(mock_idp), std::move(mock_dns),
+        static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+    base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                           EmailVerificationRequestResult, base::TimeDelta>
+        is_verifiable;
+    request.CheckIfVerifiable(kEmail, unsupported_rp_algs, base::DoNothing(),
+                              is_verifiable.GetCallback());
+    EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+    EXPECT_EQ(
+        is_verifiable.Get<1>(),
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+  }
+
+  // 2. Disjoint issuer and RP algorithms (including legacy issuer "EdDSA" vs.
+  // RP "Ed25519") fail pre-prompt in CheckIfVerifiable() once well-known
+  // metadata is fetched.
+  const struct {
+    std::vector<std::string> issuer_algs;
+    std::vector<std::string> rp_algs;
+  } kDisjointCases[] = {
+      {{"Ed25519", "ES256"}, {"ML-DSA-44", "RS256"}},
+      {{"EdDSA"}, {"Ed25519"}},
+  };
+  for (const auto& test_case : kDisjointCases) {
+    auto mock_dns = std::make_unique<NiceMock<MockDnsRequest>>();
+    NiceMock<MockDnsRequest>* mock_dns_ptr = mock_dns.get();
+    auto mock_net =
+        std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+    NiceMock<MockEmailVerifierNetworkRequestManager>* mock_net_ptr =
+        mock_net.get();
+    auto mock_idp = std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+    NiceMock<MockIdpNetworkRequestManager>* mock_idp_ptr = mock_idp.get();
+
+    EXPECT_CALL(*mock_dns_ptr,
+                SendRequest("_email-verification.example.com", _))
+        .WillOnce(WithArgs<1>([](DnsRequest::DnsRequestCallback cb) {
+          std::move(cb).Run(std::vector<std::string>{"iss=issuer.example.com"});
+        }));
+    EXPECT_CALL(*mock_net_ptr, FetchWellKnown(kIssuerUrl, _))
+        .WillOnce(WithArgs<1>(
+            [&](EmailVerifierNetworkRequestManager::FetchWellKnownCallback cb) {
+              EmailVerifierNetworkRequestManager::WellKnown well_known;
+              well_known.issuance_endpoint = kIssuanceEndpoint;
+              well_known.signing_alg_values_supported = test_case.issuer_algs;
+              std::move(cb).Run(FetchStatus{ParseStatus::kSuccess}, well_known);
+            }));
+    EXPECT_CALL(*mock_idp_ptr, FetchWellKnown(kIssuerUrl, _))
+        .WillOnce(WithArgs<1>(
+            [&](IdpNetworkRequestManager::FetchWellKnownCallback cb) {
+              IdpNetworkRequestManager::WellKnown well_known;
+              well_known.accounts = kAccountsEndpoint;
+              std::move(cb).Run(FetchStatus{ParseStatus::kSuccess}, well_known);
+            }));
+    EXPECT_CALL(*mock_idp_ptr, SendAccountsRequest(_, kAccountsEndpoint, _))
+        .WillOnce(WithArgs<2>(
+            [&](IdpNetworkRequestManager::AccountsRequestCallback cb) {
+              IdpNetworkRequestManager::AccountsResponse response;
+              response.accounts.push_back(
+                  base::MakeRefCounted<IdentityRequestAccount>(
+                      "id", "email", "name", kEmail, "name", "given_name",
+                      GURL(), "phone", "username", std::vector<std::string>(),
+                      std::vector<std::string>(), std::vector<std::string>(),
+                      std::vector<std::string>()));
+              std::move(cb).Run(FetchStatus{ParseStatus::kSuccess},
+                                std::move(response));
+              return true;
+            }));
+    EXPECT_CALL(*mock_net_ptr, SendTokenRequest).Times(0);
+
+    EmailVerificationRequest request(
+        std::move(mock_net), std::move(mock_idp), std::move(mock_dns),
+        static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+    base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                           EmailVerificationRequestResult, base::TimeDelta>
+        is_verifiable;
+    request.CheckIfVerifiable(kEmail, test_case.rp_algs, base::DoNothing(),
+                              is_verifiable.GetCallback());
+    EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+    EXPECT_EQ(
+        is_verifiable.Get<1>(),
+        EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+  }
+}
+
 // The logo advertised by the issuer is downloaded and returned in the result.
 TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
   NavigateAndCommit(GURL("https://rp.example.com"));
@@ -1042,8 +1225,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1131,8 +1314,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoDownloadFailureIsIgnored) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1214,8 +1397,8 @@ TEST_F(EmailVerificationRequestTest, NoIssuerLogo) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kSuccess);
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
@@ -1309,8 +1492,8 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   // The email is not verifiable, so no result, and no logo, is returned.
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
@@ -1370,8 +1553,8 @@ TEST_F(EmailVerificationRequestTest,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
 }
@@ -1436,8 +1619,8 @@ TEST_F(EmailVerificationRequestTest,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kWellKnownMissingAccountsEndpoint);
@@ -1504,8 +1687,8 @@ TEST_F(EmailVerificationRequestTest,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                               future.GetCallback());
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(
       future.Get<1>(),
@@ -1652,8 +1835,8 @@ TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   std::optional<EmailVerifier::Result> result = future.Get<0>();
   ASSERT_TRUE(result.has_value());
   EXPECT_EQ(result->issuer_origin,
@@ -1743,8 +1926,8 @@ TEST_F(EmailVerificationRequestTest, CrossOriginIssuanceEndpointRejected) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -1828,8 +2011,8 @@ TEST_F(EmailVerificationRequestTest, UserLoggedOut) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -1907,8 +2090,8 @@ TEST_F(EmailVerificationRequestTest, AccountsListEmpty) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -1994,29 +2177,124 @@ TEST_F(EmailVerificationRequestTest, UnsupportedSigningAlgorithm) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       is_verifiable;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                is_verifiable.GetCallback());
-  auto issuer = is_verifiable.Get<0>();
-  ASSERT_TRUE(issuer.has_value());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+  EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+  EXPECT_EQ(
+      is_verifiable.Get<1>(),
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+
+  // Verify() also rejects unsupported signing algorithms independently.
+  EmailVerifier::Result issuer;
+  issuer.email = kEmail;
+  issuer.issuer_origin = url::Origin::Create(kIssuerUrl);
+  issuer.issuance_endpoint = kIssuanceEndpoint;
+  issuer.signing_alg = "HS256";
 
   base::test::TestFuture<std::optional<std::string>,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.Verify(*issuer, kNonce, future.GetCallback());
+  email_verification_request_.Verify(issuer, kNonce, future.GetCallback());
   std::optional<std::string> token = future.Get<0>();
   EXPECT_FALSE(token.has_value());
 
-  histogram_tester.ExpectUniqueSample("Blink.Evp.Status.IsVerifiable",
-                                      EmailVerificationRequestResult::kSuccess,
-                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "Blink.Evp.Status.IsVerifiable",
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm, 1);
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.Verify",
       EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm, 1);
-  EXPECT_EQ(1, static_cast<TestRenderFrameHost*>(main_rfh())
+  EXPECT_EQ(2, static_cast<TestRenderFrameHost*>(main_rfh())
                    ->GetEmailVerificationRequestIssueCount(
                        EmailVerificationRequestResult::
                            kWellKnownUnsupportedSigningAlgorithm));
+}
+
+// Verifies that when the issuer advertises no browser-supported algorithm,
+// CheckIfVerifiable() fails with kWellKnownUnsupportedSigningAlgorithm even if
+// the user's email is not in the accounts list (preceding kUserLoggedOut).
+TEST_F(EmailVerificationRequestTest,
+       UnsupportedSigningAlgorithmPrecedesEmailMismatch) {
+  base::HistogramTester histogram_tester;
+  NavigateAndCommit(GURL("https://rp.example.com"));
+
+  auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
+  NiceMock<MockDnsRequest>* mock_dns_request = mock_dns_request_ptr.get();
+  auto mock_network_manager_ptr =
+      std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+  NiceMock<MockEmailVerifierNetworkRequestManager>* mock_network_manager =
+      mock_network_manager_ptr.get();
+  auto mock_idp_network_manager_ptr =
+      std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+  NiceMock<MockIdpNetworkRequestManager>* mock_idp_network_manager =
+      mock_idp_network_manager_ptr.get();
+  EmailVerificationRequest email_verification_request(
+      std::move(mock_network_manager_ptr),
+      std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
+      static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+  const std::string kEmail = "test@example.com";
+  const GURL kIssuerUrl = GURL("https://issuer.example.com");
+  const GURL kIssuanceEndpoint = GURL("https://issuer.example.com/token");
+  const GURL kAccountsEndpoint = GURL("https://issuer.example.com/accounts");
+
+  EXPECT_CALL(*mock_dns_request,
+              SendRequest("_email-verification.example.com", _))
+      .WillOnce(WithArgs<1>([&](DnsRequest::DnsRequestCallback callback) {
+        std::move(callback).Run(
+            std::vector<std::string>{"iss=issuer.example.com"});
+      }));
+
+  EXPECT_CALL(*mock_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [&](EmailVerifierNetworkRequestManager::FetchWellKnownCallback
+                  callback) {
+            EmailVerifierNetworkRequestManager::WellKnown well_known;
+            well_known.issuance_endpoint = kIssuanceEndpoint;
+            well_known.signing_alg_values_supported.push_back("HS256");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
+            IdpNetworkRequestManager::WellKnown well_known;
+            well_known.accounts = kAccountsEndpoint;
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager,
+              SendAccountsRequest(_, kAccountsEndpoint, _))
+      .WillOnce(WithArgs<2>(
+          [&](IdpNetworkRequestManager::AccountsRequestCallback callback) {
+            IdpNetworkRequestManager::AccountsResponse response;
+            auto other_account = base::MakeRefCounted<IdentityRequestAccount>(
+                "id", "email", "name", "other@example.com", "name",
+                "given_name", GURL(), "phone", "username",
+                std::vector<std::string>(), std::vector<std::string>(),
+                std::vector<std::string>(), std::vector<std::string>());
+            response.accounts.push_back(other_account);
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    std::move(response));
+            return true;
+          }));
+
+  base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                         blink::mojom::EmailVerificationRequestResult,
+                         base::TimeDelta>
+      is_verifiable;
+  email_verification_request.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+  EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+  EXPECT_EQ(
+      is_verifiable.Get<1>(),
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+  histogram_tester.ExpectUniqueSample(
+      "Blink.Evp.Status.IsVerifiable",
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm, 1);
 }
 
 TEST_F(EmailVerificationRequestTest, MissingSigningAlgValuesSupported) {
@@ -2094,25 +2372,33 @@ TEST_F(EmailVerificationRequestTest, MissingSigningAlgValuesSupported) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       is_verifiable;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                is_verifiable.GetCallback());
-  auto issuer = is_verifiable.Get<0>();
-  ASSERT_TRUE(issuer.has_value());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
+  EXPECT_FALSE(is_verifiable.Get<0>().has_value());
+  EXPECT_EQ(
+      is_verifiable.Get<1>(),
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm);
+
+  // Verify() also rejects missing signing_alg independently.
+  EmailVerifier::Result issuer;
+  issuer.email = kEmail;
+  issuer.issuer_origin = url::Origin::Create(kIssuerUrl);
+  issuer.issuance_endpoint = kIssuanceEndpoint;
 
   base::test::TestFuture<std::optional<std::string>,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.Verify(*issuer, kNonce, future.GetCallback());
+  email_verification_request_.Verify(issuer, kNonce, future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
-  histogram_tester.ExpectUniqueSample("Blink.Evp.Status.IsVerifiable",
-                                      EmailVerificationRequestResult::kSuccess,
-                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "Blink.Evp.Status.IsVerifiable",
+      EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm, 1);
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.Verify",
       EmailVerificationRequestResult::kWellKnownUnsupportedSigningAlgorithm, 1);
-  EXPECT_EQ(1, static_cast<TestRenderFrameHost*>(main_rfh())
+  EXPECT_EQ(2, static_cast<TestRenderFrameHost*>(main_rfh())
                    ->GetEmailVerificationRequestIssueCount(
                        EmailVerificationRequestResult::
                            kWellKnownUnsupportedSigningAlgorithm));
@@ -2175,8 +2461,8 @@ TEST_F(EmailVerificationRequestTest, WebIdentityWellKnownHttpNotFound) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 
   histogram_tester.ExpectUniqueSample(
@@ -2215,8 +2501,8 @@ TEST_F(EmailVerificationRequestTest, OpaqueOriginRejected) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2253,8 +2539,8 @@ TEST_F(EmailVerificationRequestTest, DnsFetchFailed) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2301,8 +2587,9 @@ TEST_P(EmailVerificationRequestDnsRecordTest, RequiresBareHost) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(
-      "test@example.com", on_dns_resolved.GetCallback(), future.GetCallback());
+  email_verification_request.CheckIfVerifiable("test@example.com", std::nullopt,
+                                               on_dns_resolved.GetCallback(),
+                                               future.GetCallback());
 
   EXPECT_EQ(on_dns_resolved.IsReady(), accepted);
   EXPECT_EQ(future.IsReady(), !accepted);
@@ -2362,8 +2649,9 @@ TEST_F(EmailVerificationRequestTest, DnsRecordRejectsPortWhenPreservingPorts) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request.CheckIfVerifiable(
-      "test@example.com", on_dns_resolved.GetCallback(), future.GetCallback());
+  email_verification_request.CheckIfVerifiable("test@example.com", std::nullopt,
+                                               on_dns_resolved.GetCallback(),
+                                               future.GetCallback());
 
   EXPECT_FALSE(on_dns_resolved.IsReady());
   ASSERT_TRUE(future.IsReady());
@@ -2439,8 +2727,8 @@ TEST_F(EmailVerificationRequestTest, WellKnownHttpNotFound) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2543,8 +2831,8 @@ TEST_F(EmailVerificationRequestTest, TokenInvalidResponse) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       is_verifiable;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                is_verifiable.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), is_verifiable.GetCallback());
   auto issuer = is_verifiable.Get<0>();
   ASSERT_TRUE(issuer.has_value());
 
@@ -2630,7 +2918,7 @@ TEST_P(EmailVerificationRequestJwksErrorTest, VerifyFailsOnJwksError) {
   issuer_result.issuer_origin = url::Origin::Create(kIssuerUrl);
   issuer_result.issuance_endpoint = kIssuanceEndpoint;
   issuer_result.jwks_uri = kJwksUri;
-  issuer_result.signing_alg_values_supported.push_back("EdDSA");
+  issuer_result.signing_alg = "Ed25519";
 
   base::test::TestFuture<std::optional<std::string>,
                          blink::mojom::EmailVerificationRequestResult,
@@ -2687,8 +2975,8 @@ TEST_F(EmailVerificationRequestTest, FencedFrameRejected) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
 }
 
@@ -2720,8 +3008,8 @@ TEST_F(EmailVerificationRequestTest, CrossOriginFrameRejected) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kCrossOriginIframeNotSupported);
@@ -2793,8 +3081,8 @@ TEST_F(EmailVerificationRequestTest, SameOriginFrameAllowed) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   histogram_tester.ExpectUniqueSample(
       "Blink.Evp.Status.IsVerifiable",
@@ -2845,8 +3133,8 @@ TEST_F(EmailVerificationRequestTest,
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       future;
-  email_verification_request_.CheckIfVerifiable(kEmail, base::DoNothing(),
-                                                future.GetCallback());
+  email_verification_request_.CheckIfVerifiable(
+      kEmail, std::nullopt, base::DoNothing(), future.GetCallback());
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(),
             EmailVerificationRequestResult::kCrossOriginIframeNotSupported);
@@ -2883,7 +3171,8 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackCalledOnDnsSuccess) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       is_verifiable;
-  request.CheckIfVerifiable("test@example.com", dns_resolved.GetCallback(),
+  request.CheckIfVerifiable("test@example.com", std::nullopt,
+                            dns_resolved.GetCallback(),
                             is_verifiable.GetCallback());
   EXPECT_TRUE(dns_resolved.Wait());
 }
@@ -2921,7 +3210,7 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackDestroysRequest) {
   EXPECT_CALL(is_verifiable_cb, Run).Times(0);
   bool dns_resolved = false;
   request->CheckIfVerifiable(
-      "test@example.com",
+      "test@example.com", std::nullopt,
       base::BindLambdaForTesting([&request, &dns_resolved]() {
         dns_resolved = true;
         request.reset();
@@ -2955,7 +3244,8 @@ TEST_F(EmailVerificationRequestTest, DnsResolvedCallbackNotCalledOnDnsFailure) {
                          blink::mojom::EmailVerificationRequestResult,
                          base::TimeDelta>
       is_verifiable;
-  request.CheckIfVerifiable("test@example.com", dns_resolved.GetCallback(),
+  request.CheckIfVerifiable("test@example.com", std::nullopt,
+                            dns_resolved.GetCallback(),
                             is_verifiable.GetCallback());
   EXPECT_FALSE(is_verifiable.Get<0>().has_value());
   EXPECT_FALSE(dns_resolved.IsReady());
