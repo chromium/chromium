@@ -413,6 +413,7 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="1683083957814090281">Kemas kinikan kenderaan dengan selamat</translation>
 <translation id="168693727862418163">Nilai dasar ini gagal disahkan dengan skemanya dan akan diabaikan.</translation>
 <translation id="168841957122794586">Sijil pelayan mengandungi kunci kriptografi yang lemah.</translation>
+<translation id="1688473540025662423">Alih keluar <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Simpan kad kesetiaan pada Wallet</translation>
 <translation id="1689333818294560261">Nama panggilan</translation>
 <translation id="1699651774646344471">Kini anda boleh menggunakan alamat daripada Google Account anda</translation>
@@ -858,6 +859,7 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="2413528052993050574">Pelayan ini tidak dapat membuktikan bahawa domainnya ialah <ph name="DOMAIN" />; sijil keselamatannya mungkin dibatalkan. Ini mungkin disebabkan oleh kesilapan konfigurasi atau penyerang yang memintasi sambungan anda.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Gelap</translation>
+<translation id="2425492359998362660">Tidak ditandatangani</translation>
 <translation id="2429702686644080813">Log masuk untuk menyimpan video anda</translation>
 <translation id="2429716554270894715">Fabrik (Kalis air)</translation>
 <translation id="2436186046335138073">Benarkan <ph name="HANDLER_HOSTNAME" /> untuk membuka semua <ph name="PROTOCOL" /> pautan?</translation>
@@ -900,6 +902,7 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="2482878487686419369">Pemberitahuan</translation>
 <translation id="248348093745724435">Dasar mesin</translation>
 <translation id="248395913932153421">Hari</translation>
+<translation id="2484466472376869486">Sejarah anda akan dipaparkan di sini</translation>
 <translation id="2491120439723279231">Sijil pelayan mengandungi ralat.</translation>
 <translation id="2491414235131909199">Halaman ini telah disekat oleh sambungan</translation>
 <translation id="2493122313108999546">Diubah saiz</translation>
@@ -1021,6 +1024,7 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="2679659833697380">Maklumat anda disimpan pada peranti anda</translation>
 <translation id="2683195745483370038">Hasil carian lain yang ditemukan</translation>
 <translation id="2686919536310834199">Hantar maklum balas untuk Bantu saya tulis.</translation>
+<translation id="2687416458665007743">Ketahui maklumat lanjut dan urus dalam tetapan</translation>
 <translation id="2687555958734450033">Paling sesuai</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Ya, teruskan</translation>
@@ -1171,6 +1175,7 @@ Jika tidak, ini akan disekat oleh tetapan privasi anda. Kebenaran ini akan membo
 <translation id="2962073860865348475">12 x 18 in</translation>
 <translation id="2965779286557330949">Tunggu beberapa saat lagi...</translation>
 <translation id="2967098518029543669">simpan pada Google Account anda</translation>
+<translation id="2970246374182665350">Semasa anda log masuk, <ph name="DOMAIN" /> boleh mengesahkan <ph name="EMAIL" /> pada laman yang disokong supaya anda tidak perlu menyemak peti masuk anda. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Buat Semula</translation>
 <translation id="2974468223369775963">IBAN ini tidak dapat disimpan dalam Google Account anda. Kad ini telah disimpan pada Chrome pada peranti ini. Chrome akan meminta anda sekali lagi apabila anda menggunakan IBAN ini selepas ini.</translation>
 <translation id="297667759942911166">Bekerjasama dalam kumpulan tab</translation>

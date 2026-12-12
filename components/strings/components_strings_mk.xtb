@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Серверот не може да докаже дека е <ph name="DOMAIN" />; можеби неговиот безбедносен сертификат е повлечен. Тоа може да се должи на погрешна конфигурација или на напаѓач што го пресретнува поврзувањето.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Темна</translation>
+<translation id="2425492359998362660">Непотпишано</translation>
 <translation id="2429702686644080813">Најавете се за да го зачувате видеото</translation>
 <translation id="2429716554270894715">Ткаенина (водоотпорна)</translation>
 <translation id="2436186046335138073">Ќе дозволите <ph name="HANDLER_HOSTNAME" /> да ги отвори сите врски на <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Вашите податоци се зачувани на уредот</translation>
 <translation id="2683195745483370038">Најдени се други резултати</translation>
 <translation id="2686919536310834199">Испратете повратни информации за „Помогни ми да напишам“</translation>
+<translation id="2687416458665007743">Дознајте повеќе и управувајте во поставките</translation>
 <translation id="2687555958734450033">Најдобро вклопување</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Да, продолжи</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 инчи</translation>
 <translation id="2965779286557330949">Само уште неколку секунди…</translation>
 <translation id="2967098518029543669">зачувајте ја во вашата сметка на Google</translation>
+<translation id="2970246374182665350">Додека сте најавени, <ph name="DOMAIN" /> може да ја потврдува <ph name="EMAIL" /> на поддржаните сајтови за да не мора да го проверувате приемното сандаче. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Повтори</translation>
 <translation id="2974468223369775963">Овој IBAN не можеше да се зачува во вашата сметка на Google. Наместо тоа, се зачува во Chrome на уредов. Chrome ќе ве праша повторно следниот пат кога ќе го користите овој IBAN.</translation>
 <translation id="297667759942911166">Соработувајте во групи картички</translation>

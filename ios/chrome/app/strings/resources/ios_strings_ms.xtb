@@ -646,6 +646,7 @@
 <translation id="2965594942405840553">Tindakan ini tidak boleh dibuat asal</translation>
 <translation id="2969979262385602596">Gagal melog masuk. Sila cuba sebentar lagi.</translation>
 <translation id="2975761176769946178">URL diperlukan</translation>
+<translation id="2976021065742004496">Beli-belah, rancang dan tanya tentang apa-apa sahaja pada halaman anda</translation>
 <translation id="297667759942911166">Bekerjasama dalam kumpulan tab</translation>
 <translation id="2986080119218811913">Kembali kepada <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Untuk menggunakan Gemini dalam Chrome, log masuk ke Chrome dengan Google Account anda</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">Perlindungan masa nyata yang dikuasakan AI terhadap laman, muat turun dan sambungan yang berbahaya berdasarkan data semakan imbas anda yang dihantar kepada Google</translation>
 <translation id="4231395118547300571">Pemberitahuan Semakan Keselamatan dihidupkan</translation>
 <translation id="4232817129213135694">Sediakan kunci laluan untuk peranti ini</translation>
+<translation id="4235373062340853035">Tanya tentang apa-apa sahaja pada halaman anda</translation>
 <translation id="4237377247299956313">Ketik <ph name="BEGIN_BOLD" />Apl Penyemak Imbas Lalai<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Simpan Nombor Pengembara Yang Diketahui</translation>
 <translation id="4241893428331130998">Tiada kata laluan atau kunci laluan yang disimpan</translation>
@@ -1396,6 +1398,7 @@
 <translation id="5355191726083956201">Perlindungan Dipertingkat dihidupkan</translation>
 <translation id="5359436665022446585">Pembukaan pautan yang lebih baik</translation>
 <translation id="536067926684072644">Tunjukkan Penanda Halaman</translation>
+<translation id="5363863932842622610">Termasuk laman yang mungkin mengandungi maklumat sensitif</translation>
 <translation id="5364647308446127983">{count,plural, =1{Tidak dapat mengimport {count} kunci laluan}other{Tidak dapat mengimport {count} kunci laluan}}</translation>
 <translation id="5371112366564891538">Besarkan saiz teks</translation>
 <translation id="5376135254804080693">Nyahpilih Semua</translation>
@@ -1467,6 +1470,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="5613297089029360427">Isih mengikut yang terbaharu</translation>
 <translation id="561349411957324076">Diselesaikan</translation>
 <translation id="5614553682702429503">Simpan kata laluan?</translation>
+<translation id="5614666236296939157">Carian automatik</translation>
 <translation id="5617769621178348890">Buka pada Apl Fail</translation>
 <translation id="5619871095170816857">Kad ini menunjukkan tab terbuka terakhir yang anda gunakan merentas semua peranti yang disegerakkan dalam tempoh 24 jam yang lalu.</translation>
 <translation id="5624120631404540903">Urus kata laluan</translation>
@@ -1874,6 +1878,7 @@ Serah mestilah turut didayakan dalam bahagian Umum pada Tetapan dan peranti anda
 <translation id="6815692190508268848">Pilihan penampilan anda telah digunakan</translation>
 <translation id="681631578600400068">Simpan lesen memandu</translation>
 <translation id="6825078212112407882">{count,plural, =1{Penanda halaman disimpan dalam Google Account anda, {email}}other{{count} penanda halaman disimpan dalam Google Account anda, {email}}}</translation>
+<translation id="6825385364789506352">Gemini tidak dapat menyelesaikan tugasan anda pada masa ini. Cuba sebentar lagi.</translation>
 <translation id="6830728435402077660">Tidak selamat</translation>
 <translation id="6831043979455480757">Terjemah</translation>
 <translation id="6842136130964845393">Untuk memastikan anda dapat mengakses kata laluan anda yang disimpan pada bila-bila masa, sahkan itu anda</translation>
@@ -1977,6 +1982,7 @@ Untuk meneruskan proses daripada komputer anda, beralih kepada <ph name="OTHER_E
 <translation id="7154417656353909837">Alih keluar alamat</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Segerakkan penanda halaman, sejarah &amp; pelbagai lagi pada semua peranti</translation>
+<translation id="7164359352230417740">Bandingkan dan ringkaskan merentas berbilang tab</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> dibenarkan untuk menggunakan kamera anda apabila anda melawati laman ini</translation>
 <translation id="7173114856073700355">Buka Tetapan</translation>
@@ -2333,6 +2339,7 @@ Anda boleh memulakan semula pada bila-bila masa.</translation>
 <translation id="8233237502828137700">Tutup promosi sepanduk</translation>
 <translation id="823339794112333264">Hidupkan mikrofon</translation>
 <translation id="8244387390464017490">Sesuaikan halaman tab baharu</translation>
+<translation id="824542549449245880">Tutup Gemini</translation>
 <translation id="8250920743982581267">Dokumen</translation>
 <translation id="8258734532103758067">Saya telah mengeksport data saya</translation>
 <translation id="8258999165172757081">Ditambah</translation>
