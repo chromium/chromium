@@ -227,6 +227,19 @@ NewPageActionHighlight(content::WebContents& web_contents) {
 
 constexpr int kMinBoundsForInstallDialog = 50;
 
+// A callback can destroy `delegate` or close its widget before async
+// teardown. Callers use this helper to avoid UI updates on a closed dialog.
+bool IsDialogClosing(
+    const base::WeakPtr<WebAppInstallFlowDialogDelegate>& delegate) {
+  if (!delegate || !delegate->dialog_model() ||
+      !delegate->dialog_model()->host()) {
+    return true;
+  }
+  auto* host = static_cast<views::BubbleDialogModelHost*>(
+      delegate->dialog_model()->host());
+  return !host->GetWidget() || host->GetWidget()->IsClosed();
+}
+
 }  // namespace
 
 WebAppInstallFlowDialogDelegate::WebAppInstallFlowDialogDelegate(
@@ -260,7 +273,14 @@ WebAppInstallFlowDialogDelegate::WebAppInstallFlowDialogDelegate(
 WebAppInstallFlowDialogDelegate::~WebAppInstallFlowDialogDelegate() = default;
 
 bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
-  CHECK(dialog_model());
+  CHECK(dialog_model() && dialog_model()->host());
+
+  // Early exits return true so `DialogDelegate` keeps `already_started_close_`
+  // true after a synchronous close.
+  base::WeakPtr<WebAppInstallFlowDialogDelegate> weak_this = AsWeakPtr();
+  if (IsDialogClosing(weak_this)) {
+    return true;
+  }
 
   // Update install dialog step.
   switch (current_step_) {
@@ -308,13 +328,12 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
     }
 
     case InstallDialogStep::kProgress: {
-      // Trigger the installation.
-      // TODO(crbug.com/508383640): Clean up metrics usage for new install flow.
+      // `OnAccept()` needs `kInstallButton` visible for `ui::ElementTracker`,
+      // and can synchronously close the dialog and destroy `this`.
       OnAccept();
-
-      progress_delay_->Start(
-          base::BindRepeating(&WebAppInstallFlowDialogDelegate::OnProgress,
-                              weak_ptr_factory_.GetWeakPtr()));
+      if (IsDialogClosing(weak_this)) {
+        return true;
+      }
 
       // Hide buttons on progress step.
       dialog_model()->SetVisible(kLearnMoreButtonId, false);
@@ -353,6 +372,15 @@ bool WebAppInstallFlowDialogDelegate::AdvanceToNextStepOrClose() {
                              current_step_ == InstallDialogStep::kSuccessful);
 
   UpdateDialogTitleAndHeader(current_step_);
+  if (current_step_ == InstallDialogStep::kProgress) {
+    // This call runs last so a synchronous zero-delay timer advance to
+    // `kSuccessful` keeps its buttons visible.
+    progress_delay_->Start(base::BindRepeating(
+        &WebAppInstallFlowDialogDelegate::OnProgress, weak_this));
+    if (IsDialogClosing(weak_this)) {
+      return true;
+    }
+  }
   return false;
 }
 
