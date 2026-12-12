@@ -334,9 +334,23 @@ TrustedTypePolicyFactory* LocalDOMWindow::GetTrustedTypesForWorld(
   auto add_result = trusted_types_map_.insert(&world, nullptr);
   if (add_result.is_new_entry) {
     add_result.stored_value->value =
-        MakeGarbageCollected<TrustedTypePolicyFactory>(GetExecutionContext());
+        MakeGarbageCollected<TrustedTypePolicyFactory>(GetExecutionContext(),
+                                                       &world);
   }
   return add_result.stored_value->value.Get();
+}
+
+bool LocalDOMWindow::RequireTrustedTypesForWorld(
+    const DOMWrapperWorld& world) const {
+  ContentSecurityPolicy* csp =
+      const_cast<LocalDOMWindow*>(this)->GetContentSecurityPolicyForWorld(
+          &world);
+  // The main world and isolated worlds without a registered CSP share the
+  // window's CSP, whose requirement is tracked by RequireTrustedTypes().
+  if (!csp || csp == GetContentSecurityPolicy()) {
+    return RequireTrustedTypes();
+  }
+  return csp->TrustedTypesRequired();
 }
 
 bool LocalDOMWindow::IsCrossSiteSubframe() const {
@@ -541,20 +555,19 @@ String LocalDOMWindow::CheckAndGetJavascriptUrl(
     return String();
   }
 
-  // TODO(crbug.com/896041): Investigate how trusted type checks can be
-  // implemented for isolated worlds.
-  if (ContentSecurityPolicy::ShouldBypassMainWorldDeprecated(world)) {
-    return script_source;
-  }
-
   // Sanity check: If we're here, AllowInlineJavascriptUrl would have also
   // allowed this URL to proceed.
   DCHECK(AllowInlineJavascriptUrl(world, url, element));
 
   // https://w3c.github.io/trusted-types/dist/spec/#require-trusted-types-for-pre-navigation-check
   // 4.9.1.1. require-trusted-types-for Pre-Navigation check
+  // Enforce Trusted Types against the initiating world's policy (so an
+  // isolated world's own `require-trusted-types-for` is respected, while an
+  // isolated world whose CSP does not require Trusted Types still bypasses the
+  // main world's Trusted Types requirement).
   script_source = TrustedTypesCheckForJavascriptURLinNavigation(
-      script_source, initiator_context ? initiator_context : this);
+      script_source, initiator_context ? initiator_context : this,
+      world ? *world : DOMWrapperWorld::MainWorld(GetIsolate()));
 
   return script_source;
 }

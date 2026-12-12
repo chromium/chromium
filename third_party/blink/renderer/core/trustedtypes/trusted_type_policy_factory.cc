@@ -32,6 +32,7 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_type_policy.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_types_util.h"
 #include "third_party/blink/renderer/core/xlink_names.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_dom_wrapper.h"
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
@@ -271,12 +272,11 @@ TrustedTypePolicy* TrustedTypePolicyFactory::createPolicy(
   // AllowTrustedTypeAssignmentFailure below.
   base::UnguessableToken issue_id = base::UnguessableToken::Create();
 
-  if (GetExecutionContext()->GetContentSecurityPolicy()) {
-    disallowed = !GetExecutionContext()
-                      ->GetContentSecurityPolicy()
-                      ->AllowTrustedTypePolicy(
-                          policy_name, policy_map_.Contains(policy_name),
-                          violation_details, issue_id);
+  if (ContentSecurityPolicy* csp =
+          GetExecutionContext()->GetContentSecurityPolicyForWorld(world_)) {
+    disallowed = !csp->AllowTrustedTypePolicy(policy_name,
+                                              policy_map_.Contains(policy_name),
+                                              violation_details, issue_id);
   }
   if (!disallowed && policy_name == "default" &&
       policy_map_.Contains("default")) {
@@ -332,8 +332,10 @@ TrustedTypePolicy* TrustedTypePolicyFactory::defaultPolicy() const {
   return iter != policy_map_.end() ? iter->value : nullptr;
 }
 
-TrustedTypePolicyFactory::TrustedTypePolicyFactory(ExecutionContext* context)
+TrustedTypePolicyFactory::TrustedTypePolicyFactory(ExecutionContext* context,
+                                                   const DOMWrapperWorld* world)
     : ExecutionContextClient(context),
+      world_(world),
       empty_html_(MakeGarbageCollected<TrustedHTML>("")),
       empty_script_(MakeGarbageCollected<TrustedScript>("")) {}
 
@@ -494,6 +496,7 @@ ExecutionContext* TrustedTypePolicyFactory::GetExecutionContext() const {
 void TrustedTypePolicyFactory::Trace(Visitor* visitor) const {
   EventTarget::Trace(visitor);
   ExecutionContextClient::Trace(visitor);
+  visitor->Trace(world_);
   visitor->Trace(empty_html_);
   visitor->Trace(empty_script_);
   visitor->Trace(policy_map_);

@@ -20,4 +20,7 @@ blink_core_sources_trustedtypes = [
   "trusted_types_util.h",
 ]
 
-blink_core_tests_trustedtypes = [ "trusted_types_util_test.cc" ]
+blink_core_tests_trustedtypes = [
+  "isolated_world_trusted_types_test.cc",
+  "trusted_types_util_test.cc",
+]

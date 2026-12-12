@@ -672,6 +672,11 @@ bool ExecutionContext::RequireTrustedTypes() const {
   return require_trusted_types_;
 }
 
+bool ExecutionContext::RequireTrustedTypesForWorld(
+    const DOMWrapperWorld& world) const {
+  return RequireTrustedTypes();
+}
+
 bool ExecutionContext::CrossOriginIsolatedCapabilityOrDisabledWebSecurity()
     const {
   return Agent::IsWebSecurityDisabled() || CrossOriginIsolatedCapability();

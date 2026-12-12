@@ -39,6 +39,21 @@ class CORE_EXPORT IsolatedWorldCSP {
                                 scoped_refptr<SecurityOrigin> self_origin);
   bool HasContentSecurityPolicy(int32_t world_id) const;
 
+  // Returns true if any isolated-world CSP in this process may require Trusted
+  // Types. Used as a conservative O(1) fast-path check before querying the
+  // current V8 world. This hint is sticky (never cleared when a world's
+  // registration is modified or removed) because existing LocalDOMWindows keep
+  // their cached isolated-world ContentSecurityPolicy instances.
+  bool MayRequireTrustedTypes() const;
+
+  // Sets the sticky fast-path hint indicating an isolated-world CSP requires
+  // Trusted Types (including policies added dynamically via AddPolicies()).
+  void SetRequireTrustedTypes();
+
+  // Resets the sticky Trusted Types fast-path hint for tests after clearing
+  // isolated-world CSP state.
+  void ResetMayRequireTrustedTypesForTesting();
+
   // Creates a ContentSecurityPolicy instance for the given isolated |world_id|
   // and |window|. Returns null if no ContentSecurityPolicy is defined for the
   // given isolated |world_id|.
@@ -57,6 +72,11 @@ class CORE_EXPORT IsolatedWorldCSP {
 
   // Map from the isolated world |world_id| to its PolicyInfo.
   HashMap<int, PolicyInfo> csp_map_;
+
+  // Sticky fast-path hint set when any isolated-world CSP may require Trusted
+  // Types. Never cleared in production because cached per-window CSPs can
+  // outlive entries in `csp_map_`.
+  bool may_require_trusted_types_ = false;
 };
 
 }  // namespace blink

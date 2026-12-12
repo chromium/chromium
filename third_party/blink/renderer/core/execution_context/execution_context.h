@@ -354,7 +354,12 @@ class CORE_EXPORT ExecutionContext : public Supplementable<ExecutionContext>,
   }
 
   virtual TrustedTypePolicyFactory* GetTrustedTypes() const { return nullptr; }
+  virtual TrustedTypePolicyFactory* GetTrustedTypesForWorld(
+      const DOMWrapperWorld& world) const {
+    return GetTrustedTypes();
+  }
   virtual bool RequireTrustedTypes() const;
+  virtual bool RequireTrustedTypesForWorld(const DOMWrapperWorld& world) const;
 
   // FeatureContext override
   bool FeatureEnabled(mojom::blink::OriginTrialFeature) const override;

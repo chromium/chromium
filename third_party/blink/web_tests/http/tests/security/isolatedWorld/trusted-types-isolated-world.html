@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+  <div id="target"></div>
+  <iframe id="child"></iframe>
+  <script>
+    if (window.testRunner) {
+      testRunner.setDumpConsoleMessages(false);
+    }
+
+    const WORLD_NONE = 101;
+    const WORLD_POLICY = 102;
+    const WORLD_DEFAULT = 103;
+    const EXT_ORIGIN = 'chrome-extension://isolated-world-tt-test';
+
+    function resetWorlds() {
+      testRunner.setIsolatedWorldInfo(WORLD_NONE, null, null);
+      testRunner.setIsolatedWorldInfo(WORLD_POLICY, null, null);
+      testRunner.setIsolatedWorldInfo(WORLD_DEFAULT, null, null);
+    }
+
+    function evalInWorld(worldId, body) {
+      delete document.documentElement.dataset.result;
+      testRunner.evaluateScriptInIsolatedWorld(
+        worldId,
+        `(() => {
+          const out = (() => { ${body} })();
+          document.documentElement.dataset.result = JSON.stringify(out);
+        })();`
+      );
+      return JSON.parse(document.documentElement.dataset.result);
+    }
+
+    let hostViolations = 0;
+    document.addEventListener('securitypolicyviolation', () => {
+      hostViolations++;
+    });
+    window.addEventListener('securitypolicyviolation', () => {
+      hostViolations++;
+    });
+
+    // Install a main-world default policy to verify isolated worlds never call it.
+    window.__mainDefaultCalls = 0;
+    const mainDefault = trustedTypes.createPolicy('default', {
+      createHTML: s => { window.__mainDefaultCalls++; return 'MAIN:' + s; },
+      createScript: s => { window.__mainDefaultCalls++; return 'window.__mainRan = 1;'; },
+      createScriptURL: s => { window.__mainDefaultCalls++; return s; },
+    });
+
+    promise_test(async t => {
+      t.add_cleanup(resetWorlds);
+      resetWorlds();
+
+      testRunner.setIsolatedWorldInfo(
+        WORLD_NONE,
+        EXT_ORIGIN,
+        "require-trusted-types-for 'script'; trusted-types 'none';"
+      );
+
+      const res = evalInWorld(WORLD_NONE, `
+        function errName(fn) {
+          try { fn(); return 'OK'; } catch (e) { return e.name; }
+        }
+        const div = document.getElementById('target');
+        const script = document.createElement('script');
+        location.href = 'javascript:window.__noneJsUrl = 1';
+        document.getElementById('child').src =
+            'javascript:parent.__noneIframeJsUrl = 1';
+        const domScript = document.createElement('script');
+        domScript.appendChild(document.createTextNode('window.__noneDomScript = 1'));
+        document.body.appendChild(domScript);
+        return {
+          defaultPolicyIsNull: trustedTypes.defaultPolicy === null,
+          innerHTML: errName(() => { div.innerHTML = '<b>x</b>'; }),
+          scriptText: errName(() => { script.text = '1+1'; }),
+          scriptSrc: errName(() => { script.src = '/a.js'; }),
+          setTimeout: errName(() => { setTimeout('1+1', 0); }),
+          eval: errName(() => { eval('1+1'); }),
+          fn: errName(() => { new Function('return 1'); }),
+          createPolicy: errName(() => { trustedTypes.createPolicy('p', {}); }),
+          createDefault: errName(() => { trustedTypes.createPolicy('default', {}); }),
+        };
+      `);
+
+      await new Promise(resolve => step_timeout(resolve, 50));
+
+      assert_true(res.defaultPolicyIsNull);
+      assert_equals(res.innerHTML, 'TypeError');
+      assert_equals(res.scriptText, 'TypeError');
+      assert_equals(res.scriptSrc, 'TypeError');
+      assert_equals(res.setTimeout, 'TypeError');
+      assert_equals(res.eval, 'EvalError');
+      assert_equals(res.fn, 'EvalError');
+      assert_equals(res.createPolicy, 'TypeError');
+      assert_equals(res.createDefault, 'TypeError');
+      assert_equals(window.__noneJsUrl, undefined);
+      assert_equals(window.__noneIframeJsUrl, undefined);
+      assert_equals(window.__noneDomScript, undefined);
+      assert_equals(window.__mainDefaultCalls, 0);
+      assert_equals(hostViolations, 0);
+
+      // Main world remains unaffected.
+      document.getElementById('target').innerHTML = '<span>main</span>';
+      assert_equals(document.getElementById('target').innerHTML, '<span>main</span>');
+      assert_equals(eval('2+3'), 5);
+      assert_equals(trustedTypes.defaultPolicy, mainDefault);
+      assert_equals(window.__mainDefaultCalls, 0);
+    }, "Isolated world with require-trusted-types-for 'script' and trusted-types 'none' blocks sinks, createPolicy, and javascript: URLs without invoking main-world default policy or leaking violations.");
+
+    promise_test(async t => {
+      t.add_cleanup(resetWorlds);
+      resetWorlds();
+
+      testRunner.setIsolatedWorldInfo(
+        WORLD_POLICY,
+        EXT_ORIGIN,
+        "require-trusted-types-for 'script'; trusted-types my-policy;"
+      );
+
+      const res = evalInWorld(WORLD_POLICY, `
+        function errName(fn) {
+          try { fn(); return 'OK'; } catch (e) { return e.name; }
+        }
+        const p = trustedTypes.createPolicy('my-policy', {
+          createHTML: s => s,
+          createScript: s => s,
+          createScriptURL: s => s,
+        });
+        const div = document.getElementById('target');
+        div.innerHTML = p.createHTML('<b>ok</b>');
+        return {
+          policyName: p.name,
+          innerHTML: div.innerHTML,
+          evalTrusted: eval(p.createScript('6 * 7')),
+          otherErr: errName(() => trustedTypes.createPolicy('other', {})),
+          dupErr: errName(() => trustedTypes.createPolicy('my-policy', {})),
+          rawHtmlErr: errName(() => { div.innerHTML = 'raw'; }),
+        };
+      `);
+
+      assert_equals(res.policyName, 'my-policy');
+      assert_equals(res.innerHTML, '<b>ok</b>');
+      assert_equals(res.evalTrusted, 42);
+      assert_equals(res.otherErr, 'TypeError');
+      assert_equals(res.dupErr, 'TypeError');
+      assert_equals(res.rawHtmlErr, 'TypeError');
+      assert_equals(window.__mainDefaultCalls, 0);
+      assert_equals(hostViolations, 0);
+    }, "Isolated world with allowlisted policy permits minted Trusted Types and rejects disallowed/duplicate policy names.");
+
+    promise_test(async t => {
+      t.add_cleanup(resetWorlds);
+      resetWorlds();
+
+      testRunner.setIsolatedWorldInfo(
+        WORLD_DEFAULT,
+        EXT_ORIGIN,
+        "require-trusted-types-for 'script'; trusted-types default;"
+      );
+
+      const res = evalInWorld(WORLD_DEFAULT, `
+        let isoCalls = 0;
+        trustedTypes.createPolicy('default', {
+          createHTML: s => { isoCalls++; return 'ISO:' + s; },
+          createScript: s => { isoCalls++; return '/*iso*/' + s; },
+          createScriptURL: s => { isoCalls++; return s; },
+        });
+        const div = document.getElementById('target');
+        div.innerHTML = 'hi';
+        location.href = 'javascript:window.__isoDefaultJsUrl = 1';
+        const domScript = document.createElement('script');
+        domScript.appendChild(document.createTextNode('window.__isoDefaultDomScript = 1'));
+        document.body.appendChild(domScript);
+        window.__getIsoCalls = () => isoCalls;
+        return { html: div.innerHTML, callsSoFar: isoCalls };
+      `);
+
+      await new Promise(resolve => step_timeout(resolve, 50));
+      const finalIsoCalls = evalInWorld(WORLD_DEFAULT, `return window.__getIsoCalls();`);
+
+      assert_equals(res.html, 'ISO:hi');
+      assert_equals(res.callsSoFar, 2);
+      assert_equals(finalIsoCalls, 3);
+      assert_equals(window.__isoDefaultJsUrl, 1);
+      assert_equals(window.__isoDefaultDomScript, 1);
+      assert_equals(window.__mainRan, undefined);
+      assert_equals(window.__mainDefaultCalls, 0);
+      assert_equals(hostViolations, 0);
+    }, "Isolated world uses its own default policy without invoking the main world's default policy.");
+  </script>
+</body>
+</html>

@@ -205,6 +205,9 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
   TrustedTypePolicyFactory* GetTrustedTypes() const final {
     return GetTrustedTypesForWorld(*GetCurrentWorld());
   }
+  TrustedTypePolicyFactory* GetTrustedTypesForWorld(
+      const DOMWrapperWorld&) const final;
+  bool RequireTrustedTypesForWorld(const DOMWrapperWorld& world) const final;
   ScriptWrappable* ToScriptWrappable() final { return this; }
   void ReportPermissionsPolicyViolation(
       network::mojom::PermissionsPolicyFeature,
@@ -490,9 +493,6 @@ class CORE_EXPORT LocalDOMWindow final : public DOMWindow,
   // Current event state is stored per ScriptStateImpl (1:1 with Window realm /
   // DOMWrapperWorld).
   bindings::OptimizedReturnProxy<V8UnionEventOrUndefined> event(ScriptState*);
-
-  TrustedTypePolicyFactory* GetTrustedTypesForWorld(
-      const DOMWrapperWorld&) const;
 
   // Returns true if this window is cross-site to the outermost main frame.
   // Defaults to false in a detached window. Note: This uses an outdated

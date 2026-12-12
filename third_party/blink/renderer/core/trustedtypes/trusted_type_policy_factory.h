@@ -15,6 +15,7 @@
 
 namespace blink {
 
+class DOMWrapperWorld;
 class ExceptionState;
 class ScriptObject;
 class ScriptState;
@@ -30,7 +31,8 @@ class CORE_EXPORT TrustedTypePolicyFactory final
   DEFINE_WRAPPERTYPEINFO();
 
  public:
-  explicit TrustedTypePolicyFactory(ExecutionContext*);
+  explicit TrustedTypePolicyFactory(ExecutionContext*,
+                                    const DOMWrapperWorld* world = nullptr);
 
   // TrustedTypePolicyFactory.idl
   TrustedTypePolicy* createPolicy(const String&, ExceptionState&);
@@ -82,6 +84,7 @@ class CORE_EXPORT TrustedTypePolicyFactory final
 
   static void EagerlyInitializeOnMainThread();
 
+  Member<const DOMWrapperWorld> world_;
   Member<TrustedHTML> empty_html_;
   Member<TrustedScript> empty_script_;
   HeapHashMap<String, Member<TrustedTypePolicy>> policy_map_;
