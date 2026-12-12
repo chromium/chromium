@@ -1095,7 +1095,11 @@ bool DawnSharedContext::Initialize(
   descriptor.requiredFeatureCount = std::size(features);
 
   // Use best limits for the device.
+  wgpu::DawnTexelCopyBufferRowAlignmentLimits row_alignment_limits = {};
   wgpu::Limits supportedLimits = {};
+  if (adapter_.HasFeature(wgpu::FeatureName::DawnTexelCopyBufferRowAlignment)) {
+    supportedLimits.nextInChain = &row_alignment_limits;
+  }
   if (adapter_.GetLimits(&supportedLimits) != wgpu::Status::Success) {
     LogInitFailure("Failed to call adapter.GetLimits().",
                    /*generate_crash_report=*/true, backend_type,
