@@ -62,16 +62,6 @@ NET_EXPORT BASE_DECLARE_FEATURE_PARAM(
     size_t,
     kAddressSorterConnectCacheMaxPredictionsPerPartition);
 
-// Support for altering the parameters used for DNS transaction timeout. See
-// ResolveContext::SecureTransactionTimeout().
-NET_EXPORT BASE_DECLARE_FEATURE(kDnsTransactionDynamicTimeouts);
-// Multiplier applied to current fallback periods in determining a transaction
-// timeout.
-NET_EXPORT extern const base::FeatureParam<double>
-    kDnsTransactionTimeoutMultiplier;
-NET_EXPORT extern const base::FeatureParam<base::TimeDelta>
-    kDnsMinTransactionTimeout;
-
 // Enables fail-fast and retry behavior for DNS_PLATFORM queries.
 NET_EXPORT BASE_DECLARE_FEATURE(kDnsPlatformFailFastAndRetry);
 NET_EXPORT extern const base::FeatureParam<bool>

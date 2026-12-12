@@ -409,7 +409,7 @@ base::TimeDelta ResolveContext::NextPlatformFallbackPeriod(
 base::TimeDelta ResolveContext::ClassicTransactionTimeout(
     const DnsSession* session) {
   if (!IsCurrentSession(session))
-    return features::kDnsMinTransactionTimeout.Get();
+    return kMinTransactionTimeout;
 
   // Should not need to call if there are no classic servers configured.
   DCHECK(!classic_server_stats_.empty());
@@ -427,7 +427,7 @@ base::TimeDelta ResolveContext::SecureTransactionTimeout(
   DCHECK_EQ(secure_dns_mode, SecureDnsMode::kSecure);
 
   if (!IsCurrentSession(session))
-    return features::kDnsMinTransactionTimeout.Get();
+    return kMinTransactionTimeout;
 
   // Should not need to call if there are no DoH servers configured.
   DCHECK(!doh_server_stats_.empty());
@@ -439,10 +439,10 @@ base::TimeDelta ResolveContext::SecureTransactionTimeout(
 base::TimeDelta ResolveContext::PlatformTransactionTimeout(
     const DnsSession* session) {
   if (!IsCurrentSession(session)) {
-    return features::kDnsMinTransactionTimeout.Get();
+    return kMinTransactionTimeout;
   }
   if (!base::FeatureList::IsEnabled(features::kDnsPlatformFailFastAndRetry)) {
-    return features::kDnsMinTransactionTimeout.Get();
+    return kMinTransactionTimeout;
   }
   auto span = base::span_from_ref(platform_server_stats_);
   return TransactionTimeoutHelper(span.begin(), span.end());
@@ -625,9 +625,6 @@ template <typename Iterator>
 base::TimeDelta ResolveContext::TransactionTimeoutHelper(
     Iterator server_stats_begin,
     Iterator server_stats_end) {
-  DCHECK_GE(features::kDnsMinTransactionTimeout.Get(), base::TimeDelta());
-  DCHECK_GE(features::kDnsTransactionTimeoutMultiplier.Get(), 0.0);
-
   // Expect at least one configured server.
   DCHECK(server_stats_begin != server_stats_end);
 
@@ -641,11 +638,9 @@ base::TimeDelta ResolveContext::TransactionTimeoutHelper(
 
   DCHECK_GE(shortest_fallback_period, base::TimeDelta());
   base::TimeDelta ratio_based_timeout =
-      shortest_fallback_period *
-      features::kDnsTransactionTimeoutMultiplier.Get();
+      shortest_fallback_period * kTransactionTimeoutMultiplier;
 
-  return std::max(features::kDnsMinTransactionTimeout.Get(),
-                  ratio_based_timeout);
+  return std::max(kMinTransactionTimeout, ratio_based_timeout);
 }
 
 void ResolveContext::RecordRttForUma(

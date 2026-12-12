@@ -1360,7 +1360,7 @@ TEST_F(ResolveContextTest, SecureTransactionTimeout_SmallFallbackPeriod) {
 
   EXPECT_EQ(
       context.SecureTransactionTimeout(SecureDnsMode::kSecure, session.get()),
-      features::kDnsMinTransactionTimeout.Get());
+      ResolveContext::kMinTransactionTimeout);
 }
 
 // Expect multiplier on fallback period to be used when larger than minimum
@@ -1377,8 +1377,8 @@ TEST_F(ResolveContextTest, SecureTransactionTimeout_LongFallbackPeriod) {
                                             false /* network_change */);
 
   base::TimeDelta expected =
-      kFallbackPeriod * features::kDnsTransactionTimeoutMultiplier.Get();
-  ASSERT_GT(expected, features::kDnsMinTransactionTimeout.Get());
+      kFallbackPeriod * ResolveContext::kTransactionTimeoutMultiplier;
+  ASSERT_GT(expected, ResolveContext::kMinTransactionTimeout);
 
   EXPECT_EQ(
       context.SecureTransactionTimeout(SecureDnsMode::kSecure, session.get()),
@@ -1406,7 +1406,7 @@ TEST_F(ResolveContextTest, SecureTransactionTimeout_LongRtt) {
   // fallback period is used.
   EXPECT_EQ(
       context.SecureTransactionTimeout(SecureDnsMode::kSecure, session.get()),
-      features::kDnsMinTransactionTimeout.Get());
+      ResolveContext::kMinTransactionTimeout);
 
   // Record long RTTs for remaining server.
   for (int i = 0; i < 50; ++i) {
@@ -1418,7 +1418,7 @@ TEST_F(ResolveContextTest, SecureTransactionTimeout_LongRtt) {
   // Expect longer timeouts.
   EXPECT_GT(
       context.SecureTransactionTimeout(SecureDnsMode::kSecure, session.get()),
-      features::kDnsMinTransactionTimeout.Get());
+      ResolveContext::kMinTransactionTimeout);
 }
 
 TEST_F(ResolveContextTest, SecureTransactionTimeout_DifferentSession) {
@@ -1440,13 +1440,13 @@ TEST_F(ResolveContextTest, SecureTransactionTimeout_DifferentSession) {
   // Confirm that if session data were used, the timeout would be higher than
   // the min.
   base::TimeDelta multiplier_expected =
-      kFallbackPeriod * features::kDnsTransactionTimeoutMultiplier.Get();
-  ASSERT_GT(multiplier_expected, features::kDnsMinTransactionTimeout.Get());
+      kFallbackPeriod * ResolveContext::kTransactionTimeoutMultiplier;
+  ASSERT_GT(multiplier_expected, ResolveContext::kMinTransactionTimeout);
 
   // Expect timeout always minimum with wrong session.
   EXPECT_EQ(
       context.SecureTransactionTimeout(SecureDnsMode::kSecure, session2.get()),
-      features::kDnsMinTransactionTimeout.Get());
+      ResolveContext::kMinTransactionTimeout);
 }
 
 // Expect minimum timeout will be used when fallback period is small.
@@ -1461,7 +1461,7 @@ TEST_F(ResolveContextTest, ClassicTransactionTimeout_SmallFallbackPeriod) {
                                             false /* network_change */);
 
   EXPECT_EQ(context.ClassicTransactionTimeout(session.get()),
-            features::kDnsMinTransactionTimeout.Get());
+            ResolveContext::kMinTransactionTimeout);
 }
 
 // Expect multiplier on fallback period to be used when larger than minimum
@@ -1478,8 +1478,8 @@ TEST_F(ResolveContextTest, ClassicTransactionTimeout_LongFallbackPeriod) {
                                             false /* network_change */);
 
   base::TimeDelta expected =
-      kFallbackPeriod * features::kDnsTransactionTimeoutMultiplier.Get();
-  ASSERT_GT(expected, features::kDnsMinTransactionTimeout.Get());
+      kFallbackPeriod * ResolveContext::kTransactionTimeoutMultiplier;
+  ASSERT_GT(expected, ResolveContext::kMinTransactionTimeout);
 
   EXPECT_EQ(context.ClassicTransactionTimeout(session.get()), expected);
 }
@@ -1504,7 +1504,7 @@ TEST_F(ResolveContextTest, ClassicTransactionTimeout_LongRtt) {
   // No expected change from recording RTT to single server because lowest
   // fallback period is used.
   EXPECT_EQ(context.ClassicTransactionTimeout(session.get()),
-            features::kDnsMinTransactionTimeout.Get());
+            ResolveContext::kMinTransactionTimeout);
 
   // Record long RTTs for remaining server.
   for (int i = 0; i < 50; ++i) {
@@ -1515,7 +1515,7 @@ TEST_F(ResolveContextTest, ClassicTransactionTimeout_LongRtt) {
 
   // Expect longer timeouts.
   EXPECT_GT(context.ClassicTransactionTimeout(session.get()),
-            features::kDnsMinTransactionTimeout.Get());
+            ResolveContext::kMinTransactionTimeout);
 }
 
 TEST_F(ResolveContextTest, ClassicTransactionTimeout_DifferentSession) {
@@ -1540,12 +1540,12 @@ TEST_F(ResolveContextTest, ClassicTransactionTimeout_DifferentSession) {
   // from-session timeout, making this test seem to pass even if the behavior
   // under test were broken.
   base::TimeDelta multiplier_expected =
-      kFallbackPeriod * features::kDnsTransactionTimeoutMultiplier.Get();
-  ASSERT_GT(multiplier_expected, features::kDnsMinTransactionTimeout.Get());
+      kFallbackPeriod * ResolveContext::kTransactionTimeoutMultiplier;
+  ASSERT_GT(multiplier_expected, ResolveContext::kMinTransactionTimeout);
 
   // Expect timeout always minimum with wrong session.
   EXPECT_EQ(context.ClassicTransactionTimeout(session2.get()),
-            features::kDnsMinTransactionTimeout.Get());
+            ResolveContext::kMinTransactionTimeout);
 }
 
 // Ensures that reported negative RTT values don't cause a crash. Regression

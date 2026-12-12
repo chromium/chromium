@@ -82,15 +82,6 @@ BASE_FEATURE_PARAM(size_t,
                    &kAddressSorterConnectCache,
                    1024);
 
-BASE_FEATURE(kDnsTransactionDynamicTimeouts, base::FEATURE_DISABLED_BY_DEFAULT);
-
-const base::FeatureParam<double> kDnsTransactionTimeoutMultiplier{
-    &kDnsTransactionDynamicTimeouts, "DnsTransactionTimeoutMultiplier", 7.5};
-
-const base::FeatureParam<base::TimeDelta> kDnsMinTransactionTimeout{
-    &kDnsTransactionDynamicTimeouts, "DnsMinTransactionTimeout",
-    base::Seconds(12)};
-
 BASE_FEATURE(kDnsPlatformFailFastAndRetry, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kDnsPlatformCancelPreviousAttemptOnRetry{
     &kDnsPlatformFailFastAndRetry, "cancel_previous_attempt_on_retry", false};

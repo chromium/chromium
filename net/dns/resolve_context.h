@@ -73,6 +73,13 @@ class NET_EXPORT_PRIVATE ResolveContext : public base::CheckedObserver {
   static constexpr base::TimeDelta kDohAutoupgradeSuccessMetricTimeout =
       base::Minutes(1);
 
+  // Multiplier applied to current fallback periods in determining a transaction
+  // timeout.
+  static constexpr double kTransactionTimeoutMultiplier = 7.5;
+
+  // Minimum timeout for a DNS transaction.
+  static constexpr base::TimeDelta kMinTransactionTimeout = base::Seconds(12);
+
   class DohStatusObserver : public base::CheckedObserver {
    public:
     // Notification indicating that the current session for which DoH servers
