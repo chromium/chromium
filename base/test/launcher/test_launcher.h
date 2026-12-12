@@ -342,6 +342,12 @@ class TestLauncher {
   // redirect stdio of subprocess
   bool redirect_stdio_;
 
+  // True if bot mode is enabled via command line or environment.
+  bool bot_mode_ = false;
+
+  // True if timestamps should be printed when tests finish or time out.
+  bool print_timestamps_ = false;
+
   // Number of times all tests should be repeated during each iteration.
   // 1 if gtest_repeat is not specified or gtest_break_on_failure is specified.
   // Otherwise it matches gtest_repeat value.
