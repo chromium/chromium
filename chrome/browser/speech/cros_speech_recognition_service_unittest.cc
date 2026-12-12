@@ -193,9 +193,7 @@ TEST(CrosSpeechRecognitionServiceBindRecognizerTest,
       .WillByDefault(testing::Return(base::FilePath("/fake/libsoda")));
   soda_installer.NotifySodaInstalledForTesting();
 
-  // Regional ChromeOS DLC installed (`en-GB`, not in desktop component list).
-  ON_CALL(soda_installer, GetAvailableLanguages())
-      .WillByDefault(testing::Return(std::vector<std::string>{"en-GB"}));
+  // Regional ChromeOS DLC installed (`en-GB`).
   ON_CALL(soda_installer, GetLanguagePath(std::string_view("en-GB")))
       .WillByDefault(testing::Return(base::FilePath("/fake/en-gb")));
   soda_installer.NotifySodaInstalledForTesting(speech::LanguageCode::kEnGb);

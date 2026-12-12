@@ -32,6 +32,11 @@
 #include "media/base/media_switches.h"
 #include "ui/base/l10n/l10n_util.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
+#include "base/feature_list.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace speech {
 namespace {
 
@@ -47,6 +52,28 @@ constexpr auto kChineseLocaleMap =
          {"zh-hans-cn", "cmn-Hans-CN"},
          {"zh-hant-tw", "cmn-Hant-TW"},
          {"zh-tw", "cmn-Hant-TW"}});
+
+#if BUILDFLAG(IS_CHROMEOS)
+// ChromeOS ships regional SODA DLC packs that aren't in desktop
+// `kLanguageComponentConfigs`.
+constexpr auto kChromeOSRegionalLanguageNames =
+    base::MakeFixedFlatMap<LanguageCode, std::string_view>({
+        {LanguageCode::kDeAt, "de-AT"},
+        {LanguageCode::kDeBe, "de-BE"},
+        {LanguageCode::kDeCh, "de-CH"},
+        {LanguageCode::kEnAu, "en-AU"},
+        {LanguageCode::kEnCa, "en-CA"},
+        {LanguageCode::kEnGb, "en-GB"},
+        {LanguageCode::kEnIe, "en-IE"},
+        {LanguageCode::kEnIn, "en-IN"},
+        {LanguageCode::kEnSg, "en-SG"},
+        {LanguageCode::kEsUs, "es-US"},
+        {LanguageCode::kFrBe, "fr-BE"},
+        {LanguageCode::kFrCa, "fr-CA"},
+        {LanguageCode::kFrCh, "fr-CH"},
+        {LanguageCode::kItCh, "it-CH"},
+    });
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Returns the subdirectory of `parent_dir` whose name is the highest version
 // number, or an empty path if there isn't one. Directories that aren't named
@@ -278,24 +305,37 @@ LanguageCode GetLanguageCodeByComponentId(std::string_view component_id) {
 }
 
 std::string GetLanguageName(LanguageCode language_code) {
-  std::string language_name;
-  if (language_code != LanguageCode::kNone) {
-    std::optional<SodaLanguagePackComponentConfig> language_config =
-        GetLanguageComponentConfig(language_code);
-    if (language_config.has_value()) {
-      language_name = language_config.value().language_name;
-    }
+  if (language_code == LanguageCode::kNone) {
+    return std::string();
   }
-
-  return language_name;
+  if (const std::optional<SodaLanguagePackComponentConfig> language_config =
+          GetLanguageComponentConfig(language_code)) {
+    return std::string(language_config->language_name);
+  }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (const auto it = kChromeOSRegionalLanguageNames.find(language_code);
+      it != kChromeOSRegionalLanguageNames.end()) {
+    return std::string(it->second);
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+  return std::string();
 }
 
 LanguageCode GetLanguageCode(std::string_view language_name) {
-  std::optional<SodaLanguagePackComponentConfig> language_config =
-      GetLanguageComponentConfig(language_name);
-  if (language_config.has_value()) {
-    return language_config.value().language_code;
+  if (const std::optional<SodaLanguagePackComponentConfig> language_config =
+          GetLanguageComponentConfig(language_name)) {
+    return language_config->language_code;
   }
+#if BUILDFLAG(IS_CHROMEOS)
+  if (base::FeatureList::IsEnabled(
+          ash::features::kCrosSodaRegionalLanguageCode)) {
+    for (const auto& [code, name] : kChromeOSRegionalLanguageNames) {
+      if (base::EqualsCaseInsensitiveASCII(name, language_name)) {
+        return code;
+      }
+    }
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
   return LanguageCode::kNone;
 }
 

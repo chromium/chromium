@@ -547,20 +547,27 @@ TEST_F(SodaInstallerImplChromeOSTest, AvailableLanguagesHaveDlcs) {
   }
 }
 
-// Pins which available languages speech::GetLanguageCode() can't resolve:
-// only languages with a desktop component config have a LanguageCode there,
-// so callers that go through it treat the regional variants as unsupported.
-TEST_F(SodaInstallerImplChromeOSTest, AvailableLanguagesWithoutLanguageCode) {
-  std::vector<std::string> unresolved;
-  for (const std::string& language : GetInstance()->GetAvailableLanguages()) {
-    if (GetLanguageCode(language) == LanguageCode::kNone) {
-      unresolved.push_back(language);
+// Every available ChromeOS language pack must round-trip through
+// `GetLanguageCode()` and `GetLanguageName()`, and install under that same
+// `LanguageCode` in `SodaInstallerImplChromeOS`, with and without Conch packs.
+TEST_F(SodaInstallerImplChromeOSTest, AvailableLanguagesRoundTripLanguageCode) {
+  for (const bool conch : {false, true}) {
+    SCOPED_TRACE(conch);
+    GetInstance()->UninstallSodaForTesting();
+    base::test::ScopedFeatureList scoped_feature_list_internal;
+    scoped_feature_list_internal.InitWithFeatureState(
+        kFeatureManagementCrosSodaConchLanguages, conch);
+    for (const std::string& language : GetInstance()->GetAvailableLanguages()) {
+      const LanguageCode code = GetLanguageCode(language);
+      ASSERT_NE(code, LanguageCode::kNone) << language;
+      EXPECT_EQ(GetLanguageName(code), language);
+      ASSERT_FALSE(IsLanguageInstalled(code)) << language;
+      InstallLanguage(language);
+      ASSERT_TRUE(base::test::RunUntil([&]() {
+        return IsLanguageInstalled(code);
+      })) << language;
     }
   }
-  EXPECT_THAT(unresolved,
-              ::testing::IsSupersetOf({"en-GB", "de-AT", "es-US", "fr-CA"}));
-  EXPECT_THAT(unresolved, ::testing::Not(::testing::Contains("en-US")));
-  EXPECT_THAT(unresolved, ::testing::Not(::testing::Contains("cmn-Hant-TW")));
 }
 
 TEST_F(SodaInstallerImplChromeOSTest, LanguagePackForTesting) {

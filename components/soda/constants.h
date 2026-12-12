@@ -319,8 +319,14 @@ GetLanguageComponentConfigMatchingLanguageSubtag(
 
 LanguageCode GetLanguageCodeByComponentId(std::string_view component_id);
 
+// Returns the canonical locale name for `language_code`, or an empty string if
+// unknown. On ChromeOS this also covers regional DLC packs (such as "en-GB"),
+// which have no `SodaLanguagePackComponentConfig`.
 std::string GetLanguageName(LanguageCode language_code);
 
+// Returns the `LanguageCode` for `language_name`, or `LanguageCode::kNone` if
+// unknown. On ChromeOS this also covers regional DLC packs (such as "en-GB"),
+// which have no `SodaLanguagePackComponentConfig`.
 LanguageCode GetLanguageCode(std::string_view language_name);
 
 const std::u16string GetLanguageDisplayName(std::string_view language_name,

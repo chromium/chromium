@@ -318,6 +318,18 @@ bool SodaInstaller::IsLanguageEnabled(std::string_view language) {
   return std::ranges::contains(GetLiveCaptionEnabledLanguages(), language);
 }
 
+bool SodaInstaller::IsLanguageAvailable(LanguageCode language_code) const {
+  if (language_code == LanguageCode::kNone) {
+    return false;
+  }
+  for (const std::string& language : GetAvailableLanguages()) {
+    if (GetLanguageCode(language) == language_code) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool SodaInstaller::IsSodaLanguageDownloading(
     LanguageCode language_code) const {
   return (is_soda_downloading_ && IsLanguageInstalled(language_code)) ||

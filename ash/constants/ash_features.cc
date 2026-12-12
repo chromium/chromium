@@ -398,6 +398,11 @@ BASE_FEATURE(kCrosPrivacyHub, base::FEATURE_ENABLED_BY_DEFAULT);
 // output of on-device gen ai models.
 BASE_FEATURE(kCrosSafetyService, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Resolves ChromeOS-only regional SODA language packs (such as `en-GB` and
+// `fr-CA`) in `speech::GetLanguageCode()`. Kill switch for the Dictation,
+// Projector, and BabelOrca switch to on-device regional packs.
+BASE_FEATURE(kCrosSodaRegionalLanguageCode, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Uses cross-fade animation (for size changes) and transform animation (for
 // position-only changes) instead of bounds animation when animating window
 // bounds via `WindowState::SetBoundsDirectAnimated()`.

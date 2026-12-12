@@ -11,6 +11,7 @@
 #include <utility>
 
 #include "ash/constants/ash_features.h"
+#include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -65,34 +66,13 @@ void PopulateFilePaths(
   }
 
   binary_path = soda_installer->GetSodaBinaryPath();
-  bool has_unmapped_installed_language = false;
   for (const auto& language_code : soda_installer->InstalledLanguages()) {
     std::string language_name = GetLanguageName(language_code);
-    if (language_name.empty()) {
-      has_unmapped_installed_language = true;
-      continue;
-    }
+    CHECK(!language_name.empty());
     base::FilePath language_path =
         soda_installer->GetLanguagePath(language_name);
     if (!language_path.empty()) {
       config_paths[language_name] = std::move(language_path);
-    }
-  }
-  if (has_unmapped_installed_language) {
-    // Regional ChromeOS DLCs (such as `en-GB` or `es-US`) are absent from
-    // desktop `kLanguageComponentConfigs`, so `GetLanguageName()` returns an
-    // empty string for their `LanguageCode`. Query `GetAvailableLanguages()`
-    // and record any regional pack with a non-empty installed path.
-    for (const std::string& language_name :
-         soda_installer->GetAvailableLanguages()) {
-      if (config_paths.contains(language_name)) {
-        continue;
-      }
-      base::FilePath language_path =
-          soda_installer->GetLanguagePath(language_name);
-      if (!language_path.empty()) {
-        config_paths[language_name] = std::move(language_path);
-      }
     }
   }
 }

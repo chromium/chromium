@@ -9,6 +9,7 @@
 #include "ash/public/cpp/locale_update_controller.h"
 #include "ash/public/cpp/projector/projector_controller.h"
 #include "ash/public/cpp/projector/projector_new_screencast_precondition.h"
+#include "ash/public/cpp/projector/speech_recognition_availability.h"
 #include "ash/public/cpp/test/mock_projector_client.h"
 #include "ash/test/ash_test_helper.h"
 #include "ash/webui/projector_app/test/mock_app_client.h"
@@ -161,6 +162,64 @@ TEST_F(ProjectorSodaInstallationControllerTest, ShouldDownloadSoda) {
 
   // Other languages other than English are not currently supported.
   EXPECT_FALSE(soda_installation_controller()->ShouldDownloadSoda(fr_fr()));
+}
+
+TEST_F(ProjectorSodaInstallationControllerTest, UnsupportedLocaleNotAvailable) {
+  ON_CALL(*soda_installer(), GetAvailableLanguages)
+      .WillByDefault(
+          testing::Return(std::vector<std::string>{"en-GB", "xx-YY"}));
+
+  // `LanguageCode::kNone` must never match an unrecognized available-language
+  // entry.
+  EXPECT_FALSE(soda_installation_controller()->ShouldDownloadSoda(
+      speech::LanguageCode::kNone));
+  EXPECT_EQ(SpeechRecognitionRecognizerClientImpl::
+                GetOnDeviceSpeechRecognitionAvailability("ar"),
+            OnDeviceRecognitionAvailability::kUserLanguageNotAvailable);
+}
+
+TEST_F(ProjectorSodaInstallationControllerTest,
+       RegionalLocaleSupportedAndNotifiesInstall) {
+  ON_CALL(*soda_installer(), GetAvailableLanguages)
+      .WillByDefault(testing::Return(std::vector<std::string>{"en-GB"}));
+
+  SetLocale("en-GB");
+  EXPECT_TRUE(soda_installation_controller()->ShouldDownloadSoda(
+      speech::LanguageCode::kEnGb));
+  EXPECT_EQ(SpeechRecognitionRecognizerClientImpl::
+                GetOnDeviceSpeechRecognitionAvailability("en-GB"),
+            OnDeviceRecognitionAvailability::kSodaNotInstalled);
+
+  EXPECT_CALL(app_client(), OnSodaInstalled());
+  soda_installer()->NotifySodaInstalledForTesting();
+  soda_installer()->NotifySodaInstalledForTesting(speech::LanguageCode::kEnGb);
+  EXPECT_EQ(SpeechRecognitionRecognizerClientImpl::
+                GetOnDeviceSpeechRecognitionAvailability("en-GB"),
+            OnDeviceRecognitionAvailability::kAvailable);
+}
+
+class ProjectorSodaInstallationControllerRegionalDisabledTest
+    : public ProjectorSodaInstallationControllerTest {
+ public:
+  ProjectorSodaInstallationControllerRegionalDisabledTest() {
+    disable_regional_.InitAndDisableFeature(
+        features::kCrosSodaRegionalLanguageCode);
+  }
+
+ private:
+  base::test::ScopedFeatureList disable_regional_;
+};
+
+TEST_F(ProjectorSodaInstallationControllerRegionalDisabledTest,
+       RegionalLocaleDisabledByKillSwitch) {
+  ON_CALL(*soda_installer(), GetAvailableLanguages)
+      .WillByDefault(testing::Return(std::vector<std::string>{"en-GB"}));
+
+  EXPECT_FALSE(soda_installation_controller()->ShouldDownloadSoda(
+      speech::LanguageCode::kEnGb));
+  EXPECT_EQ(SpeechRecognitionRecognizerClientImpl::
+                GetOnDeviceSpeechRecognitionAvailability("en-GB"),
+            OnDeviceRecognitionAvailability::kUserLanguageNotAvailable);
 }
 
 TEST_F(ProjectorSodaInstallationControllerTest, IsSpeechRecognitionAvailable) {

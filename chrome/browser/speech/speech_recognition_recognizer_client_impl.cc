@@ -61,15 +61,6 @@ media::AudioParameters GetAudioParameters(
       kAudioSampleRate, kAudioSampleRate / kPollingTimesPerSecond);
 }
 
-inline bool IsLanguageSupported(const speech::SodaInstaller* soda_installer,
-                                const speech::LanguageCode language_code) {
-  for (auto const& language : soda_installer->GetAvailableLanguages()) {
-    if (speech::GetLanguageCode(language) == language_code)
-      return true;
-  }
-  return false;
-}
-
 inline ash::OnDeviceRecognitionAvailability InstallationErrorToAvailability(
     speech::SodaInstaller::ErrorCode error_code) {
   switch (error_code) {
@@ -98,8 +89,9 @@ SpeechRecognitionRecognizerClientImpl::GetOnDeviceSpeechRecognitionAvailability(
   if (soda_installer->IsSodaInstalled(language_code))
     return ash::OnDeviceRecognitionAvailability::kAvailable;
 
-  if (!IsLanguageSupported(soda_installer, language_code))
+  if (!soda_installer->IsLanguageAvailable(language_code)) {
     return ash::OnDeviceRecognitionAvailability::kUserLanguageNotAvailable;
+  }
 
   // Maybe SODA is currently installing.
   if (soda_installer->IsSodaDownloading(language_code) ||

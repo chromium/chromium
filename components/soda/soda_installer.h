@@ -170,6 +170,9 @@ class COMPONENT_EXPORT(SODA_INSTALLER) SodaInstaller {
 
   bool IsLanguageEnabled(std::string_view language);
 
+  // Returns whether `language_code` matches an available language pack.
+  bool IsLanguageAvailable(LanguageCode language_code) const;
+
   // Uninstalls unused language packs. Uninstalls the SODA binary if no
   // installed language packs remain.
   void MaybeUninstallSoda(PrefService* profile_prefs,

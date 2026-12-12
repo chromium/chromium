@@ -16,6 +16,11 @@
 #include "components/component_updater/component_updater_paths.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/constants/ash_features.h"
+#include "base/test/scoped_feature_list.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace speech {
 namespace {
 
@@ -128,15 +133,56 @@ TEST(SodaLanguageResolutionTest, GetLanguageCode) {
   EXPECT_EQ(GetLanguageCode("es-ES"), LanguageCode::kEsEs);
   EXPECT_EQ(GetLanguageCode("zh-TW"), LanguageCode::kZhTw);
   EXPECT_EQ(GetLanguageCode("cmn-Hans-CN"), LanguageCode::kZhCn);
-  // Only locales with their own component config resolve. Other regional
-  // variants don't.
-  EXPECT_EQ(GetLanguageCode("en-GB"), LanguageCode::kNone);
-  EXPECT_EQ(GetLanguageCode("fr-CA"), LanguageCode::kNone);
+  // ChromeOS also resolves regional packs shipped as DLCs; other platforms
+  // only resolve desktop component configs.
+  EXPECT_EQ(GetLanguageCode("en-GB"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kEnGb : LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("en-gb"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kEnGb : LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("fr-CA"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kFrCa : LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("es-US"),
+            BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kEsUs : LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("es-419"), LanguageCode::kNone);
   EXPECT_EQ(GetLanguageCode("es"),
             BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kEsEs : LanguageCode::kNone);
   EXPECT_EQ(GetLanguageCode("de"),
             BUILDFLAG(IS_CHROMEOS) ? LanguageCode::kDeDe : LanguageCode::kNone);
 }
+
+TEST(SodaLanguageResolutionTest, GetLanguageName) {
+  EXPECT_EQ(GetLanguageName(LanguageCode::kNone), "");
+  EXPECT_EQ(GetLanguageName(LanguageCode::kEnUs), "en-US");
+  EXPECT_EQ(GetLanguageName(LanguageCode::kZhTw), "cmn-Hant-TW");
+  EXPECT_EQ(GetLanguageName(LanguageCode::kEnGb),
+            BUILDFLAG(IS_CHROMEOS) ? "en-GB" : "");
+  EXPECT_EQ(GetLanguageName(LanguageCode::kFrCa),
+            BUILDFLAG(IS_CHROMEOS) ? "fr-CA" : "");
+#if BUILDFLAG(IS_CHROMEOS)
+  for (int i = 1; i <= static_cast<int>(LanguageCode::kMaxValue); ++i) {
+    const auto code = static_cast<LanguageCode>(i);
+    const std::string name = GetLanguageName(code);
+    EXPECT_FALSE(name.empty()) << i;
+    EXPECT_EQ(GetLanguageCode(name), code) << name;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+}
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST(SodaLanguageResolutionTest, GetLanguageCodeRegionalKillSwitch) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      ash::features::kCrosSodaRegionalLanguageCode);
+
+  EXPECT_EQ(GetLanguageCode("en-GB"), LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("fr-CA"), LanguageCode::kNone);
+  EXPECT_EQ(GetLanguageCode("en-US"), LanguageCode::kEnUs);
+  EXPECT_EQ(GetLanguageCode("es"), LanguageCode::kEsEs);
+  // `GetLanguageName()` stays ungated so already-installed regional packs keep
+  // resolving to their paths.
+  EXPECT_EQ(GetLanguageName(LanguageCode::kEnGb), "en-GB");
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST(SodaLanguageResolutionTest, MatchingLanguageSubtag) {
   const auto code = [](std::string_view language) {

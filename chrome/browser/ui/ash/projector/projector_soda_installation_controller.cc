@@ -22,20 +22,6 @@
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
 
-namespace {
-
-inline bool IsLanguageSupported(const speech::LanguageCode languageCode) {
-  auto* soda_installer = speech::SodaInstaller::GetInstance();
-  for (auto const& language : soda_installer->GetAvailableLanguages()) {
-    if (speech::GetLanguageCode(language) == languageCode) {
-      return true;
-    }
-  }
-  return false;
-}
-
-}  // namespace
-
 ProjectorSodaInstallationController::ProjectorSodaInstallationController(
     ApplicationLocaleStorage* application_locale_storage,
     ash::ProjectorAppClient* client,
@@ -81,7 +67,9 @@ bool ProjectorSodaInstallationController::ShouldDownloadSoda(
     speech::LanguageCode language_code) {
   return base::FeatureList::IsEnabled(
              ash::features::kOnDeviceSpeechRecognition) &&
-         IsLanguageSupported(language_code) && !IsSodaAvailable(language_code);
+         speech::SodaInstaller::GetInstance()->IsLanguageAvailable(
+             language_code) &&
+         !IsSodaAvailable(language_code);
 }
 
 // static
@@ -138,8 +126,9 @@ void ProjectorSodaInstallationController::OnSodaProgress(
 
 // This function is triggered after every sign in.
 void ProjectorSodaInstallationController::OnLocaleChanged() {
-  if (!IsLanguageSupported(speech::GetLanguageCode(
-          application_locale_storage_->GetTag().tag_string()))) {
+  if (!speech::SodaInstaller::GetInstance()->IsLanguageAvailable(
+          speech::GetLanguageCode(
+              application_locale_storage_->GetTag().tag_string()))) {
     projector_controller_->OnSpeechRecognitionAvailabilityChanged();
   }
 }
