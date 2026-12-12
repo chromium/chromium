@@ -8,12 +8,12 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "ash/ash_export.h"
 #include "ash/constants/ash_features.h"
 #include "base/time/time.h"
 #include "ui/gfx/animation/tween.h"
-#include "ui/wm/core/window_animations.h"
 
 namespace aura {
 class Window;
@@ -21,11 +21,13 @@ class Window;
 
 namespace gfx {
 class Point;
+class Rect;
 }
 
 namespace ui {
 class ImplicitAnimationObserver;
 class Layer;
+class LayerAnimationSequence;
 class LayerTreeOwner;
 }
 

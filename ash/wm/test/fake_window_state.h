@@ -8,6 +8,7 @@
 #include "ash/wm/window_state.h"
 #include "ash/wm/window_state_delegate.h"
 #include "chromeos/ui/base/window_state_type.h"
+#include "ui/gfx/geometry/point_f.h"
 
 namespace ash {
 

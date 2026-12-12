@@ -19,6 +19,7 @@
 #include "ash/wm/work_area_insets.h"
 #include "base/numerics/safe_conversions.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/transform.h"
 #include "ui/wm/core/coordinate_conversion.h"
 
 namespace ash {

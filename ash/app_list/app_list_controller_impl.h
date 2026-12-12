@@ -52,6 +52,10 @@ namespace display {
 enum class TabletState;
 }  // namespace display
 
+namespace ui {
+class ScopedLayerAnimationSettings;
+}  // namespace ui
+
 namespace ash {
 
 class AppListBadgeController;
