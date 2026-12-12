@@ -12,6 +12,7 @@ import posixpath
 import sys
 
 from grit import constants
+from grit import exception
 from grit import grd_reader
 from grit import util
 
@@ -68,7 +69,7 @@ def GritSourceFiles():
   return sorted(files)
 
 
-def _GetInputFiles(grd, nodes, filename, skip_includes=False):
+def _GetInputFiles(grd, nodes, filename, *, skip_includes, skip_missing):
   files = set()
   for node in nodes:
     with node:
@@ -81,7 +82,12 @@ def _GetInputFiles(grd, nodes, filename, skip_includes=False):
           and node.parent.name == 'translations'
         )
       ):
-        path = node.GetInputPath()
+        try:
+          path = node.GetInputPath()
+        except exception.FileNotFound:
+          if not skip_missing:
+            raise
+          path = None
         if path is not None:
           files.add(grd.ToRealPath(path))
 
@@ -131,6 +137,7 @@ def Inputs(filename, defines, ids_file, target_platform=None, output_mode=None):
         grd.ActiveDescendants(),
         filename,
         skip_includes=skip_includes,
+        skip_missing=False,
       )
     )
 
@@ -148,7 +155,26 @@ def AllInputs(filename, defines, ids_file, source_root, target_platform=None):
     target_platform=target_platform,
     skip_validation_checks=True,
   )
-  files = _GetInputFiles(grd, grd.Preorder(), filename)
+  # A chrome_scaled_image finds its file only in an output context.
+  configurations = {
+    (n.GetLanguage(), n.GetContext(), n.GetFallbackToDefaultLayout())
+    for n in grd.Preorder()
+    if n.name == 'output'
+  } or {(None, None, False)}
+  files = set()
+  for lang, ctx, fallback in configurations:
+    grd.SetOutputLanguage(lang or grd.GetSourceLanguage())
+    grd.SetOutputContext(ctx)
+    grd.SetFallbackToDefaultLayout(fallback)
+    files.update(
+      _GetInputFiles(
+        grd,
+        grd.Preorder(),
+        filename,
+        skip_includes=False,
+        skip_missing=True,
+      )
+    )
 
   # Inputs are usually absolute or relative to CWD (build dir).
   # Fix them so they are relative to source_root.
