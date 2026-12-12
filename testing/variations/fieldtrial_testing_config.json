@@ -6755,53 +6755,6 @@
             ]
         }
     ],
-    "ContextualTasks_EphemeralPinning_Desktop": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "//0": "Arm 1: Colorful Super G Variant (Launch candidate)",
-                    "//1": "Arm 2 (Gray Super G) sets ContextualTasksUnifyPinButtonLogo: gray-super-g",
-                    "//2": "Arm 3 (Gray Spark Loop) sets ContextualTasksUnifyPinButtonLogo: spark",
-                    "name": "ColorfulSuperG_20261029",
-                    "params": {
-                        "ContextualTasksEntryPoint": "toolbar-ephemeral-branded",
-                        "ContextualTasksEphemeralButtonAutoDismissTimeMinutes": "120",
-                        "ContextualTasksEphemeralButtonContextMenuOption": "close-side-panel",
-                        "ContextualTasksPinnedButtonActiveIndicatorCircleHighlight": "true",
-                        "ContextualTasksPinnedButtonContextMenuCloseSidePanel": "true",
-                        "ContextualTasksPinningStringVariant": "in-chrome",
-                        "ContextualTasksUnifyPinButtonLogo": "super-g",
-                        "EnableCircularEphemeralButtonNextToBatterySaver": "true",
-                        "overflow-items": "all-without-new-thread"
-                    },
-                    "enable_features": [
-                        "ContextualTasksEnableSpatialModelToolbarLayout",
-                        "ContextualTasksEphemeralBrandedEntryPoint",
-                        "ContextualTasksEphemeralButtonAutoDismiss",
-                        "ContextualTasksEphemeralButtonContextMenu",
-                        "ContextualTasksEphemeralPinButtonRefactor",
-                        "ContextualTasksPinnedButtonActiveIndicator",
-                        "ContextualTasksPinningStringVariants",
-                        "ContextualTasksPinningV2",
-                        "ContextualTasksSidePanelDefaultRight",
-                        "ContextualTasksUnifyPinButtonLogos",
-                        "EnableContextualTasksPinButtonInToolbar",
-                        "EnableContextualTasksPinButtonOnSrp"
-                    ],
-                    "disable_features": [
-                        "ContextualTasksHideMenuOnAiPage",
-                        "EphemeralPinningVisibleWhenPermanentlyPinned"
-                    ]
-                }
-            ]
-        }
-    ],
     "CookieBindingCookieUpgrade": [
         {
             "platforms": [

@@ -2847,6 +2847,10 @@ class ContextualTasksSignedOutAlignmentInteractiveUiTest
         GetDefaultDisabledFeatures();
     disabled_features.push_back(kContextualTasksForceEntryPointEligibility);
     disabled_features.push_back(kEnableContextualTasksPinButtonInToolbar);
+    // Pinning V2 depends on the pin button, and the test starts from a
+    // left-aligned side panel.
+    disabled_features.push_back(kContextualTasksPinningV2);
+    disabled_features.push_back(kContextualTasksSidePanelDefaultRight);
     feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                 disabled_features);
   }

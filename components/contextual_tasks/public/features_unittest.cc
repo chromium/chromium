@@ -178,9 +178,10 @@ TEST(FeaturesTest, IsContextualTasksUIEnabled_SidePanelRearchitectureEnabled) {
   EXPECT_TRUE(IsContextualTasksUIEnabled());
 }
 
-TEST(FeaturesTest,
-     IsContextualTasksEphemeralEntryPointEnabled_DefaultDisabled) {
-  EXPECT_FALSE(IsContextualTasksEphemeralEntryPointEnabled());
+TEST(FeaturesTest, IsContextualTasksEphemeralEntryPointEnabled_Default) {
+  // The ephemeral entry point is launched on desktop only.
+  EXPECT_EQ(!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS),
+            IsContextualTasksEphemeralEntryPointEnabled());
 }
 
 TEST(FeaturesTest, IsContextualTasksEphemeralEntryPointEnabled_LegacyParam) {
@@ -189,6 +190,19 @@ TEST(FeaturesTest, IsContextualTasksEphemeralEntryPointEnabled_LegacyParam) {
       kContextualTasksEphemeralBrandedEntryPoint,
       {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}});
   EXPECT_TRUE(IsContextualTasksEphemeralEntryPointEnabled());
+}
+
+TEST(FeaturesTest, IsContextualTasksEphemeralEntryPointEnabled_Killswitch) {
+  // Disabling the feature must turn the legacy entry point off even though the
+  // param's default selects the branded toolbar button on desktop. The pin
+  // button refactor is a separate entry point with its own feature, so it is
+  // disabled here too.
+  base::test::ScopedFeatureList scoped_features;
+  scoped_features.InitWithFeatures(
+      {}, {kContextualTasksEphemeralBrandedEntryPoint,
+           kContextualTasksEphemeralPinButtonRefactor});
+  EXPECT_FALSE(IsContextualTasksEphemeralBrandedEntryPointEnabled());
+  EXPECT_FALSE(IsContextualTasksEphemeralEntryPointEnabled());
 }
 
 TEST(FeaturesTest,
@@ -203,8 +217,11 @@ TEST(FeaturesTest,
 TEST(FeaturesTest,
      IsContextualTasksEphemeralEntryPointEnabled_RefactorRequiresPinningV2) {
   base::test::ScopedFeatureList scoped_features;
-  scoped_features.InitWithFeatures({kContextualTasksEphemeralPinButtonRefactor},
-                                   {kContextualTasksPinningV2});
+  // Turn the legacy entry point off so that only the refactor path is under
+  // test.
+  scoped_features.InitWithFeatures(
+      {kContextualTasksEphemeralPinButtonRefactor},
+      {kContextualTasksPinningV2, kContextualTasksEphemeralBrandedEntryPoint});
   EXPECT_FALSE(IsContextualTasksEphemeralEntryPointEnabled());
 }
 
@@ -271,11 +288,15 @@ TEST(FeaturesTest, GetEphemeralButtonContextMenuOption_EnumOptions) {
 }
 
 TEST(FeaturesTest, GetEphemeralButtonContextMenuOption_LegacyBooleanFallback) {
+  // The legacy boolean is only consulted when the enum option is
+  // "hide-side-panel", which is no longer the default on desktop, so set it
+  // explicitly.
   {
     base::test::ScopedFeatureList scoped_features;
     scoped_features.InitAndEnableFeatureWithParameters(
         kContextualTasksEphemeralButtonContextMenu,
-        {{"ContextualTasksEphemeralButtonContextMenuCloseSidePanel", "true"}});
+        {{"ContextualTasksEphemeralButtonContextMenuOption", "hide-side-panel"},
+         {"ContextualTasksEphemeralButtonContextMenuCloseSidePanel", "true"}});
     EXPECT_EQ(EphemeralButtonContextMenuOption::kCloseSidePanel,
               GetEphemeralButtonContextMenuOption());
   }
@@ -283,7 +304,8 @@ TEST(FeaturesTest, GetEphemeralButtonContextMenuOption_LegacyBooleanFallback) {
     base::test::ScopedFeatureList scoped_features;
     scoped_features.InitAndEnableFeatureWithParameters(
         kContextualTasksEphemeralButtonContextMenu,
-        {{"ContextualTasksEphemeralButtonContextMenuCloseSidePanel", "false"}});
+        {{"ContextualTasksEphemeralButtonContextMenuOption", "hide-side-panel"},
+         {"ContextualTasksEphemeralButtonContextMenuCloseSidePanel", "false"}});
     EXPECT_EQ(EphemeralButtonContextMenuOption::kHideSidePanel,
               GetEphemeralButtonContextMenuOption());
   }

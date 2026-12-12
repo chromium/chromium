@@ -322,12 +322,6 @@ class ScopedStickyConversationEnabledForTesting {
   ~ScopedStickyConversationEnabledForTesting();
 };
 
-// Enum denoting which entry point can show when enabled.
-enum class EntryPointOption {
-  kNoEntryPoint,
-  kToolbarEphemeralBranded,
-};
-
 // Enum of expand button UI option
 enum class ExpandButtonOption {
   kSidePanelExpandButton,
@@ -408,9 +402,6 @@ extern const base::FeatureParam<double>
 // The minimum number of words required in a query for contextual tasks context
 // tab relevancy selection.
 extern const base::FeatureParam<int> kMinQueryWords;
-
-// Controls whether the contextual task page action should show
-extern const base::FeatureParam<EntryPointOption, true> kShowEntryPoint;
 
 // Returns whether the right hand contextual tasks ephemeral button is enabled
 // when the side panel is right-aligned.
@@ -723,11 +714,18 @@ extern bool IsContextualTasksEphemeralPinButtonRefactorEnabled();
 // is unsupported.
 extern bool IsEphemeralPinningVisibleWhenPermanentlyPinnedEnabled();
 
+// Returns whether the legacy `toolbar-ephemeral-branded` entry point is active:
+// `kContextualTasksEphemeralBrandedEntryPoint` is enabled and its
+// `ContextualTasksEntryPoint` param selects the branded toolbar button.
+// Disabling the feature turns the entry point off regardless of the param's
+// default.
+extern bool IsContextualTasksEphemeralBrandedEntryPointEnabled();
+
 // Returns whether an ephemeral toolbar entry point for Contextual Tasks is
 // active, either the legacy `toolbar-ephemeral-branded` entry point param or
-// the ephemeral pin button refactor. Use this instead of comparing
-// `kShowEntryPoint` directly so behavior does not silently depend on the
-// legacy param once the refactor is the only ephemeral entry point.
+// the ephemeral pin button refactor. Use this rather than checking only the
+// legacy entry point so behavior does not silently depend on the legacy param
+// once the refactor is the only ephemeral entry point.
 extern bool IsContextualTasksEphemeralEntryPointEnabled();
 
 // Returns whether the permanent pinned contextual tasks toolbar button should

@@ -948,14 +948,15 @@ IN_PROC_BROWSER_TEST_P(
       EnsureNotPresent(
           kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       OpenLensOverlayWithRegionSearch(kFirstTab, kOverlayId, off_center_point),
-      WaitForShow(kContextualTasksSidePanelWebViewElementId),
-      Do([&]() {
+      WaitForShow(kContextualTasksSidePanelWebViewElementId), Do([&]() {
         // Close the panel after it is opened.
         controller->Close();
       }),
       WaitForContextualPanelAndLensToClose(),
+      // In Incognito, the toolbar button is only shown while the side panel is
+      // open, so it hides once the panel closes.
       GetParam() == contextual_tasks::UserVariation::kIncognito
-          ? Steps(EnsureNotPresent(
+          ? Steps(WaitForHide(
                 kPinnedToolbarActionShowSidePanelContextualTasksElementId))
           : Steps(WaitForShow(
                 kPinnedToolbarActionShowSidePanelContextualTasksElementId)));

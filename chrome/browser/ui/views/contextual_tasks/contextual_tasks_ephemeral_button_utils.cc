@@ -153,7 +153,7 @@ void HandleEphemeralButtonPressed(BrowserWindowInterface* browser,
     std::move(on_ephemeral_open).Run();
   }
 
-  if (kShowEntryPoint.Get() == EntryPointOption::kToolbarEphemeralBranded ||
+  if (IsContextualTasksEphemeralBrandedEntryPointEnabled() ||
       (IsContextualTasksEphemeralPinButtonRefactorEnabled() &&
        controller->GetCurrentTask().has_value())) {
     controller->Show(

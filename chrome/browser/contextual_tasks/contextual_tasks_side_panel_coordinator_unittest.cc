@@ -777,9 +777,11 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest, GetActiveEntrySource) {
 }
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest, ShowSidePanelSetsEntryPoint) {
+  // The active tab has no task, so the pinned toolbar button starts a new one.
   ContextualTask task(base::Uuid::GenerateRandomV4());
-  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
-      .WillByDefault(Return(task));
+  EXPECT_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillOnce(Return(std::nullopt))
+      .WillRepeatedly(Return(task));
 
   auto* mock_ui_service = static_cast<MockContextualTasksUiService*>(
       ContextualTasksUiServiceFactory::GetForBrowserContext(profile_.get()));
@@ -833,12 +835,13 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest, CloseSidePanelWhenNotEligible) {
 
 TEST_F(ContextualTasksSidePanelCoordinatorTest,
        CloseSidePanelDiscardsCacheIfNoEntryPoint) {
+  // Pinning V2 is disabled because it also provides an ephemeral entry point.
   base::test::ScopedFeatureList local_feature_list;
   local_feature_list.InitWithFeaturesAndParameters(
       {{kContextualTasks, {}},
        {kContextualTasksEphemeralBrandedEntryPoint,
         {{"ContextualTasksEntryPoint", "no-entry-point"}}}},
-      {});
+      {kContextualTasksPinningV2});
 
   ClearCacheForTesting();
 
@@ -951,9 +954,13 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
   feature_list_.InitAndEnableFeatureWithParameters(
       kContextualTasks,
       {{"ContextualTasksExpandButtonOptions", "toolbar-close-button"}});
+  // Arm 5 has no ephemeral entry point, so turn off both ways of enabling it.
   base::test::ScopedFeatureList survey_feature_list;
-  survey_feature_list.InitAndEnableFeature(
-      features::kHappinessTrackingSurveysForDesktopNextPanel);
+  survey_feature_list.InitWithFeaturesAndParameters(
+      {{features::kHappinessTrackingSurveysForDesktopNextPanel, {}},
+       {kContextualTasksEphemeralBrandedEntryPoint,
+        {{"ContextualTasksEntryPoint", "no-entry-point"}}}},
+      {kContextualTasksPinningV2});
   profile_->GetPrefs()->SetInteger(prefs::kContextualTasksNextPanelOpenCount,
                                    1);
 

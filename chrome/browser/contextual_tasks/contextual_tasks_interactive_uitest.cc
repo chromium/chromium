@@ -1278,8 +1278,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
       "customize-chrome-app",
       "#toolbarPage",
       base::StrCat({"cr-toggle[aria-label=\"",
-                    l10n_util::GetStringUTF8(
-                        IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL),
+                    l10n_util::GetStringUTF8(GetContextualTasksPinningStringId(
+                        IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL)),
                     "\"]"}),
   };
 
@@ -1462,8 +1462,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
 //      the original window closes and does not open in the new window.
 //  (6) User clicks the pinned Contextual Tasks toolbar button in the new
 //      window.
-//  (7) Contextual Tasks side panel opens in the new window with a new
-//      zero-state task for the moved tab.
+//  (7) Contextual Tasks side panel opens in the new window and continues the
+//      moved tab's task.
 IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                        MoveTabToNewWindowAndReopenPanel) {
   SkipIfIncognito("Toolbar pinning is not supported in Incognito");
@@ -1606,7 +1606,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
               kPinnedToolbarActionShowSidePanelContextualTasksElementId),
 
           // (7) The side panel opens in the new window. The pinned button
-          // starts a new zero-state task for the active tab.
+          // continues the active tab's existing task.
           WaitForShow(kContextualTasksSidePanelWebViewElementId),
           NameViewRelative(
               kContextualTasksSidePanelWebViewElementId,
@@ -1623,14 +1623,8 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksPinnedToolbarInteractiveUiTest,
                 ->IsPanelOpenForContextualTask();
           },
           "Side panel is open in the new window"),
-      // The original task is not restored in the new window
-      // (crbug.com/534437253).
-      Check(
-          [&]() {
-            std::optional<base::Uuid> current_task_id = get_task_id();
-            return current_task_id.has_value() && current_task_id != task_id;
-          },
-          "Pinned button starts a new zero-state task for the moved tab"),
+      Check([&]() { return get_task_id() == task_id; },
+            "Pinned button continues the moved tab's task"),
       Check(
           [&]() {
             std::optional<base::Uuid> current_task_id = get_task_id();
@@ -4875,8 +4869,7 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksEphemeralToolbarInteractiveUiTest,
                          return web_view->content_web_view();
                        }),
       InstrumentNonTabWebView(kSidePanelId, "EphemeralReopenSidePanelContents"),
-      WaitForElementVisible(kSidePanelId, kCloseButton),
-      Do([&]() {
+      WaitForElementVisible(kSidePanelId, kCloseButton), Do([&]() {
         task_id_before_close = GetTaskIdForActiveTab();
         content::WebContents* const contents = GetActiveSidePanelWebContents();
         if (contents) {
@@ -4892,17 +4885,19 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksEphemeralToolbarInteractiveUiTest,
       // WebUI hides in response, so do not wait for a JS round trip.
       ClickElement(kSidePanelId, kCloseButton, ExecuteJsMode::kFireAndForget),
 
-      // (4) The side panel closes. In Incognito, the ephemeral button does not
-      // appear and the active tab is disassociated from the task.
+      // (4) The side panel closes. In Incognito, the toolbar button is only
+      // shown while the side panel is open, so it hides and the active tab is
+      // disassociated from the task.
       WaitForHide(kContextualTasksSidePanelWebViewElementId),
       UninstrumentWebContents(kSidePanelId,
                               /*fail_if_not_instrumented=*/false),
       GetParam() == UserVariation::kIncognito
-          ? Steps(EnsureNotPresent(
-                      kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-                  Check([&]() { return !GetTaskIdForActiveTab().has_value(); },
-                        "Active tab is disassociated from the task after "
-                        "closing in Incognito"))
+          ? Steps(
+                WaitForHide(
+                    kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+                Check([&]() { return !GetTaskIdForActiveTab().has_value(); },
+                      "Active tab is disassociated from the task after "
+                      "closing in Incognito"))
           : Steps(
                 WaitForShow(
                     kPinnedToolbarActionShowSidePanelContextualTasksElementId),
@@ -6957,6 +6952,9 @@ class ContextualTasksSidePanelTabStateInteractiveUiTest
     } else {
       disabled.push_back(kContextualTasksSidePanelTabState);
     }
+    if (!pinning_v2_enabled_) {
+      disabled.push_back(kContextualTasksPinningV2);
+    }
     if (IsRearchitectureEnabled()) {
       std::erase(disabled, kContextualTasksRearchitecture);
       std::erase(disabled, kContextualTasksSidePanelRearchitecture);
@@ -7151,6 +7149,7 @@ class ContextualTasksSidePanelTabStateInteractiveUiTest
 
   std::string entry_point_ = "toolbar-ephemeral-branded";
   bool tab_state_enabled_ = true;
+  bool pinning_v2_enabled_ = true;
   bool notify_zero_state_rendered_ = false;
   base::Uuid shared_task_id_;
 };
@@ -7366,6 +7365,8 @@ class ContextualTasksSidePanelTabStateNoEntryPointInteractiveUiTest
  public:
   ContextualTasksSidePanelTabStateNoEntryPointInteractiveUiTest() {
     entry_point_ = "no-entry-point";
+    // Pinning V2 also provides an ephemeral entry point.
+    pinning_v2_enabled_ = false;
   }
 };
 

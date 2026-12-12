@@ -54,7 +54,7 @@ ContextualTasksBrowserController::ContextualTasksBrowserController(
           active_task_context_provider_.get(), eligibility_manager_.get());
 
 #if !BUILDFLAG(IS_ANDROID)
-  if (kShowEntryPoint.Get() == EntryPointOption::kToolbarEphemeralBranded ||
+  if (IsContextualTasksEphemeralBrandedEntryPointEnabled() ||
       IsContextualTasksPinButtonInToolbarEnabled() ||
       IsContextualTasksPinningV2Enabled() ||
       IsContextualTasksPinnedButtonActiveIndicatorEnabled() ||

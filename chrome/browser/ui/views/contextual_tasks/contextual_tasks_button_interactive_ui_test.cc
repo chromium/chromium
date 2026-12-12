@@ -2747,8 +2747,13 @@ class ContextualTasksPinnedButtonActiveIndicatorInteractiveTest
     std::vector<base::test::FeatureRefAndParams> enabled_features =
         ContextualTasksEphemeralButtonPinningV2InteractiveTest::
             GetEnabledFeatures();
+    // These tests cover the underline indicator without the "Close side
+    // panel" context menu option.
     enabled_features.push_back(
-        {contextual_tasks::kContextualTasksPinnedButtonActiveIndicator, {}});
+        {contextual_tasks::kContextualTasksPinnedButtonActiveIndicator,
+         {{"ContextualTasksPinnedButtonActiveIndicatorCircleHighlight",
+           "false"},
+          {"ContextualTasksPinnedButtonContextMenuCloseSidePanel", "false"}}});
     return enabled_features;
   }
 };
@@ -2943,7 +2948,9 @@ class ContextualTasksPinnedButtonActiveIndicatorWithContextMenuInteractiveTest
             GetEnabledFeatures();
     enabled_features.push_back(
         {contextual_tasks::kContextualTasksPinnedButtonActiveIndicator,
-         {{"ContextualTasksPinnedButtonContextMenuCloseSidePanel", "true"}}});
+         {{"ContextualTasksPinnedButtonActiveIndicatorCircleHighlight",
+           "false"},
+          {"ContextualTasksPinnedButtonContextMenuCloseSidePanel", "true"}}});
     return enabled_features;
   }
 };
@@ -3074,6 +3081,20 @@ class ContextualTasksPinnedIconChangedPromoInteractiveTest
            {{"ContextualTasksUnifyPinButtonLogo", "super-g"}}});
     }
     return enabled_features;
+  }
+
+  std::vector<base::test::FeatureRef> GetDisabledFeatures() override {
+    std::vector<base::test::FeatureRef> disabled_features =
+        ContextualTasksEphemeralButtonPromoInteractiveTestBase::
+            GetDisabledFeatures();
+    const std::string test_name =
+        testing::UnitTest::GetInstance()->current_test_info()->name();
+    if (test_name == "PRE_ShowsPromoForPreviouslyPinnedUserInSuperGArm") {
+      // The user pins the button before the logo is unified.
+      disabled_features.push_back(
+          contextual_tasks::kContextualTasksUnifyPinButtonLogos);
+    }
+    return disabled_features;
   }
 };
 

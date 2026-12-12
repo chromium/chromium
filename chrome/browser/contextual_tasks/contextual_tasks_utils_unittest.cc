@@ -1386,10 +1386,10 @@ TEST_F(ContextualTasksUtilsTest,
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(kContextualTasksPinningStringVariants);
 
-  EXPECT_EQ(IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL,
+  EXPECT_EQ(IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL_IN_CHROME,
             GetContextualTasksPinningStringId(
                 IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL));
-  EXPECT_EQ(IDS_CONTEXTUAL_TASKS_EPHEMERAL_BUTTON_CLOSE_TOOL_TIP,
+  EXPECT_EQ(IDS_CONTEXTUAL_TASKS_EPHEMERAL_BUTTON_CLOSE_TOOL_TIP_IN_CHROME,
             GetContextualTasksPinningStringId(
                 IDS_CONTEXTUAL_TASKS_EPHEMERAL_BUTTON_CLOSE_TOOL_TIP));
 }
