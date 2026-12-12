@@ -6,15 +6,15 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <map>
 #include <utility>
 #include <vector>
 
 #include "base/check.h"
 #include "base/containers/to_vector.h"
 #include "base/strings/utf_string_conversions.h"
-#include "components/bookmarks/browser/bookmark_model.h"
+#include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/bookmarks/managed/managed_bookmark_service.h"
 
 namespace bookmarks_api {
 
@@ -32,21 +32,11 @@ mojom::RootNodePtr BookmarkEventTranslator::ConvertRootNode(
 
 mojom::FolderPtr BookmarkEventTranslator::ConvertFolderNode(
     const bookmarks::BookmarkNode* node) {
-  CHECK(view_);
-  auto folder_node = mojom::Folder::New();
-  folder_node->id = view_->GetUuid(node);
-  folder_node->legacy = mojom::LegacyFields::New(node->id());
-  folder_node->title = base::UTF16ToUTF8(node->GetTitle());
+  mojom::FolderPtr folder_node = ConvertFolderNodeWithoutChildren(node);
   folder_node->children = base::ToVector(
       view_->GetChildren(node), [this](const bookmarks::BookmarkNode* child) {
         return ConvertNode(child);
       });
-  folder_node->is_synced = view_->IsSynced(node);
-  mojom::PermanentFolderType perm_type = view_->GetPermanentFolderType(node);
-  if (perm_type != mojom::PermanentFolderType::kUnknown) {
-    folder_node->permanent_folder_type = perm_type;
-  }
-
   return folder_node;
 }
 
@@ -80,8 +70,15 @@ mojom::BookmarksEventPtr BookmarkEventTranslator::CreateAddedEvent(
     size_t index) {
   CHECK(view_);
   const bookmarks::BookmarkNode* node = view_->GetChildren(parent)[index];
+  // Leave folder children empty; descendants are reported via their own
+  // `Added` events.
+  mojom::BookmarkNodePtr added_node =
+      node->is_folder() ? mojom::BookmarkNode::NewFolder(
+                              ConvertFolderNodeWithoutChildren(node))
+                        : ConvertNode(node);
   auto added_event = mojom::BookmarkNodeCreated::New(
-      view_->GetUuid(parent), static_cast<int32_t>(index), ConvertNode(node));
+      view_->GetUuid(parent), static_cast<int32_t>(index),
+      std::move(added_node));
   return mojom::BookmarksEvent::NewAdded(std::move(added_event));
 }
 
@@ -261,6 +258,22 @@ void BookmarkEventTranslator::OnWillRemoveAllUserBookmarks() {
 std::vector<mojom::BookmarksEventPtr>
 BookmarkEventTranslator::OnAllUserBookmarksRemoved() {
   return snapshot_->ClearAllUserBookmarks(view_);
+}
+
+mojom::FolderPtr BookmarkEventTranslator::ConvertFolderNodeWithoutChildren(
+    const bookmarks::BookmarkNode* node) {
+  CHECK(view_);
+  mojom::FolderPtr folder_node = mojom::Folder::New();
+  folder_node->id = view_->GetUuid(node);
+  folder_node->legacy = mojom::LegacyFields::New(node->id());
+  folder_node->title = base::UTF16ToUTF8(node->GetTitle());
+  folder_node->is_synced = view_->IsSynced(node);
+  mojom::PermanentFolderType perm_type = view_->GetPermanentFolderType(node);
+  if (perm_type != mojom::PermanentFolderType::kUnknown) {
+    folder_node->permanent_folder_type = perm_type;
+  }
+
+  return folder_node;
 }
 
 }  // namespace bookmarks_api

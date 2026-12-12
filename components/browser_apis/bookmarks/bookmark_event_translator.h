@@ -5,12 +5,10 @@
 #ifndef COMPONENTS_BROWSER_APIS_BOOKMARKS_BOOKMARK_EVENT_TRANSLATOR_H_
 #define COMPONENTS_BROWSER_APIS_BOOKMARKS_BOOKMARK_EVENT_TRANSLATOR_H_
 
-#include <map>
 #include <memory>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/uuid.h"
 #include "components/browser_apis/bookmarks/bookmarks_api.mojom.h"
 #include "components/browser_apis/bookmarks/bookmarks_view.h"
 
@@ -38,6 +36,11 @@ class BookmarkEventTranslator {
   mojom::FolderPtr ConvertFolderNode(const bookmarks::BookmarkNode* node);
 
   // Event builders.
+
+  // Creates an `Added` event for `parent`'s child at `index`. Leaves folder
+  // `children` empty because views emit a separate `Added` event for each
+  // descendant of an inserted subtree (e.g., when a removed folder is restored
+  // on undo).
   mojom::BookmarksEventPtr CreateAddedEvent(
       const bookmarks::BookmarkNode* parent,
       size_t index);
@@ -51,6 +54,8 @@ class BookmarkEventTranslator {
       const bookmarks::BookmarkNode* new_parent,
       size_t new_index);
 
+  // Creates a `Changed` event for `node`. Unlike `CreateAddedEvent()`, folder
+  // payloads include all descendants.
   mojom::BookmarksEventPtr CreateChangedEvent(
       const bookmarks::BookmarkNode* node);
 
@@ -65,6 +70,9 @@ class BookmarkEventTranslator {
 
  private:
   class FolderSnapshot;
+
+  mojom::FolderPtr ConvertFolderNodeWithoutChildren(
+      const bookmarks::BookmarkNode* node);
 
   raw_ptr<BookmarksView> view_;
   std::unique_ptr<FolderSnapshot> snapshot_;

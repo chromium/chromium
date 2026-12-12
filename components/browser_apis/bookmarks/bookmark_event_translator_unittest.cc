@@ -2,14 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "components/browser_apis/bookmarks/bookmark_event_translator.h"
+
+#include <cstddef>
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_undo_provider.h"
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/browser_apis/bookmarks/bookmarks_view_observer.h"
@@ -25,6 +31,32 @@ base::test::ScopedFeatureList EnableAccountBookmarkStorage() {
   features.InitFromCommandLine("SyncEnableBookmarksInTransportMode", "");
   return features;
 }
+
+class UndoCapturingClient : public bookmarks::TestBookmarkClient {
+ public:
+  void OnBookmarkNodeRemovedUndoable(
+      const bookmarks::BookmarkNode* parent,
+      size_t index,
+      std::unique_ptr<bookmarks::BookmarkNode> node) override {
+    removed_parent_ = parent;
+    removed_index_ = index;
+    removed_node_ = std::move(node);
+  }
+
+  void RestoreTo(bookmarks::BookmarkModel* model) {
+    ASSERT_NE(removed_parent_, nullptr);
+    ASSERT_TRUE(removed_node_);
+    const bookmarks::BookmarkNode* parent =
+        std::exchange(removed_parent_, nullptr);
+    static_cast<bookmarks::BookmarkUndoProvider*>(model)->RestoreRemovedNode(
+        parent, removed_index_, std::move(removed_node_));
+  }
+
+ private:
+  raw_ptr<const bookmarks::BookmarkNode> removed_parent_ = nullptr;
+  size_t removed_index_ = 0;
+  std::unique_ptr<bookmarks::BookmarkNode> removed_node_;
+};
 
 }  // namespace
 
@@ -54,6 +86,19 @@ class DefaultBookmarksViewEventTest : public testing::Test,
   }
 
   void ClearEvents() { events_.clear(); }
+
+  void ResetModel(std::unique_ptr<bookmarks::TestBookmarkClient> client) {
+    if (view_) {
+      view_->RemoveObserver(this);
+    }
+    view_.reset();
+    model_.reset();
+    ClearEvents();
+    model_ =
+        bookmarks::TestBookmarkClient::CreateModelWithClient(std::move(client));
+    view_ = std::make_unique<DefaultBookmarksView>(model_.get());
+    view_->AddObserver(this);
+  }
 
  protected:
   base::test::TaskEnvironment task_environment_;
@@ -260,6 +305,90 @@ TEST_F(DefaultBookmarksViewEventTest, RemoveAllUserBookmarks) {
   ASSERT_EQ(events_.size(), 1u);
   ASSERT_TRUE(events_[0]->is_removed());
   ASSERT_EQ(events_[0]->get_removed()->id, node_uuid);
+}
+
+TEST_F(DefaultBookmarksViewEventTest,
+       RestoreRemovedFolderDoesNotDuplicateChildrenInFolderAddedEvent) {
+  auto client = std::make_unique<UndoCapturingClient>();
+  UndoCapturingClient* client_ptr = client.get();
+  ResetModel(std::move(client));
+
+  const bookmarks::BookmarkNode* parent = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* folder =
+      model_->AddFolder(parent, 0, u"Folder");
+  const bookmarks::BookmarkNode* subfolder =
+      model_->AddFolder(folder, 0, u"Subfolder");
+  const bookmarks::BookmarkNode* child =
+      model_->AddURL(subfolder, 0, u"Child", GURL("http://child.example.com"));
+  model_->Remove(folder, bookmarks::metrics::BookmarkEditSource::kUser,
+                 FROM_HERE);
+  ClearEvents();
+
+  ASSERT_NO_FATAL_FAILURE(client_ptr->RestoreTo(model_.get()));
+
+  // Restoring a non-empty folder hierarchy emits an `Added` event for the
+  // top-level folder followed by an `Added` event for each descendant. Every
+  // folder's own `Added` payload must have empty `children` so consumers do not
+  // splice each child ID twice.
+  ASSERT_EQ(events_.size(), 3u);
+  ASSERT_TRUE(events_[0]->is_added());
+  EXPECT_EQ(events_[0]->get_added()->parent_id, view_->GetUuid(parent));
+  EXPECT_EQ(events_[0]->get_added()->index, 0);
+  ASSERT_TRUE(events_[0]->get_added()->node->is_folder());
+  EXPECT_EQ(events_[0]->get_added()->node->get_folder()->id,
+            view_->GetUuid(folder));
+  EXPECT_TRUE(events_[0]->get_added()->node->get_folder()->children.empty());
+
+  ASSERT_TRUE(events_[1]->is_added());
+  EXPECT_EQ(events_[1]->get_added()->parent_id, view_->GetUuid(folder));
+  EXPECT_EQ(events_[1]->get_added()->index, 0);
+  ASSERT_TRUE(events_[1]->get_added()->node->is_folder());
+  EXPECT_EQ(events_[1]->get_added()->node->get_folder()->id,
+            view_->GetUuid(subfolder));
+  EXPECT_TRUE(events_[1]->get_added()->node->get_folder()->children.empty());
+
+  ASSERT_TRUE(events_[2]->is_added());
+  EXPECT_EQ(events_[2]->get_added()->parent_id, view_->GetUuid(subfolder));
+  EXPECT_EQ(events_[2]->get_added()->index, 0);
+  ASSERT_TRUE(events_[2]->get_added()->node->is_url());
+  EXPECT_EQ(events_[2]->get_added()->node->get_url()->id,
+            view_->GetUuid(child));
+}
+
+TEST_F(DefaultBookmarksViewEventTest, ConvertNodeAndFolderIncludeDescendants) {
+  const bookmarks::BookmarkNode* parent = model_->bookmark_bar_node();
+  const bookmarks::BookmarkNode* folder =
+      model_->AddFolder(parent, 0, u"Folder");
+  const bookmarks::BookmarkNode* subfolder =
+      model_->AddFolder(folder, 0, u"Subfolder");
+  const bookmarks::BookmarkNode* child =
+      model_->AddURL(subfolder, 0, u"Child", GURL("http://child.example.com"));
+
+  mojom::BookmarkNodePtr converted =
+      view_->GetEventTranslator().ConvertNode(folder);
+  ASSERT_TRUE(converted->is_folder());
+  ASSERT_EQ(converted->get_folder()->children.size(), 1u);
+  const mojom::BookmarkNodePtr& converted_subfolder =
+      converted->get_folder()->children[0];
+  ASSERT_TRUE(converted_subfolder->is_folder());
+  EXPECT_EQ(converted_subfolder->get_folder()->id, view_->GetUuid(subfolder));
+  ASSERT_EQ(converted_subfolder->get_folder()->children.size(), 1u);
+  ASSERT_TRUE(converted_subfolder->get_folder()->children[0]->is_url());
+  EXPECT_EQ(converted_subfolder->get_folder()->children[0]->get_url()->id,
+            view_->GetUuid(child));
+
+  mojom::FolderPtr converted_folder =
+      view_->GetEventTranslator().ConvertFolderNode(folder);
+  ASSERT_EQ(converted_folder->children.size(), 1u);
+  ASSERT_TRUE(converted_folder->children[0]->is_folder());
+  EXPECT_EQ(converted_folder->children[0]->get_folder()->id,
+            view_->GetUuid(subfolder));
+  ASSERT_EQ(converted_folder->children[0]->get_folder()->children.size(), 1u);
+  ASSERT_TRUE(
+      converted_folder->children[0]->get_folder()->children[0]->is_url());
+  EXPECT_EQ(
+      converted_folder->children[0]->get_folder()->children[0]->get_url()->id,
+      view_->GetUuid(child));
 }
 
 class DefaultBookmarksViewEventAccountTest : public testing::Test,
