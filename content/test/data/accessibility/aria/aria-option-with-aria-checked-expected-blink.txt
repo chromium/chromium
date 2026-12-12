@@ -1,0 +1,10 @@
+rootWebArea
+++genericContainer ignored
+++++genericContainer ignored
+++++++listBox activedescendantId=listBoxOption
+++++++++listBoxOption name='option 1' checkedState=false
+++++++++++staticText name='option 1'
+++++++++++++inlineTextBox name='option 1'
+++++++++listBoxOption name='option 2' checkedState=true
+++++++++++staticText name='option 2'
+++++++++++++inlineTextBox name='option 2'

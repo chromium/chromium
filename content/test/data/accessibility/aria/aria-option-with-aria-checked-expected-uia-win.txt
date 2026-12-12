@@ -1,0 +1,4 @@
+Document
+++List Selection.CanSelectMultiple=false Selection.IsSelectionRequired=false
+++++ListItem Name='option 1' Toggle.ToggleState='Off'
+++++ListItem Name='option 2' Toggle.ToggleState='On'

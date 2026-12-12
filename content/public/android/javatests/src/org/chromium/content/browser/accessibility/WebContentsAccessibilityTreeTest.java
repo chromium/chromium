@@ -930,6 +930,12 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    public void test_ariaOptionWithAriaChecked() {
+        performAriaTest("aria-option-with-aria-checked.html");
+    }
+
+    @Test
+    @SmallTest
     public void test_ariaOrientation() {
         performAriaTest("aria-orientation.html");
     }

@@ -1,0 +1,4 @@
+AXWebArea AXRoleDescription='HTML content' AXSelected=0
+++AXList AXRoleDescription='list box' AXSelected=0 AXSelectedChildren=[:4]
+++++AXStaticText AXRoleDescription='text' AXSelected=0 AXValue='option 1'
+++++AXStaticText AXRoleDescription='text' AXSelected=1 AXValue='option 2'

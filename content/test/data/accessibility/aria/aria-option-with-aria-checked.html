@@ -1,0 +1,24 @@
+<!--
+@MAC-ALLOW:AXSelected=*
+@MAC-ALLOW:AXSelectedChildren=*
+@MAC-ALLOW:AXRoleDescription
+@WIN-ALLOW:CHECKED*
+@WIN-ALLOW:xml-roles*
+@WIN-ALLOW:SELECT*
+@AURALINUX-ALLOW:checked
+@AURALINUX-DENY:checkable
+@AURALINUX-ALLOW:checkable:*
+@AURALINUX-ALLOW:xml-roles:*
+@AURALINUX-ALLOW:select*
+-->
+<!DOCTYPE html>
+<html>
+<body>
+
+<div role="listbox" onclick="console.log('hi')" aria-activedescendant="opt1">
+  <div id="opt1" role="option" aria-checked="false">option 1</div>
+  <div id="opt2" role="option" aria-checked="true">option 2</div>
+</div>
+
+</body>
+</html>

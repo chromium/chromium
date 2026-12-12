@@ -188,6 +188,20 @@ void BrowserAccessibilityManagerMac::FireGeneratedEvent(
       mac_notification = CFToNSPtrCast(kAXElementBusyChangedNotification);
       break;
     case AXEventGenerator::Event::CHECKED_STATE_CHANGED:
+      // aria-checked on a listbox option acts like aria-selected when
+      // aria-selected is not present, so expose the change as a change in the
+      // listbox's selected children rather than a value change on the option.
+      if (wrapper->GetRole() == ax::mojom::Role::kListBoxOption) {
+        if (wrapper->HasBoolAttribute(ax::mojom::BoolAttribute::kSelected)) {
+          return;
+        } else {
+          if (BrowserAccessibility* container =
+                  wrapper->PlatformGetSelectionContainer()) {
+            FireSelectedChildrenChangedNotification(*container);
+            return;
+          }
+        }
+      }
       mac_notification = NSAccessibilityValueChangedNotification;
       break;
     case AXEventGenerator::Event::COLLAPSED:
@@ -318,34 +332,13 @@ void BrowserAccessibilityManagerMac::FireGeneratedEvent(
       break;
     case AXEventGenerator::Event::SELECTED_CHILDREN_CHANGED:
       if (IsTableLike(wrapper->GetRole())) {
-        mac_notification = NSAccessibilitySelectedRowsChangedNotification;
-      } else {
-        // VoiceOver does not read anything if selection changes on the
-        // currently focused object, and the focus did not move. Fire a
-        // selection change if the focus did not change.
-        BrowserAccessibility* focus = GetFocus();
-        BrowserAccessibility* container =
-            focus ? focus->PlatformGetSelectionContainer() : nullptr;
-
-        if (focus && wrapper == container &&
-            container->HasState(ax::mojom::State::kMultiselectable) &&
-            !IsInGeneratedEventBatch(
-                AXEventGenerator::Event::ACTIVE_DESCENDANT_CHANGED) &&
-            !IsInGeneratedEventBatch(AXEventGenerator::Event::FOCUS_CHANGED)) {
-          // Force announcement of current focus / activedescendant, even though
-          // it's not changing. This way, the user can hear the new selection
-          // state of the current object. Because VoiceOver ignores focus events
-          // to an already focused object, this is done by destroying the native
-          // object and creating a new one that receives focus.
-          static_cast<BrowserAccessibilityMac*>(focus)->ReplaceNativeObject();
-          // Don't fire selected children change, it will sometimes override
-          // announcement of current focus.
-          return;
-        }
-
-        mac_notification = NSAccessibilitySelectedChildrenChangedNotification;
+        FireNativeMacNotification(
+            NSAccessibilitySelectedRowsChangedNotification, *wrapper);
+        return;
       }
-      break;
+
+      FireSelectedChildrenChangedNotification(*wrapper);
+      return;
     case AXEventGenerator::Event::SELECTED_VALUE_CHANGED:
       CHECK(IsSelectElement(wrapper->GetRole()) ||
                 wrapper->GetRole() == ax::mojom::Role::kComboBoxMenuButton,
@@ -527,6 +520,32 @@ void BrowserAccessibilityManagerMac::FireNativeMacNotification(
   // with VoiceOver, when firing events in detached documents.
   // DCHECK(GetWindow());
   NSAccessibilityPostNotification(native_node, mac_notification);
+}
+
+void BrowserAccessibilityManagerMac::FireSelectedChildrenChangedNotification(
+    BrowserAccessibility& container) {
+  // VoiceOver does not read anything if selection changes on the currently
+  // focused object, and the focus did not move. Fire a selection change if the
+  // focus did not change.
+  BrowserAccessibility* focus = GetFocus();
+  if (focus && focus->PlatformGetSelectionContainer() == &container &&
+      container.HasState(ax::mojom::State::kMultiselectable) &&
+      !IsInGeneratedEventBatch(
+          AXEventGenerator::Event::ACTIVE_DESCENDANT_CHANGED) &&
+      !IsInGeneratedEventBatch(AXEventGenerator::Event::FOCUS_CHANGED)) {
+    // Force announcement of current focus / activedescendant, even though it's
+    // not changing. This way, the user can hear the new selection state of the
+    // current object. Because VoiceOver ignores focus events to an already
+    // focused object, this is done by destroying the native object and
+    // creating a new one that receives focus.
+    static_cast<BrowserAccessibilityMac*>(focus)->ReplaceNativeObject();
+    // Don't fire selected children change, it will sometimes override
+    // announcement of current focus.
+    return;
+  }
+
+  FireNativeMacNotification(NSAccessibilitySelectedChildrenChangedNotification,
+                            container);
 }
 
 bool BrowserAccessibilityManagerMac::OnAccessibilityEvents(

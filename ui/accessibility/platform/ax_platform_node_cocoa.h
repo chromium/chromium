@@ -144,6 +144,10 @@ COMPONENT_EXPORT(AX_PLATFORM)
 
 - (id)AXWindow;
 
+// Returns whether this node is selected as an NSNumber BOOL. For listbox
+// options, falls back to aria-checked when aria-selected is not set.
+- (NSNumber*)accessibilitySelected;
+
 @end
 
 #endif  // UI_ACCESSIBILITY_PLATFORM_AX_PLATFORM_NODE_COCOA_H_

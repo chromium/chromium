@@ -3724,6 +3724,15 @@ const ui::CocoaActionList& GetCocoaActionListForTesting() {
   if (![self instanceActive])
     return nil;
 
+  // The ARIA spec allows aria-checked to be used on option if aria-selected
+  // is not being used.
+  if ([self internalRole] == ax::mojom::Role::kListBoxOption &&
+      !_node->HasBoolAttribute(ax::mojom::BoolAttribute::kSelected) &&
+      _node->HasIntAttribute(ax::mojom::IntAttribute::kCheckedState)) {
+    const auto checkedState = static_cast<ax::mojom::CheckedState>(
+        _node->GetIntAttribute(ax::mojom::IntAttribute::kCheckedState));
+    return checkedState == ax::mojom::CheckedState::kTrue ? @1 : @0;
+  }
   return @(_node->GetBoolAttribute(ax::mojom::BoolAttribute::kSelected));
 }
 

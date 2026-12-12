@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<div role="listbox">
+  <div id="optSelected1" onclick='toggle_selected(this, event)' role="option" aria-selected="false">option 1 (select)</div>
+  <div id="optSelected2" onclick='add_checked(this, event)' role="option" aria-selected="false">option 2 (select)</div>
+</div>
+<div role="listbox">
+  <div id="optChecked1" onclick='toggle_checked(this, event)' role="option" aria-checked="false">option 1 (check)</div>
+  <div id="optChecked2" role="option" aria-checked="false">option 2</div>
+</div>
+<script>
+
+  function toggle_selected(ele, event) {
+    ele.ariaSelected = ele.ariaSelected == "false" ? "true" : "false";
+    event.stopPropagation();
+  }
+
+  function add_checked(ele, event) {
+    ele.ariaChecked = "true";
+    event.stopPropagation();
+  }
+
+  function toggle_checked(ele, event) {
+    ele.ariaChecked = ele.ariaChecked == "false" ? "true" : "false";
+    event.stopPropagation();
+  }
+
+  const go_passes = [
+    // Toggle aria-selected from off to on, then from on to off.
+    () => {document.querySelector('#optSelected1').click()},
+    () => {document.querySelector('#optSelected1').click()},
+
+    // Toggle aria-checked from off to on, then from on to off.
+    // These changes should cause the exact same events are the
+    // aria-selected changes on mac.
+    () => {document.querySelector('#optChecked1').click()},
+    () => {document.querySelector('#optChecked1').click()},
+
+    // Set aria-checked on a option with aria-selected set.
+    // Expect no event, setting aria-checked on an option where
+    // aria-selected is set will be ignored.
+    () => {document.querySelector('#optSelected2').click()}
+  ];
+
+  var current_pass = 0;
+  function go() {
+    go_passes[current_pass++].call();
+    return current_pass < go_passes.length;
+  }
+</script>

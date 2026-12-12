@@ -1,0 +1,4 @@
+android.webkit.WebView focusable focused
+++android.widget.ListView clickable collection interesting item_count=2 row_count=2 column_count=1
+++++android.view.View checkable clickable collection_item focusable interesting name='option 1' item_index=0 row_index=0 row_span=1 column_span=1
+++++android.view.View checkable clickable collection_item focusable interesting name='option 2' item_index=1 row_index=1 row_span=1 column_span=1 checked=1

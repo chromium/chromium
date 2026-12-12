@@ -71,6 +71,8 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManagerMac
   void FireNativeMacNotification(NSString* mac_notification,
                                  BrowserAccessibility& node);
 
+  void FireSelectedChildrenChangedNotification(BrowserAccessibility& container);
+
   // AXTreeObserver methods.
   void OnAtomicUpdateFinished(AXTree* tree,
                               bool root_changed,

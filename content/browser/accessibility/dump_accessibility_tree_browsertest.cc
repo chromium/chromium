@@ -1952,6 +1952,11 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaOption) {
 }
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
+                       AccessibilityAriaOptionWithAriaChecked) {
+  RunAriaTest(FILE_PATH_LITERAL("aria-option-with-aria-checked.html"));
+}
+
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAriaOptionComplexChildren) {
   RunAriaTest(FILE_PATH_LITERAL("aria-option-complex-children.html"));
 }

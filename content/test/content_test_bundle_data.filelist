@@ -2206,6 +2206,14 @@ data/accessibility/aria/aria-option-expected-auralinux.txt
 data/accessibility/aria/aria-option-expected-blink.txt
 data/accessibility/aria/aria-option-expected-mac.txt
 data/accessibility/aria/aria-option-expected-win.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-android-external.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-android.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-auralinux.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-blink.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-mac.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-uia-win.txt
+data/accessibility/aria/aria-option-with-aria-checked-expected-win.txt
+data/accessibility/aria/aria-option-with-aria-checked.html
 data/accessibility/aria/aria-option.html
 data/accessibility/aria/aria-orientation-expected-android-assist-data.txt
 data/accessibility/aria/aria-orientation-expected-android-external.txt
@@ -3312,6 +3320,8 @@ data/accessibility/event/aria-checked-changed-expected-android.txt
 data/accessibility/event/aria-checked-changed-expected-auralinux.txt
 data/accessibility/event/aria-checked-changed-expected-uia-win.txt
 data/accessibility/event/aria-checked-changed-expected-win.txt
+data/accessibility/event/aria-checked-changed-on-option-expected-mac.txt
+data/accessibility/event/aria-checked-changed-on-option.html
 data/accessibility/event/aria-checked-changed.html
 data/accessibility/event/aria-combo-box-autocomplete-both-expected-android.txt
 data/accessibility/event/aria-combo-box-autocomplete-both.html
