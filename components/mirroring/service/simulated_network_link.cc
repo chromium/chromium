@@ -16,6 +16,12 @@
 
 namespace mirroring {
 
+struct SimulatedNetworkLink::TransmitResult {
+  bool dropped_by_queue = false;
+  bool lost_randomly = false;
+  base::TimeTicks arrival_time;
+};
+
 SimulatedNetworkLink::Config::Config() = default;
 SimulatedNetworkLink::Config::Config(const Config&) = default;
 SimulatedNetworkLink::Config& SimulatedNetworkLink::Config::operator=(
@@ -43,6 +49,12 @@ SimulatedNetworkLink::SimulatedNetworkLink(
   CHECK_GE(config_.max_loss_burst_packets, 1);
   CHECK(!config_.max_jitter.is_negative());
   CHECK(!config_.propagation_delay.is_negative());
+  CHECK(config_.mtu_handling == MtuHandling::kDropOversized ||
+        config_.mtu_handling == MtuHandling::kFragment);
+  if (config_.path_mtu_bytes.has_value()) {
+    CHECK_LE(config_.ip_header_bytes, config_.per_packet_overhead_bytes);
+    CHECK_GE(*config_.path_mtu_bytes, config_.ip_header_bytes + 8u);
+  }
 
   const base::TimeTicks now = clock_->NowTicks();
   busy_until_ = now;
@@ -58,11 +70,77 @@ void SimulatedNetworkLink::Send(base::span<const uint8_t> packet) {
   ++stats_.packets_sent;
   stats_.bytes_sent += packet.size();
 
-  // Tail drop if the queue cannot hold the packet.
-  busy_until_ = std::max(busy_until_, now);
-  if (GetQueuedBytes() + wire_size > config_.queue_limit_bytes) {
+  TransmitResult result{.arrival_time = now};
+  if (!config_.path_mtu_bytes.has_value() ||
+      wire_size <= *config_.path_mtu_bytes) {
+    result = TransmitWireUnit(now, wire_size);
+  } else {
+    switch (config_.mtu_handling) {
+      case MtuHandling::kDropOversized:
+        ++stats_.packets_dropped_by_mtu;
+        return;
+      case MtuHandling::kFragment:
+        result = TransmitFragmented(now, wire_size);
+        break;
+    }
+  }
+
+  // Queue tail-drops take precedence over random losses if a fragmented packet
+  // experiences both across different fragments.
+  if (result.dropped_by_queue) {
     ++stats_.packets_dropped_by_queue;
     return;
+  }
+  if (result.lost_randomly) {
+    ++stats_.packets_lost_randomly;
+    return;
+  }
+
+  task_runner_->PostDelayedTask(
+      FROM_HERE,
+      base::BindOnce(&SimulatedNetworkLink::Deliver, weak_factory_.GetWeakPtr(),
+                     std::vector<uint8_t>(packet.begin(), packet.end())),
+      result.arrival_time - now);
+}
+
+SimulatedNetworkLink::TransmitResult SimulatedNetworkLink::TransmitFragmented(
+    base::TimeTicks now,
+    size_t wire_size) {
+  const size_t max_last_frag_payload =
+      *config_.path_mtu_bytes - config_.ip_header_bytes;
+  const size_t max_non_final_payload = (max_last_frag_payload / 8u) * 8u;
+  size_t remaining_ip_payload = wire_size - config_.ip_header_bytes;
+  ++stats_.packets_fragmented;
+
+  TransmitResult result{.arrival_time = now};
+  while (remaining_ip_payload > 0) {
+    const size_t frag_payload = remaining_ip_payload <= max_last_frag_payload
+                                    ? remaining_ip_payload
+                                    : max_non_final_payload;
+    remaining_ip_payload -= frag_payload;
+    ++stats_.fragments_sent;
+
+    const TransmitResult frag_result =
+        TransmitWireUnit(now, config_.ip_header_bytes + frag_payload);
+    if (frag_result.dropped_by_queue) {
+      result.dropped_by_queue = true;
+    } else if (frag_result.lost_randomly) {
+      result.lost_randomly = true;
+    } else {
+      result.arrival_time =
+          std::max(result.arrival_time, frag_result.arrival_time);
+    }
+  }
+  return result;
+}
+
+SimulatedNetworkLink::TransmitResult SimulatedNetworkLink::TransmitWireUnit(
+    base::TimeTicks now,
+    size_t wire_size) {
+  // Tail drop if the queue cannot hold the unit.
+  busy_until_ = std::max(busy_until_, now);
+  if (GetQueuedBytes() + wire_size > config_.queue_limit_bytes) {
+    return {.dropped_by_queue = true};
   }
 
   const base::TimeDelta queueing_delay = busy_until_ - now;
@@ -75,22 +153,16 @@ void SimulatedNetworkLink::Send(base::span<const uint8_t> packet) {
       config_.capacity_bps);
   busy_until_ += serialization_time;
 
-  // Lost packets still occupy the link.
+  // Lost units still occupy the link.
   if (ShouldLosePacket(now)) {
-    ++stats_.packets_lost_randomly;
-    return;
+    return {.lost_randomly = true};
   }
 
   const base::TimeDelta jitter = config_.max_jitter * NextUniform();
   const base::TimeTicks arrival_time = std::max(
       busy_until_ + config_.propagation_delay + jitter, last_arrival_time_);
   last_arrival_time_ = arrival_time;
-
-  task_runner_->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&SimulatedNetworkLink::Deliver, weak_factory_.GetWeakPtr(),
-                     std::vector<uint8_t>(packet.begin(), packet.end())),
-      arrival_time - now);
+  return {.arrival_time = arrival_time};
 }
 
 void SimulatedNetworkLink::SetCapacityBps(int64_t capacity_bps) {

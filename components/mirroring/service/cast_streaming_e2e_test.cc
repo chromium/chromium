@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -907,6 +908,15 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
     return scenario;
   }
 
+  static Scenario LossyMtuScenario(size_t path_mtu_bytes) {
+    Scenario scenario = HealthyWifiScenario();
+    scenario.uplink.random_loss_rate = 0.02;
+    scenario.downlink.random_loss_rate = 0.02;
+    scenario.uplink.path_mtu_bytes = path_mtu_bytes;
+    scenario.uplink.mtu_handling = SimulatedNetworkLink::MtuHandling::kFragment;
+    return scenario;
+  }
+
   void StopSession() override {
     scenario_running_ = false;
     refresh_capture_timer_.Stop();
@@ -1011,7 +1021,8 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
               (uplink_stats->bytes_sent - last_uplink_bytes) * 8 / 500;
           last_uplink_bytes = uplink_stats->bytes_sent;
           sample.uplink_lost = uplink_stats->packets_lost_randomly +
-                               uplink_stats->packets_dropped_by_queue;
+                               uplink_stats->packets_dropped_by_queue +
+                               uplink_stats->packets_dropped_by_mtu;
           samples.push_back(sample);
         }));
 
@@ -1105,13 +1116,43 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
     }
     const SimulatedNetworkLink::Stats& up = uplink.stats();
     const SimulatedNetworkLink::Stats& down = downlink.stats();
+    std::string mtu_info;
+    if (up.packets_dropped_by_mtu > 0 || up.packets_fragmented > 0) {
+      mtu_info = base::StringPrintf(
+          " mtu_drops=%" PRId64 " fragmented=%" PRId64 " fragments=%" PRId64,
+          up.packets_dropped_by_mtu, up.packets_fragmented, up.fragments_sent);
+    }
+    const int64_t uplink_lost_total = up.packets_lost_randomly +
+                                      up.packets_dropped_by_queue +
+                                      up.packets_dropped_by_mtu;
+    const double uplink_loss_pct =
+        up.packets_sent > 0
+            ? (100.0 * static_cast<double>(uplink_lost_total) / up.packets_sent)
+            : 0.0;
+    uint64_t active_enc_bps_sum = 0;
+    size_t active_samples = 0;
+    for (const Sample& s : samples) {
+      if (std::string_view(s.phase) == "ACTIVE") {
+        active_enc_bps_sum += s.encoder_bps;
+        ++active_samples;
+      }
+    }
+    const uint64_t avg_active_enc_kbps =
+        active_samples > 0 ? (active_enc_bps_sum / active_samples) / 1000 : 0;
     table += base::StringPrintf(
-        "uplink: sent=%" PRId64 " delivered=%" PRId64 " lost=%" PRId64
-        " queue_drops=%" PRId64 " max_queue_delay=%" PRId64
-        "ms | downlink: sent=%" PRId64 " lost=%" PRId64,
+        "uplink: sent=%" PRId64 " delivered=%" PRId64 " random_loss=%" PRId64
+        " queue_drops=%" PRId64 "%s total_loss=%" PRId64
+        " (%.2f%%) max_queue_delay=%" PRId64 "ms | downlink: sent=%" PRId64
+        " random_loss=%" PRId64
+        "\nsummary: captured=%d decoded=%d dropped=%d"
+        " avg_active_enc_kbps=%" PRIu64 " final_enc_kbps=%u",
         up.packets_sent, up.packets_delivered, up.packets_lost_randomly,
-        up.packets_dropped_by_queue, up.max_queueing_delay.InMilliseconds(),
-        down.packets_sent, down.packets_lost_randomly);
+        up.packets_dropped_by_queue, mtu_info.c_str(), uplink_lost_total,
+        uplink_loss_pct, up.max_queueing_delay.InMilliseconds(),
+        down.packets_sent, down.packets_lost_randomly,
+        samples.back().frames_captured, samples.back().frames_decoded,
+        samples.back().frames_dropped, avg_active_enc_kbps,
+        samples.back().encoder_bps / 1000);
     LOG(INFO) << "Cast streaming simulation metrics:" << table;
   }
 
@@ -1153,6 +1194,18 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
     EXPECT_LE(longest_below_80, base::Seconds(3))
         << "Video bitrate stayed below 80% of the cap for "
         << longest_below_80.InSecondsF() << "s.";
+  }
+
+  void ExpectLossyFragmentedMtu(const std::vector<Sample>& samples,
+                                const Scenario& scenario) {
+    ExpectHealthyBitrate(samples, scenario);
+    EXPECT_GT(uplink_->stats().packets_fragmented, 100);
+    EXPECT_GE(uplink_->stats().fragments_sent,
+              2 * uplink_->stats().packets_fragmented);
+    EXPECT_EQ(uplink_->stats().packets_dropped_by_mtu, 0);
+    EXPECT_GT(uplink_->stats().packets_lost_randomly, 0);
+    EXPECT_GE(samples.back().frames_decoded,
+              samples.back().frames_captured * 90 / 100);
   }
 
   scoped_refptr<base::SequencedTaskRunner> task_runner_ref() {
@@ -1278,6 +1331,65 @@ TEST_F(CastStreamingSimulationTest, TextDocumentOnLosslessHighLatencyWifiVp8) {
   ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
   ExpectHealthyBitrate(samples, scenario);
   EXPECT_LE(samples.back().frames_dropped, samples.back().frames_captured / 50);
+}
+
+// Verifies that a sub-1500 B MTU black hole stalls video playback completely
+// while smaller control/feedback packets continue to traverse both links.
+// Serves as the baseline for sub-1500 B black-hole / PLPMTUD targets.
+// TODO(crbug.com/594462028): Wire IPv6 endpoints in CastStreamingEndToEndTest
+// and add an IPv6 1500 B MTU test once crrev.com/c/8924225 rolls into Chromium.
+TEST_F(CastStreamingSimulationTest, LowMtuBlackHoleStallsVideoVp8) {
+  Scenario scenario = HealthyWifiScenario();
+  scenario.uplink.path_mtu_bytes = 1420;
+  scenario.uplink.mtu_handling =
+      SimulatedNetworkLink::MtuHandling::kDropOversized;
+  // Keep total duration short so repeated NACK/retransmit INFO logs stay
+  // below the test launcher's 500 KB per-test output limit.
+  scenario.initial_static_duration = base::Seconds(2);
+  scenario.active_duration = base::Seconds(1);
+  scenario.final_static_duration = base::Seconds(1);
+  std::vector<Sample> samples;
+  ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
+
+  ASSERT_FALSE(samples.empty());
+  EXPECT_GT(uplink_->stats().packets_dropped_by_mtu, 0);
+  EXPECT_EQ(uplink_->stats().packets_fragmented, 0);
+  EXPECT_GT(uplink_->stats().packets_delivered, 0);
+  EXPECT_GT(downlink_->stats().packets_delivered, 0);
+  EXPECT_GT(samples.back().frames_captured, 0);
+  EXPECT_EQ(samples.back().frames_decoded, 0);
+  EXPECT_GT(samples.back().frames_dropped, 0);
+  EXPECT_LT(samples.back().estimate_bps, 100'000);
+  EXPECT_LT(samples.back().usable_bps, samples.front().usable_bps);
+}
+
+TEST_F(CastStreamingSimulationTest, LossyWifiBaselineMtu1500Vp8) {
+  const Scenario scenario = LossyMtuScenario(1500);
+  std::vector<Sample> samples;
+  ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
+
+  ExpectHealthyBitrate(samples, scenario);
+  EXPECT_EQ(uplink_->stats().packets_fragmented, 0);
+  EXPECT_EQ(uplink_->stats().fragments_sent, 0);
+  EXPECT_EQ(uplink_->stats().packets_dropped_by_mtu, 0);
+  EXPECT_GE(samples.back().frames_decoded,
+            samples.back().frames_captured * 95 / 100);
+}
+
+TEST_F(CastStreamingSimulationTest, LossyWifiFragmentedMtu1420Vp8) {
+  const Scenario scenario = LossyMtuScenario(1420);
+  std::vector<Sample> samples;
+  ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
+
+  ExpectLossyFragmentedMtu(samples, scenario);
+}
+
+TEST_F(CastStreamingSimulationTest, LossyWifiFragmentedMtu1280Vp8) {
+  const Scenario scenario = LossyMtuScenario(1280);
+  std::vector<Sample> samples;
+  ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
+
+  ExpectLossyFragmentedMtu(samples, scenario);
 }
 
 }  // namespace mirroring

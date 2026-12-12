@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -47,13 +48,38 @@ namespace mirroring {
 // `task_runner` with PostDelayedTask, so it follows mock time.
 class SimulatedNetworkLink {
  public:
+  enum class MtuHandling {
+    // Drop packets whose wire size exceeds `path_mtu_bytes` (MTU black hole).
+    kDropOversized,
+    // Fragment oversized packets per RFC 791: non-final fragments use
+    // 8-byte-aligned payloads, and the final fragment uses up to
+    // `path_mtu_bytes - ip_header_bytes` bytes (each modeled with
+    // `ip_header_bytes` overhead). Each fragment independently traverses the
+    // bottleneck queue and loss model; any dropped fragment drops the
+    // reassembled packet.
+    kFragment,
+  };
+
   struct Config {
     // Bottleneck capacity, in bits per second.
     int64_t capacity_bps = 30'000'000;
 
     // Per-packet overhead added to the payload size when computing
-    // serialization time and queue occupancy (e.g. IP + UDP headers).
+    // serialization time and queue occupancy (e.g. 28 for IPv4+UDP, 48 for
+    // IPv6+UDP).
     size_t per_packet_overhead_bytes = 28;
+
+    // IP header size included in `per_packet_overhead_bytes` (e.g. 20 for IPv4,
+    // 40 for IPv6). Used when calculating fragment payload sizes if
+    // `path_mtu_bytes` is set.
+    size_t ip_header_bytes = 20;
+
+    // Optional path MTU in wire bytes (including IP and UDP headers). When
+    // unset, packets of any size traverse the link as a single datagram.
+    std::optional<size_t> path_mtu_bytes;
+
+    // How packets exceeding `path_mtu_bytes` are handled.
+    MtuHandling mtu_handling = MtuHandling::kDropOversized;
 
     // Maximum number of bytes that can be queued at the bottleneck, including
     // the packet currently being serialized.
@@ -92,8 +118,22 @@ class SimulatedNetworkLink {
   struct Stats {
     int64_t packets_sent = 0;
     int64_t packets_delivered = 0;
+    // Packets lost to random or burst loss. If a fragmented packet experiences
+    // both a queue drop on one fragment and random loss on another,
+    // `packets_dropped_by_queue` takes precedence over `packets_lost_randomly`.
     int64_t packets_lost_randomly = 0;
+    // Packets tail-dropped because the packet (or at least one fragment of a
+    // fragmented packet) exceeded `queue_limit_bytes`.
     int64_t packets_dropped_by_queue = 0;
+    // Packets dropped because wire size exceeded `path_mtu_bytes` under
+    // `MtuHandling::kDropOversized`.
+    int64_t packets_dropped_by_mtu = 0;
+    // Packets exceeding `path_mtu_bytes` that were fragmented under
+    // `MtuHandling::kFragment`.
+    int64_t packets_fragmented = 0;
+    // Total fragments generated for packets exceeding `path_mtu_bytes` under
+    // `MtuHandling::kFragment` (does not count unfragmented datagrams).
+    int64_t fragments_sent = 0;
     int64_t bytes_sent = 0;
     int64_t bytes_delivered = 0;
     base::TimeDelta max_queueing_delay;
@@ -124,6 +164,16 @@ class SimulatedNetworkLink {
   const Config& config() const { return config_; }
 
  private:
+  struct TransmitResult;
+
+  // Enqueues and transmits a single wire datagram or IP fragment through the
+  // bottleneck queue, serialization delay, and loss model.
+  TransmitResult TransmitWireUnit(base::TimeTicks now, size_t wire_size);
+
+  // Fragments an oversized packet per RFC 791 and transmits each fragment via
+  // TransmitWireUnit().
+  TransmitResult TransmitFragmented(base::TimeTicks now, size_t wire_size);
+
   // Returns a uniformly distributed value in [0, 1).
   double NextUniform();
 
