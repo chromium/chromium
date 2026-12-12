@@ -3207,9 +3207,15 @@ class CORE_EXPORT LayoutObject : public GarbageCollected<LayoutObject>,
       layout_object_.needs_paint_property_update_ = true;
     }
 
+    // Same as LayoutObject::AddSubtreePaintPropertyUpdateReason(), but does not
+    // mark self or ancestors as needing a paint property update.
     void AddSubtreePaintPropertyUpdateReason(
         SubtreePaintPropertyUpdateReason reason) {
-      layout_object_.AddSubtreePaintPropertyUpdateReason(reason);
+      DCHECK(!layout_object_.GetDocument().InvalidationDisallowed());
+      DCHECK_LE(static_cast<unsigned>(reason),
+                1u << (kSubtreePaintPropertyUpdateReasonsBitfieldWidth - 1));
+      layout_object_.subtree_paint_property_update_reasons_ |=
+          static_cast<unsigned>(reason);
     }
 
     void UpdateInsideBlockingTouchEventHandler(bool inside) {

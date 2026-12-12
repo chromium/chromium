@@ -655,6 +655,44 @@ TEST_P(PrePaintTreeWalkTest,
   EXPECT_EQ(target_scroll->Parent(), wrapper_scroll);
 }
 
+TEST_P(PrePaintTreeWalkTest,
+       PersistedSubtreeUpdateReasonOnMissedOOFDoesNotDirtyParent) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #wrapper { columns: 2; height: 20px; }
+      #cb { position: relative; height: 40px; }
+      #parent { height: 10px; }
+      #lock {
+        position: absolute;
+        top: 30px;
+        contain: strict;
+        content-visibility: hidden;
+      }
+    </style>
+    <div id="wrapper">
+      <div id="cb">
+        <div id="parent">
+          <div id="lock"></div>
+        </div>
+      </div>
+    </div>
+  )HTML");
+
+  // Trigger a piercing subtree paint property update on #wrapper; #parent
+  // finishes walking in column 1 before missed OOF #lock is walked in column 2
+  // and records kPreviouslySkipped.
+  GetElementById("wrapper")->setAttribute(
+      html_names::kStyleAttr, AtomicString("transform-style: preserve-3d"));
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(GetLayoutObjectByElementId("parent")
+                   ->DescendantNeedsPaintPropertyUpdate());
+
+  // A subsequent context-less walk on #wrapper must not trip
+  // CheckTreeBuilderContextState DCHECKs on #parent.
+  GetLayoutObjectByElementId("wrapper")->MarkBlockingWheelEventHandlerChanged();
+  UpdateAllLifecyclePhasesForTest();
+}
+
 class SoftNavigationPrePaintTreeWalkTest : public RenderingTest {
  public:
   SoftNavigationPrePaintTreeWalkTest() = default;
