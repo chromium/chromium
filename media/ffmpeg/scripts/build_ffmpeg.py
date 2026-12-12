@@ -602,9 +602,8 @@ def BuildFFmpeg(
         RewriteFile(asm_path, pre_make_asm_rewrites)
 
     # Windows linking resolves external symbols. Since generate_gn.py does not
-    # need a functioning set of libraries, ignore unresolved symbols here.
-    # This is especially useful here to avoid having to build a local libopus for
-    # windows. We munge the output of configure here to avoid this LDFLAGS setting
+    # need a functioning set of libraries, ignore unresolved symbols here. We
+    # munge the output of configure here to avoid this LDFLAGS setting
     # triggering mis-detection during configure execution.
     if target_os == 'win':
         RewriteFile(
@@ -1121,16 +1120,6 @@ def ConfigureAndBuild(
         if host_os != 'mac':
             configure_flags['Common'].extend(
                 SetupMacCrossCompileToolchain(target_arch)
-            )
-        else:
-            # ffmpeg links against Chromium's libopus, which isn't built when this
-            # script runs. Suppress all undefined symbols (which matches the default
-            # on Linux), to get things to build. This also requires opting in to
-            # flat namespaces.
-            configure_flags['Common'].extend(
-                [
-                    '--extra-ldflags=-Wl,-flat_namespace -Wl,-undefined,warning',
-                ]
             )
 
         if target_arch == 'x64':
