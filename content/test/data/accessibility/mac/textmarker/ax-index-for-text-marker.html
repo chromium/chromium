@@ -1,0 +1,37 @@
+<!--
+@SCRIPT:
+  range1:= test.AXLineTextMarkerRangeForTextMarker({:1, 5, down})
+  test.accessibilityAttributeValue(AXStringForTextMarkerRange, range1)
+
+  anchor1:= range1.anchor
+  startIndex1:= test.accessibilityAttributeValue(AXIndexForTextMarker, anchor1)
+  startTextMarker1:= test.accessibilityAttributeValue(AXTextMarkerForIndex, startIndex1)
+
+  focus1:= range1.focus
+  endIndex1:= test.accessibilityAttributeValue(AXIndexForTextMarker, focus1)
+  endTextMarker1:= test.accessibilityAttributeValue(AXTextMarkerForIndex, endIndex1)
+
+  samerange1:= test.AXTextMarkerRangeForUnorderedTextMarkers([startTextMarker1, endTextMarker1])
+  test.accessibilityAttributeValue(AXStringForTextMarkerRange, samerange1)
+
+  range2:= test.AXLineTextMarkerRangeForTextMarker({:5, 5, down})
+  test.accessibilityAttributeValue(AXStringForTextMarkerRange, range2)
+
+  anchor2:= range2.anchor
+  startIndex2:= test.accessibilityAttributeValue(AXIndexForTextMarker, anchor2)
+  startTextMarker2:= test.accessibilityAttributeValue(AXTextMarkerForIndex, startIndex2)
+
+  focus2:= range2.focus
+  endIndex2:= test.accessibilityAttributeValue(AXIndexForTextMarker, focus2)
+  endTextMarker2:= test.accessibilityAttributeValue(AXTextMarkerForIndex, endIndex2)
+
+  samerange2:= test.AXTextMarkerRangeForUnorderedTextMarkers([startTextMarker2, endTextMarker2])
+  test.accessibilityAttributeValue(AXStringForTextMarkerRange, samerange2)
+-->
+<!DOCTYPE html>
+<html>
+<body>
+<p>This breaks nav.</p>
+<p id=test>Go to the <a href="http://www.google.com">Google website</a>, then continue reading.</p>
+</body>
+</html>

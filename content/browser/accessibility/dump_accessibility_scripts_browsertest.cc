@@ -521,6 +521,10 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
   RunTypedTest<kMacSelection>("set-selectedtextrange-contenteditable.html");
 }
 
+IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest, AXIndexForTextMarker) {
+  RunTypedTest<kMacTextMarker>("ax-index-for-text-marker.html");
+}
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityScriptTest,
                        AXNextWordEndTextMarkerForTextMarker) {
   RunTypedTest<kMacTextMarker>(

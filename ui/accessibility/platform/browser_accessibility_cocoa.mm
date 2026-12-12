@@ -2542,7 +2542,19 @@ bool IsAXCustomActionNamesForTestingProjectionEnabled() {
     if (position->IsNullPosition()) {
       return nil;
     }
-    return @(position->AsTextPosition()->text_offset());
+
+    // The index is relative to the start of the whole document.
+    const BrowserAccessibility* root =
+        _owner->manager()->GetBrowserAccessibilityRoot();
+    if (!root) {
+      return nil;
+    }
+    std::optional<int> index = position->GetTextOffsetInAncestor(
+        root->node(), ax::mojom::MoveDirection::kForward);
+    if (!index) {
+      return nil;
+    }
+    return @(*index);
   }
 
   if ([attribute
