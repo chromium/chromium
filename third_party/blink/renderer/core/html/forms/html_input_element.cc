@@ -2630,7 +2630,7 @@ void HTMLInputElement::ChildrenChanged(const ChildrenChange& change) {
       HasChildren()) {
     EnsureUserAgentShadowRoot();
   }
-  ContainerNode::ChildrenChanged(change);
+  TextControlElement::ChildrenChanged(change);
 }
 
 LayoutBox* HTMLInputElement::GetLayoutBoxForScrolling() const {
