@@ -69,11 +69,6 @@ BASE_FEATURE(kWebAuthnWinApiCacheBindingFailures,
 BASE_FEATURE(kWebAuthnActorCheck, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Not yet enabled by default.
-BASE_FEATURE(kWebAuthnICloudKeychainForActiveWithoutDrive,
-             "WebAuthenticationICloudKeychainForActiveWithoutDrive",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Not yet enabled by default.
 BASE_FEATURE(kWebAuthnICloudKeychainForInactiveWithoutDrive,
              "WebAuthenticationICloudKeychainForInactiveWithoutDrive",
              base::FEATURE_DISABLED_BY_DEFAULT);

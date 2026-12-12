@@ -1508,10 +1508,9 @@ bool ChromeAuthenticatorRequestDelegate::ShouldCreateInICloudKeychain(
   if (request_is_for_google_com || is_icloud_keychain_configured) {
     return true;
   }
-  return base::FeatureList::IsEnabled(
-      is_active_profile_authenticator_user
-          ? device::kWebAuthnICloudKeychainForActiveWithoutDrive
-          : device::kWebAuthnICloudKeychainForInactiveWithoutDrive);
+  return !is_active_profile_authenticator_user &&
+         base::FeatureList::IsEnabled(
+             device::kWebAuthnICloudKeychainForInactiveWithoutDrive);
 }
 
 void ChromeAuthenticatorRequestDelegate::ConfigureNSWindow(

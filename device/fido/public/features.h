@@ -53,15 +53,11 @@ BASE_DECLARE_FEATURE(kWebAuthnWinApiCacheBindingFailures);
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnActorCheck);
 
-// These five feature flags control whether iCloud Keychain is the default
-// mechanism for platform credential creation in different situations.
-// "Active" means that the user is an active user of the profile authenticator,
-// defined by having used it in the past 31 days. "Drive" means that the user
-// is currently signed into iCloud Drive, which isn't iCloud Keychain
-// (what's needed), but the closest approximation that we can detect.
-
-COMPONENT_EXPORT(FIDO_PUBLIC)
-BASE_DECLARE_FEATURE(kWebAuthnICloudKeychainForActiveWithoutDrive);
+// Controls whether iCloud Keychain is the default mechanism for platform
+// credential creation when the user is not an active user of the profile
+// authenticator (has not used it in the past 31 days) and is not currently
+// signed into iCloud Drive (which isn't iCloud Keychain, what's needed, but the
+// closest approximation that we can detect).
 COMPONENT_EXPORT(FIDO_PUBLIC)
 BASE_DECLARE_FEATURE(kWebAuthnICloudKeychainForInactiveWithoutDrive);
 
