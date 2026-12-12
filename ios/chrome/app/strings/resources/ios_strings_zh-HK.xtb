@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">查看您已同步的資料</translation>
 <translation id="4532845899244822526">選擇資料夾</translation>
 <translation id="454217142158335225">你可以在「最近開啟的分頁」或「分頁群組」部分重新開啟已關閉的項目。固定分頁不會關閉。</translation>
-<translation id="4547181496285029457">返回最近分頁</translation>
 <translation id="4552042254369397518">正在複製…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">更多密鑰</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google 應用程式</translation>
 <translation id="5506763544823940561">將圖片儲存至…</translation>
 <translation id="5511959326926949696">選用的瀏覽器極端保護功能。除非你認為自己有可能成為極危險網絡攻擊的目標，否則不建議採用功能。</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> 小時前</translation>
 <translation id="5520668942302483373">離開群組</translation>
 <translation id="5524590039848017563">收合咗主要工具列按鈕</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} 個安全度低的密碼}other{{COUNT} 個安全度低的密碼}}</translation>
@@ -2631,7 +2629,6 @@
 <translation id="9099821309562615674">請確保要翻譯的文字清晰且在框內。</translation>
 <translation id="9100610230175265781">請輸入複雜密碼</translation>
 <translation id="91023216973987714">付款方法</translation>
-<translation id="9106655997975673326">來自「<ph name="SOURCE_DEVICE" />」</translation>
 <translation id="9107664647686727385">檢查是否有被盜用的密碼</translation>
 <translation id="9115035712231910133">附加咗圖片「{title}」</translation>
 <translation id="9119764377203471454">無法新增附件</translation>
@@ -2656,7 +2653,6 @@
 <translation id="9183733013282108610">無痕搜尋</translation>
 <translation id="9186762474139509529">開始記錄</translation>
 <translation id="9191031968346938109">新增至…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> 天前</translation>
 <translation id="9203093465376646297">工作繼續</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">你可將網址列從頂端移至底部，享受自訂瀏覽體驗。</translation>

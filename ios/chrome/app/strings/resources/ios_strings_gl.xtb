@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Revisar os datos sincronizados</translation>
 <translation id="4532845899244822526">Selecciona cartafol</translation>
 <translation id="454217142158335225">Podes volver abrir os elementos pechados nas seccións de pestanas recentes ou grupos de pestanas. As pestanas fixadas non se pecharán.</translation>
-<translation id="4547181496285029457">Volver á pestana recente</translation>
 <translation id="4552042254369397518">Copiando…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Máis claves de acceso</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplicacións de Google</translation>
 <translation id="5506763544823940561">Gardar imaxe en…</translation>
 <translation id="5511959326926949696">Protección opcional extrema para o navegador. Só se debe usar se consideras que podes ser obxecto dun ciberataque moi sofisticado.</translation>
-<translation id="5513681519188741830">Hai <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Saír do grupo</translation>
 <translation id="5524590039848017563">Botón contraído da barra de ferramentas principal</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} contrasinal pouco seguro}other{{COUNT} contrasinais pouco seguros}}</translation>
@@ -2633,7 +2631,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="9099821309562615674">Asegúrate de que o texto que queres traducir se vexa con claridade e estea encadrado.</translation>
 <translation id="9100610230175265781">Contrasinal obrigatorio</translation>
 <translation id="91023216973987714">Métodos de pago</translation>
-<translation id="9106655997975673326">De <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Comproba se hai contrasinais vulnerados</translation>
 <translation id="9115035712231910133">Imaxe anexa {title}</translation>
 <translation id="9119764377203471454">Non se puideron engadir os anexos</translation>
@@ -2658,7 +2655,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="9183733013282108610">Busca no modo de incógnito</translation>
 <translation id="9186762474139509529">Iniciar rexistro</translation>
 <translation id="9191031968346938109">Engadir a…</translation>
-<translation id="9200875785104711666">Hai <ph name="TIME" /> d</translation>
 <translation id="9203093465376646297">A tarefa continúa</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Move a barra de enderezos da parte superior á inferior para desfrutar dunha experiencia de navegación personalizada.</translation>

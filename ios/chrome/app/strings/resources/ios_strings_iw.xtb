@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">סקירת הנתונים המסונכרנים</translation>
 <translation id="4532845899244822526">בחירת תיקייה</translation>
 <translation id="454217142158335225">אפשר לפתוח מחדש פריטים שנסגרו בקטעים "כרטיסיות אחרונות" או "קבוצות של כרטיסיות". הכרטיסיות המוצמדות לא ייסגרו.</translation>
-<translation id="4547181496285029457">חזרה לכרטיסייה הקודמת</translation>
 <translation id="4552042254369397518">מתבצעת העתקה…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">עוד מפתחות גישה</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">‏אפליקציות של Google</translation>
 <translation id="5506763544823940561">שמירת התמונה ב…</translation>
 <translation id="5511959326926949696">יש אפשרות להפעיל הגנה מתקדמת מאוד בדפדפן. חשוב להשתמש באפשרות הזו רק אם לדעתך סומנת כיעד למתקפת סייבר מתוחכמת במיוחד.</translation>
-<translation id="5513681519188741830">לפני <ph name="TIME" /> שעות</translation>
 <translation id="5520668942302483373">יציאה מהקבוצה</translation>
 <translation id="5524590039848017563">הכפתור הראשי בסרגל הכלים נסגר</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{יש סיסמה חלשה אחת ({COUNT})}one{יש {COUNT} סיסמאות חלשות}two{יש {COUNT} סיסמאות חלשות}other{יש {COUNT} סיסמאות חלשות}}</translation>
@@ -2628,7 +2626,6 @@
 <translation id="9099821309562615674">חשוב לוודא שהטקסט שמתרגמים מופיע בבירור ובאופן מלא בתמונה.</translation>
 <translation id="9100610230175265781">יש להזין ביטוי סיסמה</translation>
 <translation id="91023216973987714">אמצעי תשלום</translation>
-<translation id="9106655997975673326">מהמכשיר '<ph name="SOURCE_DEVICE" />'</translation>
 <translation id="9107664647686727385">בדיקה לאיתור סיסמאות שנחשפו</translation>
 <translation id="9115035712231910133">‏התמונה המצורפת {title}</translation>
 <translation id="9119764377203471454">אי אפשר לצרף קבצים</translation>
@@ -2653,7 +2650,6 @@
 <translation id="9183733013282108610">חיפוש במצב פרטי</translation>
 <translation id="9186762474139509529">תחילת רישום ביומן</translation>
 <translation id="9191031968346938109">הוספה אל…</translation>
-<translation id="9200875785104711666">לפני <ph name="TIME" /> ימים</translation>
 <translation id="9203093465376646297">המשימה הופעלה מחדש</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">מעבירים את סרגל הכתובות מהחלק העליון לתחתית המסך ונהנים מחוויית גלישה בהתאמה אישית.</translation>

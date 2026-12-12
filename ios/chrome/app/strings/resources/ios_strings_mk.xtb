@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">Прегледајте ги синхронизираните податоци</translation>
 <translation id="4532845899244822526">Избери папка</translation>
 <translation id="454217142158335225">Може да ги отворите повторно затворените ставки од деловите „Неодамнешни картички“ или „Групи картички“. Прикачените картички нема да се затворат.</translation>
-<translation id="4547181496285029457">Вратете се на неодамнешната картичка</translation>
 <translation id="4552042254369397518">Се копира…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Повеќе криптографски клучеви</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">Апликации на Google</translation>
 <translation id="5506763544823940561">Зачувајте ја сликата во…</translation>
 <translation id="5511959326926949696">Екстремна незадолжителна заштита за вашиот прелистувач. Треба да се користи само ако сметате дека можеби сте цел на прилично софистициран компјутерски напад.</translation>
-<translation id="5513681519188741830">пред <ph name="TIME" /> ч.</translation>
 <translation id="5520668942302483373">Напушти ја групата</translation>
 <translation id="5524590039848017563">Копче за собран примарен алатник</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} слаба лозинка}one{{COUNT} слаба лозинка}other{{COUNT} слаби лозинки}}</translation>
@@ -2628,7 +2626,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="9099821309562615674">Погрижете се текстот што го преведувате да биде јасен и врамен.</translation>
 <translation id="9100610230175265781">Потребна е лозинка-фраза</translation>
 <translation id="91023216973987714">Начини на плаќање</translation>
-<translation id="9106655997975673326">Од „<ph name="SOURCE_DEVICE" />“</translation>
 <translation id="9107664647686727385">Проверува дали има компромитирани лозинки</translation>
 <translation id="9115035712231910133">Приложена слика {title}</translation>
 <translation id="9119764377203471454">Не можеше да се додадат прилози</translation>
@@ -2653,7 +2650,6 @@ Handoff мора да биде овозможен и во Општиот дел 
 <translation id="9183733013282108610">Пребарување во „Инкогнито“</translation>
 <translation id="9186762474139509529">Започни со евидентирање</translation>
 <translation id="9191031968346938109">Додај во…</translation>
-<translation id="9200875785104711666">Пред <ph name="TIME" /> д.</translation>
 <translation id="9203093465376646297">Задачата продолжува</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Префрлете ја лентата за адреси одозгора најдолу за приспособено доживување при прелистувањето.</translation>

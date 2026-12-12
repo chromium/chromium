@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">مرور داده‌های همگام‌سازی‌شده</translation>
 <translation id="4532845899244822526">انتخاب پوشه</translation>
 <translation id="454217142158335225">می‌توانید موارد بسته‌شده را از بخش زبانه‌های اخیر یا گروه‌های زبانه دوباره باز کنید. زبانه‌های سنجاق‌شده بسته نخواهند شد.</translation>
-<translation id="4547181496285029457">برگشتن به زبانه اخیر</translation>
 <translation id="4552042254369397518">درحال کپی کردن…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">گذرکلیدهای بیشتر</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">‏برنامه‌های Google</translation>
 <translation id="5506763544823940561">ذخیره تصویر در…</translation>
 <translation id="5511959326926949696">نهایت محافظت اختیاری برای مرورگر شما. تنها درصورتی باید از آن استفاده کنید که فکر می‌کنید احتمال دارد هدف حمله سایبری بسیار پیشرفته‌ای قرار بگیرید.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ساعت قبل</translation>
 <translation id="5520668942302483373">ترک کردن گروه</translation>
 <translation id="5524590039848017563">دکمه نوارابزار اصلی جمع‌شده</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} گذرواژه ضعیف}one{{COUNT} گذرواژه ضعیف}other{{COUNT} گذرواژه ضعیف}}</translation>
@@ -2633,7 +2631,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="9099821309562615674">مطمئن شوید نوشتاری که می‌خواهید ترجمه کنید واضح و در قاب باشد.</translation>
 <translation id="9100610230175265781">گذرعبارت لازم است</translation>
 <translation id="91023216973987714">روش‌های پرداخت</translation>
-<translation id="9106655997975673326">از «<ph name="SOURCE_DEVICE" />»</translation>
 <translation id="9107664647686727385">بررسی برای وجود گذرواژه‌های لورفته</translation>
 <translation id="9115035712231910133">‏تصویر پیوست‌شده {title}</translation>
 <translation id="9119764377203471454">پیوست اضافه نشد</translation>
@@ -2658,7 +2655,6 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="9183733013282108610">جستجو در حالت «ناشناس»</translation>
 <translation id="9186762474139509529">شروع کردن گزارش‌گیری</translation>
 <translation id="9191031968346938109">افزودن به…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> روز قبل</translation>
 <translation id="9203093465376646297">تکلیف ادامه دارد</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">برای داشتن تجربه مرور سفارشی‌سازی‌شده، نوار نشانی را از بالا به پایین منتقل کنید.</translation>

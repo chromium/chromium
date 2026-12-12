@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Шайкештирилген маалыматты карап чыгуу</translation>
 <translation id="4532845899244822526">Куржун тандаңыз</translation>
 <translation id="454217142158335225">Жабылган нерселерди акыркы өтмөктөр же өтмөк топтору бөлүмдөрүнөн кайра ача аласыз. Кадалган өтмөктөрүңүз жабылбайт.</translation>
-<translation id="4547181496285029457">Акыркы өтмөккө өтүү</translation>
 <translation id="4552042254369397518">Көчүрүлүүдө…</translation>
 <translation id="4552089082226364758">Жарк этме</translation>
 <translation id="4553044860350038560">Дагы башка киргизүүчү ачкычтар</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google колдонмолору</translation>
 <translation id="5506763544823940561">Сүрөттү төмөнкүгө сактоо…</translation>
 <translation id="5511959326926949696">Серепчиңиз үчүн күчтүү кошумча коргоо. Бул коргоо өтө татаал кибер чабуулга кабылышыңыз мүмкүн деп ойлосоңуз гана колдонулушу керек.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> саат мурун</translation>
 <translation id="5520668942302483373">Топтон чыгуу</translation>
 <translation id="5524590039848017563">Негизги куралдар тилкесин жыйыштыруу баскычы</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} начар сырсөз бар}other{{COUNT} начар сырсөз бар}}</translation>
@@ -2633,7 +2631,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="9099821309562615674">Которуп жаткан текст даана көрүнүп жана алкактын ичинде турганын текшериңиз.</translation>
 <translation id="9100610230175265781">Купуя сөз айкашы талап кылынат</translation>
 <translation id="91023216973987714">Төлөм ыкмалары</translation>
-<translation id="9106655997975673326">Кайдан: "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Уурдалган сырсөздөрдү текшерет</translation>
 <translation id="9115035712231910133">{title} сүрөтү тиркелди</translation>
 <translation id="9119764377203471454">Тиркемелер кошулган жок</translation>
@@ -2658,7 +2655,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="9183733013282108610">Жашыруун издөө</translation>
 <translation id="9186762474139509529">Таржымалын жыйнап баштоо</translation>
 <translation id="9191031968346938109">Кошуу…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> күн мурун</translation>
 <translation id="9203093465376646297">Тапшырма уланууда</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Ыңгайлуу карап чыгуу үчүн дарек тилкесин өйдө жактан ылдый жылдырыңыз.</translation>

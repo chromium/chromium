@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Проверить синхронизированные данные</translation>
 <translation id="4532845899244822526">Выбор папки</translation>
 <translation id="454217142158335225">Вы можете повторно открыть закрытые вкладки или группы вкладок. Закрепленные вкладки закрыты не будут.</translation>
-<translation id="4547181496285029457">Вернуться к последней использовавшейся вкладке</translation>
 <translation id="4552042254369397518">Копирование…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Другие ключи доступа</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Приложения Google</translation>
 <translation id="5506763544823940561">Сохранить изображение в…</translation>
 <translation id="5511959326926949696">Дополнительная защита для вашего браузера. Эта функция нужна, только если вы считаете, что можете стать целью очень сложной кибератаки.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ч. назад</translation>
 <translation id="5520668942302483373">Покинуть группу</translation>
 <translation id="5524590039848017563">Кнопка свернутой основной панели инструментов</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} простой пароль}one{{COUNT} простой пароль}few{{COUNT} простых пароля}many{{COUNT} простых паролей}other{{COUNT} простого пароля}}</translation>
@@ -2633,7 +2631,6 @@
 <translation id="9099821309562615674">Убедитесь, что текст для перевода различим и находится в кадре.</translation>
 <translation id="9100610230175265781">Необходима кодовая фраза</translation>
 <translation id="91023216973987714">Способы оплаты</translation>
-<translation id="9106655997975673326">С устройства "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Определяет раскрытые пароли</translation>
 <translation id="9115035712231910133">Прикрепленное изображение "{title}"</translation>
 <translation id="9119764377203471454">Не удалось добавить файлы.</translation>
@@ -2658,7 +2655,6 @@
 <translation id="9183733013282108610">Поиск в режиме инкогнито</translation>
 <translation id="9186762474139509529">Начать вести журнал</translation>
 <translation id="9191031968346938109">Добавить…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> дн. назад</translation>
 <translation id="9203093465376646297">Задача продолжается</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Чтобы вам было удобнее, выберите, где должна находиться адресная строка: вверху или внизу.</translation>

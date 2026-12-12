@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Zkontrolovat synchronizovaná data</translation>
 <translation id="4532845899244822526">Výběr složky</translation>
 <translation id="454217142158335225">Zavřené položky můžete znovu otevřít ze sekcí Nedávno použité karty nebo Skupiny karet. Připnuté karty se nezavřou.</translation>
-<translation id="4547181496285029457">Zpět na kartu Nedávné</translation>
 <translation id="4552042254369397518">Kopírování…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Další přístupové klíče</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplikace Google</translation>
 <translation id="5506763544823940561">Uložit obrázek do…</translation>
 <translation id="5511959326926949696">Extrémní volitelná ochrana pro váš prohlížeč. Měli byste ji používat, pouze pokud se domníváte, že byste se mohli stát terčem vysoce sofistikovaného kybernetického útoku.</translation>
-<translation id="5513681519188741830">Před <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Opustit skupinu</translation>
 <translation id="5524590039848017563">Tlačítko sbalené primární lišty</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} slabé heslo}few{{COUNT} slabá hesla}many{{COUNT} slabého hesla}other{{COUNT} slabých hesel}}</translation>
@@ -2633,7 +2631,6 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="9099821309562615674">Překládaný text musí být dobře čitelný a musí být v záběru.</translation>
 <translation id="9100610230175265781">Je vyžadována heslová fráze</translation>
 <translation id="91023216973987714">Platební metody</translation>
-<translation id="9106655997975673326">Ze zařízení <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Kontroluje, zda nedošlo k prolomení hesel</translation>
 <translation id="9115035712231910133">Přiložený obrázek {title}</translation>
 <translation id="9119764377203471454">Přílohy se nepodařilo přidat</translation>
@@ -2658,7 +2655,6 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="9183733013282108610">Anonymní vyhledávání</translation>
 <translation id="9186762474139509529">Začít protokolovat</translation>
 <translation id="9191031968346938109">Přidat do…</translation>
-<translation id="9200875785104711666">před <ph name="TIME" /> d</translation>
 <translation id="9203093465376646297">Úkol pokračuje</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Prostředí při procházení si můžete přizpůsobit přesunutím adresního řádku shora dolů.</translation>

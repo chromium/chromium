@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">同期したデータを確認する</translation>
 <translation id="4532845899244822526">フォルダの選択</translation>
 <translation id="454217142158335225">閉じたタブやタブグループは、[最近使ったタブ] または [タブグループ] で再度開くことができます。固定タブは閉じられません。</translation>
-<translation id="4547181496285029457">最近使用したタブに戻る</translation>
 <translation id="4552042254369397518">コピー中…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">その他のパスキー</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google のアプリ</translation>
 <translation id="5506763544823940561">画像を保存…</translation>
 <translation id="5511959326926949696">極めて強力なブラウザの保護設定。非常に高度なサイバー攻撃の標的になっている可能性がある場合にのみ使用してください。</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> 時間前</translation>
 <translation id="5520668942302483373">グループから退出</translation>
 <translation id="5524590039848017563">折りたたまれたメインのツールバー ボタン</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{脆弱なパスワード: {COUNT} 件}other{脆弱なパスワード: {COUNT} 件}}</translation>
@@ -2633,7 +2631,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="9099821309562615674">翻訳するテキストが明瞭で、フレームに収まっていることを確認してください。</translation>
 <translation id="9100610230175265781">パスフレーズを入力してください</translation>
 <translation id="91023216973987714">お支払い方法</translation>
-<translation id="9106655997975673326">「<ph name="SOURCE_DEVICE" />」から</translation>
 <translation id="9107664647686727385">不正使用されたパスワードがないか確認します</translation>
 <translation id="9115035712231910133">添付された画像「{title}」</translation>
 <translation id="9119764377203471454">添付ファイルを追加できません</translation>
@@ -2658,7 +2655,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="9183733013282108610">シークレット検索</translation>
 <translation id="9186762474139509529">ログ記録を開始</translation>
 <translation id="9191031968346938109">追加先…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> 日前</translation>
 <translation id="9203093465376646297">タスクを続行</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">アドレスバーの位置を上から下に変更して、ブラウジング環境をカスタマイズできます。</translation>

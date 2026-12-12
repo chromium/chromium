@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">不得修改您设备上的文件或文件夹</translation>
 <translation id="1177548198167638471">不再询问</translation>
 <translation id="1177863135347784049">自定义</translation>
+<translation id="1177936198506050342">连接失败 (<ph name="ERROR_CODE" />)。</translation>
 <translation id="1178093605842850860">可以读取和更改此网站</translation>
 <translation id="1178581264944972037">暂停</translation>
 <translation id="117916940443676133">您尚未设置 PIN 码来保护您的安全密钥。要管理登录数据，请先创建一个 PIN 码。</translation>
 <translation id="1179400851034021914">IBAN 无效</translation>
 <translation id="118057123461613219">节省超大量内存</translation>
 <translation id="1181037720776840403">移除</translation>
+<translation id="1182836053331840193">已隐藏。在“自定义 Chrome”中查找微件</translation>
 <translation id="1184037892196730210">无法投放屏幕</translation>
 <translation id="1187214683155615962">性能问题提醒</translation>
 <translation id="1187722533808055681">空闲唤醒</translation>
@@ -968,6 +970,7 @@
 <translation id="2051669996101374349">尽可能使用 HTTPS，并在加载不支持 HTTPS 的网站前收到警告。您无法更改此设置，因为您已启用“高级保护”。</translation>
 <translation id="2052353138844549871">不建议在非受管资料中使用 Gemini Enterprise</translation>
 <translation id="2052723746739622752">取消固定 Gemini</translation>
+<translation id="2054657007637467767">服务不可用；请稍后重试。</translation>
 <translation id="2061366302742593739">没有可显示的内容</translation>
 <translation id="2061589908388230480">如果 Chromium 发现您的密码在公开数据泄露事件中外泄，Google 密码管理工具可能会在您登录时建议更改密码。<ph name="BEGIN_LINK" />详细了解自动更改密码<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">关闭所有窗口时删除数据。在数据处理方面，与您正在查看的网站相同</translation>
@@ -1934,6 +1937,7 @@
 <translation id="3109161228145689140">无痕, 匿名, 隐身, 私密, 安全, 跟踪保护, cookie, 清除, 缓存, 打开无痕式窗口, private, anonymous, stealth, secret, safety, tracking protection, cookies, clear, cache, open incognito window</translation>
 <translation id="3109206895301430738">已保存的标签页分组</translation>
 <translation id="3109724472072898302">已收起</translation>
+<translation id="3111160012329776038">打造专属页面</translation>
 <translation id="3112378005171663295">收起</translation>
 <translation id="3112532142993641404">如需获取其他设备上的标签页，请登录并同步历史记录。这样一来，您还可在所有设备上获取书签等内容。您可以随时在设置中停止同步。Google 可能会根据历史记录在 Google 搜索及其他服务中提供个性化的体验。</translation>
 <translation id="311347022006935575">添加了此标签页</translation>
@@ -2472,6 +2476,7 @@
 <translation id="3666196264870170605">Intel Wi-Fi NIC 调试转储</translation>
 <translation id="3666971425390608309"><ph name="FILE_NAME" /> 已暂停下载。</translation>
 <translation id="3667189852455120515">在 <ph name="DEVICE_TYPE" /> 上使用标签页分组</translation>
+<translation id="3668645023570871543">让您的研究、计划和笔记随时触手可及。</translation>
 <translation id="3668703890943804691">任务已停止</translation>
 <translation id="3670113805793654926">来自任何供应商的设备</translation>
 <translation id="3670159164851218963">AI 模式历史记录</translation>
@@ -2890,6 +2895,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">设置已保存。已开始同步。</translation>
+<translation id="4091346685368677743">同时分享系统音频。此设备将设为静音，以免产生回声。</translation>
 <translation id="4092709865241032354">请添加您在此网站上使用的用户名，以便 Google 密码管理工具保存您的登录信息</translation>
 <translation id="4093955363990068916">本地文件：</translation>
 <translation id="4095425503313512126">浏览和搜索速度更快</translation>
@@ -4185,6 +4191,7 @@
 <translation id="5541091577812545428">密码未更改</translation>
 <translation id="5542132724887566711">个人资料</translation>
 <translation id="5543983818738093899">正在检查状态…</translation>
+<translation id="5544910982070988770">卡片式日程一览</translation>
 <translation id="554517701842997186">渲染程序</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{向群组中添加标签页}other{向群组中添加标签页}}</translation>
 <translation id="554535686826424776">查找优惠券</translation>
@@ -5124,6 +5131,7 @@
 <translation id="6602937173026466876">访问您的打印机</translation>
 <translation id="6603185457265641428">选择是否要同步历史记录</translation>
 <translation id="6605847144724004692">还没有任何用户给出评分。</translation>
+<translation id="6607616419565585433">凭证无效（凭证被服务器拒绝）。</translation>
 <translation id="6607831829715835317">更多工具(&amp;L)</translation>
 <translation id="6608725880745776452">获取<ph name="DEVICE" />中的密码等信息</translation>
 <translation id="6609478180749378879">当您退出无痕模式后，登录数据会存储在此设备中。日后您将能够使用此设备重新登录该网站。</translation>
@@ -5480,6 +5488,7 @@
 <translation id="697312151395002334">允许发送弹出式窗口并使用重定向</translation>
 <translation id="69739764870135975">如果 Google 也是您的默认搜索引擎，您将会看到更实用、与上下文更相关的建议</translation>
 <translation id="6975703659587052829">重要安全更新</translation>
+<translation id="6977072448896632778">请求已取消。</translation>
 <translation id="6978121630131642226">搜索引擎</translation>
 <translation id="6979041727349121225">节能模式</translation>
 <translation id="6979044105893951891">启动和退出受管理访客会话</translation>
@@ -5980,6 +5989,7 @@
 <translation id="749028671485790643">用户<ph name="VALUE" /></translation>
 <translation id="7490683549040131791">检查其余的密码</translation>
 <translation id="7493355200491857618">禁止使用受保护内容的标识符</translation>
+<translation id="7496914811650928195">搜索和快捷方式</translation>
 <translation id="7497981768003291373">您最近未记录 WebRTC 文本日志。</translation>
 <translation id="7502220299952823578">添加到“始终让这些网站保持活动状态”列表</translation>
 <translation id="7502528909759062987">暂停将标签页投放到“<ph name="DEVICE_NAME" />”</translation>
@@ -6941,6 +6951,7 @@
 <translation id="8564894539416715395">新标签页</translation>
 <translation id="8565021320663436446">要移除<ph name="MEMBER_FULL_NAME" />吗？</translation>
 <translation id="8566916288687510520">收到了新密码</translation>
+<translation id="8567071953506976243">浏览微件</translation>
 <translation id="8569682776816196752">未找到任何目标</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> 政策</translation>
 <translation id="8571213806525832805">过去 4 周</translation>

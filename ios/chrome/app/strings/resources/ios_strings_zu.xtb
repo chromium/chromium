@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Buyekeza idatha yakho evunyelanisiwe</translation>
 <translation id="4532845899244822526">Khetha ifolda</translation>
 <translation id="454217142158335225">Ungaphinde uvule izinto ezivaliwe kumathebhu akamuva noma ezigabeni zamaqembu amathebhu. Amathebhu aphiniwe akho ngeke avalwe.</translation>
-<translation id="4547181496285029457">Buyela kuthebhu yakamuva</translation>
 <translation id="4552042254369397518">Iyakopisha…</translation>
 <translation id="4552089082226364758">Ifuleshi</translation>
 <translation id="4553044860350038560">Okhiye bokudlula abengeziwe</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Ama-app eGoogle</translation>
 <translation id="5506763544823940561">Londoloza isithombe ku…</translation>
 <translation id="5511959326926949696">Ukuvikeleka kokuzikhethela okudlulele kwebhrawuza yakho. Kufanele isetshenziswe kuphela uma ukholwa ukuthi kungenzeka uqondiswe ukuhlasela kwe-inthanethi okuyinkimbinkimbi kakhulu.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ihora eledlule</translation>
 <translation id="5520668942302483373">Shiya iqembu</translation>
 <translation id="5524590039848017563">Inkinobho yebha yamathuluzi eyinhloko egoqiwe</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{Iphasiwedi engaqinile e-{COUNT}}one{Amaphasiwedi angaqinile angu-{COUNT}}other{Amaphasiwedi angaqinile angu-{COUNT}}}</translation>
@@ -2633,7 +2631,6 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="9099821309562615674">Qinisekisa ukuthi umbhalo owuhumushayo ucacile futhi unohlaka.</translation>
 <translation id="9100610230175265781">Kudingeka umushwana wokungena</translation>
 <translation id="91023216973987714">Izindlela zokukhokha</translation>
-<translation id="9106655997975673326">Kusukela "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Hlola amaphasiwedi onakalisiwe</translation>
 <translation id="9115035712231910133">Isithombe esinamathiselwe esithi {title}</translation>
 <translation id="9119764377203471454">Ayikwazi ukufaka izinanyathiselwa</translation>
@@ -2658,7 +2655,6 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="9183733013282108610">Ukusesha kwe-Incognito</translation>
 <translation id="9186762474139509529">Qala ukungena ngemvume</translation>
 <translation id="9191031968346938109">Engeza ku-…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> usuku olwedlule</translation>
 <translation id="9203093465376646297">Umsebenzi uyaqhubeka</translation>
 <translation id="9203116392574189331">I-Handoff</translation>
 <translation id="9203951165704618409">Shintsha ibha yakho yekheli ukusuka phezulu ukuya phansi ukuze uthole ukuzizwisa okungokwezifiso kokubhrawuza.</translation>

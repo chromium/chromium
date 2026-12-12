@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">مراجعة البيانات المتزامنة</translation>
 <translation id="4532845899244822526">اختيار مجلد</translation>
 <translation id="454217142158335225">يمكنك إعادة فتح علامات التبويب المغلقة من قسمَي "علامات التبويب الأخيرة" و"مجموعات علامات التبويب". ولن يتم إغلاق علامات التبويب المثبَّتة.</translation>
-<translation id="4547181496285029457">العودة إلى أحدث علامة تبويب</translation>
 <translation id="4552042254369397518">جارٍ النسخ…</translation>
 <translation id="4552089082226364758">الفلاش</translation>
 <translation id="4553044860350038560">المزيد من مفاتيح المرور</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">‏تطبيقات Google</translation>
 <translation id="5506763544823940561">حفظ الصورة في…</translation>
 <translation id="5511959326926949696">يوفّر لك هذا الوضع حماية صارمة اختيارية على المتصفِّح. وينصح بعدم استخدام هذا الوضع إلا إذا كنت تعتقد أنّك قد تتعرّض لهجوم إلكتروني متطوِّر جدًا.</translation>
-<translation id="5513681519188741830">قبل <ph name="TIME" /> ساعة</translation>
 <translation id="5520668942302483373">مغادرة المجموعة</translation>
 <translation id="5524590039848017563">زر شريط الأدوات الأساسي المُصغَّر</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{هناك كلمة مرور واحدة ({COUNT}) ضعيفة}zero{هناك {COUNT} كلمة مرور ضعيفة}two{هناك كلمتا مرور ({COUNT}) ضعيفتان}few{هناك {COUNT} كلمات مرور ضعيفة}many{هناك {COUNT} كلمة مرور ضعيفة}other{هناك {COUNT} كلمة مرور ضعيفة}}</translation>
@@ -2632,7 +2630,6 @@
 <translation id="9099821309562615674">يُرجى التأكُّد من وضوح النص ووجوده داخل الإطار.</translation>
 <translation id="9100610230175265781">يجب إدخال عبارة المرور</translation>
 <translation id="91023216973987714">طُرق الدفع</translation>
-<translation id="9106655997975673326">من "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">التحقُّق من كلمات المرور المحتمَل تعرّضها للاختراق</translation>
 <translation id="9115035712231910133">‏الصورة المرفقة "{title}"</translation>
 <translation id="9119764377203471454">تتعذَّر إضافة المرفقات</translation>
@@ -2657,7 +2654,6 @@
 <translation id="9183733013282108610">البحث في وضع التصفُّح المتخفي</translation>
 <translation id="9186762474139509529">بدء تسجيل الدخول</translation>
 <translation id="9191031968346938109">إضافة إلى…</translation>
-<translation id="9200875785104711666">قبل <ph name="TIME" /> يوم</translation>
 <translation id="9203093465376646297">تستمر المهمة</translation>
 <translation id="9203116392574189331">‏التسليم (Handoff)</translation>
 <translation id="9203951165704618409">يمكنك نقل شريط العناوين من أعلى الشاشة إلى أسفلها لتخصيص تجربة التصفُّح.</translation>

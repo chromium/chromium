@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Tinjau data Anda yang disinkronkan</translation>
 <translation id="4532845899244822526">Pilih folder</translation>
 <translation id="454217142158335225">Anda dapat membuka kembali item yang ditutup dari bagian tab terbaru atau grup tab. Tab yang disematkan tidak akan ditutup.</translation>
-<translation id="4547181496285029457">Kembali ke tab terbaru</translation>
 <translation id="4552042254369397518">Menyalin…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Kunci sandi lainnya</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplikasi Google</translation>
 <translation id="5506763544823940561">Simpan gambar di…</translation>
 <translation id="5511959326926949696">Perlindungan opsional yang ekstrem untuk browser. Peringatan ini hanya boleh digunakan jika Anda yakin bahwa Anda mungkin menjadi target serangan cyber yang sangat canggih.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> j lalu</translation>
 <translation id="5520668942302483373">Keluar dari Grup</translation>
 <translation id="5524590039848017563">Tombol toolbar utama yang diciutkan</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} sandi lemah}other{{COUNT} sandi lemah}}</translation>
@@ -2633,7 +2631,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="9099821309562615674">Pastikan teks yang ingin Anda terjemahkan terlihat jelas dan berada dalam bingkai.</translation>
 <translation id="9100610230175265781">Frasa sandi diwajibkan</translation>
 <translation id="91023216973987714">Metode pembayaran</translation>
-<translation id="9106655997975673326">Dari "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Periksa sandi yang telah dibobol</translation>
 <translation id="9115035712231910133">Gambar terlampir {title}</translation>
 <translation id="9119764377203471454">Tidak dapat menambahkan lampiran</translation>
@@ -2658,7 +2655,6 @@ Anda dapat memulai ulang kapan saja.</translation>
 <translation id="9183733013282108610">Penelusuran Samaran</translation>
 <translation id="9186762474139509529">Mulai logging</translation>
 <translation id="9191031968346938109">Tambahkan ke…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> h lalu</translation>
 <translation id="9203093465376646297">Tugas berlanjut</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Pindahkan kolom URL dari atas ke bawah untuk mendapatkan pengalaman penjelajahan yang disesuaikan.</translation>

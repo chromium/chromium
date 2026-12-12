@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">Review your synced data</translation>
 <translation id="4532845899244822526">Choose folder</translation>
 <translation id="454217142158335225">You can reopen closed items from the recent tabs or tab groups sections. Your pinned tabs won't be closed.</translation>
-<translation id="4547181496285029457">Return to recent tab</translation>
 <translation id="4552042254369397518">Copying…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">More passkeys</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">Google apps</translation>
 <translation id="5506763544823940561">Save image in…</translation>
 <translation id="5511959326926949696">Extreme optional protection for your browser. It should only be used if you believe you may be targeted by a highly sophisticated cyberattack.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> h ago</translation>
 <translation id="5520668942302483373">Leave group</translation>
 <translation id="5524590039848017563">Collapsed primary toolbar button</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} weak password}other{{COUNT} weak passwords}}</translation>
@@ -2628,7 +2626,6 @@ You can restart at any time.</translation>
 <translation id="9099821309562615674">Make sure that the text that you're translating is clear and in frame.</translation>
 <translation id="9100610230175265781">Passphrase required</translation>
 <translation id="91023216973987714">Payment methods</translation>
-<translation id="9106655997975673326">From "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Check for compromised passwords</translation>
 <translation id="9115035712231910133">Attached image {title}</translation>
 <translation id="9119764377203471454">Unable to add attachments</translation>
@@ -2653,7 +2650,6 @@ You can restart at any time.</translation>
 <translation id="9183733013282108610">Incognito search</translation>
 <translation id="9186762474139509529">Start logging</translation>
 <translation id="9191031968346938109">Add to…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> d ago</translation>
 <translation id="9203093465376646297">Task continues</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Switch your address bar from the top to the bottom for a customised browsing experience.</translation>

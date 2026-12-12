@@ -528,6 +528,13 @@
 <translation id="1392703142209771447">用于匹配打印机 ID 的正则表达式。</translation>
 <translation id="1393485621820363363">已启用企业设备打印机</translation>
 <translation id="1395505489889158859">允许向原生打印机发送用户名和文件名</translation>
+<translation id="1395535539622745621">标头的值，其中可包含由浏览器动态替换的占位符：
+
+*“${profile_id}”：替换为代表设备上特定浏览器个人资料的稳定唯一标识符（由浏览器的个人资料 ID 服务生成）。
+
+*“${accept_language}”：替换为浏览器当前的首选语言。
+
+*“${is_isolated_mode}”：如果请求来自企业隔离模式个人资料，则会替换为“true”，否则会替换为“false”从版本 161 开始提供。</translation>
 <translation id="1395988776118675626">为 Kerberos 启用“记住密码”功能</translation>
 <translation id="1396119629372155901">已停用 ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes 功能</translation>
 <translation id="1397855852561539316">默认搜索服务提供商建议网址</translation>
@@ -2911,6 +2918,17 @@ PAC 样式的字符串：
       如果此政策未设置或设为 true，PDF 查看器便能在 PDF 文件中添加注释。
 
       如果此政策设为 false，PDF 查看器将无法在 PDF 文件中添加注释。</translation>
+<translation id="2768760584140302840">此政策用于控制是否允许用户的以下行为：将现有浏览数据添加到在受管账号登录内容区域后创建的受管资料名下。
+
+如果此政策未设置或设为 <ph name="USER_OPTIN_DATA_ENUM_NAME" />（值 1），用户可以选择是否将现有浏览数据添加到受管资料名下。此复选框会在个人资料创建对话框中显示，且默认处于未选中状态。
+
+如果此政策设为 <ph name="USER_OPTOUT_DATA_ENUM_NAME" />（值 2），用户可以选择是否将现有浏览数据添加到受管资料名下。此复选框会在个人资料创建对话框中显示，且默认处于选中状态。此选项只能在受管设备上使用，并且仅当在机器级别配置时才会生效。在用户级别为登录账号配置此选项不会产生任何影响。
+
+如果此政策设为 <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" />（值 3），用户则无法将任何现有浏览数据添加到受管资料名下。此复选框不会在个人资料创建对话框中显示。
+
+如果将现有浏览数据添加到受管资料名下，当前个人资料会变为受管资料。系统不会创建任何新的个人资料。
+
+如果未将现有浏览数据添加到受管资料名下，系统会创建一份全新的个人资料。现有浏览数据会保留在非受管资料名下，用户仍可通过个人资料选择器来访问这份个人资料。</translation>
 <translation id="2769952903507981510">为远程访问主机配置所需的域名</translation>
 <translation id="2770376586681635746">控制用户是否可以添加 Kerberos 账号。
 
@@ -5179,6 +5197,13 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 
 未设置此政策时，如果 <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" />（默认空闲检测设置）政策已设置，系统便会据此对所有网站使用全局默认值，否则会根据用户个人配置对所有网站使用全局默认值。</translation>
 <translation id="4248277954659222481">允许符合网址格式许可名单中所列格式的网页自动播放媒体内容</translation>
+<translation id="4248722430554973477">如果此政策设为 True，<ph name="PRODUCT_NAME" /> 在启动时始终会检查自己是否是默认浏览器，并会尽可能自动注册。如果此政策设为 False，<ph name="PRODUCT_NAME" /> 一律不会检查自己是否是默认浏览器，并会禁止用户设置此选项。
+
+      如果您不设置此政策，<ph name="PRODUCT_NAME" /> 会让用户控制是否将它设置为默认浏览器，以及是否在它不是默认浏览器的情况下显示用户通知。
+
+      <ph name="MS_WIN_NAME" /> 管理员需要注意：只能在运行 Windows 7 的设备中开启此设置。在运行更高版本的设备中，您必须部署一个“默认应用关联”文件，使 <ph name="PRODUCT_NAME" /> 成为 <ph name="HTTPS_PROTOCOL" /> 和 <ph name="HTTP_PROTOCOL" /> 协议的处理程序（也可成为 <ph name="FTP_PROTOCOL" /> 协议和其他文件格式的处理程序）。请参阅 Chrome 帮助 ( https://support.google.com/chrome?p=make_chrome_default_win)。
+
+      在 <ph name="ANDROID_NAME" /> 上，<ph name="PRODUCT_NAME" /> 无法自动将自己注册为默认浏览器。如果此政策设为 True，<ph name="PRODUCT_NAME" /> 在首次运行后将不再自动显示将其设为默认浏览器的提示。如果此政策设为 False，系统会关闭所有建议用户将 <ph name="PRODUCT_NAME" /> 设为默认浏览器的提示（包括首次运行时），并隐藏设置和应用菜单中此选项的用户控件。如需在受管设备上设置默认浏览器，请使用 <ph name="ANDROID_NAME" /> 管理解决方案的默认应用政策。</translation>
 <translation id="4250680216510889253">否</translation>
 <translation id="4251370222792468420">在 iOS 上，Chrome 会尝试升级某些类型的混合内容（HTTPS 网站上的 HTTP）子资源。
 如需了解详情，请参阅 https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md。
@@ -5447,6 +5472,17 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="4447668084338250480">内网重定向行为</translation>
 <translation id="4449469846627734399">设定日间用电高峰转移配置</translation>
 <translation id="4449545651113180484">将屏幕顺时针旋转 270 度</translation>
+<translation id="4451614606665615389">配置预配域 (PvD) 列表，供 <ph name="PRODUCT_NAME" /> 用于动态提取代理配置。此政策允许指定域名（可选择包含端口，例如“api.prod.securegateway.goog:443”）的列表，这些域名代表 RFC 8801（“发现预配域名和数据”）中所定义的预配域。对于每个 PvD，浏览器都会向“.well-known”端点路径“https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd”发送 HTTPS 请求，以解析相应的 JSON 配置。
+
+列表中的每个条目均指定：
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />：预配域的标识符，采用域名形式（可选择带有“:port”后缀），不含网址协议（例如“https://”）或路径。
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />：可选的身份验证配置。如果未配置或设置为“none”，则不执行身份验证。如果设置为“profile_bearer_token”，浏览器会为已登录的主账号获取具有指定作用域的 OAuth2 访问令牌，并将其作为“Bearer”令牌附加到“Authorization”标头中。* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />：查询 PvD 端点时要包含的可选自定义 HTTP 标头列表。可以注入动态值，例如“profile_id”（代表设备上浏览器个人资料的稳定唯一标识符，支持针对个人资料进行定向配置）、“accept_language”（代表浏览器的首选语言）或“is_isolated_mode”（从版本 161 开始提供；根据请求是否源自企业隔离模式个人资料，替换为“true”或“false”）。
+
+系统会根据 RFC 8801 架构解析提取的配置。系统仅应用 PvD JSON 载荷中与代理配置相关的路由规则和代理。如果未设置此政策，系统将不会查询任何预配域，也不会使用它们来提取代理配置。只有在用户已与浏览器关联、浏览器不受管理或 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 政策在机器级别设为 1 的情况下，才能在用户级别设置此政策。在平台管理的 Android（通过 EMM 管理的工作资料或完全受管设备）和 iOS（MDM 管理）设备上，用户级 <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> 需要 Chrome 浏览器云管理用户关联，或在机器级别将 <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> 设置为 1。
+
+此政策适用于常规个人资料和企业隔离模式个人资料，不适用于无痕模式、访客资料或 Android 上的临时自定义标签页，包括使用“profile_bearer_token”身份验证的配置。为防止用户绕过已配置的预配域，管理员可以配置 <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> 以停用无痕模式（请注意，这不会屏蔽 Android 上的临时自定义标签页），并配置 <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> 以停用访客资料。</translation>
 <translation id="4452653762766030431">控制是否允许在 Chrome 操作系统中使用“网络文件共享”功能</translation>
 <translation id="445270821089253489">控制要报告的用户和设备信息种类。</translation>
 <translation id="4453913621209182880">仅允许在有背景图片的情况下打印</translation>
@@ -8089,6 +8125,7 @@ IP 地址空间覆盖有两种形式：
 <translation id="6075316301208933536">如果 <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> 设为<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />，您便可通过设置 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 根据电池充电百分比自定义电池停止充电的时间。<ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> 必须比 <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> 低至少 5 个百分点。
 
       如果您未设置此政策，系统会采用<ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" />电池充电模式。</translation>
+<translation id="6075775203983932320">预配域的 PvD ID，采用域名形式（可选择带有“:port”），不含网址协议或路径。PvD 的完整网址将为 https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd。</translation>
 <translation id="6077759101739558312">如果启用此政策，“安全浏览”功能将信任您指定的网域，不会检查这类网域是否含有危险资源（例如钓鱼式攻击、恶意软件或垃圾软件）。“安全浏览”的下载保护服务（iOS 上不支持）将不会检查托管在这类网域上的下载内容，密码保护服务也将不会检查密码重用情况。
 
 如果未设置此政策，系统便会将默认开启的“安全浏览”保护功能应用于所有资源。
@@ -8380,6 +8417,13 @@ Origin-Agent-Cluster HTTP 标头可控制是将某个文档隔离在以源为键
 <translation id="626942726350419209">允许网站自动下载多个文件</translation>
 <translation id="6270615143812355589">启用音频输入</translation>
 <translation id="6270791075656665237">禁止使用 QUIC</translation>
+<translation id="627113547395002135">配置在单个 <ph name="PRODUCT_NAME" /> 实例使用的内存量达到多少后浏览器会为节省内存空间而开始舍弃标签页（即：标签页使用的内存将被释放，而且在用户切换到此标签页时它必须重新加载）。
+
+      如果设置了此政策，那么当超出该上限后，浏览器将开始舍弃标签页以节省内存空间。不过，我们无法保证浏览器运行时占用的内存量会始终低于该上限。任何小于 1024 的值都会被向上舍入到 1024。
+
+      如果此政策未设置，那么仅当检测到所用机器的物理内存容量即将用尽时，浏览器才会开始尝试节省内存空间。
+
+      在 <ph name="LINUX_OS_NAME" /> 上，内存用量以跨进程的专用内存占用总量（与 <ph name="PRODUCT_NAME" /> 任务管理器保持一致）来衡量。在 <ph name="MS_WIN_NAME" /> 和 <ph name="MAC_OS_NAME" /> 上，内存用量按每个进程的常驻内存大小之和来衡量。</translation>
 <translation id="6273015149273504999">
       以列表形式指定一系列无需用户干预即会在登录屏幕上静默安装且无法由用户卸载或停用的应用和扩展程序。
 

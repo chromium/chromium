@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Ստուգեք ձեր համաժամացված տվյալները</translation>
 <translation id="4532845899244822526">Պանակի ընտրություն</translation>
 <translation id="454217142158335225">Դուք կարող եք նորից բացել փակված տարրերը «Վերջին ներդիրները» կամ «Ներդիրների խմբեր» բաժիններից։ Ձեր ամրացված ներդիրները չեն փակվի։</translation>
-<translation id="4547181496285029457">Վերադառնալ «Վերջինները» ներդիր</translation>
 <translation id="4552042254369397518">Պատճենում…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Այլ մուտքի բանալիներ</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google հավելվածներ</translation>
 <translation id="5506763544823940561">Պահել պատկերը…</translation>
 <translation id="5511959326926949696">Դիտարկիչի ուժեղացված պաշտպանություն (պարտադիր չէ)։ Օգտագործեք այս գործառույթը, միայն եթե կարծում եք, որ կարող եք ենթարկվել լուրջ կիբեռհարձակման։</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ժ առաջ</translation>
 <translation id="5520668942302483373">Լքել խումբը</translation>
 <translation id="5524590039848017563">Ծալված հիմնական գործիքագոտու կոճակ</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} թույլ գաղտնաբառ}one{{COUNT} թույլ գաղտնաբառ}other{{COUNT} թույլ գաղտնաբառ}}</translation>
@@ -2633,7 +2631,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="9099821309562615674">Համոզվեք, որ տեքստը, որը թարգմանում եք, ընթեռնելի է և կադրում է։</translation>
 <translation id="9100610230175265781">Անհրաժեշտ է անցաբառ</translation>
 <translation id="91023216973987714">Վճարման եղանակներ</translation>
-<translation id="9106655997975673326">«<ph name="SOURCE_DEVICE" />» սարքից</translation>
 <translation id="9107664647686727385">Ստուգեք կոտրված գաղտնաբառերի առկայությունը</translation>
 <translation id="9115035712231910133">Կցված պատկեր՝ {title}</translation>
 <translation id="9119764377203471454">Չհաջողվեց ավելացնել առդիրները</translation>
@@ -2658,7 +2655,6 @@ Level Up-ը ցանկացած պահի կարող եք նորից միացնել�
 <translation id="9183733013282108610">Որոնում ինկոգնիտո ռեժիմում</translation>
 <translation id="9186762474139509529">Սկսել գրանցումը մատյանում</translation>
 <translation id="9191031968346938109">Ավելացնել…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> օր առաջ</translation>
 <translation id="9203093465376646297">Առաջադրանքը շարունակվում է</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Հասցեագոտին տեղափոխեք վերևից ներքև՝ անհատականացված դիտարկման համար։</translation>

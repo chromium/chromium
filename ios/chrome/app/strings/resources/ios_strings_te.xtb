@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">సింక్ చేసిన మీ డేటాను రివ్యూ చేయండి</translation>
 <translation id="4532845899244822526">ఫోల్డర్‌ను ఎంచుకోండి</translation>
 <translation id="454217142158335225">మీరు ఇటీవలి ట్యాబ్‌లు లేదా ట్యాబ్ గ్రూప్‌ల విభాగాల నుండి మూసివేసిన ఐటెమ్‌లను మళ్లీ తెరవవచ్చు. మీ పిన్ చేసిన ట్యాబ్‌లు మూసివేయబడవు.</translation>
-<translation id="4547181496285029457">ఇటీవలి ట్యాబ్‌కు తిరిగి వెళ్ళండి</translation>
 <translation id="4552042254369397518">కాపీ చేస్తోంది…</translation>
 <translation id="4552089082226364758">ఫ్లాష్</translation>
 <translation id="4553044860350038560">మరిన్ని పాస్-కీలు</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google యాప్‌లు</translation>
 <translation id="5506763544823940561">ఇమేజ్‌ను దీనిలో సేవ్ చేయండి…</translation>
 <translation id="5511959326926949696">మీ బ్రౌజర్ కోసం ఆప్షనల్ అధునాతన రక్షణ. మీపై ఏదైనా అధునాతన సైబర్ దాడి జరగవచ్చని మీరు అనుకుంటే మాత్రమే దీన్ని ఉపయోగించండి.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> గం. క్రితం</translation>
 <translation id="5520668942302483373">గ్రూప్ నుండి నిష్క్రమించండి</translation>
 <translation id="5524590039848017563">కుదించబడిన ప్రైమరీ టూల్‌బార్ బటన్</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} బలహీనమైన పాస్‌వర్డ్}other{{COUNT} బలహీనమైన పాస్‌వర్డ్‌లు}}</translation>
@@ -2633,7 +2631,6 @@
 <translation id="9099821309562615674">మీరు అనువదిస్తున్న టెక్స్ట్ స్పష్టంగా ఉండేలా, ఫ్రేమ్‌లో ఉండేలా చూసుకోండి.</translation>
 <translation id="9100610230175265781">రహస్య పదబంధం అవసరం</translation>
 <translation id="91023216973987714">పేమెంట్ ఆప్షన్‌లు</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" నుండి</translation>
 <translation id="9107664647686727385">చోరీకి గురైన పాస్‌వర్డ్‌ల కోసం చెక్ చేయండి</translation>
 <translation id="9115035712231910133">అటాచ్ చేసిన ఇమేజ్ {title}</translation>
 <translation id="9119764377203471454">అటాచ్‌మెంట్‌లను జోడించడం సాధ్యపడలేదు</translation>
@@ -2658,7 +2655,6 @@
 <translation id="9183733013282108610">అజ్ఞాత సెర్చ్</translation>
 <translation id="9186762474139509529">లాగ్ చేయడం ప్రారంభించండి</translation>
 <translation id="9191031968346938109">దీనికి జోడించండి…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> రో. క్రితం</translation>
 <translation id="9203093465376646297">టాస్క్ కొనసాగుతోంది</translation>
 <translation id="9203116392574189331">హ్యాండ్ఆఫ్</translation>
 <translation id="9203951165704618409">అనుకూలంగా మార్చబడిన బ్రౌజింగ్ ఎక్స్‌పీరియన్స్‌ను పొందడానికి, మీ అడ్రస్ బార్‌ను పై నుండి కిందికి మార్చండి.</translation>

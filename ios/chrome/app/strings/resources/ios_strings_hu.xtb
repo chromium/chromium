@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">A szinkronizált adatok áttekintése</translation>
 <translation id="4532845899244822526">Mappa kiválasztása</translation>
 <translation id="454217142158335225">A bezárt elemeket a Nemrég megnyitott lapok vagy a Lapcsoportok szakaszban nyithatja meg újra. A rögzített lapok nem lesznek bezárva.</translation>
-<translation id="4547181496285029457">Vissza a legutóbbi lapra</translation>
 <translation id="4552042254369397518">Másolás…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">További azonosítókulcsok</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google-alkalmazások</translation>
 <translation id="5506763544823940561">Kép mentése ide…</translation>
 <translation id="5511959326926949696">Nem kötelező, extrém védelem a böngészője számára. Csak akkor használja, ha úgy gondolja, hogy rendkívül kifinomult kibertámadás célpontja lehet.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> órája</translation>
 <translation id="5520668942302483373">Kilépés a csoportból</translation>
 <translation id="5524590039848017563">Összecsukott elsődleges eszköztár gombja</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} gyenge jelszó}other{{COUNT} gyenge jelszó}}</translation>
@@ -2633,7 +2631,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="9099821309562615674">A lefordítani kívánt szöveg legyen tisztán látható, és legyen a kereten belül.</translation>
 <translation id="9100610230175265781">Összetett jelszó szükséges</translation>
 <translation id="91023216973987714">Fizetési módok</translation>
-<translation id="9106655997975673326">Forrás: „<ph name="SOURCE_DEVICE" />”</translation>
 <translation id="9107664647686727385">Nyilvánosságra került jelszavak keresése</translation>
 <translation id="9115035712231910133">Csatolt kép: {title}</translation>
 <translation id="9119764377203471454">Nem sikerült hozzáadni a mellékleteket</translation>
@@ -2658,7 +2655,6 @@ Bármikor újraindíthatja.</translation>
 <translation id="9183733013282108610">Keresés inkognitó módban</translation>
 <translation id="9186762474139509529">Naplózás indítása</translation>
 <translation id="9191031968346938109">Hozzáadás…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> napja</translation>
 <translation id="9203093465376646297">A feladat folytatódik</translation>
 <translation id="9203116392574189331">Átadás</translation>
 <translation id="9203951165704618409">A személyre szabott böngészési élmény érdekében áthelyezheti a címsávot fentről a képernyő aljára.</translation>

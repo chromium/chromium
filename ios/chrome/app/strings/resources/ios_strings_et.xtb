@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">Vaadake oma sünkroonitud andmed üle</translation>
 <translation id="4532845899244822526">Kausta valimine</translation>
 <translation id="454217142158335225">Saate suletud üksused uuesti avada hiljutiste vahelehtede või vahelehegruppide jaotistest. Teie kinnitatud vahelehti ei suleta.</translation>
-<translation id="4547181496285029457">Naasmine eelmisele vahelehele</translation>
 <translation id="4552042254369397518">Kopeerimine …</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Rohkem pääsuvõtmeid</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">Google’i rakendused</translation>
 <translation id="5506763544823940561">Salvesta pilt asukohta …</translation>
 <translation id="5511959326926949696">Erakordselt tõhus valikuline kaitse teie brauserile. Seda tuleks kasutada ainult juhul, kui arvate, et teid võidakse sihtida keeruka küberrünnakuga.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> h tagasi</translation>
 <translation id="5520668942302483373">Lahku grupist</translation>
 <translation id="5524590039848017563">Peamise tööriistariba ahendamise nupp</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} nõrk parool}other{{COUNT} nõrka parooli}}</translation>
@@ -2628,7 +2626,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="9099821309562615674">Veenduge, et tõlgitav tekst oleks selge ja asuks kaadris.</translation>
 <translation id="9100610230175265781">Parool on vajalik</translation>
 <translation id="91023216973987714">Makseviisid</translation>
-<translation id="9106655997975673326">Seadmest <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Ohustatud paroolide otsimine</translation>
 <translation id="9115035712231910133">Manustatud pilt {title}</translation>
 <translation id="9119764377203471454">Manuseid ei saa lisada.</translation>
@@ -2653,7 +2650,6 @@ Saate igal ajal uuesti alustada.</translation>
 <translation id="9183733013282108610">Inkognito režiimis otsing</translation>
 <translation id="9186762474139509529">Alusta logimist</translation>
 <translation id="9191031968346938109">Lisa …</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> p tagasi</translation>
 <translation id="9203093465376646297">Ülesanne jätkub</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Kohandatud sirvimiskogemuse jaoks teisaldage aadressiriba ülaservast allserva.</translation>

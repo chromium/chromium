@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Examiner vos données synchronisées</translation>
 <translation id="4532845899244822526">Sélectionner un dossier</translation>
 <translation id="454217142158335225">Vous pouvez rouvrir les éléments fermés depuis les sections "Onglets récents" ou "Groupes d'onglets". Vos onglets épinglés ne seront pas fermés.</translation>
-<translation id="4547181496285029457">Revenir au dernier onglet</translation>
 <translation id="4552042254369397518">Copie…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Plus de clés d'accès</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Applis Google</translation>
 <translation id="5506763544823940561">Enregistrer l'image dans…</translation>
 <translation id="5511959326926949696">Une protection facultative renforcée de votre navigateur. Nous vous recommandons de ne l'utiliser que si vous pensez être la cible d'une cyberattaque très sophistiquée.</translation>
-<translation id="5513681519188741830">Il y a <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Quitter le groupe</translation>
 <translation id="5524590039848017563">Bouton de la barre d'outils principale réduit</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} mot de passe peu sécurisé}one{{COUNT} mot de passe peu sécurisé}other{{COUNT} mots de passe peu sécurisés}}</translation>
@@ -2633,7 +2631,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9099821309562615674">Assurez-vous que le texte que vous traduisez est clair et bien cadré.</translation>
 <translation id="9100610230175265781">Phrase secrète requise</translation>
 <translation id="91023216973987714">Modes de paiement</translation>
-<translation id="9106655997975673326">Provenant de <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Pour vérifier la présence de mots de passe compromis</translation>
 <translation id="9115035712231910133">Image jointe {title}</translation>
 <translation id="9119764377203471454">Impossible d'ajouter les pièces jointes</translation>
@@ -2658,7 +2655,6 @@ Vous pouvez recommencer à tout moment.</translation>
 <translation id="9183733013282108610">Recherche en navigation privée</translation>
 <translation id="9186762474139509529">Démarrer la journalisation</translation>
 <translation id="9191031968346938109">Ajouter à…</translation>
-<translation id="9200875785104711666">Il y a <ph name="TIME" /> j</translation>
 <translation id="9203093465376646297">La tâche continue</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Déplacez la barre d'adresse du haut vers le bas pour une expérience de navigation personnalisée.</translation>

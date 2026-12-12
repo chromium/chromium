@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Переглянути синхронізовані дані</translation>
 <translation id="4532845899244822526">Вибрати папку</translation>
 <translation id="454217142158335225">Закриті вкладки й групи можна знову відкрити в розділах "Останні вкладки" й "Групи вкладок". Закріплені вкладки не закриються.</translation>
-<translation id="4547181496285029457">Повернутися на останню вкладку</translation>
 <translation id="4552042254369397518">Копіювання…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Інші ключі доступу</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Додатки Google</translation>
 <translation id="5506763544823940561">Зберегти зображення в…</translation>
 <translation id="5511959326926949696">Посилений захист веб-переглядача (необов’язково). Використовуйте цю функцію, лише якщо вважаєте, що можете стати жертвою потужної кібератаки.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> год тому</translation>
 <translation id="5520668942302483373">Вийти з групи</translation>
 <translation id="5524590039848017563">Згорнута кнопка на основній панелі інструментів</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} ненадійний пароль}one{{COUNT} ненадійний пароль}few{{COUNT} ненадійні паролі}many{{COUNT} ненадійних паролів}other{{COUNT} ненадійного пароля}}</translation>
@@ -2633,7 +2631,6 @@
 <translation id="9099821309562615674">Переконайтеся, що текст, який ви перекладаєте, чітко видно й він не виходить за межі кадру.</translation>
 <translation id="9100610230175265781">Потрібно вказати парольну фразу</translation>
 <translation id="91023216973987714">Способи оплати</translation>
-<translation id="9106655997975673326">З пристрою "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Перевіряйте, чи були ваші паролі зламані</translation>
 <translation id="9115035712231910133">Вкладене зображення "{title}"</translation>
 <translation id="9119764377203471454">Не вдалося долучити файли</translation>
@@ -2658,7 +2655,6 @@
 <translation id="9183733013282108610">Пошук в анонімному режимі</translation>
 <translation id="9186762474139509529">Почати запис у журналі</translation>
 <translation id="9191031968346938109">Додати в…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> дн. тому</translation>
 <translation id="9203093465376646297">Завдання виконується</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Щоб налаштувати веб-перегляд, ви можете перемістити адресний рядок згори вниз.</translation>

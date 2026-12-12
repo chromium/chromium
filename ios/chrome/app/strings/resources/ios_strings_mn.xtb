@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Синк хийсэн өгөгдлөө шалгах</translation>
 <translation id="4532845899244822526">Хавтас сонгох</translation>
 <translation id="454217142158335225">Та хаасан зүйлсийг саяхны таб эсвэл табын бүлэг хэсгээс дахин нээх боломжтой. Таны бэхэлсэн табуудыг хаахгүй.</translation>
-<translation id="4547181496285029457">Саяхны таб руу буцах</translation>
 <translation id="4552042254369397518">Хуулж байна…</translation>
 <translation id="4552089082226364758">Гэрэл</translation>
 <translation id="4553044860350038560">Бусад нэвтрэх түлхүүр</translation>
@@ -1437,7 +1436,6 @@
 <translation id="5501346139932663133">Google аппууд</translation>
 <translation id="5506763544823940561">Зургийг дараахад хадгалах…</translation>
 <translation id="5511959326926949696">Таны хөтчид зориулсан нэмэлт дээд зэргийн хамгаалалт. Үүнийг зөвхөн та маш нарийн төвөгтэй кибер халдлагын бай болсон гэж үзэж байвал ашиглах хэрэгтэй.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> цагийн өмнө</translation>
 <translation id="5520668942302483373">Бүлгээс гарах</translation>
 <translation id="5524590039848017563">Хураасан үндсэн самбарын товч</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{Сул {COUNT} нууц үг}other{Сул {COUNT} нууц үг}}</translation>
@@ -2635,7 +2633,6 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="9099821309562615674">Таны орчуулж буй текст тод бөгөөд хүрээнд байгаа эсэхийг нягтална уу.</translation>
 <translation id="9100610230175265781">Нэвтрэх үг шаардлагатай</translation>
 <translation id="91023216973987714">Төлбөрийн хэрэгсэл</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />"-с</translation>
 <translation id="9107664647686727385">Алдагдсан нууц үгнүүдийг шалгана</translation>
 <translation id="9115035712231910133">{title} зургийг хавсаргасан</translation>
 <translation id="9119764377203471454">Хавсралт нэмэх боломжгүй</translation>
@@ -2660,7 +2657,6 @@ Handoff-ыг Тохиргооны ерөнхий хэсэгт идэвхижүү
 <translation id="9183733013282108610">Нууцлалтай хайлт</translation>
 <translation id="9186762474139509529">Лог хийж эхлэх</translation>
 <translation id="9191031968346938109">Дараахад нэмэх…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> өдрийн өмнө</translation>
 <translation id="9203093465376646297">Даалгавар үргэлжилж байна</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Өөрчилсөн үзэх хэрэглээг авах бол хаяг оруулах хэсгээ дээрээс доош шилжүүлнэ үү.</translation>

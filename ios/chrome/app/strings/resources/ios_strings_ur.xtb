@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">اپنے مطابقت پذیر ڈیٹا کا جائزہ لیں</translation>
 <translation id="4532845899244822526">فولڈر منتخب کریں</translation>
 <translation id="454217142158335225">آپ حالیہ ٹیبز یا ٹیب گروپس کے سیکشنز سے بند آئٹمز کو دوبارہ کھول سکتے ہیں۔ آپ کے پن کردہ ٹیبز بند نہیں ہوں گے۔</translation>
-<translation id="4547181496285029457">حالیہ ٹیب میں واپس جائیں</translation>
 <translation id="4552042254369397518">کاپی ہو رہی ہے…</translation>
 <translation id="4552089082226364758">فلیش</translation>
 <translation id="4553044860350038560">مزید پاس کیز</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">‏‫Google ایپس</translation>
 <translation id="5506763544823940561">اس میں تصویر محفوظ کریں…</translation>
 <translation id="5511959326926949696">آپ کے براؤزر کے لیے انتہائی اختیاری تحفظ۔ اسے صرف اس صورت میں استعمال کیا جانا چاہیے جب آپ کو یقین ہو کہ آپ کو ایک انتہائی جدید سائبر حملے کے ذریعے ٹارگیٹ کیا جا سکتا ہے۔</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> گھنٹہ پہلے</translation>
 <translation id="5520668942302483373">گروپ چھوڑیں</translation>
 <translation id="5524590039848017563">بنیادی ٹول بار کا بٹن سکیڑا گیا</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} کمزور پاس ورڈ}other{{COUNT} کمزور پاس ورڈز}}</translation>
@@ -2633,7 +2631,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="9099821309562615674">یقینی بنائیں کہ آپ جس ٹیکسٹ کا ترجمہ کر رہے ہیں وہ صاف ہے اور فریم میں ہے۔</translation>
 <translation id="9100610230175265781">پاس فریز درکار ہے</translation>
 <translation id="91023216973987714">ادائیگی کے طریقے</translation>
-<translation id="9106655997975673326">منجانب "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">متاثرہ پاس ورڈز کیلئے چیک کریں</translation>
 <translation id="9115035712231910133">‏منسلک کردہ تصویر {title}</translation>
 <translation id="9119764377203471454">منسلکات کو شامل نہیں کیا جا سکا</translation>
@@ -2658,7 +2655,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="9183733013282108610">پوشیدگی تلاش</translation>
 <translation id="9186762474139509529">لاگ کرنا شروع کریں</translation>
 <translation id="9191031968346938109">اس میں شامل کریں…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> دن پہلے</translation>
 <translation id="9203093465376646297">ٹاسک جاری ہے</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">حسب ضرورت براؤزنگ کے تجربے کے لیے اپنے ایڈریس بار کو اوپر سے نیچے کی طرف سوئچ کریں۔</translation>

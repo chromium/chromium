@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Pregledajte sinhronizovane podatke</translation>
 <translation id="4532845899244822526">Izaberite folder</translation>
 <translation id="454217142158335225">Zatvorene stavke možete ponovo da otvorite u odeljcima Nedavne kartice ili Grupe kartica. Prikačene kartice se neće zatvoriti.</translation>
-<translation id="4547181496285029457">Vratite se na nedavnu karticu</translation>
 <translation id="4552042254369397518">Kopira se…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Još pristupnih ključeva</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google aplikacije</translation>
 <translation id="5506763544823940561">Sačuvaj sliku u…</translation>
 <translation id="5511959326926949696">Zaštita za pregledač koju treba da koristite samo u krajnjem slučaju. Treba da je koristite samo ako smatrate da ste možda ciljani veoma sofisticiranim sajber napadom.</translation>
-<translation id="5513681519188741830">pre <ph name="TIME" /> s</translation>
 <translation id="5520668942302483373">Izađi iz grupe</translation>
 <translation id="5524590039848017563">Skupljeno dugme primarne trake s alatkama</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} slaba lozinka}one{{COUNT} slaba lozinka}few{{COUNT} slabe lozinke}other{{COUNT} slabih lozinki}}</translation>
@@ -2633,7 +2631,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="9099821309562615674">Uverite se da je tekst koji prevodite jasan i u kadru.</translation>
 <translation id="9100610230175265781">Potrebna je pristupna fraza</translation>
 <translation id="91023216973987714">Načini plaćanja</translation>
-<translation id="9106655997975673326">Sa telefona <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Traže ugrožene lozinke</translation>
 <translation id="9115035712231910133">Priložena je slika {title}</translation>
 <translation id="9119764377203471454">Dodavanje priloga nije uspelo</translation>
@@ -2658,7 +2655,6 @@ Možete ponovo da ga pokrenete u bilo kom trenutku.</translation>
 <translation id="9183733013282108610">Pretraga bez arhiviranja</translation>
 <translation id="9186762474139509529">Pokreni evidentiranje</translation>
 <translation id="9191031968346938109">Dodaj u…</translation>
-<translation id="9200875785104711666">pre <ph name="TIME" /> d</translation>
 <translation id="9203093465376646297">Zadatak se nastavlja</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Prebacite traku za adresu od vrha do dna da biste imali prilagođeni doživljaj pregledanja.</translation>

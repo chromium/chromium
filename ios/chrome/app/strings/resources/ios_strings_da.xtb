@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Gennemgå dine synkroniserede data</translation>
 <translation id="4532845899244822526">Vælg mappe</translation>
 <translation id="454217142158335225">Du kan genåbne lukkede elementer via sektionerne Seneste faner eller Fanegrupper. Dine fastgjorte faner lukkes ikke.</translation>
-<translation id="4547181496285029457">Gå tilbage til den seneste fane</translation>
 <translation id="4552042254369397518">Kopierer…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Flere adgangsnøgler</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google-apps</translation>
 <translation id="5506763544823940561">Gem billede i…</translation>
 <translation id="5511959326926949696">Valgfri ekstrem beskyttelse af din browser. Funktionen bør kun bruges, hvis du mener, at du bliver udsat for et meget sofistikeret cyberangreb.</translation>
-<translation id="5513681519188741830">For <ph name="TIME" /> t. siden</translation>
 <translation id="5520668942302483373">Forlad gruppe</translation>
 <translation id="5524590039848017563">Den primære knap til værktøjslinjen er skjult</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} svag adgangskode}one{{COUNT} svag adgangskode}other{{COUNT} svage adgangskoder}}</translation>
@@ -2633,7 +2631,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="9099821309562615674">Sørg for, at den tekst, du oversætter, er tydelig og inden for rammen.</translation>
 <translation id="9100610230175265781">Adgangssætning kræves</translation>
 <translation id="91023216973987714">Betalingsmetoder</translation>
-<translation id="9106655997975673326">Fra "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Tjekker, om der er kompromitterede adgangskoder</translation>
 <translation id="9115035712231910133">Vedhæftet billede {title}</translation>
 <translation id="9119764377203471454">De vedhæftede filer kunne ikke tilføjes</translation>
@@ -2658,7 +2655,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="9183733013282108610">Søgning i inkognitotilstand</translation>
 <translation id="9186762474139509529">Start logføring</translation>
 <translation id="9191031968346938109">Føj til…</translation>
-<translation id="9200875785104711666">For <ph name="TIME" /> d. siden</translation>
 <translation id="9203093465376646297">Opgaven fortsætter</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Flyt adresselinjen fra toppen til bunden af skærmen for at få en tilpasset browseroplevelse.</translation>

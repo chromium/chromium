@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Праверыць сінхранізаваныя даныя</translation>
 <translation id="4532845899244822526">Выберыце папку</translation>
 <translation id="454217142158335225">Закрытыя элементы можна зноў адкрыць у раздзелах нядаўніх укладак або груп укладак. Замацаваныя ўкладкі не будуць закрыты.</translation>
-<translation id="4547181496285029457">Вярнуцца да апошняй укладкі</translation>
 <translation id="4552042254369397518">Ідзе капіраванне…</translation>
 <translation id="4552089082226364758">Флэш-даныя</translation>
 <translation id="4553044860350038560">Іншыя ключы доступу</translation>
@@ -1437,7 +1436,6 @@
 <translation id="5501346139932663133">Праграмы Google</translation>
 <translation id="5506763544823940561">Захаваць відарыс у…</translation>
 <translation id="5511959326926949696">Дадатковы ўзровень абароны для вашага браўзера. Яго варта выкарыстоўваць толькі тады, калі вы лічыце, што можаце стаць мэтай вельмі складанай кібератакі.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> гадз таму</translation>
 <translation id="5520668942302483373">Выйсці з групы</translation>
 <translation id="5524590039848017563">Кнопка згорнутай асноўнай панэлі інструментаў</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} ненадзейны пароль}one{{COUNT} ненадзейны пароль}few{{COUNT} ненадзейныя паролі}many{{COUNT} ненадзейных пароляў}other{{COUNT} ненадзейнага пароля}}</translation>
@@ -2635,7 +2633,6 @@
 <translation id="9099821309562615674">Упэўніцеся, што тэкст, які вы хочаце перакласці, знаходзіцца ў кадры і добра бачны.</translation>
 <translation id="9100610230175265781">Патрабуецца фраза-пароль</translation>
 <translation id="91023216973987714">Спосабы аплаты</translation>
-<translation id="9106655997975673326">З прылады "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Праверка наяўнасці раскрытых пароляў</translation>
 <translation id="9115035712231910133">Далучаны відарыс "{title}"</translation>
 <translation id="9119764377203471454">Не ўдаецца дадаць далучэнні</translation>
@@ -2660,7 +2657,6 @@
 <translation id="9183733013282108610">Пошук у рэжыме інкогніта</translation>
 <translation id="9186762474139509529">Пачаць вядзенне журнала</translation>
 <translation id="9191031968346938109">Дадаць у…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> сут таму</translation>
 <translation id="9203093465376646297">Выкананне задачы працягваецца</translation>
 <translation id="9203116392574189331">Перадача вэб-сайта</translation>
 <translation id="9203951165704618409">Вы можаце перамясціць адрасны радок зверху ўніз для больш зручнага прагляду.</translation>

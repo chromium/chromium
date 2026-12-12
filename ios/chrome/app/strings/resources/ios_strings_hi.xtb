@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">सिंक किए गए डेटा को कंट्रोल करें</translation>
 <translation id="4532845899244822526">फ़ोल्डर चुनें</translation>
 <translation id="454217142158335225">बंद किए गए टैब को 'हाल ही के टैब' या 'टैब ग्रुप' सेक्शन में जाकर फिर से खोला जा सकता है. पिन किए गए टैब बंद नहीं किए जाएंगे.</translation>
-<translation id="4547181496285029457">हाल ही में खोले गए टैब पर वापस जाएं</translation>
 <translation id="4552042254369397518">कॉपी किया जा रहा है…</translation>
 <translation id="4552089082226364758">फ़्लैश</translation>
 <translation id="4553044860350038560">और पासकी</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google ऐप्लिकेशन</translation>
 <translation id="5506763544823940561">इमेज को इसमें सेव करें…</translation>
 <translation id="5511959326926949696">आपके ब्राउज़र के लिए कड़ी सुरक्षा के विकल्प. इसका इस्तेमाल सिर्फ़ तब करें, जब लगे कि आपको टारगेट करने के लिए, हद से ज़्यादा जटिल और विकसित सायबर हमला किया जा सकता है.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> घंटे पहले</translation>
 <translation id="5520668942302483373">ग्रुप छोड़ें</translation>
 <translation id="5524590039848017563">मुख्य टूलबार बटन को छोटा किया गया</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} कमज़ोर पासवर्ड मिला}one{{COUNT} कमज़ोर पासवर्ड मिला}other{{COUNT} कमज़ोर पासवर्ड मिले}}</translation>
@@ -2633,7 +2631,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="9099821309562615674">पक्का करें कि आपको जिस टेक्स्ट का अनुवाद चाहिए वह फ़्रेम में हो और साफ़-साफ़ दिख रहा हो.</translation>
 <translation id="9100610230175265781">पासफ़्रेज़ ज़रूरी है</translation>
 <translation id="91023216973987714">पेमेंट के तरीके</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" से</translation>
 <translation id="9107664647686727385">देखें कि पासवर्ड हैक या चोरी तो नहीं हुआ है</translation>
 <translation id="9115035712231910133">अटैच की गई इमेज {title}</translation>
 <translation id="9119764377203471454">अटैचमेंट नहीं जोड़े जा सके</translation>
@@ -2658,7 +2655,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="9183733013282108610">गुप्त मोड में खोजें</translation>
 <translation id="9186762474139509529">लॉग इन करना शुरू करें</translation>
 <translation id="9191031968346938109">इनमें जोड़ें…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> दिन पहले</translation>
 <translation id="9203093465376646297">टास्क जारी रहा</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">पसंद के मुताबिक ब्राउज़िंग अनुभव पाने के लिए, पता बार को ऊपर से नीचे ले जाएं.</translation>

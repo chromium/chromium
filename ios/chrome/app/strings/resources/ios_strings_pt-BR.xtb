@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Revisar dados sincronizados</translation>
 <translation id="4532845899244822526">Escolher pasta</translation>
 <translation id="454217142158335225">Você pode reabrir itens fechados nas seções de guias recentes ou de grupos de guias. As guias fixadas não serão fechadas.</translation>
-<translation id="4547181496285029457">Voltar à guia recente</translation>
 <translation id="4552042254369397518">Copiando…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Mais chaves de acesso</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Apps do Google</translation>
 <translation id="5506763544823940561">Salvar imagem em…</translation>
 <translation id="5511959326926949696">Proteção extrema e opcional para o navegador. Só use esse modo se você achar que pode ser alvo de ataques cibernéticos altamente sofisticados.</translation>
-<translation id="5513681519188741830"><ph name="TIME" />h atrás</translation>
 <translation id="5520668942302483373">Sair do grupo</translation>
 <translation id="5524590039848017563">Botão principal da barra de ferramentas fechado</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} senha fraca}one{{COUNT} senha fraca}other{{COUNT} senhas fracas}}</translation>
@@ -2633,7 +2631,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="9099821309562615674">Confira se o texto que você está traduzindo está nítido e enquadrado.</translation>
 <translation id="9100610230175265781">Senha longa necessária</translation>
 <translation id="91023216973987714">Formas de pagamento</translation>
-<translation id="9106655997975673326">De "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Veja se há senhas comprometidas</translation>
 <translation id="9115035712231910133">Imagem anexada {title}</translation>
 <translation id="9119764377203471454">Não foi possível adicionar anexos</translation>
@@ -2658,7 +2655,6 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="9183733013282108610">Pesquisa anônima</translation>
 <translation id="9186762474139509529">Iniciar registro</translation>
 <translation id="9191031968346938109">Adicionar a…</translation>
-<translation id="9200875785104711666"><ph name="TIME" />d atrás</translation>
 <translation id="9203093465376646297">A tarefa continuou</translation>
 <translation id="9203116392574189331">Transição</translation>
 <translation id="9203951165704618409">Mude sua barra de endereço da parte de cima para a parte de baixo da tela e tenha uma experiência de navegação personalizada.</translation>

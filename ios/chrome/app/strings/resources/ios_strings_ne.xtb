@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">आफ्नो सिंक गरिएको डेटाको समीक्षा गर्नुहोस्</translation>
 <translation id="4532845899244822526">फोल्डर छान्नुहोस्</translation>
 <translation id="454217142158335225">तपाईं हालसालै खोलिएका ट्याब वा ट्याब समूहहरू खण्डमा गई बन्द गरिएका सामग्रीहरू फेरि खोल्न सक्नुहुन्छ। तपाईंका पिन गरिएका ट्याबहरू बन्द गरिने छैनन्।</translation>
-<translation id="4547181496285029457">भर्खरै खोलिएको ट्याबमा जानुहोस्</translation>
 <translation id="4552042254369397518">कपी गरिँदै छ…</translation>
 <translation id="4552089082226364758">फ्ल्यास</translation>
 <translation id="4553044860350038560">थप पासकीहरू</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google एपहरू</translation>
 <translation id="5506763544823940561">यो फोटो यसमा सेभ गर्नुहोस्…</translation>
 <translation id="5511959326926949696">तपाईंको ब्राउजरको उच्च सुरक्षाका लागि ऐच्छिक सेटिङ तपाईंलाई आफू अत्यन्तै जटिल प्रकृतिको लक्षित साइबर आक्रमणको जोखिममा छु जस्तो लाग्छ भने मात्र यो सेटिङ प्रयोग गर्नुहोला।</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> घन्टाअघि</translation>
 <translation id="5520668942302483373">समूह छाड्नुहोस्</translation>
 <translation id="5524590039848017563">मुख्य टुलबारको बटन कोल्याप्स गरिएको छ</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} वटा कमजोर पासवर्ड भेटियो}other{{COUNT} वटा कमजोर पासवर्ड भेटिए}}</translation>
@@ -2633,7 +2631,6 @@
 <translation id="9099821309562615674">तपाईंले अनुवाद गरिरहनुभएको टेक्स्ट स्पष्ट र फ्रेमभित्र छ भन्ने कुरा सुनिश्चित गर्नुहोस्।</translation>
 <translation id="9100610230175265781">पासफ्रेज आवश्यक छ</translation>
 <translation id="91023216973987714">भुक्तानी विधिहरू</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" मा भएको</translation>
 <translation id="9107664647686727385">अरूले पासवर्डहरू देखेका छन् कि छैनन् भनी जाँच्नुहोस्</translation>
 <translation id="9115035712231910133">एट्याच गरिएको फोटो {title}</translation>
 <translation id="9119764377203471454">एट्याचमेन्टहरू हाल्न सकिएन</translation>
@@ -2658,7 +2655,6 @@
 <translation id="9183733013282108610">इन्कोग्निटो खोज</translation>
 <translation id="9186762474139509529">लग गर्न थाल्नुहोस्</translation>
 <translation id="9191031968346938109">यहाँ हाल्नुहोस्…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> दिनअघि</translation>
 <translation id="9203093465376646297">कार्य जारी छ</translation>
 <translation id="9203116392574189331">ह्यान्डअफ</translation>
 <translation id="9203951165704618409">कस्टमाइज गरिएको ब्राउजिङ अनुभव प्राप्त गर्न एड्रेस बारलाई स्क्रिनको सिरानबाट सारेर तलपट्टि लैजानुहोस्।</translation>

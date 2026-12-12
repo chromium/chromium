@@ -182,12 +182,14 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1176471985365269981">Nuk lejohen të modifikojnë skedarët ose dosjet në pajisjen tënde</translation>
 <translation id="1177548198167638471">Mos pyet përsëri</translation>
 <translation id="1177863135347784049">E personalizuar</translation>
+<translation id="1177936198506050342">Lidhja dështoi (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Lejohet të lexojë dhe të ndryshojë këtë sajt</translation>
 <translation id="1178581264944972037">Pauzë</translation>
 <translation id="117916940443676133">Çelësi yt i sigurisë nuk është i mbrojtur me një kod PIN. Për të menaxhuar të dhënat e identifikimit, në fillim krijo një kod PIN.</translation>
 <translation id="1179400851034021914">IBAN është i pavlefshëm</translation>
 <translation id="118057123461613219">Kursime shumë të mëdha</translation>
 <translation id="1181037720776840403">Hiq</translation>
+<translation id="1182836053331840193">Të fshehura. Gjej miniaplikacionet te "Personalizo Chrome"</translation>
 <translation id="1184037892196730210">Ekrani nuk mund të transmetohet</translation>
 <translation id="1187214683155615962">Sinjalizim për problem të performancës</translation>
 <translation id="1187722533808055681">Zgjimet nga gjendja e qetë</translation>
@@ -967,6 +969,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2051669996101374349">Përdor HTTPS kur është e mundur dhe merr paralajmërime para ngarkimit të sajteve që nuk e mbështesin atë. Nuk mund ta ndryshosh këtë cilësim sepse ke të aktivizuar "Mbrojtjen e përparuar".</translation>
 <translation id="2052353138844549871">Përdorimi i Gemini Enterprise me një profil të pamenaxhuar mund të mos rekomandohet</translation>
 <translation id="2052723746739622752">Zhgozhdo Gemini</translation>
+<translation id="2054657007637467767">Shërbimi nuk ofrohet; provo përsëri më vonë.</translation>
 <translation id="2061366302742593739">Nuk ka asgjë për të shfaqur</translation>
 <translation id="2061589908388230480">Nëse Chromium gjen një nga fjalëkalimet e tua në një nxjerrje të paautorizuar të të dhënave publike, "Menaxheri i fjalëkalimeve i Google" mund të ofrojë ta ndryshojë fjalëkalimin tënd për ty kur të jesh i identifikuar. <ph name="BEGIN_LINK" />Më shumë rreth ndryshimit automatik të fjalëkalimit<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Fshiji të dhënat kur mbyll të gjitha dritaret. Të dhënat trajtohen njëlloj si sajti që po shikon</translation>
@@ -1934,6 +1937,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="3109161228145689140">privat, anonim, fshehur, sekret, siguria, mbrojtja nga gjurmimi, kukit, pastro, memoria specifike, hap dritaren e fshehtë</translation>
 <translation id="3109206895301430738">Grupet e ruajtura të skedave</translation>
 <translation id="3109724472072898302">Palosur</translation>
+<translation id="3111160012329776038">Bëje këtë faqe tënden</translation>
 <translation id="3112378005171663295">Palos</translation>
 <translation id="3112532142993641404">Për të marrë skedat nga pajisjet e tua të tjera, identifikohu dhe sinkronizo historikun. Do të marrësh gjithashtu faqeshënuesit dhe më shumë në të gjitha pajisjet e tua. Mund ta ndalosh sinkronizimin në çdo kohë te cilësimet. Google mund t'i personalizojë "Kërko" dhe shërbimet e tjera bazuar në historikun tënd.</translation>
 <translation id="311347022006935575">Kjo skedë u shtua</translation>
@@ -2474,6 +2478,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="3666196264870170605">Hedhja e të dhënave të korrigjimit për kontrolluesit NIC të WiFi të Intel</translation>
 <translation id="3666971425390608309">Shkarkimi u vendos në pauzë: <ph name="FILE_NAME" /></translation>
 <translation id="3667189852455120515">Përdor grupet e skedave në <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Mbaji kërkimet, planet dhe shënimet e tua vetëm një shikim larg.</translation>
 <translation id="3668703890943804691">Detyra ndaloi</translation>
 <translation id="3670113805793654926">Pajisjet nga çdo shitës</translation>
 <translation id="3670159164851218963">Historiku i "Modalitetit të IA-së"</translation>
@@ -2893,6 +2898,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Cilësimet u ruajtën. Sinkronizimi filloi.</translation>
+<translation id="4091346685368677743">Ndaj me audion e sistemit. Kjo pajisje do të vendoset në heshtje për të parandaluar komentet.</translation>
 <translation id="4092709865241032354">Për të ndihmuar që "Menaxheri i fjalëkalimeve i Google" të ruajë informacionet e tua të identifikimit, shto emrin tënd të përdoruesit për këtë sajt</translation>
 <translation id="4093955363990068916">Skedari lokal:</translation>
 <translation id="4095425503313512126">Shfletimi dhe kërkimi është më i shpejtë</translation>
@@ -4188,6 +4194,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5541091577812545428">Fjalëkalimi nuk u ndryshua</translation>
 <translation id="5542132724887566711">Profili</translation>
 <translation id="5543983818738093899">Po kontrollon për statusin...</translation>
+<translation id="5544910982070988770">Dita jote në karta</translation>
 <translation id="554517701842997186">Interpretuesi</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Shto një skedë te grupi}other{Shto skeda te grupi}}</translation>
 <translation id="554535686826424776">Gjej kuponë</translation>
@@ -5130,6 +5137,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="6602937173026466876">Qasja te printerët e tu</translation>
 <translation id="6603185457265641428">Zgjidh nëse historiku do të sinkronizohet</translation>
 <translation id="6605847144724004692">Nuk është vlerësuar ende nga asnjë përdorues.</translation>
+<translation id="6607616419565585433">Kredenciale të pavlefshme (kredencialet u refuzuan nga serveri).</translation>
 <translation id="6607831829715835317">Vegla të tj&amp;era</translation>
 <translation id="6608725880745776452">Merr fjalëkalimet e tua etj. nga <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Të dhënat e identifikimit do të ruhen në këtë pajisje pasi të dalësh nga modaliteti "I fshehtë". Do të mund të identifikohesh në këtë faqe interneti me pajisjen tënde përsëri.</translation>
@@ -5486,6 +5494,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="697312151395002334">Lejohen të dërgojnë dritare kërcyese dhe të përdorin ridrejtimet</translation>
 <translation id="69739764870135975">Nëse Google është gjithashtu motori yt i parazgjedhur i kërkimit, do të shohësh sugjerime më të mira dhe të përshtatshme me kontekstin</translation>
 <translation id="6975703659587052829">përditësim i rëndësishëm sigurie</translation>
+<translation id="6977072448896632778">Kërkesa u anulua.</translation>
 <translation id="6978121630131642226">Motorët e kërkimit</translation>
 <translation id="6979041727349121225">Kursyesi i energjisë</translation>
 <translation id="6979044105893951891">Hap dhe dil nga sesionet e menaxhuara për vizitorët</translation>
@@ -5985,6 +5994,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="749028671485790643">Personi <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Kontrollo fjalëkalimet e mbetura</translation>
 <translation id="7493355200491857618">Identifikuesit e përmbajtjes së mbrojtur nuk lejohen</translation>
+<translation id="7496914811650928195">Kërkimi dhe shkurtoret</translation>
 <translation id="7497981768003291373">Nuk ke evidenca teksti WebRTC të regjistruara së fundi.</translation>
 <translation id="7502220299952823578">Shto te lista "Mbaji gjithmonë aktive këto sajte"</translation>
 <translation id="7502528909759062987">Vendos në pauzë transmetimin e skedës te <ph name="DEVICE_NAME" /></translation>
@@ -6946,6 +6956,7 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8564894539416715395">Faqja e skedës së re</translation>
 <translation id="8565021320663436446">Të hiqet <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Fjalëkalimi i ri u mor</translation>
+<translation id="8567071953506976243">Shfleto miniaplikacionet</translation>
 <translation id="8569682776816196752">Nuk u gjet asnjë destinacion</translation>
 <translation id="857026972772582291">Politikat e <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">4 javët e fundit</translation>

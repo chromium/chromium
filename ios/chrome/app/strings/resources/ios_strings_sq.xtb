@@ -646,6 +646,7 @@
 <translation id="2965594942405840553">Ky veprim nuk mund të zhbëhet</translation>
 <translation id="2969979262385602596">Nuk mund të identifikohej. Provo përsëri.</translation>
 <translation id="2975761176769946178">Kërkohet një URL</translation>
+<translation id="2976021065742004496">Bli, planifiko dhe pyet për çdo gjë në faqen tënde</translation>
 <translation id="297667759942911166">Bashkëpuno në grupet e skedave</translation>
 <translation id="2986080119218811913">Kthehu në <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Për të përdorur Gemini në Chrome, identifikohu në Chrome me "Llogarinë tënde të Google"</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">Mbrojtje e mundësuar nga IA-ja dhe në kohë reale nga sajtet, shkarkimet dhe shtesat e rrezikshme që bazohet në të dhënat e tua të shfletimit që dërgohen te Google</translation>
 <translation id="4231395118547300571">Njoftimet e "Kontrollit të sigurisë" janë aktivizuar</translation>
 <translation id="4232817129213135694">Konfiguro çelësat e kalimit për këtë pajisje</translation>
+<translation id="4235373062340853035">Pyet për çdo gjë në faqen tënde</translation>
 <translation id="4237377247299956313">Trokit <ph name="BEGIN_BOLD" />Aplikacionin e parazgjedhur të shfletuesit<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Ruaj numrin e udhëtarit të njohur</translation>
 <translation id="4241893428331130998">Nuk ka çelësa kalimi apo fjalëkalime të ruajtura</translation>
@@ -1118,7 +1120,6 @@
 <translation id="452750746583162491">Rishiko të dhënat e tua të sinkronizuara</translation>
 <translation id="4532845899244822526">Zgjidh dosjen</translation>
 <translation id="454217142158335225">Mund t'i hapësh përsëri artikujt e mbyllur nga seksionet e skedave të fundit ose grupeve të skedave. Skedat e tua të gozhduara nuk do të mbyllen.</translation>
-<translation id="4547181496285029457">Kthehu te skeda e fundit</translation>
 <translation id="4552042254369397518">Po kopjohet…</translation>
 <translation id="4552089082226364758">Blici</translation>
 <translation id="4553044860350038560">Më shumë çelësa kalimi</translation>
@@ -1434,7 +1435,6 @@
 <translation id="5501346139932663133">Aplikacionet e Google</translation>
 <translation id="5506763544823940561">Ruaj imazhin në…</translation>
 <translation id="5511959326926949696">Mbrojtja ekstreme opsionale për shfletuesin tënd. Duhet të përdoret vetëm nëse beson se mund të jesh objektiv i një sulmi kibernetik shumë të sofistikuar.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> orë më parë</translation>
 <translation id="5520668942302483373">Largohu nga grupi</translation>
 <translation id="5524590039848017563">Butoni i shiritit kryesor të veglave u palos</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} fjalëkalim i dobët}other{{COUNT} fjalëkalime të dobëta}}</translation>
@@ -1469,6 +1469,7 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="5613297089029360427">Rendit sipas "Më të fundit"</translation>
 <translation id="561349411957324076">Përfundoi</translation>
 <translation id="5614553682702429503">Të ruhet fjalëkalimi?</translation>
+<translation id="5614666236296939157">Kërkimi automatik</translation>
 <translation id="5617769621178348890">Hap në aplikacionin Files</translation>
 <translation id="5619871095170816857">Kjo kartë shfaq skedën e hapur të përdorur për herë të fundit në të gjitha pajisjet e tua të sinkronizuara brenda 24 orëve të fundit.</translation>
 <translation id="5624120631404540903">Menaxho fjalëkalimet</translation>
@@ -1979,6 +1980,7 @@ Për të vazhduar nga kompjuteri, kalo te <ph name="OTHER_EMAIL" />. Do të marr
 <translation id="7154417656353909837">Hiq adresat</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sinkronizo faqeshënuesit, historikun etj. në të gjitha pajisjet</translation>
+<translation id="7164359352230417740">Krahaso dhe përmblidh nëpër disa skeda</translation>
 <translation id="7165323152084385463">Numri VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> lejohet të përdorë kamerën tënde sa herë që ti viziton këtë sajt</translation>
 <translation id="7173114856073700355">Hap cilësimet</translation>
@@ -2335,6 +2337,7 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="8233237502828137700">Mbyll promovimin në banderolë</translation>
 <translation id="823339794112333264">Aktivizo mikrofonin</translation>
 <translation id="8244387390464017490">Personalizo faqen e skedës së re</translation>
+<translation id="824542549449245880">Mbyll Gemini</translation>
 <translation id="8250920743982581267">Dokumentet</translation>
 <translation id="8258734532103758067">I kam eksportuar të dhënat e mia</translation>
 <translation id="8258999165172757081">U shtua</translation>
@@ -2628,7 +2631,6 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="9099821309562615674">Sigurohu që teksti që po përkthen të jetë i qartë dhe në kuadër</translation>
 <translation id="9100610230175265781">Kërkohet shprehja e kalimit</translation>
 <translation id="91023216973987714">Mënyrat e pagesës</translation>
-<translation id="9106655997975673326">Nga "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Kontrollo për fjalëkalime të komprometuara</translation>
 <translation id="9115035712231910133">Imazhi i bashkëngjitur "{title}"</translation>
 <translation id="9119764377203471454">Bashkëngjitjet nuk mund të shtohen</translation>
@@ -2653,7 +2655,6 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="9183733013282108610">Kërkimi "I fshehtë"</translation>
 <translation id="9186762474139509529">Fillo regjistrimin</translation>
 <translation id="9191031968346938109">Shto në…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> ditë më parë</translation>
 <translation id="9203093465376646297">Detyra vazhdon</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Kaloje shiritin e adresave nga kreu në fund të ekranit për një përvojë të personalizuar të shfletimit.</translation>

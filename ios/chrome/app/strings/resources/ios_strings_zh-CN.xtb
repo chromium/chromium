@@ -646,6 +646,7 @@
 <translation id="2965594942405840553">此操作无法撤销</translation>
 <translation id="2969979262385602596">登录失败，请稍后重试。</translation>
 <translation id="2975761176769946178">必须提供网址</translation>
+<translation id="2976021065742004496">购物、规划，以及就网页内容提问</translation>
 <translation id="297667759942911166">在标签页分组中协作</translation>
 <translation id="2986080119218811913">返回 <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">如需使用 Chrome 中的 Gemini，请使用您的 Google 账号登录 Chrome</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">根据系统向 Google 发送的浏览数据，实时提供 AI 赋能的保护，防范危险的网站、下载内容和扩展程序</translation>
 <translation id="4231395118547300571">安全检查通知已开启</translation>
 <translation id="4232817129213135694">为此设备设置通行密钥</translation>
+<translation id="4235373062340853035">就网页内容提问</translation>
 <translation id="4237377247299956313">点按<ph name="BEGIN_BOLD" />默认浏览器应用<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">保存已知旅客编号</translation>
 <translation id="4241893428331130998">未保存密码和通行密钥</translation>
@@ -1118,7 +1120,6 @@
 <translation id="452750746583162491">查看您已同步的数据</translation>
 <translation id="4532845899244822526">选择文件夹</translation>
 <translation id="454217142158335225">您可以从最近打开的标签页或标签页分组部分重新打开已关闭的项。固定标签页不会关闭。</translation>
-<translation id="4547181496285029457">返回到最近打开的标签页</translation>
 <translation id="4552042254369397518">正在复制…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">更多通行密钥</translation>
@@ -1434,7 +1435,6 @@
 <translation id="5501346139932663133">Google 应用</translation>
 <translation id="5506763544823940561">将图片保存到…</translation>
 <translation id="5511959326926949696">这是一种可选的浏览器保护措施，较为极端。除非您认为自己可能会遭受极其复杂的网络攻击，否则不建议使用此选项。</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> 小时前</translation>
 <translation id="5520668942302483373">退出分组</translation>
 <translation id="5524590039848017563">已收起主工具栏按钮</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{有 {COUNT} 个安全系数低的密码}other{有 {COUNT} 个安全系数低的密码}}</translation>
@@ -1469,6 +1469,7 @@
 <translation id="5613297089029360427">按新近度排序</translation>
 <translation id="561349411957324076">已完成</translation>
 <translation id="5614553682702429503">要保存密码吗？</translation>
+<translation id="5614666236296939157">自动搜索</translation>
 <translation id="5617769621178348890">在“文件”应用中打开</translation>
 <translation id="5619871095170816857">此卡片会显示过去 24 小时内您在所有同步设备上最后使用的处于打开状态的标签页。</translation>
 <translation id="5624120631404540903">管理密码</translation>
@@ -1979,6 +1980,7 @@
 <translation id="7154417656353909837">移除地址</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">将您的书签、历史记录等信息同步到所有设备上</translation>
+<translation id="7164359352230417740">跨多个标签页比较和总结</translation>
 <translation id="7165323152084385463">车辆识别码</translation>
 <translation id="7171738306460065883">每当您访问 <ph name="SITE_DOMAIN" /> 时，此网站都可以使用您的摄像头</translation>
 <translation id="7173114856073700355">打开“设置”</translation>
@@ -2335,6 +2337,7 @@
 <translation id="8233237502828137700">关闭横幅宣传内容</translation>
 <translation id="823339794112333264">开启麦克风</translation>
 <translation id="8244387390464017490">自定义新标签页页面</translation>
+<translation id="824542549449245880">关闭 Gemini</translation>
 <translation id="8250920743982581267">文档</translation>
 <translation id="8258734532103758067">数据已导出</translation>
 <translation id="8258999165172757081">已添加</translation>
@@ -2628,7 +2631,6 @@
 <translation id="9099821309562615674">请确保要翻译的文字清晰可辨且位于画面内。</translation>
 <translation id="9100610230175265781">必须提供密码</translation>
 <translation id="91023216973987714">支付方式</translation>
-<translation id="9106655997975673326">来自“<ph name="SOURCE_DEVICE" />”</translation>
 <translation id="9107664647686727385">检查是否有已泄露的密码</translation>
 <translation id="9115035712231910133">已附加图片“{title}”</translation>
 <translation id="9119764377203471454">无法添加附件</translation>
@@ -2653,7 +2655,6 @@
 <translation id="9183733013282108610">无痕搜索</translation>
 <translation id="9186762474139509529">开始日志记录</translation>
 <translation id="9191031968346938109">添加到…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> 天前</translation>
 <translation id="9203093465376646297">任务继续</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">您可以将地址栏从顶部移至底部，获享个性化的浏览体验。</translation>

@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Синхрондалған деректерді қарау</translation>
 <translation id="4532845899244822526">Қалтаны таңдау</translation>
 <translation id="454217142158335225">Жабылған элементтерді соңғы қойындылар немесе қойындылар топтары бөлімдерінен қайта ашуға болады. Бекітілген қойындылар жабылмайды.</translation>
-<translation id="4547181496285029457">Соңғы қойындыға оралу</translation>
 <translation id="4552042254369397518">Көшірілуде…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Басқа кіру кілттері</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google қолданбалары</translation>
 <translation id="5506763544823940561">Суретті сақтау орны…</translation>
 <translation id="5511959326926949696">Браузеріңіз үшін аса маңызды қосымша қорғаныс. Өте күрделі кибершабуылға ұшырауыңыз мүмкін деп ойласаңыз ғана оны пайдалану керек.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> сағ бұрын</translation>
 <translation id="5520668942302483373">Топтан шығу</translation>
 <translation id="5524590039848017563">Жиылған негізгі құралдар тақтасының түймесі</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{Оңай {COUNT} құпия сөз бар.}other{Оңай {COUNT} құпия сөз бар.}}</translation>
@@ -2633,7 +2631,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="9099821309562615674">Аударатын мәтіннің анық екенін және кадрға сыйып тұрғанын тексеріңіз.</translation>
 <translation id="9100610230175265781">Құпия фраза қажет</translation>
 <translation id="91023216973987714">Төлеу әдістері</translation>
-<translation id="9106655997975673326">Соңғы синхрондалған құрылғы: "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Құпия сөздер ұрланбағанын тексереді.</translation>
 <translation id="9115035712231910133">Тіркелген сурет: {title}</translation>
 <translation id="9119764377203471454">Тіркемелер қосу мүмкін емес.</translation>
@@ -2658,7 +2655,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="9183733013282108610">Инкогнито режимінде іздеу</translation>
 <translation id="9186762474139509529">Тіркеуді бастау</translation>
 <translation id="9191031968346938109">Мына жерге қосу…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> күн бұрын</translation>
 <translation id="9203093465376646297">Тапсырма жалғасады</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Шолу тәжірибесін бейімдеу үшін мекенжай жолағын жоғарыдан төменге ауыстыруға болады.</translation>

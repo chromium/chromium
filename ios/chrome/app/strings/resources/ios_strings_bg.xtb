@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Преглед на синхронизираните ви данни</translation>
 <translation id="4532845899244822526">Избиране на папка</translation>
 <translation id="454217142158335225">Можете да отворите отново затворените елементи от секциите „Скорошни раздели“ или „Групи раздели“. Фиксираните ви раздели няма да бъдат затворени.</translation>
-<translation id="4547181496285029457">Назад към най-скорошния раздел</translation>
 <translation id="4552042254369397518">Копира се…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Още ключове за достъп</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Приложения от Google</translation>
 <translation id="5506763544823940561">Запазване на изображението във…</translation>
 <translation id="5511959326926949696">Изключителна защита за браузъра ви, която можете да използвате по избор. Възползвайте се от нея само ако смятате, че може да сте обект на добре обмислена кибератака.</translation>
-<translation id="5513681519188741830">Преди <ph name="TIME" /> ч</translation>
 <translation id="5520668942302483373">Напускане на групата</translation>
 <translation id="5524590039848017563">Свит бутон в основната лента с инструменти</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} ненадеждна парола}other{{COUNT} ненадеждни пароли}}</translation>
@@ -2633,7 +2631,6 @@
 <translation id="9099821309562615674">Проверете дали текстът, който превеждате, се вижда ясно и дали е в кадър.</translation>
 <translation id="9100610230175265781">Изисква се пропуск</translation>
 <translation id="91023216973987714">Начини на плащане</translation>
-<translation id="9106655997975673326">От <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Проверка за компрометирани пароли</translation>
 <translation id="9115035712231910133">Прикачено изображение: {title}</translation>
 <translation id="9119764377203471454">Прикачените файлове не могат да бъдат добавени</translation>
@@ -2658,7 +2655,6 @@
 <translation id="9183733013282108610">Търсене в режим „инкогнито“</translation>
 <translation id="9186762474139509529">Стартиране на регистрирането</translation>
 <translation id="9191031968346938109">Добавяне към…</translation>
-<translation id="9200875785104711666">Преди <ph name="TIME" /> дни</translation>
 <translation id="9203093465376646297">Задачата продължава</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Превключете адресната лента от горната към долната част за персонализирано сърфиране.</translation>

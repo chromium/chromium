@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Gjennomgå de synkroniserte dataene dine</translation>
 <translation id="4532845899244822526">Velg en mappe</translation>
 <translation id="454217142158335225">Du kan gjenåpne lukkede elementer fra Nylige faner- eller Fanegrupper-delen. De festede fanene dine lukkes ikke.</translation>
-<translation id="4547181496285029457">Gå tilbake til nylig fane</translation>
 <translation id="4552042254369397518">Kopierer …</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Flere passnøkler</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google-apper</translation>
 <translation id="5506763544823940561">Lagre bildet i…</translation>
 <translation id="5511959326926949696">Ekstrem, valgfri beskyttelse for nettleseren din. Den skal bare brukes hvis du mener at du kan bli offer for et svært sofistikert cyberangrep.</translation>
-<translation id="5513681519188741830">For <ph name="TIME" /> t siden</translation>
 <translation id="5520668942302483373">Forlat gruppen</translation>
 <translation id="5524590039848017563">Skjult hovedknapp på verktøylinjen</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} svakt passord}other{{COUNT} svake passord}}</translation>
@@ -2633,7 +2631,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="9099821309562615674">Sørg for at teksten du vil oversette, er tydelig og innenfor rammen.</translation>
 <translation id="9100610230175265781">Det kreves en passordfrase</translation>
 <translation id="91023216973987714">Betalingsmåter</translation>
-<translation id="9106655997975673326">Fra «<ph name="SOURCE_DEVICE" />»</translation>
 <translation id="9107664647686727385">Sjekk om du har passord som er utsatt for sikkerhetsbrudd</translation>
 <translation id="9115035712231910133">Vedlagt bilde {title}</translation>
 <translation id="9119764377203471454">Kan ikke legge til vedlegg</translation>
@@ -2658,7 +2655,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="9183733013282108610">Inkognitosøk</translation>
 <translation id="9186762474139509529">Start loggføring</translation>
 <translation id="9191031968346938109">Legg til i…</translation>
-<translation id="9200875785104711666">for <ph name="TIME" /> d siden</translation>
 <translation id="9203093465376646297">Oppgaven fortsetter</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Flytt adressefeltet fra toppen til bunnen for å tilpasse surfeopplevelsen.</translation>

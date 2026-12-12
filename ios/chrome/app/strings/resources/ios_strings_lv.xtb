@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Pārskatīt sinhronizētos datus</translation>
 <translation id="4532845899244822526">Mapes izvēlēšanās</translation>
 <translation id="454217142158335225">Varat atkārtoti atvērt aizvērtos vienumus no nesen atvērto ciļņu vai ciļņu grupu sadaļām. Jūsu piespraustās cilnes netiks aizvērtas.</translation>
-<translation id="4547181496285029457">Atgriešanās uz cilni “Nesenās”</translation>
 <translation id="4552042254369397518">Notiek kopēšana…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Citas piekļuves atslēgas</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google lietotnes</translation>
 <translation id="5506763544823940561">Saglabāt attēlu šeit:</translation>
 <translation id="5511959326926949696">Neobligāta papildu aizsardzība jūsu pārlūkam. Šo funkciju drīkst izmantot tikai tad, ja uzskatāt, ka pret jums var tikt vērsti īpaši sarežģīti kiberuzbrukumi.</translation>
-<translation id="5513681519188741830">Pirms <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Pamest grupu</translation>
 <translation id="5524590039848017563">Sakļautas galvenās rīkjoslas poga</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} nedroša parole}zero{{COUNT} nedrošu paroļu}one{{COUNT} nedroša parole}other{{COUNT} nedrošas paroles}}</translation>
@@ -2633,7 +2631,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="9099821309562615674">Pārliecinieties, ka tulkojamais teksts ir skaidri redzams un iekļauts kadrā.</translation>
 <translation id="9100610230175265781">Jāievada ieejas frāze.</translation>
 <translation id="91023216973987714">Maksājumu veidi</translation>
-<translation id="9106655997975673326">No ierīces <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Uzlauztu paroļu pārbaude</translation>
 <translation id="9115035712231910133">Pievienots attēls “{title}”</translation>
 <translation id="9119764377203471454">Nevar pievienot pielikumus.</translation>
@@ -2658,7 +2655,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="9183733013282108610">Meklēt inkognito režīmā</translation>
 <translation id="9186762474139509529">Sākt reģistrēšanu</translation>
 <translation id="9191031968346938109">Pievienot šo lapu…</translation>
-<translation id="9200875785104711666">Pirms <ph name="TIME" /> d.</translation>
 <translation id="9203093465376646297">Uzdevuma izpilde tiek turpināta</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Pārvietojiet adreses joslu no augšdaļas uz apakšdaļu, lai pielāgotu pārlūkošanas iespējas.</translation>

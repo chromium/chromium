@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Je gesynchroniseerde gegevens controleren</translation>
 <translation id="4532845899244822526">Map kiezen</translation>
 <translation id="454217142158335225">Je kunt gesloten items opnieuw openen via de gedeelten Recente tabbladen of Tabbladgroepen. Je vastgezette tabbladen worden niet gesloten.</translation>
-<translation id="4547181496285029457">Terug naar recent tabblad</translation>
 <translation id="4552042254369397518">Kopiëren…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Meer toegangssleutels</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google-apps</translation>
 <translation id="5506763544823940561">Afbeelding opslaan in…</translation>
 <translation id="5511959326926949696">Optionele extreme bescherming voor je browser. Gebruik dit alleen als je vermoedt dat je het doelwit bent van een zeer geavanceerde cyberaanval.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> u geleden</translation>
 <translation id="5520668942302483373">Groep verlaten</translation>
 <translation id="5524590039848017563">Samengevouwen primaire werkbalkknop</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} zwak wachtwoord}other{{COUNT} zwakke wachtwoorden}}</translation>
@@ -2633,7 +2631,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="9099821309562615674">Zorg dat de tekst die je vertaalt scherp en in beeld is.</translation>
 <translation id="9100610230175265781">Wachtwoordzin vereist</translation>
 <translation id="91023216973987714">Betaalmethoden</translation>
-<translation id="9106655997975673326">Van <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Checken op gehackte wachtwoorden</translation>
 <translation id="9115035712231910133">Bijgevoegde afbeelding {title}</translation>
 <translation id="9119764377203471454">Kan bijlagen niet toevoegen</translation>
@@ -2658,7 +2655,6 @@ Je kunt op elk moment opnieuw beginnen.</translation>
 <translation id="9183733013282108610">Incognito zoeken</translation>
 <translation id="9186762474139509529">Logboekregistratie starten</translation>
 <translation id="9191031968346938109">Toevoegen aan…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> d geleden</translation>
 <translation id="9203093465376646297">Taak gaat verder</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Verplaats de adresbalk van de bovenkant naar de onderkant voor een aangepaste browsefunctionaliteit.</translation>

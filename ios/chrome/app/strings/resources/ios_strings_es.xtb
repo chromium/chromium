@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Revisar los datos sincronizados</translation>
 <translation id="4532845899244822526">Seleccionar carpeta</translation>
 <translation id="454217142158335225">Puedes volver a abrir elementos cerrados desde las secciones de pestañas recientes o grupos de pestañas. Tus pestañas fijas no se cerrarán.</translation>
-<translation id="4547181496285029457">Volver a la pestaña reciente</translation>
 <translation id="4552042254369397518">Copiando…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Más llaves de acceso</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplicaciones de Google</translation>
 <translation id="5506763544823940561">Guardar imagen en…</translation>
 <translation id="5511959326926949696">Protección opcional extrema para tu navegador. Solo se debe usar si crees que es posible que sufras un ciberataque muy sofisticado.</translation>
-<translation id="5513681519188741830">Hace <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Salir del grupo</translation>
 <translation id="5524590039848017563">Botón de la barra de herramientas principal contraído</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} contraseña poco segura}other{{COUNT} contraseñas poco seguras}}</translation>
@@ -2633,7 +2631,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="9099821309562615674">Asegúrate de que el texto que quieres traducir se vea bien y esté encuadrado</translation>
 <translation id="9100610230175265781">La frase de contraseña es obligatoria</translation>
 <translation id="91023216973987714">Métodos de pago</translation>
-<translation id="9106655997975673326">De <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Comprueba si tienes contraseñas vulneradas</translation>
 <translation id="9115035712231910133">Imagen adjunta {title}</translation>
 <translation id="9119764377203471454">No se pueden añadir archivos adjuntos</translation>
@@ -2658,7 +2655,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="9183733013282108610">Búsqueda en modo Incógnito</translation>
 <translation id="9186762474139509529">Iniciar registro</translation>
 <translation id="9191031968346938109">Añadir a…</translation>
-<translation id="9200875785104711666">Hace <ph name="TIME" /> d</translation>
 <translation id="9203093465376646297">La tarea continúa</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Mueve la barra de direcciones de la parte superior a la parte inferior para personalizar tu experiencia de navegación.</translation>

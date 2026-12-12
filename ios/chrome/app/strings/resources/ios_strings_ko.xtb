@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">동기화된 데이터 검토</translation>
 <translation id="4532845899244822526">폴더 선택</translation>
 <translation id="454217142158335225">최근 탭 또는 탭 그룹 섹션에서 닫힌 항목을 다시 열 수 있습니다. 탭 고정은 닫히지 않습니다.</translation>
-<translation id="4547181496285029457">최근 탭으로 돌아가기</translation>
 <translation id="4552042254369397518">복사 중…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">패스키 더보기</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google 앱</translation>
 <translation id="5506763544823940561">이미지 저장 위치</translation>
 <translation id="5511959326926949696">브라우저를 완벽히 보호하는 추가 기능으로, 고도로 정교한 사이버 공격의 표적이 될 수 있다고 생각되는 경우에만 사용하는 것이 좋습니다</translation>
-<translation id="5513681519188741830"><ph name="TIME" />시간 전</translation>
 <translation id="5520668942302483373">그룹 탈퇴</translation>
 <translation id="5524590039848017563">접힌 기본 툴바 버튼</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{취약한 비밀번호 {COUNT}개}other{취약한 비밀번호 {COUNT}개}}</translation>
@@ -2633,7 +2631,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="9099821309562615674">번역할 텍스트가 선명하고 프레임 안에 있는지 확인하세요</translation>
 <translation id="9100610230175265781">암호를 입력해야 합니다.</translation>
 <translation id="91023216973987714">결제 수단</translation>
-<translation id="9106655997975673326">출처: '<ph name="SOURCE_DEVICE" />'</translation>
 <translation id="9107664647686727385">유출된 비밀번호를 확인하세요</translation>
 <translation id="9115035712231910133">첨부된 이미지 {title}</translation>
 <translation id="9119764377203471454">첨부파일을 추가할 수 없습니다.</translation>
@@ -2658,7 +2655,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="9183733013282108610">시크릿 검색</translation>
 <translation id="9186762474139509529">로깅 시작</translation>
 <translation id="9191031968346938109">추가할 위치…</translation>
-<translation id="9200875785104711666"><ph name="TIME" />일 전</translation>
 <translation id="9203093465376646297">작업 계속</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">주소 표시줄을 상단에서 하단으로 전환하여 탐색 환경을 맞춤설정하세요</translation>

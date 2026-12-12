@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Rever os dados sincronizados</translation>
 <translation id="4532845899244822526">Escolher pasta</translation>
 <translation id="454217142158335225">Pode reabrir itens fechados a partir das secções de separadores recentes ou grupos de separadores. Os separadores fixos não vão ser fechados.</translation>
-<translation id="4547181496285029457">Volte ao separador Recentes</translation>
 <translation id="4552042254369397518">A copiar…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Mais chaves de acesso</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Apps Google</translation>
 <translation id="5506763544823940561">Guardar imagem em…</translation>
 <translation id="5511959326926949696">Proteção opcional extrema para o seu navegador. Apenas deve ser usada se considerar que pode estar a ser alvo de um ciberataque altamente sofisticado.</translation>
-<translation id="5513681519188741830">Há <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Sair do grupo</translation>
 <translation id="5524590039848017563">Botão da barra de ferramentas principal reduzido</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} palavra-passe fraca}other{{COUNT} palavras-passe fracas}}</translation>
@@ -2633,7 +2631,6 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="9099821309562615674">Certifique-se de que o texto que está a traduzir é nítido e está enquadrado.</translation>
 <translation id="9100610230175265781">Frase de acesso obrigatória</translation>
 <translation id="91023216973987714">Métodos de pagamento</translation>
-<translation id="9106655997975673326">De "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Verifique a existência de palavras-passe comprometidas.</translation>
 <translation id="9115035712231910133">Imagem anexada {title}</translation>
 <translation id="9119764377203471454">Não é possível adicionar anexos</translation>
@@ -2658,7 +2655,6 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="9183733013282108610">Pesquisa na Navegação anónima</translation>
 <translation id="9186762474139509529">Iniciar registo</translation>
 <translation id="9191031968346938109">Adicionar a…</translation>
-<translation id="9200875785104711666">Há <ph name="TIME" /> d</translation>
 <translation id="9203093465376646297">A tarefa continua</translation>
 <translation id="9203116392574189331">Entrega</translation>
 <translation id="9203951165704618409">Mude a barra de endereço de cima para baixo para ter uma experiência de navegação personalizada.</translation>

@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Examinează datele sincronizate</translation>
 <translation id="4532845899244822526">Alege dosarul</translation>
 <translation id="454217142158335225">Poți redeschide elementele închise din secțiunile File recente sau Grupuri de file. Filele fixate nu se vor închide.</translation>
-<translation id="4547181496285029457">Revino la fila Recente</translation>
 <translation id="4552042254369397518">Se copiază…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Mai multe chei de acces</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplicații Google</translation>
 <translation id="5506763544823940561">Salvează imaginea în…</translation>
 <translation id="5511959326926949696">Protecție opțională extremă pentru browserul tău. Ar trebui folosită numai dacă crezi că poți fi vizat(ă) de un atac cibernetic foarte sofisticat.</translation>
-<translation id="5513681519188741830">acum <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Ieși din grup</translation>
 <translation id="5524590039848017563">Butonul barei de instrumente principale restrânse</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} parolă slabă}few{{COUNT} parole slabe}other{{COUNT} de parole slabe}}</translation>
@@ -2633,7 +2631,6 @@ Poți reporni oricând.</translation>
 <translation id="9099821309562615674">Asigură-te că textul pe care îl traduci este clar și încadrat.</translation>
 <translation id="9100610230175265781">Este necesară o expresie de acces</translation>
 <translation id="91023216973987714">Metode de plată</translation>
-<translation id="9106655997975673326">De pe <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Verifică dacă există parole compromise</translation>
 <translation id="9115035712231910133">Imaginea atașată {title}</translation>
 <translation id="9119764377203471454">Nu se pot adăuga atașamente</translation>
@@ -2658,7 +2655,6 @@ Poți reporni oricând.</translation>
 <translation id="9183733013282108610">Căutare incognito</translation>
 <translation id="9186762474139509529">Pornește înregistrarea în jurnal</translation>
 <translation id="9191031968346938109">Adaugă în…</translation>
-<translation id="9200875785104711666">acum <ph name="TIME" /> zile</translation>
 <translation id="9203093465376646297">Activitatea continuă</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Mută bara de adrese din partea de sus în partea de jos pentru o experiență de navigare personalizată.</translation>

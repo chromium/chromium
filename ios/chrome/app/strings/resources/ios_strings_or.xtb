@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">ଆପଣଙ୍କ ସିଙ୍କ୍ କରାଯାଇଥିବା ଡାଟାର ସମୀକ୍ଷା କରନ୍ତୁ</translation>
 <translation id="4532845899244822526">ଫୋଲ୍ଡର୍ ଚୟନ କରନ୍ତୁ</translation>
 <translation id="454217142158335225">ଆପଣ ବର୍ତ୍ତମାନର ଟାବ କିମ୍ବା ଟାବ ଗ୍ରୁପ ବିଭାଗଗୁଡ଼ିକରୁ ବନ୍ଦ ଥିବା ଆଇଟମଗୁଡ଼ିକୁ ପୁଣି ଖୋଲିପାରିବେ। ଆପଣଙ୍କ ପିନ କରାଯାଇଥିବା ଟାବଗୁଡ଼ିକ ବନ୍ଦ ହେବ ନାହିଁ।</translation>
-<translation id="4547181496285029457">ବର୍ତ୍ତମାନର ଟାବକୁ ଫେରନ୍ତୁ</translation>
 <translation id="4552042254369397518">କପି କରାଯାଉଛି…</translation>
 <translation id="4552089082226364758">ଫ୍ଲାସ୍‍</translation>
 <translation id="4553044860350038560">ଅଧିକ ପାସକୀ</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google ଆପ୍ସ</translation>
 <translation id="5506763544823940561">ଏଥିରେ ଇମେଜ ସେଭ କରନ୍ତୁ…</translation>
 <translation id="5511959326926949696">ଆପଣଙ୍କ ବ୍ରାଉଜର ପାଇଁ ଅତ୍ୟନ୍ତ ବୈକଳ୍ପିକ ସୁରକ୍ଷା। ଆପଣଙ୍କୁ ଏକ ଅତ୍ୟନ୍ତ ଅତ୍ୟାଧୁନିକ ସାଇବର ଆଟାକ ଦ୍ୱାରା ଟାର୍ଗେଟ କରାଯାଇପାରେ ବୋଲି ଯଦି ଆପଣ ବିଶ୍ୱାସ କରନ୍ତି ତେବେ ହିଁ ଏହାକୁ ବ୍ୟବହାର କରାଯିବା ଉଚିତ।</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ଘଣ୍ଟା ପୂର୍ବେ</translation>
 <translation id="5520668942302483373">ଗ୍ରୁପରୁ ବାହାରି ଯାଆନ୍ତୁ</translation>
 <translation id="5524590039848017563">ସଙ୍କୁଚିତ ପ୍ରାଥମିକ ଟୁଲବାର ବଟନ</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT}ଟି ଦୁର୍ବଳ ପାସୱାର୍ଡ}other{{COUNT}ଟି ଦୁର୍ବଳ ପାସୱାର୍ଡ}}</translation>
@@ -2633,7 +2631,6 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="9099821309562615674">ଆପଣ ଅନୁବାଦ କରୁଥିବା ଟେକ୍ସଟ ସ୍ପଷ୍ଟ ଏବଂ ଫ୍ରେମରେ ଥିବା ସୁନିଶ୍ଚିତ କରନ୍ତୁ।</translation>
 <translation id="9100610230175265781">ପାସଫ୍ରେଜ୍ ଆବଶ୍ୟକ ଅଟେ</translation>
 <translation id="91023216973987714">ପେମେଣ୍ଟ ପଦ୍ଧତି</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" ତରଫରୁ</translation>
 <translation id="9107664647686727385">ଚୋରି ହୋଇଯାଇଥିବା ପାସୱାର୍ଡଗୁଡ଼ିକ ପାଇଁ ଯାଞ୍ଚ କରନ୍ତୁ</translation>
 <translation id="9115035712231910133">ଆଟାଚ କରାଯାଇଥିବା ଇମେଜ {title}</translation>
 <translation id="9119764377203471454">ଆଟାଚମେଣ୍ଟଗୁଡ଼ିକୁ ଯୋଗ କରିବାରେ ଅସମର୍ଥ</translation>
@@ -2658,7 +2655,6 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="9183733013282108610">ଇନକଗ୍ନିଟୋ ମୋଡରେ ସର୍ଚ୍ଚ</translation>
 <translation id="9186762474139509529">ଲଗ ଇନ କରିବା ଆରମ୍ଭ କରନ୍ତୁ</translation>
 <translation id="9191031968346938109">ଏଥିରେ ଯୋଗ କରନ୍ତୁ…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> ଦିନ ପୂର୍ବେ</translation>
 <translation id="9203093465376646297">ଟାସ୍କ ଜାରି ରହିଛି</translation>
 <translation id="9203116392574189331">ଦାଇତ୍ୱ ଦିଅନ୍ତୁ</translation>
 <translation id="9203951165704618409">ଏକ କଷ୍ଟମାଇଜ କରାଯାଇଥିବା ବ୍ରାଉଜିଂ ଅନୁଭୂତି ପାଇଁ ଆପଣଙ୍କ ଠିକଣା ବାରକୁ ଉପରୁ ତଳକୁ ସୁଇଚ କରନ୍ତୁ।</translation>

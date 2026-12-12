@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Прегледајте синхронизоване податке</translation>
 <translation id="4532845899244822526">Изаберите фолдер</translation>
 <translation id="454217142158335225">Затворене ставке можете поново да отворите у одељцима Недавне картице или Групе картица. Прикачене картице се неће затворити.</translation>
-<translation id="4547181496285029457">Вратите се на недавну картицу</translation>
 <translation id="4552042254369397518">Копира се…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Још приступних кључева</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google апликације</translation>
 <translation id="5506763544823940561">Сачувај слику у…</translation>
 <translation id="5511959326926949696">Заштита за прегледач коју треба да користите само у крајњем случају. Треба да је користите само ако сматрате да сте можда циљани веома софистицираним сајбер нападом.</translation>
-<translation id="5513681519188741830">пре <ph name="TIME" /> с</translation>
 <translation id="5520668942302483373">Изађи из групе</translation>
 <translation id="5524590039848017563">Скупљено дугме примарне траке с алаткама</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} слаба лозинка}one{{COUNT} слаба лозинка}few{{COUNT} слабе лозинке}other{{COUNT} слабих лозинки}}</translation>
@@ -2633,7 +2631,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="9099821309562615674">Уверите се да је текст који преводите јасан и у кадру.</translation>
 <translation id="9100610230175265781">Потребна је приступна фраза</translation>
 <translation id="91023216973987714">Начини плаћања</translation>
-<translation id="9106655997975673326">Са телефона <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Траже угрожене лозинке</translation>
 <translation id="9115035712231910133">Приложена је слика {title}</translation>
 <translation id="9119764377203471454">Додавање прилога није успело</translation>
@@ -2658,7 +2655,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="9183733013282108610">Претрага без архивирања</translation>
 <translation id="9186762474139509529">Покрени евидентирање</translation>
 <translation id="9191031968346938109">Додај у…</translation>
-<translation id="9200875785104711666">пре <ph name="TIME" /> д</translation>
 <translation id="9203093465376646297">Задатак се наставља</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Пребаците траку за адресу од врха до дна да бисте имали прилагођени доживљај прегледања.</translation>

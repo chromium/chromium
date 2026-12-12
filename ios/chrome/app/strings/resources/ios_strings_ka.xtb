@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">სინქრონიზებული მონაცემების გადახედვა</translation>
 <translation id="4532845899244822526">აირჩიეთ საქაღალდე</translation>
 <translation id="454217142158335225">დახურული ერთეულების ხელახლა გახსნა შეგიძლიათ ბოლოს გამოყენებული ჩანართებიდან ან ჩანართების ჯგუფების სექციებიდან. თქვენი ჩამაგრებული ჩანართები არ დაიხურება.</translation>
-<translation id="4547181496285029457">ბოლოდროინდელ ჩანართზე დაბრუნება</translation>
 <translation id="4552042254369397518">მიმდინარეობს კოპირება…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">წვდომის სხვა გასაღებები</translation>
@@ -1437,7 +1436,6 @@
 <translation id="5501346139932663133">Google აპები</translation>
 <translation id="5506763544823940561">სურათის შენახვა…</translation>
 <translation id="5511959326926949696">ექსტრემალური, არასავალდებულო დაცვა თქვენი ბრაუზერისთვის. მისი გამოყენება რეკომენდებულია მხოლოდ იმ შემთხვევაში, თუ ფიქრობთ, რომ თქვენზე სერიოზული კიბერთავდასხმა იგეგმება.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> საათის წინ</translation>
 <translation id="5520668942302483373">ჯგუფიდან გასვლა</translation>
 <translation id="5524590039848017563">ძირითადი ხელსაწყოთა ზოლის ღილაკი ჩაიკეცა</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} სუსტი პაროლი}other{{COUNT} სუსტი პაროლი}}</translation>
@@ -2635,7 +2633,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="9099821309562615674">დარწმუნდით, რომ ტექსტი, რომელსაც თარგმნით, გასაგებია და მოქცეულია ჩარჩოში.</translation>
 <translation id="9100610230175265781">აუცილებელია კოდური ფრაზის მითითება</translation>
 <translation id="91023216973987714">გადახდის მეთოდები</translation>
-<translation id="9106655997975673326">„<ph name="SOURCE_DEVICE" />“-დან</translation>
 <translation id="9107664647686727385">გატეხილი პაროლების შემოწმება</translation>
 <translation id="9115035712231910133">დართული სურათი „{title}“</translation>
 <translation id="9119764377203471454">დანართების დამატება შეუძლებელია</translation>
@@ -2660,7 +2657,6 @@ Handoff ასევე უნდა იყოს ჩართული პა�
 <translation id="9183733013282108610">ინკოგნიტო ძიება</translation>
 <translation id="9186762474139509529">აღრიცხვის დაწყება</translation>
 <translation id="9191031968346938109">დამატება…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> დღის წინ</translation>
 <translation id="9203093465376646297">ამოცანა გრძელდება</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">გადაიტანეთ მისამართთა ზოლი ზემოდან ქვემოთ, თუ თქვენთვის ასე უფრო მოსახერხებელი იქნება ვების დათვალიერება.</translation>

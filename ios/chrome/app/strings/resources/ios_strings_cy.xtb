@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">Adolygwch eich data a gysonwyd</translation>
 <translation id="4532845899244822526">Dewis ffolder</translation>
 <translation id="454217142158335225">Gallwch ailagor eitemau sydd ar gau o'r adrannau tabiau diweddar neu grwpiau tabiau. Ni fydd eich tabiau sydd wedi'u pinio yn cael eu cau.</translation>
-<translation id="4547181496285029457">Dychwelyd i dab diweddar</translation>
 <translation id="4552042254369397518">Wrthi'n copïo…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Rhagor o godau pas</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">Apiau Google</translation>
 <translation id="5506763544823940561">Cadw'r llun yn…</translation>
 <translation id="5511959326926949696">Amddiffyniad dewisol eithafol ar gyfer eich porwr. Dim ond os credwch y gallech gael eich targedu gan ymosodiad seiber hynod soffistigedig y dylid ei ddefnyddio.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> a yn ôl</translation>
 <translation id="5520668942302483373">Gadael y grŵp</translation>
 <translation id="5524590039848017563">Botwm y prif far offer wedi'i grebachu</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} cyfrinair gwan}zero{{COUNT} cyfrinair gwan}two{{COUNT} gyfrinair gwan}few{{COUNT} cyfrinair gwan}many{{COUNT} cyfrinair gwan}other{{COUNT} cyfrinair gwan}}</translation>
@@ -2628,7 +2626,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="9099821309562615674">Gwnewch yn siŵr bod y testun rydych chi'n ei gyfieithu yn glir ac yn y ffrâm.</translation>
 <translation id="9100610230175265781">Angen cyfrinymadrodd</translation>
 <translation id="91023216973987714">Dulliau talu</translation>
-<translation id="9106655997975673326">O "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Gwirio am gyfrineiriau sydd wedi'u datgelu</translation>
 <translation id="9115035712231910133">Llun wedi'i atodi {title}</translation>
 <translation id="9119764377203471454">Methu ag ychwanegu atodiadau</translation>
@@ -2653,7 +2650,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="9183733013282108610">Chwiliad anhysbys</translation>
 <translation id="9186762474139509529">Dechrau logio</translation>
 <translation id="9191031968346938109">Ychwanegu at…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> d yn ôl</translation>
 <translation id="9203093465376646297">Mae'r dasg yn parhau</translation>
 <translation id="9203116392574189331">Trosglwyddo</translation>
 <translation id="9203951165704618409">Newidiwch eich bar cyfeiriad o'r brig i'r gwaelod i gael profiad pori personol.</translation>

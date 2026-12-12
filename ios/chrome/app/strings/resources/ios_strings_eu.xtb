@@ -1118,7 +1118,6 @@
 <translation id="452750746583162491">Berrikusi sinkronizatutako datuak</translation>
 <translation id="4532845899244822526">Aukeratu karpeta</translation>
 <translation id="454217142158335225">Itxitako elementuak berriro irekitzeko, joan Azkenaldiko fitxak edo Fitxa taldeak atalera. Fitxa ainguratuak ez dira itxiko.</translation>
-<translation id="4547181496285029457">Itzuli aurreko fitxara</translation>
 <translation id="4552042254369397518">Kopiatzen…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Sarbide-gako gehiago</translation>
@@ -1434,7 +1433,6 @@
 <translation id="5501346139932663133">Google-ren aplikazioak</translation>
 <translation id="5506763544823940561">Gorde irudia hemen…</translation>
 <translation id="5511959326926949696">Arakatzailerako muturreko aukerako babesa. Zibereraso oso sofistikatu bat pairatuko duzula uste baduzu soilik erabili beharko zenuke.</translation>
-<translation id="5513681519188741830">Duela <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Irten taldetik</translation>
 <translation id="5524590039848017563">Tolestutako tresna-barra nagusiaren botoia</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} pasahitz ez da segurua}other{{COUNT} pasahitz ez dira seguruak}}</translation>
@@ -2628,7 +2626,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="9099821309562615674">Ziurtatu itzuli nahi duzun testua argi ikusten dela eta markoaren barruan dagoela.</translation>
 <translation id="9100610230175265781">Pasaesaldia behar da</translation>
 <translation id="91023216973987714">Ordainketa-metodoak</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" gailukoa</translation>
 <translation id="9107664647686727385">Egiaztatu ea badagoen pasahitzik arriskuan</translation>
 <translation id="9115035712231910133">Erantsitako irudia {title}</translation>
 <translation id="9119764377203471454">Ezin da gehitu eranskinik</translation>
@@ -2653,7 +2650,6 @@ Nahi duzunean has zaitezke berriro.</translation>
 <translation id="9183733013282108610">Ezkutuko moduko bilaketa</translation>
 <translation id="9186762474139509529">Hasi erregistratzen</translation>
 <translation id="9191031968346938109">Gehitu hemen…</translation>
-<translation id="9200875785104711666">Duela <ph name="TIME" /> egun</translation>
 <translation id="9203093465376646297">Zereginak aurrera jarraitzen du</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Aldatu helbide-barra goialdetik behealdera, arakatzeko modua pertsonalizatzeko.</translation>

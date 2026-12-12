@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Granska din synkroniserade data</translation>
 <translation id="4532845899244822526">Välj mapp</translation>
 <translation id="454217142158335225">Du kan öppna stängda objekt igen från avsnitten Senaste flikarna eller Flikgrupper. Dina fästa flikar stängs inte.</translation>
-<translation id="4547181496285029457">Återgå till den senaste fliken</translation>
 <translation id="4552042254369397518">Kopierar …</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Fler nycklar</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google-appar</translation>
 <translation id="5506763544823940561">Spara bild i …</translation>
 <translation id="5511959326926949696">Valfritt extremt högt skydd för webbläsaren. Det bör endast användas om du tror att du kan vara utsatt för en mycket avancerad cyberattack.</translation>
-<translation id="5513681519188741830">För <ph name="TIME" /> timmar sedan</translation>
 <translation id="5520668942302483373">Lämna grupp</translation>
 <translation id="5524590039848017563">Knapp för komprimerat primärt verktygsfält</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} svagt lösenord}other{{COUNT} svaga lösenord}}</translation>
@@ -2633,7 +2631,6 @@ Du kan starta om när som helst.</translation>
 <translation id="9099821309562615674">Se till att texten du översätter är tydlig och i bild.</translation>
 <translation id="9100610230175265781">Lösenfras krävs</translation>
 <translation id="91023216973987714">Betalningsmetoder</translation>
-<translation id="9106655997975673326">Från <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Sök efter utsatta lösenord</translation>
 <translation id="9115035712231910133">Bifogad bild {title}</translation>
 <translation id="9119764377203471454">Det gick inte att lägga till bilagor</translation>
@@ -2658,7 +2655,6 @@ Du kan starta om när som helst.</translation>
 <translation id="9183733013282108610">Inkognitosökning</translation>
 <translation id="9186762474139509529">Starta loggning</translation>
 <translation id="9191031968346938109">Lägg till i …</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> d sedan</translation>
 <translation id="9203093465376646297">Uppgiften fortsätter</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Du kan anpassa surfupplevelsen genom att flytta adressfältet nederst på skärmen.</translation>

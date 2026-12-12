@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">আপোনাৰ ছিংক কৰা ডেটা পর্যালোচনা কৰক</translation>
 <translation id="4532845899244822526">ফ’ল্ডাৰ বাছনি কৰক</translation>
 <translation id="454217142158335225">আপুনি শেহতীয়া টেব বা টেবৰ গোটৰ শাখাসমূহৰ পৰা বন্ধ কৰা বস্তুসমূহ পুনৰ খুলিব পাৰে। আপোনাৰ পিন কৰি থোৱা টেবসমূহ বন্ধ কৰা নহ’ব।</translation>
-<translation id="4547181496285029457">শেহতীয়া টেবলৈ উভতি যাওক</translation>
 <translation id="4552042254369397518">প্ৰতিলিপি কৰি থকা হৈছে…</translation>
 <translation id="4552089082226364758">ফ্লাশ্ব</translation>
 <translation id="4553044860350038560">অধিক পাছকী</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google এপ্‌সমূহ</translation>
 <translation id="5506763544823940561">ইয়াত প্ৰতিচ্ছবি ছেভ কৰক…</translation>
 <translation id="5511959326926949696">আপোনাৰ ব্ৰাউজাৰৰ বাবে চৰম ঐচ্ছিক সুৰক্ষা। এইটো তেতিয়াহে ব্যৱহাৰ কৰিব লাগে যেতিয়া আপুনি আপোনাক অত্যাধুনিক চাইবাৰ আক্ৰমণৰ লক্ষ্য কৰি লোৱা হৈছে বুলি ভাবে।</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ঘণ্টা আগতে</translation>
 <translation id="5520668942302483373">গোটটোৰ পৰা বাহিৰ হওক</translation>
 <translation id="5524590039848017563">সংকুচিত প্ৰাথমিক টুলবাৰ বুটাম</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} টা অবিশ্বস্ত পাছৱৰ্ড}one{{COUNT} টা অবিশ্বস্ত পাছৱৰ্ড}other{{COUNT} টা অবিশ্বস্ত পাছৱৰ্ড}}</translation>
@@ -2639,7 +2637,6 @@
 <translation id="9099821309562615674">আপুনি অনুবাদ কৰি থকা পাঠখিনি স্পষ্ট হোৱাটো আৰু ফ্ৰে’মত থকাটো নিশ্চিত কৰক।</translation>
 <translation id="9100610230175265781">পাছফ্ৰেজ আৱশ্যক</translation>
 <translation id="91023216973987714">পৰিশোধ পদ্ধতি</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />"ৰ পৰা</translation>
 <translation id="9107664647686727385">পাছৱৰ্ড হেক কৰা হৈছেনে নাই পৰীক্ষা কৰক</translation>
 <translation id="9115035712231910133">সংলগ্ন কৰা প্ৰতিচ্ছবি {title}</translation>
 <translation id="9119764377203471454">সংলগ্নক যোগ দিব পৰা নগ’ল</translation>
@@ -2664,7 +2661,6 @@
 <translation id="9183733013282108610">ইনক’গনিট’ টেবত সন্ধান</translation>
 <translation id="9186762474139509529">লগ কৰাৰ প্ৰক্ৰিয়া আৰম্ভ কৰক</translation>
 <translation id="9191031968346938109">ইয়াত যোগ দিয়ক…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> দিন আগতে</translation>
 <translation id="9203093465376646297">কাৰ্য অব্যাহত আছে</translation>
 <translation id="9203116392574189331">হেণ্ডঅফ</translation>
 <translation id="9203951165704618409">এটা কাষ্টমাইজ কৰা ব্ৰাউজিঙৰ অভিজ্ঞতাৰ বাবে আপোনাৰ ঠিকনাৰ বাৰ ওপৰৰ পৰা তললৈ স্থানান্তৰ কৰক।</translation>

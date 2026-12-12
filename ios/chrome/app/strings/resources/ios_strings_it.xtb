@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Verifica i tuoi dati sincronizzati</translation>
 <translation id="4532845899244822526">Scegli cartella</translation>
 <translation id="454217142158335225">Puoi riaprire gli elementi chiusi dalle sezioni Schede recenti o Gruppi di schede. Le schede fissate non verranno chiuse.</translation>
-<translation id="4547181496285029457">Torna alla scheda recente</translation>
 <translation id="4552042254369397518">Copia in corso…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Altre passkey</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">App Google</translation>
 <translation id="5506763544823940561">Salva immagine in…</translation>
 <translation id="5511959326926949696">Protezione estrema facoltativa per il tuo browser. Dovresti usarla soltanto se ritieni che potresti essere vittima di un attacco informatico molto sofisticato.</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> h fa</translation>
 <translation id="5520668942302483373">Lascia il gruppo</translation>
 <translation id="5524590039848017563">Pulsante compresso della barra degli strumenti principale</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} password inefficace}other{{COUNT} password inefficaci}}</translation>
@@ -2633,7 +2631,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="9099821309562615674">Assicurati che il testo da tradurre sia nitido e nell'inquadratura.</translation>
 <translation id="9100610230175265781">Passphrase obbligatoria</translation>
 <translation id="91023216973987714">Metodi di pagamento</translation>
-<translation id="9106655997975673326">Di "<ph name="SOURCE_DEVICE" />"</translation>
 <translation id="9107664647686727385">Controlla eventuali password compromesse</translation>
 <translation id="9115035712231910133">Immagine allegata {title}</translation>
 <translation id="9119764377203471454">Impossibile aggiungere allegati</translation>
@@ -2658,7 +2655,6 @@ Puoi ricominciare in qualsiasi momento.</translation>
 <translation id="9183733013282108610">Ricerca in incognito</translation>
 <translation id="9186762474139509529">Avvia logging</translation>
 <translation id="9191031968346938109">Aggiungi a…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> g fa</translation>
 <translation id="9203093465376646297">L'attività continua</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Sposta la barra degli indirizzi dall'alto verso il basso per un'esperienza di navigazione personalizzata.</translation>

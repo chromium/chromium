@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">ਆਪਣੇ ਸਿੰਕ ਕੀਤੇ ਡਾਟਾ ਦੀ ਸਮੀਖਿਆ ਕਰੋ</translation>
 <translation id="4532845899244822526">ਫੋਲਡਰ ਚੁਣੋ</translation>
 <translation id="454217142158335225">ਤੁਸੀਂ ਹਾਲੀਆ ਟੈਬਾਂ ਜਾਂ ਟੈਬ ਗਰੁੱਪ ਸੈਕਸ਼ਨਾਂ ਤੋਂ ਬੰਦ ਕੀਤੀਆਂ ਆਈਟਮਾਂ ਨੂੰ ਮੁੜ-ਖੋਲ੍ਹ ਸਕਦੇ ਹੋ। ਤੁਹਾਡੀਆਂ ਪਿੰਨ ਕੀਤੀਆਂ ਟੈਬਾਂ ਬੰਦ ਨਹੀਂ ਹੋਣਗੀਆਂ।</translation>
-<translation id="4547181496285029457">ਹਾਲੀਆ ਟੈਬ 'ਤੇ ਵਾਪਸ ਜਾਓ</translation>
 <translation id="4552042254369397518">ਕਾਪੀ ਕੀਤਾ ਜਾ ਰਿਹਾ ਹੈ…</translation>
 <translation id="4552089082226364758">ਫਲੈਸ਼</translation>
 <translation id="4553044860350038560">ਹੋਰ ਪਾਸਕੀਆਂ</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Google ਐਪਾਂ</translation>
 <translation id="5506763544823940561">ਚਿੱਤਰ ਨੂੰ ਇਸ ਵਿੱਚ ਰੱਖਿਅਤ ਕਰੋ…</translation>
 <translation id="5511959326926949696">ਤੁਹਾਡੇ ਬ੍ਰਾਊਜ਼ਰ ਲਈ ਬਹੁਤ ਹੀ ਜ਼ਿਆਦਾ ਵਿਕਲਪਿਕ ਸੁਰੱਖਿਆ। ਜੇ ਤੁਹਾਨੂੰ ਲੱਗਦਾ ਹੈ ਕਿ ਤੁਸੀਂ ਬਹੁਤ ਜ਼ਿਆਦਾ ਸੂਝਵਾਨ ਸਾਈਬਰ-ਅਟੈਕ ਦਾ ਨਿਸ਼ਾਨਾ ਬਣ ਸਕਦੇ ਹੋ, ਸਿਰਫ਼ ਤਾਂ ਹੀ ਇਸਦੀ ਵਰਤੋਂ ਕਰਨੀ ਚਾਹੀਦੀ ਹੈ।</translation>
-<translation id="5513681519188741830"><ph name="TIME" /> ਘੰਟੇ ਪਹਿਲਾਂ</translation>
 <translation id="5520668942302483373">ਗਰੁੱਪ ਛੱੱਡੋ</translation>
 <translation id="5524590039848017563">ਮੁੱਖ ਟੂਲਬਾਰ ਬਟਨ ਨੂੰ ਸਮੇਟਿਆ ਗਿਆ</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} ਕਮਜ਼ੋਰ ਪਾਸਵਰਡ}one{{COUNT} ਕਮਜ਼ੋਰ ਪਾਸਵਰਡ}other{{COUNT} ਕਮਜ਼ੋਰ ਪਾਸਵਰਡ}}</translation>
@@ -2633,7 +2631,6 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="9099821309562615674">ਪੱਕਾ ਕਰੋ ਕਿ ਤੁਹਾਡੇ ਵੱਲੋਂ ਅਨੁਵਾਦ ਕੀਤੀ ਜਾ ਰਹੀ ਲਿਖਤ ਸਪਸ਼ਟ ਅਤੇ ਫ੍ਰੇਮ ਅੰਦਰ ਹੈ।</translation>
 <translation id="9100610230175265781">ਪਾਸਫਰੇਜ਼ ਲੋੜੀਂਦਾ</translation>
 <translation id="91023216973987714">ਭੁਗਤਾਨ ਵਿਧੀਆਂ</translation>
-<translation id="9106655997975673326">"<ph name="SOURCE_DEVICE" />" ਤੋਂ</translation>
 <translation id="9107664647686727385">ਛੇੜਛਾੜ ਵਾਲੇ ਪਾਸਵਰਡਾਂ ਦੀ ਜਾਂਚ ਕਰੋ</translation>
 <translation id="9115035712231910133">ਨੱਥੀ ਕੀਤਾ ਚਿੱਤਰ {title}</translation>
 <translation id="9119764377203471454">ਨੱਥੀ ਫ਼ਾਈਲਾਂ ਨੂੰ ਸ਼ਾਮਲ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ</translation>
@@ -2658,7 +2655,6 @@ Handoff ਨੂੰ ਵੀ ਸੈਟਿੰਗਾਂ ਦੇ 'ਆਮ' ਸੈਕਸ਼�
 <translation id="9183733013282108610">ਇਨਕੋਗਨਿਟੋ ਮੋਡ ਵਿੱਚ ਖੋਜੋ</translation>
 <translation id="9186762474139509529">ਲੌਗਿੰਗ ਸ਼ੁਰੂ ਕਰੋ</translation>
 <translation id="9191031968346938109">ਇਸ ਵਿੱਚ ਸ਼ਾਮਲ ਕਰੋ…</translation>
-<translation id="9200875785104711666"><ph name="TIME" /> ਦਿਨ ਪਹਿਲਾਂ</translation>
 <translation id="9203093465376646297">ਕਾਰਜ ਜਾਰੀ ਹੈ</translation>
 <translation id="9203116392574189331">ਹੈਂਡਔਫ</translation>
 <translation id="9203951165704618409">ਵਿਉਂਤਬੱਧ ਬ੍ਰਾਊਜ਼ਿੰਗ ਅਨੁਭਵ ਲਈ ਆਪਣੀ ਪਤਾ ਬਾਰ ਨੂੰ ਉੱਪਰ ਤੋਂ ਹੇਠਾਂ ਸਵਿੱਚ ਕਰੋ।</translation>

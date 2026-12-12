@@ -3,6 +3,8 @@
 <translationbundle lang="eu">
 <translation id="1149198577555059081">Bilatu zerbait edo idatzi URL bat</translation>
 <translation id="1324575488877808473">Ireki Chrome gehien bisitatzen dituzun webguneak hemen ikusteko.</translation>
+<translation id="1328693270000820865"><ph name="PROGRESS_PERCENTAGE" /> osatuta</translation>
+<translation id="1733575483418126769">Ongi etorri Chrome-ra</translation>
 <translation id="1861587787412926934">Lehenetsia</translation>
 <translation id="2378341468609349249">Bilatu pasahitzak</translation>
 <translation id="2513892053093488070">Ahozko bilaketa</translation>
@@ -10,6 +12,7 @@
 <translation id="2542770169955243077">Chrome-ko Dino jokoa</translation>
 <translation id="2922313168575194078">Bilatu gordeta dauzkazun pasahitzak segurtasun osoz Google-ren Pasahitz-kudeatzailea zerbitzuan</translation>
 <translation id="302608144225178783">Joan orri nagusitik Chrome-ko Dino jokora.</translation>
+<translation id="3225461661985537006">Hasi saioa laster-markak eta bestelako datuak lortzeko</translation>
 <translation id="3296938369177810197">Ahozko bilaketa</translation>
 <translation id="3464120926993669599">Ezkutuko moduko bilaketa</translation>
 <translation id="3501428580460217920">Egin bilaketak edo nabigatu Chrome-ko ezkutuko moduko beste fitxa batean.</translation>
@@ -18,12 +21,14 @@
 <translation id="3798529146539130967">Egin bilaketak Chrome-n ahotsa erabilita.</translation>
 <translation id="405442954313519726">Egin bilaketak edo nabigatu fitxa berri batean, ezkutuko moduan, ahotsa erabiliz edo QR kode baten bidez.</translation>
 <translation id="4557098988773644458">Joan Chrome-ko Dino jokora</translation>
+<translation id="4577530973874109012">Amaitu konfiguratzen Chrome-ri etekinik handiena ateratzeko</translation>
 <translation id="4678859075583681103">Hasi bilatzen edo ireki gehien bisitatzen dituzun webguneak iPhone-aren orri nagusitik.</translation>
 <translation id="4962772945748414465">Ireki WEBSITE_PLACEHOLDER</translation>
 <translation id="5234725349196694896">Erabili gogoko duzun bilatzailea Chrome-n.</translation>
 <translation id="5277852985315196237">Bilatu zerbait edo idatzi URL bat</translation>
 <translation id="529497070985873480">Chrome-ko Dino</translation>
 <translation id="5325847452011598583">Ez dago konturik</translation>
+<translation id="5663795073875845683">Atzitu fitxak eta historia gailu guztietan</translation>
 <translation id="5683557219437283801">Ahozko bilaketa</translation>
 <translation id="6022659036123304283">Zeureganatu Chrome</translation>
 <translation id="6179961764474023795">Ekintza bizkorrak</translation>
@@ -41,11 +46,14 @@
 edo idatzi URL bat</translation>
 <translation id="7317302007099170473">Eskaneatu QR kodea</translation>
 <translation id="744668050028871192">Bilatu</translation>
+<translation id="7716555760202003175">Ia amaitu duzu!</translation>
 <translation id="7730705312376865830">Chrome-ren lasterbideak</translation>
 <translation id="8104498668011127805">Joan Chrome-ko Dino jokora</translation>
 <translation id="8150601371542319992">Lens</translation>
 <translation id="8171952085734471362">Ezkutuko moduko bilaketa</translation>
 <translation id="8310150944719146950">Kontua</translation>
+<translation id="8450805861012624275">Osatu beste urrats bat Chrome-ri etekinik handiena ateratzeko</translation>
+<translation id="8545037963906753110">Chrome-ren konfigurazioaren garapena</translation>
 <translation id="8564942608461410346">Erabili gogoko duzun bilatzailea Chrome-n.</translation>
 <translation id="8858765528951093286">Widgetarekin erabilitako kontua kendu da. Beste kontu bat hautatzeko, sakatu Editatu widgeta.</translation>
 <translation id="9175676375569833962">Bilatu

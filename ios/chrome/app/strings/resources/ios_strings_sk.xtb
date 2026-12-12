@@ -1120,7 +1120,6 @@
 <translation id="452750746583162491">Skontrolovať synchronizované údaje</translation>
 <translation id="4532845899244822526">Vyberte priečinok</translation>
 <translation id="454217142158335225">Zavreté položky môžete znova otvoriť v sekciách Nedávne karty alebo Skupiny kariet. Pripnuté karty sa nezavrú.</translation>
-<translation id="4547181496285029457">Návrat na poslednú kartu</translation>
 <translation id="4552042254369397518">Kopíruje sa…</translation>
 <translation id="4552089082226364758">Flash</translation>
 <translation id="4553044860350038560">Ďalšie prístupové kľúče</translation>
@@ -1436,7 +1435,6 @@
 <translation id="5501346139932663133">Aplikácie Googlu</translation>
 <translation id="5506763544823940561">Uložiť obrázok do umiestnenia…</translation>
 <translation id="5511959326926949696">Voliteľná mimoriadna ochrana prehliadača. Mali by ste ju používať iba vtedy, ak si myslíte, že by ste sa mohli stať cieľom vysoko sofistikovaného kybernetického útoku.</translation>
-<translation id="5513681519188741830">Pred <ph name="TIME" /> h</translation>
 <translation id="5520668942302483373">Opustiť skupinu</translation>
 <translation id="5524590039848017563">Zbalené primárne tlačidlo panela s nástrojmi</translation>
 <translation id="553151287733286479">{COUNT,plural, =1{{COUNT} slabé heslo}few{{COUNT} slabé heslá}many{{COUNT} weak passwords}other{{COUNT} slabých hesiel}}</translation>
@@ -2633,7 +2631,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="9099821309562615674">Uistite sa, že text, ktorý chcete preložiť, je zreteľný a v zábere.</translation>
 <translation id="9100610230175265781">Vyžaduje sa prístupová fráza</translation>
 <translation id="91023216973987714">Spôsoby platby</translation>
-<translation id="9106655997975673326">Zo zariadenia <ph name="SOURCE_DEVICE" /></translation>
 <translation id="9107664647686727385">Kontroluje, či neboli prelomené heslá</translation>
 <translation id="9115035712231910133">Priložený obrázok {title}</translation>
 <translation id="9119764377203471454">Prílohy sa nepodarilo pridať</translation>
@@ -2658,7 +2655,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="9183733013282108610">Vyhľadávanie v režime inkognito</translation>
 <translation id="9186762474139509529">Spustiť zapisovanie do denníka</translation>
 <translation id="9191031968346938109">Pridať do služby…</translation>
-<translation id="9200875785104711666">Pred <ph name="TIME" /> d.</translation>
 <translation id="9203093465376646297">Úloha pokračuje</translation>
 <translation id="9203116392574189331">Handoff</translation>
 <translation id="9203951165704618409">Prepnite horný panel s adresou na dolný a zaistite si tak prispôsobené prehliadanie.</translation>
