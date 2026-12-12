@@ -11,15 +11,11 @@ import android.os.Build.VERSION_CODES;
 import android.view.Window;
 
 import androidx.annotation.IntDef;
-import androidx.annotation.OptIn;
 import androidx.annotation.VisibleForTesting;
 import androidx.core.graphics.Insets;
-import androidx.core.os.BuildCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import org.chromium.base.ApkInfo;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.blink.mojom.ViewportFit;
@@ -47,8 +43,6 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class EdgeToEdgeUtils {
-    private static final String TAG = "E2E_Utils";
-    private static @Nullable Boolean sIsTargetSdkEnforceEdgeToEdge;
     private static boolean sAlwaysDrawWebEdgeToEdgeForTesting;
     private static @Nullable Boolean sHas3ButtonNavBarForTesting;
     private static @Nullable Boolean sIsEdgeToEdgeAutomotiveEnabledForTesting;
@@ -325,7 +319,6 @@ public class EdgeToEdgeUtils {
     }
 
     /** Whether edge-to-edge should be enabled everywhere. */
-    @OptIn(markerClass = BuildCompat.PrereleaseSdkCheck.class)
     public static boolean isEdgeToEdgeEverywhereEnabled() {
         if (!EdgeToEdgeFieldTrialImpl.getEverywhereOverrides().isEnabledForManufacturerVersion()) {
             return false;
@@ -335,16 +328,7 @@ public class EdgeToEdgeUtils {
             return false;
         }
 
-        if (ChromeFeatureList.sEdgeToEdgeEverywhere.isEnabled()) {
-            return true;
-        }
-
-        if (sIsTargetSdkEnforceEdgeToEdge == null) {
-            // TODO(crbug.com/394945134): Switch to SDK_INT / BuildCompat when it's available.
-            sIsTargetSdkEnforceEdgeToEdge = ApkInfo.targetAtLeastB() && BuildCompat.isAtLeastB();
-            Log.i(TAG, "sIsTargetSdkEnforceEdgeToEdge " + sIsTargetSdkEnforceEdgeToEdge);
-        }
-        return sIsTargetSdkEnforceEdgeToEdge;
+        return true;
     }
 
     /**
