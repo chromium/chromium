@@ -203,7 +203,7 @@
     "args": [
       "--enable-features=BackfaceVisibilityInterop"
     ],
-    "expires": "Nov 15, 2026"
+    "expires": "Nov 15, 2027"
   },
   {
     "prefix": "blur-on-remove",
