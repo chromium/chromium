@@ -91,14 +91,16 @@ void PdfInfoBarController::RecordSettingsResult(
           }
           case ShellUtil::ShowSystemUIResult::kSuccess: {
             PdfInfoBarController::RecordSettingsResultHistogram(
-                shell_integration::IsDefaultHandlerForFileExtension(".pdf")
+                shell_integration::IsDefaultHandlerForFileExtension(".pdf") ==
+                        shell_integration::DefaultWebClientState::IS_DEFAULT
                     ? PdfInfoBarSettingsResult::kSuccess
                     : PdfInfoBarSettingsResult::kSuccessNoChange);
             break;
           }
           case ShellUtil::ShowSystemUIResult::kFallback: {
             PdfInfoBarController::RecordSettingsResultHistogram(
-                shell_integration::IsDefaultHandlerForFileExtension(".pdf")
+                shell_integration::IsDefaultHandlerForFileExtension(".pdf") ==
+                        shell_integration::DefaultWebClientState::IS_DEFAULT
                     ? PdfInfoBarSettingsResult::kFallback
                     : PdfInfoBarSettingsResult::kFallbackNoChange);
           }
