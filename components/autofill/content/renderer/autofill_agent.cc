@@ -28,6 +28,7 @@
 #include "base/functional/bind.h"
 #include "base/i18n/case_conversion.h"
 #include "base/json/string_escape.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
@@ -82,6 +83,7 @@
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-shared.h"
+#include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/public/platform/web_runtime_features_base.h"
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_autofill_state.h"
@@ -640,6 +642,7 @@ void AutofillAgent::Reset() {
   process_forms_after_dynamic_change_timer_.Stop();
   process_forms_form_extraction_timer_.Stop();
   process_forms_form_extraction_with_response_timer_.Stop();
+  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
   form_tracker_->ResetLastInteractedElements();
   form_tracker_->OnFormNoLongerSubmittable();
   ObserveCaret(WebElement());
@@ -679,8 +682,18 @@ void AutofillAgent::DidDispatchDOMContentLoadedEvent() {
 void AutofillAgent::DidChangeScrollOffset(
     blink::mojom::ScrollType scroll_type) {
   if (config_.focus_requires_scroll) {
-    if (ShouldHidePopupOnScroll(scroll_type)) {
-      HidePopup();
+    if (ShouldHidePopupOnScroll(scroll_type) && is_popup_possibly_visible_ &&
+        !hide_popup_on_scroll_weak_factory_.HasWeakPtrs()) {
+      // Defer HidePopup() so scroll handling cannot synchronously mutate DOM
+      // (e.g. via ClearPreviewedForm()) and dispatch JS while Blink is
+      // mid-scroll (see crbug.com/589800520).
+      if (auto* render_frame = unsafe_render_frame()) {
+        render_frame->GetTaskRunner(blink::TaskType::kInternalUserInteraction)
+            ->PostTask(FROM_HERE,
+                       base::BindOnce(
+                           &AutofillAgent::HidePopup,
+                           hide_popup_on_scroll_weak_factory_.GetWeakPtr()));
+      }
     }
     return;
   }
@@ -956,6 +969,7 @@ void AutofillAgent::OnDestruct() {
     custom_form_control_agent_->OnDestruct();
   }
   weak_ptr_factory_.InvalidateWeakPtrs();
+  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
 #if !BUILDFLAG(IS_ANDROID)
   javascript_autofill_tracker_.Reset();
 #endif
@@ -1071,6 +1085,7 @@ void AutofillAgent::OnTextFieldValueChanged(
   if (password_generation_agent_ && input_element &&
       password_generation_agent_->TextDidChangeInTextField(input_element,
                                                            form_cache)) {
+    hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
     is_popup_possibly_visible_ = true;
     return;
   }
@@ -1782,6 +1797,7 @@ void AutofillAgent::ShowSuggestions(
         password_generation_agent_ &&
         password_generation_agent_->ShowPasswordGenerationSuggestions(
             input_element, form_cache)) {
+      hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
       is_popup_possibly_visible_ = true;
       if (!config_.keyboard_accessory_uses_dynamic_positioning) {
         return;
@@ -1812,6 +1828,7 @@ void AutofillAgent::ShowSuggestions(
     return;
   }
 
+  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
   is_popup_possibly_visible_ = true;
   if (auto* autofill_driver = unsafe_autofill_driver()) {
     autofill_driver->AskForValuesToFill(form, field.renderer_id(),
@@ -1837,6 +1854,7 @@ void AutofillAgent::ShowSuggestionsForContentEditable(
   }
 
   if (auto* autofill_driver = unsafe_autofill_driver()) {
+    hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
     is_popup_possibly_visible_ = true;
     autofill_driver->AskForValuesToFill(*form, field.renderer_id(),
                                         GetCaretBounds(), trigger_source,

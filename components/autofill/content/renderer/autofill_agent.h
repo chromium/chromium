@@ -659,6 +659,7 @@ class AutofillAgent : public content::RenderFrameObserver,
 
   base::ScopedClosureRunner form_element_intersection_observer_;
 
+  base::WeakPtrFactory<AutofillAgent> hide_popup_on_scroll_weak_factory_{this};
   base::WeakPtrFactory<AutofillAgent> weak_ptr_factory_{this};
 };
 
