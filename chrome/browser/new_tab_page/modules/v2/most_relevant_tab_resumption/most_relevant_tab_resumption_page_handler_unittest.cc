@@ -12,14 +12,18 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/url_visit_types.mojom.h"
 #include "chrome/browser/visited_url_ranking/visited_url_ranking_service_factory.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/visited_url_ranking/public/features.h"
 #include "components/visited_url_ranking/public/test_support.h"
 #include "components/visited_url_ranking/public/testing/mock_visited_url_ranking_service.h"
@@ -56,6 +60,50 @@ void ExpectURLTypesInFetchOptions(const FetchOptions& options,
   }
 
   EXPECT_EQ(expected_url_types, url_type_set);
+}
+
+// Makes the fetch step return `count` distinct session URL visit aggregates.
+void ExpectFetchVisits(
+    visited_url_ranking::MockVisitedURLRankingService* mock_service,
+    int count) {
+  EXPECT_CALL(*mock_service, FetchURLVisitAggregates(_, _))
+      .WillOnce([count](const FetchOptions& options,
+                        VisitedURLRankingService::GetURLVisitAggregatesCallback
+                            callback) {
+        std::vector<URLVisitAggregate> url_visit_aggregates;
+        url_visit_aggregates.reserve(count);
+        for (int i = 0; i < count; i++) {
+          url_visit_aggregates.emplace_back(
+              visited_url_ranking::CreateSampleURLVisitAggregate(
+                  GURL(base::StringPrintf("https://www.example.com/%d", i)),
+                  1.0f, base::Time::Now() - base::Minutes(5),
+                  {Fetcher::kSession}));
+        }
+        URLVisitsMetadata url_visits_metadata;
+        std::move(callback).Run(ResultStatus::kSuccess, url_visits_metadata,
+                                std::move(url_visit_aggregates));
+      });
+}
+
+// Makes the ranking and decoration steps pass the fetched visits through
+// unchanged.
+void ExpectRankAndDecoratePassthrough(
+    visited_url_ranking::MockVisitedURLRankingService* mock_service) {
+  EXPECT_CALL(*mock_service, RankURLVisitAggregates(_, _, _))
+      .WillOnce([](const visited_url_ranking::Config& config,
+                   std::vector<URLVisitAggregate> visits,
+                   VisitedURLRankingService::RankURLVisitAggregatesCallback
+                       callback) {
+        std::move(callback).Run(ResultStatus::kSuccess, std::move(visits));
+      });
+  EXPECT_CALL(*mock_service, DecorateURLVisitAggregates(_, _, _, _))
+      .WillOnce([](const visited_url_ranking::Config& config,
+                   visited_url_ranking::URLVisitsMetadata url_visit_metadata,
+                   std::vector<URLVisitAggregate> visits,
+                   VisitedURLRankingService::DecorateURLVisitAggregatesCallback
+                       callback) {
+        std::move(callback).Run(ResultStatus::kSuccess, std::move(visits));
+      });
 }
 
 }  // namespace
@@ -513,4 +561,90 @@ TEST_F(MostRelevantTabResumptionPageHandlerTest,
 
   // Second visit had a non-empty title, so it should use it.
   EXPECT_EQ("Google Search Page", url_visits_mojom[1]->title);
+}
+
+// With the widget platform enabled, the visit cap is fixed and the legacy max
+// visits param is ignored.
+TEST_F(MostRelevantTabResumptionPageHandlerTest,
+       GetURLVisits_WidgetPlatformMaxVisits) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      {
+          {ntp_features::kNtpMostRelevantTabResumptionModule,
+           {{ntp_features::kNtpMostRelevantTabResumptionModuleMaxVisitsParam,
+             "5"}}},
+          {ntp_features::kNtpWidgetPlatform, {}},
+      },
+      {});
+
+  visited_url_ranking::MockVisitedURLRankingService*
+      mock_visited_url_ranking_service =
+          static_cast<visited_url_ranking::MockVisitedURLRankingService*>(
+              VisitedURLRankingServiceFactory::GetForProfile(profile()));
+
+  ExpectFetchVisits(mock_visited_url_ranking_service, 18);
+  ExpectRankAndDecoratePassthrough(mock_visited_url_ranking_service);
+
+  auto url_visits_mojom = RunGetURLVisits();
+  ASSERT_EQ(15u, url_visits_mojom.size());
+  // The highest ranked visits are the ones kept.
+  EXPECT_EQ(GURL("https://www.example.com/0"), url_visits_mojom[0]->url);
+  EXPECT_EQ(GURL("https://www.example.com/14"), url_visits_mojom[14]->url);
+}
+
+// With the widget platform disabled, the legacy max visits param controls the
+// visit cap.
+TEST_F(MostRelevantTabResumptionPageHandlerTest,
+       GetURLVisits_LegacyMaxVisitsWithoutWidgetPlatform) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      {
+          {ntp_features::kNtpMostRelevantTabResumptionModule,
+           {{ntp_features::kNtpMostRelevantTabResumptionModuleMaxVisitsParam,
+             "5"}}},
+      },
+      {ntp_features::kNtpWidgetPlatform});
+
+  visited_url_ranking::MockVisitedURLRankingService*
+      mock_visited_url_ranking_service =
+          static_cast<visited_url_ranking::MockVisitedURLRankingService*>(
+              VisitedURLRankingServiceFactory::GetForProfile(profile()));
+
+  ExpectFetchVisits(mock_visited_url_ranking_service, 18);
+  ExpectRankAndDecoratePassthrough(mock_visited_url_ranking_service);
+
+  auto url_visits_mojom = RunGetURLVisits();
+  ASSERT_EQ(5u, url_visits_mojom.size());
+  EXPECT_EQ(GURL("https://www.example.com/0"), url_visits_mojom[0]->url);
+  EXPECT_EQ(GURL("https://www.example.com/4"), url_visits_mojom[4]->url);
+}
+
+// When the widget platform feature is enabled but modules visibility is managed
+// by enterprise policy, the handler falls back to the legacy max visits param.
+TEST_F(MostRelevantTabResumptionPageHandlerTest,
+       GetURLVisits_PolicyManagedModulesUsesLegacyMaxVisits) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      {
+          {ntp_features::kNtpMostRelevantTabResumptionModule,
+           {{ntp_features::kNtpMostRelevantTabResumptionModuleMaxVisitsParam,
+             "5"}}},
+          {ntp_features::kNtpWidgetPlatform, {}},
+      },
+      {});
+  profile()->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                     base::Value(true));
+
+  visited_url_ranking::MockVisitedURLRankingService*
+      mock_visited_url_ranking_service =
+          static_cast<visited_url_ranking::MockVisitedURLRankingService*>(
+              VisitedURLRankingServiceFactory::GetForProfile(profile()));
+
+  ExpectFetchVisits(mock_visited_url_ranking_service, 18);
+  ExpectRankAndDecoratePassthrough(mock_visited_url_ranking_service);
+
+  auto url_visits_mojom = RunGetURLVisits();
+  ASSERT_EQ(5u, url_visits_mojom.size());
+  EXPECT_EQ(GURL("https://www.example.com/0"), url_visits_mojom[0]->url);
+  EXPECT_EQ(GURL("https://www.example.com/4"), url_visits_mojom[4]->url);
 }

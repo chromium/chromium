@@ -23,6 +23,7 @@
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/url_visit_types.mojom.h"
+#include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/visited_url_ranking/visited_url_ranking_service_factory.h"
 #include "chrome/common/pref_names.h"
@@ -384,12 +385,19 @@ void MostRelevantTabResumptionPageHandler::OnGotRankedURLVisitAggregates(
     return;
   }
 
-  int max_visits = base::GetFieldTrialParamByFeatureAsInt(
-      ntp_features::kNtpMostRelevantTabResumptionModule,
-      ntp_features::kNtpMostRelevantTabResumptionModuleMaxVisitsParam, 10);
+  // Max number of visits returned when the NTP widget platform is enabled so
+  // larger widgets are not truncated early. The legacy NTP module keeps using
+  // `kNtpMostRelevantTabResumptionModuleMaxVisitsParam`.
+  static constexpr size_t kWidgetPlatformMaxVisits = 15;
+  const size_t max_visits =
+      ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())
+          ? kWidgetPlatformMaxVisits
+          : static_cast<size_t>(base::GetFieldTrialParamByFeatureAsInt(
+                ntp_features::kNtpMostRelevantTabResumptionModule,
+                ntp_features::kNtpMostRelevantTabResumptionModuleMaxVisitsParam,
+                10));
 
-  const size_t num_visits =
-      std::min(static_cast<size_t>(max_visits), url_visit_aggregates.size());
+  const size_t num_visits = std::min(max_visits, url_visit_aggregates.size());
 
   if (num_visits < url_visit_aggregates.size()) {
     url_visit_aggregates.erase(url_visit_aggregates.begin() + num_visits,
