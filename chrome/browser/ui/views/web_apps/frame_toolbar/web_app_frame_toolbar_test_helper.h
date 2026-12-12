@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
 #include "components/webapps/common/web_app_id.h"
@@ -113,25 +114,28 @@ class WebAppFrameToolbarTestHelper {
       content::WebContents* web_contents);
   void GrantWindowManagementPermission();
 
+  // Accessors for the latest launched web app. `app_browser()` and
+  // `GetBrowserView()` return nullptr if no app browser has been set yet, or
+  // once it has closed; the other views must only be requested while it is
+  // open. Views are looked up on each call rather than cached, so they can't
+  // outlive the app browser's widget.
   BrowserWindowInterface* app_browser();
-  BrowserView* browser_view() { return browser_view_; }
-  BrowserFrameView* frame_view() { return frame_view_; }
-  views::View* root_view() { return root_view_; }
-  WebAppFrameToolbarView* web_app_frame_toolbar() {
-    return web_app_frame_toolbar_;
-  }
+  BrowserView* GetBrowserView();
+  BrowserFrameView* GetFrameView();
+  views::View* GetRootView();
+  WebAppFrameToolbarView* GetWebAppFrameToolbar();
   WebAppOriginText* origin_text_view();
   void SetOriginTextLabelForTesting(const std::u16string& label_text);
   void SetViewFromAppBrowser(BrowserWindowInterface* app_browser);
 
  private:
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged> app_browser_ =
-      nullptr;
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
-  raw_ptr<BrowserFrameView, AcrossTasksDanglingUntriaged> frame_view_ = nullptr;
-  raw_ptr<views::View, AcrossTasksDanglingUntriaged> root_view_ = nullptr;
-  raw_ptr<WebAppFrameToolbarView, AcrossTasksDanglingUntriaged>
-      web_app_frame_toolbar_ = nullptr;
+  void OnAppBrowserDidClose(BrowserWindowInterface* browser);
+
+  // Cleared in OnAppBrowserDidClose(), before the browser is destroyed. This
+  // can happen mid-test, or when InProcessBrowserTest closes all browsers,
+  // which is before the test fixture that owns this helper is destroyed.
+  raw_ptr<BrowserWindowInterface> app_browser_ = nullptr;
+  base::CallbackListSubscription app_browser_did_close_subscription_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_WEB_APPS_FRAME_TOOLBAR_WEB_APP_FRAME_TOOLBAR_TEST_HELPER_H_

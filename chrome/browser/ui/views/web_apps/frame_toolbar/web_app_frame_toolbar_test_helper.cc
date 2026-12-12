@@ -8,6 +8,7 @@
 
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -37,6 +38,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/hit_test.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/frame_view.h"
@@ -256,7 +258,7 @@ void WebAppFrameToolbarTestHelper::SetupGeometryChangeCallback(
 // TODO(crbug.com/40809857): Flaky.
 void WebAppFrameToolbarTestHelper::TestDraggableRegions() {
   views::FrameView* frame_view =
-      browser_view()->GetWidget()->non_client_view()->frame_view();
+      GetBrowserView()->GetWidget()->non_client_view()->frame_view();
 
   // Draggable regions take some time to initialize after opening and tests fail
   // if not exhausting the run loop before checking the value.
@@ -267,53 +269,53 @@ void WebAppFrameToolbarTestHelper::TestDraggableRegions() {
   // region is defined in the kTestHTML of WebAppFrameToolbarTestHelper's
   // LoadWindowControlsOverlayTestPageWithDataAndGetURL.
   gfx::Point draggable_point(100, 100);
-  views::View::ConvertPointToTarget(browser_view()->GetContentsView(),
+  views::View::ConvertPointToTarget(GetBrowserView()->GetContentsView(),
                                     frame_view, &draggable_point);
 
   EXPECT_EQ(frame_view->NonClientHitTest(draggable_point), HTCAPTION);
 
-  EXPECT_FALSE(browser_view()->ShouldDescendIntoChildForEventHandling(
-      browser_view()->GetWidget()->GetNativeView(), draggable_point));
+  EXPECT_FALSE(GetBrowserView()->ShouldDescendIntoChildForEventHandling(
+      GetBrowserView()->GetWidget()->GetNativeView(), draggable_point));
 
   // Validate that a point marked "app-region: no-drag" within a draggable
   // region is not draggable.
   gfx::Point non_draggable_point(106, 106);
-  views::View::ConvertPointToTarget(browser_view()->GetContentsView(),
+  views::View::ConvertPointToTarget(GetBrowserView()->GetContentsView(),
                                     frame_view, &non_draggable_point);
 
   EXPECT_EQ(frame_view->NonClientHitTest(non_draggable_point), HTCLIENT);
 
-  EXPECT_TRUE(browser_view()->ShouldDescendIntoChildForEventHandling(
-      browser_view()->GetWidget()->GetNativeView(), non_draggable_point));
+  EXPECT_TRUE(GetBrowserView()->ShouldDescendIntoChildForEventHandling(
+      GetBrowserView()->GetWidget()->GetNativeView(), non_draggable_point));
 
   // Validate that a point at the border that does not intersect with the
   // overlays is not marked as draggable.
   constexpr gfx::Point kBorderPoint(100, 1);
   EXPECT_NE(frame_view->NonClientHitTest(kBorderPoint), HTCAPTION);
-  EXPECT_TRUE(browser_view()->ShouldDescendIntoChildForEventHandling(
-      browser_view()->GetWidget()->GetNativeView(), kBorderPoint));
+  EXPECT_TRUE(GetBrowserView()->ShouldDescendIntoChildForEventHandling(
+      GetBrowserView()->GetWidget()->GetNativeView(), kBorderPoint));
 
   // Validate that draggable region does not clear after history.replaceState is
   // invoked.
   std::string kHistoryReplaceState =
       "history.replaceState({ test: 'test' }, null);";
   EXPECT_TRUE(
-      ExecJs(browser_view()->GetActiveWebContents(), kHistoryReplaceState));
-  EXPECT_FALSE(browser_view()->ShouldDescendIntoChildForEventHandling(
-      browser_view()->GetWidget()->GetNativeView(), draggable_point));
+      ExecJs(GetBrowserView()->GetActiveWebContents(), kHistoryReplaceState));
+  EXPECT_FALSE(GetBrowserView()->ShouldDescendIntoChildForEventHandling(
+      GetBrowserView()->GetWidget()->GetNativeView(), draggable_point));
 
   // Validate that the draggable region is reset on navigation and the point is
   // no longer draggable.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser_view()->browser(),
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(GetBrowserView()->browser(),
                                            GURL("http://example.test/")));
   EXPECT_NE(frame_view->NonClientHitTest(draggable_point), HTCAPTION);
-  EXPECT_TRUE(browser_view()->ShouldDescendIntoChildForEventHandling(
-      browser_view()->GetWidget()->GetNativeView(), draggable_point));
+  EXPECT_TRUE(GetBrowserView()->ShouldDescendIntoChildForEventHandling(
+      GetBrowserView()->GetWidget()->GetNativeView(), draggable_point));
 }
 
 BrowserView* WebAppFrameToolbarTestHelper::OpenPopup(
     const std::string& window_open_script) {
-  content::ExecuteScriptAsync(browser_view_->GetActiveWebContents(),
+  content::ExecuteScriptAsync(GetBrowserView()->GetActiveWebContents(),
                               window_open_script);
   BrowserWindowInterface* popup = ui_test_utils::WaitForBrowserToOpen();
   EXPECT_NE(app_browser_, popup);
@@ -345,12 +347,12 @@ void WebAppFrameToolbarTestHelper::GrantWindowManagementPermission(
 
 void WebAppFrameToolbarTestHelper::GrantWindowManagementPermission() {
   return GrantWindowManagementPermission(
-      browser_view()->GetActiveWebContents());
+      GetBrowserView()->GetActiveWebContents());
 }
 
 WebAppOriginText* WebAppFrameToolbarTestHelper::origin_text_view() {
   return static_cast<WebAppOriginText*>(
-      web_app_frame_toolbar()->GetViewByID(VIEW_ID_WEB_APP_ORIGIN_TEXT));
+      GetWebAppFrameToolbar()->GetViewByID(VIEW_ID_WEB_APP_ORIGIN_TEXT));
 }
 
 void WebAppFrameToolbarTestHelper::SetOriginTextLabelForTesting(
@@ -362,16 +364,39 @@ BrowserWindowInterface* WebAppFrameToolbarTestHelper::app_browser() {
   return app_browser_;
 }
 
+BrowserView* WebAppFrameToolbarTestHelper::GetBrowserView() {
+  return app_browser_ ? BrowserView::GetBrowserViewForBrowser(app_browser_)
+                      : nullptr;
+}
+
+BrowserFrameView* WebAppFrameToolbarTestHelper::GetFrameView() {
+  return static_cast<BrowserFrameView*>(
+      GetBrowserView()->GetWidget()->non_client_view()->frame_view());
+}
+
+views::View* WebAppFrameToolbarTestHelper::GetRootView() {
+  return GetBrowserView()->GetWidget()->GetRootView();
+}
+
+WebAppFrameToolbarView* WebAppFrameToolbarTestHelper::GetWebAppFrameToolbar() {
+  return GetBrowserView()->web_app_frame_toolbar_for_testing();
+}
+
 void WebAppFrameToolbarTestHelper::SetViewFromAppBrowser(
     BrowserWindowInterface* app_browser) {
+  ASSERT_TRUE(app_browser);
   app_browser_ = app_browser;
-  browser_view_ = BrowserView::GetBrowserViewForBrowser(app_browser_);
-  views::FrameView* frame_view =
-      browser_view_->GetWidget()->non_client_view()->frame_view();
-  frame_view_ = static_cast<BrowserFrameView*>(frame_view);
-  root_view_ = browser_view_->GetWidget()->GetRootView();
+  app_browser_did_close_subscription_ = app_browser_->RegisterBrowserDidClose(
+      base::BindRepeating(&WebAppFrameToolbarTestHelper::OnAppBrowserDidClose,
+                          base::Unretained(this)));
 
-  web_app_frame_toolbar_ = browser_view_->web_app_frame_toolbar_for_testing();
-  DCHECK(web_app_frame_toolbar_);
-  DCHECK(web_app_frame_toolbar_->GetVisible());
+  ASSERT_TRUE(GetWebAppFrameToolbar());
+  EXPECT_TRUE(GetWebAppFrameToolbar()->GetVisible());
+}
+
+void WebAppFrameToolbarTestHelper::OnAppBrowserDidClose(
+    BrowserWindowInterface* browser) {
+  EXPECT_EQ(browser, app_browser_.get());
+  app_browser_ = nullptr;
+  app_browser_did_close_subscription_ = {};
 }

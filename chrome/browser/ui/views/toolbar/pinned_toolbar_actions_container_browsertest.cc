@@ -420,7 +420,7 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
   const GURL app_url("https://test.org");
   toolbar_helper().InstallAndLaunchWebApp(browser(), app_url);
   PinnedToolbarActions* web_app_container =
-      toolbar_helper().web_app_frame_toolbar()->GetPinnedToolbarActions();
+      toolbar_helper().GetWebAppFrameToolbar()->GetPinnedToolbarActions();
   EXPECT_EQ(web_app_container->IsActionPinned(kActionShowTranslate), false);
   EXPECT_EQ(web_app_container->IsActionPinned(kActionSidePanelShowBookmarks),
             false);

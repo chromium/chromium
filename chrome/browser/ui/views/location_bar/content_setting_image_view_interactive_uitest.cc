@@ -59,7 +59,7 @@ class LocationBarViewQuietNotificationInteractiveUITest
 
   void GetContentSettingViews() {
     content_setting_views_ =
-        &helper()->web_app_frame_toolbar()->GetContentSettingViewsForTesting();
+        &helper()->GetWebAppFrameToolbar()->GetContentSettingViewsForTesting();
   }
 
   ContentSettingImageView* GetNotificationView() {

@@ -61,7 +61,7 @@ class WebAppFrameToolbarInteractiveUITest
       // enabled for the main browser toolbar.
       ExtensionsToolbarDesktop* const extensions_container =
           static_cast<ExtensionsToolbarDesktop*>(
-              helper()->web_app_frame_toolbar()->GetExtensionsContainerViews());
+              helper()->GetWebAppFrameToolbar()->GetExtensionsContainerViews());
       views::test::ReduceAnimationDuration(extensions_container);
       views::test::WaitForAnimatingLayoutManager(extensions_container);
     });
@@ -69,7 +69,8 @@ class WebAppFrameToolbarInteractiveUITest
 
   auto SetToolbarFocusable() {
     return Do([this]() {
-      helper()->browser_view()->GetFocusManager()->SetKeyboardAccessible(true);
+      helper()->GetBrowserView()->GetFocusManager()->SetKeyboardAccessible(
+          true);
     });
   }
 
@@ -85,14 +86,14 @@ class WebAppFrameToolbarInteractiveUITest
 
   auto CycleFocusForward() {
     return Do([this]() {
-      helper()->browser_view()->GetFocusManager()->AdvanceFocus(false);
+      helper()->GetBrowserView()->GetFocusManager()->AdvanceFocus(false);
     });
   }
 
   // Simulate the user pressing Shift-Tab to cycle backwards.
   auto CycleFocusBackward() {
     return Do([this]() {
-      helper()->browser_view()->GetFocusManager()->AdvanceFocus(true);
+      helper()->GetBrowserView()->GetFocusManager()->AdvanceFocus(true);
     });
   }
 

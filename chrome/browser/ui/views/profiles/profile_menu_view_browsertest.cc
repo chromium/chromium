@@ -2818,7 +2818,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebAppTest,
   SetTargetBrowser(toolbar_helper().app_browser());
 
   // Open profile menu.
-  OpenProfileMenu(toolbar_helper().browser_view()->browser());
+  OpenProfileMenu(toolbar_helper().GetBrowserView()->browser());
 
   // Select other profile by advancing the focus one step forward
   profile_menu_view()->GetFocusManager()->AdvanceFocus(/*reverse=*/false);
@@ -2852,7 +2852,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebAppTest,
                     /*from_avatar_promo=*/false);
   EXPECT_FALSE(coordinator->IsShowing());
 
-  toolbar_helper().browser_view()->ShowAvatarBubbleFromAvatarButton(
+  toolbar_helper().GetBrowserView()->ShowAvatarBubbleFromAvatarButton(
       /*is_source_accelerator=*/false);
   EXPECT_FALSE(coordinator->IsShowing());
 
@@ -2884,7 +2884,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebAppTest, SelectingOtherProfile) {
                    ->GetLastActiveBrowser());
 
   // Open profile menu in first profile.
-  OpenProfileMenu(toolbar_helper().browser_view()->browser());
+  OpenProfileMenu(toolbar_helper().GetBrowserView()->browser());
 
   // Select third profile by advancing the focus one step forward.
   profile_menu_view()->GetFocusManager()->AdvanceFocus(/*reverse=*/false);
@@ -2918,7 +2918,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebAppTest, ProfileMenuVisibility) {
 
   // Verify that avatar button is not visible.
   AvatarToolbarButtonTestAccessor avatar_accessor1(
-      toolbar_helper().browser_view()->browser());
+      toolbar_helper().GetBrowserView()->browser());
   ASSERT_TRUE(avatar_accessor1.GetEnabled());
   EXPECT_FALSE(avatar_accessor1.GetVisible());
 
@@ -2929,7 +2929,7 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewWebAppTest, ProfileMenuVisibility) {
   // Avatar button should be visible in both profiles.
   EXPECT_TRUE(avatar_accessor1.GetVisible());
   AvatarToolbarButtonTestAccessor avatar_accessor2(
-      toolbar_helper().browser_view()->browser());
+      toolbar_helper().GetBrowserView()->browser());
   ASSERT_TRUE(avatar_accessor1.GetEnabled());
   EXPECT_TRUE(avatar_accessor1.GetVisible());
 }

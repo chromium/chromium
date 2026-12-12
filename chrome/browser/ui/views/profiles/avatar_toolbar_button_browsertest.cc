@@ -1795,7 +1795,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWebAppBrowserTest,
 
   WebAppToolbarButtonContainer* right_container =
       toolbar_helper()
-          .web_app_frame_toolbar()
+          .GetWebAppFrameToolbar()
           ->get_right_container_for_testing();
   ASSERT_TRUE(right_container);
   AvatarToolbarButton* avatar_view = right_container->avatar_button();
@@ -1836,7 +1836,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWebAppBrowserTest,
       app_browser->GetProfile()));
   WebAppToolbarButtonContainer* right_container =
       toolbar_helper()
-          .web_app_frame_toolbar()
+          .GetWebAppFrameToolbar()
           ->get_right_container_for_testing();
   ASSERT_TRUE(right_container);
   AvatarToolbarButton* avatar_view = right_container->avatar_button();
