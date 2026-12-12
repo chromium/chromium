@@ -184,6 +184,8 @@ void InformedRestoreContentsView::UpdateContents() {
     icon_row_container_->RemoveChildViewT(screenshot_icon_row_view_);
     screenshot_icon_row_view_ = icon_row_container_->AddChildView(
         std::make_unique<InformedRestoreScreenshotIconRowView>(apps_infos));
+    screenshot_icon_row_view_->SetPaintToLayer();
+    screenshot_icon_row_view_->layer()->SetFillsBoundsOpaquely(false);
     UpdateIconRowClipArea();
   }
 }
@@ -410,7 +412,7 @@ void InformedRestoreContentsView::CreateChildViews() {
             .AddChildren(
                 views::Builder<views::BoxLayoutView>()
                     .CopyAddressTo(&icon_row_container_)
-                    .SetPaintToLayer()
+                    .SetPaintToLayer(ui::LAYER_NOT_DRAWN)
                     .SetOrientation(views::BoxLayout::Orientation::kVertical)
                     .AddChildren(views::Builder<views::View>().CopyAddressTo(
                         &icon_row_spacer)),
@@ -423,12 +425,13 @@ void InformedRestoreContentsView::CreateChildViews() {
 
     icon_row_container_->layer()->SetName(
         "InformedRestoreContentsView:IconRowContainer");
-    icon_row_container_->layer()->SetFillsBoundsOpaquely(false);
     icon_row_container_->layer()->SetRoundedCornerRadius(
         gfx::RoundedCornersF(informed_restore::kPreviewContainerRadius));
     screenshot_icon_row_view_ = icon_row_container_->AddChildView(
         std::make_unique<InformedRestoreScreenshotIconRowView>(
             contents_data->apps_infos));
+    screenshot_icon_row_view_->SetPaintToLayer();
+    screenshot_icon_row_view_->layer()->SetFillsBoundsOpaquely(false);
     icon_row_container_->SetFlexForView(icon_row_spacer, 1);
   }
 
