@@ -81,6 +81,7 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefs.LocalStatePrefs;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.sync.prefs.CrossDevicePrefTrackerFactory;
 import org.chromium.chrome.browser.sync.synced_set_up.CrossDeviceSettingImporter.CrossDeviceSettingImportOutcome;
@@ -161,6 +162,7 @@ public class CrossDeviceSettingImporterUnitTest {
         mActivityTabSupplier.set(mTab);
 
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         // UI and Activity mocks.
         when(mModalDialogManagerSupplier.get()).thenReturn(mModalDialogManager);
@@ -2007,7 +2009,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2056,7 +2061,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection inFlightRemoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.ANDROID, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.ANDROID,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2096,7 +2104,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         downloadedBitmap,
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_1");
+                        /* fileIdHash= */ "hash_1",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(downloadedTheme);
 
         activityController.recreate();
@@ -2186,7 +2195,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ null,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2206,6 +2216,9 @@ public class CrossDeviceSettingImporterUnitTest {
         // Simulate Android NtpSyncedThemeManager finishing the download with PlatformType.ANDROID
         // and a bitmap-extracted seed color (0xFF112233).
         Bitmap downloadedBitmap = mock(Bitmap.class);
+        // A different profile base name is accepted until the check is added, see the
+        // TODO(crbug.com/595240120) in CrossDeviceSettingImporter.
+        String downloadedProfileBaseName = "Profile 1";
         NtpBackgroundDataThemeCollection downloadedAndroidTheme =
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
@@ -2213,7 +2226,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         downloadedBitmap,
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_desktop");
+                        /* fileIdHash= */ "hash_desktop",
+                        downloadedProfileBaseName);
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData())
                 .thenReturn(downloadedAndroidTheme);
 
@@ -2241,6 +2255,7 @@ public class CrossDeviceSettingImporterUnitTest {
         assertEquals(Integer.valueOf(0xFF112233), appliedRedoTheme.getPrimaryColor());
         assertEquals(downloadedBitmap, appliedRedoTheme.getBitmap());
         assertEquals("hash_desktop", appliedRedoTheme.getFileIdHash());
+        assertEquals(downloadedProfileBaseName, appliedRedoTheme.getProfileBaseName());
     }
 
     @Test
@@ -2260,7 +2275,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ 0xFF998877,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2286,7 +2302,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         downloadedBitmap,
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_desktop");
+                        /* fileIdHash= */ "hash_desktop",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(mNtpCustomizationConfigManager.getSyncedNtpBackgroundData())
                 .thenReturn(downloadedAndroidTheme);
 
@@ -2353,7 +2370,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection androidThemeWithNullBitmap =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.ANDROID, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.ANDROID,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         initializeCrossDeviceSettingImporter().applyThemeSettings(androidThemeWithNullBitmap);
 
@@ -2379,7 +2399,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         androidBitmap,
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_android");
+                        /* fileIdHash= */ "hash_android",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         stagedAndroidTheme.setIsBitmapSaved(true);
 
         // Before maybeApplyBackgroundUpdateFromDeviceSync() runs, the Android-synced theme is
@@ -2541,7 +2562,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         remotePrimaryColor,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataThemeCollection localTheme =
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
@@ -2549,7 +2571,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         mock(Bitmap.class),
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_1");
+                        /* fileIdHash= */ "hash_1",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2573,8 +2596,14 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        // The applied theme uses the base name of the profile, not the one of the remote theme.
+        String profileBaseName = "Profile 1";
+        when(mProfile.getBaseName()).thenReturn(profileBaseName);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2609,6 +2638,7 @@ public class CrossDeviceSettingImporterUnitTest {
                 (NtpBackgroundDataThemeCollection) appliedThemeCaptor.getValue();
         assertEquals(PlatformType.DESKTOP, appliedTheme.getPlatformType());
         assertEquals(fetchedBitmap, appliedTheme.getBitmap());
+        assertEquals(profileBaseName, appliedTheme.getProfileBaseName());
         verify(mNtpCustomizationConfigManager)
                 .maybeSaveUserSelectedBackgroundTypeToSharedPreference(eq(mActivity));
     }
@@ -2624,7 +2654,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
@@ -2671,7 +2704,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2716,7 +2752,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2753,7 +2792,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataThemeCollection localTheme =
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
@@ -2761,7 +2801,8 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* backgroundImageInfo= */ null,
                         mock(Bitmap.class),
                         /* primaryColor= */ 0xFF112233,
-                        /* fileIdHash= */ "hash_1");
+                        /* fileIdHash= */ "hash_1",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
         when(mCrossDeviceThemeTracker.getThemeForOsTypeAndFormFactor(any(), any(), any()))
@@ -2794,7 +2835,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
@@ -2832,7 +2876,10 @@ public class CrossDeviceSettingImporterUnitTest {
                         /* isDailyRefreshEnabled= */ false);
         NtpBackgroundDataThemeCollection remoteTheme =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.DESKTOP, bgInfo, /* previewBitmap= */ null);
+                        PlatformType.DESKTOP,
+                        bgInfo,
+                        /* previewBitmap= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
 
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(null);
@@ -2991,6 +3038,7 @@ public class CrossDeviceSettingImporterUnitTest {
                 /* backgroundImageInfo= */ null,
                 bitmap,
                 /* primaryColor= */ null,
-                /* fileIdHash= */ null);
+                /* fileIdHash= */ null,
+                ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 }

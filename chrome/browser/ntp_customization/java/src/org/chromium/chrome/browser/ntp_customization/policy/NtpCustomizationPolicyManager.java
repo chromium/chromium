@@ -123,8 +123,13 @@ public class NtpCustomizationPolicyManager implements ProfileManager.Observer {
     public void onDeferredStartup() {
         if (mIsNtpCustomBackgroundEnabled) return;
 
-        // Removes all NTP custom background related info if disabled by policy.
-        NtpCustomizationUtils.resetNtpCustomBackgroundDataForPolicy();
+        // Removes all NTP custom background related info if disabled by policy. No profile is
+        // attached if the NTP theme isn't supported on the device, or after it is destroyed.
+        // TODO(crbug.com/595240120): Pass in the profile which owns the background.
+        NtpCustomizationUtils.resetNtpCustomBackgroundDataForPolicy(
+                mProfile != null
+                        ? mProfile.getBaseName()
+                        : NtpCustomizationUtils.getProfileBaseNameForThemeImages());
     }
 
     /** Returns whether New Tab Page customization is allowed by enterprise policy. */

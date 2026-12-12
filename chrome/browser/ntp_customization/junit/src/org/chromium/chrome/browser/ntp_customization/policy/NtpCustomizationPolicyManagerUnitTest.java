@@ -177,6 +177,28 @@ public class NtpCustomizationPolicyManagerUnitTest {
     }
 
     @Test
+    public void testOnDeferredStartup_Disabled_usesAttachedProfile() {
+        ChromeSharedPreferences.getInstance()
+                .writeBoolean(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_ENABLED, false);
+        NtpCustomizationPolicyManager manager = new NtpCustomizationPolicyManager();
+        manager.onFinishNativeInitialization(mProfile);
+        when(mOriginalProfile.getBaseName()).thenReturn("Profile 1");
+        var sharedPreferencesManager = ChromeSharedPreferences.getInstance();
+        sharedPreferencesManager.writeInt(
+                ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_TYPE,
+                NtpBackgroundType.IMAGE_FROM_DISK);
+
+        manager.onDeferredStartup();
+
+        assertFalse(
+                sharedPreferencesManager.contains(
+                        ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_TYPE));
+        // The attached profile's base name is used rather than the fallback.
+        verify(mOriginalProfile).getBaseName();
+        manager.destroy();
+    }
+
+    @Test
     public void testOnDeferredStartup_Enabled() {
         ChromeSharedPreferences.getInstance()
                 .writeBoolean(ChromePreferenceKeys.NTP_CUSTOMIZATION_BACKGROUND_ENABLED, true);

@@ -42,6 +42,7 @@ public class NtpBackgroundDataThemeCollection extends NtpBackgroundDataImageBase
      * @param bitmap The local bitmap, not synced.
      * @param primaryColor The primary color of the background image.
      * @param fileIdHash The hash of the background image file ID.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
     public NtpBackgroundDataThemeCollection(
             @PlatformType int platformType,
@@ -49,8 +50,9 @@ public class NtpBackgroundDataThemeCollection extends NtpBackgroundDataImageBase
             @Nullable BackgroundImageInfo backgroundImageInfo,
             @Nullable Bitmap bitmap,
             @Nullable @ColorInt Integer primaryColor,
-            @Nullable String fileIdHash) {
-        super(platformType, backgroundImageInfo, bitmap, primaryColor, fileIdHash);
+            @Nullable String fileIdHash,
+            String profileBaseName) {
+        super(platformType, backgroundImageInfo, bitmap, primaryColor, fileIdHash, profileBaseName);
         mCustomBackgroundInfo = customBackgroundInfo;
         // Set even when empty, which clears a stale description from a recycled view.
         setContentDescription(
@@ -65,18 +67,21 @@ public class NtpBackgroundDataThemeCollection extends NtpBackgroundDataImageBase
      * @param platformType The platform type of the device.
      * @param customBackgroundInfo The custom background info.
      * @param previewBitmap The bitmap for preview, not synced.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
     public NtpBackgroundDataThemeCollection(
             @PlatformType int platformType,
             CustomBackgroundInfo customBackgroundInfo,
-            @Nullable Bitmap previewBitmap) {
+            @Nullable Bitmap previewBitmap,
+            String profileBaseName) {
         this(
                 platformType,
                 customBackgroundInfo,
                 /* backgroundImageInfo= */ null,
                 /* bitmap= */ null,
                 /* primaryColor= */ null,
-                /* fileIdHash= */ null);
+                /* fileIdHash= */ null,
+                profileBaseName);
         mPreviewBitmap = previewBitmap;
     }
 
@@ -170,8 +175,14 @@ public class NtpBackgroundDataThemeCollection extends NtpBackgroundDataImageBase
         return Objects.hash(super.hashCode(), mCustomBackgroundInfo);
     }
 
-    /** Returns the NtpBackgroundDataThemeCollection object from the given JSON. */
-    public static NtpBackgroundDataThemeCollection fromJson(JSONObject json) throws JSONException {
+    /**
+     * Returns the NtpBackgroundDataThemeCollection object from the given JSON.
+     *
+     * @param json The JSON representation of the background data.
+     * @param profileBaseName The base name of the profile which owns the image file.
+     */
+    public static NtpBackgroundDataThemeCollection fromJson(JSONObject json, String profileBaseName)
+            throws JSONException {
         BackgroundImageInfo backgroundImageInfo = null;
         if (json.has(BACKGROUND_IMAGE_INFO_KEY)) {
             backgroundImageInfo =
@@ -186,7 +197,8 @@ public class NtpBackgroundDataThemeCollection extends NtpBackgroundDataImageBase
                         backgroundImageInfo,
                         /* bitmap= */ null,
                         json.has(PRIMARY_COLOR_KEY) ? json.getInt(PRIMARY_COLOR_KEY) : null,
-                        json.has(FILE_ID_HASH_KEY) ? json.getString(FILE_ID_HASH_KEY) : null);
+                        json.has(FILE_ID_HASH_KEY) ? json.getString(FILE_ID_HASH_KEY) : null,
+                        profileBaseName);
         data.setIsBitmapSavedFromJson(json);
         return data;
     }

@@ -100,18 +100,24 @@ public class NtpThemeDailyRefreshManager {
     /**
      * Reads the background image bitmap for a theme collection. If a daily refresh has been
      * applied, it reads the image for the refreshed theme.
+     *
+     * @param callback The callback to notice when the image is loaded.
+     * @param executor The executor for the loading task.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
     public void readNtpBackgroundImageForThemeCollection(
-            Callback<@Nullable Bitmap> callback, Executor executor) {
+            Callback<@Nullable Bitmap> callback, Executor executor, String profileBaseName) {
         if (mIsDailyUpdateApplied) {
-            NtpCustomizationUtils.readDailyRefreshNtpBackgroundImage(callback, executor);
+            NtpCustomizationUtils.readDailyRefreshNtpBackgroundImage(
+                    callback, executor, profileBaseName);
             return;
         }
 
         NtpCustomizationUtils.readNtpBackgroundImage(
                 callback,
                 executor,
-                NtpCustomizationUtils.getBackgroundImageFilePathFromSharedPreference());
+                NtpCustomizationUtils.getBackgroundImageFilePathFromSharedPreference(),
+                profileBaseName);
     }
 
     /**
@@ -272,9 +278,12 @@ public class NtpThemeDailyRefreshManager {
             return;
         }
 
+        // TODO(crbug.com/595240120): Pass in the profile which owns the background.
+        String profileBaseName = NtpCustomizationUtils.getProfileBaseNameForThemeImages();
         if (mNtpThemeColorId != null) {
             NtpCustomizationUtils.setNtpThemeColorIdToSharedPreference(mNtpThemeColorId);
-            maybeReplaceDailyRefreshChromeColorInHistory(context, mNtpThemeColorId);
+            maybeReplaceDailyRefreshChromeColorInHistory(
+                    context, mNtpThemeColorId, profileBaseName);
         }
 
         // A skipped daily refresh has no prefetched image to commit. A stale daily refresh image
@@ -283,7 +292,8 @@ public class NtpThemeDailyRefreshManager {
                 && NtpCustomizationUtils.getNtpBackgroundTypeFromSharedPreference()
                         == THEME_COLLECTION) {
             NtpCustomizationUtils.commitThemeCollectionDailyRefresh(
-                    NtpThemeDailyRefreshManager::maybeReplaceDailyRefreshThemeCollectionInHistory);
+                    NtpThemeDailyRefreshManager::maybeReplaceDailyRefreshThemeCollectionInHistory,
+                    profileBaseName);
         }
 
         if (mLastDailyUpdateTimestamp != null) {
@@ -303,12 +313,13 @@ public class NtpThemeDailyRefreshManager {
      *
      * @param context The Activity context, see {@link #maybeSaveDailyRefreshAndReset}.
      * @param colorId The rotated color ID that was just saved to the SharedPreference.
+     * @param profileBaseName The base name of the profile which owns the theme history.
      */
     private static void maybeReplaceDailyRefreshChromeColorInHistory(
-            Context context, @NtpThemeColorId int colorId) {
+            Context context, @NtpThemeColorId int colorId, String profileBaseName) {
         if (!NtpCustomizationUtils.isNTPCustomizationSyncEnabled()) return;
 
-        new NtpBackgroundDataManager(context)
+        new NtpBackgroundDataManager(context, profileBaseName)
                 .maybeReplaceUserSelectedBackgroundInPlace(
                         new NtpBackgroundDataColor(
                                 context,
@@ -327,7 +338,8 @@ public class NtpThemeDailyRefreshManager {
             NtpBackgroundDataThemeCollection rotatedData) {
         // Use the application context instead of passing an Activity context to a background
         // thread. Safe here: this only updates saved JSON and does not render UI.
-        new NtpBackgroundDataManager(ContextUtils.getApplicationContext())
+        new NtpBackgroundDataManager(
+                        ContextUtils.getApplicationContext(), rotatedData.getProfileBaseName())
                 .maybeReplaceUserSelectedBackgroundInPlace(rotatedData);
     }
 

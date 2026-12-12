@@ -56,6 +56,8 @@ public class NtpThemeSyncHistoryCoordinator {
     private final Context mContext;
     private final BottomSheetDelegate mBottomSheetDelegate;
     private final Profile mProfile;
+    // Read in the constructor, so that the profile isn't used by async callbacks after destroy().
+    private final String mProfileBaseName;
     private final PropertyModel mPropertyModel;
     private final NtpBackgroundDataManager mNtpBackgroundDataManager;
     private final List<NtpBackgroundDataBase> mDataShowingList;
@@ -110,6 +112,7 @@ public class NtpThemeSyncHistoryCoordinator {
         mContext = context;
         mBottomSheetDelegate = bottomSheetDelegate;
         mProfile = profile;
+        mProfileBaseName = profile.getBaseName();
         mThemeCollectionManager = themeCollectionManager;
 
         CrossDeviceThemeTracker tracker = CrossDeviceThemeTracker.getForProfile(mProfile);
@@ -124,7 +127,7 @@ public class NtpThemeSyncHistoryCoordinator {
                 mPropertyModel, historyContainerView, NtpThemeSyncHistoryContainerViewBinder::bind);
         setupRecyclerView(historyContainerView);
 
-        mNtpBackgroundDataManager = new NtpBackgroundDataManager(mContext);
+        mNtpBackgroundDataManager = new NtpBackgroundDataManager(mContext, mProfileBaseName);
         mPropertyModel.set(NtpThemeSyncHistoryProperties.IS_VISIBLE, true);
         LinearLayoutManager layoutManager =
                 new LinearLayoutManager(mContext, LinearLayoutManager.HORIZONTAL, false);
@@ -226,7 +229,8 @@ public class NtpThemeSyncHistoryCoordinator {
         if (bitmap == null) return;
 
         NtpBackgroundDataThemeCollection themeCollection =
-                new NtpBackgroundDataThemeCollection(PlatformType.ANDROID, info, bitmap);
+                new NtpBackgroundDataThemeCollection(
+                        PlatformType.ANDROID, info, bitmap, mProfileBaseName);
         mDefaultThemeCollections.add(themeCollection);
         if (mDataShowingList.size() >= MAXIMUM_HISTORY_ITEM) {
             return;

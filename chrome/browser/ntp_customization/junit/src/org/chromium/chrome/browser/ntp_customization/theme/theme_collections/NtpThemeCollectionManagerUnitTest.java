@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.NtpThemeCollectionBridge.NativeNtpThemeCollectionBridge;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -72,6 +73,7 @@ public class NtpThemeCollectionManagerUnitTest {
     @Before
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         NtpThemeCollectionBridgeJni.setInstanceForTesting(mNatives);
         mNativeNtpThemeCollectionBridge = JniUniquePtr.createForTesting(1L);
@@ -155,7 +157,10 @@ public class NtpThemeCollectionManagerUnitTest {
         assertNotNull(captor.getValue().getBackgroundImageInfo());
         // Verifying side effects of
         // NtpCustomizationUtils.saveBackgroundInfoForThemeCollectionOrUploadedImage
-        assertTrue(NtpCustomizationUtils.createBackgroundImageFile().exists());
+        assertTrue(
+                NtpCustomizationUtils.createBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
+                        .exists());
         assertEquals(
                 info.collectionId,
                 NtpCustomizationUtils.getCustomBackgroundInfoFromSharedPreference().collectionId);
@@ -253,7 +258,10 @@ public class NtpThemeCollectionManagerUnitTest {
         assertEquals(bitmap, captor.getValue().getBitmap());
         assertEquals(info, captor.getValue().getCustomBackgroundInfo());
         assertNotNull(captor.getValue().getBackgroundImageInfo());
-        assertTrue(NtpCustomizationUtils.createBackgroundImageFile().exists());
+        assertTrue(
+                NtpCustomizationUtils.createBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
+                        .exists());
     }
 
     @Test

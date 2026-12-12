@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -524,7 +525,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        FILE_ID_HASH);
+                        FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
 
         // Reshows the chrome color bottom sheet and chooses the original color info.
@@ -566,7 +568,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        FILE_ID_HASH);
+                        FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
 
         // Verifies that if the background type is no longer Chrome color before prepareToShow() is
@@ -602,7 +605,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        FILE_ID_HASH);
+                        FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
 
         mCoordinator.onBackgroundTypeChanged();
@@ -643,7 +647,8 @@ public class NtpChromeColorsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
 
         mCoordinator.onBackgroundTypeChanged();

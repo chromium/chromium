@@ -107,6 +107,7 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.util.HashUtil;
@@ -598,7 +599,7 @@ public class NtpCustomizationUtils {
     public static void saveBackgroundImageFile(
             NtpBackgroundDataImageBase imageData, @Nullable Bitmap backgroundImageBitmap) {
         String filePath = imageData.getLastUploadImageFilePath();
-        File file = getBackgroundImageFileFromPath(filePath);
+        File file = getBackgroundImageFileFromPath(filePath, imageData.getProfileBaseName());
         boolean useJpeg = imageData.getBackgroundType() == NtpBackgroundType.THEME_COLLECTION;
         saveBitmapImageToFile(backgroundImageBitmap, file, useJpeg);
         imageData.setIsBitmapSaved(backgroundImageBitmap != null);
@@ -718,11 +719,35 @@ public class NtpCustomizationUtils {
         }
     }
 
-    /** Returns the file to save the NTP's background image. */
+    /**
+     * Returns the base name of the profile whose NTP background images are saved, for callers which
+     * don't have a {@link Profile}, e.g. before native is initialized. This is the profile that
+     * Chrome is expected to start with, or the initial profile if native hasn't recorded one yet.
+     */
+    // TODO(crbug.com/595240120): Pass in the profile which owns the images instead.
+    public static String getProfileBaseNameForThemeImages() {
+        String profileBaseName = ProfileManager.getLastUsedProfileBaseName();
+        return profileBaseName != null ? profileBaseName : ProfileManager.DEFAULT_PROFILE_BASE_NAME;
+    }
+
+    /**
+     * Returns the directory where the NTP background images of the given profile are saved.
+     *
+     * @param profileBaseName The base name of the profile which owns the images.
+     */
+    static File getThemeImagesDir(String profileBaseName) {
+        // TODO(crbug.com/595240120): Move the images to a directory of the profile.
+        return ContextUtils.getApplicationContext().getFilesDir();
+    }
+
+    /**
+     * Returns the file to save the NTP's background image.
+     *
+     * @param profileBaseName The base name of the profile which owns the image.
+     */
     @VisibleForTesting
-    public static File createBackgroundImageFile() {
-        return new File(
-                ContextUtils.getApplicationContext().getFilesDir(), NTP_BACKGROUND_IMAGE_FILE);
+    public static File createBackgroundImageFile(String profileBaseName) {
+        return new File(getThemeImagesDir(profileBaseName), NTP_BACKGROUND_IMAGE_FILE);
     }
 
     /**
@@ -730,9 +755,12 @@ public class NtpCustomizationUtils {
      * the sub directory of dirName.
      *
      * @param fileName The file name of the upload image file to create.
+     * @param dirName The sub directory name of the image.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
-    public static File createThemeImageFileInDir(String fileName, String dirName) {
-        File file = getThemeImageFileWithoutCreatingDir(fileName, dirName);
+    public static File createThemeImageFileInDir(
+            String fileName, String dirName, String profileBaseName) {
+        File file = getThemeImageFileWithoutCreatingDir(fileName, dirName, profileBaseName);
         File themeImageDir = file.getParentFile();
         // Check if the directory already exists; if not, create it.
         if (themeImageDir != null && !themeImageDir.exists()) {
@@ -747,11 +775,12 @@ public class NtpCustomizationUtils {
      * disk.
      *
      * @param fileName The file name of the image.
-     * @param dirName The subdirectory name under the app files directory.
+     * @param dirName The subdirectory name under the theme images directory.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
-    private static File getThemeImageFileWithoutCreatingDir(String fileName, String dirName) {
-        return new File(
-                new File(ContextUtils.getApplicationContext().getFilesDir(), dirName), fileName);
+    private static File getThemeImageFileWithoutCreatingDir(
+            String fileName, String dirName, String profileBaseName) {
+        return new File(new File(getThemeImagesDir(profileBaseName), dirName), fileName);
     }
 
     /**
@@ -779,12 +808,15 @@ public class NtpCustomizationUtils {
         return Paths.get(filePath).getFileName().toString();
     }
 
-    /** Returns the file to save the NTP's daily refresh background image. */
+    /**
+     * Returns the file to save the NTP's daily refresh background image.
+     *
+     * @param profileBaseName The base name of the profile which owns the image.
+     */
     @VisibleForTesting
-    public static File createDailyRefreshBackgroundImageFile() {
+    public static File createDailyRefreshBackgroundImageFile(String profileBaseName) {
         return new File(
-                ContextUtils.getApplicationContext().getFilesDir(),
-                NTP_BACKGROUND_IMAGE_FILE_FOR_DAILY_REFRESH);
+                getThemeImagesDir(profileBaseName), NTP_BACKGROUND_IMAGE_FILE_FOR_DAILY_REFRESH);
     }
 
     /** Deletes the background image file from disk. */
@@ -810,9 +842,14 @@ public class NtpCustomizationUtils {
         }
     }
 
-    /** Deletes the entire image file directory. */
-    public static void deleteThemeImageFileDir(String dirName) {
-        File themeImageDir = new File(ContextUtils.getApplicationContext().getFilesDir(), dirName);
+    /**
+     * Deletes the entire image file directory.
+     *
+     * @param dirName The sub directory name of the images.
+     * @param profileBaseName The base name of the profile which owns the images.
+     */
+    public static void deleteThemeImageFileDir(String dirName, String profileBaseName) {
+        File themeImageDir = new File(getThemeImagesDir(profileBaseName), dirName);
         if (themeImageDir.exists()) {
             deleteDirectory(themeImageDir);
         }
@@ -838,10 +875,14 @@ public class NtpCustomizationUtils {
      * @param callback The callback to notice when the image is loaded.
      * @param executor The executor for the loading task.
      * @param filePath The absolute file path for the selected image file.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
     public static void readNtpBackgroundImage(
-            Callback<@Nullable Bitmap> callback, Executor executor, @Nullable String filePath) {
-        File file = getBackgroundImageFileFromPath(filePath);
+            Callback<@Nullable Bitmap> callback,
+            Executor executor,
+            @Nullable String filePath,
+            String profileBaseName) {
+        File file = getBackgroundImageFileFromPath(filePath, profileBaseName);
         readNtpBackgroundImageFromFile(callback, executor, file);
     }
 
@@ -850,11 +891,13 @@ public class NtpCustomizationUtils {
      * default background image file.
      *
      * @param filePath The absolute file path of the image file.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
-    public static File getBackgroundImageFileFromPath(@Nullable String filePath) {
+    public static File getBackgroundImageFileFromPath(
+            @Nullable String filePath, String profileBaseName) {
         File file;
         if (filePath == null || filePath.isEmpty()) {
-            file = createBackgroundImageFile();
+            file = createBackgroundImageFile(profileBaseName);
         } else {
             file = new File(filePath);
         }
@@ -866,10 +909,12 @@ public class NtpCustomizationUtils {
      *
      * @param callback The callback to notice when the image is loaded.
      * @param executor The executor for the loading task.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
     public static void readDailyRefreshNtpBackgroundImage(
-            Callback<@Nullable Bitmap> callback, Executor executor) {
-        readNtpBackgroundImageFromFile(callback, executor, createDailyRefreshBackgroundImageFile());
+            Callback<@Nullable Bitmap> callback, Executor executor, String profileBaseName) {
+        readNtpBackgroundImageFromFile(
+                callback, executor, createDailyRefreshBackgroundImageFile(profileBaseName));
     }
 
     /**
@@ -1226,12 +1271,14 @@ public class NtpCustomizationUtils {
      * Deletes all the NTP background image files, including the legacy background image file, the
      * daily refresh background image file and all the files in the upload image and theme
      * collection image directories.
+     *
+     * @param profileBaseName The base name of the profile which owns the images.
      */
-    static void deleteAllNtpBackgroundImageFiles() {
-        deleteBackgroundImageFile(createBackgroundImageFile());
-        deleteBackgroundImageFile(createDailyRefreshBackgroundImageFile());
-        deleteThemeImageFileDir(NTP_UPLOAD_IMAGES_DIR);
-        deleteThemeImageFileDir(NTP_THEME_COLLECTION_IMAGES_DIR);
+    static void deleteAllNtpBackgroundImageFiles(String profileBaseName) {
+        deleteBackgroundImageFile(createBackgroundImageFile(profileBaseName));
+        deleteBackgroundImageFile(createDailyRefreshBackgroundImageFile(profileBaseName));
+        deleteThemeImageFileDir(NTP_UPLOAD_IMAGES_DIR, profileBaseName);
+        deleteThemeImageFileDir(NTP_THEME_COLLECTION_IMAGES_DIR, profileBaseName);
     }
 
     /**
@@ -1264,8 +1311,10 @@ public class NtpCustomizationUtils {
     /**
      * Removes all NTP custom background related data when the NTP background customization is
      * disabled by policy.
+     *
+     * @param profileBaseName The base name of the profile which owns the images.
      */
-    public static void resetNtpCustomBackgroundDataForPolicy() {
+    public static void resetNtpCustomBackgroundDataForPolicy(String profileBaseName) {
         SharedPreferencesManager prefsManager = ChromeSharedPreferences.getInstance();
         if (!prefsManager.contains(NTP_CUSTOMIZATION_BACKGROUND_TYPE)
                 && !prefsManager.contains(NTP_CUSTOMIZATION_SKIP_OS_THEME_COLOR)
@@ -1280,7 +1329,7 @@ public class NtpCustomizationUtils {
 
         removeAllNtpBackgroundDataFromSharedPreference();
         NtpBackgroundDataManager.resetSharedPreference();
-        deleteAllNtpBackgroundImageFiles();
+        deleteAllNtpBackgroundImageFiles(profileBaseName);
     }
 
     /**
@@ -1707,11 +1756,13 @@ public class NtpCustomizationUtils {
      * @param bitmap The bitmap of the theme collection or uploaded image.
      * @param backgroundImageInfo The {@link BackgroundImageInfo} containing the portrait and
      *     landscape transformation matrices of the image.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
     public static void saveDailyRefreshBackgroundInfo(
             CustomBackgroundInfo customBackgroundInfo,
             Bitmap bitmap,
-            BackgroundImageInfo backgroundImageInfo) {
+            BackgroundImageInfo backgroundImageInfo,
+            String profileBaseName) {
         new AsyncTask<@Nullable Integer>() {
             private boolean mIsImageSaved;
 
@@ -1720,7 +1771,7 @@ public class NtpCustomizationUtils {
                 mIsImageSaved =
                         saveBitmapImageToFileImpl(
                                 bitmap,
-                                createDailyRefreshBackgroundImageFile(),
+                                createDailyRefreshBackgroundImageFile(profileBaseName),
                                 /* useJpeg= */ true);
                 return mIsImageSaved ? getContentBasedSeedColor(bitmap) : null;
             }
@@ -1819,7 +1870,8 @@ public class NtpCustomizationUtils {
                 /* backgroundImageInfo= */ null,
                 /* bitmap= */ null,
                 getCustomizedPrimaryColorFromSharedPreference(),
-                /* fileIdHash= */ null);
+                /* fileIdHash= */ null,
+                getProfileBaseNameForThemeImages());
     }
 
     /**
@@ -1847,9 +1899,10 @@ public class NtpCustomizationUtils {
      *
      * @param onImageMoved Called on a background thread with the rotated background data after the
      *     image file is moved when NTP theme sync is enabled.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
     public static void commitThemeCollectionDailyRefresh(
-            Callback<NtpBackgroundDataThemeCollection> onImageMoved) {
+            Callback<NtpBackgroundDataThemeCollection> onImageMoved, String profileBaseName) {
         @Nullable CustomBackgroundInfo dailyRefreshInfo =
                 getDailyRefreshCustomBackgroundInfoFromSharedPreference();
         if (dailyRefreshInfo == null) return;
@@ -1863,8 +1916,8 @@ public class NtpCustomizationUtils {
         File targetFile =
                 fileIdHash != null
                         ? getThemeImageFileWithoutCreatingDir(
-                                fileIdHash, NTP_THEME_COLLECTION_IMAGES_DIR)
-                        : createBackgroundImageFile();
+                                fileIdHash, NTP_THEME_COLLECTION_IMAGES_DIR, profileBaseName)
+                        : createBackgroundImageFile(profileBaseName);
 
         // 1. Overwrite current theme collection image info with daily refresh image info in
         // SharedPreferences.
@@ -1894,7 +1947,7 @@ public class NtpCustomizationUtils {
         new BackgroundOnlyAsyncTask<Void>() {
             @Override
             protected Void doInBackground() {
-                if (!moveDailyRefreshImageFile(targetFile) || fileIdHash == null) {
+                if (!moveDailyRefreshImageFile(targetFile, profileBaseName) || fileIdHash == null) {
                     return null;
                 }
 
@@ -1907,7 +1960,8 @@ public class NtpCustomizationUtils {
                                 dailyRefreshNtpBackgroundImageInfo,
                                 /* bitmap= */ null,
                                 dailyRefreshPrimaryColor,
-                                fileIdHash);
+                                fileIdHash,
+                                profileBaseName);
                 // The image file was moved into place above, so mark it as saved on disk.
                 rotatedData.setIsBitmapSaved(/* isBitmapSaved= */ true);
                 onImageMoved.onResult(rotatedData);
@@ -1921,10 +1975,12 @@ public class NtpCustomizationUtils {
      * move fails, the daily refresh file is deleted to clean up. Runs on a background thread.
      *
      * @param targetFile The destination file for the rotated background image.
+     * @param profileBaseName The base name of the profile which owns the image.
      * @return Whether the file was moved.
      */
-    private static boolean moveDailyRefreshImageFile(File targetFile) {
-        File dailyRefreshBackgroundImageFile = createDailyRefreshBackgroundImageFile();
+    private static boolean moveDailyRefreshImageFile(File targetFile, String profileBaseName) {
+        File dailyRefreshBackgroundImageFile =
+                createDailyRefreshBackgroundImageFile(profileBaseName);
         if (!dailyRefreshBackgroundImageFile.exists()) return false;
 
         File parentDir = targetFile.getParentFile();
@@ -2223,9 +2279,11 @@ public class NtpCustomizationUtils {
      * directory NTP_UPLOAD_IMAGES_DIR.
      *
      * @param fileName The file name of the upload image file to create.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
-    public static File createUploadImageFileInDirForTesting(String fileName) {
-        return createThemeImageFileInDir(fileName, NTP_UPLOAD_IMAGES_DIR);
+    public static File createUploadImageFileInDirForTesting(
+            String fileName, String profileBaseName) {
+        return createThemeImageFileInDir(fileName, NTP_UPLOAD_IMAGES_DIR, profileBaseName);
     }
 
     /**
@@ -2233,9 +2291,12 @@ public class NtpCustomizationUtils {
      * the sub directory NTP_THEME_COLLECTION_IMAGES_DIR.
      *
      * @param fileName The file name of the upload image file to create.
+     * @param profileBaseName The base name of the profile which owns the image.
      */
-    public static File createThemeCollectionImageFileInDirForTesting(String fileName) {
-        return createThemeImageFileInDir(fileName, NTP_THEME_COLLECTION_IMAGES_DIR);
+    public static File createThemeCollectionImageFileInDirForTesting(
+            String fileName, String profileBaseName) {
+        return createThemeImageFileInDir(
+                fileName, NTP_THEME_COLLECTION_IMAGES_DIR, profileBaseName);
     }
 
     @NativeMethods

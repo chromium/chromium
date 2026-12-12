@@ -31,14 +31,16 @@ public class NtpBackgroundDataUploadImage extends NtpBackgroundDataImageBase {
      * @param bitmap The local bitmap, not synced.
      * @param primaryColor The primary color of the background image.
      * @param fileIdHash The ID hash of the image file.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
     public NtpBackgroundDataUploadImage(
             @PlatformType int platformType,
             @Nullable BackgroundImageInfo backgroundImageInfo,
             @Nullable Bitmap bitmap,
             @Nullable @ColorInt Integer primaryColor,
-            @Nullable String fileIdHash) {
-        super(platformType, backgroundImageInfo, bitmap, primaryColor, fileIdHash);
+            @Nullable String fileIdHash,
+            String profileBaseName) {
+        super(platformType, backgroundImageInfo, bitmap, primaryColor, fileIdHash, profileBaseName);
         setContentDescription(
                 ContextUtils.getApplicationContext()
                         .getString(R.string.accessibility_upload_image));
@@ -77,8 +79,14 @@ public class NtpBackgroundDataUploadImage extends NtpBackgroundDataImageBase {
                 super.hashCode(), getPrimaryColor(), getFileIdHash(), getBackgroundImageInfo());
     }
 
-    /** Returns the NtpBackgroundDataUploadImage object from the given JSON. */
-    public static NtpBackgroundDataUploadImage fromJson(JSONObject json) throws JSONException {
+    /**
+     * Returns the NtpBackgroundDataUploadImage object from the given JSON.
+     *
+     * @param json The JSON representation of the background data.
+     * @param profileBaseName The base name of the profile which owns the image file.
+     */
+    public static NtpBackgroundDataUploadImage fromJson(JSONObject json, String profileBaseName)
+            throws JSONException {
         BackgroundImageInfo backgroundImageInfo = null;
         if (json.has(BACKGROUND_IMAGE_INFO_KEY)) {
             backgroundImageInfo =
@@ -90,7 +98,8 @@ public class NtpBackgroundDataUploadImage extends NtpBackgroundDataImageBase {
                         backgroundImageInfo,
                         /* bitmap= */ null,
                         json.has(PRIMARY_COLOR_KEY) ? json.getInt(PRIMARY_COLOR_KEY) : null,
-                        json.has(FILE_ID_HASH_KEY) ? json.getString(FILE_ID_HASH_KEY) : null);
+                        json.has(FILE_ID_HASH_KEY) ? json.getString(FILE_ID_HASH_KEY) : null,
+                        profileBaseName);
         data.setIsBitmapSavedFromJson(json);
         return data;
     }

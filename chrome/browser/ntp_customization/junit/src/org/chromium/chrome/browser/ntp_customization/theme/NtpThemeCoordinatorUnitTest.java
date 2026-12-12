@@ -65,6 +65,7 @@ import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.Ntp
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataBase;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.url.GURL;
@@ -103,6 +104,7 @@ public class NtpThemeCoordinatorUnitTest {
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpThemeCollectionBridgeJni.setInstanceForTesting(mNtpThemeCollectionBridgeJniMock);
         mNativeNtpThemeCollectionBridge = JniUniquePtr.createForTesting(1L);
         when(mNtpThemeCollectionBridgeJniMock.init(any(), any()))
@@ -297,6 +299,9 @@ public class NtpThemeCoordinatorUnitTest {
     }
 
     private void testOnImageSelectedForPreviewImpl(@Nullable String expectedFileIdHash) {
+        // A base name which the fallback for callers without a profile doesn't return.
+        String profileBaseName = "Profile 1";
+        when(mProfile.getBaseName()).thenReturn(profileBaseName);
         Context spyContext = spy(mContext);
         Resources spyResources = spy(mContext.getResources());
         when(spyContext.getResources()).thenReturn(spyResources);
@@ -317,5 +322,6 @@ public class NtpThemeCoordinatorUnitTest {
         assertTrue(captor.getValue() instanceof NtpBackgroundDataUploadImage);
         NtpBackgroundDataUploadImage uploadImage = (NtpBackgroundDataUploadImage) captor.getValue();
         assertEquals(expectedFileIdHash, uploadImage.getFileIdHash());
+        assertEquals(profileBaseName, uploadImage.getProfileBaseName());
     }
 }

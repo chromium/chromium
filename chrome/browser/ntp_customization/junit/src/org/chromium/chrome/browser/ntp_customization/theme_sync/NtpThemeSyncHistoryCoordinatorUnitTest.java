@@ -69,6 +69,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.image_fetcher.ImageFetcher;
 import org.chromium.components.image_fetcher.ImageFetcher.Params;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -123,6 +124,7 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         NtpCustomizationConfigManager.setInstanceForTesting(mNtpCustomizationConfigManager);
         doAnswer(
@@ -152,7 +154,8 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                 .when(mNtpCustomizationConfigManager)
                 .onBackgroundDataChanged(eq(mContext), any());
 
-        mNtpBackgroundDataManager = new NtpBackgroundDataManager(mContext);
+        mNtpBackgroundDataManager =
+                new NtpBackgroundDataManager(mContext, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataManager.resetSharedPreference();
 
         mParentView =
@@ -733,7 +736,8 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
                         info,
-                        Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888));
+                        Bitmap.createBitmap(BITMAP_SIZE, BITMAP_SIZE, Bitmap.Config.ARGB_8888),
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpBackgroundDataManager.saveUserSelectedBackgroundTypeToSharedPreference(localTheme);
         when(mNtpCustomizationConfigManager.getNtpBackgroundData()).thenReturn(localTheme);
 
@@ -1032,7 +1036,8 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ null,
-                        fileIdHash);
+                        fileIdHash,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         mNtpBackgroundDataManager.saveUserSelectedBackgroundTypeToSharedPreference(localTheme);
 
@@ -1343,7 +1348,8 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ isBitmapSaved ? Color.BLUE : null,
-                        "remote_theme_hash");
+                        "remote_theme_hash",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         remoteTheme.setIsBitmapSaved(isBitmapSaved);
         return remoteTheme;
     }
@@ -1367,7 +1373,8 @@ public class NtpThemeSyncHistoryCoordinatorUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         primaryColor,
-                        TEST_FILE_ID_HASH);
+                        TEST_FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         theme.setIsBitmapSaved(/* isBitmapSaved= */ true);
         return theme;
     }

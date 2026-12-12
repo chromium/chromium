@@ -39,6 +39,8 @@ public class NtpThemeCollectionManager {
     private final Context mContext;
     private final NtpCustomizationConfigManager mNtpCustomizationConfigManager;
     private final Callback<Bitmap> mOnThemeImageSelectedCallback;
+    private final String mProfileBaseName;
+
     private @Nullable ImageFetcher mImageFetcher;
     private boolean mHasActiveSelection;
     private boolean mIsDestroyed;
@@ -60,6 +62,7 @@ public class NtpThemeCollectionManager {
         mNtpThemeCollectionBridge =
                 new NtpThemeCollectionBridge(profile, this::onCustomBackgroundImageUpdated);
         mOnThemeImageSelectedCallback = onThemeImageSelectedCallback;
+        mProfileBaseName = profile.getBaseName();
         mImageFetcher = NtpCustomizationUtils.createNetworkImageFetcher(profile);
         mNtpCustomizationConfigManager = NtpCustomizationConfigManager.getInstance();
     }
@@ -194,7 +197,8 @@ public class NtpThemeCollectionManager {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        fileId);
+                        fileId,
+                        mProfileBaseName);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
         mOnThemeImageSelectedCallback.onResult(bitmap);
     }

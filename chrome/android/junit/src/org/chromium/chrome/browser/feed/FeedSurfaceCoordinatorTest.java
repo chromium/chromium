@@ -475,7 +475,8 @@ public class FeedSurfaceCoordinatorTest {
                         mBackgroundImageInfo,
                         mBitmap,
                         /* primaryColor= */ null,
-                        FILE_ID_HASH);
+                        FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         configManager.onBackgroundDataChanged(mActivity, uploadImageData);
 
         // Verifies the coordinator delegates the setBackground call to the custom view.

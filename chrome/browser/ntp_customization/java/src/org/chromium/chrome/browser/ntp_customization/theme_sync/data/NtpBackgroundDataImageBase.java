@@ -25,6 +25,10 @@ import org.chromium.chrome.browser.ntp_customization.theme.upload_image.Backgrou
 public abstract class NtpBackgroundDataImageBase extends NtpBackgroundDataBase {
     @VisibleForTesting static final String IS_BITMAP_SAVED_KEY = "isBitmapSaved";
 
+    // The base name of the profile which owns the image file. It isn't saved to JSON, since the
+    // history data is saved per profile.
+    private final String mProfileBaseName;
+
     private @Nullable BackgroundImageInfo mBackgroundImageInfo;
     // The mFileIdHash isn't null when NTP theme sync is enabled.
     private @Nullable String mFileIdHash;
@@ -44,14 +48,17 @@ public abstract class NtpBackgroundDataImageBase extends NtpBackgroundDataBase {
      * @param bitmap The local bitmap, not synced.
      * @param primaryColor The primary color of the background image.
      * @param fileIdHash The ID hash of the image file.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
     protected NtpBackgroundDataImageBase(
             @PlatformType int platformType,
             @Nullable BackgroundImageInfo backgroundImageInfo,
             @Nullable Bitmap bitmap,
             @Nullable @ColorInt Integer primaryColor,
-            @Nullable String fileIdHash) {
+            @Nullable String fileIdHash,
+            String profileBaseName) {
         super(platformType);
+        mProfileBaseName = profileBaseName;
         mBackgroundImageInfo = backgroundImageInfo;
         mBitmap = bitmap;
         mPrimaryColor = primaryColor;
@@ -61,6 +68,11 @@ public abstract class NtpBackgroundDataImageBase extends NtpBackgroundDataBase {
 
     /** Returns the subdirectory name for saving the image file. */
     public abstract String getImageDirName();
+
+    /** Returns the base name of the profile which owns the image file. */
+    public String getProfileBaseName() {
+        return mProfileBaseName;
+    }
 
     /** Returns the bitmap for preview, or null if not available. */
     public @Nullable Bitmap getPreviewBitmap() {
@@ -139,7 +151,8 @@ public abstract class NtpBackgroundDataImageBase extends NtpBackgroundDataBase {
         mFileIdHash = fileIdHash;
         if (mFileIdHash != null) {
             mLastUploadImageFilePath =
-                    NtpCustomizationUtils.createThemeImageFileInDir(mFileIdHash, getImageDirName())
+                    NtpCustomizationUtils.createThemeImageFileInDir(
+                                    mFileIdHash, getImageDirName(), mProfileBaseName)
                             .getAbsolutePath();
         } else {
             mLastUploadImageFilePath = null;
@@ -168,7 +181,8 @@ public abstract class NtpBackgroundDataImageBase extends NtpBackgroundDataBase {
                         mBitmap = result;
                         onImageLoadedCallback.onResult(mBitmap);
                     },
-                    mLastUploadImageFilePath);
+                    mLastUploadImageFilePath,
+                    mProfileBaseName);
         }
     }
 

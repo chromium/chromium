@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,7 +46,6 @@ public class NtpBackgroundDataSyncControllerUnitTest {
     public void setUp() {
         SyncServiceFactory.setInstanceForTesting(mSyncService);
         mController = new NtpBackgroundDataSyncController();
-        mController.setBackgroundDataManagerForTesting(mBackgroundDataManager);
     }
 
     @Test
@@ -108,6 +108,8 @@ public class NtpBackgroundDataSyncControllerUnitTest {
                                 : Collections.emptySet());
 
         mController.onFinishNativeInitialization(mProfile);
+        // The manager belongs to the attached profile, so it is set after attaching.
+        mController.setBackgroundDataManagerForTesting(mBackgroundDataManager);
 
         when(mSyncService.getSelectedTypes())
                 .thenReturn(
@@ -130,5 +132,22 @@ public class NtpBackgroundDataSyncControllerUnitTest {
 
         mController.onFinishNativeInitialization(mProfile);
         assertFalse(mController.isThemeSyncEnabled());
+    }
+
+    @Test
+    public void testDestroyDropsBackgroundDataManager() {
+        when(mSyncService.isEngineInitialized()).thenReturn(true);
+        when(mSyncService.getSelectedTypes()).thenReturn(Set.of(UserSelectableType.THEMES));
+        when(mProfile.getBaseName()).thenReturn("Profile 1");
+        mController.onFinishNativeInitialization(mProfile);
+        mController.setBackgroundDataManagerForTesting(mBackgroundDataManager);
+
+        // The manager of the released profile mustn't be reused after attaching again.
+        mController.destroy();
+        mController.onFinishNativeInitialization(mProfile);
+        when(mSyncService.getSelectedTypes()).thenReturn(Collections.emptySet());
+        mController.syncStateChanged();
+
+        verify(mBackgroundDataManager, never()).removeAllNonAndroidPlatformData();
     }
 }

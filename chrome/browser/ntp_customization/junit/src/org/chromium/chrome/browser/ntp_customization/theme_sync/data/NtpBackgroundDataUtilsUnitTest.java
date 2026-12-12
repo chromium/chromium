@@ -42,6 +42,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
 import org.chromium.chrome.browser.ntp_customization.R;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 
 import java.io.File;
 
@@ -76,7 +77,9 @@ public class NtpBackgroundDataUtilsUnitTest {
         colorJson.put(NtpBackgroundDataColor.THEME_COLOR_ID_KEY, 1);
         colorJson.put(NtpBackgroundDataColor.IS_DAILY_REFRESH_ENABLED_KEY, true);
 
-        NtpBackgroundDataBase colorData = NtpBackgroundDataUtils.fromJson(mContext, colorJson);
+        NtpBackgroundDataBase colorData =
+                NtpBackgroundDataUtils.fromJson(
+                        mContext, colorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertTrue(colorData instanceof NtpBackgroundDataColor);
         assertEquals(1, ((NtpBackgroundDataColor) colorData).getThemeColorId());
 
@@ -95,7 +98,8 @@ public class NtpBackgroundDataUtilsUnitTest {
                 NtpBackgroundDataCustomizedColor.NTP_BACKGROUND_COLOR_DARK_MODE_KEY, Color.BLACK);
 
         NtpBackgroundDataBase customColorData =
-                NtpBackgroundDataUtils.fromJson(mContext, customColorJson);
+                NtpBackgroundDataUtils.fromJson(
+                        mContext, customColorJson, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertTrue(customColorData instanceof NtpBackgroundDataCustomizedColor);
         assertEquals(
                 Color.GREEN,
@@ -209,7 +213,8 @@ public class NtpBackgroundDataUtilsUnitTest {
     @Test
     public void testLoadImage_customPath() {
         File customFile =
-                NtpCustomizationUtils.createUploadImageFileInDirForTesting("customImage.png");
+                NtpCustomizationUtils.createUploadImageFileInDirForTesting(
+                        "customImage.png", ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         testLoadImageImpl(customFile.getAbsolutePath());
     }
 
@@ -258,7 +263,9 @@ public class NtpBackgroundDataUtilsUnitTest {
         Bitmap bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888);
         File targetFile;
         if (filePath == null || filePath.isEmpty()) {
-            targetFile = NtpCustomizationUtils.createBackgroundImageFile();
+            targetFile =
+                    NtpCustomizationUtils.createBackgroundImageFile(
+                            ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         } else {
             targetFile = new File(filePath);
         }
@@ -270,7 +277,8 @@ public class NtpBackgroundDataUtilsUnitTest {
                 (result) -> {
                     receivedBitmap[0] = result;
                 };
-        NtpBackgroundDataUtils.loadImage(callback, filePath);
+        NtpBackgroundDataUtils.loadImage(
+                callback, filePath, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertNotNull(receivedBitmap[0]);
@@ -280,7 +288,8 @@ public class NtpBackgroundDataUtilsUnitTest {
             NtpCustomizationUtils.maybeDeleteFile(targetFile);
         } else {
             NtpCustomizationUtils.deleteThemeImageFileDir(
-                    NtpCustomizationUtils.NTP_UPLOAD_IMAGES_DIR);
+                    NtpCustomizationUtils.NTP_UPLOAD_IMAGES_DIR,
+                    ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         }
     }
 }

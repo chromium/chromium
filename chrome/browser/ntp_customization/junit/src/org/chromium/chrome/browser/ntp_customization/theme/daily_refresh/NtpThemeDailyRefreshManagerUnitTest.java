@@ -46,6 +46,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -74,16 +75,21 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                         ApplicationProvider.getApplicationContext(),
                         R.style.Theme_BrowserUI_DayNight);
         mManager = new NtpThemeDailyRefreshManager();
-        mDataManager = new NtpBackgroundDataManager(mContext);
+        mDataManager =
+                new NtpBackgroundDataManager(mContext, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 
     @After
     public void tearDown() {
         NtpCustomizationUtils.maybeDeleteFile(
-                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile());
-        NtpCustomizationUtils.maybeDeleteFile(NtpCustomizationUtils.createBackgroundImageFile());
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME));
+        NtpCustomizationUtils.maybeDeleteFile(
+                NtpCustomizationUtils.createBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME));
         NtpCustomizationUtils.deleteThemeImageFileDir(
-                NtpCustomizationUtils.NTP_THEME_COLLECTION_IMAGES_DIR);
+                NtpCustomizationUtils.NTP_THEME_COLLECTION_IMAGES_DIR,
+                ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpCustomizationUtils.resetSharedPreferenceForTesting();
         mFakeTime.resetTimes();
     }
@@ -485,7 +491,9 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         // 2. Set up daily refresh info. This is what will be "committed".
         setPrefetchedDailyRefreshInfo();
         NtpCustomizationUtils.setDailyRefreshCustomizedPrimaryColorToSharedPreference(Color.BLUE);
-        File dailyRefreshFile = NtpCustomizationUtils.createDailyRefreshBackgroundImageFile();
+        File dailyRefreshFile =
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpCustomizationUtils.saveBitmapImageToFile(
                 Bitmap.createBitmap(/* width= */ 1, /* height= */ 1, Bitmap.Config.ARGB_8888),
                 dailyRefreshFile,
@@ -510,7 +518,10 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                 DAILY_REFRESH_COLLECTION_ID,
                 NtpCustomizationUtils.getCustomBackgroundInfoFromSharedPreference().collectionId);
         // Verify file was moved.
-        assertTrue(NtpCustomizationUtils.createBackgroundImageFile().exists());
+        assertTrue(
+                NtpCustomizationUtils.createBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
+                        .exists());
         assertFalse(dailyRefreshFile.exists());
 
         // Verify manager state is reset.
@@ -533,7 +544,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         NtpCustomizationUtils.setCustomBackgroundInfoToSharedPreference(previousInfo);
         String previousHash = NtpCustomizationUtils.getFileIdHashFromUrl(JUnitTestGURLs.BLUE_1);
         File previousFile =
-                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(previousHash);
+                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(
+                        previousHash, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         saveBitmapToFile(previousFile);
         NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(
                 previousFile.getAbsolutePath());
@@ -544,7 +556,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        previousHash));
+                        previousHash,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME));
 
         NtpCustomizationUtils.setDailyRefreshCustomBackgroundInfoToSharedPreference(
                 new CustomBackgroundInfo(
@@ -553,7 +566,9 @@ public class NtpThemeDailyRefreshManagerUnitTest {
                         /* isUploadedImage= */ false,
                         /* isDailyRefreshEnabled= */ true));
         NtpCustomizationUtils.setDailyRefreshCustomizedPrimaryColorToSharedPreference(Color.BLUE);
-        saveBitmapToFile(NtpCustomizationUtils.createDailyRefreshBackgroundImageFile());
+        saveBitmapToFile(
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME));
         mManager.setDailyUpdateStatusForThemeCollection(
                 APPLIED_DAILY_REFRESH_TIMESTAMP, /* shouldApply= */ true);
 
@@ -577,8 +592,12 @@ public class NtpThemeDailyRefreshManagerUnitTest {
 
     @Test
     public void testMaybeSaveDailyRefreshAndReset_forThemeCollection_noDailyRefreshInfo() {
-        File dailyRefreshFile = NtpCustomizationUtils.createDailyRefreshBackgroundImageFile();
-        File mainFile = NtpCustomizationUtils.createBackgroundImageFile();
+        File dailyRefreshFile =
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
+        File mainFile =
+                NtpCustomizationUtils.createBackgroundImageFile(
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         setDailyRefreshThemeCollection();
         NtpCustomizationUtils.setCustomizedPrimaryColorToSharedPreference(Color.RED);
         // A stale daily refresh image file without the daily refresh info.
@@ -627,7 +646,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
     @Test
     public void testReadNtpBackgroundImageForThemeCollection_dailyUpdateNotApplied() {
         File customFile =
-                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting("test_read");
+                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(
+                        "test_read", ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         testReadNtpBackgroundImageForThemeCollectionImpl(
                 /* isDailyUpdateApplied= */ false, customFile.getAbsolutePath());
     }
@@ -660,7 +680,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
         Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
         File targetFile =
                 isDailyUpdateApplied
-                        ? NtpCustomizationUtils.createDailyRefreshBackgroundImageFile()
+                        ? NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
                         : new File(filePath);
         NtpCustomizationUtils.saveBitmapImageToFile(bitmap, targetFile, /* useJpeg= */ false);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -672,7 +693,9 @@ public class NtpThemeDailyRefreshManagerUnitTest {
             NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(filePath);
         }
         mManager.readNtpBackgroundImageForThemeCollection(
-                (result) -> assertNotNull(result), /* executor= */ Runnable::run);
+                (result) -> assertNotNull(result),
+                /* executor= */ Runnable::run,
+                ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         RobolectricUtil.runAllBackgroundAndUi();
     }
 
@@ -682,7 +705,8 @@ public class NtpThemeDailyRefreshManagerUnitTest {
      */
     private @Nullable String getFileIdHashForThemeCollection() {
         String savedPath =
-                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(FILE_ID_HASH)
+                NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(
+                                FILE_ID_HASH, ProfileManager.DEFAULT_PROFILE_BASE_NAME)
                         .getAbsolutePath();
         NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(savedPath);
         CustomBackgroundInfo info =

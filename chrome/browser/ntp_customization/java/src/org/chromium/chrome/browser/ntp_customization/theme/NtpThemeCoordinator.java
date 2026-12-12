@@ -165,7 +165,8 @@ public class NtpThemeCoordinator {
                             info,
                             bitmap,
                             /* primaryColor= */ null,
-                            fileIdHashToUse);
+                            fileIdHashToUse,
+                            mProfile.getBaseName());
             NtpCustomizationConfigManager.getInstance()
                     .onBackgroundDataChanged(mContext, uploadImageData);
             onPreviewClosed(

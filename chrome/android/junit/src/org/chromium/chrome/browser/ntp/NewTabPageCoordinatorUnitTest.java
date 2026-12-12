@@ -112,6 +112,7 @@ import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBrid
 import org.chromium.chrome.browser.omnibox.fusebox.ComposeboxQueryControllerBridgeJni;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelper;
 import org.chromium.chrome.browser.segmentation_platform.client_util.HomeModulesRankingHelperJni;
@@ -2778,7 +2779,8 @@ public class NewTabPageCoordinatorUnitTest {
                         imageInfo,
                         bitmap,
                         /* primaryColor= */ Color.BLUE,
-                        /* fileIdHash= */ "test_file_id_hash");
+                        /* fileIdHash= */ "test_file_id_hash",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         configManager.onBackgroundDataChanged(
                 mActivity, uploadImageData, /* shouldNotifySyncedThemeManager= */ false);
 

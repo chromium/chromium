@@ -54,6 +54,10 @@ public class NtpCustomizationConfigManager {
             (Runnable r) -> PostTask.postTask(TaskTraits.USER_BLOCKING_MAY_BLOCK, r);
 
     private final boolean mIsNtpCustomizationSyncEnabled;
+    // The base name of the profile which owns the background image files.
+    // TODO(crbug.com/595240120): Keep the background per profile.
+    private final String mProfileBaseName;
+
     private boolean mIsInitialized;
     private @NtpBackgroundType int mBackgroundType;
     private @Nullable @ColorInt Integer mEffectivePolicyThemeColor;
@@ -156,6 +160,7 @@ public class NtpCustomizationConfigManager {
             mBackgroundType = NtpBackgroundType.DEFAULT;
         }
         mIsNtpCustomizationSyncEnabled = NtpCustomizationUtils.isNTPCustomizationSyncEnabled();
+        mProfileBaseName = NtpCustomizationUtils.getProfileBaseNameForThemeImages();
 
         if (mBackgroundType == NtpBackgroundType.IMAGE_FROM_DISK) {
             mIsInitialized = true;
@@ -173,13 +178,15 @@ public class NtpCustomizationConfigManager {
                             imageInfo,
                             /* bitmap= */ null,
                             primaryColor,
-                            fileIdHash);
+                            fileIdHash,
+                            mProfileBaseName);
             NtpCustomizationUtils.readNtpBackgroundImage(
                     (bitmap) -> {
                         onBackgroundImageLoadedFromDisk(bitmap, imageInfo);
                     },
                     EXECUTOR,
-                    filePath);
+                    filePath,
+                    mProfileBaseName);
         } else if (mBackgroundType == NtpBackgroundType.THEME_COLLECTION) {
             NtpThemeDailyRefreshManager ntpThemeDailyRefreshManager =
                     NtpThemeDailyRefreshManager.getInstance();
@@ -209,7 +216,8 @@ public class NtpCustomizationConfigManager {
                         (bitmap) -> {
                             onBackgroundImageLoadedFromDisk(bitmap, imageInfo);
                         },
-                        EXECUTOR);
+                        EXECUTOR,
+                        mProfileBaseName);
                 mCustomBackgroundInfo = customBackgroundInfo;
                 mNtpBackgroundData =
                         new NtpBackgroundDataThemeCollection(
@@ -218,7 +226,8 @@ public class NtpCustomizationConfigManager {
                                 imageInfo,
                                 /* bitmap= */ null,
                                 primaryColor,
-                                fileIdHash);
+                                fileIdHash,
+                                mProfileBaseName);
             }
         }
 
@@ -483,7 +492,8 @@ public class NtpCustomizationConfigManager {
         // Saves the file path to the SharedPreference.
         NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(
                 NtpCustomizationUtils.getBackgroundImageFileFromPath(
-                                uploadImageData.getLastUploadImageFilePath())
+                                uploadImageData.getLastUploadImageFilePath(),
+                                uploadImageData.getProfileBaseName())
                         .getAbsolutePath());
 
         Bitmap bitmap = assumeNonNull(uploadImageData.getBitmap());
@@ -640,7 +650,8 @@ public class NtpCustomizationConfigManager {
             NtpBackgroundDataThemeCollection themeCollectionData) {
         NtpCustomizationUtils.setBackgroundImageFilePathToSharedPreference(
                 NtpCustomizationUtils.getBackgroundImageFileFromPath(
-                                themeCollectionData.getLastUploadImageFilePath())
+                                themeCollectionData.getLastUploadImageFilePath(),
+                                themeCollectionData.getProfileBaseName())
                         .getAbsolutePath());
         NtpCustomizationUtils.saveBackgroundInfo(
                 themeCollectionData,
@@ -758,7 +769,7 @@ public class NtpCustomizationConfigManager {
      */
     private NtpBackgroundDataManager getNtpBackgroundDataManager(Context context) {
         if (mNtpBackgroundDataManager == null) {
-            mNtpBackgroundDataManager = new NtpBackgroundDataManager(context);
+            mNtpBackgroundDataManager = new NtpBackgroundDataManager(context, mProfileBaseName);
         }
         return mNtpBackgroundDataManager;
     }
@@ -974,7 +985,7 @@ public class NtpCustomizationConfigManager {
         if (mIsNtpCustomizationSyncEnabled) return;
 
         if (oldType == IMAGE_FROM_DISK || oldType == THEME_COLLECTION) {
-            NtpCustomizationUtils.deleteAllNtpBackgroundImageFiles();
+            NtpCustomizationUtils.deleteAllNtpBackgroundImageFiles(mProfileBaseName);
         }
     }
 
@@ -1004,7 +1015,7 @@ public class NtpCustomizationConfigManager {
         mOriginalBitmap = null;
         mCustomBackgroundInfo = null;
         NtpCustomizationUtils.removeAllNtpBackgroundDataFromSharedPreference();
-        NtpCustomizationUtils.deleteAllNtpBackgroundImageFiles();
+        NtpCustomizationUtils.deleteAllNtpBackgroundImageFiles(mProfileBaseName);
         mIsMvtToggleOn = false;
     }
 

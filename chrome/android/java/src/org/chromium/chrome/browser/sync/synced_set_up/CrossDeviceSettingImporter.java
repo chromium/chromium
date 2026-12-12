@@ -1095,7 +1095,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                                         backgroundImageInfo,
                                         bitmap,
                                         primaryColor,
-                                        fileIdHash);
+                                        fileIdHash,
+                                        profile.getBaseName());
                     }
                     // Re-enter with the decoded bitmap (or null theme if the fetch failed) so
                     // needsCrossOsThemeImageFetch is false and the Undo snackbar caches the
@@ -1237,6 +1238,7 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
         // non-null once NtpSyncedThemeManager extracts the seed color from the bitmap, so the
         // bitmap is only rejected when both colors are non-null and differ. With daily refresh the
         // color isn't compared, since it follows the image.
+        // TODO(crbug.com/595240120): Also check that both use the same profile base name.
         if (!targetCollection.isSameThemeAcrossDevices(downloadedCollection)
                 || !targetCollection.hasSameImage(downloadedCollection)) {
             return null;
@@ -1257,7 +1259,8 @@ public class CrossDeviceSettingImporter implements TopResumedActivityChangedObse
                 targetCollection.getPrimaryColor() != null
                         ? targetCollection.getPrimaryColor()
                         : downloadedCollection.getPrimaryColor(),
-                downloadedCollection.getFileIdHash());
+                downloadedCollection.getFileIdHash(),
+                downloadedCollection.getProfileBaseName());
     }
 
     @VisibleForTesting

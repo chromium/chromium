@@ -59,6 +59,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -99,6 +100,7 @@ public class UploadImagePreviewCoordinatorUnitTest {
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).create().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mBitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888);
 
         // Mocks the JNI interface for ComposeplateUtils to avoid Native method not present error.
@@ -344,7 +346,8 @@ public class UploadImagePreviewCoordinatorUnitTest {
                 mConfigManager.getBackgroundType());
         assertTrue(
                 "The background image file should have been saved.",
-                NtpCustomizationUtils.createUploadImageFileInDirForTesting(TEST_FILE_ID_HASH)
+                NtpCustomizationUtils.createUploadImageFileInDirForTesting(
+                                TEST_FILE_ID_HASH, ProfileManager.DEFAULT_PROFILE_BASE_NAME)
                         .exists());
 
         // Verifies the on clicked callback was invoked.
@@ -369,7 +372,8 @@ public class UploadImagePreviewCoordinatorUnitTest {
         verify(mOnClickedCallback).onPreviewClicked(eq(false), eq(false));
         assertFalse(
                 "The background image file should not have been saved.",
-                NtpCustomizationUtils.createUploadImageFileInDirForTesting(TEST_FILE_ID_HASH)
+                NtpCustomizationUtils.createUploadImageFileInDirForTesting(
+                                TEST_FILE_ID_HASH, ProfileManager.DEFAULT_PROFILE_BASE_NAME)
                         .exists());
         assertNull(
                 "The matrices should not have been saved.",
@@ -772,7 +776,8 @@ public class UploadImagePreviewCoordinatorUnitTest {
                         info,
                         mBitmap,
                         /* primaryColor= */ null,
-                        currentFileIdHash);
+                        currentFileIdHash,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         when(configManager.getNtpBackgroundData()).thenReturn(currentUploadImage);
 
         mSaveButton.performClick();

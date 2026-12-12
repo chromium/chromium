@@ -91,6 +91,7 @@ public class NtpSyncedThemeManagerUnitTest {
     public void setUp() {
         // The manager uses ContextUtils.getApplicationContext(), which Robolectric wraps.
         mContext = ContextUtils.getApplicationContext();
+        when(mProfile.getBaseName()).thenReturn(ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpCustomizationUtils.setNetworkImageFetcherForTesting(mImageFetcher);
         NtpSyncedThemeBridgeJni.setInstanceForTesting(mNatives);
         CrossDeviceThemeTracker.setInstanceForTesting(mCrossDeviceThemeTrackerNatives);
@@ -231,7 +232,10 @@ public class NtpSyncedThemeManagerUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         // 6. Verify daily refresh info is saved.
-        assertTrue(NtpCustomizationUtils.createDailyRefreshBackgroundImageFile().exists());
+        assertTrue(
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
+                        .exists());
         assertNotNull(
                 NtpCustomizationUtils.getDailyRefreshCustomBackgroundInfoFromSharedPreference());
         assertNotNull(NtpCustomizationUtils.readDailyRefreshNtpBackgroundImageInfo());
@@ -644,7 +648,8 @@ public class NtpSyncedThemeManagerUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ null,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpSyncedThemeManager.onThemeCommitted(uploadData);
         verify(mNatives).selectLocalTheme(any());
     }
@@ -682,7 +687,8 @@ public class NtpSyncedThemeManagerUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         primaryColor,
-                        TEST_HASH);
+                        TEST_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpSyncedThemeManager.onThemeCommitted(themeData);
         verify(mNatives)
                 .updateCustomBackgroundPrefsWithColor(
@@ -863,7 +869,10 @@ public class NtpSyncedThemeManagerUnitTest {
         // the invalidation prevents the stale image from being saved.
         completeDownload(mBitmapCallbackCaptor.getValue());
         assertNull(NtpCustomizationUtils.getDailyRefreshCustomBackgroundInfoFromSharedPreference());
-        assertFalse(NtpCustomizationUtils.createDailyRefreshBackgroundImageFile().exists());
+        assertFalse(
+                NtpCustomizationUtils.createDailyRefreshBackgroundImageFile(
+                                ProfileManager.DEFAULT_PROFILE_BASE_NAME)
+                        .exists());
     }
 
     @Test

@@ -160,11 +160,17 @@ public class UploadImagePreviewCoordinator implements InsetObserver.WindowInsets
 
         mPreviewPropertyModel.set(NtpThemeProperty.BITMAP_FOR_PREVIEW, bitmap);
 
+        // Read before setting the listener, so that the listener doesn't keep the profile.
+        String profileBaseName = profile.getBaseName();
         mPreviewPropertyModel.set(
                 NtpThemeProperty.PREVIEW_SAVE_CLICK_LISTENER,
                 v -> {
                     onSaveButtonClicked(
-                            bitmap, fileIdHash, uploadImagePreviewClickedCallback, mDialog);
+                            bitmap,
+                            fileIdHash,
+                            profileBaseName,
+                            uploadImagePreviewClickedCallback,
+                            mDialog);
                 });
 
         mPreviewPropertyModel.set(
@@ -358,6 +364,7 @@ public class UploadImagePreviewCoordinator implements InsetObserver.WindowInsets
      *
      * @param bitmap The selected bitmap.
      * @param fileIdHash The ID hash of the image file.
+     * @param profileBaseName The base name of the profile which owns the image file.
      * @param uploadImagePreviewClickedCallback The callback to be notified when a button is
      *     clicked.
      * @param dialog The current preview dialog.
@@ -366,6 +373,7 @@ public class UploadImagePreviewCoordinator implements InsetObserver.WindowInsets
     void onSaveButtonClicked(
             Bitmap bitmap,
             @Nullable String fileIdHash,
+            String profileBaseName,
             UploadImagePreviewClickedCallback uploadImagePreviewClickedCallback,
             ChromeDialog dialog) {
         NtpBackgroundDataBase currentBackgroundData =
@@ -387,7 +395,12 @@ public class UploadImagePreviewCoordinator implements InsetObserver.WindowInsets
 
         NtpBackgroundDataUploadImage uploadImageData =
                 new NtpBackgroundDataUploadImage(
-                        PlatformType.ANDROID, info, bitmap, /* primaryColor= */ null, fileIdHash);
+                        PlatformType.ANDROID,
+                        info,
+                        bitmap,
+                        /* primaryColor= */ null,
+                        fileIdHash,
+                        profileBaseName);
 
         // #onBackgroundDataChanged() will pick the primary color for the uploadImageData to
         // make it non-null.

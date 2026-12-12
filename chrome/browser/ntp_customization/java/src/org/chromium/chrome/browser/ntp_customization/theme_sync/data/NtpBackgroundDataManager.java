@@ -34,12 +34,15 @@ public class NtpBackgroundDataManager {
     private static final int MAXIMUM_REMOTE_HISTORY = 2;
 
     private final Context mContext;
+    private final String mProfileBaseName;
 
     /**
      * @param context The application context.
+     * @param profileBaseName The base name of the profile which owns the image files.
      */
-    public NtpBackgroundDataManager(Context context) {
+    public NtpBackgroundDataManager(Context context, String profileBaseName) {
         mContext = context;
+        mProfileBaseName = profileBaseName;
     }
 
     /**
@@ -324,7 +327,8 @@ public class NtpBackgroundDataManager {
 
             NtpCustomizationUtils.maybeDeleteFile(
                     NtpCustomizationUtils.getBackgroundImageFileFromPath(
-                            imageBaseData.getLastUploadImageFilePath()));
+                            imageBaseData.getLastUploadImageFilePath(),
+                            imageBaseData.getProfileBaseName()));
         }
     }
 
@@ -396,7 +400,8 @@ public class NtpBackgroundDataManager {
         JSONArray historyDataArray = getJsonArrayFromSharedPreferenceImpl(platformType);
         if (historyDataArray != null) {
             try {
-                return NtpBackgroundDataGroup.fromJson(mContext, historyDataArray);
+                return NtpBackgroundDataGroup.fromJson(
+                        mContext, historyDataArray, mProfileBaseName);
             } catch (JSONException e) {
                 Log.i(
                         TAG,

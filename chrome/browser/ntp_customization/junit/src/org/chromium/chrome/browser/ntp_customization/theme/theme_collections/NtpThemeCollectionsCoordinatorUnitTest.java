@@ -57,6 +57,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
@@ -326,7 +327,8 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        "fileIdHash");
+                        "fileIdHash",
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, uploadImageData);
 
         mCoordinator.onBackgroundTypeChanged();
@@ -387,7 +389,8 @@ public class NtpThemeCollectionsCoordinatorUnitTest {
                         backgroundImageInfo,
                         bitmap,
                         /* primaryColor= */ null,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         mNtpCustomizationConfigManager.onBackgroundDataChanged(mContext, backgroundData);
 
         mCoordinator.onBackgroundTypeChanged();

@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.ntp_customization.theme_sync;
 
+import static org.chromium.build.NullUtil.assumeNonNull;
+
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ContextUtils;
@@ -77,6 +79,8 @@ public class NtpBackgroundDataSyncController implements SyncStateChangedListener
         }
         mProfile = null;
         mIsThemeSyncEnabled = TriState.NOT_SET;
+        // The manager belongs to the released profile.
+        mBackgroundDataManager = null;
     }
 
     // SyncStateChangedListener implementation.
@@ -110,9 +114,12 @@ public class NtpBackgroundDataSyncController implements SyncStateChangedListener
         if (mBackgroundDataManager == null) {
             // It is fine to use the application context here since we don't use
             // mBackgroundDataManager to load data, but only to remove theme sync data. Otherwise,
-            // use the activity context instead.
+            // use the activity context instead. Only called while attached to a profile, from its
+            // sync service observer.
             mBackgroundDataManager =
-                    new NtpBackgroundDataManager(ContextUtils.getApplicationContext());
+                    new NtpBackgroundDataManager(
+                            ContextUtils.getApplicationContext(),
+                            assumeNonNull(mProfile).getBaseName());
         }
         return mBackgroundDataManager;
     }

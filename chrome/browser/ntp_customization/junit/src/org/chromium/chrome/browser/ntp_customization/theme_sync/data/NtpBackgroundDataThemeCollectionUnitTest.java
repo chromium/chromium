@@ -33,6 +33,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils;
 import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBackgroundType;
 import org.chromium.chrome.browser.ntp_customization.theme.theme_collections.CustomBackgroundInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -70,7 +71,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataThemeCollection data2 =
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
@@ -78,7 +80,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataThemeCollection data3 =
                 new NtpBackgroundDataThemeCollection(
                         PlatformType.ANDROID,
@@ -86,7 +89,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.BLUE,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         // Same image, but the attribution was localized by the device that selected it.
         CustomBackgroundInfo info4 =
                 new CustomBackgroundInfo(
@@ -104,7 +108,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         CustomBackgroundInfo infoOtherCollection =
                 new CustomBackgroundInfo(
@@ -119,7 +124,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         NtpBackgroundDataThemeCollection dataNullColor =
                 new NtpBackgroundDataThemeCollection(
@@ -128,7 +134,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         /* primaryColor= */ null,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         NtpBackgroundDataThemeCollection dataFromDesktop =
                 new NtpBackgroundDataThemeCollection(
@@ -137,7 +144,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         // equals() and hashCode() compare theme identity and ignore primaryColor.
         assertEquals(data1, data2);
@@ -336,7 +344,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertEquals(Color.RED, data.getPrimaryColor().intValue());
 
         data.setPrimaryColor(Color.GREEN);
@@ -359,7 +368,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         bitmap,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         data.getBitmapOrLoadImage((result) -> assertEquals(bitmap, result));
     }
@@ -373,7 +383,10 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
         Bitmap previewBitmap = Bitmap.createBitmap(5, 5, Bitmap.Config.ARGB_8888);
         NtpBackgroundDataThemeCollection card =
                 new NtpBackgroundDataThemeCollection(
-                        PlatformType.ANDROID, currentData.getCustomBackgroundInfo(), previewBitmap);
+                        PlatformType.ANDROID,
+                        currentData.getCustomBackgroundInfo(),
+                        previewBitmap,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         // Verifies that the callback, which shows the thumbnail, gets the current theme's bitmap,
         // and that the card borrows everything needed to apply it.
@@ -407,7 +420,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         ownImageInfo,
                         /* bitmap= */ null,
                         Color.GREEN,
-                        ownFileIdHash);
+                        ownFileIdHash,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         // Verifies that only the bitmap is borrowed.
         historyEntry.getBitmapOrLoadImage(_ -> {});
@@ -433,7 +447,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         currentData.getBackgroundImageInfo(),
                         /* bitmap= */ null,
                         currentData.getPrimaryColor(),
-                        currentData.getFileIdHash());
+                        currentData.getFileIdHash(),
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertEquals(currentData, historyEntry);
 
         historyEntry.getBitmapOrLoadImage(_ -> {});
@@ -462,10 +477,13 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         primaryColor,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         JSONObject json = data.toJson();
-        NtpBackgroundDataThemeCollection restored = NtpBackgroundDataThemeCollection.fromJson(json);
+        NtpBackgroundDataThemeCollection restored =
+                NtpBackgroundDataThemeCollection.fromJson(
+                        json, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         assertNull(restored.getBackgroundImageInfo());
     }
@@ -509,7 +527,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         backgroundImageInfo,
                         /* bitmap= */ null,
                         primaryColor,
-                        fileIdHash);
+                        fileIdHash,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         JSONObject json = data.toJson();
         // An empty attribution action URL is not written, and a missing one is read back as empty.
@@ -517,8 +536,12 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                 !attributionActionUrl.isEmpty(),
                 json.getJSONObject(NtpBackgroundDataThemeCollection.CUSTOM_BACKGROUND_INFO_KEY)
                         .has(CustomBackgroundInfo.ATTRIBUTION_ACTION_URL_KEY));
-        NtpBackgroundDataThemeCollection restored = NtpBackgroundDataThemeCollection.fromJson(json);
+        // The profile base name isn't saved to JSON, so the restored data uses the given one.
+        String restoredProfileBaseName = "Profile 1";
+        NtpBackgroundDataThemeCollection restored =
+                NtpBackgroundDataThemeCollection.fromJson(json, restoredProfileBaseName);
 
+        assertEquals(restoredProfileBaseName, restored.getProfileBaseName());
         assertEquals(platformType, restored.getPlatformType());
         assertEquals(NtpBackgroundType.THEME_COLLECTION, restored.getBackgroundType());
         assertEquals(url, restored.getCustomBackgroundInfo().backgroundUrl);
@@ -542,7 +565,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                 restored.getBackgroundImageInfo().getLandscapeMatrix().toShortString());
         if (fileIdHash != null) {
             assertEquals(
-                    NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(fileIdHash)
+                    NtpCustomizationUtils.createThemeCollectionImageFileInDirForTesting(
+                                    fileIdHash, restoredProfileBaseName)
                             .getAbsolutePath(),
                     restored.getLastUploadImageFilePath());
         } else {
@@ -565,7 +589,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         // Should default to false.
         assertFalse(data.isBitmapSaved());
@@ -574,7 +599,9 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
         assertTrue(data.isBitmapSaved());
 
         JSONObject json = data.toJson();
-        NtpBackgroundDataThemeCollection restored = NtpBackgroundDataThemeCollection.fromJson(json);
+        NtpBackgroundDataThemeCollection restored =
+                NtpBackgroundDataThemeCollection.fromJson(
+                        json, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         assertTrue(restored.isBitmapSaved());
     }
 
@@ -636,7 +663,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                         /* backgroundImageInfo= */ null,
                         /* bitmap= */ null,
                         Color.RED,
-                        /* fileIdHash= */ null);
+                        /* fileIdHash= */ null,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         assertEquals(expectedContentDescription, data.getContentDescription());
 
@@ -779,7 +807,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                 /* backgroundImageInfo= */ null,
                 /* bitmap= */ null,
                 primaryColor,
-                /* fileIdHash= */ null);
+                /* fileIdHash= */ null,
+                ProfileManager.DEFAULT_PROFILE_BASE_NAME);
     }
 
     /** Returns the info of a static image of {@link #TEST_COLLECTION_ID}. */
@@ -816,7 +845,8 @@ public class NtpBackgroundDataThemeCollectionUnitTest {
                                 /* landscapeWindowSize= */ null),
                         Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888),
                         Color.RED,
-                        TEST_FILE_ID_HASH);
+                        TEST_FILE_ID_HASH,
+                        ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         NtpCustomizationConfigManager configManager = mock(NtpCustomizationConfigManager.class);
         when(configManager.getNtpBackgroundData()).thenReturn(currentData);

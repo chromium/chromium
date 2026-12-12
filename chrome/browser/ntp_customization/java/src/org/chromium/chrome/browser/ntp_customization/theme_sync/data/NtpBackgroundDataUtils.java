@@ -38,9 +38,13 @@ public class NtpBackgroundDataUtils {
     /**
      * Returns the NtpBackgroundDataBase object from the given JSON representation. Null if the type
      * is invalid.
+     *
+     * @param context The context to resolve the colors.
+     * @param jsonObject The JSON representation of the background data.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
-    public static @Nullable NtpBackgroundDataBase fromJson(Context context, JSONObject jsonObject)
-            throws JSONException {
+    public static @Nullable NtpBackgroundDataBase fromJson(
+            Context context, JSONObject jsonObject, String profileBaseName) throws JSONException {
         int backgroundType = jsonObject.getInt(BACKGROUND_TYPE_KEY);
         switch (backgroundType) {
             case NtpCustomizationUtils.NtpBackgroundType.CHROME_COLOR:
@@ -48,9 +52,9 @@ public class NtpBackgroundDataUtils {
             case NtpCustomizationUtils.NtpBackgroundType.COLOR_FROM_HEX:
                 return NtpBackgroundDataCustomizedColor.fromJson(context, jsonObject);
             case NtpCustomizationUtils.NtpBackgroundType.IMAGE_FROM_DISK:
-                return NtpBackgroundDataUploadImage.fromJson(jsonObject);
+                return NtpBackgroundDataUploadImage.fromJson(jsonObject, profileBaseName);
             case NtpCustomizationUtils.NtpBackgroundType.THEME_COLLECTION:
-                return NtpBackgroundDataThemeCollection.fromJson(jsonObject);
+                return NtpBackgroundDataThemeCollection.fromJson(jsonObject, profileBaseName);
             default:
                 return null;
         }
@@ -141,15 +145,19 @@ public class NtpBackgroundDataUtils {
      *
      * @param onImageLoadedCallback The callback to invoke when the image is loaded.
      * @param filePath The path of the image file to load.
+     * @param profileBaseName The base name of the profile which owns the image file.
      */
     static void loadImage(
-            Callback<@Nullable Bitmap> onImageLoadedCallback, @Nullable String filePath) {
+            Callback<@Nullable Bitmap> onImageLoadedCallback,
+            @Nullable String filePath,
+            String profileBaseName) {
         NtpCustomizationUtils.readNtpBackgroundImage(
                 (bitmap) -> {
                     onImageLoadedCallback.onResult(bitmap);
                 },
                 NtpCustomizationConfigManager.EXECUTOR,
-                filePath);
+                filePath,
+                profileBaseName);
     }
 
     /**

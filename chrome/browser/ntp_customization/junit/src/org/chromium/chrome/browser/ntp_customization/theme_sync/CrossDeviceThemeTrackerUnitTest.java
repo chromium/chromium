@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgrou
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataThemeCollection;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.components.sync_device_info.FormFactor;
 import org.chromium.components.sync_device_info.OsType;
 
@@ -114,7 +115,8 @@ public class CrossDeviceThemeTrackerUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertFalse(tracker.getHasPendingSyncDataForTesting());
-        NtpBackgroundDataManager manager = new NtpBackgroundDataManager(mActivity);
+        NtpBackgroundDataManager manager =
+                new NtpBackgroundDataManager(mActivity, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataGroup desktopGroup =
                 manager.getBackgroundDataGroupFromSharedPreference(PlatformType.DESKTOP);
         assertNotNull(desktopGroup);
@@ -142,7 +144,8 @@ public class CrossDeviceThemeTrackerUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         assertFalse(tracker.getHasPendingSyncDataForTesting());
-        NtpBackgroundDataManager manager = new NtpBackgroundDataManager(mActivity);
+        NtpBackgroundDataManager manager =
+                new NtpBackgroundDataManager(mActivity, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
         NtpBackgroundDataGroup desktopGroup =
                 manager.getBackgroundDataGroupFromSharedPreference(PlatformType.DESKTOP);
         assertNotNull(desktopGroup);

@@ -22,6 +22,7 @@ import org.junit.runner.RunWith;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ntp_customization.R;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo.NtpThemeColorId;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,7 +61,9 @@ public class NtpBackgroundDataGroupUnitTest {
         NtpBackgroundDataGroup group = new NtpBackgroundDataGroup(dataList);
         JSONObject json = group.toJson();
 
-        NtpBackgroundDataGroup restoredGroup = NtpBackgroundDataGroup.fromJson(mContext, json);
+        NtpBackgroundDataGroup restoredGroup =
+                NtpBackgroundDataGroup.fromJson(
+                        mContext, json, ProfileManager.DEFAULT_PROFILE_BASE_NAME);
 
         assertEquals(2, restoredGroup.size());
         assertTrue(restoredGroup.get(0) instanceof NtpBackgroundDataColor);
