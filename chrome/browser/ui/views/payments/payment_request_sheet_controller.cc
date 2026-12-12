@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -14,12 +15,13 @@
 #include "chrome/browser/ui/views/payments/payment_request_views_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
+#include "ui/color/color_variant.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
@@ -34,7 +36,6 @@
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/table_layout_view.h"
 #include "ui/views/metadata/view_factory.h"
-#include "ui/views/painter.h"
 #include "ui/views/view_hierarchy_changed_details.h"
 #include "ui/views/view_utils.h"
 
@@ -167,48 +168,56 @@ class BorderedScrollView : public views::ScrollView {
   METADATA_HEADER(BorderedScrollView, views::ScrollView)
 
  public:
-  // The painter used by the scroll view to display the border.
-  class BorderedScrollViewBorderPainter : public views::Painter {
+  // The border used by the scroll view to display the separator lines.
+  class BorderedScrollViewBorder : public views::Border {
    public:
-    BorderedScrollViewBorderPainter(SkColor color,
-                                    BorderedScrollView* scroll_view)
-        : color_(color), scroll_view_(scroll_view) {}
-    BorderedScrollViewBorderPainter(const BorderedScrollViewBorderPainter&) =
+    BorderedScrollViewBorder() { set_color(ui::kColorSeparator); }
+    BorderedScrollViewBorder(const BorderedScrollViewBorder&) = delete;
+    BorderedScrollViewBorder& operator=(const BorderedScrollViewBorder&) =
         delete;
-    BorderedScrollViewBorderPainter& operator=(
-        const BorderedScrollViewBorderPainter&) = delete;
-    ~BorderedScrollViewBorderPainter() override = default;
+    ~BorderedScrollViewBorder() override = default;
 
-   private:
-    // views::Painter:
-    gfx::Size GetMinimumSize() const override { return gfx::Size(0, 2); }
+    // views::Border:
+    void Paint(const views::View& view, gfx::Canvas* canvas) override {
+      const auto* scroll_view = views::AsViewClass<BorderedScrollView>(&view);
+      CHECK(scroll_view);
 
-    void Paint(gfx::Canvas* canvas, const gfx::Size& size) override {
-      if (scroll_view_->GetTopBorder()) {
-        canvas->Draw1pxLine(gfx::PointF(), gfx::PointF(size.width(), 0),
-                            color_);
+      const bool draw_top = scroll_view->GetTopBorder();
+      const bool draw_bottom = scroll_view->GetBottomBorder();
+      if (!draw_top && !draw_bottom) {
+        return;
       }
 
-      if (scroll_view_->GetBottomBorder()) {
-        canvas->Draw1pxLine(gfx::PointF(0, size.height() - 1),
-                            gfx::PointF(size.width(), size.height() - 1),
-                            color_);
+      const SkColor border_color =
+          color().ResolveToSkColor(view.GetColorProvider());
+      if (draw_top) {
+        canvas->Draw1pxLine(gfx::PointF(0, 0), gfx::PointF(view.width(), 0),
+                            border_color);
+      }
+
+      if (draw_bottom) {
+        canvas->Draw1pxLine(gfx::PointF(0, view.height() - 1),
+                            gfx::PointF(view.width(), view.height() - 1),
+                            border_color);
       }
     }
 
-   private:
-    SkColor color_;
-    // The scroll view that owns the border that owns this painter.
-    raw_ptr<BorderedScrollView> scroll_view_;
+    gfx::Insets GetInsets() const override { return gfx::Insets::VH(1, 0); }
+
+    gfx::Size GetMinimumSize() const override { return gfx::Size(0, 2); }
+
+    void OnViewThemeChanged(views::View* view) override {
+      view->SchedulePaint();
+    }
   };
 
-  BorderedScrollView() : border_insets_(gfx::Insets::VH(1, 0)) {
+  BorderedScrollView() {
     SetBackground(views::CreateSolidBackground(ui::kColorDialogBackground));
-    // The border color will be set to the theme color in OnThemeChanged, but we
-    // need to initialize the view with an empty border so that the correct
-    // bounds are computed.
-    SetBorder(views::CreateEmptyBorder(border_insets_));
+    SetBorder(std::make_unique<BorderedScrollViewBorder>());
   }
+  BorderedScrollView(const BorderedScrollView&) = delete;
+  BorderedScrollView& operator=(const BorderedScrollView&) = delete;
+  ~BorderedScrollView() override = default;
 
   bool GetTopBorder() const { return GetVisibleRect().y() > 0; }
 
@@ -221,16 +230,6 @@ class BorderedScrollView : public views::ScrollView {
     views::ScrollView::ScrollToPosition(source, position);
     SchedulePaint();
   }
-  void OnThemeChanged() override {
-    ScrollView::OnThemeChanged();
-    SetBorder(views::CreateBorderPainter(
-        std::make_unique<BorderedScrollViewBorderPainter>(
-            GetColorProvider()->GetColor(ui::kColorSeparator), this),
-        border_insets_));
-  }
-
- private:
-  gfx::Insets border_insets_;
 };
 
 BEGIN_METADATA(BorderedScrollView)
