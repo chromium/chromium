@@ -163,6 +163,7 @@ source_set("unit_tests") {
     "//ios/web/public",
     "//ios/web/public/navigation",
     "//ios/web/public/test/fakes",
+    "//third_party/ocmock",
     "//ui/base",
     "//url",
   ]

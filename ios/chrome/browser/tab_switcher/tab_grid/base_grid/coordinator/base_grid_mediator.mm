@@ -7,9 +7,11 @@
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#import <map>
 #import <memory>
 
 #import "base/apple/foundation_util.h"
+#import "base/callback_list.h"
 #import "base/check_deref.h"
 #import "base/debug/dump_without_crashing.h"
 #import "base/functional/bind.h"
@@ -17,6 +19,7 @@
 #import "base/metrics/histogram_macros.h"
 #import "base/metrics/user_metrics.h"
 #import "base/metrics/user_metrics_action.h"
+#import "base/notreached.h"
 #import "base/scoped_multi_source_observation.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
@@ -33,6 +36,7 @@
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_action_context.h"
@@ -133,6 +137,21 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   return nullptr;
 }
 
+// Returns true if any WebState in `group` within `web_state_list` is currently
+// controlled by an actor task.
+bool IsTabGroupActuating(const TabGroup* group, WebStateList* web_state_list) {
+  if (!group || !web_state_list || !web_state_list->ContainsGroup(group)) {
+    return false;
+  }
+  for (int index : group->range()) {
+    if (ActorTabHelper::IsActorControlled(
+            web_state_list->GetWebStateAt(index))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 }  // namespace
 
 @interface BaseGridMediator () <CRWWebStateObserver,
@@ -155,6 +174,10 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   std::unique_ptr<
       base::ScopedMultiSourceObservation<web::WebState, web::WebStateObserver>>
       _scopedWebStateObservation;
+  // Subscriptions to `ActorTabHelper` control state changes keyed by
+  // WebStateID.
+  std::map<web::WebStateID, base::CallbackListSubscription>
+      _actorControlStateSubscriptions;
 
   // The current Browser.
   base::WeakPtr<Browser> _browser;
@@ -205,6 +228,7 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   }
   _scopedWebStateListObservation->RemoveAllObservations();
   _scopedWebStateObservation->RemoveAllObservations();
+  _actorControlStateSubscriptions.clear();
 
   _browser.reset();
   if (browser) {
@@ -288,6 +312,7 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 
   _scopedWebStateListObservation->RemoveAllObservations();
   _scopedWebStateObservation->RemoveAllObservations();
+  _actorControlStateSubscriptions.clear();
   _scopedWebStateObservation.reset();
   _scopedWebStateListObservation.reset();
 
@@ -374,10 +399,12 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 
 - (void)addObservationForWebState:(web::WebState*)webState {
   _scopedWebStateObservation->AddObservation(webState);
+  [self observeActorControlStateForWebState:webState];
 }
 
 - (void)removeObservationForWebState:(web::WebState*)webState {
   _scopedWebStateObservation->RemoveObservation(webState);
+  _actorControlStateSubscriptions.erase(webState->GetUniqueIdentifier());
 }
 
 - (void)insertNewWebStateAtGridIndex:(int)index withURL:(const GURL&)newTabURL {
@@ -802,6 +829,7 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 - (void)webStateListWillBeginBatchOperation:(WebStateList*)webStateList {
   DCHECK_EQ(_webStateList, webStateList);
   _scopedWebStateObservation->RemoveAllObservations();
+  _actorControlStateSubscriptions.clear();
 }
 
 - (void)webStateListBatchOperationEnded:(WebStateList*)webStateList {
@@ -827,6 +855,19 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 
 - (void)webStateDidChangeTitle:(web::WebState*)webState {
   [self updateConsumerItemForWebState:webState];
+}
+
+- (void)webStateRealized:(web::WebState*)webState {
+  [self observeActorControlStateForWebState:webState];
+  if (ActorTabHelper::IsActorControlled(webState)) {
+    [self updateConsumerItemForWebState:webState];
+  }
+}
+
+// Defensive cleanup in case an observed `WebState` is destroyed without first
+// being detached from `WebStateList` (e.g., during browser or test teardown).
+- (void)webStateDestroyed:(web::WebState*)webState {
+  [self removeObservationForWebState:webState];
 }
 
 #pragma mark - TabGridModeObserving
@@ -1769,6 +1810,53 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
   [targetTabGridHandler exitTabGrid];
 }
 
+// Subscribes to `ActorTabHelper` control state changes on `webState`.
+- (void)observeActorControlStateForWebState:(web::WebState*)webState {
+  if (!webState || !webState->IsRealized()) {
+    return;
+  }
+  web::WebStateID webStateID = webState->GetUniqueIdentifier();
+  if (_actorControlStateSubscriptions.contains(webStateID)) {
+    return;
+  }
+  ActorTabHelper* tabHelper = ActorTabHelper::FromWebState(webState);
+  if (!tabHelper) {
+    return;
+  }
+  __weak __typeof(self) weakSelf = self;
+  base::CallbackListSubscription subscription =
+      tabHelper->AddControlStateChangedCallback(base::BindRepeating(
+          [](__weak BaseGridMediator* mediator,
+             base::WeakPtr<web::WebState> weak_web_state,
+             actor::ActorControlState old_state,
+             actor::ActorControlState new_state) {
+            const bool was_actuated =
+                old_state == actor::ActorControlState::kActorControlled;
+            const bool is_actuated =
+                new_state == actor::ActorControlState::kActorControlled;
+            if (was_actuated == is_actuated) {
+              return;
+            }
+            if (web::WebState* observed_web_state = weak_web_state.get()) {
+              [mediator
+                  actorControlStateDidChangeForWebState:observed_web_state];
+            }
+          },
+          weakSelf, webState->GetWeakPtr()));
+  if (subscription) {
+    _actorControlStateSubscriptions.emplace(webStateID,
+                                            std::move(subscription));
+  }
+}
+
+// Handles actor control state changes on an observed WebState.
+- (void)actorControlStateDidChangeForWebState:(web::WebState*)webState {
+  if (!self.webStateList) {
+    return;
+  }
+  [self updateConsumerItemForWebState:webState];
+}
+
 #pragma mark - TabGridPageMutator
 
 - (void)currentlySelectedGrid:(BOOL)selected {
@@ -2015,13 +2103,31 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 }
 
 - (BOOL)isItemActuated:(GridItemIdentifier*)itemID {
-  if (itemID.type != GridItemType::kTab) {
+  WebStateList* webStateList = self.webStateList;
+  if (!webStateList) {
     return NO;
   }
-  return ActorTabHelper::IsActorControlled(GetWebState(
-      self.webStateList, WebStateSearchCriteria{
-                             .identifier = itemID.tabSwitcherItem.identifier,
-                         }));
+  switch (itemID.type) {
+    case GridItemType::kTab: {
+      // Pinned tabs are observed and managed separately by
+      // `PinnedTabsMediator`, while lookup here uses the default `kAny`
+      // criteria so pinned tabs shown in search results still resolve.
+      web::WebState* webState = GetWebState(
+          webStateList, WebStateSearchCriteria{
+                            .identifier = itemID.tabSwitcherItem.identifier,
+                        });
+      return ActorTabHelper::IsActorControlled(webState);
+    }
+    case GridItemType::kGroup: {
+      const TabGroup* group = itemID.tabGroupItem.tabGroup;
+      return group && IsTabGroupActuating(group, webStateList);
+    }
+    case GridItemType::kInactiveTabsButton:
+    case GridItemType::kSuggestedActions:
+    case GridItemType::kActivitySummary:
+      return NO;
+  }
+  NOTREACHED();
 }
 
 - (ActivityLabelData*)activityLabelDataForItem:(GridItemIdentifier*)itemID {

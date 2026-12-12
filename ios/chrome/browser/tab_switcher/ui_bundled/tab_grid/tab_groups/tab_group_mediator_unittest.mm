@@ -23,6 +23,8 @@
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
 #import "ios/chrome/browser/collaboration/model/messaging/messaging_backend_service_bridge.h"
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/main/model/browser_web_state_list_delegate.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service.h"
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
@@ -35,6 +37,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_browser_agent.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_collection_drag_drop_metrics.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_mediator_test.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_mode_holder.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_groups/tab_group_consumer.h"
@@ -536,4 +539,48 @@ TEST_F(TabGroupMediatorTest, DoNotUpdateActivitySummaryTextWithUnmatchedID) {
   // Expect that `-setActivitySummaryCellText:` is called with `nil` because the
   // ID in the message doesn't match with any items in the web state list.
   EXPECT_OCMOCK_VERIFY((id)tab_group_consumer_);
+}
+
+// Test fixture for actor actuation inside an open Tab Group.
+class TabGroupMediatorActorTest : public TabGroupMediatorTest {
+ public:
+  void SetUp() override {
+    TabGroupMediatorTest::SetUp();
+    WebStateList* web_state_list = browser_->GetWebStateList();
+    for (int index : tab_group_->range()) {
+      ActorTabHelper::CreateForWebState(web_state_list->GetWebStateAt(index));
+    }
+    // Re-attach the browser so `BaseGridMediator` registers actor observers on
+    // the group's WebStates.
+    mediator_.browser = browser_.get();
+  }
+};
+
+// Tests that `isItemActuated:` distinguishes actuating and non-actuating
+// siblings in an open group and `replaceItem:` fires on control state changes.
+TEST_F(TabGroupMediatorActorTest, IsItemActuatedAndLiveObservationInGroup) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web::WebState* tab_a = web_state_list->GetWebStateAt(1);
+  web::WebState* tab_b = web_state_list->GetWebStateAt(2);
+  GridItemIdentifier* item_a = [GridItemIdentifier tabIdentifier:tab_a];
+  GridItemIdentifier* item_b = [GridItemIdentifier tabIdentifier:tab_b];
+  ActorTabHelper* tab_helper_a = ActorTabHelper::FromWebState(tab_a);
+  ASSERT_NE(nullptr, tab_helper_a);
+  ASSERT_FALSE([mediator_ isItemActuated:item_a]);
+  ASSERT_FALSE([mediator_ isItemActuated:item_b]);
+
+  id mock_consumer = OCMPartialMock(consumer_);
+  OCMExpect([mock_consumer replaceItem:item_a withReplacementItem:item_a])
+      .andForwardToRealObject();
+  tab_helper_a->SetControlState(actor::ActorControlState::kActorControlled);
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  EXPECT_TRUE([mediator_ isItemActuated:item_a]);
+  EXPECT_FALSE([mediator_ isItemActuated:item_b]);
+
+  OCMExpect([mock_consumer replaceItem:item_a withReplacementItem:item_a])
+      .andForwardToRealObject();
+  tab_helper_a->SetControlState(actor::ActorControlState::kUserControlled);
+  EXPECT_OCMOCK_VERIFY(mock_consumer);
+  EXPECT_FALSE([mediator_ isItemActuated:item_a]);
+  [mock_consumer stopMocking];
 }
