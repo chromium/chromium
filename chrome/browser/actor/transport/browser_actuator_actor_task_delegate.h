@@ -1,0 +1,96 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef CHROME_BROWSER_ACTOR_TRANSPORT_BROWSER_ACTUATOR_ACTOR_TASK_DELEGATE_H_
+#define CHROME_BROWSER_ACTOR_TRANSPORT_BROWSER_ACTUATOR_ACTOR_TASK_DELEGATE_H_
+
+#include <string>
+#include <vector>
+
+#include "base/containers/flat_map.h"
+#include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "chrome/browser/actor/actor_task_delegate.h"
+#include "components/actor/core/task_id.h"
+#include "components/autofill/core/browser/integrators/actor/actor_form_filling_types.h"
+#include "components/password_manager/core/browser/actor_login/actor_login_types.h"
+#include "components/tabs/public/tab_interface.h"
+#include "ui/gfx/image/image.h"
+#include "url/origin.h"
+
+namespace actor {
+
+class ActorKeyedService;
+class AutofillSelectionDialogEventHandler;
+class ToolRequest;
+
+// Handles `ActorTaskDelegate` callbacks (user interventions, confirmation
+// prompts, and task lifecycle hooks) for tasks started over the actuation
+// transport.
+class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
+ public:
+  // `actor_service` must be non-null and outlive this delegate.
+  explicit BrowserActuatorActorTaskDelegate(ActorKeyedService* actor_service);
+  BrowserActuatorActorTaskDelegate(const BrowserActuatorActorTaskDelegate&) =
+      delete;
+  BrowserActuatorActorTaskDelegate& operator=(
+      const BrowserActuatorActorTaskDelegate&) = delete;
+  ~BrowserActuatorActorTaskDelegate() override;
+
+  base::WeakPtr<ActorTaskDelegate> GetWeakPtr();
+
+  // ActorTaskDelegate:
+  void OnTabAddedToTask(TaskId task_id,
+                        const tabs::TabInterface::Handle& tab_handle) override;
+  void OnTaskTabsVisibilityChanged(TaskId task_id,
+                                   bool has_visible_tab) override;
+  void RequestToShowCredentialSelectionDialog(
+      TaskId task_id,
+      const base::flat_map<std::string, gfx::Image>& icons,
+      const std::vector<actor_login::Credential>& credentials,
+      CredentialSelectedCallback callback) override;
+  void RequestToShowUserConfirmationDialog(
+      TaskId task_id,
+      const url::Origin& navigation_origin,
+      bool for_blocklisted_origin,
+      UserConfirmationDialogCallback callback) override;
+  void RequestToConfirmNavigation(
+      TaskId task_id,
+      const url::Origin& navigation_origin,
+      NavigationConfirmationCallback callback) override;
+  void RequestToShowAutofillSuggestionsDialog(
+      TaskId task_id,
+      std::vector<autofill::ActorFormFillingRequest> requests,
+      base::WeakPtr<AutofillSelectionDialogEventHandler> event_handler,
+      AutofillSuggestionSelectedCallback callback) override;
+  void RequestToShowGmailOtpOptInDialog(
+      TaskId task_id,
+      GmailOtpOptInCallback callback) override;
+  void RequestToShowGmailOtpConfirmationDialog(
+      TaskId task_id,
+      const std::string& verification_code,
+      const std::string& sender_address,
+      GmailOtpConfirmationCallback callback) override;
+  void DidToolValidation(TaskId task_id,
+                         const ToolRequest& request,
+                         ToolValidationCallback callback) override;
+
+ private:
+  // Fails a task whose delegate request cannot be served over transport yet.
+  // Posts a task that runs `respond`, which runs the request's callback with a
+  // decline response so the requesting tool unwinds, and then stops the task
+  // with `kChromeFailure`. Posting keeps the requesting tool from being
+  // re-entered or destroyed while it is still on the stack.
+  void FailTaskForUnsupportedRequest(TaskId task_id, base::OnceClosure respond);
+  void RespondAndStopTask(TaskId task_id, base::OnceClosure respond);
+
+  const raw_ptr<ActorKeyedService> actor_service_;
+  base::WeakPtrFactory<BrowserActuatorActorTaskDelegate> weak_ptr_factory_{
+      this};
+};
+
+}  // namespace actor
+
+#endif  // CHROME_BROWSER_ACTOR_TRANSPORT_BROWSER_ACTUATOR_ACTOR_TASK_DELEGATE_H_
