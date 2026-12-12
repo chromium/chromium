@@ -273,6 +273,8 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
           break;
       }
     }
+    config->supports_decision_sessions = SupportsModelInterface(
+        proto::BaseModelRecipe::MODEL_INTERFACE_DECISION);
     return config;
   }
 
@@ -321,7 +323,12 @@ class ManifestSolutionFactory::Solution : public ModelBrokerImpl::Solution {
   }
 
   bool SupportsModelInterface(
-      proto::BaseModelRecipe::ModelInterface required_interface) {
+      proto::BaseModelRecipe::ModelInterface required_interface) const {
+    if (required_interface ==
+            proto::BaseModelRecipe::MODEL_INTERFACE_DECISION &&
+        !factory_->base_models_.contains(recipe().model_recipe_id())) {
+      return false;
+    }
     const std::string& base_model_id =
         factory_->GetBaseModelRecipeId(solution_id_);
     const auto& base_model_recipe =

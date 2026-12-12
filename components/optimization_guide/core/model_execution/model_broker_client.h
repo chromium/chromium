@@ -113,6 +113,11 @@ class ModelClient final {
 
   OnDeviceBaseModel base_model() const { return base_model_; }
 
+  // Whether `solution()` supports `CreateDecisionSession()`.
+  bool supports_decision_sessions() const {
+    return supports_decision_sessions_;
+  }
+
  private:
   class OnDeviceOptionsClient;
 
@@ -125,6 +130,7 @@ class ModelClient final {
   proto::OnDeviceModelVersions model_versions_;
   OnDeviceBaseModel base_model_ = OnDeviceBaseModel::kUnknown;
   on_device_model::Capabilities capabilities_;
+  bool supports_decision_sessions_;
   mojom::OnDeviceFeature feature_;
   size_t lease_count_ = 0;
   bool draining_ = false;

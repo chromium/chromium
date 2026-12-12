@@ -143,6 +143,7 @@ ModelClient::ModelClient(mojo::PendingRemote<mojom::ModelSolution> remote,
           *config->model_versions.As<proto::OnDeviceModelVersions>()),
       base_model_(GetBaseModelFromVersions(model_versions_)),
       capabilities_(config->model_capabilities),
+      supports_decision_sessions_(config->supports_decision_sessions),
       feature_(ToOnDeviceFeature(feature_adapter_->config().feature())
                    .value_or(mojom::OnDeviceFeature::kTest)),
       on_disconnect_(std::move(on_disconnect)) {

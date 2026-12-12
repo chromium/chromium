@@ -48,6 +48,7 @@
 #include "components/on_device_ai/ai_utils.h"
 #include "components/optimization_guide/core/delivery/model_util.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/model_execution/model_broker_client.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
@@ -2331,15 +2332,43 @@ void AIManager::CanCreateDecisionModel(
       return;
     }
     case DecisionModelBackend::kLayaEnWint8:
-    case DecisionModelBackend::kLayaMlWint8:
+    case DecisionModelBackend::kLayaMlWint8: {
       if (FindExceedingLayaOptionCount(*schema).has_value()) {
         std::move(callback).Run(
             blink::mojom::ModelAvailabilityCheckResult::kUnavailableUnknown);
         return;
       }
-      CanCreateSession(GetLayaUseCase(*options->backend),
-                       on_device_model::Capabilities(), std::move(callback));
+      // Check after `CanCreateSession()` resolves so a newly created subscriber
+      // has populated `client()` if the model is already on disk.
+      // TODO(crbug.com/594795816): Check the decision interface before
+      // downloading, via `ModelBroker::CheckAvailability()` once it lands.
+      const std::string use_case = GetLayaUseCase(*options->backend);
+      CanCreateSession(
+          use_case, on_device_model::Capabilities(),
+          base::BindOnce(
+              [](base::WeakPtr<AIManager> self, const std::string& use_case,
+                 CanCreateDecisionModelCallback callback,
+                 blink::mojom::ModelAvailabilityCheckResult result) {
+                if (!self) {
+                  return;
+                }
+                if (result ==
+                    blink::mojom::ModelAvailabilityCheckResult::kAvailable) {
+                  const std::optional<optimization_guide::ModelClient>&
+                      model_client =
+                          self->model_broker_client_->GetSubscriber(use_case)
+                              .client();
+                  if (!model_client ||
+                      !model_client->supports_decision_sessions()) {
+                    result = blink::mojom::ModelAvailabilityCheckResult::
+                        kUnavailableUnknown;
+                  }
+                }
+                std::move(callback).Run(result);
+              },
+              weak_factory_.GetWeakPtr(), use_case, std::move(callback)));
       return;
+    }
   }
 #else
   std::move(callback).Run(blink::mojom::ModelAvailabilityCheckResult::
@@ -2543,7 +2572,7 @@ void AIManager::OnDecisionModelLayaReady(
     base::WeakPtr<optimization_guide::ModelClient> model_client) {
   mojo::Remote<blink::mojom::AIManagerCreateDecisionModelClient> client_remote(
       std::move(client));
-  if (!model_client) {
+  if (!model_client || !model_client->supports_decision_sessions()) {
     on_device_ai::SendClientRemoteError(
         client_remote,
         blink::mojom::AIManagerCreateClientError::kUnableToCreateSession);
