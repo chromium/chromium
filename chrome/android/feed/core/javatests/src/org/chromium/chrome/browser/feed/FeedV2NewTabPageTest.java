@@ -71,7 +71,6 @@ import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.content_public.browser.test.util.WebContentsUtils;
 import org.chromium.net.NetworkChangeNotifier;
 import org.chromium.ui.base.DeviceFormFactor;
-import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.io.IOException;
 import java.util.List;
@@ -84,9 +83,8 @@ import java.util.concurrent.TimeoutException;
  */
 @DoNotBatch(reason = "Complex tests, need to start fresh")
 @RunWith(ChromeJUnit4ClassRunner.class)
-// Restrict to Phones and Tablets that aren't cars, because Desktop Android and cars (Android
-// Automotive) do not show feed in NTP.
-@Restriction({DeviceFormFactor.PHONE_OR_TABLET, DeviceRestriction.RESTRICTION_TYPE_NON_AUTO})
+// Restrict to Phones and Tablets because Desktop Android does not show feed in NTP.
+@Restriction({DeviceFormFactor.PHONE_OR_TABLET})
 @CommandLineFlags.Add({
     // Disable minimum show duration to allow controls to hide immediately on scroll.
     ChromeSwitches.DISABLE_MINIMUM_SHOW_DURATION,
