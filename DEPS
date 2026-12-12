@@ -3457,7 +3457,7 @@ deps = {
     'packages': [
       {
         'package': 'chromeos_internal/apps/help_app/app',
-        'version': '0MWjR9AdPpwa3KirE-zyN9IDWjaGMGFLa2mJHZVMhVAC',
+        'version': 'Wb0DpAT4ggP73UZCqBlJQFr2S5LNmGq1rn-3vWh1cQUC',
       },
     ],
     'condition': 'checkout_chromeos and checkout_src_internal',
