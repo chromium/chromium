@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <meta charset="utf-8">
-<title>CSS Overflow: line-clamp on an input button with display: flex does not clamp its value</title>
+<title>CSS Overflow: line-clamp on an input button with display: flex clamps its value</title>
 <link rel="author" title="Christian Biesinger" href="mailto:cbiesinger@igalia.com">
 <link rel="help" href="https://drafts.csswg.org/css-overflow-4/#max-lines">
 <link rel="help" href="https://html.spec.whatwg.org/multipage/rendering.html#form-controls">
@@ -14,7 +14,9 @@ body {
 }
 input {
   font: inherit;
-  width: 145px;
+  width: 130px;
+  padding: 0;
+  border: none;
   white-space: normal;
 }
 .clamp {
