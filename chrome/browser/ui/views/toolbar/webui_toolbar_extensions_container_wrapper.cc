@@ -20,9 +20,11 @@
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/toolbar/toolbar_action_hover_card_types.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_extensions_container.h"
+#include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/common/extension_features.h"
 #include "mojo/public/cpp/bindings/clone_traits.h"
@@ -372,6 +374,27 @@ void WebUIToolbarExtensionsContainerWrapper::ShowContextMenu(
   if (extensions_container_) {
     extensions_container_->ShowContextMenu(source, std::move(id));
   }
+}
+
+void WebUIToolbarExtensionsContainerWrapper::UpdateHoverCard(
+    const std::optional<std::string>& extension_id,
+    toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type) {
+  if (!extensions_container_) {
+    return;
+  }
+  ToolbarActionHoverCardUpdateType mapped_type;
+  switch (update_type) {
+    case toolbar_ui_api::mojom::ExtensionHoverCardUpdateType::kHover:
+      mapped_type = ToolbarActionHoverCardUpdateType::kHover;
+      break;
+    case toolbar_ui_api::mojom::ExtensionHoverCardUpdateType::kFocus:
+      mapped_type = ToolbarActionHoverCardUpdateType::kFocus;
+      break;
+    case toolbar_ui_api::mojom::ExtensionHoverCardUpdateType::kEvent:
+      mapped_type = ToolbarActionHoverCardUpdateType::kEvent;
+      break;
+  }
+  extensions_container_->UpdateHoverCard(extension_id, mapped_type);
 }
 
 void WebUIToolbarExtensionsContainerWrapper::MoveExtension(

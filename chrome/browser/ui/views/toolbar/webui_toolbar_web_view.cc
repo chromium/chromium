@@ -1127,6 +1127,12 @@ void WebUIToolbarWebView::ShowExtensionContextMenu(
   extensions_container_.ShowContextMenu(source, std::move(id));
 }
 
+void WebUIToolbarWebView::UpdateExtensionHoverCard(
+    const std::optional<std::string>& extension_id,
+    toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type) {
+  extensions_container_.UpdateHoverCard(extension_id, update_type);
+}
+
 base::expected<toolbar_ui_api::mojom::AdjustOmniboxTextForCopyResultPtr,
                mojo_base::mojom::ErrorPtr>
 WebUIToolbarWebView::AdjustOmniboxTextForCopy(const std::u16string& text,

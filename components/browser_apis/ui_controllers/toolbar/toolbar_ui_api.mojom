@@ -264,6 +264,14 @@ interface ToolbarUIService {
   ShowExtensionContextMenu(extensions_bar.mojom.ExtensionActionId id,
                            ui.mojom.MenuSourceType source);
 
+  // Updates the hover card for extension actions. `extension_id` is the
+  // extension whose button triggered the update, or null to hide the hover
+  // card. `update_type` indicates the input reason (hover, keyboard focus, or
+  // a dismissing interaction event), which controls show/hide timing and focus
+  // tracking.
+  UpdateExtensionHoverCard(string? extension_id,
+                           ExtensionHoverCardUpdateType update_type);
+
   // Adjusts the copied or dragged text and returns the adjusted text,
   // the adjusted URL, and whether a URL should be written to the payload.
   AdjustOmniboxTextForCopy(mojo_base.mojom.String16 text, int32 selection_start)

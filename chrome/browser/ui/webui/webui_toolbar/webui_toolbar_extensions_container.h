@@ -14,8 +14,10 @@
 #include "base/scoped_observation.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
+#include "chrome/browser/ui/toolbar/toolbar_action_hover_card_types.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/browser/ui/views/extensions/extensions_container_views.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_extensions_container_observer.h"
 #include "components/browser_apis/ui_controllers/toolbar/extensions_bar.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -51,6 +53,7 @@ class WebUIToolbarExtensionsContainer
       public ExtensionsContainerViews,
       public ExtensionsToolbarViewModel::Delegate,
       public ExtensionsToolbarViewModel::Observer,
+      public ToolbarActionHoverCardController::Delegate,
       public extensions_bar::mojom::PageHandler,
       public views::WidgetObserver {
  public:
@@ -72,6 +75,9 @@ class WebUIToolbarExtensionsContainer
   void MoveExtensionAction(const std::string& extension_id,
                            int32_t target_index);
   void MoveExtensionActionBy(const std::string& extension_id, int32_t delta);
+  void UpdateHoverCard(
+      const std::optional<ToolbarActionsModel::ActionId>& action_id,
+      ToolbarActionHoverCardUpdateType update_type);
   std::vector<std::string> GetOrderedActionIds() const;
 
   ExtensionsToolbarViewModel* GetToolbarViewModel() {
@@ -129,6 +135,17 @@ class WebUIToolbarExtensionsContainer
   void OnRequestAccessButtonParamsChanged(
       content::WebContents* web_contents) override;
   void OnToolbarControlStateUpdated() override;
+
+  // ToolbarActionHoverCardController::Delegate:
+  views::Widget* GetHoverCardParentWidget() override;
+  content::WebContents* GetHoverCardWebContents() override;
+  ToolbarActionViewModel* GetHoverCardActionViewModel(
+      const ToolbarActionsModel::ActionId& action_id) override;
+  views::BubbleAnchor GetHoverCardAnchor(
+      const ToolbarActionsModel::ActionId& action_id) const override;
+  bool IsHoverCardActionFocused(
+      const ToolbarActionsModel::ActionId& action_id) const override;
+  bool IsExtensionsContainerFocused() const override;
 
   void Bind(mojo::PendingRemote<extensions_bar::mojom::Page> page,
             mojo::PendingReceiver<extensions_bar::mojom::PageHandler> receiver);
@@ -189,6 +206,9 @@ class WebUIToolbarExtensionsContainer
   // way it drives ExtensionsToolbarDesktop.
   ExtensionsMenuCoordinator* GetExtensionsMenuCoordinatorForTesting() {
     return extensions_menu_coordinator_.get();
+  }
+  ToolbarActionHoverCardController* action_hover_card_controller_for_testing() {
+    return &action_hover_card_controller_;
   }
   ToolbarActionViewModel* popup_owner_for_testing() { return popup_owner_; }
   int GetNumberOfActionsForTesting() const { return actions_.size(); }
@@ -270,6 +290,12 @@ class WebUIToolbarExtensionsContainer
 
   // Coordinator to show and hide the ExtensionsMenuView.
   const std::unique_ptr<ExtensionsMenuCoordinator> extensions_menu_coordinator_;
+
+  // Controller for showing the toolbar action hover card.
+  ToolbarActionHoverCardController action_hover_card_controller_{this};
+
+  // The extension action currently focused in the WebUI toolbar, if any.
+  std::optional<ToolbarActionsModel::ActionId> focused_action_id_;
 
   raw_ptr<WebUIToolbarExtensionsContainerObserver> observer_ = nullptr;
 

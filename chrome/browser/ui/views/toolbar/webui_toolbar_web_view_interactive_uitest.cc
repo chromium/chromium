@@ -11,12 +11,14 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
+#include "chrome/browser/extensions/extension_action_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -25,6 +27,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabrestore.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/extensions/extensions_container.h"
 #include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
@@ -40,10 +43,13 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/browser/ui/views/toolbar/app_menu_control.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_bubble_view.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_hover_card_controller.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/waap/initial_web_ui_manager.h"
+#include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_extensions_container.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -53,13 +59,16 @@
 #include "components/collaboration/public/features.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/data_sharing/public/features.h"
+#include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/browser/extension_action_manager.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/test/test_extension_dir.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
@@ -71,6 +80,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -1299,4 +1309,177 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewDeferStartupLayoutInteractiveTest,
           ->GetWebUIToolbarViewForTesting()
           ->GetWebViewForTesting();
   EXPECT_TRUE(toolbar_web_view->HasFocus());
+}
+
+class WebUIToolbarExtensionHoverCardInteractiveTest
+    : public WebUIToolbarWebViewInteractiveTest {
+ public:
+  WebUIToolbarExtensionHoverCardInteractiveTest()
+      : animation_mode_reset_(gfx::AnimationTestApi::SetRichAnimationRenderMode(
+            gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED)) {
+    ToolbarActionHoverCardController::SetDisableAnimationsForTesting(true);
+    hover_card_feature_list_.InitAndEnableFeature(
+        extensions_features::kExtensionsMenuAccessControl);
+  }
+
+  ~WebUIToolbarExtensionHoverCardInteractiveTest() override {
+    ToolbarActionHoverCardController::SetDisableAnimationsForTesting(false);
+  }
+
+  WebUIToolbarExtensionsContainer* GetExtensionsContainer() {
+    return static_cast<WebUIToolbarExtensionsContainer*>(
+        ExtensionsContainer::From(*browser()));
+  }
+
+  ToolbarActionHoverCardBubbleView* hover_card() {
+    return GetExtensionsContainer()
+        ->action_hover_card_controller_for_testing()
+        ->hover_card_for_testing();
+  }
+
+  scoped_refptr<const extensions::Extension> LoadAndPinExtension(
+      const std::string& name) {
+    extensions::TestExtensionDir extension_dir;
+    extension_dir.WriteManifest(base::StringPrintf(R"({
+      "name": "%s",
+      "version": "1.0",
+      "manifest_version": 3,
+      "action": {}
+    })",
+                                                   name.c_str()));
+    extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+    scoped_refptr<const extensions::Extension> extension =
+        loader.LoadExtension(extension_dir.UnpackedPath());
+    EXPECT_TRUE(extension);
+    if (extension) {
+      ToolbarActionsModel::Get(browser()->GetProfile())
+          ->SetActionVisibility(extension->id(), true);
+    }
+    return extension;
+  }
+
+  std::string GetExtensionButtonJS(const std::string& extension_id) const {
+    return base::StringPrintf(R"(
+      (() => {
+        const app = document.querySelector('toolbar-app');
+        const container = app.shadowRoot.querySelector('#extensions');
+        const ext = Array.from(
+            container.shadowRoot.querySelectorAll('webui-toolbar-extension'))
+            .find(el => el.state?.id?.extensionId === '%s');
+        return ext ? ext.shadowRoot.querySelector('toolbar-chip-button') : null;
+      })()
+    )",
+                              extension_id.c_str());
+  }
+
+ private:
+  gfx::AnimationTestApi::RenderModeResetter animation_mode_reset_;
+  base::test::ScopedFeatureList hover_card_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIToolbarExtensionHoverCardInteractiveTest,
+                       HoverFocusAndDynamicUpdate) {
+  WaitForInitialWebUIToolbar(browser());
+
+  scoped_refptr<const extensions::Extension> extension1 =
+      LoadAndPinExtension("Extension One");
+  scoped_refptr<const extensions::Extension> extension2 =
+      LoadAndPinExtension("Extension Two");
+  ASSERT_TRUE(extension1);
+  ASSERT_TRUE(extension2);
+
+  // Wait for both extension buttons and the extensions menu button to be
+  // registered as TrackedElements with settled, non-overlapping bounds.
+  // Adding `extension2` shifts `extension1` left into a new position while
+  // taking `extension1`'s old slot; `TrackedElementManager` reports
+  // `extension2` immediately, while `extension1`'s shifted bounds arrive after
+  // a 50ms debounce.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    ui::TrackedElement* ext1 =
+        GetExtensionsContainer()->GetExtensionAnchor(extension1->id());
+    ui::TrackedElement* ext2 =
+        GetExtensionsContainer()->GetExtensionAnchor(extension2->id());
+    ui::TrackedElement* menu = GetExtensionsContainer()->GetExtensionAnchor("");
+    if (!ext1 || !ext2 || !menu) {
+      return false;
+    }
+    const gfx::Rect ext1_bounds = ext1->GetScreenBounds();
+    const gfx::Rect ext2_bounds = ext2->GetScreenBounds();
+    const gfx::Rect menu_bounds = menu->GetScreenBounds();
+    return !ext1_bounds.IsEmpty() && !ext2_bounds.IsEmpty() &&
+           !menu_bounds.IsEmpty() && !ext1_bounds.Intersects(ext2_bounds) &&
+           !ext1_bounds.Intersects(menu_bounds) &&
+           !ext2_bounds.Intersects(menu_bounds);
+  }));
+
+  content::WebContents* toolbar_web_contents =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->toolbar()
+          ->GetWebUIToolbarViewForTesting()
+          ->GetWebViewForTesting()
+          ->GetWebContents();
+
+  auto move_mouse_to_extension = [&](const std::string& extension_id) {
+    RunTestSequence(MoveMouseTo(base::BindLambdaForTesting([&]() {
+      return GetExtensionsContainer()
+          ->GetExtensionAnchor(extension_id)
+          ->GetScreenBounds()
+          .CenterPoint();
+    })));
+  };
+
+  // Hover over extension 1: hover card should appear anchored to extension 1.
+  move_mouse_to_extension(extension1->id());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return hover_card() && hover_card()->GetWidget() &&
+           hover_card()->GetWidget()->IsVisible();
+  }));
+  EXPECT_EQ(hover_card()->GetTitleTextForTesting(), u"Extension One");
+  EXPECT_FALSE(hover_card()->IsActionTitleVisible());
+  EXPECT_TRUE(hover_card()->IsSameAnchor(views::BubbleAnchor(
+      GetExtensionsContainer()->GetExtensionAnchor(extension1->id()))));
+
+  // Dynamically update extension 1's action title: hover card should update.
+  extensions::ExtensionAction* action1 =
+      extensions::ExtensionActionManager::Get(browser()->GetProfile())
+          ->GetExtensionAction(*extension1);
+  ASSERT_TRUE(action1);
+  content::WebContents* active_web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  int tab_id = sessions::SessionTabHelper::IdForTab(active_web_contents).id();
+  action1->SetTitle(tab_id, "Dynamic Title");
+  extensions::ExtensionActionDispatcher::Get(browser()->GetProfile())
+      ->NotifyChange(action1, active_web_contents, browser()->GetProfile());
+  EXPECT_TRUE(hover_card()->IsActionTitleVisible());
+  EXPECT_EQ(hover_card()->GetActionTitleTextForTesting(), u"Dynamic Title");
+
+  // Hover over extension 2: hover card should move to extension 2.
+  move_mouse_to_extension(extension2->id());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return hover_card() &&
+           hover_card()->GetTitleTextForTesting() == u"Extension Two";
+  }));
+  EXPECT_TRUE(hover_card()->IsSameAnchor(views::BubbleAnchor(
+      GetExtensionsContainer()->GetExtensionAnchor(extension2->id()))));
+
+  // Move mouse to the extensions menu button: hover card should hide.
+  move_mouse_to_extension("");
+  ASSERT_TRUE(base::test::RunUntil([&]() { return hover_card() == nullptr; }));
+
+  // Keyboard focus on extension 1: hover card should appear.
+  ASSERT_TRUE(content::ExecJs(toolbar_web_contents,
+                              GetExtensionButtonJS(extension1->id()) +
+                                  ".focus({focusVisible: true});"));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return hover_card() && hover_card()->GetWidget() &&
+           hover_card()->GetWidget()->IsVisible();
+  }));
+  EXPECT_EQ(hover_card()->GetTitleTextForTesting(), u"Extension One");
+
+  // Pointerdown on extension 1: hover card should dismiss.
+  ASSERT_TRUE(
+      content::ExecJs(toolbar_web_contents,
+                      GetExtensionButtonJS(extension1->id()) +
+                          ".dispatchEvent(new PointerEvent('pointerdown'));"));
+  ASSERT_TRUE(base::test::RunUntil([&]() { return hover_card() == nullptr; }));
 }

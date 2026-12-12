@@ -188,6 +188,11 @@ class MockToolbarUIServiceDelegate
               (extensions_bar::mojom::ExtensionActionIdPtr,
                ui::mojom::MenuSourceType),
               (override));
+  MOCK_METHOD(void,
+              UpdateExtensionHoverCard,
+              (const std::optional<std::string>&,
+               toolbar_ui_api::mojom::ExtensionHoverCardUpdateType),
+              (override));
   MOCK_METHOD(
       (base::expected<toolbar_ui_api::mojom::AdjustOmniboxTextForCopyResultPtr,
                       mojo_base::mojom::ErrorPtr>),

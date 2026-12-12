@@ -8,7 +8,7 @@ import type {MenuSourceType} from 'chrome://resources/mojo/ui/base/mojom/menu_so
 import type {PointF, RectF} from 'chrome://resources/mojo/ui/gfx/geometry/mojom/geometry.mojom-webui.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {InitialStateReader, INVALID_FOCUS_REQUEST_HANDLE, INVALID_SHOW_SPLIT_TABS_ACTION_MENU_HANDLE, INVALID_TOOLBAR_STATE_LISTENER_HANDLE} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
-import type {AdjustOmniboxTextForCopyResult, BrowserProxy, ContentSettingImageType, ContextMenuType, ExtensionActionId, FocusRequestHandle, FocusRequestListener, InitialState, LhsChipIdentifier, OmniboxAction, PageActionId, PageActionTrigger, PinnedToolbarAction, ShowSplitTabsActionMenuHandle, ShowSplitTabsActionMenuListener, ToolbarFlatStateSchema, ToolbarStateListener, ToolbarStateListenerHandle, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import type {AdjustOmniboxTextForCopyResult, BrowserProxy, ContentSettingImageType, ContextMenuType, ExtensionActionId, ExtensionHoverCardUpdateType, FocusRequestHandle, FocusRequestListener, InitialState, LhsChipIdentifier, OmniboxAction, PageActionId, PageActionTrigger, PinnedToolbarAction, ShowSplitTabsActionMenuHandle, ShowSplitTabsActionMenuListener, ToolbarFlatStateSchema, ToolbarStateListener, ToolbarStateListenerHandle, ToolbarUIServiceInterface} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 // The values that WebUIToolbarUI sets in the initial state of each frame from
 // the user profile, so that the Glic and avatar buttons can be shown by
@@ -65,6 +65,7 @@ export class TestToolbarUiHandler extends TestBrowserProxy implements
       'showContextMenu',
       'showExtensionContextMenu',
       'showOverflowMenu',
+      'updateExtensionHoverCard',
     ]);
   }
 
@@ -229,6 +230,11 @@ export class TestToolbarUiHandler extends TestBrowserProxy implements
 
   showExtensionContextMenu(id: ExtensionActionId, source: MenuSourceType) {
     this.methodCalled('showExtensionContextMenu', [id, source]);
+  }
+
+  updateExtensionHoverCard(
+      extensionId: string|null, updateType: ExtensionHoverCardUpdateType) {
+    this.methodCalled('updateExtensionHoverCard', [extensionId, updateType]);
   }
 
   onPerformanceInterventionButtonClicked() {

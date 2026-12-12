@@ -179,7 +179,13 @@ class WebUIToolbarExtensionsContainer::ActionInfo {
     auto result = extensions_bar::mojom::ExtensionActionInfo::New();
     result->id = extensions_bar::mojom::ExtensionActionId::NewExtensionId(id);
     result->accessible_name = model_->GetAccessibleName(web_contents);
-    result->tooltip = model_->GetTooltip(web_contents);
+    // When kExtensionsMenuAccessControl is enabled, extension action buttons
+    // show a hover card instead of a native tooltip (matching
+    // ToolbarActionView::UpdateState()).
+    result->tooltip = base::FeatureList::IsEnabled(
+                          extensions_features::kExtensionsMenuAccessControl)
+                          ? std::u16string()
+                          : model_->GetTooltip(web_contents);
     result->force_visible = extensions_container_->ShouldForceVisibility(id);
     result->is_visible = extensions_container_->IsActionVisibleOnToolbar(id);
     result->is_pinned_by_default_iph_anchor =
@@ -615,6 +621,13 @@ void WebUIToolbarExtensionsContainer::OnActionRemoved(
   if (context_menu_ && context_menu_->action_id() == id) {
     context_menu_.reset();
   }
+  if (focused_action_id_ == id) {
+    focused_action_id_.reset();
+  }
+  if (action_hover_card_controller_.IsHoverCardShowingForAction(id)) {
+    action_hover_card_controller_.UpdateHoverCard(
+        std::nullopt, ToolbarActionHoverCardUpdateType::kToolbarActionRemoved);
+  }
   // The action may be removed (e.g. the extension uninstalled) while its popup
   // is showing. ToolbarActionView does this in its destructor for the Views
   // container; there's no per-action view here, so hide the popup explicitly
@@ -651,6 +664,10 @@ void WebUIToolbarExtensionsContainer::OnActionRemoved(
 void WebUIToolbarExtensionsContainer::OnActionUpdated(
     const ToolbarActionsModel::ActionId& id) {
   NotifyOfOneAction(id);
+  if (action_hover_card_controller_.IsHoverCardShowingForAction(id)) {
+    action_hover_card_controller_.UpdateHoverCard(
+        id, ToolbarActionHoverCardUpdateType::kToolbarActionUpdated);
+  }
 }
 
 void WebUIToolbarExtensionsContainer::OnPinnedActionsChanged() {
@@ -864,6 +881,8 @@ void WebUIToolbarExtensionsContainer::NotifyActionPoppedOut(
 
 void WebUIToolbarExtensionsContainer::ExecuteUserAction(
     extensions_bar::mojom::ExtensionActionIdPtr id) {
+  action_hover_card_controller_.UpdateHoverCard(
+      std::nullopt, ToolbarActionHoverCardUpdateType::kEvent);
   switch (id->which()) {
     case extensions_bar::mojom::ExtensionActionId::Tag::kExtensionId:
       toolbar_view_model_.ExecuteUserAction(
@@ -892,10 +911,55 @@ void WebUIToolbarExtensionsContainer::ShowContextMenu(
 void WebUIToolbarExtensionsContainer::ShowContextMenuForAction(
     ui::mojom::MenuSourceType source,
     const std::string& action_id) {
+  action_hover_card_controller_.UpdateHoverCard(
+      std::nullopt, ToolbarActionHoverCardUpdateType::kEvent);
   context_menu_ = ContextMenu::MaybeCreate(*this, action_id);
   if (context_menu_) {
     context_menu_->Show(GetWidget(), source);
   }
+}
+
+void WebUIToolbarExtensionsContainer::UpdateHoverCard(
+    const std::optional<ToolbarActionsModel::ActionId>& action_id,
+    ToolbarActionHoverCardUpdateType update_type) {
+  if (update_type == ToolbarActionHoverCardUpdateType::kFocus) {
+    focused_action_id_ = action_id;
+  }
+  if (update_type == ToolbarActionHoverCardUpdateType::kHover &&
+      action_id.has_value() &&
+      (!GetWidget() || !GetWidget()->IsMouseEventsEnabled())) {
+    return;
+  }
+  action_hover_card_controller_.UpdateHoverCard(action_id, update_type);
+}
+
+views::Widget* WebUIToolbarExtensionsContainer::GetHoverCardParentWidget() {
+  return GetWidget();
+}
+
+content::WebContents*
+WebUIToolbarExtensionsContainer::GetHoverCardWebContents() {
+  return browser_->GetTabStripModel()->GetActiveWebContents();
+}
+
+ToolbarActionViewModel*
+WebUIToolbarExtensionsContainer::GetHoverCardActionViewModel(
+    const ToolbarActionsModel::ActionId& action_id) {
+  return toolbar_view_model_.GetActionModelForId(action_id);
+}
+
+views::BubbleAnchor WebUIToolbarExtensionsContainer::GetHoverCardAnchor(
+    const ToolbarActionsModel::ActionId& action_id) const {
+  return views::BubbleAnchor(GetExtensionAnchor(action_id));
+}
+
+bool WebUIToolbarExtensionsContainer::IsHoverCardActionFocused(
+    const ToolbarActionsModel::ActionId& action_id) const {
+  return focused_action_id_ == action_id;
+}
+
+bool WebUIToolbarExtensionsContainer::IsExtensionsContainerFocused() const {
+  return focused_action_id_.has_value();
 }
 
 void WebUIToolbarExtensionsContainer::ToggleExtensionsMenuFromWebUI() {

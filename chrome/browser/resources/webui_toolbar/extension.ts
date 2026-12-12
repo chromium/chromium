@@ -16,6 +16,7 @@ import type {ExtensionActionInfo} from '/shared/extensions_bar_data_model.mojom-
 import {HelpBubbleRegistrationTracker} from '/shared/help_bubble_registration_tracker.js';
 import {BUTTON_RIGHT, getContextMenuSourceType, HighlightTracker} from '/shared/toolbar_button.js';
 import type {OverflowMenuItem} from '/shared/toolbar_ui_api.mojom-webui.js';
+import {ExtensionHoverCardUpdateType} from '/shared/toolbar_ui_api_data_model.mojom-webui.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
 import {getCss} from './extension.css.js';
@@ -93,6 +94,18 @@ export class ExtensionElement extends ExtensionElementBase {
   // Tracks whether this action's context menu is showing.
   contextMenuTracker: HighlightTracker = new HighlightTracker(BUTTON_RIGHT);
 
+  // Tracks whether a pointer press is in progress on this button, so that
+  // pointer-induced `focusin` does not show the hover card even when
+  // `:focus-visible` matches due to the always-show-focus accessibility
+  // setting.
+  private isPointerDown_: boolean = false;
+
+  private clearPointerDown_ = () => {
+    this.isPointerDown_ = false;
+    window.removeEventListener('pointerup', this.clearPointerDown_);
+    window.removeEventListener('pointercancel', this.clearPointerDown_);
+  };
+
   override connectedCallback() {
     super.connectedCallback();
     // Re-sync the pinned-by-default IPH anchor on reconnect or after rendering
@@ -103,6 +116,7 @@ export class ExtensionElement extends ExtensionElementBase {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.clearPointerDown_();
     this.pinnedByDefaultIphTracker_.onDisconnected();
   }
 
@@ -170,6 +184,65 @@ export class ExtensionElement extends ExtensionElementBase {
   protected onPointerdown_(e: PointerEvent) {
     this.highlightTracker.onPointerdown(e);
     this.contextMenuTracker.onPointerdown(e);
+    if (isExtensionAction(this.state.id)) {
+      this.isPointerDown_ = true;
+      window.addEventListener('pointerup', this.clearPointerDown_);
+      window.addEventListener('pointercancel', this.clearPointerDown_);
+      this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+          null, ExtensionHoverCardUpdateType.kEvent);
+    }
+  }
+
+  protected onMouseenter_() {
+    if (!isExtensionAction(this.state.id)) {
+      return;
+    }
+    this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+        this.state.id.extensionId!, ExtensionHoverCardUpdateType.kHover);
+  }
+
+  protected onMouseleave_() {
+    if (!isExtensionAction(this.state.id)) {
+      return;
+    }
+    this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+        null, ExtensionHoverCardUpdateType.kHover);
+  }
+
+  protected onFocusin_() {
+    if (!isExtensionAction(this.state.id)) {
+      return;
+    }
+    const isPointerFocus = this.isPointerDown_;
+    this.clearPointerDown_();
+    // Only show the hover card for keyboard focus, not mouse/pointer clicks
+    // (which also focus the button in HTML, and still match :focus-visible
+    // when the always-show-focus accessibility setting is enabled). Clear
+    // focus state in case focus moved from another keyboard-focused extension
+    // button.
+    if (isPointerFocus || !this.$.button.$.button.matches(':focus-visible')) {
+      this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+          null, ExtensionHoverCardUpdateType.kFocus);
+      return;
+    }
+    this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+        this.state.id.extensionId!, ExtensionHoverCardUpdateType.kFocus);
+  }
+
+  protected onFocusout_(e: FocusEvent) {
+    if (!isExtensionAction(this.state.id)) {
+      return;
+    }
+    this.clearPointerDown_();
+    // If focus is moving to another extension action button, let that button's
+    // focusin update the hover card directly so it can transition without
+    // closing.
+    if (e.relatedTarget instanceof ExtensionElement &&
+        isExtensionAction(e.relatedTarget.state.id)) {
+      return;
+    }
+    this.browserProxy_.toolbarUIHandler.updateExtensionHoverCard(
+        null, ExtensionHoverCardUpdateType.kFocus);
   }
 
   protected onClick_(e: PointerEvent) {

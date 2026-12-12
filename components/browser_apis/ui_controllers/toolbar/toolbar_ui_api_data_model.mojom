@@ -579,6 +579,27 @@ enum PageActionTrigger {
   kGesture = 2,
 };
 
+// Reason for updating the extension action hover card from WebUI. Maps to the
+// subset of ToolbarActionHoverCardUpdateType values triggered by user input.
+enum ExtensionHoverCardUpdateType {
+  // Pointer hover entered or exited an extension action button (`mouseenter` /
+  // `mouseleave`). Showing is delayed by a short trigger timer (unless another
+  // hover card was recently visible), and hiding (`extension_id` is null) is
+  // delayed so the user can move the pointer onto the card or another button.
+  kHover = 0,
+
+  // Keyboard focus entered or exited an extension action button (`focusin` with
+  // `:focus-visible` / `focusout`). Shows and hides the hover card immediately
+  // without the hover trigger delay, and updates the container's tracked focus
+  // state.
+  kFocus = 1,
+
+  // A user interaction event occurred (e.g. `pointerdown` on an extension
+  // action button) that should immediately dismiss any visible hover card
+  // without waiting for the hover hide delay. Sent with a null `extension_id`.
+  kEvent = 2,
+};
+
 // Dictates the animation style used when expanding, collapsing,
 // or transitioning a page action chip.
 enum PageActionAnimationStyle {

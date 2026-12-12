@@ -420,6 +420,22 @@ void ToolbarUIService::ShowExtensionContextMenu(
   }
 }
 
+void ToolbarUIService::UpdateExtensionHoverCard(
+    const std::optional<std::string>& extension_id,
+    toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type) {
+  if (update_type ==
+          toolbar_ui_api::mojom::ExtensionHoverCardUpdateType::kEvent &&
+      extension_id.has_value()) {
+    return;
+  }
+  if (extension_id.has_value() && extension_id->empty()) {
+    return;
+  }
+  if (delegate_) {
+    delegate_->UpdateExtensionHoverCard(extension_id, update_type);
+  }
+}
+
 void ToolbarUIService::AdjustOmniboxTextForCopy(
     const std::u16string& text,
     int32_t selection_start,

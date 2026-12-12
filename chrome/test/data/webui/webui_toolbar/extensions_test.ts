@@ -10,7 +10,7 @@ import type {TrackedElementIdentifier} from 'chrome://resources/mojo/ui/webui/re
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-import {AnimationTracker, BrowserProxyImpl, FlatEdge, helpBubbleBrowserProxyFactory, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
+import {AnimationTracker, BrowserProxyImpl, ExtensionHoverCardUpdateType, FlatEdge, helpBubbleBrowserProxyFactory, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {ExtensionActionId, ExtensionActionInfo, ExtensionsElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
 class TestHelpBubbleHandler extends TestBrowserProxy implements
@@ -44,6 +44,9 @@ suite('Extensions', function() {
       [];
   let moveCalls: Array<{extensionId: string, index: number}> = [];
   let moveByCalls: Array<{extensionId: string, delta: number}> = [];
+  let hoverCardCalls: Array<
+      {extensionId: string | null, updateType: ExtensionHoverCardUpdateType}> =
+      [];
   let startTrackingCalls:
       Array<[HTMLElement, string, {secondaryId?: string} | undefined]> = [];
   let stopTrackingCalls: HTMLElement[] = [];
@@ -89,6 +92,7 @@ suite('Extensions', function() {
     contextMenuCalls = [];
     moveCalls = [];
     moveByCalls = [];
+    hoverCardCalls = [];
     startTrackingCalls = [];
     stopTrackingCalls = [];
 
@@ -106,6 +110,11 @@ suite('Extensions', function() {
       moveExtensionActionBy: (extensionId: string, delta: number) => {
         moveByCalls.push({extensionId, delta});
       },
+      updateExtensionHoverCard:
+          (extensionId: string|null,
+           updateType: ExtensionHoverCardUpdateType) => {
+            hoverCardCalls.push({extensionId, updateType});
+          },
     };
     BrowserProxyImpl.setInstance({toolbarUIHandler: mockHandler} as any);
 
@@ -1802,4 +1811,116 @@ suite('Extensions', function() {
         await microtasksFinished();
         assertFalse(firstAction.hasHelpBubble);
       });
+
+  test('Hovering extension actions updates hover card', () => {
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    const firstButton = actionElements[0]!.$.button;
+    const secondButton = actionElements[1]!.$.button;
+    const menuButton = actionElements[2]!.$.button;
+
+    firstButton.dispatchEvent(new MouseEvent('mouseenter'));
+    assertEquals(1, hoverCardCalls.length);
+    assertEquals('action-1', hoverCardCalls[0]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kHover, hoverCardCalls[0]!.updateType);
+
+    firstButton.dispatchEvent(new MouseEvent('mouseleave'));
+    assertEquals(2, hoverCardCalls.length);
+    assertEquals(null, hoverCardCalls[1]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kHover, hoverCardCalls[1]!.updateType);
+
+    secondButton.dispatchEvent(new MouseEvent('mouseenter'));
+    assertEquals(3, hoverCardCalls.length);
+    assertEquals('action-2', hoverCardCalls[2]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kHover, hoverCardCalls[2]!.updateType);
+
+    // Extensions menu button should not trigger hover card updates.
+    hoverCardCalls = [];
+    menuButton.dispatchEvent(new MouseEvent('mouseenter'));
+    menuButton.dispatchEvent(new MouseEvent('mouseleave'));
+    assertEquals(0, hoverCardCalls.length);
+  });
+
+  test('Focusing extension actions updates hover card', () => {
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    const firstAction = actionElements[0]!;
+    const secondAction = actionElements[1]!;
+    const menuAction = actionElements[2]!;
+
+    // Focus first extension action.
+    firstAction.focus({focusVisible: true} as FocusOptions);
+    assertEquals(1, hoverCardCalls.length);
+    assertEquals('action-1', hoverCardCalls[0]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kFocus, hoverCardCalls[0]!.updateType);
+
+    // Move focus to second extension action: should transition directly
+    // without sending a null focus-clear update in between.
+    secondAction.focus({focusVisible: true} as FocusOptions);
+    assertEquals(2, hoverCardCalls.length);
+    assertEquals('action-2', hoverCardCalls[1]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kFocus, hoverCardCalls[1]!.updateType);
+
+    // Move focus to the extensions menu button: should dismiss hover card.
+    menuAction.focus({focusVisible: true} as FocusOptions);
+    assertEquals(3, hoverCardCalls.length);
+    assertEquals(null, hoverCardCalls[2]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kFocus, hoverCardCalls[2]!.updateType);
+  });
+
+  test('Pointerdown on extension action dismisses hover card', () => {
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    const firstButton = actionElements[0]!.$.button;
+    const menuButton = actionElements[2]!.$.button;
+
+    firstButton.dispatchEvent(new PointerEvent('pointerdown'));
+    assertEquals(1, hoverCardCalls.length);
+    assertEquals(null, hoverCardCalls[0]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kEvent, hoverCardCalls[0]!.updateType);
+
+    // Menu button should not send hover card updates.
+    hoverCardCalls = [];
+    menuButton.dispatchEvent(new PointerEvent('pointerdown'));
+    assertEquals(0, hoverCardCalls.length);
+  });
+
+  test('Pointer-induced focus does not show hover card', () => {
+    const actionElements =
+        container.shadowRoot.querySelectorAll('webui-toolbar-extension');
+    assertEquals(3, actionElements.length);
+    const firstAction = actionElements[0]!;
+    const secondAction = actionElements[1]!;
+
+    // Simulate pointerdown on first action followed by focusin (even with
+    // focusVisible: true, e.g. under always-show-focus accessibility setting).
+    firstAction.$.button.dispatchEvent(new PointerEvent('pointerdown'));
+    firstAction.focus({focusVisible: true} as FocusOptions);
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    assertEquals(2, hoverCardCalls.length);
+    assertEquals(null, hoverCardCalls[0]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kEvent, hoverCardCalls[0]!.updateType);
+    assertEquals(null, hoverCardCalls[1]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kFocus, hoverCardCalls[1]!.updateType);
+
+    // Subsequent keyboard focus on second action should show its hover card.
+    hoverCardCalls = [];
+    secondAction.focus({focusVisible: true} as FocusOptions);
+    assertEquals(1, hoverCardCalls.length);
+    assertEquals('action-2', hoverCardCalls[0]!.extensionId);
+    assertEquals(
+        ExtensionHoverCardUpdateType.kFocus, hoverCardCalls[0]!.updateType);
+  });
 });

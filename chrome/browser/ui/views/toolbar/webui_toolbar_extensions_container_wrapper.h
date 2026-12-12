@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/extensions/extensions_toolbar_view_model.h"
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_extensions_container_observer.h"
 #include "components/browser_apis/ui_controllers/toolbar/icon_handle.h"
+#include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom-forward.h"
 #include "ui/base/interaction/element_tracker.h"
 
 class BrowserWindowInterface;
@@ -57,6 +58,9 @@ class WebUIToolbarExtensionsContainerWrapper
   void ExecuteUserAction(extensions_bar::mojom::ExtensionActionIdPtr id);
   void ShowContextMenu(ui::mojom::MenuSourceType source,
                        extensions_bar::mojom::ExtensionActionIdPtr id);
+  void UpdateHoverCard(
+      const std::optional<std::string>& extension_id,
+      toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type);
   void MoveExtension(const std::string& extension_id, int32_t target_index);
   void MoveExtensionBy(const std::string& extension_id, int32_t delta);
 

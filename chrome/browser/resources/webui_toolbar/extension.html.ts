@@ -18,6 +18,8 @@ export function getHtml(this: ExtensionElement) {
     ?has-label="${!!this.state.text}" draggable="${this.isDraggable()}"
     @dragstart="${this.onDragstart}" @dragend="${this.onDragend}"
     @keydown="${this.onKeydown}" @pointerdown="${this.onPointerdown_}"
+    @mouseenter="${this.onMouseenter_}" @mouseleave="${this.onMouseleave_}"
+    @focusin="${this.onFocusin_}" @focusout="${this.onFocusout_}"
     @click="${this.onClick_}" @contextmenu="${this.onContextmenu_}">
   ${this.state.icon && this.state.icon.handleId !== 0n ? html`
     <icon-from-table slot="prefix-icon" .iconHandle="${this.state.icon}">

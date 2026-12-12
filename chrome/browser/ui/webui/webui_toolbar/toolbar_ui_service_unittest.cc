@@ -102,7 +102,7 @@ class ToolbarUIServiceTest : public ::testing::Test {
     auto icon_table_fetcher = std::make_unique<FakeIconTableFetcher>();
     icon_table_fetcher_ = icon_table_fetcher.get();
     service_ = std::make_unique<ToolbarUIService>(
-        mojo::PendingReceiver<mojom::ToolbarUIService>(), std::move(fetcher),
+        service_remote_.BindNewPipeAndPassReceiver(), std::move(fetcher),
         std::move(icon_table_fetcher), &metrics_reporter_, &delegate_);
     if (auto_add_observer_) {
       AddInitialObserver();
@@ -117,6 +117,7 @@ class ToolbarUIServiceTest : public ::testing::Test {
 
   void TearDown() override {
     icon_table_fetcher_ = nullptr;
+    service_remote_.reset();
     service_.reset();
   }
 
@@ -136,6 +137,9 @@ class ToolbarUIServiceTest : public ::testing::Test {
   }
 
   ToolbarUIService& service() { return *service_; }
+  mojo::Remote<mojom::ToolbarUIService>& service_remote() {
+    return service_remote_;
+  }
   Observer* observer() { return observer_.get(); }
   MockToolbarUIServiceDelegate& delegate() { return delegate_; }
   FakeIconTableFetcher* fake_icon_table() { return icon_table_fetcher_.get(); }
@@ -144,6 +148,7 @@ class ToolbarUIServiceTest : public ::testing::Test {
   bool auto_add_observer_;
   content::BrowserTaskEnvironment task_environment_;
   ::testing::NiceMock<MockMetricsReporter> metrics_reporter_;
+  mojo::Remote<mojom::ToolbarUIService> service_remote_;
   std::unique_ptr<ToolbarUIService> service_;
   raw_ptr<FakeIconTableFetcher> icon_table_fetcher_;  // owned by service_;
   std::unique_ptr<Observer> observer_;
@@ -436,6 +441,57 @@ TEST_F(ToolbarUIServiceTest, TestGlicActorTaskIconStateUpdate) {
   ASSERT_EQ("Nudge",
             observer()->state->glic_actor_task_icon_state->nudge_label);
   ASSERT_EQ("Nudge", observer()->state->glic_actor_task_icon_state->tooltip);
+}
+
+TEST_F(ToolbarUIServiceTest, UpdateExtensionHoverCardValidCalls) {
+  {
+    testing::InSequence seq;
+    EXPECT_CALL(delegate(), UpdateExtensionHoverCard(
+                                std::optional<std::string>("ext_id"),
+                                mojom::ExtensionHoverCardUpdateType::kHover));
+    EXPECT_CALL(delegate(), UpdateExtensionHoverCard(
+                                std::optional<std::string>(std::nullopt),
+                                mojom::ExtensionHoverCardUpdateType::kHover));
+    EXPECT_CALL(delegate(), UpdateExtensionHoverCard(
+                                std::optional<std::string>("ext_id"),
+                                mojom::ExtensionHoverCardUpdateType::kFocus));
+    EXPECT_CALL(delegate(), UpdateExtensionHoverCard(
+                                std::optional<std::string>(std::nullopt),
+                                mojom::ExtensionHoverCardUpdateType::kFocus));
+    EXPECT_CALL(delegate(), UpdateExtensionHoverCard(
+                                std::optional<std::string>(std::nullopt),
+                                mojom::ExtensionHoverCardUpdateType::kEvent));
+  }
+
+  service_remote()->UpdateExtensionHoverCard(
+      "ext_id", mojom::ExtensionHoverCardUpdateType::kHover);
+  service_remote()->UpdateExtensionHoverCard(
+      std::nullopt, mojom::ExtensionHoverCardUpdateType::kHover);
+  service_remote()->UpdateExtensionHoverCard(
+      "ext_id", mojom::ExtensionHoverCardUpdateType::kFocus);
+  service_remote()->UpdateExtensionHoverCard(
+      std::nullopt, mojom::ExtensionHoverCardUpdateType::kFocus);
+  service_remote()->UpdateExtensionHoverCard(
+      std::nullopt, mojom::ExtensionHoverCardUpdateType::kEvent);
+  service_remote().FlushForTesting();
+}
+
+TEST_F(ToolbarUIServiceTest, UpdateExtensionHoverCardEventWithIdIgnored) {
+  EXPECT_CALL(delegate(), UpdateExtensionHoverCard(_, _)).Times(0);
+
+  service_remote()->UpdateExtensionHoverCard(
+      "ext_id", mojom::ExtensionHoverCardUpdateType::kEvent);
+  service_remote().FlushForTesting();
+}
+
+TEST_F(ToolbarUIServiceTest, UpdateExtensionHoverCardEmptyIdIgnored) {
+  EXPECT_CALL(delegate(), UpdateExtensionHoverCard(_, _)).Times(0);
+
+  service_remote()->UpdateExtensionHoverCard(
+      "", mojom::ExtensionHoverCardUpdateType::kHover);
+  service_remote()->UpdateExtensionHoverCard(
+      "", mojom::ExtensionHoverCardUpdateType::kFocus);
+  service_remote().FlushForTesting();
 }
 
 }  // namespace

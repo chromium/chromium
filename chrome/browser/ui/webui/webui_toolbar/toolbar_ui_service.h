@@ -111,6 +111,9 @@ class ToolbarUIService : public toolbar_ui_api::mojom::ToolbarUIService {
     virtual void ShowExtensionContextMenu(
         extensions_bar::mojom::ExtensionActionIdPtr id,
         ui::mojom::MenuSourceType source) = 0;
+    virtual void UpdateExtensionHoverCard(
+        const std::optional<std::string>& extension_id,
+        toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type) = 0;
     virtual base::expected<
         toolbar_ui_api::mojom::AdjustOmniboxTextForCopyResultPtr,
         mojo_base::mojom::ErrorPtr>
@@ -223,6 +226,9 @@ class ToolbarUIService : public toolbar_ui_api::mojom::ToolbarUIService {
       extensions_bar::mojom::ExtensionActionIdPtr id) override;
   void ShowExtensionContextMenu(extensions_bar::mojom::ExtensionActionIdPtr id,
                                 ui::mojom::MenuSourceType source) override;
+  void UpdateExtensionHoverCard(
+      const std::optional<std::string>& extension_id,
+      toolbar_ui_api::mojom::ExtensionHoverCardUpdateType update_type) override;
   void AdjustOmniboxTextForCopy(
       const std::u16string& text,
       int32_t selection_start,
