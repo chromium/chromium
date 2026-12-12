@@ -6,11 +6,10 @@
 #define ASH_WM_SCREEN_PINNING_CONTROLLER_H_
 
 #include <memory>
-#include <vector>
 
 #include "ash/ash_export.h"
-#include "ash/display/window_tree_host_manager.h"
 #include "base/memory/raw_ptr.h"
+#include "ui/aura/window_observer.h"
 #include "ui/display/manager/display_manager_observer.h"
 
 namespace aura {

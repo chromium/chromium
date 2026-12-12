@@ -16,6 +16,7 @@
 #include "ash/wm/wm_event.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/aura/window.h"
+#include "ui/display/manager/display_manager.h"
 
 namespace ash {
 
