@@ -1071,6 +1071,34 @@ TEST_F(XMLDocumentParserSimTest,
   url_test_helpers::RegisterMockedURLUnregister(inc_url);
 }
 
+TEST_F(XMLDocumentParserSimTest, XsltEmptyUnionPatternInStylesheetRejected) {
+  ScopedXSLTForTest enable_xslt(true);
+
+  SimRequest main_resource("https://example.com/test.xml", "application/xml");
+  SimSubresourceRequest sheet_resource("https://example.com/sheet.xsl",
+                                       "text/xsl");
+  LoadURL("https://example.com/test.xml");
+  main_resource.Write(
+      "<?xml version=\"1.0\"?>\n"
+      "<?xml-stylesheet type=\"text/xsl\" href=\"sheet.xsl\"?>\n"
+      "<root><item>Hello</item></root>");
+  main_resource.Finish();
+
+  sheet_resource.Complete(
+      "<xsl:stylesheet version=\"1.0\" "
+      "xmlns:xsl=\"http://www.w3.org/1999/XSL/Transform\">"
+      "<xsl:template match=\"*/*||\"/>"
+      "<xsl:template match=\"*[1][1]\">"
+      "<html><body><p id=\"transformed\">Transformed</p></body></html>"
+      "</xsl:template>"
+      "</xsl:stylesheet>");
+  test::RunPendingTasks();
+
+  Document* doc = MainFrame().GetFrame()->GetDocument();
+  ASSERT_TRUE(doc);
+  EXPECT_FALSE(doc->getElementById(AtomicString("transformed")));
+}
+
 }  // namespace
 
 }  // namespace blink

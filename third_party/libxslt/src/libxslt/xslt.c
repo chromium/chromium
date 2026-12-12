@@ -16,6 +16,7 @@
 #define IN_LIBXSLT
 #include "libxslt.h"
 
+#include <limits.h>
 #include <string.h>
 
 #include <libxml/xmlmemory.h>
@@ -828,11 +829,20 @@ xsltNewStylesheet(void) {
  * Allocate an extra runtime information slot statically while compiling
  * the stylesheet and return its number
  *
- * Returns the number of the slot
+ * Returns the number of the slot or -1 in case of error
  */
 int
 xsltAllocateExtra(xsltStylesheetPtr style)
 {
+    if (style == NULL)
+	return(-1);
+    if ((style->extrasNr < 0) ||
+	(style->extrasNr >= XSLT_MAX_EXTRAS - 100)) {
+	xsltTransformError(NULL, style, NULL,
+		"xsltAllocateExtra: maximum number of extras exceeded\n");
+	style->errors++;
+	return(-1);
+    }
     return(style->extrasNr++);
 }
 
@@ -844,22 +854,26 @@ xsltAllocateExtra(xsltStylesheetPtr style)
  * and return its number
  * This make sure there is a slot ready in the transformation context
  *
- * Returns the number of the slot
+ * Returns the number of the slot or -1 in case of error
  */
 int
 xsltAllocateExtraCtxt(xsltTransformContextPtr ctxt)
 {
+    if ((ctxt == NULL) || (ctxt->extrasNr < 0) ||
+	(ctxt->extrasMax < 0) || (ctxt->extrasNr > ctxt->extrasMax))
+	return(-1);
     if (ctxt->extrasNr >= ctxt->extrasMax) {
 	int i;
 	if (ctxt->extrasNr == 0) {
-	    ctxt->extrasMax = 20;
 	    ctxt->extras = (xsltRuntimeExtraPtr)
-		xmlMalloc(ctxt->extrasMax * sizeof(xsltRuntimeExtra));
+		xmlMalloc(20 * sizeof(xsltRuntimeExtra));
 	    if (ctxt->extras == NULL) {
 		xsltTransformError(ctxt, NULL, NULL,
 			"xsltAllocateExtraCtxt: out of memory\n");
-		return(0);
+		ctxt->state = XSLT_STATE_STOPPED;
+		return(-1);
 	    }
+	    ctxt->extrasMax = 20;
 	    for (i = 0;i < ctxt->extrasMax;i++) {
 		ctxt->extras[i].info = NULL;
 		ctxt->extras[i].deallocate = NULL;
@@ -869,15 +883,23 @@ xsltAllocateExtraCtxt(xsltTransformContextPtr ctxt)
 	} else {
 	    xsltRuntimeExtraPtr tmp;
 
-	    ctxt->extrasMax += 100;
+	    if (ctxt->extrasMax > XSLT_MAX_EXTRAS - 100) {
+		xsltTransformError(ctxt, NULL, NULL,
+			"xsltAllocateExtraCtxt: maximum number of extras exceeded\n");
+		ctxt->state = XSLT_STATE_STOPPED;
+		return(-1);
+	    }
 	    tmp = (xsltRuntimeExtraPtr) xmlRealloc(ctxt->extras,
-		            ctxt->extrasMax * sizeof(xsltRuntimeExtra));
+		            (size_t)(ctxt->extrasMax + 100) *
+		            sizeof(xsltRuntimeExtra));
 	    if (tmp == NULL) {
 		xsltTransformError(ctxt, NULL, NULL,
 			"xsltAllocateExtraCtxt: out of memory\n");
-		return(0);
+		ctxt->state = XSLT_STATE_STOPPED;
+		return(-1);
 	    }
 	    ctxt->extras = tmp;
+	    ctxt->extrasMax += 100;
 	    for (i = ctxt->extrasNr;i < ctxt->extrasMax;i++) {
 		ctxt->extras[i].info = NULL;
 		ctxt->extras[i].deallocate = NULL;

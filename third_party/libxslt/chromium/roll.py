@@ -83,6 +83,7 @@ PATCHES = [
     '0012-Traverse-xslt-data-structures-better-when-normalizin.patch',
     '0013-Convert-CDATA-nodes-to-text-on-implicit-HTML-output.patch',
     '0014-Avoid-mutating-template-content-across-includes.patch',
+    '0015-Fix-pattern-extra-slot-allocation-and-error-handling.patch',
 ]
 
 

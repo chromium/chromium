@@ -11,12 +11,14 @@
 #include <libxml/tree.h>
 #include <libxml/uri.h>
 #include <libxml/xmlmemory.h>
+#include <libxslt/pattern.h>
 #include <libxslt/transform.h>
 #include <libxslt/xslt.h>
 #include <libxslt/xsltInternals.h>
 #include <libxslt/xsltutils.h>
 
 #include <array>
+#include <climits>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -1292,6 +1294,168 @@ TEST(XMLDocumentParserTest, XMLDeclarationEncodingStartDocumentBoundary) {
   EXPECT_TRUE(doc.xmlEncoding().empty());
   EXPECT_FALSE(doc.xmlStandalone());
   EXPECT_EQ(doc.XmlStandaloneStatus(), Document::kStandaloneUnspecified);
+}
+
+TEST(XMLDocumentParserTest, XsltEmptyUnionPatternRejected) {
+  test::TaskEnvironment task_environment;
+
+  auto parse_stylesheet = [](const char* xsl_source) -> xsltStylesheetPtr {
+    xmlDocPtr doc =
+        xmlReadMemory(xsl_source, static_cast<int>(strlen(xsl_source)),
+                      "http://example.com/test.xsl", nullptr, 0);
+    if (!doc) {
+      return nullptr;
+    }
+    xsltStylesheetPtr sheet = xsltParseStylesheetDoc(doc);
+    if (!sheet) {
+      xmlFreeDoc(doc);
+    }
+    return sheet;
+  };
+
+  // Empty union alternatives in xsl:template match attributes must fail
+  // stylesheet compilation.
+  EXPECT_EQ(nullptr,
+            parse_stylesheet("<xsl:stylesheet version='1.0' "
+                             "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                             "<xsl:template match='*/*||'/><xsl:template "
+                             "match='*[1][1]'><o/></xsl:template>"
+                             "</xsl:stylesheet>"));
+  EXPECT_EQ(nullptr,
+            parse_stylesheet("<xsl:stylesheet version='1.0' "
+                             "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                             "<xsl:template match='a|'/>"
+                             "</xsl:stylesheet>"));
+  EXPECT_EQ(nullptr,
+            parse_stylesheet("<xsl:stylesheet version='1.0' "
+                             "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                             "<xsl:template match='a | '/>"
+                             "</xsl:stylesheet>"));
+  EXPECT_EQ(nullptr,
+            parse_stylesheet("<xsl:stylesheet version='1.0' "
+                             "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                             "<xsl:template match='|a'/>"
+                             "</xsl:stylesheet>"));
+
+  // Empty union alternatives in xsl:number count/from attributes must also
+  // fail stylesheet compilation.
+  EXPECT_EQ(nullptr, parse_stylesheet(
+                         "<xsl:stylesheet version='1.0' "
+                         "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                         "<xsl:template match='/'><xsl:number count='*/*||'/>"
+                         "</xsl:template></xsl:stylesheet>"));
+  EXPECT_EQ(nullptr, parse_stylesheet(
+                         "<xsl:stylesheet version='1.0' "
+                         "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                         "<xsl:template match='/'><xsl:number from='*/*||'/>"
+                         "</xsl:template></xsl:stylesheet>"));
+
+  // Verify that failed pattern compilation increments style->errors and
+  // restores style->extrasNr.
+  xmlDocPtr doc =
+      xmlReadMemory("<root/>", 7, "http://example.com/doc.xml", nullptr, 0);
+  ASSERT_NE(nullptr, doc);
+  xsltStylesheetPtr style = xsltNewStylesheet();
+  ASSERT_NE(nullptr, style);
+  EXPECT_EQ(0, style->extrasNr);
+  EXPECT_EQ(0, style->errors);
+
+  xsltCompMatchPtr pat =
+      xsltCompilePattern(reinterpret_cast<const xmlChar*>("*/*||"), doc,
+                         xmlDocGetRootElement(doc), style, nullptr);
+  EXPECT_EQ(nullptr, pat);
+  EXPECT_GT(style->errors, 0);
+  EXPECT_EQ(0, style->extrasNr);
+
+  style->errors = 0;
+  pat = xsltCompilePattern(reinterpret_cast<const xmlChar*>("*/*|"), doc,
+                           xmlDocGetRootElement(doc), style, nullptr);
+  EXPECT_EQ(nullptr, pat);
+  EXPECT_GT(style->errors, 0);
+  EXPECT_EQ(0, style->extrasNr);
+
+  xsltTransformContextPtr ctxt = xsltNewTransformContext(style, doc);
+  ASSERT_NE(nullptr, ctxt);
+  EXPECT_EQ(0, ctxt->extrasNr);
+  pat = xsltCompilePattern(reinterpret_cast<const xmlChar*>("*/*||"), doc,
+                           xmlDocGetRootElement(doc), style, ctxt);
+  EXPECT_EQ(nullptr, pat);
+  EXPECT_EQ(0, ctxt->extrasNr);
+  xsltFreeTransformContext(ctxt);
+
+  xsltFreeStylesheet(style);
+
+  // Standalone pattern compilation without a stylesheet or transform context
+  // must continue to succeed.
+  xsltCompMatchPtr standalone_pat =
+      xsltCompilePattern(reinterpret_cast<const xmlChar*>("*/*"), doc,
+                         xmlDocGetRootElement(doc), nullptr, nullptr);
+  ASSERT_NE(nullptr, standalone_pat);
+  xsltFreeCompMatchList(standalone_pat);
+
+  // Positive check: valid union patterns and predicates compile and transform.
+  xsltStylesheetPtr valid_sheet = parse_stylesheet(
+      "<xsl:stylesheet version='1.0' "
+      "xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+      "<xsl:template match='root | item'><xsl:number count='root | item'/>"
+      "</xsl:template>"
+      "<xsl:template match='*[1][1]'><o/></xsl:template>"
+      "</xsl:stylesheet>");
+  ASSERT_NE(nullptr, valid_sheet);
+  EXPECT_EQ(0, valid_sheet->errors);
+  EXPECT_GT(valid_sheet->extrasNr, 0);
+
+  xmlDocPtr res = xsltApplyStylesheet(valid_sheet, doc, nullptr);
+  EXPECT_NE(nullptr, res);
+  if (res) {
+    xmlFreeDoc(res);
+  }
+  xsltFreeStylesheet(valid_sheet);
+  xmlFreeDoc(doc);
+}
+
+TEST(XMLDocumentParserTest, XsltExtraAllocationBounds) {
+  test::TaskEnvironment task_environment;
+  constexpr int kMaxExtras =
+      static_cast<int>(INT_MAX / sizeof(xsltRuntimeExtra)) - 100;
+
+  xmlDocPtr doc =
+      xmlReadMemory("<root/>", 7, "http://example.com/doc.xml", nullptr, 0);
+  ASSERT_NE(nullptr, doc);
+  xsltStylesheetPtr style = xsltNewStylesheet();
+  ASSERT_NE(nullptr, style);
+
+  // One slot below the limit should succeed.
+  style->extrasNr = kMaxExtras - 1;
+  EXPECT_EQ(kMaxExtras - 1, xsltAllocateExtra(style));
+  EXPECT_EQ(kMaxExtras, style->extrasNr);
+  EXPECT_EQ(0, style->errors);
+
+  // Allocating at the limit must fail without overflowing extrasNr.
+  EXPECT_EQ(-1, xsltAllocateExtra(style));
+  EXPECT_EQ(kMaxExtras, style->extrasNr);
+  EXPECT_GT(style->errors, 0);
+
+  // Compiling a pattern when insufficient extra slots remain must fail,
+  // report an error, and roll back style->extrasNr.
+  style->errors = 0;
+  style->extrasNr = kMaxExtras - 1;
+  xsltCompMatchPtr pat =
+      xsltCompilePattern(reinterpret_cast<const xmlChar*>("*/*"), doc,
+                         xmlDocGetRootElement(doc), style, nullptr);
+  EXPECT_EQ(nullptr, pat);
+  EXPECT_GT(style->errors, 0);
+  EXPECT_EQ(kMaxExtras - 1, style->extrasNr);
+
+  // Transform context creation must reject out-of-range extrasNr values.
+  style->extrasNr = static_cast<int>(INT_MAX / sizeof(xsltRuntimeExtra)) - 19;
+  EXPECT_EQ(nullptr, xsltNewTransformContext(style, doc));
+  style->extrasNr = -1;
+  EXPECT_EQ(nullptr, xsltNewTransformContext(style, doc));
+
+  style->extrasNr = 0;
+  xsltFreeStylesheet(style);
+  xmlFreeDoc(doc);
 }
 
 }  // namespace blink
