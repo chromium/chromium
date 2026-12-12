@@ -44,4 +44,10 @@ agentic_review {
     content_patterns: "\\bl10n_util::Get(?:Plural)?String\\w*\\("
     rules: "components/autofill/agents/knowledge_base/suffix-localized-string-getters-with-for-i18n.md"
   }
+  capability_groups {
+    path_expression: "(?:.*/)?[^/]*\\.(?:h|cc|mm)"
+    path_expression_exclusion: "(?:.*/)?[^/]*unittest[^/]*\\.(?:h|cc|mm)"
+    content_patterns: "\\b(?:ShowAutofillSuggestions|OnAskForValuesToFill(?:Impl)?|OnQuery|RendererShouldTriggerSuggestions)\\b"
+    rules: "components/autofill/agents/knowledge_base/initiate-suggestions-via-driver.md"
+  }
 }
