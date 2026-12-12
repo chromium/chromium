@@ -183,6 +183,25 @@ public class TtcVoicePlateViewTest {
         verify(mOnClickListener).onClick(any());
     }
 
+    @Test
+    public void testMenuOffersToUnpinWhilePinned() {
+        mPlate.setOnPinToToolbarClickListener(mOnPinToToolbarClickListener);
+        mPlate.setPinnedToToolbar(true);
+        // Opens the same settings as "Pin to toolbar".
+        assertMenuItem(
+                mPlate.createMenuItems().get(0),
+                R.string.ttc_overflow_menu_unpin,
+                R.drawable.ic_keep_off_24dp,
+                mOnPinToToolbarClickListener);
+
+        mPlate.setPinnedToToolbar(false);
+        assertMenuItem(
+                mPlate.createMenuItems().get(0),
+                R.string.ttc_overflow_menu_pin,
+                R.drawable.ic_keep_24dp,
+                mOnPinToToolbarClickListener);
+    }
+
     private static void assertMenuItem(
             ListItem item, int titleId, int iconId, View.OnClickListener listener) {
         assertEquals(ListItemType.MENU_ITEM, item.type);

@@ -23,9 +23,8 @@ import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
 import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
-import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarButtonVariant;
-import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
 import org.chromium.chrome.browser.ttc.R;
+import org.chromium.chrome.browser.ttc.TtcToolbarUtils;
 import org.chromium.components.browser_ui.settings.ChromeBasePreference;
 import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
 import org.chromium.components.browser_ui.settings.SettingsFragment;
@@ -240,12 +239,8 @@ public class TtcSettings extends ChromeBaseSettingsFragment {
      */
     private void updatePinToToolbarSummary() {
         ChromeBasePreference pinToToolbar = assertNonNull(findPreference(PREF_PIN_TO_TOOLBAR));
-        boolean isPinned =
-                AdaptiveToolbarPrefs.isCustomizationPreferenceEnabled()
-                        && AdaptiveToolbarPrefs.getCustomizationSetting()
-                                == AdaptiveToolbarButtonVariant.TTC;
         pinToToolbar.setSummary(
-                isPinned
+                TtcToolbarUtils.isPinnedToToolbar()
                         ? R.string.ttc_settings_pin_to_toolbar_pinned_summary
                         : R.string.ttc_settings_pin_to_toolbar_summary);
     }

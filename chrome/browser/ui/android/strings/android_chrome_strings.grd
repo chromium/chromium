@@ -8339,6 +8339,9 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
       <message name="IDS_TTC_OVERFLOW_MENU_PIN" desc="Menu item, in the menu of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice, that opens the settings where the user can add the button for talking to Chrome to the toolbar." translateable="false">
         Pin to toolbar
       </message>
+      <message name="IDS_TTC_OVERFLOW_MENU_UNPIN" desc="Menu item, in the menu of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice, shown while the button for talking to Chrome is in the toolbar. Opens the settings where the user can remove it." translateable="false">
+        Unpin from toolbar
+      </message>
       <message name="IDS_TTC_OVERFLOW_MENU_CLOSE" desc="Menu item, in the menu of the floating bar shown below the toolbar on large screens while the user talks to Chrome by voice, that stops talking to Chrome. TTC is a placeholder name for the feature." translateable="false">
         Close TTC
       </message>

@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.ttc;
 
 import static org.chromium.build.NullUtil.assumeNonNull;
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED;
+import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS;
 
 import android.Manifest;
 import android.app.Activity;
@@ -17,6 +19,7 @@ import androidx.annotation.StringRes;
 
 import org.chromium.base.Callback;
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.shared_preferences.SharedPreferenceObserver;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -24,6 +27,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
+import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
@@ -35,6 +39,8 @@ import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modaldialog.DialogDismissalCause;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
+
+import java.util.Set;
 
 /**
  * Runs TTC sessions for one activity and keeps the session pill's {@link PropertyModel} in sync
@@ -68,6 +74,7 @@ class TtcSessionMediator
     private final TtcEntryPoint mEntryPoint;
     // Opens the page the first run dialog's "Learn more" link points to.
     private final CustomTabLauncher mCustomTabLauncher;
+    private final SharedPreferenceObserver mPinnedToToolbarObserver;
     private final Callback<Profile> mProfileObserver = this::onProfileAvailable;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
     private final Runnable mHideAfterErrorTask = this::hideAfterError;
@@ -137,9 +144,19 @@ class TtcSessionMediator
                     if (mService == null) return;
                     mService.setMicMuted(!mModel.get(TtcSessionProperties.MIC_MUTED));
                 });
-        // There's no toggle: TTC is pinned by choosing it as the toolbar shortcut. Unless settings
-        // open in a tab (SettingsInTab), they open as a SettingsActivity over this window, which
-        // stops it, so the window tracker ends the session if no other window shows it.
+        // There's no toggle: TTC is pinned by choosing it as the toolbar shortcut, in the settings
+        // this opens. Follows the choice, including while this window is open.
+        updatePinnedToToolbar();
+        mPinnedToToolbarObserver =
+                ChromeSharedPreferences.getInstance()
+                        .observe(
+                                Set.of(
+                                        ADAPTIVE_TOOLBAR_CUSTOMIZATION_ENABLED,
+                                        ADAPTIVE_TOOLBAR_CUSTOMIZATION_SETTINGS),
+                                unused -> updatePinnedToToolbar());
+        // Unless settings open in a tab (SettingsInTab), they open as a SettingsActivity over this
+        // window, which stops it, so the window tracker ends the session if no other window shows
+        // it.
         // TODO(crbug.com/596140652): Keep the session alive while Chrome's settings show.
         mModel.set(
                 TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
@@ -154,12 +171,17 @@ class TtcSessionMediator
     }
 
     void destroy() {
+        mPinnedToToolbarObserver.destroy();
         mEntryPoint.setToggleHandler(null);
         mLifecycleDispatcher.unregister(this);
         mProfileSupplier.removeObserver(mProfileObserver);
         // Only ends the session if no other window is still showing it.
         detachFromService();
         mProfile = null;
+    }
+
+    private void updatePinnedToToolbar() {
+        mModel.set(TtcSessionProperties.PINNED_TO_TOOLBAR, TtcToolbarUtils.isPinnedToToolbar());
     }
 
     /**

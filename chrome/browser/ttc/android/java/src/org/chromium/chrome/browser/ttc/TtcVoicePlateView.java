@@ -52,6 +52,7 @@ class TtcVoicePlateView {
     private final ImageButton mMenuButton;
     private final ListMenuHost mMenuHost;
     private View.@Nullable OnClickListener mOnPinToToolbarClickListener;
+    private boolean mPinnedToToolbar;
     private View.@Nullable OnClickListener mOnCloseClickListener;
 
     /** Inflates the voice plate, hidden and without a parent. */
@@ -142,10 +143,13 @@ class TtcVoicePlateView {
     @VisibleForTesting
     ModelList createMenuItems() {
         ModelList items = new ModelList();
+        // Either way, the item opens the toolbar shortcut settings: Android has no toggle.
         items.add(
                 createMenuItem(
-                        R.string.ttc_overflow_menu_pin,
-                        R.drawable.ic_keep_24dp,
+                        mPinnedToToolbar
+                                ? R.string.ttc_overflow_menu_unpin
+                                : R.string.ttc_overflow_menu_pin,
+                        mPinnedToToolbar ? R.drawable.ic_keep_off_24dp : R.drawable.ic_keep_24dp,
                         mOnPinToToolbarClickListener));
         items.add(BasicListMenu.buildMenuDivider(/* isIncognito= */ false));
         items.add(
@@ -232,9 +236,14 @@ class TtcVoicePlateView {
         mSaveTraceButton.setVisibility(listener != null ? View.VISIBLE : View.GONE);
     }
 
-    /** Sets the listener of the menu's "Pin to toolbar" item. */
+    /** Sets the listener of the menu's "Pin to toolbar" or "Unpin from toolbar" item. */
     void setOnPinToToolbarClickListener(View.@Nullable OnClickListener listener) {
         mOnPinToToolbarClickListener = listener;
+    }
+
+    /** Sets whether the menu offers to unpin TTC from the toolbar, rather than pin it. */
+    void setPinnedToToolbar(boolean pinned) {
+        mPinnedToToolbar = pinned;
     }
 
     /** Sets the listener of the menu's item that ends the session. */

@@ -64,6 +64,12 @@ class TtcSessionProperties {
             new WritableObjectPropertyKey<>();
 
     /**
+     * Whether TTC is pinned to the toolbar, i.e. chosen as the toolbar shortcut, which the voice
+     * plate's menu item offers to change.
+     */
+    static final WritableBooleanPropertyKey PINNED_TO_TOOLBAR = new WritableBooleanPropertyKey();
+
+    /**
      * The {@link TtcWaveformView.Mode} of the voice plate's waveform: bars following {@link
      * #AUDIO_LEVEL} while the session is listening, resting dots otherwise.
      */
@@ -79,6 +85,7 @@ class TtcSessionProperties {
         PAUSE_ENABLED,
         ON_SAVE_TRACE_CLICK_LISTENER,
         ON_PIN_TO_TOOLBAR_CLICK_LISTENER,
+        PINNED_TO_TOOLBAR,
         WAVEFORM_MODE
     };
 }
