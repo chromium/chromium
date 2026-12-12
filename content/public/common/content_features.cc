@@ -392,8 +392,9 @@ BASE_FEATURE(kWebContentsDiscard,
 const base::FeatureParam<bool> kUrgentDiscardIgnoreWorkers{
     &kWebContentsDiscard, "urgent_discard_ignore_workers", false};
 
-// When this feature is enabled, partial storage cleanup will be
-// disabled for the GPU disk cache. (Performance improvement)
+// When this feature is enabled, deletions that are scoped to particular origins
+// (e.g. from Clear-Site-Data) don't clear the GPU shader disk caches, which
+// can't be filtered by origin. (Performance improvement)
 BASE_FEATURE(kDisablePartialStorageCleanupForGPUDiskCache,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

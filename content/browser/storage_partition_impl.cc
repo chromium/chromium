@@ -3299,15 +3299,20 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
             CreateTaskCompletionClosure(TracingDataType::kSessionStorage)));
   }
 
+  // Shader cache entries can't be selected by origin (WebGPU ones are keyed by
+  // NetworkIsolationKey, WebGL ones by content only), so they can only be
+  // cleared by time range, for all origins at once. When
+  // `kDisablePartialStorageCleanupForGPUDiskCache` is enabled, deletions scoped
+  // to particular origins (e.g. Clear-Site-Data, or session-only data on exit)
+  // skip them.
+  const bool is_origin_scoped_deletion =
+      !storage_key_origin_empty ||
+      (filter_builder ? !filter_builder->MatchesMostOriginsAndDomains()
+                      : !storage_key_policy_matcher.is_null());
   if ((remove_mask_ & REMOVE_DATA_MASK_SHADER_CACHE) &&
-      // Old behavior: Always execute the code block below.
-      // New behavior: If kDisablePartialStorageCleanupForGPUDiskCache == true
-      // then consider the behavior of perform_storage_cleanup
-      // in executing the code. Note that the feature flag is only relevant
-      // when perform_storage_cleanup is false.
       (!base::FeatureList::IsEnabled(
            features::kDisablePartialStorageCleanupForGPUDiskCache) ||
-       perform_storage_cleanup)) {
+       !is_origin_scoped_deletion)) {
     gpu::GpuDiskCacheFactory* gpu_cache_factory =
         GetGpuDiskCacheFactorySingleton();
     // May be null in tests where it is difficult to plumb through a test

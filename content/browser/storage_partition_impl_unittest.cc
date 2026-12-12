@@ -78,6 +78,8 @@
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
+#include "gpu/ipc/common/gpu_disk_cache_type.h"
+#include "gpu/ipc/host/gpu_disk_cache.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_isolation_key.h"
@@ -2054,70 +2056,175 @@ class StoragePartitionImplShaderCacheTest : public StoragePartitionImplTest {
     return browser_context()->GetDefaultStoragePartition();
   }
 
+  // Expects the shader caches of `partition` to be cleared, i.e. one
+  // `ClearByPath()` call for each per-partition GPU disk cache type.
+  void ExpectShaderCachesCleared(StoragePartition* partition) {
+    for (gpu::GpuDiskCacheType type : gpu::kGpuDiskCacheTypes) {
+      EXPECT_CALL(mock_gpu_disk_cache_factory_,
+                  ClearByPath(partition->GetPath().Append(
+                                  gpu::GetGpuDiskCacheSubdir(type)),
+                              _, _, _))
+          .WillOnce(
+              [](const base::FilePath&, base::Time, base::Time,
+                 base::OnceClosure callback) { std::move(callback).Run(); });
+    }
+  }
+
+  void ExpectShaderCachesNotCleared() {
+    EXPECT_CALL(mock_gpu_disk_cache_factory_, ClearByPath(_, _, _, _)).Times(0);
+  }
+
+  void ClearShaderCaches(
+      StoragePartition* partition,
+      std::unique_ptr<BrowsingDataFilterBuilder> filter_builder,
+      bool perform_storage_cleanup,
+      base::Time begin,
+      base::Time end,
+      StoragePartition::StorageKeyPolicyMatcherFunction
+          storage_key_policy_matcher = {}) {
+    base::RunLoop run_loop;
+    partition->ClearData(
+        StoragePartition::REMOVE_DATA_MASK_SHADER_CACHE, filter_builder.get(),
+        std::move(storage_key_policy_matcher),
+        /*cookie_deletion_filter=*/nullptr, perform_storage_cleanup, begin, end,
+        run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Returns a storage key policy matcher that matches all storage keys.
+  // BrowsingDataRemover and the deletion of session-only data on exit both pass
+  // a matcher.
+  static StoragePartition::StorageKeyPolicyMatcherFunction
+  MatchAllStorageKeys() {
+    return base::BindRepeating(
+        [](const blink::StorageKey&, storage::SpecialStoragePolicy*) {
+          return true;
+        });
+  }
+
   base::test::ScopedFeatureList feature_list_;
   MockGpuDiskCacheFactory mock_gpu_disk_cache_factory_;
 };
 
-TEST_F(StoragePartitionImplShaderCacheTest,
-       ClearData_PartialCleanupDisabled_NoStorageCleanup) {
-  feature_list_.InitAndEnableFeature(
-      features::kDisablePartialStorageCleanupForGPUDiskCache);
+// Tests which deletions clear the shader caches of a partition, with
+// `kDisablePartialStorageCleanupForGPUDiskCache` disabled and enabled.
+class StoragePartitionImplShaderCacheDeletionScopeTest
+    : public StoragePartitionImplShaderCacheTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  StoragePartitionImplShaderCacheDeletionScopeTest() {
+    feature_list_.InitWithFeatureState(
+        features::kDisablePartialStorageCleanupForGPUDiskCache,
+        /*enabled=*/GetParam());
+  }
 
-  EXPECT_CALL(mock_gpu_disk_cache_factory_, ClearByPath(_, _, _, _)).Times(0);
+ protected:
+  bool skips_origin_scoped_deletions() const { return GetParam(); }
+};
 
+INSTANTIATE_TEST_SUITE_P(All,
+                         StoragePartitionImplShaderCacheDeletionScopeTest,
+                         testing::Bool());
+
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest, FullDeletionClears) {
+  ExpectShaderCachesCleared(storage_partition());
+  ClearShaderCaches(storage_partition(), /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/true, base::Time(),
+                    base::Time::Max());
+}
+
+// Deletions of only cached data don't perform storage cleanup, but must clear
+// the shader caches.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       CacheOnlyDeletionClears) {
+  ExpectShaderCachesCleared(storage_partition());
+  ClearShaderCaches(storage_partition(), /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/false, base::Time(),
+                    base::Time::Max());
+}
+
+// Time-ranged deletions (e.g. "Last hour") don't perform storage cleanup, but
+// must clear the shader caches.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       TimeRangedDeletionClears) {
+  ExpectShaderCachesCleared(storage_partition());
+  ClearShaderCaches(storage_partition(),
+                    BrowsingDataFilterBuilder::Create(
+                        BrowsingDataFilterBuilder::Mode::kPreserve),
+                    /*perform_storage_cleanup=*/false,
+                    base::Time::Now() - base::Hours(1), base::Time::Max());
+}
+
+// "Delete browsing data" passes a filter that matches most origins and a
+// storage key policy matcher, and must clear the shader caches.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       DeleteBrowsingDataClears) {
+  ExpectShaderCachesCleared(storage_partition());
+  ClearShaderCaches(storage_partition(),
+                    BrowsingDataFilterBuilder::Create(
+                        BrowsingDataFilterBuilder::Mode::kPreserve),
+                    /*perform_storage_cleanup=*/false,
+                    base::Time::Now() - base::Hours(1), base::Time::Max(),
+                    MatchAllStorageKeys());
+}
+
+// Deletions of all origins but a few aren't scoped to particular origins, so
+// they clear the shader caches.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       PreserveListDeletionClears) {
+  ExpectShaderCachesCleared(storage_partition());
+  auto filter_builder = BrowsingDataFilterBuilder::Create(
+      BrowsingDataFilterBuilder::Mode::kPreserve);
+  filter_builder->AddOrigin(url::Origin::Create(GURL("https://example.com")));
+  ClearShaderCaches(storage_partition(), std::move(filter_builder),
+                    /*perform_storage_cleanup=*/false, base::Time(),
+                    base::Time::Max());
+}
+
+// Deletions scoped to particular origins (e.g. Clear-Site-Data) skip the shader
+// caches when `kDisablePartialStorageCleanupForGPUDiskCache` is enabled.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       OriginScopedDeletionClearsUnlessFeatureEnabled) {
+  if (skips_origin_scoped_deletions()) {
+    ExpectShaderCachesNotCleared();
+  } else {
+    ExpectShaderCachesCleared(storage_partition());
+  }
+  auto filter_builder = BrowsingDataFilterBuilder::Create(
+      BrowsingDataFilterBuilder::Mode::kDelete);
+  filter_builder->AddOrigin(url::Origin::Create(GURL("https://example.com")));
+  ClearShaderCaches(storage_partition(), std::move(filter_builder),
+                    /*perform_storage_cleanup=*/false, base::Time(),
+                    base::Time::Max());
+}
+
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       StorageKeyDeletionClearsUnlessFeatureEnabled) {
+  if (skips_origin_scoped_deletions()) {
+    ExpectShaderCachesNotCleared();
+  } else {
+    ExpectShaderCachesCleared(storage_partition());
+  }
   base::RunLoop run_loop;
   storage_partition()->ClearData(
       StoragePartition::REMOVE_DATA_MASK_SHADER_CACHE,
-      /*filter_builder=*/nullptr,
-      /*storage_key_policy_matcher=*/{},
-      /*cookie_deletion_filter=*/nullptr,
-      /*perform_storage_cleanup=*/false, base::Time(), base::Time::Max(),
-      run_loop.QuitClosure());
+      blink::StorageKey::CreateFromStringForTesting("https://example.com"),
+      base::Time(), base::Time::Max(), run_loop.QuitClosure());
   run_loop.Run();
 }
 
-TEST_F(StoragePartitionImplShaderCacheTest,
-       ClearData_PartialCleanupEnabled_WithStorageCleanup) {
-  feature_list_.InitAndDisableFeature(
-      features::kDisablePartialStorageCleanupForGPUDiskCache);
-
-  EXPECT_CALL(mock_gpu_disk_cache_factory_, ClearByPath(_, _, _, _))
-      .Times(gpu::kGpuDiskCacheTypes.size())
-      .WillRepeatedly(
-          [](const base::FilePath&, base::Time, base::Time,
-             base::OnceClosure callback) { std::move(callback).Run(); });
-
-  base::RunLoop run_loop;
-  storage_partition()->ClearData(
-      StoragePartition::REMOVE_DATA_MASK_SHADER_CACHE,
-      /*filter_builder=*/nullptr,
-      /*storage_key_policy_matcher=*/{},
-      /*cookie_deletion_filter=*/nullptr,
-      /*perform_storage_cleanup=*/true, base::Time(), base::Time::Max(),
-      run_loop.QuitClosure());
-  run_loop.Run();
-}
-
-TEST_F(StoragePartitionImplShaderCacheTest,
-       ClearData_PartialCleanupDisabled_WithStorageCleanup) {
-  feature_list_.InitAndEnableFeature(
-      features::kDisablePartialStorageCleanupForGPUDiskCache);
-
-  EXPECT_CALL(mock_gpu_disk_cache_factory_, ClearByPath(_, _, _, _))
-      .Times(gpu::kGpuDiskCacheTypes.size())
-      .WillRepeatedly(
-          [](const base::FilePath&, base::Time, base::Time,
-             base::OnceClosure callback) { std::move(callback).Run(); });
-
-  base::RunLoop run_loop;
-  storage_partition()->ClearData(
-      StoragePartition::REMOVE_DATA_MASK_SHADER_CACHE,
-      /*filter_builder=*/nullptr,
-      /*storage_key_policy_matcher=*/{},
-      /*cookie_deletion_filter=*/nullptr,
-      /*perform_storage_cleanup=*/true, base::Time(), base::Time::Max(),
-      run_loop.QuitClosure());
-  run_loop.Run();
+// Deletions only scoped by a storage key policy matcher, e.g. of the data of
+// session-only origins on exit, are scoped to particular origins too.
+TEST_P(StoragePartitionImplShaderCacheDeletionScopeTest,
+       PolicyMatcherDeletionClearsUnlessFeatureEnabled) {
+  if (skips_origin_scoped_deletions()) {
+    ExpectShaderCachesNotCleared();
+  } else {
+    ExpectShaderCachesCleared(storage_partition());
+  }
+  ClearShaderCaches(storage_partition(), /*filter_builder=*/nullptr,
+                    /*perform_storage_cleanup=*/false, base::Time(),
+                    base::Time::Max(), MatchAllStorageKeys());
 }
 
 TEST_F(StoragePartitionImplTest, GetPartitionUuidForOrigin) {
