@@ -28,6 +28,7 @@ chromium-metrics-reviews@google.com.
   <variant name="ChroMenuSearchJourney" summary="ChroMenu Search"/>
   <variant name="ClearBrowsingHistoryJourney"/>
   <variant name="CustomizeChromeJourney" summary="Customize Chrome"/>
+  <variant name="EditPdfJourney" summary="Edit PDF"/>
   <variant name="FocusModeJourney"
       summary="Tab Group and Non-Group Selection Focus Mode"/>
   <variant name="PickUpJourney" summary="Pick up where I left off"/>
@@ -83,6 +84,14 @@ chromium-metrics-reviews@google.com.
   <summary>
     Recorded when a step is {StepAction} in the CustomizeChromeJourney.
   </summary>
+  <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
+</histogram>
+
+<histogram name="CriticalUserJourney.EditPdfJourney.{StepAction}"
+    enum="EditPdfJourneySteps" expires_after="2027-11-30">
+  <owner>kunaldaftari@google.com</owner>
+  <owner>top-chrome-desktop-ui@google.com</owner>
+  <summary>Recorded when a step is {StepAction} in the EditPdfJourney.</summary>
   <token key="StepAction" variants="CriticalUserJourneyStepAction"/>
 </histogram>
 

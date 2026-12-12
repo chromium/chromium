@@ -52,9 +52,12 @@ source_set("browser_tests") {
   sources = [ "pdf_viewer_private_browsertest.cc" ]
   deps = [
     ":pdf_viewer_private",
+    "//base",
     "//chrome/browser/glic",
     "//chrome/browser/glic/public:provider_features",
     "//chrome/browser/glic/test_support",
+    "//chrome/browser/metrics/critical_user_journeys",
+    "//chrome/browser/pdf:pdf_extension_test_base",
     "//content/test:test_support",
     "//extensions:test_support",
   ]

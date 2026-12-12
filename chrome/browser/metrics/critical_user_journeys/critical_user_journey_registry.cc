@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
+#include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "ui/base/interaction/interaction_sequence.h"
 
@@ -223,6 +224,36 @@ void CriticalUserJourneyRegistry::AddJourneys() {
                          .SetExitBranch()})
           .LaunchHatsSurveyOnCompletion(split_view_hats_params)
           .Build());
+
+#if BUILDFLAG(ENABLE_PDF)
+  // Edit PDF
+  HatsParams edit_pdf_hats_params;
+  edit_pdf_hats_params.trigger = metrics::kHatsSurveyTriggerEditPdfJourney;
+  AddJourney(
+      CriticalUserJourney::Builder(&kEditPdfJourney)
+          .AddAnyOf({Branch(kEditPdfEnteredDrawModeEventId,
+                            EditPdfJourneySteps::kEnteredDrawMode)
+                         .SetHatsEntryPoint("draw button"),
+                     Branch(kEditPdfEnteredTextModeEventId,
+                            EditPdfJourneySteps::kEnteredTextMode)
+                         .SetHatsEntryPoint("text button")})
+          .SetStepTimeout(base::Minutes(30))
+          .AddAnyOf(
+              {Branch(kEditPdfSavedEventId, EditPdfJourneySteps::kSaved,
+                      ui::InteractionSequence::ContextMode::kAny),
+               Branch(kEditPdfPrintedEventId, EditPdfJourneySteps::kPrinted,
+                      ui::InteractionSequence::ContextMode::kAny),
+               Branch(kEditPdfExitedDirtyEventId,
+                      EditPdfJourneySteps::kExitedDirty,
+                      ui::InteractionSequence::ContextMode::kAny)
+                   .SetExitBranch(),
+               Branch(kEditPdfExitedCleanEventId,
+                      EditPdfJourneySteps::kExitedClean,
+                      ui::InteractionSequence::ContextMode::kAny)
+                   .SetExitBranch(/*min_dwell=*/base::Seconds(2))})
+          .LaunchHatsSurveyOnCompletion(edit_pdf_hats_params)
+          .Build());
+#endif  // BUILDFLAG(ENABLE_PDF)
 
   // Tab Search
   AddJourney(

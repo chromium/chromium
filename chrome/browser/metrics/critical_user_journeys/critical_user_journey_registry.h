@@ -95,6 +95,19 @@ enum class CustomizeChromeJourneySteps {
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+// LINT.IfChange(EditPdfJourneySteps)
+enum class EditPdfJourneySteps {
+  kEnteredDrawMode = 1,
+  kEnteredTextMode = 2,
+  kSaved = 3,
+  kPrinted = 4,
+  kExitedDirty = 5,
+  kExitedClean = 6,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:EditPdfJourneySteps)
+
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
 // LINT.IfChange(ReadAnythingJourneySteps)
 enum class ReadAnythingJourneySteps {
   kOpenReadAnything = 1,

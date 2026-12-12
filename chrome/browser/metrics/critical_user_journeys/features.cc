@@ -93,4 +93,8 @@ BASE_FEATURE(kHappinessTrackingSurveysForPickUpJourney,
              base::FEATURE_DISABLED_BY_DEFAULT);
 const char kHatsSurveyTriggerPickUpJourney[] = "pick-up-journey";
 
+BASE_FEATURE(kHappinessTrackingSurveysForEditPdfJourney,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+const char kHatsSurveyTriggerEditPdfJourney[] = "edit-pdf-journey";
+
 }  // namespace metrics

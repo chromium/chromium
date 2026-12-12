@@ -32,6 +32,7 @@
 #include "chrome/browser/ui/webui/settings/settings_element_ids.h"
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
+#include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -1336,5 +1337,113 @@ TEST(CriticalUserJourneyPickUpSurveyConfigTest,
               testing::ElementsAre(kCujJourneyOutcomeKey, kCujJourneyNameKey,
                                    kCujEntryStepKey, kCujJourneyDurationKey));
 }
+
+#if BUILDFLAG(ENABLE_PDF)
+class CriticalUserJourneyEditPdfTest : public testing::Test {
+ public:
+  CriticalUserJourneyEditPdfTest() {
+    feature_list_.InitWithFeatures(
+        {kCriticalUserJourneyService, kEditPdfJourney}, {});
+  }
+
+  void SetUp() override {
+    testing::Test::SetUp();
+    HatsServiceFactory::GetInstance()->SetTestingFactory(
+        &profile_, base::BindRepeating(&BuildMockHatsService));
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingProfile profile_;
+};
+
+TEST_F(CriticalUserJourneyEditPdfTest, OutcomesDwellTimeoutAndHatsPsd) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+  auto* mock_hats = static_cast<MockHatsService*>(
+      HatsServiceFactory::GetForProfile(&profile_, true));
+
+  std::vector<SurveyStringData> psds;
+  EXPECT_CALL(*mock_hats, LaunchSurvey(kHatsSurveyTriggerEditPdfJourney,
+                                       testing::_, testing::_, testing::_,
+                                       testing::_, testing::_, testing::_))
+      .Times(4)
+      .WillRepeatedly([&](const std::string&, base::OnceClosure success_cb,
+                          base::OnceClosure, const SurveyBitsData&,
+                          const SurveyStringData& psd,
+                          const std::optional<std::string>&,
+                          const HatsService::SurveyOptions&) {
+        psds.push_back(psd);
+        std::move(success_cb).Run();
+        return HatsService::LaunchError::kNone;
+      });
+
+  base::HistogramTester histograms;
+  ui::test::TestElement view1(kBrowserViewElementId, kTestContext);
+  ui::test::TestElement view2(
+      kBrowserViewElementId,
+      ui::ElementContext::CreateFakeContextForTesting(2));
+  view1.Show();
+  view2.Show();
+
+  auto run = [&](ui::TrackedElement* start_el, ui::CustomElementEventType start,
+                 base::TimeDelta dwell, ui::TrackedElement* end_el,
+                 ui::CustomElementEventType end) {
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(start_el,
+                                                                  start);
+    if (!dwell.is_zero()) {
+      task_environment_.FastForwardBy(dwell);
+    }
+    ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(end_el, end);
+    task_environment_.FastForwardBy(base::TimeDelta());
+  };
+
+  // Draw -> Save and Text -> Print across windows (`ContextMode::kAny`).
+  run(&view1, kEditPdfEnteredDrawModeEventId, base::Seconds(5), &view2,
+      kEditPdfSavedEventId);
+  run(&view1, kEditPdfEnteredTextModeEventId, base::Seconds(5), &view2,
+      kEditPdfPrintedEventId);
+
+  // Dirty exit (0s min_dwell) -> kAbandoned + HaTS; clean exit <2s ->
+  // kAbandonedBelowDwell (no HaTS); clean exit >=2s -> kAbandoned + HaTS.
+  run(&view1, kEditPdfEnteredDrawModeEventId, base::TimeDelta(), &view1,
+      kEditPdfExitedDirtyEventId);
+  run(&view1, kEditPdfEnteredTextModeEventId, base::Seconds(1), &view1,
+      kEditPdfExitedCleanEventId);
+  run(&view1, kEditPdfEnteredTextModeEventId, base::Seconds(2), &view2,
+      kEditPdfExitedCleanEventId);
+
+  // 30-minute timeout fires without HaTS.
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &view1, kEditPdfEnteredDrawModeEventId);
+  task_environment_.FastForwardBy(base::Minutes(30));
+
+  ASSERT_EQ(psds.size(), 4u);
+  EXPECT_EQ(psds[0][kCujEntryStepKey], "draw button");
+  EXPECT_EQ(psds[0][kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(psds[1][kCujEntryStepKey], "text button");
+  EXPECT_EQ(psds[1][kCujJourneyOutcomeKey], kCujJourneyOutcomeCompleted);
+  EXPECT_EQ(psds[2][kCujEntryStepKey], "draw button");
+  EXPECT_EQ(psds[2][kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+  EXPECT_EQ(psds[3][kCujEntryStepKey], "text button");
+  EXPECT_EQ(psds[3][kCujJourneyOutcomeKey], kCujJourneyOutcomeAbandoned);
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.EditPdfJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 2);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.EditPdfJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 2);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.EditPdfJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandonedBelowDwell, 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.EditPdfJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kTimeout, 1);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.EditPdfJourney.OverallDuration", 2);
+}
+#endif  // BUILDFLAG(ENABLE_PDF)
 
 }  // namespace metrics

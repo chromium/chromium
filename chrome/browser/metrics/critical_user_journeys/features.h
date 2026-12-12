@@ -72,6 +72,9 @@ extern const char kHatsSurveyTriggerFocusModeJourney[];
 BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForPickUpJourney);
 extern const char kHatsSurveyTriggerPickUpJourney[];
 
+BASE_DECLARE_FEATURE(kHappinessTrackingSurveysForEditPdfJourney);
+extern const char kHatsSurveyTriggerEditPdfJourney[];
+
 }  // namespace metrics
 
 #endif  // CHROME_BROWSER_METRICS_CRITICAL_USER_JOURNEYS_FEATURES_H_
