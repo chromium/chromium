@@ -1606,12 +1606,17 @@ void NativeWidgetNSWindowBridge::OnVisibilityChanged() {
 
 void NativeWidgetNSWindowBridge::OnSpaceActivationMayHaveChanged() {
   // Attach any children whose attachment was deferred by OrderChildren() while
-  // this window was not on the active space. A window returning to the active
-  // space is already visible and may not become the key window (e.g. the
-  // immersive fullscreen overlay window), so OnVisibilityChanged() and
-  // OnWindowKeyStatusChangedTo() will not be called to order its children.
+  // this window was not on the active space, and reanchor immersive overlays
+  // whose frame updates were skipped while off the active space. A window
+  // returning to the active space is already visible and may not become the key
+  // window (e.g. the immersive fullscreen overlay window), so
+  // OnVisibilityChanged() and OnWindowKeyStatusChangedTo() will not be called
+  // to order its children.
   if (window_.onActiveSpace) {
     OrderChildren();
+    if (immersive_mode_controller_) {
+      immersive_mode_controller_->Reanchor();
+    }
   }
   bool is_visible_on_screen = window_.onActiveSpace;
   if (base::FeatureList::IsEnabled(

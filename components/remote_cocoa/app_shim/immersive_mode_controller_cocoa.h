@@ -136,6 +136,9 @@ class REMOTE_COCOA_APP_SHIM_EXPORT ImmersiveModeControllerCocoa
   virtual bool IsTabbed();
   bool IsContentFullscreen();
 
+  // Reanchors the overlay window with its anchor view.
+  virtual void Reanchor();
+
   ImmersiveModeTitlebarViewController*
   immersive_mode_titlebar_view_controller_for_testing() {
     return immersive_mode_titlebar_view_controller_;
@@ -152,9 +155,6 @@ class REMOTE_COCOA_APP_SHIM_EXPORT ImmersiveModeControllerCocoa
   // to handle drag events.
   // If the `anchor_view` is offscreen, the `window` will be moved offscreen.
   void LayoutWindowWithAnchorView(NSWindow* window, NSView* anchor_view);
-
-  // Reanchor the overlay window with its anchor view.
-  virtual void Reanchor();
 
  private:
   // Get offscreen y origin. Used for moving overlay windows offscreen.

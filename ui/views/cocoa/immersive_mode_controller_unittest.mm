@@ -659,4 +659,23 @@ TEST_F(CocoaImmersiveModeControllerTest,
   EXPECT_EQ(titlebar.fullScreenMinHeight, 0);
 }
 
+TEST_F(CocoaImmersiveModeControllerTest,
+       UpdateToolbarVisibilityAlwaysWithActiveRevealLock) {
+  [overlay() removeChildWindow:tab_overlay()];
+  browser().styleMask |= NSWindowStyleMaskFullSizeContentView;
+  auto controller =
+      std::make_unique<ImmersiveModeControllerCocoa>(browser(), overlay());
+  controller->Init();
+  controller->FullscreenTransitionCompleted();
+  controller->OnTopViewBoundsChanged(
+      gfx::Rect(kOverlayViewWidth, kOverlayViewHeight));
+  controller->RevealLock();
+  ASSERT_TRUE(browser().styleMask & NSWindowStyleMaskFullSizeContentView);
+
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAlways);
+
+  EXPECT_FALSE(browser().styleMask & NSWindowStyleMaskFullSizeContentView);
+  EXPECT_TRUE(controller->IsToolbarRevealed());
+}
+
 }  // namespace remote_cocoa

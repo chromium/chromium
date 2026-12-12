@@ -45,7 +45,7 @@
 namespace {
 void SetAlwaysShowTrafficLights(NSWindow* browser_window, bool always_show) {
   [base::apple::ObjCCast<BrowserNativeWidgetWindow>(browser_window)
-      setAlwaysShowTrafficLights:YES];
+      setAlwaysShowTrafficLights:always_show];
 }
 }  // namespace
 

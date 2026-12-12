@@ -270,6 +270,12 @@ ImmersiveModeControllerCocoa::~ImmersiveModeControllerCocoa() {
   browser_window_.thinTitlebarViewController.hidden = YES;
   [overlay_content_view_ removeFromSuperview];
   overlay_window_.contentView = overlay_content_view_;
+  NSWindow* titlebar_window =
+      immersive_mode_titlebar_view_controller_.view.window;
+  if (IsNSToolbarFullScreenWindow(titlebar_window) &&
+      titlebar_window.delegate == immersive_mode_mapper_) {
+    titlebar_window.delegate = nil;
+  }
   [immersive_mode_titlebar_view_controller_ removeFromParentViewController];
   browser_window_.styleMask |= NSWindowStyleMaskFullSizeContentView;
   browser_window_.titlebarSeparatorStyle = NSTitlebarSeparatorStyleAutomatic;
@@ -390,7 +396,11 @@ void ImmersiveModeControllerCocoa::UpdateToolbarVisibility(
 
   // Content fullscreen keeps top chrome hidden by ignoring reveal locks.
   SetIgnoreRevealLocks(style.value() == mojom::ToolbarVisibilityStyle::kNone);
-  if (!ignore_reveal_locks_ && reveal_lock_count_ > 0) {
+  // Only defer hiding the toolbar while reveal locks are held. Applying
+  // kAlways must still run to clear NSWindowStyleMaskFullSizeContentView even
+  // when a lock is active.
+  if (style.value() == mojom::ToolbarVisibilityStyle::kAutohide &&
+      reveal_lock_count_ > 0) {
     return;
   }
   [immersive_mode_titlebar_view_controller_ setVisibility:style.value()];
