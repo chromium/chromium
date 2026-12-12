@@ -23,6 +23,7 @@ import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
+import {htmlEscape} from 'chrome://resources/js/util.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
@@ -156,7 +157,7 @@ export class SupportedLinksItemElement extends SupportedLinksItemElementBase {
   protected getDisabledExplanation_(): TrustedHTML {
     return this.i18nAdvanced(
         'appManagementIntentSharingTabExplanation',
-        {substitutions: [String(this.app.title)]});
+        {substitutions: [htmlEscape(String(this.app.title))]});
   }
 
   private async updateOverlappingAppsWarning_(): Promise<void> {

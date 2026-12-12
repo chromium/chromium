@@ -40,6 +40,7 @@ suite('SupportedLinksItemElement', function() {
       appManagementIntentSharingTabExplanation:
           'App is set to open in a new browser tab, supported links will also open in the browser.',
       updateAppStringsOnSettingsEnabled: false,
+      webuiRoundedIconsEnabled: false,
     });
   });
 
@@ -178,5 +179,32 @@ suite('SupportedLinksItemElement', function() {
 
     const preferredRadio = supportedLinksItem.$.preferredRadioButton;
     assertEquals('Open in MyApp App', preferredRadio.label);
+  });
+
+  test('app title is rendered as text in disabled explanation', async () => {
+    loadTimeData.overrideValues({
+      appManagementIntentSharingTabExplanation:
+          '$1 is set to open in a new browser tab. ' +
+          '<a href="https://support.google.com/" target="_blank">Learn more</a>',
+    });
+    const title = '<a href="chrome://flags">Settings</a></b><b>';
+    await setUpSupportedLinksComponent('app1', {
+      disableUserChoiceNavigationCapturing: true,
+      supportedLinks: ['google.com'],
+      title,
+    });
+
+    const disabledExplanation =
+        supportedLinksItem.shadowRoot.querySelector('#infoString');
+    assertTrue(!!disabledExplanation);
+    const links = disabledExplanation.shadowRoot!.querySelectorAll('a');
+    assertEquals(1, links.length);
+    assertEquals('https://support.google.com/', links[0]!.href);
+    const container =
+        disabledExplanation.shadowRoot!.querySelector('#container');
+    assertTrue(!!container);
+    assertEquals(
+        `${title} is set to open in a new browser tab. Learn more`,
+        container.textContent);
   });
 });
