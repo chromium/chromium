@@ -2029,6 +2029,7 @@ public abstract class ChromeFeatureList {
     public static final String NTP_AURORA_PADDING_STYLE = "padding_style";
     public static final String NTP_AURORA_V2_ACTION_CHIPS = "action_chips";
     public static final String NTP_AURORA_V2_LAYOUT_TYPE = "layout_type";
+    public static final String SETTINGS_IA_REORGANIZATION_ARM = "arm";
     public static final String USE_P_LINK_IN_HELP_HOMEPAGE_CONTEXTS =
             "extra_homepage_help_contexts";
     public static final String XPLAT_SYNCED_SETUP_THEMES_OBSERVATION_ONLY = "observation_only";
@@ -2067,6 +2068,9 @@ public abstract class ChromeFeatureList {
                     Map.entry(
                             IPH_BOOKMARK_BAR_VISIBILITY,
                             Map.of(IPH_BOOKMARK_BAR_VISIBILITY_VARIANT, "medium")),
+                    Map.entry(
+                            SETTINGS_IA_REORGANIZATION,
+                            Map.of(SETTINGS_IA_REORGANIZATION_ARM, "direction_1")),
                     Map.entry(USE_P_LINK_IN_HELP, Map.of(USE_P_LINK_IN_HELP_HOMEPAGE_CONTEXTS, "")),
                     Map.entry(
                             XPLAT_SYNCED_SETUP_THEMES,
@@ -2468,13 +2472,6 @@ public abstract class ChromeFeatureList {
                     "read_aloud_audio_overviews_supported_languages",
                     "en");
 
-    /**
-     * Experiment arm selector for {@link #SETTINGS_IA_REORGANIZATION}: "direction_1" (default),
-     * "direction_2" or "direction_3".
-     */
-    public static final StringCachedFeatureParam sSettingsIaReorganizationArm =
-            newStringCachedFeatureParam(SETTINGS_IA_REORGANIZATION, "arm", "direction_1");
-
     public static final BooleanCachedFeatureParam sShouldConsiderLanguageInOverviewReadability =
             newBooleanCachedFeatureParam(
                     READALOUD_AUDIO_OVERVIEWS,
@@ -2631,7 +2628,6 @@ public abstract class ChromeFeatureList {
                     sReadAloudAudioOverviewsSpeedAdditionPercentage,
                     sReadAloudAudioOverviewsSupportedLanguages,
                     sSafetyFrePromoArm,
-                    sSettingsIaReorganizationArm,
                     sShouldConsiderLanguageInOverviewReadability,
                     sStartSurfaceReturnTimeTabletSecs,
                     sTabStorageSqlitePrototypePhase,

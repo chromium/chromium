@@ -142,9 +142,18 @@ public final class SettingsIaArmHelper {
         return result;
     }
 
-    /** Returns the experiment arm, or {@link Arm#DIRECTION_1} if the param is not a known arm. */
+    /**
+     * Returns the experiment arm, or {@link Arm#DIRECTION_1} if the param is not a known arm.
+     *
+     * <p>Reads the param from native, not a cached copy, so a change in chrome://flags applies on
+     * the next launch. Requires native: only call after checking that SettingsIaReorganization is
+     * enabled.
+     */
     static @Arm String getArm() {
-        String arm = ChromeFeatureList.sSettingsIaReorganizationArm.getValue();
+        String arm =
+                ChromeFeatureList.getFieldTrialParamByFeatureAsString(
+                        ChromeFeatureList.SETTINGS_IA_REORGANIZATION,
+                        ChromeFeatureList.SETTINGS_IA_REORGANIZATION_ARM);
         switch (arm) {
             case Arm.DIRECTION_2:
             case Arm.DIRECTION_3:
