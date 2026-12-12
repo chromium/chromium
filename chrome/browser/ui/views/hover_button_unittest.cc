@@ -9,9 +9,12 @@
 #include <string>
 
 #include "base/i18n/rtl.h"
+#include "base/location.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/to_string.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/icu_test_util.h"
 #include "build/build_config.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -24,6 +27,8 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/text_utils.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
@@ -446,6 +451,48 @@ TEST_F(HoverButtonTest, ChangingTextStyleResizesButton) {
                                views::style::STYLE_SECONDARY);
   int height2 = button->GetHeightForWidth(100);
   EXPECT_NE(height1, height2);
+}
+
+TEST_F(HoverButtonTest, HoverDefersFocusUpdateAndCancelsOnStateChange) {
+  views::View* contents =
+      widget()->SetContentsView(std::make_unique<views::View>());
+  HoverButton* button = contents->AddChildView(
+      std::make_unique<HoverButton>(views::Button::PressedCallback(),
+                                    CreateIcon(), u"Title", std::u16string()));
+  button->SetBoundsRect(gfx::Rect(0, 0, 200, 40));
+  widget()->SetBounds(gfx::Rect(0, 0, 300, 200));
+  widget()->Show();
+
+  auto flush_posted_tasks = []() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  };
+
+  const gfx::Point inside = button->GetBoundsInScreen().CenterPoint();
+  const gfx::Point outside = inside + gfx::Vector2d(0, 100);
+
+  // Hovering defers focus out of `Button::SetState()`.
+  generator()->MoveMouseTo(outside);
+  generator()->MoveMouseTo(inside);
+  EXPECT_FALSE(button->HasFocus());
+  flush_posted_tasks();
+  EXPECT_TRUE(button->HasFocus());
+
+  // Leaving hover defers clearing focus.
+  generator()->MoveMouseTo(outside);
+  EXPECT_TRUE(button->HasFocus());
+  flush_posted_tasks();
+  EXPECT_FALSE(button->HasFocus());
+
+  // Rapid hover then unhover before the task runs cancels the focus request.
+  generator()->MoveMouseTo(inside);
+  generator()->MoveMouseTo(outside);
+  flush_posted_tasks();
+  EXPECT_FALSE(button->HasFocus());
+
+  widget()->Close();
 }
 
 // No touch on desktop Mac.

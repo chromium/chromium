@@ -7,8 +7,10 @@
 #include <string_view>
 
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/views/controls/hover_button_controller.h"
 #include "components/user_education/views/new_badge_label.h"
@@ -408,12 +410,35 @@ views::Button::KeyClickAction HoverButton::GetKeyClickActionForEvent(
 void HoverButton::StateChanged(ButtonState old_state) {
   LabelButton::StateChanged(old_state);
 
+  // Cancel any pending hover focus update from an earlier state transition.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+
   // |HoverButtons| are designed for use in a list, so ensure only one button
   // can have a hover background at any time by requesting focus on hover.
-  if (GetState() == STATE_HOVERED && old_state != STATE_PRESSED) {
-    RequestFocus();
+  // Defer the focus update out of `Button::SetState()` so focus-change
+  // callbacks (such as `Textfield::OnBlur()`) cannot re-entrantly mutate or
+  // destroy this button while `SetState()` is still on the stack.
+  const bool should_request_focus =
+      GetState() == STATE_HOVERED && old_state != STATE_PRESSED;
+  const bool should_clear_focus = GetState() == STATE_NORMAL && HasFocus();
+  if ((should_request_focus || should_clear_focus) &&
+      base::SequencedTaskRunner::HasCurrentDefault()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&HoverButton::UpdateFocusForHoverState,
+                       weak_ptr_factory_.GetWeakPtr(), should_request_focus));
+  }
+}
+
+void HoverButton::UpdateFocusForHoverState(bool request_focus) {
+  if (request_focus) {
+    if (GetState() == STATE_HOVERED) {
+      RequestFocus();
+    }
   } else if (GetState() == STATE_NORMAL && HasFocus()) {
-    GetFocusManager()->SetFocusedView(nullptr);
+    if (views::FocusManager* focus_manager = GetFocusManager()) {
+      focus_manager->SetFocusedView(nullptr);
+    }
   }
 }
 

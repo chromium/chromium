@@ -11,6 +11,7 @@
 #include "base/callback_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -189,6 +190,7 @@ class HoverButton : public views::LabelButton {
   void UpdateTooltipAndAccessibleName();
 
   void OnPressed(const ui::Event& event);
+  void UpdateFocusForHoverState(bool request_focus);
 
   // Create the label for subtitle or footer.
   std::unique_ptr<views::Label> CreateSecondaryLabel(
@@ -210,6 +212,8 @@ class HoverButton : public views::LabelButton {
 
   base::ScopedObservation<views::View, views::ViewObserver> label_observation_{
       this};
+
+  base::WeakPtrFactory<HoverButton> weak_ptr_factory_{this};
 };
 
 BEGIN_VIEW_BUILDER(, HoverButton, views::LabelButton)
