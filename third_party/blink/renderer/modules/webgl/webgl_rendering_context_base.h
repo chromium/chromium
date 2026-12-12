@@ -582,6 +582,7 @@ class MODULES_EXPORT WebGLRenderingContextBase
   void RestoreScissorBox();
   void RestoreClearColor();
   void RestoreColorMask();
+  void RestoreArrayBinding();
   void RestoreVertexArrayObjectBinding();
   void RestoreProgram();
   void RestoreActiveTexture();

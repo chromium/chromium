@@ -108,6 +108,7 @@ ScopedXRWebGLStateRestorer::~ScopedXRWebGLStateRestorer() {
   client->DrawingBufferClientRestoreMaskAndClearValues();
   client->DrawingBufferClientRestoreFramebufferBinding();
 
+  context_->RestoreArrayBinding();
   context_->RestoreVertexArrayObjectBinding();
   context_->RestoreProgram();
   context_->RestoreActiveTexture();

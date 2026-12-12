@@ -2051,6 +2051,15 @@ void WebGLRenderingContextBase::RestoreColorMask() {
                          color_mask_[3]);
 }
 
+void WebGLRenderingContextBase::RestoreArrayBinding() {
+  if (isContextLost()) {
+    return;
+  }
+
+  ContextGL()->BindBuffer(GL_ARRAY_BUFFER,
+                          ObjectOrZero(bound_array_buffer_.Get()));
+}
+
 void WebGLRenderingContextBase::RestoreVertexArrayObjectBinding() {
   if (isContextLost()) {
     return;

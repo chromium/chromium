@@ -7,6 +7,7 @@
 #include "third_party/blink/renderer/modules/webgl/webgl_framebuffer.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_rendering_context_base.h"
 #include "third_party/blink/renderer/modules/webgl/webgl_texture.h"
+#include "third_party/blink/renderer/modules/xr/xr_webgl_swap_chain.h"
 #include "third_party/blink/renderer/platform/graphics/accelerated_static_bitmap_image.h"
 
 namespace blink {
@@ -134,14 +135,21 @@ void XRWebGLCubemapSwapChain::Dispose() {
   if (!gl) {
     return;
   }
+  if (vao_) {
+    gl->DeleteVertexArraysOES(1, &vao_);
+    vao_ = 0;
+  }
   if (vertex_buffer_) {
     gl->DeleteBuffers(1, &vertex_buffer_);
+    vertex_buffer_ = 0;
   }
   if (index_buffer_) {
     gl->DeleteBuffers(1, &index_buffer_);
+    index_buffer_ = 0;
   }
   if (copy_program_) {
     gl->DeleteProgram(copy_program_);
+    copy_program_ = 0;
   }
 }
 
@@ -155,6 +163,8 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
     return nullptr;
   }
 
+  ScopedXRWebGLStateRestorer restorer(context(), GL_TEXTURE_CUBE_MAP);
+
   GLuint cubemap_texture = 0;
   gl->GenTextures(1, &cubemap_texture);
   gl->BindTexture(GL_TEXTURE_CUBE_MAP, cubemap_texture);
@@ -162,7 +172,6 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
                       descriptor().width, descriptor().height);
   gl->TexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
   gl->TexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-  gl->BindTexture(GL_TEXTURE_CUBE_MAP, 0);
 
   // WebGLRenderingContextBase inherits from DrawingBuffer::Client, but makes
   // all the methods private. Downcasting allows us to access them.
@@ -188,6 +197,11 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
   texture_uniform_ = gl->GetUniformLocation(copy_program_, "u_Cubemap");
   CHECK_NE(texture_uniform_, -1);
 
+  // Generate an internal VAO to more easily handle the default vertex state
+  // needed for this copy.
+  gl->GenVertexArraysOES(1, &vao_);
+  gl->BindVertexArrayOES(vao_);
+
   gl->GenBuffers(1, &vertex_buffer_);
   gl->GenBuffers(1, &index_buffer_);
 
@@ -199,8 +213,9 @@ WebGLUnownedTexture* XRWebGLCubemapSwapChain::ProduceTexture() {
   gl->BufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(kQuadIndices), kQuadIndices,
                  GL_STATIC_DRAW);
 
-  gl->BindBuffer(GL_ARRAY_BUFFER, 0);
-  gl->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+  // Set up position attribute.
+  gl->VertexAttribPointer(position_handle_, 2, GL_FLOAT, false, 0, nullptr);
+  gl->EnableVertexAttribArray(position_handle_);
 
   return owned_texture_;
 }
@@ -248,12 +263,7 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
     gl->UseProgram(copy_program_);
     gl->Uniform1i(texture_uniform_, 0);
 
-    gl->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer_);
-    gl->BindBuffer(GL_ARRAY_BUFFER, vertex_buffer_);
-
-    // Set up position attribute.
-    gl->VertexAttribPointer(position_handle_, 2, GL_FLOAT, false, 0, nullptr);
-    gl->EnableVertexAttribArray(position_handle_);
+    gl->BindVertexArrayOES(vao_);
 
     gl->BindFramebuffer(GL_FRAMEBUFFER, GetFramebuffer()->Object());
     gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
@@ -270,10 +280,6 @@ void XRWebGLCubemapSwapChain::OnFrameEnd() {
       gl->DrawElements(GL_TRIANGLES, std::size(kQuadIndices), GL_UNSIGNED_SHORT,
                        nullptr);
     }
-
-    gl->DisableVertexAttribArray(position_handle_);
-    gl->BindBuffer(GL_ARRAY_BUFFER, 0);
-    gl->BindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
   }
 
   wrapped_swapchain_->OnFrameEnd();

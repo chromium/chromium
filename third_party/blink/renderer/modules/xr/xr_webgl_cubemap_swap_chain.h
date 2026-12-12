@@ -44,10 +44,11 @@ class XRWebGLCubemapSwapChain final : public XRWebGLSwapChain {
   Member<XRWebGLSwapChain> wrapped_swapchain_;
   GLuint vertex_buffer_ = 0;
   GLuint index_buffer_ = 0;
+  GLuint vao_ = 0;
   GLuint copy_program_ = 0;
-  GLint texture_uniform_ = 0;
-  GLint face_index_uniform_ = 0;
-  GLint position_handle_ = 0;
+  GLint texture_uniform_ = -1;
+  GLint face_index_uniform_ = -1;
+  GLint position_handle_ = -1;
 };
 
 }  // namespace blink
