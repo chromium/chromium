@@ -494,6 +494,261 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         assertNearPx(beforeC.top - afterC.top, startMatrix.m42);
       });
 
+  test('glides cards when the container crosses a breakpoint', async () => {
+    reducedMotion = false;
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const cardC = getCard(grid, 'c');
+    // The initial layout does not glide.
+    for (const id of ['a', 'b', 'c']) {
+      assertEquals(0, getCard(grid, id).getAnimations().length);
+    }
+
+    // 1270px -> 1174px still fits 3 columns, so nothing moves.
+    grid.containerWidth = 1270;
+    await microtasksFinished();
+    assertColumnTracks(grid, 3);
+    for (const id of ['a', 'b', 'c']) {
+      assertEquals(0, getCard(grid, id).getAnimations().length);
+    }
+
+    // 740px -> 644px fits 2 columns, wrapping `c` onto a second row.
+    const beforeC = cardC.getBoundingClientRect();
+    grid.containerWidth = 740;
+    await microtasksFinished();
+    assertColumnTracks(grid, 2);
+    assertDeepEquals([['a', 'c'], ['b']], grid.renderedColumns);
+
+    // `c` glides from where it was painted into its new row.
+    const animations = cardC.getAnimations();
+    assertEquals(1, animations.length);
+    const effect = animations[0]!.effect as KeyframeEffect;
+    const startMatrix =
+        new DOMMatrix(String(effect.getKeyframes()[0]!['transform']));
+    animations[0]!.finish();
+    const afterC = cardC.getBoundingClientRect();
+    assertNearPx(beforeC.left - afterC.left, startMatrix.m41);
+    assertNearPx(beforeC.top - afterC.top, startMatrix.m42);
+    assertEquals(2, getDistinctRowTops(grid).length);
+  });
+
+  // Returns the first and last keyframes of the only animation on `element`.
+  function getOnlyGlideKeyframes(element: HTMLElement):
+      {animation: Animation, from: ComputedKeyframe, to: ComputedKeyframe} {
+    const animations = element.getAnimations();
+    assertEquals(1, animations.length);
+    const animation = animations[0]!;
+    const keyframes = (animation.effect as KeyframeEffect).getKeyframes();
+    assertEquals(2, keyframes.length);
+    return {animation, from: keyframes[0]!, to: keyframes[1]!};
+  }
+
+  test(
+      'glides cards and resizes trailing slotted elements on window resize',
+      async () => {
+        reducedMotion = false;
+        document.body.style.width = '1400px';
+        try {
+          const grid = document.createElement('ntp-widget-platform');
+          grid.containerWidth = null;
+          grid.disabledModules = {all: false, ids: []};
+          grid.moduleInstances = ['a', 'b', 'c'].map(id => createInstance(id));
+          const slotted = createElement();
+          grid.appendChild(slotted);
+          document.body.appendChild(grid);
+          await microtasksFinished();
+          assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals(0, slotted.getAnimations().length);
+
+          // 1390px -> 1294px still fits 4 columns, so nothing moves.
+          document.body.style.width = '1390px';
+          window.dispatchEvent(new Event('resize'));
+          await microtasksFinished();
+          assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals(0, getCard(grid, 'c').getAnimations().length);
+          assertEquals(0, slotted.getAnimations().length);
+
+          // 1280px fits 3 columns: the slotted element wraps onto row 2 and
+          // expands across all 3 columns (`312px` -> `952px`).
+          document.body.style.width = '1280px';
+          window.dispatchEvent(new Event('resize'));
+          await microtasksFinished();
+          assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals('span 3', slotted.style.gridColumn);
+          let glide = getOnlyGlideKeyframes(slotted);
+          assertNearPx(312, parseFloat(String(glide.from['width'])));
+          assertNearPx(952, parseFloat(String(glide.to['width'])));
+          assertTrue(!!glide.from['transform']);
+          glide.animation.finish();
+          assertNearPx(952, slotted.getBoundingClientRect().width);
+
+          // 740px fits 2 columns: `c` wraps onto row 2 and the slotted element
+          // shrinks back to 1 column (`952px` -> `312px`).
+          document.body.style.width = '740px';
+          window.dispatchEvent(new Event('resize'));
+          await microtasksFinished();
+          assertEquals('2', grid.style.getPropertyValue('--ntp-grid-cols'));
+          assertEquals('', slotted.style.gridColumn);
+          assertEquals(1, getCard(grid, 'c').getAnimations().length);
+          glide = getOnlyGlideKeyframes(slotted);
+          assertNearPx(952, parseFloat(String(glide.from['width'])));
+          assertNearPx(312, parseFloat(String(glide.to['width'])));
+          glide.animation.finish();
+          assertNearPx(312, slotted.getBoundingClientRect().width);
+        } finally {
+          document.body.style.width = '';
+        }
+      });
+
+  test('does not glide on container resize with reduced motion', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    grid.containerWidth = 740;
+    await microtasksFinished();
+    assertColumnTracks(grid, 2);
+    for (const id of ['a', 'b', 'c']) {
+      assertEquals(0, getCard(grid, id).getAnimations().length);
+    }
+
+    document.body.style.width = '740px';
+    try {
+      grid.containerWidth = null;
+      await microtasksFinished();
+      assertColumnTracks(grid, 2);
+
+      document.body.style.width = '1280px';
+      window.dispatchEvent(new Event('resize'));
+      await microtasksFinished();
+      assertColumnTracks(grid, 3);
+      for (const id of ['a', 'b', 'c']) {
+        assertEquals(0, getCard(grid, id).getAnimations().length);
+      }
+    } finally {
+      document.body.style.width = '';
+    }
+  });
+
+  ['ltr', 'rtl'].forEach(dir => {
+    test(
+        `animates the width of cards clamped at a breakpoint (${dir})`,
+        async () => {
+          reducedMotion = false;
+          document.documentElement.dir = dir;
+          try {
+            const grid =
+                await createGrid(['a'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+            const cardA = getCard(grid, 'a');
+            assertColumnTracks(grid, 2);
+            assertNearPx(632, cardA.getBoundingClientRect().width);
+
+            // 600px fits 1 column, clamping 2x1 `a` to 1x1.
+            let before = cardA.getBoundingClientRect();
+            grid.containerWidth = 600;
+            await microtasksFinished();
+            assertColumnTracks(grid, 1);
+            let glide = getOnlyGlideKeyframes(cardA);
+            assertNearPx(632, parseFloat(String(glide.from['width'])));
+            assertNearPx(312, parseFloat(String(glide.to['width'])));
+            assertEquals(undefined, glide.from['height']);
+            // `a` stays aligned to the inline-start edge of its grid area
+            // while it shrinks.
+            let startMatrix = new DOMMatrix(String(glide.from['transform']));
+            glide.animation.finish();
+            let after = cardA.getBoundingClientRect();
+            assertNearPx(312, after.width);
+            assertNearPx(
+                dir === 'rtl' ? before.right - after.right :
+                                before.left - after.left,
+                startMatrix.m41);
+
+            // Crossing back to 2 columns expands `a` again.
+            before = after;
+            grid.containerWidth = 1280;
+            await microtasksFinished();
+            assertColumnTracks(grid, 2);
+            glide = getOnlyGlideKeyframes(cardA);
+            assertNearPx(312, parseFloat(String(glide.from['width'])));
+            assertNearPx(632, parseFloat(String(glide.to['width'])));
+            startMatrix = new DOMMatrix(String(glide.from['transform']));
+            glide.animation.finish();
+            after = cardA.getBoundingClientRect();
+            assertNearPx(632, after.width);
+            assertNearPx(
+                dir === 'rtl' ? before.right - after.right :
+                                before.left - after.left,
+                startMatrix.m41);
+          } finally {
+            document.documentElement.dir = '';
+          }
+        });
+  });
+
+  test('redirects resize glides across rapid breakpoints', async () => {
+    reducedMotion = false;
+    const grid = await createGrid(['a', 'b', 'c', 'd', 'e'], 1720);
+    const cardE = getCard(grid, 'e');
+
+    // 5 -> 3 columns wraps `e` onto a second row.
+    grid.containerWidth = 1280;
+    await microtasksFinished();
+    assertEquals(1, cardE.getAnimations().length);
+    const firstGlide = cardE.getAnimations()[0]!;
+
+    // 3 -> 2 columns mid-glide replaces it with a single new glide.
+    grid.containerWidth = 740;
+    await microtasksFinished();
+    assertColumnTracks(grid, 2);
+    assertEquals('idle', firstGlide.playState);
+    assertEquals(1, cardE.getAnimations().length);
+    const secondGlide = cardE.getAnimations()[0]!;
+    assertNotEquals(firstGlide, secondGlide);
+  });
+
+  test('cancels width glide before locking floating card on lift', async () => {
+    reducedMotion = false;
+    const grid =
+        await createGrid(['a', 'b'], 1280, {a: {colSpan: 2, rowSpan: 1}});
+    const cardA = getCard(grid, 'a');
+    assertColumnTracks(grid, 3);
+    assertNearPx(632, cardA.getBoundingClientRect().width);
+
+    // 600px fits 1 column, starting a 632px -> 312px width glide on `a`.
+    grid.containerWidth = 600;
+    await microtasksFinished();
+    assertColumnTracks(grid, 1);
+    const glide = getOnlyGlideKeyframes(cardA).animation;
+
+    // Lifting `a` mid-glide must cancel the glide before measuring `a` so the
+    // floating card locks to its settled 312px width, not an intermediate one.
+    const {x, y} = await liftCardOver(grid, 'a', 'b');
+    assertEquals('idle', glide.playState);
+    assertNearPx(312, parseFloat(cardA.style.width));
+    reducedMotion = true;
+    await finishPointerDrag(grid, x, y, 'pointercancel');
+  });
+
+  test('skips FLIP animations for hidden zero-sized elements', async () => {
+    reducedMotion = false;
+    document.body.style.width = '1280px';
+    try {
+      const grid = await createGrid(['a', 'b', 'c'], 1280);
+      grid.containerWidth = null;
+      await microtasksFinished();
+      // Capture 0x0 rects while hidden, then unhide before `updateComplete`
+      // settles so `newRect` is non-zero. Cards must not glide from `(0, 0)`
+      // and `width: 0px`.
+      grid.style.display = 'none';
+      document.body.style.width = '740px';
+      window.dispatchEvent(new Event('resize'));
+      grid.style.display = '';
+      await microtasksFinished();
+      assertColumnTracks(grid, 2);
+      for (const id of ['a', 'b', 'c']) {
+        assertEquals(0, getCard(grid, id).getAnimations().length);
+      }
+    } finally {
+      document.body.style.width = '';
+    }
+  });
+
   test('resizes module wrappers without starting a drag', async () => {
     const grid = await createGrid(['a', 'b', 'c'], 1280);
     const emitted = trackOrderChanges(grid);
