@@ -9,6 +9,8 @@
 #import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
+#import "components/personal_context/core/personal_context_prefs.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -126,9 +128,9 @@ TEST_F(AmbientAutofillNoticeMediatorTest, SwipeDownDismisses) {
   histogram_tester.ExpectBucketCount(kNoticeInteractionsHistogram, 2, 1);
 }
 
-// Tests that markNoticeShown successfully calls
-// MarkPersonalContextAmbientAutofillNoticeAsAcknowledged on the client.
-TEST_F(AmbientAutofillNoticeMediatorTest, MarkNoticeShownUpdatesClient) {
+// Tests that markNoticeShown marks the Personal Context notice in Ambient
+// Autofill as acknowledged.
+TEST_F(AmbientAutofillNoticeMediatorTest, MarkNoticeShownAcknowledgesNotice) {
   base::HistogramTester histogram_tester;
   autofill::FormActivityParams params;
 
@@ -138,13 +140,16 @@ TEST_F(AmbientAutofillNoticeMediatorTest, MarkNoticeShownUpdatesClient) {
                     params:params
            autofillHandler:mock_autofill_commands_];
 
-  EXPECT_FALSE(autofill_client_->GetPersonalContextFirstRunService()
-                   ->is_ambient_autofill_notice_acknowledged());
+  PrefService* prefs = autofill_client_->GetPrefs();
+  EXPECT_TRUE(prefs->GetBoolean(
+      personal_context::prefs::
+          kPersonalContextAmbientAutofillNoticeShouldBeShown));
 
   [mediator markNoticeShown];
 
-  EXPECT_TRUE(autofill_client_->GetPersonalContextFirstRunService()
-                  ->is_ambient_autofill_notice_acknowledged());
+  EXPECT_FALSE(prefs->GetBoolean(
+      personal_context::prefs::
+          kPersonalContextAmbientAutofillNoticeShouldBeShown));
   histogram_tester.ExpectTotalCount(kNoticeInteractionsHistogram, 1);
   histogram_tester.ExpectBucketCount(kNoticeInteractionsHistogram, 0, 1);
 }

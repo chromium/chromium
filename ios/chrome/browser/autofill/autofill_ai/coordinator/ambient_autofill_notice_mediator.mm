@@ -7,8 +7,8 @@
 #import <string_view>
 
 #import "base/metrics/histogram_functions.h"
+#import "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
 #import "components/autofill/ios/browser/autofill_client_ios.h"
-#import "components/personal_context/first_run/personal_context_first_run_service.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_tab_helper.h"
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/web/public/web_state.h"
@@ -92,10 +92,8 @@ enum class PopupNoticeInteractions {
   if (!client) {
     return;
   }
-  if (personal_context::PersonalContextFirstRunService* service =
-          client->GetPersonalContextFirstRunService()) {
-    service->MarkPersonalContextAmbientAutofillNoticeAsAcknowledged();
-  }
+  autofill::MarkPersonalContextAmbientAutofillNoticeAsAcknowledged(
+      client->GetPrefs());
 }
 
 @end

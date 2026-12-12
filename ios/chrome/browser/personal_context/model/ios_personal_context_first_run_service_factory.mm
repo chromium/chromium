@@ -16,7 +16,9 @@ IOSPersonalContextFirstRunServiceFactory::
     : TypedProfileKeyedServiceFactoryIOS(
           std::move(key),
           "PersonalContextFirstRunService",
-          ProfileSelection::kNoInstanceInIncognito) {
+          ProfileSelection::kNoInstanceInIncognito,
+          ServiceCreation::kCreateWithProfile,
+          TestingCreation::kNoServiceForTests) {
   DependsOn(IOSPersonalContextEligibilityServiceFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
 }

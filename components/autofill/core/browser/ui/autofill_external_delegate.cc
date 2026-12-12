@@ -65,6 +65,7 @@
 #include "components/autofill/core/browser/integrators/compose/autofill_compose_delegate.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
+#include "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
 #include "components/autofill/core/browser/metrics/autofill_in_devtools_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_util.h"
@@ -1315,10 +1316,8 @@ bool AutofillExternalDelegate::RemoveSuggestion(const Suggestion& suggestion) {
     // This suggestion type represents a notice about the usage of personal
     // context in ambient autofill. The user can acknowledge it to dismiss it.
     case SuggestionType::kPersonalContextNotice: {
-      if (personal_context::PersonalContextFirstRunService* service =
-              manager_->client().GetPersonalContextFirstRunService()) {
-        service->MarkPersonalContextAmbientAutofillNoticeAsAcknowledged();
-      }
+      MarkPersonalContextAmbientAutofillNoticeAsAcknowledged(
+          manager_->client().GetPrefs());
       return true;
     }
     case SuggestionType::kAutofillAiPrivateInferenceNotice: {

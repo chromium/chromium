@@ -25,6 +25,7 @@
 #import "components/autofill/core/browser/form_structure.h"
 #import "components/autofill/core/browser/foundations/autofill_client.h"
 #import "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
+#import "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
 #import "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #import "components/autofill/core/browser/suggestions/payments/payments_suggestion_generator_util.h"
 #import "components/autofill/core/browser/suggestions/suggestion.h"
@@ -38,7 +39,6 @@
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/password_manager/core/common/password_manager_features.h"
 #import "components/password_manager/ios/password_manager_java_script_feature.h"
-#import "components/personal_context/first_run/personal_context_first_run_service.h"
 #import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/autofill/model/autofill_ai_save_entity_prompt_model.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
@@ -943,9 +943,8 @@ void AutofillBottomSheetTabHelper::UpdateListenersForAmbientAutofillForm(
   if (!form_structure) {
     return;
   }
-  personal_context::PersonalContextFirstRunService* service =
-      manager.client().GetPersonalContextFirstRunService();
-  if (!service || !service->ShouldShowPersonalContextAmbientAutofillNotice()) {
+  if (!autofill::ShouldShowPersonalContextAmbientAutofillNotice(
+          manager.client())) {
     return;
   }
 

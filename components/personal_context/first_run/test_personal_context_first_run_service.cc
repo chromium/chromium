@@ -12,16 +12,6 @@ TestPersonalContextFirstRunService::TestPersonalContextFirstRunService() =
 TestPersonalContextFirstRunService::~TestPersonalContextFirstRunService() =
     default;
 
-void TestPersonalContextFirstRunService::
-    MarkPersonalContextAmbientAutofillNoticeAsAcknowledged() {
-  is_ambient_autofill_notice_acknowledged_ = true;
-}
-
-bool TestPersonalContextFirstRunService::
-    ShouldShowPersonalContextAmbientAutofillNotice() const {
-  return should_show_ambient_autofill_notice_;
-}
-
 void TestPersonalContextFirstRunService::RecordAmbientAutofillNoticeImpression(
     uint32_t session_id) {
   if (!last_ambient_autofill_session_id_ ||

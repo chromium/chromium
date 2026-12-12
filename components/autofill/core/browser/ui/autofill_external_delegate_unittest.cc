@@ -107,6 +107,7 @@
 #include "components/personal_context/core/mock_personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_prefs.h"
 #include "components/prefs/pref_registry_simple.h"
+#include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -5080,14 +5081,15 @@ TEST_F(AutofillExternalDelegateTest, OnSuggestionsShown_PersonalContextNotice) {
 // Tests that the personal context notice is removed and the pref is updated for
 // ambient autofill.
 TEST_F(AutofillExternalDelegateTest, RemoveSuggestion_PersonalContextNotice) {
-  EXPECT_FALSE(autofill_client()
-                   .GetPersonalContextFirstRunService()
-                   ->is_ambient_autofill_notice_acknowledged());
+  PrefService* prefs = autofill_client().GetPrefs();
+  EXPECT_TRUE(prefs->GetBoolean(
+      personal_context::prefs::
+          kPersonalContextAmbientAutofillNoticeShouldBeShown));
   EXPECT_TRUE(external_delegate().RemoveSuggestion(
       Suggestion(SuggestionType::kPersonalContextNotice)));
-  EXPECT_TRUE(autofill_client()
-                  .GetPersonalContextFirstRunService()
-                  ->is_ambient_autofill_notice_acknowledged());
+  EXPECT_FALSE(prefs->GetBoolean(
+      personal_context::prefs::
+          kPersonalContextAmbientAutofillNoticeShouldBeShown));
 }
 
 TEST_F(AutofillExternalDelegateTest,

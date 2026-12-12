@@ -49,3 +49,12 @@ PersonalContextFirstRunServiceFactory::BuildServiceInstanceForBrowserContext(
       PersonalContextEligibilityServiceFactory::GetForProfile(profile),
       profile->GetPrefs(), IdentityManagerFactory::GetForProfile(profile));
 }
+
+bool PersonalContextFirstRunServiceFactory::ServiceIsCreatedWithBrowserContext()
+    const {
+  return true;
+}
+
+bool PersonalContextFirstRunServiceFactory::ServiceIsNULLWhileTesting() const {
+  return true;
+}

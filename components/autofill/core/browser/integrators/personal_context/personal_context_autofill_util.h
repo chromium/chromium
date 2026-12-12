@@ -33,6 +33,14 @@ namespace autofill {
 class AutofillClient;
 class EntityDataManager;
 
+// Returns true if the Personal Context notice should be shown in Ambient
+// Autofill.
+bool ShouldShowPersonalContextAmbientAutofillNotice(AutofillClient& client);
+
+// Called when the user has acknowledged the Personal Context notice in Ambient
+// Autofill.
+void MarkPersonalContextAmbientAutofillNoticeAsAcknowledged(PrefService* prefs);
+
 // Returns true if the Personal Context setting should be shown in the
 // Autofill settings page.
 bool ShouldShowPersonalContextAutofillSetting(

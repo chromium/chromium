@@ -18,6 +18,7 @@
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
+#include "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/common/autofill_features.h"
@@ -91,10 +92,7 @@ TouchToFillAutofillDelegateAndroidImpl::GetNoticeToShow(
 bool TouchToFillAutofillDelegateAndroidImpl::CanShowPersonalContextNotice(
     const FormStructure& form,
     const AutofillField& field) {
-  personal_context::PersonalContextFirstRunService* first_run_service =
-      manager_->client().GetPersonalContextFirstRunService();
-  if (!first_run_service ||
-      !first_run_service->ShouldShowPersonalContextAmbientAutofillNotice()) {
+  if (!ShouldShowPersonalContextAmbientAutofillNotice(manager_->client())) {
     return false;
   }
 
@@ -230,10 +228,8 @@ void TouchToFillAutofillDelegateAndroidImpl::HideTouchToFill() {
 
 void TouchToFillAutofillDelegateAndroidImpl::
     OnPersonalContextNoticeAcknowledged() {
-  if (personal_context::PersonalContextFirstRunService* service =
-          manager_->client().GetPersonalContextFirstRunService()) {
-    service->MarkPersonalContextAmbientAutofillNoticeAsAcknowledged();
-  }
+  MarkPersonalContextAmbientAutofillNoticeAsAcknowledged(
+      manager_->client().GetPrefs());
 }
 
 void TouchToFillAutofillDelegateAndroidImpl::

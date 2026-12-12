@@ -37,7 +37,9 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/personal_context/core/mock_personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_prefs.h"
+#include "components/personal_context/core/personal_context_types.h"
 #include "components/strings/grit/components_strings.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -350,6 +352,23 @@ class AutofillAiSuggestionGeneratorTest : public testing::Test {
     return suggestions;
   }
 
+  // Makes `ShouldShowPersonalContextAmbientAutofillNotice()` return
+  // `should_show` by making the account eligible, turning the Autofill
+  // settings toggle on and setting the notice pref.
+  void SetShouldShowAmbientAutofillNotice(bool should_show) {
+    ON_CALL(eligibility_service_, GetEligibilityState())
+        .WillByDefault(Return(
+            personal_context::PersonalContextEligibilityState::kEligible));
+    client().set_personal_context_eligibility_service(&eligibility_service_);
+    client().GetPrefs()->SetBoolean(
+        personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
+        true);
+    client().GetPrefs()->SetBoolean(
+        personal_context::prefs::
+            kPersonalContextAmbientAutofillNoticeShouldBeShown,
+        should_show);
+  }
+
   TestAutofillClient& client() { return autofill_client_; }
   AutofillAiSuggestionGenerator& generator() { return *generator_; }
   EntityDataManager& edm() { return *autofill_client_.GetEntityDataManager(); }
@@ -378,6 +397,8 @@ class AutofillAiSuggestionGeneratorTest : public testing::Test {
   AutofillWebDataServiceTestHelper webdata_helper_{
       std::make_unique<EntityTable>()};
   NiceMock<MockAutofillAiPersonalContextAccessManager> pcontext_manager_;
+  NiceMock<personal_context::MockPersonalContextEligibilityService>
+      eligibility_service_;
   TestAutofillClient autofill_client_;
   std::vector<EntityInstance> entities_;
   std::optional<FormStructure> form_structure_;
@@ -1901,9 +1922,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
       {.record_type = EntityInstance::RecordType::kPersonalContext})});
   SetForm({FLIGHT_RESERVATION_FLIGHT_NUMBER});
 
-  client()
-      .GetPersonalContextFirstRunService()
-      ->set_should_show_ambient_autofill_notice(true);
+  SetShouldShowAmbientAutofillNotice(true);
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(
       CreateAutofillAiFillingSuggestions(field(0)),
@@ -1924,9 +1943,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
       {.record_type = EntityInstance::RecordType::kLocal})});
   SetForm({FLIGHT_RESERVATION_FLIGHT_NUMBER});
 
-  client()
-      .GetPersonalContextFirstRunService()
-      ->set_should_show_ambient_autofill_notice(true);
+  SetShouldShowAmbientAutofillNotice(true);
 
   EXPECT_THAT(
       CreateAutofillAiFillingSuggestions(field(0)),
@@ -1942,9 +1959,7 @@ TEST_F(AutofillAiSuggestionGeneratorTest,
       {.record_type = EntityInstance::RecordType::kPersonalContext})});
   SetForm({FLIGHT_RESERVATION_FLIGHT_NUMBER});
 
-  client()
-      .GetPersonalContextFirstRunService()
-      ->set_should_show_ambient_autofill_notice(false);
+  SetShouldShowAmbientAutofillNotice(false);
 
   EXPECT_THAT(
       CreateAutofillAiFillingSuggestions(field(0)),
@@ -2925,9 +2940,7 @@ TEST_F(AutofillAiPrivateInferenceNoticeSuggestionGeneratorTest,
       {.record_type = EntityInstance::RecordType::kPersonalContext})});
   SetForm({FLIGHT_RESERVATION_FLIGHT_NUMBER});
 
-  client()
-      .GetPersonalContextFirstRunService()
-      ->set_should_show_ambient_autofill_notice(true);
+  SetShouldShowAmbientAutofillNotice(true);
 
   std::vector<Suggestion> suggestions =
       CreateAutofillAiFillingSuggestions(field(0));

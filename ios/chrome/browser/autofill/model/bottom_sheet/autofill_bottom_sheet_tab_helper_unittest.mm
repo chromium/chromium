@@ -29,7 +29,11 @@
 #import "components/autofill/ios/common/features.h"
 #import "components/infobars/core/infobar.h"
 #import "components/infobars/core/infobar_manager.h"
+#import "components/personal_context/core/mock_personal_context_eligibility_service.h"
+#import "components/personal_context/core/personal_context_prefs.h"
+#import "components/personal_context/core/personal_context_types.h"
 #import "components/personal_context/first_run/test_personal_context_first_run_service.h"
+#import "components/prefs/pref_service.h"
 #import "ios/chrome/browser/autofill/model/autofill_ai_save_entity_prompt_model.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/save_card_bottom_sheet_model.h"
@@ -91,8 +95,20 @@ class TestChromeAutofillClientIOS : public autofill::ChromeAutofillClientIOS {
     mock_ai_manager_ = ai_manager;
   }
 
+  personal_context::PersonalContextEligibilityService*
+  GetPersonalContextEligibilityService() const override {
+    return eligibility_service_;
+  }
+
+  void SetPersonalContextEligibilityService(
+      personal_context::PersonalContextEligibilityService* service) {
+    eligibility_service_ = service;
+  }
+
  private:
   raw_ptr<autofill::AutofillAiManager> mock_ai_manager_ = nullptr;
+  raw_ptr<personal_context::PersonalContextEligibilityService>
+      eligibility_service_ = nullptr;
 };
 
 }  // namespace
@@ -383,13 +399,23 @@ class AutofillBottomSheetTabHelperTest : public PlatformTest {
     ON_CALL(*mock_ai_manager_, GetSuggestions)
         .WillByDefault(Return(suggestions));
 
-    personal_context::TestPersonalContextFirstRunService* first_run_service =
-        static_cast<personal_context::TestPersonalContextFirstRunService*>(
-            IOSPersonalContextFirstRunServiceFactory::GetForProfile(
-                profile_.get()));
-    ASSERT_NE(first_run_service, nullptr);
-    first_run_service->set_should_show_ambient_autofill_notice(
-        should_show_ambient_notice);
+    SetShouldShowAmbientAutofillNotice(should_show_ambient_notice);
+  }
+
+  // Makes `ShouldShowPersonalContextAmbientAutofillNotice()` return
+  // `should_show` by making the account eligible, turning the Autofill
+  // settings toggle on and setting the notice pref.
+  void SetShouldShowAmbientAutofillNotice(bool should_show) {
+    ON_CALL(mock_eligibility_service_, GetEligibilityState())
+        .WillByDefault(Return(
+            personal_context::PersonalContextEligibilityState::kEligible));
+    profile_->GetPrefs()->SetBoolean(
+        personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
+        true);
+    profile_->GetPrefs()->SetBoolean(
+        personal_context::prefs::
+            kPersonalContextAmbientAutofillNoticeShouldBeShown,
+        should_show);
   }
 
   // Installs an idempotent JavaScript spy in the main frame's bottom sheet
@@ -511,6 +537,15 @@ class AutofillBottomSheetTabHelperTest : public PlatformTest {
             autofill::StrikeDatabaseFactory::GetForProfile(profile_.get()));
     static_cast<TestChromeAutofillClientIOS*>(autofill_client_.get())
         ->SetMockAiManager(mock_ai_manager_.get());
+
+    // The account is not eligible for Personal Context by default. Tests opt
+    // in via `SetShouldShowAmbientAutofillNotice()`.
+    ON_CALL(mock_eligibility_service_, GetEligibilityState())
+        .WillByDefault(
+            Return(personal_context::PersonalContextEligibilityState::
+                       kDisabledNotEligible));
+    static_cast<TestChromeAutofillClientIOS*>(autofill_client_.get())
+        ->SetPersonalContextEligibilityService(&mock_eligibility_service_);
   }
 
   ~AutofillBottomSheetTabHelperTest() override {
@@ -526,6 +561,8 @@ class AutofillBottomSheetTabHelperTest : public PlatformTest {
   web::ScopedTestingWebClient web_client_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<web::WebState> web_state_;
+  NiceMock<personal_context::MockPersonalContextEligibilityService>
+      mock_eligibility_service_;
   std::unique_ptr<autofill::AutofillClient> autofill_client_;
   std::unique_ptr<autofill::MockAutofillAiManager> mock_ai_manager_;
   raw_ptr<AutofillBottomSheetTabHelper> helper_;
@@ -1346,12 +1383,7 @@ TEST_F(AutofillBottomSheetTabHelperTest,
       autofill::EntityInstance::RecordType::kPersonalContext;
   entity_manager->SetPersonalContextEntitiesForTesting(
       {autofill::test::GetPassportEntityInstance(entity_options)});
-  personal_context::TestPersonalContextFirstRunService* first_run_service =
-      static_cast<personal_context::TestPersonalContextFirstRunService*>(
-          IOSPersonalContextFirstRunServiceFactory::GetForProfile(
-              profile_.get()));
-  ASSERT_NE(first_run_service, nullptr);
-  first_run_service->set_should_show_ambient_autofill_notice(true);
+  SetShouldShowAmbientAutofillNotice(true);
 
   autofill::AutofillDriverIOS* main_driver =
       autofill::AutofillDriverIOS::FromWebStateAndWebFrame(web_state_.get(),

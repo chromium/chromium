@@ -22,23 +22,13 @@ class TestPersonalContextFirstRunService
   ~TestPersonalContextFirstRunService() override;
 
   // PersonalContextFirstRunService:
-  void MarkPersonalContextAmbientAutofillNoticeAsAcknowledged() override;
-  bool ShouldShowPersonalContextAmbientAutofillNotice() const override;
   void RecordAmbientAutofillNoticeImpression(uint32_t session_id) override;
 
-  void set_should_show_ambient_autofill_notice(bool should_show) {
-    should_show_ambient_autofill_notice_ = should_show;
-  }
-  bool is_ambient_autofill_notice_acknowledged() const {
-    return is_ambient_autofill_notice_acknowledged_;
-  }
   int ambient_autofill_notice_impressions() const {
     return ambient_autofill_notice_impressions_;
   }
 
  private:
-  bool should_show_ambient_autofill_notice_ = false;
-  bool is_ambient_autofill_notice_acknowledged_ = false;
   int ambient_autofill_notice_impressions_ = 0;
   std::optional<uint32_t> last_ambient_autofill_session_id_;
 };

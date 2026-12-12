@@ -7,9 +7,6 @@
 #include <utility>
 
 #include "base/functional/bind.h"
-#include "base/metrics/histogram_functions.h"
-#include "base/time/time.h"
-#include "components/personal_context/core/personal_context_eligibility_service.h"
 #include "components/personal_context/core/personal_context_features.h"
 #include "components/personal_context/core/personal_context_prefs.h"
 #include "components/prefs/pref_service.h"
@@ -17,21 +14,6 @@
 namespace personal_context {
 
 namespace {
-
-bool AreServicesAvailableAndAccountEligibleForPersonalIntelligence(
-    PersonalContextEligibilityService* eligibility_service,
-    PrefService* pref_service) {
-  if (!eligibility_service || !pref_service) {
-    return false;
-  }
-
-  if (eligibility_service->GetEligibilityState() !=
-      PersonalContextEligibilityState::kEligible) {
-    // Account not eligible.
-    return false;
-  }
-  return true;
-}
 
 void ResetNoticePrefs(PrefService* pref_service) {
   if (!pref_service) {
@@ -69,36 +51,6 @@ void PersonalContextFirstRunServiceImpl::OnPrimaryAccountChanged(
     ResetNoticePrefs(pref_service_);
     last_logged_ambient_autofill_session_id_ = std::nullopt;
   }
-}
-
-void PersonalContextFirstRunServiceImpl::
-    MarkPersonalContextAmbientAutofillNoticeAsAcknowledged() {
-  if (pref_service_) {
-    int count = pref_service_->GetInteger(
-        prefs::kPersonalContextAmbientAutofillNoticeImpressionCount);
-    base::UmaHistogramCounts100(
-        "PersonalContext.NoticeImpressionsBeforeAck.AmbientAutofill", count);
-    pref_service_->ClearPref(
-        prefs::kPersonalContextAmbientAutofillNoticeImpressionCount);
-
-    pref_service_->SetBoolean(
-        prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, false);
-    pref_service_->SetTime(prefs::kAmbientAutofillNoticeAcknowledgedTimestamp,
-                           base::Time::Now());
-  }
-}
-
-bool PersonalContextFirstRunServiceImpl::
-    ShouldShowPersonalContextAmbientAutofillNotice() const {
-  if (!AreServicesAvailableAndAccountEligibleForPersonalIntelligence(
-          eligibility_service_, pref_service_)) {
-    return false;
-  }
-
-  return pref_service_->GetBoolean(
-             prefs::kPersonalContextInAutofillSettingsToggleStatus) &&
-         pref_service_->GetBoolean(
-             prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown);
 }
 
 void PersonalContextFirstRunServiceImpl::RecordAmbientAutofillNoticeImpression(

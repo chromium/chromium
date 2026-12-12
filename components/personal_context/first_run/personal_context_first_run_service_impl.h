@@ -33,8 +33,6 @@ class PersonalContextFirstRunServiceImpl
   ~PersonalContextFirstRunServiceImpl() override;
 
   // PersonalContextFirstRunService:
-  void MarkPersonalContextAmbientAutofillNoticeAsAcknowledged() override;
-  bool ShouldShowPersonalContextAmbientAutofillNotice() const override;
   void RecordAmbientAutofillNoticeImpression(uint32_t session_id) override;
 
   // signin::IdentityManager::Observer:
