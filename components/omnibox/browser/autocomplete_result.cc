@@ -420,11 +420,11 @@ void AutocompleteResult::AppendMatches(const ACMatches& matches) {
     // IPH matches intentionally append trailing whitespace to their `contents`
     // in order to visually space it from their `iph_link_text`.
     if (match.iph_type == IphType::kNone) {
-      DCHECK_EQ(AutocompleteMatch::SanitizeString(match.contents),
+      DCHECK_EQ(AutocompleteInput::SanitizeString(match.contents),
                 match.contents)
           << debug_stream.str();
     }
-    DCHECK_EQ(AutocompleteMatch::SanitizeString(match.description),
+    DCHECK_EQ(AutocompleteInput::SanitizeString(match.description),
               match.description)
         << debug_stream.str();
     const bool valid_destination_url =

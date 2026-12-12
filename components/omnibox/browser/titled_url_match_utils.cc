@@ -12,6 +12,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/bookmarks/browser/titled_url_node.h"
+#include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_classification.h"
 #include "components/omnibox/browser/autocomplete_scoring_signals_annotator.h"
@@ -51,11 +52,11 @@ AutocompleteMatch TitledUrlMatchToAutocompleteMatch(
     const AutocompleteSchemeClassifier& scheme_classifier,
     const AutocompleteInput& input,
     const std::u16string& fixed_up_input_text) {
-  const std::u16string title = AutocompleteMatch::SanitizeString(
+  const std::u16string title = AutocompleteInput::SanitizeString(
       titled_url_match.node->GetTitledUrlNodeTitle());
   const GURL& url = titled_url_match.node->GetTitledUrlNodeUrl();
   const std::u16string path =
-      AutocompleteMatch::SanitizeString(ConcatAncestorsTitles(
+      AutocompleteInput::SanitizeString(ConcatAncestorsTitles(
           titled_url_match.node->GetTitledUrlNodeAncestorTitles()));
 
   // The AutocompleteMatch we construct is non-deletable because the only way to

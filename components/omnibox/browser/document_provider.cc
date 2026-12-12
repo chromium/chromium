@@ -802,7 +802,7 @@ ACMatches DocumentProvider::ParseDocumentSearchResults(
         std::u16string(), /*keep_search_intent_params=*/false);
 
     match.contents =
-        AutocompleteMatch::SanitizeString(base::UTF8ToUTF16(title));
+        AutocompleteInput::SanitizeString(base::UTF8ToUTF16(title));
     match.contents_class = Classify(match.contents, input_.text());
     const base::DictValue* metadata = result.FindDict("metadata");
     if (metadata) {

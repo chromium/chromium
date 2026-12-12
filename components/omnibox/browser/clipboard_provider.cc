@@ -606,7 +606,7 @@ bool ClipboardProvider::UpdateClipboardTextContent(
       search_args, url_service->search_terms_data()));
 
   match->destination_url = result;
-  match->contents.assign(AutocompleteMatch::SanitizeString(text));
+  match->contents.assign(AutocompleteInput::SanitizeString(text));
   if (!match->contents.empty())
     match->contents_class.push_back({0, ACMatchClassification::NONE});
 

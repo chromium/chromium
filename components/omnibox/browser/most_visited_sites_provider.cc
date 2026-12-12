@@ -117,7 +117,7 @@ AutocompleteMatch BuildMatch(AutocompleteProvider* provider,
                                              ACMatchClassification::NONE,
                                              ACMatchClassification::URL);
 
-  match.description = AutocompleteMatch::SanitizeString(description);
+  match.description = AutocompleteInput::SanitizeString(description);
   match.description_class = ClassifyTermMatches({}, match.description.length(),
                                                 ACMatchClassification::NONE,
                                                 ACMatchClassification::NONE);

@@ -63,7 +63,7 @@ std::u16string GetMatchContentsForOnDeviceTailSuggestion(
   std::u16string sanitized_input;
 
   base::TrimWhitespace(input_text, base::TRIM_TRAILING, &sanitized_input);
-  sanitized_input = AutocompleteMatch::SanitizeString(sanitized_input);
+  sanitized_input = AutocompleteInput::SanitizeString(sanitized_input);
 
   if (!base::StartsWith(sanitized_suggestion, sanitized_input,
                         base::CompareCase::SENSITIVE)) {
@@ -341,7 +341,7 @@ AutocompleteMatch BaseSearchProvider::CreateOnDeviceSearchSuggestion(
     match_type = omnibox::AutocompleteMatchType::kSearchSuggestTail;
     suggest_type = omnibox::TYPE_TAIL;
     std::u16string sanitized_suggestion =
-        AutocompleteMatch::SanitizeString(suggestion);
+        AutocompleteInput::SanitizeString(suggestion);
     match_contents = GetMatchContentsForOnDeviceTailSuggestion(
         input.text(), sanitized_suggestion);
 

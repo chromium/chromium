@@ -1151,7 +1151,7 @@ AutocompleteMatch HistoryURLProvider::HistoryMatchToACMatch(
       ACMatchClassification::URL | ACMatchClassification::MATCH,
       ACMatchClassification::URL);
 
-  match.description = AutocompleteMatch::SanitizeString(info.title());
+  match.description = AutocompleteInput::SanitizeString(info.title());
   match.description_class =
       ClassifyDescription(params.input.text(), match.description);
 

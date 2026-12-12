@@ -453,7 +453,7 @@ AutocompleteMatch ZeroSuggestProvider::NavigationToMatch(
                                              ACMatchClassification::URL);
 
   match.description =
-      AutocompleteMatch::SanitizeString(navigation.description());
+      AutocompleteInput::SanitizeString(navigation.description());
   match.description_class = ClassifyTermMatches({}, match.description.length(),
                                                 ACMatchClassification::NONE,
                                                 ACMatchClassification::NONE);

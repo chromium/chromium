@@ -187,10 +187,10 @@ UnscopedExtensionProviderDelegateImpl::CreateAutocompleteMatch(
   // Prevents DCHECK in `SplitKeywordFromInput` in AutocompleteInput which
   // assumes leading whitespace is trimmed.
   base::TrimWhitespace(
-      AutocompleteMatch::SanitizeString(base::UTF8ToUTF16(suggestion.content)),
+      AutocompleteInput::SanitizeString(base::UTF8ToUTF16(suggestion.content)),
       base::TRIM_LEADING, &trimmed_suggestion_content);
   match.fill_into_edit = trimmed_suggestion_content;
-  match.contents = AutocompleteMatch::SanitizeString(
+  match.contents = AutocompleteInput::SanitizeString(
       base::UTF8ToUTF16(suggestion.description));
   match.contents_class.emplace_back(0, ACMatchClassification::DIM);
   match.transition = ui::PAGE_TRANSITION_GENERATED;
