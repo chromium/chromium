@@ -577,6 +577,8 @@ AutofillAgent::AutofillAgent(
 #endif
 {
   render_frame->GetWebFrame()->SetAutofillClient(this);
+  hide_popup_on_scroll_timer_.SetTaskRunner(
+      render_frame->GetTaskRunner(blink::TaskType::kInternalUserInteraction));
   if (password_autofill_agent_) {
     password_autofill_agent_->Init(this);
   }
@@ -642,7 +644,7 @@ void AutofillAgent::Reset() {
   process_forms_after_dynamic_change_timer_.Stop();
   process_forms_form_extraction_timer_.Stop();
   process_forms_form_extraction_with_response_timer_.Stop();
-  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
+  hide_popup_on_scroll_timer_.Stop();
   form_tracker_->ResetLastInteractedElements();
   form_tracker_->OnFormNoLongerSubmittable();
   ObserveCaret(WebElement());
@@ -688,7 +690,7 @@ void AutofillAgent::DidChangeScrollOffset(
        !ShouldHidePopupOnScroll(scroll_type))) {
     return;
   }
-  if (hide_popup_on_scroll_weak_factory_.HasWeakPtrs()) {
+  if (hide_popup_on_scroll_timer_.IsRunning()) {
     // To prevent flooding the browser process with HidePopup() messages, ignore
     // scroll events while HidePopupOnScroll() is already pending.
     return;
@@ -696,13 +698,10 @@ void AutofillAgent::DidChangeScrollOffset(
   // Defer scroll handling so it cannot synchronously mutate the DOM (e.g. via
   // ClearPreviewedForm()) and dispatch JS while Blink is mid-scroll or
   // mid-layout (see crbug.com/589800520).
-  if (auto* render_frame = unsafe_render_frame()) {
-    render_frame->GetTaskRunner(blink::TaskType::kInternalUserInteraction)
-        ->PostTask(
-            FROM_HERE,
-            base::BindOnce(&AutofillAgent::HidePopupOnScroll,
-                           hide_popup_on_scroll_weak_factory_.GetWeakPtr()));
-  }
+  hide_popup_on_scroll_timer_.Start(
+      FROM_HERE, base::TimeDelta(),
+      base::BindOnce(&AutofillAgent::HidePopupOnScroll,
+                     base::Unretained(this)));
 }
 
 std::optional<FormData> AutofillAgent::ExtractFormData(
@@ -969,8 +968,8 @@ void AutofillAgent::OnDestruct() {
   if (custom_form_control_agent_) {
     custom_form_control_agent_->OnDestruct();
   }
+  hide_popup_on_scroll_timer_.Stop();
   weak_ptr_factory_.InvalidateWeakPtrs();
-  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
 #if !BUILDFLAG(IS_ANDROID)
   javascript_autofill_tracker_.Reset();
 #endif
@@ -2149,7 +2148,7 @@ void AutofillAgent::OnMaybeMadeSuggestionsVisible() {
   // Pending HidePopup() calls must be canceled so that a newly shown popup
   // isn't hidden right away. If the browser decides not to display new
   // suggestions, it is responsible for hiding any existing popup.
-  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
+  hide_popup_on_scroll_timer_.Stop();
   popup_state_.maybe_visible_ = true;
 }
 
@@ -2158,6 +2157,7 @@ void AutofillAgent::HidePopup() {
     return;
   }
   popup_state_.Reset();
+  hide_popup_on_scroll_timer_.Stop();
 
   // The keyboard accessory has a separate, more complex hiding logic.
   if (config_.uses_keyboard_accessory_for_suggestions) {
