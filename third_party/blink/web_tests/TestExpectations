@@ -8858,3 +8858,6 @@ crbug.com/592334484 [ Mac ] virtual/threaded/external/wpt/css/css-navigation/ten
 
 # Gardener 2026-12-09
 crbug.com/595204218 [ Debug Linux ] external/wpt/webdriver/tests/classic/fullscreen_window/stress.py [ Failure Pass ]
+
+# Gardener 2026-12-11
+crbug.com/590031659 [ Linux ] external/wpt/webrtc/protocol/handover-torture.html [ Crash Failure Pass Timeout ]
