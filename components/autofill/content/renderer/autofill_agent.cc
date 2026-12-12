@@ -633,7 +633,7 @@ void AutofillAgent::DidCreateDocumentElement() {
 void AutofillAgent::Reset() {
   // Navigation to a new page or a page refresh.
   last_queried_element_id_ = {};
-  is_popup_possibly_visible_ = false;
+  popup_state_.Reset();
   form_cache_.Reset();
   button_titles_cache_.clear();
   is_dom_content_loaded_ = false;
@@ -682,7 +682,8 @@ void AutofillAgent::DidDispatchDOMContentLoadedEvent() {
 void AutofillAgent::DidChangeScrollOffset(
     blink::mojom::ScrollType scroll_type) {
   if (config_.focus_requires_scroll) {
-    if (ShouldHidePopupOnScroll(scroll_type) && is_popup_possibly_visible_ &&
+    if (ShouldHidePopupOnScroll(scroll_type) &&
+        popup_state_.is_maybe_visible() &&
         !hide_popup_on_scroll_weak_factory_.HasWeakPtrs()) {
       // Defer HidePopup() so scroll handling cannot synchronously mutate DOM
       // (e.g. via ClearPreviewedForm()) and dispatch JS while Blink is
@@ -785,7 +786,7 @@ void AutofillAgent::DidChangeScrollOffsetImpl() {
   WebFormControlElement element =
       document.FocusedElement().DynamicTo<WebFormControlElement>();
   if (!element || config_.focus_requires_scroll ||
-      !is_popup_possibly_visible_) {
+      !popup_state_.is_maybe_visible()) {
     return;
   }
 
@@ -1085,8 +1086,7 @@ void AutofillAgent::OnTextFieldValueChanged(
   if (password_generation_agent_ && input_element &&
       password_generation_agent_->TextDidChangeInTextField(input_element,
                                                            form_cache)) {
-    hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
-    is_popup_possibly_visible_ = true;
+    OnMaybeMadeSuggestionsVisible();
     return;
   }
 
@@ -1172,7 +1172,7 @@ void AutofillAgent::OpenTextDataListChooser(const WebInputElement& element) {
 void AutofillAgent::DataListOptionsChanged(const WebInputElement& element) {
   DCHECK(form_util::MaybeWasOwnedByFrame(element, unsafe_render_frame()));
 
-  if (!element.GetDocument() || !is_popup_possibly_visible_ ||
+  if (!element.GetDocument() || !popup_state_.is_maybe_visible() ||
       !element.Focused()) {
     return;
   }
@@ -1193,7 +1193,7 @@ void AutofillAgent::BatchDataListOptionChange(FieldRendererId element_id) {
       form_util::GetFormControlByRendererId(GetDocument(), element_id)
           .DynamicTo<WebInputElement>();
   if (!input_element || !input_element.GetDocument() ||
-      !is_popup_possibly_visible_ || !input_element.Focused()) {
+      !popup_state_.is_maybe_visible() || !input_element.Focused()) {
     return;
   }
   ClearPreviewedForm();
@@ -1797,8 +1797,7 @@ void AutofillAgent::ShowSuggestions(
         password_generation_agent_ &&
         password_generation_agent_->ShowPasswordGenerationSuggestions(
             input_element, form_cache)) {
-      hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
-      is_popup_possibly_visible_ = true;
+      OnMaybeMadeSuggestionsVisible();
       if (!config_.keyboard_accessory_uses_dynamic_positioning) {
         return;
       }
@@ -1828,8 +1827,7 @@ void AutofillAgent::ShowSuggestions(
     return;
   }
 
-  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
-  is_popup_possibly_visible_ = true;
+  OnMaybeMadeSuggestionsVisible();
   if (auto* autofill_driver = unsafe_autofill_driver()) {
     autofill_driver->AskForValuesToFill(form, field.renderer_id(),
                                         GetCaretBounds(), trigger_source,
@@ -1854,8 +1852,7 @@ void AutofillAgent::ShowSuggestionsForContentEditable(
   }
 
   if (auto* autofill_driver = unsafe_autofill_driver()) {
-    hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
-    is_popup_possibly_visible_ = true;
+    OnMaybeMadeSuggestionsVisible();
     autofill_driver->AskForValuesToFill(*form, field.renderer_id(),
                                         GetCaretBounds(), trigger_source,
                                         std::nullopt);
@@ -2148,11 +2145,19 @@ gfx::Rect AutofillAgent::GetCaretBounds() const {
   return gfx::Rect();
 }
 
+void AutofillAgent::OnMaybeMadeSuggestionsVisible() {
+  // Pending HidePopup() calls must be canceled so that a newly shown popup
+  // isn't hidden right away. If the browser decides not to display new
+  // suggestions, it is responsible for hiding any existing popup.
+  hide_popup_on_scroll_weak_factory_.InvalidateWeakPtrs();
+  popup_state_.maybe_visible_ = true;
+}
+
 void AutofillAgent::HidePopup() {
-  if (!is_popup_possibly_visible_) {
+  if (!popup_state_.is_maybe_visible()) {
     return;
   }
-  is_popup_possibly_visible_ = false;
+  popup_state_.Reset();
 
   // The keyboard accessory has a separate, more complex hiding logic.
   if (config_.uses_keyboard_accessory_for_suggestions) {

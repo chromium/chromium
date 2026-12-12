@@ -478,6 +478,10 @@ class AutofillAgent : public content::RenderFrameObserver,
       blink::WebDocument document,
       FormRendererId form_id);
 
+  // Must be called whenever the browser may have displayed Autofill
+  // suggestions.
+  void OnMaybeMadeSuggestionsVisible();
+
   // Hides any currently showing Autofill popup.
   void HidePopup();
 
@@ -516,10 +520,24 @@ class AutofillAgent : public content::RenderFrameObserver,
   std::vector<std::pair<FieldRendererId, blink::WebAutofillState>>
       previewed_elements_;
 
-  // Whether the Autofill popup is possibly visible.  This is tracked as a
-  // performance improvement, so that the IPC channel isn't flooded with
-  // messages to close the Autofill popup when it can't possibly be showing.
-  bool is_popup_possibly_visible_ = false;
+  class {
+   public:
+    // Whether the Autofill popup is possibly visible. This serves two purposes:
+    // - As a performance improvement so that the browser process isn't flooded
+    //   with HidePopup() calls when no popup is visible.
+    // - Cancel pending HidePopup() triggered asynchronously by
+    //   DidChangeScrollOffset().
+    //
+    // It is not fully reliable though because the browser may effectively
+    // process AskForValuesToFill() and HidePopup() in the wrong order. See
+    // crbug.com/595576258.
+    bool is_maybe_visible() const { return maybe_visible_; }
+    void Reset() { *this = {}; }
+
+   private:
+    friend void AutofillAgent::OnMaybeMadeSuggestionsVisible();
+    bool maybe_visible_ = false;
+  } popup_state_;
 
   bool last_left_mouse_down_or_gesture_tap_in_node_caused_focus_ = false;
 

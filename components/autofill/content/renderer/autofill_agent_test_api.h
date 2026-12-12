@@ -52,7 +52,7 @@ class AutofillAgentTestApi {
   }
 
   bool is_popup_possibly_visible() const {
-    return agent_->is_popup_possibly_visible_;
+    return agent_->popup_state_.is_maybe_visible();
   }
 
   void TextFieldValueChanged(const blink::WebFormControlElement& element) {
