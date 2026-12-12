@@ -2306,7 +2306,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/fastfloat/fast_float.git' + '@' + '7b546290044a3ad1f44ca7a36f42356048cc4f57',
 
   'src/third_party/federated_compute/src':
-    Var('chromium_git') + '/external/github.com/google-parfait/federated-compute.git' + '@' + '7ca6978e4d083be3d334c18bf5d0d3f6aac340f8',
+    Var('chromium_git') + '/external/github.com/google-parfait/federated-compute.git' + '@' + '292322fcb04d3f9d3f7f5f03bd58d33cbd0ce57f',
 
   'src/third_party/ffmpeg':
     Var('chromium_git') + '/chromium/third_party/ffmpeg.git' + '@' + Var('ffmpeg_revision'),
