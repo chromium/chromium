@@ -1,4 +1,4 @@
-// Copyright 2022 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
@@ -12,12 +12,13 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
-#include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/test/fake_os_integration_manager.h"
+#include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/web_app_icon_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
+#include "chrome/browser/web_applications/test/web_app_test.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_constants.h"
@@ -29,17 +30,25 @@
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
 #include "components/webapps/browser/install_result_code.h"
-#include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
 using base::BucketsAre;
 
 namespace web_app {
+namespace {
 
-class InstallFromInfoCommandTest : public WebAppBrowserTestBase {
+class InstallFromInfoCommandTest : public WebAppTest {
  public:
   InstallFromInfoCommandTest() = default;
+
+  void SetUp() override {
+    WebAppTest::SetUp();
+    test::AwaitStartWebAppProviderAndSubsystems(profile());
+  }
+
+  WebAppProvider& provider() { return *WebAppProvider::GetForTest(profile()); }
+
   OrderedSizeToBitmap ReadIcons(const webapps::AppId& app_id,
                                 IconPurpose purpose,
                                 const SortedSizesPx& sizes_px) {
@@ -57,7 +66,7 @@ class InstallFromInfoCommandTest : public WebAppBrowserTestBase {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest, SuccessInstall) {
+TEST_F(InstallFromInfoCommandTest, SuccessInstall) {
   base::HistogramTester tester;
   auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("http://test.com/path"));
@@ -106,7 +115,7 @@ IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest, SuccessInstall) {
   EXPECT_TRUE(ContainsOneIconOfEachSize(icon_bitmaps));
 }
 
-IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest, InstallWithParams) {
+TEST_F(InstallFromInfoCommandTest, InstallWithParams) {
   auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("http://test.com/path"));
   info->title = u"Test name";
@@ -140,8 +149,7 @@ IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest, InstallWithParams) {
             proto::os_state::RunOnOsLogin::MODE_NOT_RUN);
 }
 
-IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest,
-                       TrustedInstallPopulatesTrustedIcons) {
+TEST_F(InstallFromInfoCommandTest, TrustedInstallPopulatesTrustedIcons) {
   auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("http://test.com/path"));
   info->title = u"Test name";
@@ -174,4 +182,5 @@ IN_PROC_BROWSER_TEST_F(InstallFromInfoCommandTest,
             web_app->stored_trusted_icon_sizes(IconPurpose::ANY).size());
 }
 
+}  // namespace
 }  // namespace web_app
