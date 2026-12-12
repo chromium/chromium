@@ -1,0 +1,302 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #import=//resources/cr_elements/cr_shared_vars.css.js
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+:host {
+  display: block;
+}
+
+.card-root {
+  background: var(--cr-card-background-color);
+  border: 1px solid var(--cr-separator-color);
+  border-radius: var(--cr-card-border-radius, 12px);
+  box-shadow: var(--cr-card-shadow);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.card-header {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+
+.title-group {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-title {
+  color: var(--cr-primary-text-color);
+  font-family: 'Google Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+  margin: 0;
+}
+
+.status-badge {
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  padding: 2px 8px;
+}
+
+.status-active {
+  background: rgba(24, 128, 56, 0.14);
+  color: #137333;
+}
+
+.status-waiting {
+  background: rgba(234, 134, 0, 0.16);
+  color: #9a5400;
+}
+
+.status-winding-down {
+  background: var(--cr-hover-background-color, rgba(95, 99, 104, 0.14));
+  color: var(--cr-secondary-text-color);
+}
+
+@media (prefers-color-scheme: dark) {
+  .status-active {
+    background: rgba(129, 201, 149, 0.18);
+    color: #81c995;
+  }
+
+  .status-waiting {
+    background: rgba(253, 214, 99, 0.18);
+    color: #fdd663;
+  }
+}
+
+.activity-date {
+  color: var(--cr-secondary-text-color);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.card-summary {
+  color: var(--cr-primary-text-color);
+  font-size: 13px;
+  line-height: 19px;
+  margin: 0;
+}
+
+.user-focus {
+  align-items: baseline;
+  background: var(--cr-fallback-color-surface1, rgba(60, 64, 67, 0.05));
+  border-inline-start: 3px solid var(--cr-link-color);
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px;
+  border-start-end-radius: 8px;
+  border-end-end-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  gap: 6px;
+  line-height: 18px;
+  padding: 6px 10px;
+}
+
+.focus-label {
+  color: var(--cr-secondary-text-color);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+
+.focus-text {
+  color: var(--cr-primary-text-color);
+}
+
+.card-section {
+  border-top: 1px solid var(--cr-separator-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+}
+
+.section-heading {
+  align-items: center;
+  color: var(--cr-secondary-text-color);
+  display: flex;
+  font-size: 11px;
+  font-weight: 600;
+  gap: 6px;
+  letter-spacing: 0.04em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.section-count {
+  background: var(--cr-link-color);
+  border-radius: 999px;
+  color: var(--cr-fallback-color-on-primary, #fff);
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 6px;
+}
+
+.action-list,
+.highlight-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.action-item {
+  align-items: flex-start;
+  display: flex;
+  font-size: 13px;
+  gap: 8px;
+  line-height: 18px;
+}
+
+.action-type-badge {
+  background: color-mix(in srgb, var(--cr-link-color) 14%, transparent);
+  border-radius: 4px;
+  color: var(--cr-link-color);
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  margin-top: 1px;
+  padding: 1px 6px;
+}
+
+.action-body {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.highlight-item {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 13px;
+  gap: 4px 6px;
+  line-height: 18px;
+  padding-inline-start: 12px;
+  position: relative;
+}
+
+.highlight-item::before {
+  color: var(--cr-secondary-text-color);
+  content: '\2022';
+  inset-inline-start: 0;
+  position: absolute;
+}
+
+.citation-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.citation-chip {
+  align-items: center;
+  background: var(--cr-fallback-color-surface1, rgba(60, 64, 67, 0.06));
+  border: 1px solid var(--cr-separator-color);
+  border-radius: 999px;
+  color: var(--cr-link-color);
+  display: inline-flex;
+  font-size: 11.5px;
+  gap: 4px;
+  line-height: 16px;
+  max-width: 240px;
+  padding-block: 1px;
+  padding-inline: 6px 8px;
+  text-decoration: none;
+}
+
+.citation-chip:hover {
+  border-color: var(--cr-link-color);
+}
+
+.citation-chip cr-icon {
+  --iron-icon-height: 13px;
+  --iron-icon-width: 13px;
+  flex-shrink: 0;
+}
+
+.citation-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.resource-link {
+  align-items: center;
+  border-radius: 6px;
+  color: var(--cr-primary-text-color);
+  display: flex;
+  font-size: 12.5px;
+  gap: 6px;
+  line-height: 18px;
+  min-width: 0;
+  padding: 4px 6px;
+  text-decoration: none;
+}
+
+.resource-link:hover {
+  background: var(--cr-hover-background-color, rgba(60, 64, 67, 0.06));
+}
+
+.resource-link cr-icon {
+  --iron-icon-height: 15px;
+  --iron-icon-width: 15px;
+  color: var(--cr-link-color);
+  flex-shrink: 0;
+}
+
+.resource-source-badge {
+  color: var(--cr-secondary-text-color);
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.resource-title {
+  color: var(--cr-link-color);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resource-reason {
+  color: var(--cr-secondary-text-color);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

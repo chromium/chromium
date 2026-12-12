@@ -28,12 +28,19 @@ suite('ContextHubApp', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     resetUrlAndStorage();
-    loadTimeData.overrideValues({kLaunchpad: false});
+    loadTimeData.overrideValues({kLaunchpad: false, kProjectResume: false});
     handler = TestMock.fromClass(PageHandlerRemote);
     handler.setResultFor(
         'getAllMemoryBankEntries', Promise.resolve({entries: []}));
     handler.setResultFor(
         'getMemoryBankChatHistory', Promise.resolve({history: []}));
+    handler.setResultFor('getProjectResume', Promise.resolve({
+      result: {
+        cards: [],
+        lastUpdatedTime: {internalValue: 0n},
+        hasError: false,
+      },
+    }));
     const {instance} = browserProxyFactory.createForTest(handler);
     browserProxyFactory.setInstance(instance);
 
@@ -169,5 +176,36 @@ suite('ContextHubApp', () => {
       window.history.replaceState(null, '', originalUrl);
       loadTimeData.overrideValues({kRecordReplay: previousRecordReplay});
     }
+  });
+
+  test('shows and routes to project-resume only when enabled', async () => {
+    loadTimeData.overrideValues({kProjectResume: false});
+    window.location.hash = '#project-resume';
+    await createApp();
+    assertNull(app.shadowRoot.querySelector('a[data-route="project-resume"]'));
+    assertEquals('memory-banks', getSelector().selected);
+    assertNull(app.shadowRoot.querySelector('project-resume'));
+
+    resetUrlAndStorage();
+    localStorage.setItem('context_hub_current_view', 'project-resume');
+    await createApp();
+    assertEquals('memory-banks', getSelector().selected);
+    assertNull(app.shadowRoot.querySelector('project-resume'));
+
+    loadTimeData.overrideValues({kProjectResume: true});
+    await createApp();
+    const items = Array.from(app.shadowRoot.querySelectorAll<HTMLAnchorElement>(
+        '#selector a[role="menuitem"]'));
+    assertTrue(items.length > 0);
+    assertEquals(
+        'project-resume', items[items.length - 1]!.getAttribute('data-route'));
+    assertEquals('project-resume', getSelector().selected);
+    assertTrue(!!app.shadowRoot.querySelector('project-resume'));
+
+    resetUrlAndStorage();
+    window.location.hash = '#project-resume';
+    await createApp();
+    assertEquals('project-resume', getSelector().selected);
+    assertTrue(!!app.shadowRoot.querySelector('project-resume'));
   });
 });

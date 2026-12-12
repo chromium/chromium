@@ -115,6 +115,28 @@ div.innerHTML = getTrustedHTML`
             H120Z">
         </path>
       </g>
+      <!-- Source: Material Symbols work -->
+      <g id="work" viewBox="0 -960 960 960">
+        <path d="M160-120q-33 0-56.5-23.5T80-200v-440q0-33 23.5-56.5T160-720h160
+            v-80q0-33 23.5-56.5T400-880h160q33 0 56.5 23.5T640-800v80h160q33 0
+            56.5 23.5T880-640v440q0 33-23.5 56.5T800-120H160Zm0-80h640v-440H160
+            v440Zm240-520h160v-80H400v80Z">
+        </path>
+      </g>
+      <!-- Source: Material Symbols mail -->
+      <g id="mail" viewBox="0 -960 960 960">
+        <path d="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h640
+            q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160Zm320-280L160
+            -640v400h640v-400L480-440Zm0-80 320-200H160l320 200Z">
+        </path>
+      </g>
+      <!-- Source: Material Symbols description -->
+      <g id="description" viewBox="0 -960 960 960">
+        <path d="M320-240h320v-80H320v80Zm0-160h320v-80H320v80ZM240-80q-33 0
+            -56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h320l240 240v480q0 33
+            -23.5 56.5T720-80H240Zm280-520v-200H240v640h480v-440H520Z">
+        </path>
+      </g>
     </defs>
   </svg>
 </cr-iconset>`;

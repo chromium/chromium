@@ -57,6 +57,13 @@ ${!this.isSidePanel_ ? html`
           <cr-icon icon="cr:videocam"></cr-icon>
           Record and Replay
         </a>
+        ${this.projectResumeEnabled_ ? html`
+          <a role="menuitem" href="#project-resume" data-route="project-resume"
+              class="cr-nav-menu-item">
+            <cr-icon icon="context-hub:work"></cr-icon>
+            Project Resume
+          </a>
+        ` : ''}
       </cr-menu-selector>
     </div>
   </aside>

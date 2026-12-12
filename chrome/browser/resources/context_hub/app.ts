@@ -8,6 +8,7 @@ import '//resources/cr_elements/icons.html.js';
 import '/strings.m.js';
 import './icons.html.js';
 import './memory_banks/memory_banks.js';
+import './project_resume/project_resume.js';
 import './record_replay/record_replay.js';
 import './record_replay/record_replay_side_panel.js';
 import './smart_search/smart_search.js';
@@ -25,7 +26,7 @@ import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 
 export type ViewType = 'launchpad'|'memory-banks'|'tab-groups'|'topics'|
-    'jumpstart'|'record-replay';
+    'jumpstart'|'record-replay'|'project-resume';
 
 const VALID_VIEWS: Set<ViewType> = new Set([
   'launchpad',
@@ -34,6 +35,7 @@ const VALID_VIEWS: Set<ViewType> = new Set([
   'topics',
   'jumpstart',
   'record-replay',
+  'project-resume',
 ]);
 const STORAGE_KEY = 'context_hub_current_view';
 const RECORD_REPLAY_SIDE_PANEL_HTML =
@@ -48,6 +50,11 @@ function isSidePanelMode(): boolean {
   return new URLSearchParams(window.location.search).get('side_panel') === '1';
 }
 
+function isProjectResumeEnabled(): boolean {
+  return loadTimeData.valueExists('kProjectResume') &&
+      loadTimeData.getBoolean('kProjectResume');
+}
+
 function normalizeView(view: string|null): ViewType|null {
   // Backwards compatibility for old view names.
   if (view === 'ai-taskbox') {
@@ -60,6 +67,9 @@ function normalizeView(view: string|null): ViewType|null {
     return 'memory-banks';
   }
   if (view === 'launchpad' && !isLaunchpadEnabled()) {
+    return null;
+  }
+  if (view === 'project-resume' && !isProjectResumeEnabled()) {
     return null;
   }
   if (view && VALID_VIEWS.has(view as ViewType)) {
@@ -107,6 +117,7 @@ export class ContextHubAppElement extends CrLitElement {
 
   protected readonly isSidePanel_: boolean = isSidePanelMode();
   protected readonly launchpadEnabled_: boolean = isLaunchpadEnabled();
+  protected readonly projectResumeEnabled_: boolean = isProjectResumeEnabled();
 
   override connectedCallback() {
     super.connectedCallback();
@@ -146,6 +157,8 @@ export class ContextHubAppElement extends CrLitElement {
     switch (this.currentView_) {
       case 'launchpad':
         return getTrustedHTML`<ai-taskbox></ai-taskbox>`;
+      case 'project-resume':
+        return getTrustedHTML`<project-resume></project-resume>`;
       case 'memory-banks':
         return getTrustedHTML`<memory-banks></memory-banks>`;
       case 'tab-groups':
