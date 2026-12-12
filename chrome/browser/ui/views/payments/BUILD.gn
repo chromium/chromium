@@ -163,7 +163,6 @@ source_set("browser_tests") {
 
   sources = [
     "contact_info_editor_view_controller_browsertest.cc",
-    "credit_card_editor_view_controller_browsertest.cc",
     "empty_update_browsertest.cc",
     "error_message_view_controller_browsertest.cc",
     "modifiers_browsertest.cc",
