@@ -150,11 +150,6 @@ public class OmniboxFeatures {
     private static final CachedFlag sOmniboxAimOpenInNewTab =
             newFlag(OmniboxFeatureList.OMNIBOX_AIM_OPEN_IN_NEW_TAB, FeatureState.ENABLED_IN_TEST);
 
-    public static final CachedFlag sSuppressStatusIconDuringHttpNavigation =
-            newFlag(
-                    OmniboxFeatureList.SUPPRESS_STATUS_ICON_DURING_HTTP_NAVIGATION,
-                    FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sOmniboxSuggestSecureUrls =
             newFlag(OmniboxFeatureList.OMNIBOX_SUGGEST_SECURE_URLS, FeatureState.ENABLED_IN_PROD);
 

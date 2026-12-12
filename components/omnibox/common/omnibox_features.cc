@@ -687,9 +687,6 @@ BASE_FEATURE(kResetSuggestionsScroll, DISABLED);
 // (b/578525544).
 BASE_FEATURE(kOmniboxPostFrameAutocompleteStart, DISABLED);
 
-// Kill switch for suppressing status icon during HTTP/HTTPS navigation.
-BASE_FEATURE(kSuppressStatusIconDuringHttpNavigation, ENABLED);
-
 // Kill switch for displaying security-oriented URLs in Omnibox suggestions.
 BASE_FEATURE(kOmniboxSuggestSecureUrls, ENABLED);
 
@@ -746,7 +743,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxDebounceKeyboardVisibility,
       &kOmniboxAimOpenInNewTab,
       &kMobileContextualSuggestions,
-      &kSuppressStatusIconDuringHttpNavigation,
       &kOmniboxSuggestSecureUrls,
       &kZeroSuggestPrefetchOnPageLoadAndTabSwitch,
       &kAndroidTabSearchCloseTabButton,

@@ -61,7 +61,6 @@ import org.chromium.chrome.browser.toolbar.LocationBarModel.NativeLocationBarMod
 import org.chromium.chrome.browser.toolbar.LocationBarModel.OfflineStatus;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.embedder_support.util.UrlConstants;
-import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.omnibox.OmniboxUrlEmphasizerJni;
 import org.chromium.components.security_state.ConnectionMaliciousContentStatus;
 import org.chromium.components.security_state.ConnectionSecurityLevel;
@@ -545,20 +544,6 @@ public class LocationBarModelUnitTest {
         assertResourceIdIs(
                 R.drawable.omnibox_https_valid_page_info,
                 ConnectionSecurityLevel.SECURE,
-                ConnectionMaliciousContentStatus.NONE);
-    }
-
-    @Test
-    @DisableFeatures({
-        OmniboxFeatureList.SUPPRESS_STATUS_ICON_DURING_HTTP_NAVIGATION,
-        ChromeFeatureList.ANDROID_BOTTOM_BAR
-    })
-    public void getSecurityIconResource_connectionNone_httpOrHttps_notSuppressedWhenDisabled() {
-        setUpLoadingHttpOrHttpsPage();
-
-        assertResourceIdIs(
-                R.drawable.omnibox_info,
-                ConnectionSecurityLevel.NONE,
                 ConnectionMaliciousContentStatus.NONE);
     }
 
