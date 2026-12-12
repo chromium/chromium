@@ -424,6 +424,13 @@ class ExecutionEngineTest : public ChromeRenderViewHostTestHarness {
 
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
+    // TODO(crbug.com/596326650): Android unexpectedly does navigation
+    // preconnect in tests which crashes because unit tests, by default, don't
+    // include an IO thread and run the network service on the main thread. A
+    // preconnect to localhost passes DNS resolution and so tries to open a
+    // socket on the main thread which DCHECKs.
+    prefetch::SetPreloadPagesState(profile()->GetPrefs(),
+                                   prefetch::PreloadPagesState::kNoPreloading);
     AssociateTabInterface();
 
     std::unique_ptr<ui::UiEventDispatcher> ui_event_dispatcher =
@@ -579,13 +586,7 @@ class ExecutionEngineTest : public ChromeRenderViewHostTestHarness {
       EnterprisePolicyChecker::UrlBlockReason::kNotBlocked};
 };
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActSucceedsOnSupportedUrl DISABLED_ActSucceedsOnSupportedUrl
-#else
-#define MAYBE_ActSucceedsOnSupportedUrl ActSucceedsOnSupportedUrl
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ActSucceedsOnSupportedUrl) {
+TEST_F(ExecutionEngineTest, ActSucceedsOnSupportedUrl) {
   EXPECT_CALL(*mock_ui_event_dispatcher_,
               OnPreTool(Property(&ToolRequest::JournalEvent, Eq("Click")), _))
       .Times(1);
@@ -620,13 +621,7 @@ TEST_F(ExecutionEngineTest, ActFailsOnUnsupportedUrl) {
                    MakeClickCallback(kFakeContentNodeId)));
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_UiOnPreToolFails DISABLED_UiOnPreToolFails
-#else
-#define MAYBE_UiOnPreToolFails UiOnPreToolFails
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_UiOnPreToolFails) {
+TEST_F(ExecutionEngineTest, UiOnPreToolFails) {
   EXPECT_CALL(*mock_ui_event_dispatcher_, OnPreTool)
       .WillOnce(UiEventDispatcherCallback<ToolRequest>(
           base::BindRepeating(MakeNotImplementedResult)));
@@ -637,13 +632,7 @@ TEST_F(ExecutionEngineTest, MAYBE_UiOnPreToolFails) {
                                  mojom::ActionResultCode::kNotImplemented, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_UiOnPostToolFails DISABLED_UiOnPostToolFails
-#else
-#define MAYBE_UiOnPostToolFails UiOnPostToolFails
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_UiOnPostToolFails) {
+TEST_F(ExecutionEngineTest, UiOnPostToolFails) {
   EXPECT_CALL(*mock_ui_event_dispatcher_, OnPreTool).Times(1);
   EXPECT_CALL(*mock_ui_event_dispatcher_, OnPostTool)
       .WillOnce(UiEventDispatcherCallback<ToolRequest>(
@@ -654,13 +643,7 @@ TEST_F(ExecutionEngineTest, MAYBE_UiOnPostToolFails) {
                                  mojom::ActionResultCode::kNotImplemented, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActFailsWhenAddTabFails DISABLED_ActFailsWhenAddTabFails
-#else
-#define MAYBE_ActFailsWhenAddTabFails ActFailsWhenAddTabFails
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ActFailsWhenAddTabFails) {
+TEST_F(ExecutionEngineTest, ActFailsWhenAddTabFails) {
   EXPECT_CALL(*mock_ui_event_dispatcher_,
               OnActorTaskAsyncChange(VariantWith<AddTab>(_), _))
       .WillOnce(UiEventDispatcherCallback<
@@ -674,13 +657,7 @@ TEST_F(ExecutionEngineTest, MAYBE_ActFailsWhenAddTabFails) {
   histograms_.ExpectTotalCount(kActionResultHistogram, 0);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActFailsWhenTabDestroyed DISABLED_ActFailsWhenTabDestroyed
-#else
-#define MAYBE_ActFailsWhenTabDestroyed ActFailsWhenTabDestroyed
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ActFailsWhenTabDestroyed) {
+TEST_F(ExecutionEngineTest, ActFailsWhenTabDestroyed) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -701,20 +678,8 @@ TEST_F(ExecutionEngineTest, MAYBE_ActFailsWhenTabDestroyed) {
                                  mojom::ActionResultCode::kTabWentAway, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActFailsWithRendererCrashedWhenToolActsOnWebContents \
-  DISABLED_ActFailsWithRendererCrashedWhenToolActsOnWebContents
-#define MAYBE_ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents \
-  DISABLED_ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents
-#else
-#define MAYBE_ActFailsWithRendererCrashedWhenToolActsOnWebContents \
-  ActFailsWithRendererCrashedWhenToolActsOnWebContents
-#define MAYBE_ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents \
-  ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents
-#endif
 TEST_F(ExecutionEngineTest,
-       MAYBE_ActFailsWithRendererCrashedWhenToolActsOnWebContents) {
+       ActFailsWithRendererCrashedWhenToolActsOnWebContents) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   process()->SimulateCrash();
@@ -728,7 +693,7 @@ TEST_F(ExecutionEngineTest,
 }
 
 TEST_F(ExecutionEngineTest,
-       MAYBE_ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents) {
+       ActDoesNotFailWithRendererCrashedWhenToolDoesNotActOnWebContents) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   process()->SimulateCrash();
@@ -746,15 +711,7 @@ TEST_F(ExecutionEngineTest,
   }
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_CrossOriginNavigationBeforeAction \
-  DISABLED_CrossOriginNavigationBeforeAction
-#else
-#define MAYBE_CrossOriginNavigationBeforeAction \
-  CrossOriginNavigationBeforeAction
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_CrossOriginNavigationBeforeAction) {
+TEST_F(ExecutionEngineTest, CrossOriginNavigationBeforeAction) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -784,13 +741,7 @@ TEST_F(ExecutionEngineTest, MAYBE_CrossOriginNavigationBeforeAction) {
       1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_CancelOngoingAction DISABLED_CancelOngoingAction
-#else
-#define MAYBE_CancelOngoingAction CancelOngoingAction
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_CancelOngoingAction) {
+TEST_F(ExecutionEngineTest, CancelOngoingAction) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -814,16 +765,7 @@ TEST_F(ExecutionEngineTest, MAYBE_CancelOngoingAction) {
   ExpectErrorResult(result, mojom::ActionResultCode::kTaskWentAway);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionPreservesParentMessageWhenEmpty \
-  DISABLED_FollowupActionPreservesParentMessageWhenEmpty
-#else
-#define MAYBE_FollowupActionPreservesParentMessageWhenEmpty \
-  FollowupActionPreservesParentMessageWhenEmpty
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_FollowupActionPreservesParentMessageWhenEmpty) {
+TEST_F(ExecutionEngineTest, FollowupActionPreservesParentMessageWhenEmpty) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -849,15 +791,7 @@ TEST_F(ExecutionEngineTest,
             "Parent message.");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionSetsMessageWhenParentEmpty \
-  DISABLED_FollowupActionSetsMessageWhenParentEmpty
-#else
-#define MAYBE_FollowupActionSetsMessageWhenParentEmpty \
-  FollowupActionSetsMessageWhenParentEmpty
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_FollowupActionSetsMessageWhenParentEmpty) {
+TEST_F(ExecutionEngineTest, FollowupActionSetsMessageWhenParentEmpty) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -885,16 +819,7 @@ TEST_F(ExecutionEngineTest, MAYBE_FollowupActionSetsMessageWhenParentEmpty) {
             "Followup message.");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionOverwritesParentMessageWhenNonEmpty \
-  DISABLED_FollowupActionOverwritesParentMessageWhenNonEmpty
-#else
-#define MAYBE_FollowupActionOverwritesParentMessageWhenNonEmpty \
-  FollowupActionOverwritesParentMessageWhenNonEmpty
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_FollowupActionOverwritesParentMessageWhenNonEmpty) {
+TEST_F(ExecutionEngineTest, FollowupActionOverwritesParentMessageWhenNonEmpty) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -922,16 +847,7 @@ TEST_F(ExecutionEngineTest,
             "Followup message.");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionFailureUsesFollowupErrorMessage \
-  DISABLED_FollowupActionFailureUsesFollowupErrorMessage
-#else
-#define MAYBE_FollowupActionFailureUsesFollowupErrorMessage \
-  FollowupActionFailureUsesFollowupErrorMessage
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_FollowupActionFailureUsesFollowupErrorMessage) {
+TEST_F(ExecutionEngineTest, FollowupActionFailureUsesFollowupErrorMessage) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -959,16 +875,8 @@ TEST_F(ExecutionEngineTest,
             "Followup failed.");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty \
-  DISABLED_FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty
-#else
-#define MAYBE_FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty \
-  FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty
-#endif
 TEST_F(ExecutionEngineTest,
-       MAYBE_FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty) {
+       FollowupActionFailureClearsParentMessageWhenErrorMessageEmpty) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -995,15 +903,7 @@ TEST_F(ExecutionEngineTest,
             "");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionPreservesParentMetadata \
-  DISABLED_FollowupActionPreservesParentMetadata
-#else
-#define MAYBE_FollowupActionPreservesParentMetadata \
-  FollowupActionPreservesParentMetadata
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_FollowupActionPreservesParentMetadata) {
+TEST_F(ExecutionEngineTest, FollowupActionPreservesParentMetadata) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1041,16 +941,7 @@ TEST_F(ExecutionEngineTest, MAYBE_FollowupActionPreservesParentMetadata) {
             mojom::PageContentExtractionPolicy::kRequired);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FollowupActionMergesAndCapsJavaScriptDialogs \
-  DISABLED_FollowupActionMergesAndCapsJavaScriptDialogs
-#else
-#define MAYBE_FollowupActionMergesAndCapsJavaScriptDialogs \
-  FollowupActionMergesAndCapsJavaScriptDialogs
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_FollowupActionMergesAndCapsJavaScriptDialogs) {
+TEST_F(ExecutionEngineTest, FollowupActionMergesAndCapsJavaScriptDialogs) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
@@ -1110,15 +1001,8 @@ TEST_F(ExecutionEngineTest,
   }
 }
 
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser \
-  DISABLED_DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser
-#else
-#define MAYBE_DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser \
-  DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser
-#endif
 TEST_F(ExecutionEngineTest,
-       MAYBE_DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser) {
+       DeferredToolInvokeDrainsDialogsBeforeWaitingOnUser) {
   base::test::ScopedFeatureList features(kGlicDeferActUntilUninterrupted);
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
@@ -1177,16 +1061,7 @@ TEST_F(ExecutionEngineTest,
   EXPECT_EQ(remaining_dialogs[0].dialog_message, "while-waiting");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_FailingFollowupActionMergesInterceptedDialogs \
-  DISABLED_FailingFollowupActionMergesInterceptedDialogs
-#else
-#define MAYBE_FailingFollowupActionMergesInterceptedDialogs \
-  FailingFollowupActionMergesInterceptedDialogs
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_FailingFollowupActionMergesInterceptedDialogs) {
+TEST_F(ExecutionEngineTest, FailingFollowupActionMergesInterceptedDialogs) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
@@ -1219,16 +1094,7 @@ TEST_F(ExecutionEngineTest,
   EXPECT_EQ(dialogs[1].dialog_message, "followup-failure");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ExternalToolFailurePreservesInterceptedDialogs \
-  DISABLED_ExternalToolFailurePreservesInterceptedDialogs
-#else
-#define MAYBE_ExternalToolFailurePreservesInterceptedDialogs \
-  ExternalToolFailurePreservesInterceptedDialogs
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_ExternalToolFailurePreservesInterceptedDialogs) {
+TEST_F(ExecutionEngineTest, ExternalToolFailurePreservesInterceptedDialogs) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
@@ -1253,16 +1119,8 @@ TEST_F(ExecutionEngineTest,
   EXPECT_EQ(dialogs[0].dialog_message, "before-external-failure");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs \
-  DISABLED_NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs
-#else
-#define MAYBE_NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs \
-  NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs
-#endif
 TEST_F(ExecutionEngineTest,
-       MAYBE_NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs) {
+       NullValidationSurfaceFallsBackToLastActuatedSurfaceForDialogs) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
@@ -1292,15 +1150,7 @@ TEST_F(ExecutionEngineTest,
   EXPECT_EQ(dialogs[0].dialog_message, "fallback-surface");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs \
-  DISABLED_ExecuteJsTimeoutPreservesInterceptedDialogs
-#else
-#define MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs \
-  ExecuteJsTimeoutPreservesInterceptedDialogs
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs) {
+TEST_F(ExecutionEngineTest, ExecuteJsTimeoutPreservesInterceptedDialogs) {
   using ProtoDialog =
       optimization_guide::proto::ExecuteJsResult::JavaScriptDialog;
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1364,13 +1214,7 @@ TEST_F(ExecutionEngineTest, MAYBE_ExecuteJsTimeoutPreservesInterceptedDialogs) {
             "before timeout");
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActorTaskCompletedHistogram DISABLED_ActorTaskCompletedHistogram
-#else
-#define MAYBE_ActorTaskCompletedHistogram ActorTaskCompletedHistogram
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ActorTaskCompletedHistogram) {
+TEST_F(ExecutionEngineTest, ActorTaskCompletedHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1417,15 +1261,7 @@ TEST_F(ExecutionEngineTest, MAYBE_ActorTaskCompletedHistogram) {
       kActorTaskDurationWallClockCompletedHistogram, task_duration, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActorTaskCompletedWithPauseHistogram \
-  DISABLED_ActorTaskCompletedWithPauseHistogram
-#else
-#define MAYBE_ActorTaskCompletedWithPauseHistogram \
-  ActorTaskCompletedWithPauseHistogram
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_ActorTaskCompletedWithPauseHistogram) {
+TEST_F(ExecutionEngineTest, ActorTaskCompletedWithPauseHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1470,13 +1306,7 @@ class ExecutionEngineStopReasonParamTest
   ExecutionEngineStopReasonParamTest() = default;
 };
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActorTaskStoppedHistogram DISABLED_ActorTaskStoppedHistogram
-#else
-#define MAYBE_ActorTaskStoppedHistogram ActorTaskStoppedHistogram
-#endif
-TEST_P(ExecutionEngineStopReasonParamTest, MAYBE_ActorTaskStoppedHistogram) {
+TEST_P(ExecutionEngineStopReasonParamTest, ActorTaskStoppedHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1581,15 +1411,7 @@ TEST_F(ExecutionEngineTest, ActorTaskCountAndDurationHistograms) {
   histograms_.ExpectBucketCount(kActorTaskInterruptionCompletedHistogram, 2, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_LatencyInfoAndActionDurationHistogram \
-  DISABLED_LatencyInfoAndActionDurationHistogram
-#else
-#define MAYBE_LatencyInfoAndActionDurationHistogram \
-  LatencyInfoAndActionDurationHistogram
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_LatencyInfoAndActionDurationHistogram) {
+TEST_F(ExecutionEngineTest, LatencyInfoAndActionDurationHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1654,15 +1476,7 @@ class SkipsSideEffectsFakeToolRequest : public FakeToolRequest {
   const std::string name_;
 };
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents \
-  DISABLED_SkipsSideEffectsSkipsMetricsAndUiEvents
-#else
-#define MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents \
-  SkipsSideEffectsSkipsMetricsAndUiEvents
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents) {
+TEST_F(ExecutionEngineTest, SkipsSideEffectsSkipsMetricsAndUiEvents) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1681,16 +1495,7 @@ TEST_F(ExecutionEngineTest, MAYBE_SkipsSideEffectsSkipsMetricsAndUiEvents) {
   histograms_.ExpectTotalCount("Actor.Tools.PageStabilization.FakeTool", 0);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling \
-  DISABLED_SkipsSideEffectsSkipsTargetFrameResolvedHandling
-#else
-#define MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling \
-  SkipsSideEffectsSkipsTargetFrameResolvedHandling
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_SkipsSideEffectsSkipsTargetFrameResolvedHandling) {
+TEST_F(ExecutionEngineTest, SkipsSideEffectsSkipsTargetFrameResolvedHandling) {
   base::test::ScopedFeatureList subframe_gating_dry_run(
       kGlicActorSubframeGatingDryRun);
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
@@ -1763,16 +1568,8 @@ class ExecutionEngineCriticalActionTest : public ExecutionEngineTest {
   base::test::ScopedFeatureList critical_action_feature_list_;
 };
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_SkipsSideEffectsSkipsCriticalActionLogging \
-  DISABLED_SkipsSideEffectsSkipsCriticalActionLogging
-#else
-#define MAYBE_SkipsSideEffectsSkipsCriticalActionLogging \
-  SkipsSideEffectsSkipsCriticalActionLogging
-#endif
 TEST_F(ExecutionEngineCriticalActionTest,
-       MAYBE_SkipsSideEffectsSkipsCriticalActionLogging) {
+       SkipsSideEffectsSkipsCriticalActionLogging) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   const ActorSurfaceHandle surface =
@@ -1809,16 +1606,7 @@ TEST_F(ExecutionEngineCriticalActionTest,
             critical_actions::ActionType::kCredentialsOtp);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn \
-  DISABLED_ActionResultCodeIsRecordedPerActionAndPerTurn
-#else
-#define MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn \
-  ActionResultCodeIsRecordedPerActionAndPerTurn
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_ActionResultCodeIsRecordedPerActionAndPerTurn) {
+TEST_F(ExecutionEngineTest, ActionResultCodeIsRecordedPerActionAndPerTurn) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   FakeChromeRenderFrame fake_chrome_render_frame;
@@ -1861,14 +1649,7 @@ TEST_F(ExecutionEngineTest,
       std::to_underlying(mojom::ActionResultCode::kElementDisabled), 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_CompletedWithInterruptHistogram \
-  DISABLED_CompletedWithInterruptHistogram
-#else
-#define MAYBE_CompletedWithInterruptHistogram CompletedWithInterruptHistogram
-#endif
-TEST_F(ExecutionEngineTest, MAYBE_CompletedWithInterruptHistogram) {
+TEST_F(ExecutionEngineTest, CompletedWithInterruptHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
 
@@ -1906,16 +1687,7 @@ TEST_F(ExecutionEngineTest, MAYBE_CompletedWithInterruptHistogram) {
       1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_VisibleNotVisibleActuationCompletedHistogram \
-  DISABLED_VisibleNotVisibleActuationCompletedHistogram
-#else
-#define MAYBE_VisibleNotVisibleActuationCompletedHistogram \
-  VisibleNotVisibleActuationCompletedHistogram
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_VisibleNotVisibleActuationCompletedHistogram) {
+TEST_F(ExecutionEngineTest, VisibleNotVisibleActuationCompletedHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
@@ -1942,16 +1714,8 @@ TEST_F(ExecutionEngineTest,
       kActorTaskDurationNotVisibleCompletedHistogram, not_visible_duration, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_VisibleNotVisibleActuationStoppedHistogram \
-  DISABLED_VisibleNotVisibleActuationStoppedHistogram
-#else
-#define MAYBE_VisibleNotVisibleActuationStoppedHistogram \
-  VisibleNotVisibleActuationStoppedHistogram
-#endif
 TEST_P(ExecutionEngineStopReasonParamTest,
-       MAYBE_VisibleNotVisibleActuationStoppedHistogram) {
+       VisibleNotVisibleActuationStoppedHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
@@ -1980,16 +1744,7 @@ TEST_P(ExecutionEngineStopReasonParamTest,
       not_visible_duration, 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_VisibleNotVisibleActuationWithPauseHistogram \
-  DISABLED_VisibleNotVisibleActuationWithPauseHistogram
-#else
-#define MAYBE_VisibleNotVisibleActuationWithPauseHistogram \
-  VisibleNotVisibleActuationWithPauseHistogram
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_VisibleNotVisibleActuationWithPauseHistogram) {
+TEST_F(ExecutionEngineTest, VisibleNotVisibleActuationWithPauseHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
@@ -2021,16 +1776,7 @@ TEST_F(ExecutionEngineTest,
       kActorTaskDurationNotVisibleCompletedHistogram, base::Milliseconds(0), 1);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_VisibleNotVisibleActuationWithWaitingHistogram \
-  DISABLED_VisibleNotVisibleActuationWithWaitingHistogram
-#else
-#define MAYBE_VisibleNotVisibleActuationWithWaitingHistogram \
-  VisibleNotVisibleActuationWithWaitingHistogram
-#endif
-TEST_F(ExecutionEngineTest,
-       MAYBE_VisibleNotVisibleActuationWithWaitingHistogram) {
+TEST_F(ExecutionEngineTest, VisibleNotVisibleActuationWithWaitingHistogram) {
   content::NavigationSimulator::NavigateAndCommitFromBrowser(
       web_contents(), GURL("http://localhost/"));
   task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
@@ -2158,7 +1904,6 @@ TEST_F(ExecutionEngineTest, ToolResultError) {
   EXPECT_EQ(action_results[0].tool_result.error()->message, "No matching tab");
 }
 
-#if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 // `DidToolValidation` runs after browser-side validation and posts its
 // continuation before pre-tool UI and invocation run.
 TEST_F(ExecutionEngineTest, DidToolValidationRunsBeforeTool) {
@@ -2317,7 +2062,6 @@ TEST_F(ExecutionEngineTest, NoDelegateToolValidationRunsTool) {
 
   task_without_delegate->Stop(kTaskComplete);
 }
-#endif  // !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 
 INSTANTIATE_TEST_SUITE_P(
     All,
@@ -2335,12 +2079,6 @@ class ToolControllerDeferredObservationTest : public ExecutionEngineTest {
  public:
   void SetUp() override {
     ExecutionEngineTest::SetUp();
-    // Browser-initiated navigations preconnect a socket when preloading is
-    // enabled. This suite waits long enough for that connect to run, which
-    // crashes on Android where the in-process network service runs on the UI
-    // thread.
-    prefetch::SetPreloadPagesState(profile()->GetPrefs(),
-                                   prefetch::PreloadPagesState::kNoPreloading);
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(), GURL("http://localhost/"));
     fake_chrome_render_frame_.OverrideBinder(main_rfh());
@@ -2621,11 +2359,6 @@ class ExecutionEngineStabilizeOncePerBundleTest : public ExecutionEngineTest {
 
   void SetUp() override {
     ExecutionEngineTest::SetUp();
-    // Browser-initiated navigations preconnect a socket when preloading is
-    // enabled, which crashes on Android where the in-process network service
-    // runs on the UI thread.
-    prefetch::SetPreloadPagesState(profile()->GetPrefs(),
-                                   prefetch::PreloadPagesState::kNoPreloading);
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(), GURL("http://localhost/"));
     fake_chrome_render_frame_.OverrideBinder(main_rfh());
@@ -3441,6 +3174,10 @@ class ExecutionEngineUrlGatingTest : public ChromeRenderViewHostTestHarness {
         {});
 
     ChromeRenderViewHostTestHarness::SetUp();
+    // See ExecutionEngineTest::SetUp(). CheckUrl() navigates to localhost and
+    // IP literals, which also connect synchronously.
+    prefetch::SetPreloadPagesState(profile()->GetPrefs(),
+                                   prefetch::PreloadPagesState::kNoPreloading);
 
     mock_optimization_guide_keyed_service_ = static_cast<
         MockOptimizationGuideKeyedService*>(
@@ -3586,16 +3323,7 @@ class ExecutionEngineUrlGatingTest : public ChromeRenderViewHostTestHarness {
   base::ScopedTempDir temp_dir_;
 };
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_LocalhostPromptsForUserConfirmation \
-  DISABLED_LocalhostPromptsForUserConfirmation
-#else
-#define MAYBE_LocalhostPromptsForUserConfirmation \
-  LocalhostPromptsForUserConfirmation
-#endif
-TEST_F(ExecutionEngineUrlGatingTest,
-       MAYBE_LocalhostPromptsForUserConfirmation) {
+TEST_F(ExecutionEngineUrlGatingTest, LocalhostPromptsForUserConfirmation) {
   const GURL localhost_url("http://localhost/");
   EXPECT_CALL(mock_actor_task_delegate(),
               RequestToShowUserConfirmationDialog(
@@ -3631,13 +3359,7 @@ TEST_F(ExecutionEngineUrlGatingTest, AllowAboutBlank) {
   CheckUrl(GURL(url::kAboutBlankURL), true);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
-#define MAYBE_BlockIpAddress DISABLED_BlockIpAddress
-#else
-#define MAYBE_BlockIpAddress BlockIpAddress
-#endif
-TEST_F(ExecutionEngineUrlGatingTest, MAYBE_BlockIpAddress) {
+TEST_F(ExecutionEngineUrlGatingTest, BlockIpAddress) {
   CheckUrl(GURL("https://8.8.8.8/"), false);
   CheckUrl(GURL("https://[2001:4860:4860::8888]/"), false);
 }
@@ -4127,8 +3849,6 @@ TEST_F(ExecutionEngineUrlGatingTest,
   EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kAllowed);
 }
 
-// TODO(crbug.com/480230075): Crashing on Android.
-#if !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 mojom::ExecuteJsResponsePtr MakeForgedExecuteJsResponse() {
   return mojom::ExecuteJsResponse::New(
       /*result=*/"bad\xFF\xFEutf8" + std::string(kExecuteJsMaxResultBytes, 'r'),
@@ -4598,7 +4318,6 @@ TEST_F(ExecutionEngineTest, PageToolSplitModeValidateOkErrorResult) {
   EXPECT_TRUE(bad_message_observer.got_bad_message());
   EXPECT_EQ(fake_render_frame.executed_tool_count(), 0);
 }
-#endif  // !BUILDFLAG(SKIP_ANDROID_UNMIGRATED_ACTOR_FILES)
 
 }  // namespace
 
