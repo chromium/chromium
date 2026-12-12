@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>
+      Test real-time AudioWorklet MessagePort latency and audio thread CPU time.
+    </title>
+    <script src="../resources/runner.js"></script>
+    <script src="resources/realtime-audio-worklet-runner.js"></script>
+  </head>
+  <body>
+    <script>
+      runRealtimeAudioWorkletPerfTest({
+        description:
+            'Real-time interactive AudioContext + AudioWorklet MessagePort RTT and audio render CPU time.',
+        processorUrl: 'resources/realtime-worklet-processor.js',
+        processorName: 'realtime-worklet-processor',
+        warmUpCount: 2,
+        iterationCount: 5,
+        tracingCategories: 'audio,webaudio',
+        traceEventsToMeasure: [
+          'AudioOutputDevice::FireRenderCallback',
+          'AudioDestination::Render',
+          'AudioDestination::RequestRender',
+          'RealtimeAudioDestinationHandler::Render',
+        ],
+      });
+    </script>
+  </body>
+</html>
