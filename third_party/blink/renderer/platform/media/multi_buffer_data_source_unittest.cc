@@ -20,6 +20,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/threading/thread.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_util.h"
@@ -2752,6 +2753,56 @@ TEST_F(MultiBufferDataSourceTest, HasOpaqueServiceWorkerSubstitution) {
   EXPECT_TRUE(data_source_->WouldTaintOrigin());
   EXPECT_TRUE(data_source_->HasOpaqueServiceWorkerSubstitution());
   Stop();
+}
+
+TEST_F(MultiBufferDataSourceTest,
+       SetTaintedCallbackNotifiesImmediatelyWhenAlreadyTainted) {
+  scoped_refptr<UrlData> cached_url_data = url_index_.GetByUrl(
+      KURL(kHttpDifferentOriginUrl), UrlData::CORS_UNSPECIFIED,
+      UrlData::kNormal, security_origin_);
+  cached_url_data->SetDataOrigin(KURL(kHttpDifferentOriginUrl),
+                                 /*is_cors_cross_origin=*/true);
+  cached_url_data->set_range_supported();
+  cached_url_data->Use();
+  ASSERT_TRUE(cached_url_data->Valid());
+  ASSERT_EQ(url_index_.TryInsert(cached_url_data), cached_url_data);
+
+  // Creating a data source via Factory over the cached pre-tainted UrlData must
+  // fire the tainted callback immediately without requiring Initialize().
+  auto media_log = std::make_unique<NiceMock<media::MockMediaLog>>();
+  int tainted_count = 0;
+  MultiBufferDataSource::Factory factory(
+      std::move(media_log),
+      base::BindRepeating(
+          [](UrlIndex* url_index,
+             scoped_refptr<const SecurityOrigin> security_origin,
+             const GURL& url, media::DataSource::CacheMode cache_mode,
+             media::DataSource::EncodingMode encoding_mode,
+             base::OnceCallback<void(scoped_refptr<UrlData>)> cb) {
+            std::move(cb).Run(url_index->GetByUrl(
+                KURL(url), UrlData::CORS_UNSPECIFIED,
+                cache_mode == media::DataSource::CacheMode::kBypassCache
+                    ? UrlData::kCacheDisabled
+                    : UrlData::kNormal,
+                std::move(security_origin), encoding_mode));
+          },
+          base::Unretained(&url_index_), security_origin_),
+      /*is_audio_element=*/false,
+      /*preload=*/media::DataSource::METADATA,
+      base::BindRepeating(
+          [](int* count, const media::DataSource*) { ++(*count); },
+          base::Unretained(&tainted_count)),
+      /*tick_clock=*/nullptr, task_runner_);
+
+  base::test::TestFuture<std::unique_ptr<media::CrossOriginDataSource>> future;
+  factory.Create(
+      GURL(kHttpDifferentOriginUrl), media::DataSource::CacheMode::kHitCache,
+      media::DataSource::EncodingMode::kIdentity, future.GetCallback());
+
+  std::unique_ptr<media::CrossOriginDataSource> created_source = future.Take();
+  ASSERT_TRUE(created_source);
+  EXPECT_TRUE(created_source->WouldTaintOrigin());
+  EXPECT_EQ(tainted_count, 1);
 }
 
 }  // namespace blink
