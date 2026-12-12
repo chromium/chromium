@@ -4,13 +4,16 @@
 
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 
+#include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/base_switches.h"
 #include "base/command_line.h"
 #include "base/containers/to_value_list.h"
 #include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
@@ -28,6 +31,7 @@
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -50,6 +54,7 @@
 #include "components/enterprise/connectors/core/features.h"
 #include "components/origin_gating/core/origin_gating_cache.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
+#include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/policy_constants.h"
@@ -144,12 +149,21 @@ class GlicActorPolicyCheckerBrowserTestBase : public GlicBrowserTest {
     identity_manager_ = nullptr;
     identity_test_env_ = nullptr;
     adaptor_.reset();
+    scoped_platform_management_override_.reset();
 
     GlicBrowserTest::TearDownOnMainThread();
   }
 
   void SetUpBrowserContextKeyedServices(
       content::BrowserContext* context) override {
+    if (!scoped_platform_management_override_) {
+      // Override platform management to NONE so tests pass consistently on
+      // managed bots/developer machines.
+      scoped_platform_management_override_ =
+          std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+              policy::ManagementServiceFactory::GetForPlatform(),
+              policy::EnterpriseManagementAuthority::NONE);
+    }
     IdentityTestEnvironmentProfileAdaptor::
         SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
     ChromeSigninClientFactory::GetInstance()->SetTestingFactory(
@@ -242,6 +256,8 @@ class GlicActorPolicyCheckerBrowserTestBase : public GlicBrowserTest {
       .force_signin_and_glic_capability = false,
   }};
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor> adaptor_;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_platform_management_override_;
   network::TestURLLoaderFactory test_url_loader_factory_;
   base::ScopedClosureRunner disclaimer_service_resetter_;
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -526,6 +542,10 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
 
   histogram_tester.ExpectBucketCount("Glic.Actor.ManagedUserActuationEnabled",
                                      true, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedByDeviceOnly", false,
+                                      1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Actor.ManagedByDeviceOnly",
+                                      false, 1);
 
   GURL url = embedded_test_server()->GetURL("/empty.html");
   std::unique_ptr<ToolRequest> action =
@@ -550,6 +570,10 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
 
   histogram_tester.ExpectBucketCount("Glic.Actor.ManagedUserActuationEnabled",
                                      false, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedByDeviceOnly", false,
+                                      2);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Actor.ManagedByDeviceOnly",
+                                      false, 2);
 
   ExpectErrorResult(result, actor::mojom::ActionResultCode::kTaskPaused);
 }
@@ -1409,6 +1433,149 @@ IN_PROC_BROWSER_TEST_F(GlicApiActorPolicyCheckerBrowserTestExemption,
   EXPECT_TRUE(GetPolicyChecker().GlicApiCanActOnWeb());
   EXPECT_EQ(GetPolicyChecker().GlicApiCannotActOnWebReason(),
             CannotActReason::kNone);
+}
+
+class GlicActorPolicyCheckerBrowserTestDeviceManagedOnly
+    : public GlicActorPolicyCheckerBrowserTestBase {
+ public:
+  explicit GlicActorPolicyCheckerBrowserTestDeviceManagedOnly(
+      bool enable_device_management_check = true) {
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {features::kGlicActor,
+         {{features::kGlicActorEligibleTiers.name, "1"},
+          {features::kGlicActorEnterprisePrefDefault.name,
+           features::kGlicActorEnterprisePrefDefault.GetName(
+               features::GlicActorEnterprisePrefDefault::
+                   kDisabledByDefault)}}}};
+    std::vector<base::test::FeatureRef> disabled_features;
+    if (enable_device_management_check) {
+      enabled_features.push_back(
+          {features::kGlicActorCheckDeviceManagement, {}});
+    } else {
+      disabled_features.push_back(features::kGlicActorCheckDeviceManagement);
+    }
+    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
+                                                       disabled_features);
+  }
+  ~GlicActorPolicyCheckerBrowserTestDeviceManagedOnly() override = default;
+
+  void SetUpOnMainThread() override {
+    GlicActorPolicyCheckerBrowserTestBase::SetUpOnMainThread();
+    device_management_override_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForPlatform(),
+            policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+    ASSERT_FALSE(
+        GlicActorPolicyChecker::IsBrowserManagedForActor(*GetProfile()));
+    ASSERT_TRUE(GlicEnabling::IsDeviceManaged());
+
+    SimulatePrimaryAccountChangedSignIn(&GetInitialAccount());
+  }
+
+  virtual const TestAccount& GetInitialAccount() const {
+    return kNonEnterpriseAccount;
+  }
+
+  void TearDownOnMainThread() override {
+    device_management_override_.reset();
+    GlicActorPolicyCheckerBrowserTestBase::TearDownOnMainThread();
+  }
+
+ private:
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      device_management_override_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestDeviceManagedOnly,
+                       TreatedAsManagedAndRecordsHistogram) {
+  base::HistogramTester histogram_tester;
+  GetProfile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  EXPECT_FALSE(GetPolicyChecker().CanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().CannotActOnWebReason(),
+            CannotActReason::kDisabledByPolicy);
+  EXPECT_FALSE(GetPolicyChecker().GlicApiCanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().GlicApiCannotActOnWebReason(),
+            CannotActReason::kDisabledByPolicy);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedByDeviceOnly", true,
+                                      1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Actor.ManagedByDeviceOnly",
+                                      true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestDeviceManagedOnly,
+                       BrowserAndDeviceManagedRecordsFalse) {
+  policy::ScopedManagementServiceOverrideForTesting browser_management_override(
+      policy::ManagementServiceFactory::GetForProfile(GetProfile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+  ASSERT_TRUE(GlicActorPolicyChecker::IsBrowserManagedForActor(*GetProfile()));
+  ASSERT_TRUE(GlicEnabling::IsDeviceManaged());
+
+  base::HistogramTester histogram_tester;
+  GetProfile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  EXPECT_FALSE(GetPolicyChecker().CanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().CannotActOnWebReason(),
+            CannotActReason::kDisabledByPolicy);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedByDeviceOnly", false,
+                                      1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Actor.ManagedByDeviceOnly",
+                                      false, 1);
+}
+
+class GlicActorPolicyCheckerBrowserTestDeviceManagedOnlyEnterpriseAccount
+    : public GlicActorPolicyCheckerBrowserTestDeviceManagedOnly {
+ public:
+  const TestAccount& GetInitialAccount() const override {
+    return kEnterpriseAccount;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActorPolicyCheckerBrowserTestDeviceManagedOnlyEnterpriseAccount,
+    EnterpriseAccountDeviceManagedOnly) {
+  base::HistogramTester histogram_tester;
+  GetProfile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  EXPECT_FALSE(GetPolicyChecker().CanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().CannotActOnWebReason(),
+            CannotActReason::kDisabledByPolicy);
+  EXPECT_FALSE(GetPolicyChecker().GlicApiCanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().GlicApiCannotActOnWebReason(),
+            CannotActReason::kEnterpriseWithoutManagement);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedByDeviceOnly", true,
+                                      1);
+  histogram_tester.ExpectUniqueSample("Glic.Consumer.Actor.ManagedByDeviceOnly",
+                                      true, 1);
+  histogram_tester.ExpectUniqueSample("Glic.Actor.ManagedUserActuationEnabled",
+                                      false, 1);
+}
+
+class GlicActorPolicyCheckerBrowserTestDeviceManagedOnlyFeatureDisabled
+    : public GlicActorPolicyCheckerBrowserTestDeviceManagedOnly {
+ public:
+  GlicActorPolicyCheckerBrowserTestDeviceManagedOnlyFeatureDisabled()
+      : GlicActorPolicyCheckerBrowserTestDeviceManagedOnly(
+            /*enable_device_management_check=*/false) {}
+};
+
+IN_PROC_BROWSER_TEST_F(
+    GlicActorPolicyCheckerBrowserTestDeviceManagedOnlyFeatureDisabled,
+    TreatedAsConsumerWhenFeatureDisabled) {
+  base::HistogramTester histogram_tester;
+  GetProfile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  EXPECT_TRUE(GetPolicyChecker().CanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().CannotActOnWebReason(), CannotActReason::kNone);
+  EXPECT_TRUE(GetPolicyChecker().GlicApiCanActOnWeb());
+  EXPECT_EQ(GetPolicyChecker().GlicApiCannotActOnWebReason(),
+            CannotActReason::kNone);
+  histogram_tester.ExpectTotalCount("Glic.Actor.ManagedByDeviceOnly", 0);
 }
 
 }  // namespace glic

@@ -78,6 +78,10 @@ BASE_DECLARE_FEATURE(kGlicActorPolicyControlExemption);
 // Exempts managed profiles from the experimental triggering policy check.
 BASE_DECLARE_FEATURE(kExperimentalTriggeringPolicyControlExemption);
 
+// When enabled, Glic Actor checks OS/platform device management in addition to
+// browser management when determining whether a client is managed.
+BASE_DECLARE_FEATURE(kGlicActorCheckDeviceManagement);
+
 // When enabled, Glic and Autobrowse (web actuation) entitlement is determined
 // by the synced subscription benefits priority pref
 // (`subscription_eligibility::prefs::kSubscriptionBenefits`) instead of the AI

@@ -1438,7 +1438,7 @@ bool GlicEnabling::ShouldShowWebActuationToggle() const {
     return false;
   }
 
-  bool is_managed = IsBrowserManaged(profile_);
+  bool is_managed = IsBrowserOrDeviceManagedForActor(profile_);
   bool is_enterprise_account = IsEnterpriseAccount(profile_);
 
   // Enterprise Case: Align toggle visibility with GlicActorPolicyChecker.
@@ -1797,6 +1797,14 @@ bool GlicEnabling::IsDeviceManaged() {
       management_service_factory->GetForPlatform();
   return platform_management_service &&
          platform_management_service->IsManaged();
+}
+
+// static
+bool GlicEnabling::IsBrowserOrDeviceManagedForActor(Profile* profile) {
+  return IsBrowserManaged(profile) ||
+         (base::FeatureList::IsEnabled(
+              features::kGlicActorCheckDeviceManagement) &&
+          IsDeviceManaged());
 }
 
 // static

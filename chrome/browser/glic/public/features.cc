@@ -103,6 +103,10 @@ BASE_FEATURE(kGlicActorPolicyControlExemption,
 BASE_FEATURE(kExperimentalTriggeringPolicyControlExemption,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Default-enabled platforms: all (killswitch for checking OS/platform device
+// management in Glic Actor policy checks).
+BASE_FEATURE(kGlicActorCheckDeviceManagement, base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
 base::flat_set<std::string> ParseBenefitList(const std::string& benefit_list) {

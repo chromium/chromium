@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -84,6 +85,7 @@
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
+#include "components/policy/core/common/management/management_service.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -3386,7 +3388,24 @@ class GlicEnablingWebActuationToggleTest
     feature_list_.InitAndEnableFeature(features::kGlicActor);
   }
 
+  void SetUp() override {
+    // Override platform management to NONE so tests pass consistently on
+    // managed bots/developer machines.
+    scoped_platform_management_override_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForPlatform(),
+            policy::EnterpriseManagementAuthority::NONE);
+    GlicEnablingProfileEligibilityTest::SetUp();
+  }
+
+  void TearDown() override {
+    GlicEnablingProfileEligibilityTest::TearDown();
+    scoped_platform_management_override_.reset();
+  }
+
  protected:
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_platform_management_override_;
   base::test::ScopedCommandLine scoped_command_line_;
   base::test::ScopedFeatureList feature_list_;
 };
@@ -3468,6 +3487,57 @@ TEST_F(GlicEnablingWebActuationToggleTest, ManagedProfile_CanActOnWeb) {
   auto* glic_service = GlicKeyedService::Get(profile());
   EXPECT_TRUE(glic_service->enabling().ShouldShowWebActuationToggle());
 }
+
+TEST_F(GlicEnablingWebActuationToggleTest, DeviceManagedOnly_CannotActOnWeb) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{features::kGlicWebActuationSettingsToggle,
+                            features::kGlicActorCheckDeviceManagement},
+      /*disabled_features=*/{});
+
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+
+  auto* identity_test_env = identity_test_env_adaptor_->identity_test_env();
+  AccountInfo account_info = identity_test_env->MakePrimaryAccountAvailable(
+      "test@example.com", signin::ConsentLevel::kSignin);
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  SetGlicCapability(mutator, true);
+  signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
+                                      account_info);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  auto* glic_service = GlicKeyedService::Get(profile());
+  EXPECT_FALSE(glic_service->enabling().ShouldShowWebActuationToggle());
+}
+
+TEST_F(GlicEnablingWebActuationToggleTest,
+       DeviceManagedOnly_FeatureDisabled_ShowsToggle) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures(
+      /*enabled_features=*/{features::kGlicWebActuationSettingsToggle},
+      /*disabled_features=*/{features::kGlicActorCheckDeviceManagement});
+
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+
+  auto* identity_test_env = identity_test_env_adaptor_->identity_test_env();
+  AccountInfo account_info = identity_test_env->MakePrimaryAccountAvailable(
+      "test@example.com", signin::ConsentLevel::kSignin);
+  AccountCapabilitiesTestMutator mutator(&account_info);
+  SetGlicCapability(mutator, true);
+  signin::UpdateAccountInfoForAccount(identity_test_env->identity_manager(),
+                                      account_info);
+  profile()->GetPrefs()->SetInteger(
+      subscription_eligibility::prefs::kAiSubscriptionTier, 1);
+
+  auto* glic_service = GlicKeyedService::Get(profile());
+  EXPECT_TRUE(glic_service->enabling().ShouldShowWebActuationToggle());
+}
+
 class GlicEnablingWebActuationToggleGeicTest
     : public GlicEnablingProfileEligibilityTest {
  public:

@@ -98,7 +98,7 @@ EnterprisePolicyChecker::UrlBlockReason ActorEnterprisePolicyChecker::Evaluate(
           features::kGlicActorPolicyControlExemption) &&
       !(glic::GlicEnabling::IsLikelyDogfoodClient() &&
         gaia::IsGoogleInternalAccountEmail(profile_->GetProfileUserName()))) {
-    if (glic::GlicEnabling::IsBrowserManaged(profile_)) {
+    if (glic::GlicEnabling::IsBrowserOrDeviceManagedForActor(profile_)) {
       if (!IsActuationEnabledByManagedPolicy(*profile_)) {
         return UrlBlockReason::kExplicitlyBlocked;
       }

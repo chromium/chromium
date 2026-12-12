@@ -28,6 +28,7 @@
 #include "chrome/browser/glic/glic_user_status_fetcher.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
+#include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -443,6 +444,9 @@ GlicActorPolicyChecker::ComputeActOnWebCapability(bool disable_for_enterprise) {
 
   // Consumer checks.
 
+  const bool is_managed =
+      GlicEnabling::IsBrowserOrDeviceManagedForActor(profile_);
+
   if (IsEnterpriseAccountForActor(*profile_, *journal_)) {
     if (disable_for_enterprise) {
       // If disable_for_enterprise=true,
@@ -454,7 +458,7 @@ GlicActorPolicyChecker::ComputeActOnWebCapability(bool disable_for_enterprise) {
                             CannotActReason::kEnterpriseWithoutManagement);
     }
 
-    if (!IsBrowserManagedForActor(*profile_)) {
+    if (!is_managed) {
       // Edge (error) case: an enterprise account without management. This means
       // that policy delivery is not trustworthy (because the policy delivery
       // over a domain requires management). Fallback to the default policy pref
@@ -473,7 +477,14 @@ GlicActorPolicyChecker::ComputeActOnWebCapability(bool disable_for_enterprise) {
     }
   }
 
-  if (IsBrowserManagedForActor(*profile_)) {
+  if (is_managed) {
+    if (!disable_for_enterprise) {
+      // `is_managed` holds here, so a browser that is not itself managed is
+      // managed by the device only.
+      const bool managed_by_device_only = !IsBrowserManagedForActor(*profile_);
+      GlicMetricReporter(profile_).RecordBoolean("Actor.ManagedByDeviceOnly",
+                                                 managed_by_device_only);
+    }
     bool policy_enabled = ActuationEnabledForManagedUser(
         *profile_, *journal_, /*emit_metrics=*/!disable_for_enterprise);
     bool has_allowlist = HasUrlAllowlist(*profile_);

@@ -399,7 +399,10 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the final computed enterprise policy state for Glic actuation.
     Emitted on every evaluation. Filter by &quot;Client Count&quot; to
-    deduplicate.
+    deduplicate. Note: Starting in M161, when kGlicActorCheckDeviceManagement is
+    enabled, the recorded population also includes clients detected as managed
+    solely via OS/platform device management (which typically have no Chrome
+    policies and record false).
   </summary>
 </histogram>
 
@@ -2043,6 +2046,25 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     Records whether uploading an RFC 8188 encrypted viewport screenshot from the
     Glic Web Client during actor actuation succeeded (valid file token returned)
     or failed (null or oversized token returned). Scope: {GlicProvider}.
+  </summary>
+  <token key="GlicProvider" variants="GlicProvider"/>
+</histogram>
+
+<histogram name="Glic{GlicProvider}.Actor.ManagedByDeviceOnly" enum="Boolean"
+    expires_after="2027-06-08">
+  <owner>sauski@google.com</owner>
+  <owner>rosiey@google.com</owner>
+  <summary>
+    Records whether a managed Glic Actor client was detected as managed solely
+    due to OS/platform device management (i.e. IsDeviceManaged() is true while
+    IsBrowserManaged() is false). Recorded for managed clients when computing
+    CanActOnWeb() (not GlicApiCanActOnWeb()) on policy-checker initialization
+    and on relevant policy/pref, account, or subscription changes, after
+    adult-capability, dogfood, and policy-control-exemption early returns. When
+    the kGlicActorCheckDeviceManagement killswitch is disabled, device-only
+    managed clients are treated as unmanaged and only false samples (from
+    browser-managed clients) are emitted. Filter by &quot;Client Count&quot; to
+    deduplicate. Scope: {GlicProvider}.
   </summary>
   <token key="GlicProvider" variants="GlicProvider"/>
 </histogram>

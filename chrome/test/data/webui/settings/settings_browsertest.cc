@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -900,6 +902,13 @@ class SettingsGlicSubPageWebActuationTableTest
   }
 
   void SetUpOnMainThread() override {
+    // Override platform management to NONE so unmanaged consumer cases pass
+    // consistently on managed bots/developer machines.
+    scoped_platform_management_override_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForPlatform(),
+            policy::EnterpriseManagementAuthority::NONE);
+
     // Setup Policy Service
     policy_provider_.SetupPolicyServiceForPolicyUpdates(
         GetProfile()->GetProfilePolicyConnector()->policy_service());
@@ -949,6 +958,7 @@ class SettingsGlicSubPageWebActuationTableTest
   void TearDownOnMainThread() override {
     // Clean up policy overrides
     scoped_management_service_override_.reset();
+    scoped_platform_management_override_.reset();
     policy_provider_.SetupPolicyServiceForPolicyUpdates(nullptr);
     SettingsBrowserTest::TearDownOnMainThread();
   }
@@ -956,6 +966,8 @@ class SettingsGlicSubPageWebActuationTableTest
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_platform_management_override_;
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
       scoped_management_service_override_;
 };

@@ -4,15 +4,18 @@
 
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 
+#include <memory>
 #include <utility>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -33,6 +36,10 @@ class ActorEnterprisePolicyCheckerTest : public testing::Test {
   ~ActorEnterprisePolicyCheckerTest() override = default;
 
   void SetUp() override {
+    scoped_platform_management_override_ =
+        std::make_unique<policy::ScopedManagementServiceOverrideForTesting>(
+            policy::ManagementServiceFactory::GetForPlatform(),
+            policy::EnterpriseManagementAuthority::NONE);
     ASSERT_TRUE(testing_profile_manager_.SetUp());
     profile_ = testing_profile_manager_.CreateTestingProfile("profile");
     checker_ = std::make_unique<ActorEnterprisePolicyChecker>(profile_);
@@ -41,9 +48,12 @@ class ActorEnterprisePolicyCheckerTest : public testing::Test {
   void TearDown() override {
     checker_.reset();
     profile_ = nullptr;
+    scoped_platform_management_override_.reset();
   }
 
  protected:
+  std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
+      scoped_platform_management_override_;
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager testing_profile_manager_;
   raw_ptr<TestingProfile> profile_ = nullptr;
@@ -112,6 +122,38 @@ TEST_F(ActorEnterprisePolicyCheckerTest,
       glic::prefs::kGlicActuationOnWeb,
       std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
   EXPECT_EQ(checker_->Evaluate(GURL("https://unlisted.example.com/path")),
+            EnterprisePolicyChecker::UrlBlockReason::kNotBlocked);
+}
+
+TEST_F(ActorEnterprisePolicyCheckerTest,
+       EvaluateDeviceManagedOnlyRespectsActuationPolicy) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(features::kGlicActorCheckDeviceManagement);
+
+  policy::ScopedManagementServiceOverrideForTesting platform_override(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            EnterprisePolicyChecker::UrlBlockReason::kExplicitlyBlocked);
+
+  profile_->GetPrefs()->SetInteger(
+      glic::prefs::kGlicActuationOnWeb,
+      std::to_underlying(glic::prefs::GlicActuationOnWebPolicyState::kEnabled));
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
+            EnterprisePolicyChecker::UrlBlockReason::kNotBlocked);
+}
+
+TEST_F(ActorEnterprisePolicyCheckerTest,
+       EvaluateDeviceManagedOnlyFeatureDisabledUnblocked) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kGlicActorCheckDeviceManagement);
+
+  policy::ScopedManagementServiceOverrideForTesting platform_override(
+      policy::ManagementServiceFactory::GetForPlatform(),
+      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
+
+  EXPECT_EQ(checker_->Evaluate(GURL("https://example.com/page")),
             EnterprisePolicyChecker::UrlBlockReason::kNotBlocked);
 }
 

@@ -307,6 +307,11 @@ class GlicEnabling final : public signin::IdentityManager::Observer,
   // management state.
   static bool IsBrowserManaged(Profile* profile);
   static bool IsDeviceManaged();
+  // Returns whether `profile` should be treated as managed for Glic Actor
+  // policy checks: true if the browser is managed, or if OS/platform device
+  // management is active and `kGlicActorCheckDeviceManagement` is enabled.
+  // `profile` may be null, in which case only device management is considered.
+  static bool IsBrowserOrDeviceManagedForActor(Profile* profile);
   static bool IsAccountDataProtected(Profile* profile);
   static signin::Tribool IsAccountManaged(Profile* profile);
   static bool IsEnterpriseAccount(Profile* profile);
