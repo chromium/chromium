@@ -774,7 +774,7 @@ void TestHelper::SetupProgramSuccessExpectations(
       if (!info.size)
         return;
 
-      if (info.real_location != -1) {
+      if (!ProgramManager::HasBuiltInPrefix(info.name)) {
         EXPECT_CALL(*gl, GetUniformLocation(service_id, StrEq(info.name)))
             .WillOnce(Return(info.real_location))
             .RetiresOnSaturation();
@@ -789,7 +789,9 @@ void TestHelper::SetupProgramSuccessExpectations(
           std::string element_name(std::string(base_name) + "[" +
                                    base::NumberToString(jj) + "]");
           EXPECT_CALL(*gl, GetUniformLocation(service_id, StrEq(element_name)))
-              .WillOnce(Return(info.real_location + jj * 2))
+              .WillOnce(Return(info.element_locations.empty()
+                                   ? info.real_location + jj * 2
+                                   : info.element_locations[jj]))
               .RetiresOnSaturation();
         }
       }

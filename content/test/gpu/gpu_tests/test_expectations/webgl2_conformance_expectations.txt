@@ -772,11 +772,6 @@ crbug.com/515133241 [ linux amd-0x7550 ] deqp/functional/gles3/uniformbuffers/ra
 # failing.
 crbug.com/951628 [ android no-passthrough ] conformance/rendering/blending.html [ Failure ]
 
-crbug.com/594831810 [ android no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
-crbug.com/594831810 [ android no-passthrough ] deqp/functional/gles3/uniformapi/info_query.html [ Failure ]
-crbug.com/594831810 [ android no-passthrough ] deqp/functional/gles3/uniformapi/value_assigned.html [ Failure ]
-crbug.com/594831810 [ android no-passthrough ] deqp/functional/gles3/uniformapi/value_initial.html [ Failure ]
-
 crbug.com/906737 [ android angle-disabled no-passthrough qualcomm ] conformance/extensions/webgl-compressed-texture-astc.html [ Failure Slow ]
 crbug.com/1176485 [ android qualcomm ] conformance2/glsl3/uint-int-shift-bug.html [ Failure ]
 crbug.com/1027125 [ android angle-disabled no-passthrough qualcomm ] deqp/functional/gles3/negativetextureapi.html [ Failure ]

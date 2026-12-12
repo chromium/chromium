@@ -1191,12 +1191,38 @@ TEST_P(GLES3DecoderWithShaderTest, GetActiveUniformsivSucceeds) {
   auto* result =
       static_cast<cmds::GetActiveUniformsiv::Result*>(shared_memory_address_);
   cmds::GetActiveUniformsiv cmd;
-  cmd.Init(client_program_id_, kBucketId, GL_UNIFORM_TYPE, shared_memory_id_,
+  cmd.Init(client_program_id_, kBucketId, GL_UNIFORM_OFFSET, shared_memory_id_,
            kSharedMemoryOffset);
   EXPECT_CALL(*gl_, GetActiveUniformsiv(kServiceProgramId, kCount, _,
-                                        GL_UNIFORM_TYPE, _))
+                                        GL_UNIFORM_OFFSET, _))
       .WillOnce(SetArrayArgument<4>(kResults.begin(), kResults.end()))
       .RetiresOnSaturation();
+  EXPECT_CALL(*gl_, GetProgramiv(kServiceProgramId, GL_LINK_STATUS, _))
+      .WillOnce(SetArgPointee<2>(GL_TRUE))
+      .RetiresOnSaturation();
+  result->size = 0;
+  EXPECT_EQ(error::kNoError, ExecuteCmd(cmd));
+  EXPECT_EQ(kCount, static_cast<size_t>(result->GetNumResults()));
+  for (size_t ii = 0; ii < kCount; ++ii) {
+    EXPECT_EQ(kResults[ii], UNSAFE_TODO(result->GetData()[ii]));
+  }
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+}
+
+// The types of the uniforms, like their sizes and names, are those seen by the
+// client, which are not queried from the driver.
+TEST_P(GLES3DecoderWithShaderTest, GetActiveUniformsivTypeSucceeds) {
+  constexpr uint32_t kBucketId = 123;
+  constexpr auto kIndices = std::to_array<GLuint>({1, 2});
+  constexpr auto kResults = std::to_array<GLint>(
+      {static_cast<GLint>(kUniform2Type), static_cast<GLint>(kUniform3Type)});
+  constexpr size_t kCount = kIndices.size();
+  SetBucketData(kBucketId, kIndices.data(), sizeof(GLuint) * kCount);
+  auto* result =
+      static_cast<cmds::GetActiveUniformsiv::Result*>(shared_memory_address_);
+  cmds::GetActiveUniformsiv cmd;
+  cmd.Init(client_program_id_, kBucketId, GL_UNIFORM_TYPE, shared_memory_id_,
+           kSharedMemoryOffset);
   EXPECT_CALL(*gl_, GetProgramiv(kServiceProgramId, GL_LINK_STATUS, _))
       .WillOnce(SetArgPointee<2>(GL_TRUE))
       .RetiresOnSaturation();

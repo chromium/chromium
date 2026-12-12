@@ -531,8 +531,6 @@ crbug.com/498282277 [ linux angle-opengl nvidia ] conformance/extensions/oes-tex
 # Android failures #
 ####################
 
-crbug.com/594831810 [ android no-passthrough ] conformance/glsl/bugs/sampler-struct-function-arg.html [ Failure ]
-
 # Failure on validating command decoder only; won't fix.
 crbug.com/angleproject/5038 [ android no-passthrough qualcomm renderer-skia-gl ] conformance/extensions/ext-color-buffer-half-float.html [ Failure ]
 

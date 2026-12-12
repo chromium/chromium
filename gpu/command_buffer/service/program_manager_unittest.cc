@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <memory>
+#include <utility>
 
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
@@ -29,7 +30,9 @@
 #include "gpu/command_buffer/service/shader_manager.h"
 #include "gpu/command_buffer/service/test_helper.h"
 #include "gpu/config/gpu_preferences.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/angle/include/GLSLANG/ShaderLang.h"
 #include "ui/gl/gl_mock.h"
 
 using ::testing::_;
@@ -474,6 +477,93 @@ class ProgramManagerWithShaderTest : public ProgramManagerTestBase {
     EXPECT_TRUE(program->AttachShader(&shader_manager_, vshader));
     EXPECT_TRUE(program->AttachShader(&shader_manager_, fshader));
     return program;
+  }
+
+  // Returns a uniform or struct field named `name`, which the shader
+  // translator maps to "_u" + `name`.
+  static sh::ShaderVariable ConstructVariable(GLenum type,
+                                              GLint array_size,
+                                              const std::string& name) {
+    sh::ShaderVariable var = TestHelper::ConstructUniform(
+        type, array_size, GL_MEDIUM_FLOAT, true, name);
+    var.mappedName = "_u" + name;
+    return var;
+  }
+
+  // Returns a struct uniform named `name` with `fields`, which the shader
+  // translator maps to "_u" + `name`.
+  static sh::Uniform ConstructStructUniform(
+      const std::string& name,
+      GLint array_size,
+      std::vector<sh::ShaderVariable> fields) {
+    sh::Uniform uniform = ConstructVariable(GL_NONE, array_size, name);
+    uniform.structOrBlockName = "S";
+    uniform.fields = std::move(fields);
+    return uniform;
+  }
+
+  // Creates a program whose shaders declare the uniforms of `uniform_map`, and
+  // expects it to be linked into the native `uniforms`.
+  Program* SetupProgramForUniforms(const UniformMap& uniform_map,
+                                   base::span<UniformInfo> uniforms) {
+    return SetupProgramForUniforms(uniform_map, uniform_map, uniforms);
+  }
+
+  // Creates a program whose vertex and fragment shaders declare the uniforms of
+  // `vertex_uniform_map` and `fragment_uniform_map`, and expects it to be
+  // linked into the native `uniforms`.
+  Program* SetupProgramForUniforms(const UniformMap& vertex_uniform_map,
+                                   const UniformMap& fragment_uniform_map,
+                                   base::span<UniformInfo> uniforms) {
+    SetupShaderExpectations(nullptr, 0, uniforms.data(), uniforms.size(), {},
+                            kServiceProgramId);
+    Shader* vshader = shader_manager_.CreateShader(
+        kVertexShaderClientId, kVertexShaderServiceId, GL_VERTEX_SHADER);
+    Shader* fshader = shader_manager_.CreateShader(
+        kFragmentShaderClientId, kFragmentShaderServiceId, GL_FRAGMENT_SHADER);
+    EXPECT_TRUE(vshader != nullptr && fshader != nullptr);
+    TestHelper::SetShaderStates(gl_.get(), vshader, true, nullptr, nullptr,
+                                nullptr, nullptr, &vertex_uniform_map, nullptr,
+                                nullptr, nullptr, nullptr);
+    TestHelper::SetShaderStates(gl_.get(), fshader, true, nullptr, nullptr,
+                                nullptr, nullptr, &fragment_uniform_map,
+                                nullptr, nullptr, nullptr, nullptr);
+    Program* program =
+        manager_->CreateProgram(kClientProgramId, kServiceProgramId);
+    EXPECT_TRUE(program != nullptr);
+    EXPECT_TRUE(program->AttachShader(&shader_manager_, vshader));
+    EXPECT_TRUE(program->AttachShader(&shader_manager_, fshader));
+    return program;
+  }
+
+  // A uniform as seen by the client.
+  struct ExpectedUniform {
+    const char* name;
+    GLenum type;
+    bool is_array;
+    GLint fake_location;
+    std::vector<GLint> element_locations;
+  };
+
+  // Expects the uniforms of `program` to be `expected_uniforms`, in order.
+  static void ExpectUniforms(
+      Program* program,
+      base::span<const ExpectedUniform> expected_uniforms) {
+    GLint num_uniforms = 0;
+    program->GetProgramiv(GL_ACTIVE_UNIFORMS, &num_uniforms);
+    ASSERT_EQ(static_cast<GLint>(expected_uniforms.size()), num_uniforms);
+    for (size_t ii = 0; ii < expected_uniforms.size(); ++ii) {
+      const ExpectedUniform& expected = expected_uniforms[ii];
+      SCOPED_TRACE(expected.name);
+      const Program::UniformInfo* info =
+          program->GetUniformInfo(static_cast<GLint>(ii));
+      ASSERT_TRUE(info != nullptr);
+      EXPECT_EQ(expected.name, info->name);
+      EXPECT_EQ(expected.type, info->type);
+      EXPECT_EQ(expected.is_array, info->is_array);
+      EXPECT_EQ(expected.fake_location, info->fake_location_base);
+      EXPECT_EQ(expected.element_locations, info->element_locations);
+    }
   }
 
   void TearDown() override {
@@ -1631,6 +1721,416 @@ TEST_F(ProgramManagerWithShaderTest, UnusedUniformArrayElements) {
     }
   }
 }
+
+#if ANGLE_SH_VERSION >= 443
+// The shader translator extracts the samplers out of struct uniforms into
+// separate uniforms named after the path to the sampler, flattening the arrays
+// of structs they are in.  Check that the samplers of each struct element are
+// separate uniforms for the client, like the other struct members.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplers) {
+  // struct S { float f; sampler2D s; samplerCube c[2]; };
+  // uniform S u[3];
+  UniformMap uniform_map;
+  uniform_map["_uu"] =
+      ConstructStructUniform("u", 3,
+                             {ConstructVariable(GL_FLOAT, 0, "f"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "s"),
+                              ConstructVariable(GL_SAMPLER_CUBE, 2, "c")});
+
+  // Only the first two elements of `u` are active.  The native uniforms of the
+  // extracted samplers, which are named after the original names, are arrays
+  // of the samplers of these elements, in which the arrays of `c` are
+  // flattened.
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath("u.s") + "[0]";
+  const std::string c_name = sh::GetExtractedSamplerNameFromPath("u.c") + "[0]";
+  auto uniforms = std::to_array<UniformInfo>({
+      {"_uu[0]._uf", 1, GL_FLOAT, 0, 11, -1, "u[0].f"},
+      {s_name.c_str(), 2, GL_SAMPLER_2D, 1, 22, -1, "u[0].s"},
+      {c_name.c_str(), 4, GL_SAMPLER_CUBE, 2, 33, -1, "u[0].c[0]"},
+      {"_uu[1]._uf", 1, GL_FLOAT, 3, 44, -1, "u[1].f"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  // The samplers of the first element take the place of the native uniforms,
+  // and those of the other elements come after all of them.
+  ExpectUniforms(program, std::to_array<ExpectedUniform>({
+                              {"u[0].f", GL_FLOAT, false, 0, {11}},
+                              {"u[0].s", GL_SAMPLER_2D, false, 1, {22}},
+                              {"u[0].c[0]", GL_SAMPLER_CUBE, true, 2, {33, 35}},
+                              {"u[1].f", GL_FLOAT, false, 3, {44}},
+                              {"u[1].s", GL_SAMPLER_2D, false, 4, {24}},
+                              {"u[1].c[0]", GL_SAMPLER_CUBE, true, 5, {37, 39}},
+                          }));
+  EXPECT_THAT(program->sampler_indices(), ::testing::ElementsAre(1, 2, 4, 5));
+
+  // The uniforms are found by name, and the elements of the arrays of samplers
+  // in the flattened native arrays.
+  EXPECT_EQ(4, program->GetUniformFakeLocation("u[1].s"));
+  EXPECT_EQ(5, program->GetUniformFakeLocation("u[1].c"));
+  GLint real_location = -1;
+  GLint array_index = -1;
+  const Program::UniformInfo* info = program->GetUniformInfoByFakeLocation(
+      program->GetUniformFakeLocation("u[1].c[1]"), &real_location,
+      &array_index);
+  ASSERT_TRUE(info != nullptr);
+  EXPECT_EQ("u[1].c[0]", info->name);
+  EXPECT_EQ(39, real_location);
+  EXPECT_EQ(1, array_index);
+
+  // The samplers of the inactive struct element are not active uniforms.
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[2].s"));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[2].c"));
+}
+
+// The arrays of nested arrays of structs are flattened in row-major order, and
+// samplers extracted out of structs that are not in arrays are not arrays.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplersNested) {
+  // struct Inner { sampler2D s; };
+  // struct Outer { Inner inner[2]; };
+  // uniform Outer o[3];
+  // uniform Inner single;
+  UniformMap uniform_map;
+  sh::ShaderVariable inner = ConstructVariable(GL_NONE, 2, "inner");
+  inner.fields = {ConstructVariable(GL_SAMPLER_2D, 0, "s")};
+  uniform_map["_uo"] = ConstructStructUniform("o", 3, {inner});
+  uniform_map["_usingle"] = ConstructStructUniform(
+      "single", 0, {ConstructVariable(GL_SAMPLER_2D, 0, "s")});
+
+  const std::string o_name =
+      sh::GetExtractedSamplerNameFromPath("o.inner.s") + "[0]";
+  const std::string single_name =
+      sh::GetExtractedSamplerNameFromPath("single.s");
+  auto uniforms = std::to_array<UniformInfo>({
+      {o_name.c_str(), 6, GL_SAMPLER_2D, 0, 10, -1, "o[0].inner[0].s"},
+      {single_name.c_str(), 1, GL_SAMPLER_2D, 1, 30, -1, "single.s"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  ExpectUniforms(program,
+                 std::to_array<ExpectedUniform>({
+                     {"o[0].inner[0].s", GL_SAMPLER_2D, false, 0, {10}},
+                     {"single.s", GL_SAMPLER_2D, false, 1, {30}},
+                     {"o[0].inner[1].s", GL_SAMPLER_2D, false, 2, {12}},
+                     {"o[1].inner[0].s", GL_SAMPLER_2D, false, 3, {14}},
+                     {"o[1].inner[1].s", GL_SAMPLER_2D, false, 4, {16}},
+                     {"o[2].inner[0].s", GL_SAMPLER_2D, false, 5, {18}},
+                     {"o[2].inner[1].s", GL_SAMPLER_2D, false, 6, {20}},
+                 }));
+}
+
+// Drivers may report unused elements of active arrays as inactive, including
+// the leading elements and the first element of an array of samplers in a
+// struct.  Check that only the struct elements with active samplers are
+// exposed, without dropping the active ones that come after inactive ones.
+TEST_F(ProgramManagerWithShaderTest,
+       ExtractedStructSamplersSparseActiveElements) {
+  // struct S { sampler2D lead; sampler2D mid; samplerCube arr[2]; };
+  // uniform S u[3];
+  UniformMap uniform_map;
+  uniform_map["_uu"] =
+      ConstructStructUniform("u", 3,
+                             {ConstructVariable(GL_SAMPLER_2D, 0, "lead"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "mid"),
+                              ConstructVariable(GL_SAMPLER_CUBE, 2, "arr")});
+
+  const std::string lead_name =
+      sh::GetExtractedSamplerNameFromPath("u.lead") + "[0]";
+  const std::string mid_name =
+      sh::GetExtractedSamplerNameFromPath("u.mid") + "[0]";
+  const std::string arr_name =
+      sh::GetExtractedSamplerNameFromPath("u.arr") + "[0]";
+  // Only `u[2].lead` is active.
+  constexpr auto kLeadLocations = std::to_array<GLint>({-1, -1, 10});
+  // `u[1].mid` is inactive.
+  constexpr auto kMidLocations = std::to_array<GLint>({30, -1, 34});
+  // `u[1].arr[0]` is inactive.
+  constexpr auto kArrLocations = std::to_array<GLint>({40, 42, -1, 46});
+  auto uniforms = std::to_array<UniformInfo>({
+      {lead_name.c_str(), 3, GL_SAMPLER_2D, 0, kLeadLocations[0], -1, nullptr,
+       kLeadLocations},
+      {mid_name.c_str(), 3, GL_SAMPLER_2D, 1, kMidLocations[0], -1, nullptr,
+       kMidLocations},
+      {arr_name.c_str(), 4, GL_SAMPLER_CUBE, 2, kArrLocations[0], -1, nullptr,
+       kArrLocations},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  ExpectUniforms(program,
+                 std::to_array<ExpectedUniform>({
+                     {"u[2].lead", GL_SAMPLER_2D, false, 0, {10}},
+                     {"u[0].mid", GL_SAMPLER_2D, false, 1, {30}},
+                     {"u[0].arr[0]", GL_SAMPLER_CUBE, true, 2, {40, 42}},
+                     {"u[2].mid", GL_SAMPLER_2D, false, 3, {34}},
+                     {"u[1].arr[0]", GL_SAMPLER_CUBE, true, 4, {-1, 46}},
+                 }));
+
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[0].lead"));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[1].lead"));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[1].mid"));
+  // There is no location for the inactive first element of `u[1].arr`, like in
+  // the program info that the client gets, but there is one for the second.
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[1].arr"));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[1].arr[0]"));
+  EXPECT_EQ(ProgramManager::MakeFakeLocation(4, 1),
+            program->GetUniformFakeLocation("u[1].arr[1]"));
+}
+
+// A native uniform of an extracted sampler still has a client uniform if
+// none of its elements has a location, so that the native uniform indices
+// remain client uniform indices.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplersAllInactive) {
+  // struct S { sampler2D s; };
+  // uniform S u[2];
+  // uniform float f;
+  UniformMap uniform_map;
+  uniform_map["_uu"] = ConstructStructUniform(
+      "u", 2, {ConstructVariable(GL_SAMPLER_2D, 0, "s")});
+  uniform_map["_uf"] = ConstructVariable(GL_FLOAT, 0, "f");
+
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath("u.s") + "[0]";
+  constexpr auto kSLocations = std::to_array<GLint>({-1, -1});
+  auto uniforms = std::to_array<UniformInfo>({
+      {s_name.c_str(), 2, GL_SAMPLER_2D, 0, -1, -1, nullptr, kSLocations},
+      {"_uf", 1, GL_FLOAT, 1, 11, -1, "f"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  ExpectUniforms(program, std::to_array<ExpectedUniform>({
+                              {"u[0].s", GL_SAMPLER_2D, false, 0, {-1}},
+                              {"f", GL_FLOAT, false, 1, {11}},
+                          }));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[0].s"));
+  EXPECT_EQ(-1, program->GetUniformFakeLocation("u[1].s"));
+}
+
+// The client uniforms of the samplers of struct elements past the first one
+// can be bound to locations.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplersBoundLocation) {
+  // struct S { sampler2D s; };
+  // uniform S u[3];
+  UniformMap uniform_map;
+  uniform_map["_uu"] = ConstructStructUniform(
+      "u", 3, {ConstructVariable(GL_SAMPLER_2D, 0, "s")});
+
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath("u.s") + "[0]";
+  auto uniforms = std::to_array<UniformInfo>({
+      {s_name.c_str(), 3, GL_SAMPLER_2D, 0, 10, -1, "u[0].s"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  constexpr GLint kBoundLocation = 5;
+  ASSERT_TRUE(program->SetUniformLocationBinding("u[1].s", kBoundLocation));
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  ExpectUniforms(program,
+                 std::to_array<ExpectedUniform>({
+                     {"u[0].s", GL_SAMPLER_2D, false, 0, {10}},
+                     {"u[1].s", GL_SAMPLER_2D, false, kBoundLocation, {12}},
+                     {"u[2].s", GL_SAMPLER_2D, false, 1, {14}},
+                 }));
+}
+
+// The names of the extracted samplers are hashes of their paths, which can
+// collide.  A native sampler maps to a sampler of the same type, preferably
+// one of a statically used struct uniform, and never to another kind of field.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplersHashCollision) {
+  // These names have the same 64-bit FNV-1a hash, and so have any paths that
+  // start with them and end the same way.
+  constexpr char kDecoyName[] = "afjhhmiedkonmpind";
+  constexpr char kName[] = "amkbbbkpcknbgibai";
+  for (const char* field : {".s", ".t", ".c"}) {
+    ASSERT_EQ(
+        sh::GetExtractedSamplerNameFromPath(kDecoyName + std::string(field)),
+        sh::GetExtractedSamplerNameFromPath(kName + std::string(field)));
+  }
+
+  // The vertex shader, whose uniforms are looked at first, declares a decoy.
+  // struct Decoy { int s; samplerCube t; sampler2D c; };
+  // uniform Decoy afjhhmiedkonmpind;  // Not statically used.
+  UniformMap vertex_uniform_map;
+  sh::Uniform decoy =
+      ConstructStructUniform(kDecoyName, 0,
+                             {ConstructVariable(GL_INT, 0, "s"),
+                              ConstructVariable(GL_SAMPLER_CUBE, 0, "t"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "c")});
+  decoy.staticUse = false;
+  vertex_uniform_map[decoy.mappedName] = decoy;
+  // The fragment shader declares the samplers that it uses.
+  // struct S { sampler2D s; sampler2D t; sampler2D c; };
+  // uniform S amkbbbkpcknbgibai;
+  UniformMap fragment_uniform_map;
+  sh::Uniform uniform =
+      ConstructStructUniform(kName, 0,
+                             {ConstructVariable(GL_SAMPLER_2D, 0, "s"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "t"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "c")});
+  fragment_uniform_map[uniform.mappedName] = uniform;
+
+  const std::string s_path = kName + std::string(".s");
+  const std::string t_path = kName + std::string(".t");
+  const std::string c_path = kName + std::string(".c");
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath(s_path);
+  const std::string t_name = sh::GetExtractedSamplerNameFromPath(t_path);
+  const std::string c_name = sh::GetExtractedSamplerNameFromPath(c_path);
+  auto uniforms = std::to_array<UniformInfo>({
+      {s_name.c_str(), 1, GL_SAMPLER_2D, 0, 10, -1, s_path.c_str()},
+      {t_name.c_str(), 1, GL_SAMPLER_2D, 1, 20, -1, t_path.c_str()},
+      {c_name.c_str(), 1, GL_SAMPLER_2D, 2, 30, -1, c_path.c_str()},
+  });
+  Program* program = SetupProgramForUniforms(vertex_uniform_map,
+                                             fragment_uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  ExpectUniforms(program, std::to_array<ExpectedUniform>({
+                              {s_path.c_str(), GL_SAMPLER_2D, false, 0, {10}},
+                              {t_path.c_str(), GL_SAMPLER_2D, false, 1, {20}},
+                              {c_path.c_str(), GL_SAMPLER_2D, false, 2, {30}},
+                          }));
+  EXPECT_THAT(program->sampler_indices(), ::testing::ElementsAre(0, 1, 2));
+}
+
+// The extra client uniforms of samplers extracted out of arrays of structs are
+// reported to be outside of uniform blocks in the ES3 uniform info.
+TEST_F(ProgramManagerWithShaderTest, ExtractedStructSamplersGetUniformsES3) {
+  // struct S { float f; sampler2D s; };
+  // uniform S u[2];
+  UniformMap uniform_map;
+  uniform_map["_uu"] =
+      ConstructStructUniform("u", 2,
+                             {ConstructVariable(GL_FLOAT, 0, "f"),
+                              ConstructVariable(GL_SAMPLER_2D, 0, "s")});
+
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath("u.s") + "[0]";
+  auto uniforms = std::to_array<UniformInfo>({
+      {"_uu[0]._uf", 1, GL_FLOAT, 0, 11, -1, "u[0].f"},
+      {s_name.c_str(), 2, GL_SAMPLER_2D, 1, 22, -1, "u[0].s"},
+      {"_uu[1]._uf", 1, GL_FLOAT, 2, 33, -1, "u[1].f"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+
+  constexpr GLsizei kNumNativeUniforms = 3;
+  EXPECT_CALL(*gl_, GetProgramiv(kServiceProgramId, GL_LINK_STATUS, _))
+      .WillOnce(SetArgPointee<2>(GL_TRUE))
+      .RetiresOnSaturation();
+  EXPECT_CALL(*gl_, GetProgramiv(kServiceProgramId, GL_ACTIVE_UNIFORMS, _))
+      .WillOnce(SetArgPointee<2>(kNumNativeUniforms))
+      .RetiresOnSaturation();
+  constexpr auto kBlockIndex = std::to_array<GLint>({1, 2, 3});
+  constexpr auto kOffset = std::to_array<GLint>({4, 5, 6});
+  constexpr auto kArrayStride = std::to_array<GLint>({7, 8, 9});
+  constexpr auto kMatrixStride = std::to_array<GLint>({10, 11, 12});
+  constexpr auto kIsRowMajor = std::to_array<GLint>({1, 0, 1});
+  const auto kPnameValues =
+      std::to_array<std::pair<GLenum, base::span<const GLint>>>({
+          {GL_UNIFORM_BLOCK_INDEX, kBlockIndex},
+          {GL_UNIFORM_OFFSET, kOffset},
+          {GL_UNIFORM_ARRAY_STRIDE, kArrayStride},
+          {GL_UNIFORM_MATRIX_STRIDE, kMatrixStride},
+          {GL_UNIFORM_IS_ROW_MAJOR, kIsRowMajor},
+      });
+  for (const auto& [pname, values] : kPnameValues) {
+    EXPECT_CALL(*gl_, GetActiveUniformsiv(kServiceProgramId, kNumNativeUniforms,
+                                          _, pname, _))
+        .WillOnce(SetArrayArgument<4>(values.begin(), values.end()))
+        .RetiresOnSaturation();
+  }
+  CommonDecoder::Bucket bucket;
+  EXPECT_TRUE(program->GetUniformsES3(&bucket));
+
+  struct Data {
+    UniformsES3Header header;
+    std::array<UniformES3Info, 4> entry;
+  };
+  constexpr Data kExpected = {
+      .header = {.num_uniforms = 4},
+      .entry = {{
+          {1, 4, 7, 10, 1},
+          {2, 5, 8, 11, 0},
+          {3, 6, 9, 12, 1},
+          // `u[1].s` is not in a uniform block.
+          {-1, -1, -1, -1, 0},
+      }},
+  };
+  ASSERT_EQ(sizeof(kExpected), bucket.size());
+  EXPECT_EQ(bucket.GetDataAsByteSpan(0, sizeof(kExpected)),
+            base::byte_span_from_ref(kExpected));
+}
+
+// The types, sizes and names are those of the client uniforms, and only the
+// uniforms that have a native uniform of their own are queried from the driver
+// for the other parameters: not the extra client uniforms of samplers extracted
+// out of arrays of structs, which the driver doesn't know about.
+TEST_F(ProgramManagerWithShaderTest,
+       ExtractedStructSamplersGetActiveUniformsiv) {
+  // struct S { sampler2D s; samplerCube c[2]; };
+  // uniform S u[2];
+  UniformMap uniform_map;
+  uniform_map["_uu"] =
+      ConstructStructUniform("u", 2,
+                             {ConstructVariable(GL_SAMPLER_2D, 0, "s"),
+                              ConstructVariable(GL_SAMPLER_CUBE, 2, "c")});
+
+  const std::string s_name = sh::GetExtractedSamplerNameFromPath("u.s") + "[0]";
+  const std::string c_name = sh::GetExtractedSamplerNameFromPath("u.c") + "[0]";
+  auto uniforms = std::to_array<UniformInfo>({
+      {s_name.c_str(), 2, GL_SAMPLER_2D, 0, 10, -1, "u[0].s"},
+      {c_name.c_str(), 4, GL_SAMPLER_CUBE, 1, 20, -1, "u[0].c[0]"},
+  });
+  Program* program = SetupProgramForUniforms(uniform_map, uniforms);
+  program->Link(nullptr, this);
+  ASSERT_TRUE(program->IsValid());
+  // The client uniforms are u[0].s, u[0].c[0], u[1].s and u[1].c[0], the last
+  // two of which have no native uniform of their own.
+
+  // Unlike the driver, which reports the sizes of the flattened native arrays
+  // and their hashed names, this reports those of the client uniforms.
+  constexpr auto kIndices = std::to_array<GLuint>({3, 1, 2, 0});
+  std::array<GLint, kIndices.size()> types = {};
+  program->GetActiveUniformsiv(kIndices, GL_UNIFORM_TYPE, types);
+  EXPECT_THAT(types, ::testing::ElementsAre(static_cast<GLint>(GL_SAMPLER_CUBE),
+                                            static_cast<GLint>(GL_SAMPLER_CUBE),
+                                            static_cast<GLint>(GL_SAMPLER_2D),
+                                            static_cast<GLint>(GL_SAMPLER_2D)));
+  std::array<GLint, kIndices.size()> sizes = {};
+  program->GetActiveUniformsiv(kIndices, GL_UNIFORM_SIZE, sizes);
+  EXPECT_THAT(sizes, ::testing::ElementsAre(2, 2, 1, 1));
+  std::array<GLint, kIndices.size()> name_lengths = {};
+  program->GetActiveUniformsiv(kIndices, GL_UNIFORM_NAME_LENGTH, name_lengths);
+  EXPECT_THAT(name_lengths,
+              ::testing::ElementsAre(sizeof("u[1].c[0]"), sizeof("u[0].c[0]"),
+                                     sizeof("u[1].s"), sizeof("u[0].s")));
+
+  // The other parameters are about uniform blocks, which the extra uniforms are
+  // not in.
+  constexpr auto kBlockQueryIndices = std::to_array<GLuint>({3, 1, 2});
+  constexpr auto kNativeOffsets = std::to_array<GLint>({42});
+  EXPECT_CALL(*gl_, GetActiveUniformsiv(kServiceProgramId, 1, Pointee(1u),
+                                        GL_UNIFORM_OFFSET, _))
+      .WillOnce(
+          SetArrayArgument<4>(kNativeOffsets.begin(), kNativeOffsets.end()))
+      .RetiresOnSaturation();
+  std::array<GLint, kBlockQueryIndices.size()> offsets = {};
+  program->GetActiveUniformsiv(kBlockQueryIndices, GL_UNIFORM_OFFSET, offsets);
+  EXPECT_THAT(offsets, ::testing::ElementsAre(-1, 42, -1));
+  // The driver is not queried at all for the extra uniforms only.
+  constexpr auto kExtraIndices = std::to_array<GLuint>({2, 3});
+  std::array<GLint, kExtraIndices.size()> row_major = {};
+  program->GetActiveUniformsiv(kExtraIndices, GL_UNIFORM_IS_ROW_MAJOR,
+                               row_major);
+  EXPECT_THAT(row_major, ::testing::ElementsAre(0, 0));
+}
+#endif  // ANGLE_SH_VERSION >= 443
 
 TEST_F(ProgramManagerWithShaderTest, BindAttribLocationConflicts) {
   // Set up shader

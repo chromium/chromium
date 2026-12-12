@@ -15065,8 +15065,8 @@ error::Error GLES2DecoderImpl::HandleGetActiveUniformsiv(
         "glGetActiveUniformsiv", "program not linked");
     return error::kNoError;
   }
-  api()->glGetActiveUniformsivFn(service_id, count, indices.data(), pname,
-                                 params);
+  program->GetActiveUniformsiv(indices, pname,
+                               UNSAFE_TODO(base::span(params, indices.size())));
   result->SetNumResults(count);
   return error::kNoError;
 }

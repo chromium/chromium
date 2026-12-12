@@ -9,8 +9,11 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <limits>
+#include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <utility>
@@ -19,10 +22,12 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/extend.h"
 #include "base/containers/heap_array.h"
 #include "base/containers/span.h"
 #include "base/containers/span_writer.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/numerics/safe_math.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -34,6 +39,7 @@
 #include "gpu/command_buffer/service/program_cache.h"
 #include "gpu/command_buffer/service/shader_manager.h"
 #include "gpu/config/gpu_preferences.h"
+#include "third_party/angle/include/GLSLANG/ShaderLang.h"
 #include "third_party/re2/src/re2/re2.h"
 #include "ui/gl/gl_version_info.h"
 #include "ui/gl/progress_reporter.h"
@@ -237,6 +243,198 @@ size_t LocationCountForAttribType(GLenum type) {
   }
 }
 
+// A uniform as seen by the client.
+struct ClientUniform {
+  std::string name;
+  // The name without the "[0]" of arrays, which is used for location bindings.
+  std::string base_name;
+  GLenum type = GL_NONE;
+  bool is_array = false;
+  std::vector<GLint> service_locations;
+};
+
+#if ANGLE_SH_VERSION >= 443
+// The variables from a struct uniform down to one of its leaf fields.
+using StructFieldPath = std::vector<const sh::ShaderVariable*>;
+
+// The name of the uniform that the shader translator extracts a sampler into,
+// and the type of the sampler.
+using ExtractedSamplerKey = std::pair<std::string, GLenum>;
+
+// The shader translator extracts the samplers out of struct uniforms into
+// separate uniforms, named after a hash of the path to the sampler in the
+// struct (see sh::GetExtractedSamplerNameFromPath()).  If the struct is in
+// arrays (of structs), the extracted uniform is an array of the samplers of all
+// their elements, flattened in row-major order (the array of samplers itself,
+// if any, being the innermost dimension).  WebGL shaders have no arrays of
+// arrays, so each variable has at most one array dimension.
+//
+// Adds the samplers of `var`, a struct uniform or one of its fields found at
+// `path` after the variables in `vars`, to `samplers`.  As the paths of
+// different fields can have the same hash, only samplers are added, keyed by
+// their type as well, and those of statically used struct uniforms take
+// precedence.
+void CollectStructSamplers(
+    const sh::ShaderVariable& var,
+    const std::string& path,
+    StructFieldPath& vars,
+    std::map<ExtractedSamplerKey, StructFieldPath>& samplers) {
+  vars.push_back(&var);
+  if (var.isStruct()) {
+    for (const sh::ShaderVariable& field : var.fields) {
+      CollectStructSamplers(field, path + "." + field.name, vars, samplers);
+    }
+  } else if (Program::UniformInfo::IsSamplerType(var.type)) {
+    auto [it, inserted] = samplers.try_emplace(
+        ExtractedSamplerKey(sh::GetExtractedSamplerNameFromPath(path),
+                            var.type),
+        vars);
+    if (!inserted && !it->second.front()->staticUse &&
+        vars.front()->staticUse) {
+      it->second = vars;
+    }
+  }
+  vars.pop_back();
+}
+
+// Returns the samplers of the struct uniforms of `shaders`, keyed by the name
+// of the uniform they are extracted into and their type.  The paths point into
+// the uniform maps of `shaders`.
+std::map<ExtractedSamplerKey, StructFieldPath> GetStructSamplers(
+    base::span<const scoped_refptr<Shader>> shaders) {
+  std::map<ExtractedSamplerKey, StructFieldPath> samplers;
+  StructFieldPath vars;
+  for (const scoped_refptr<Shader>& shader : shaders) {
+    if (!shader) {
+      continue;
+    }
+    for (const auto& [mapped_name, uniform] : shader->uniform_map()) {
+      if (uniform.isStruct()) {
+        CollectStructSamplers(uniform, uniform.name, vars, samplers);
+      }
+    }
+  }
+  return samplers;
+}
+
+// Returns the client uniform, of type `type`, of the sampler at the end of
+// `path` in the struct element `struct_index` of the arrays of structs along
+// `path`, such as "u[1].s".
+ClientUniform MakeStructSamplerUniform(const StructFieldPath& path,
+                                       size_t struct_index,
+                                       GLenum type,
+                                       std::vector<GLint> service_locations) {
+  std::vector<std::string> names(path.size());
+  for (size_t level = path.size(); level-- > 0;) {
+    const sh::ShaderVariable& var = *path[level];
+    names[level] = var.name;
+    if (var.isArray() && level + 1 < path.size()) {
+      names[level] +=
+          "[" +
+          base::NumberToString(struct_index % var.getOutermostArraySize()) +
+          "]";
+      struct_index /= var.getOutermostArraySize();
+    }
+  }
+
+  const sh::ShaderVariable& sampler = *path.back();
+  ClientUniform client_uniform;
+  client_uniform.base_name = base::JoinString(names, ".");
+  client_uniform.name = client_uniform.base_name;
+  if (sampler.isArray()) {
+    client_uniform.name += "[0]";
+  }
+  client_uniform.type = type;
+  client_uniform.is_array = sampler.isArray();
+  client_uniform.service_locations = std::move(service_locations);
+  return client_uniform;
+}
+
+// If `service_name` is a sampler of type `service_type` that the shader
+// translator extracted out of the struct uniforms of `samplers`, returns its
+// client uniforms: one for each active struct element, if the struct is in
+// arrays.  `service_size` and `service_location` are the size and location of
+// the native uniform.
+//
+// The first returned uniform takes the place of the native uniform (see
+// Program::UpdateUniforms()), so exactly one uniform is returned if no struct
+// element is active: the sampler of the first struct element, without any
+// active elements.
+std::optional<std::vector<ClientUniform>> GetExtractedSamplerUniforms(
+    const std::map<ExtractedSamplerKey, StructFieldPath>& samplers,
+    GLuint service_id,
+    const std::string& service_name,
+    GLenum service_type,
+    GLsizei service_size,
+    GLint service_location) {
+  // Active array uniforms are named after their first element.
+  GLSLArrayName parsed_service_name(service_name);
+  if (parsed_service_name.IsArrayName() &&
+      parsed_service_name.element_index() != 0) {
+    return std::nullopt;
+  }
+  const std::string service_base_name = parsed_service_name.IsArrayName()
+                                            ? parsed_service_name.base_name()
+                                            : service_name;
+  auto it = samplers.find(ExtractedSamplerKey(service_base_name, service_type));
+  if (it == samplers.end()) {
+    return std::nullopt;
+  }
+  const StructFieldPath& path = it->second;
+
+  const size_t sampler_array_size =
+      std::max(1u, path.back()->getOutermostArraySize());
+  base::CheckedNumeric<size_t> num_struct_elements = 1;
+  for (size_t level = 0; level + 1 < path.size(); ++level) {
+    num_struct_elements *= std::max(1u, path[level]->getOutermostArraySize());
+  }
+  size_t struct_element_count = 0;
+  size_t service_element_count = 0;
+  if (!num_struct_elements.AssignIfValid(&struct_element_count) ||
+      !(num_struct_elements * sampler_array_size)
+           .AssignIfValid(&service_element_count)) {
+    return std::nullopt;
+  }
+  // The elements past the size of the native uniform are not active.
+  service_element_count =
+      std::min(service_element_count, base::checked_cast<size_t>(service_size));
+
+  auto get_service_location = [&](size_t service_index) {
+    if (service_index == 0) {
+      return service_location;
+    }
+    std::string element_name(service_base_name + "[" +
+                             base::NumberToString(service_index) + "]");
+    return glGetUniformLocation(service_id, element_name.c_str());
+  };
+
+  std::vector<ClientUniform> client_uniforms;
+  for (size_t struct_index = 0;
+       struct_index < struct_element_count &&
+       struct_index * sampler_array_size < service_element_count;
+       ++struct_index) {
+    // Drivers may report unused elements of active arrays as inactive.
+    std::vector<GLint> service_locations(sampler_array_size, -1);
+    for (size_t ii = 0; ii < sampler_array_size; ++ii) {
+      const size_t service_index = struct_index * sampler_array_size + ii;
+      if (service_index < service_element_count) {
+        service_locations[ii] = get_service_location(service_index);
+      }
+    }
+    if (std::ranges::any_of(service_locations,
+                            [](GLint location) { return location != -1; })) {
+      client_uniforms.push_back(MakeStructSamplerUniform(
+          path, struct_index, service_type, std::move(service_locations)));
+    }
+  }
+  if (client_uniforms.empty()) {
+    client_uniforms.push_back(MakeStructSamplerUniform(
+        path, 0, service_type, std::vector<GLint>(sampler_array_size, -1)));
+  }
+  return client_uniforms;
+}
+#endif  // ANGLE_SH_VERSION >= 443
+
 }  // anonymous namespace.
 
 Program::UniformInfo::UniformInfo()
@@ -423,6 +621,7 @@ void Program::Reset() {
   attrib_infos_.clear();
   uniform_locations_.clear();
   uniform_infos_.clear();
+  num_extra_uniforms_ = 0;
   program_output_infos_.clear();
   sampler_indices_.clear();
   attrib_location_to_index_map_.clear();
@@ -754,8 +953,6 @@ bool Program::UpdateUniforms() {
   if (num_uniforms <= 0)
     return true;
 
-  uniform_infos_.resize(num_uniforms);
-
   GLint name_buffer_length = 0;
   glGetProgramiv(service_id_, GL_ACTIVE_UNIFORM_MAX_LENGTH,
                  &name_buffer_length);
@@ -763,7 +960,19 @@ bool Program::UpdateUniforms() {
   base::HeapArray<char> name_buffer =
       base::HeapArray<char>::Uninit(name_buffer_length);
 
-  size_t unused_client_location_cursor = 0;
+  // Each native uniform corresponds to the client uniform at the same index,
+  // so that native uniform indices can be used as client ones (see
+  // GetUniformBlocks()).  The exception is a sampler that the shader
+  // translator extracted out of arrays of structs, which corresponds to one
+  // client uniform per struct element; the extra ones are added after all the
+  // others (see GetUniformsES3() and GetActiveUniformsiv()).
+  std::vector<ClientUniform> client_uniforms;
+  std::vector<ClientUniform> extra_client_uniforms;
+  client_uniforms.reserve(num_uniforms);
+#if ANGLE_SH_VERSION >= 443
+  // Only computed if there are samplers extracted out of struct uniforms.
+  std::optional<std::map<ExtractedSamplerKey, StructFieldPath>> struct_samplers;
+#endif
 
   for (GLint uniform_index = 0; uniform_index < num_uniforms; ++uniform_index) {
     GLsizei name_length = 0;
@@ -842,6 +1051,28 @@ bool Program::UpdateUniforms() {
     }
 
     if (client_name.empty()) {
+#if ANGLE_SH_VERSION >= 443
+      if (UniformInfo::IsSamplerType(type) &&
+          service_name.starts_with(sh::kExtractedSamplerNamePrefix)) {
+        if (!struct_samplers) {
+          struct_samplers =
+              GetStructSamplers(shaders_from_last_successful_link_);
+        }
+        std::optional<std::vector<ClientUniform>> sampler_uniforms =
+            GetExtractedSamplerUniforms(*struct_samplers, service_id_,
+                                        service_name, type, size,
+                                        service_location);
+        if (sampler_uniforms) {
+          client_uniforms.push_back(std::move(sampler_uniforms->front()));
+          extra_client_uniforms.insert(
+              extra_client_uniforms.end(),
+              std::make_move_iterator(sampler_uniforms->begin() + 1),
+              std::make_move_iterator(sampler_uniforms->end()));
+          continue;
+        }
+      }
+#endif
+
       // This happens only in cases where we do not have ANGLE or run unit tests
       // (or ANGLE has a severe bug).
       client_name = service_name;
@@ -866,24 +1097,6 @@ bool Program::UpdateUniforms() {
       }
     }
 
-    // Assign a location for the uniform: use either client-bound
-    // location or automatically assigned to an unused location.
-    size_t client_location_base = 0;
-    LocationMap::const_iterator it =
-        bind_uniform_location_map_.find(client_base_name);
-    if (it != bind_uniform_location_map_.end()) {
-      client_location_base = it->second;
-    } else {
-      while (unused_client_location_cursor < uniform_locations_.size() &&
-             !uniform_locations_[unused_client_location_cursor].IsUnused())
-        unused_client_location_cursor++;
-      if (unused_client_location_cursor == uniform_locations_.size())
-        uniform_locations_.resize(unused_client_location_cursor + 1);
-      client_location_base = unused_client_location_cursor;
-      unused_client_location_cursor++;
-    }
-
-    // Populate the uniform list entry.
     std::vector<GLint> service_locations;
     service_locations.resize(size);
     service_locations[0] = service_location;
@@ -897,11 +1110,43 @@ bool Program::UpdateUniforms() {
       }
     }
 
+    client_uniforms.push_back({client_name, client_base_name, type, is_array,
+                               std::move(service_locations)});
+  }
+  DCHECK_EQ(client_uniforms.size(), static_cast<size_t>(num_uniforms));
+  num_extra_uniforms_ = extra_client_uniforms.size();
+  base::Extend(client_uniforms, std::move(extra_client_uniforms));
+
+  uniform_infos_.resize(client_uniforms.size());
+  size_t unused_client_location_cursor = 0;
+
+  for (size_t uniform_index = 0; uniform_index < client_uniforms.size();
+       ++uniform_index) {
+    const ClientUniform& uniform = client_uniforms[uniform_index];
+
+    // Assign a location for the uniform: use either client-bound
+    // location or automatically assigned to an unused location.
+    size_t client_location_base = 0;
+    LocationMap::const_iterator it =
+        bind_uniform_location_map_.find(uniform.base_name);
+    if (it != bind_uniform_location_map_.end()) {
+      client_location_base = it->second;
+    } else {
+      while (unused_client_location_cursor < uniform_locations_.size() &&
+             !uniform_locations_[unused_client_location_cursor].IsUnused())
+        unused_client_location_cursor++;
+      if (unused_client_location_cursor == uniform_locations_.size())
+        uniform_locations_.resize(unused_client_location_cursor + 1);
+      client_location_base = unused_client_location_cursor;
+      unused_client_location_cursor++;
+    }
+
+    // Populate the uniform list entry.
     UniformInfo& info = uniform_infos_[uniform_index];
-    info = UniformInfo(client_name, client_location_base, type, is_array,
-                       service_locations);
+    info = UniformInfo(uniform.name, client_location_base, uniform.type,
+                       uniform.is_array, uniform.service_locations);
     if (info.IsSampler()) {
-      sampler_indices_.push_back(uniform_index);
+      sampler_indices_.push_back(base::checked_cast<int>(uniform_index));
     }
 
     // Populate the uniform location list entry.
@@ -1210,6 +1455,11 @@ GLint Program::GetUniformFakeLocation(
     if (info.name == name ||
         (info.is_array &&
          info.name.compare(0, info.name.size() - 3, name) == 0)) {
+      // Like for the other elements below, there is no location for the first
+      // element if it's inactive.
+      if (info.element_locations[0] == -1) {
+        return -1;
+      }
       return info.fake_location_base;
     } else if (parsed_name.IsArrayName() && info.is_array) {
       // Look for an array specification.
@@ -2173,9 +2423,17 @@ bool Program::GetUniformsES3(CommonDecoder::Bucket* bucket) const {
   if (count == 0) {
     return true;
   }
+  // The uniforms past the native ones are samplers that the shader translator
+  // extracted out of arrays of structs (see UpdateUniforms()).  They are not in
+  // uniform blocks, so they get the default values.
+  GLsizei num_uniforms = 0;
+  if (!base::CheckAdd(count, num_extra_uniforms_)
+           .AssignIfValid(&num_uniforms)) {
+    return false;
+  }
 
   base::CheckedNumeric<uint32_t> size = sizeof(UniformES3Info);
-  size *= count;
+  size *= num_uniforms;
   size += header_size;
   if (!size.IsValid())
     return false;
@@ -2183,15 +2441,15 @@ bool Program::GetUniformsES3(CommonDecoder::Bucket* bucket) const {
   bucket->SetSize(total_size);
   UniformsES3Header& header =
       bucket->GetDataAsSpan<UniformsES3Header>(0, 1u)[0];
-  header.num_uniforms = static_cast<uint32_t>(count);
+  header.num_uniforms = static_cast<uint32_t>(num_uniforms);
 
   // Instead of GetDataAsSpan<UniformES3Info>, we do GetDataAsSpan<int32_t>.
   // This is because struct UniformES3Info is defined as five int32_t.
   // By doing this, we can fill the structs through loops.
   const size_t kStride = sizeof(UniformES3Info) / sizeof(int32_t);
   base::span<int32_t> entries =
-      bucket->GetDataAsSpan<int32_t>(header_size, kStride * count);
-  DCHECK_EQ(entries.size(), kStride * static_cast<size_t>(count));
+      bucket->GetDataAsSpan<int32_t>(header_size, kStride * num_uniforms);
+  DCHECK_EQ(entries.size(), kStride * static_cast<size_t>(num_uniforms));
 
   const auto kPname = std::to_array<GLenum>({
       GL_UNIFORM_BLOCK_INDEX,
@@ -2213,11 +2471,77 @@ bool Program::GetUniformsES3(CommonDecoder::Bucket* bucket) const {
     }
     glGetActiveUniformsiv(
         program, count, &indices[0], kPname[pname_index], &params[0]);
-    for (GLsizei ii = 0; ii < count; ++ii) {
-      entries[kStride * ii + pname_index] = params[ii];
+    for (GLsizei ii = 0; ii < num_uniforms; ++ii) {
+      entries[kStride * ii + pname_index] =
+          ii < count ? params[ii] : kDefaultValue[pname_index];
     }
   }
   return true;
+}
+
+void Program::GetActiveUniformsiv(base::span<const GLuint> indices,
+                                  GLenum pname,
+                                  base::span<GLint> params) const {
+  CHECK_EQ(indices.size(), params.size());
+  // The types, sizes and names of the uniforms as seen by the client can differ
+  // from those of the native uniforms: the names are mapped, and a sampler that
+  // the shader translator extracted out of arrays of structs is split into
+  // several uniforms (see UpdateUniforms()).
+  switch (pname) {
+    case GL_UNIFORM_TYPE:
+      for (size_t ii = 0; ii < indices.size(); ++ii) {
+        params[ii] =
+            base::checked_cast<GLint>(uniform_infos_[indices[ii]].type);
+      }
+      return;
+    case GL_UNIFORM_SIZE:
+      for (size_t ii = 0; ii < indices.size(); ++ii) {
+        params[ii] = uniform_infos_[indices[ii]].size;
+      }
+      return;
+    case GL_UNIFORM_NAME_LENGTH:
+      for (size_t ii = 0; ii < indices.size(); ++ii) {
+        params[ii] = base::checked_cast<GLint>(
+            uniform_infos_[indices[ii]].name.size() + 1);
+      }
+      return;
+    default:
+      break;
+  }
+
+  // The other parameters are about uniform blocks.  The uniforms past the
+  // native ones have no native uniform of their own (see UpdateUniforms()), and
+  // are samplers, outside of uniform blocks.
+  const size_t num_service_uniforms =
+      uniform_infos_.size() - num_extra_uniforms_;
+  std::vector<GLuint> service_indices;
+  service_indices.reserve(indices.size());
+  for (size_t ii = 0; ii < indices.size(); ++ii) {
+    if (indices[ii] < num_service_uniforms) {
+      service_indices.push_back(indices[ii]);
+    } else {
+      params[ii] = pname == GL_UNIFORM_IS_ROW_MAJOR ? 0 : -1;
+    }
+  }
+
+  if (service_indices.size() == indices.size()) {
+    glGetActiveUniformsiv(service_id_,
+                          base::checked_cast<GLsizei>(indices.size()),
+                          indices.data(), pname, params.data());
+    return;
+  }
+  if (service_indices.empty()) {
+    return;
+  }
+  std::vector<GLint> service_params(service_indices.size());
+  glGetActiveUniformsiv(service_id_,
+                        base::checked_cast<GLsizei>(service_indices.size()),
+                        service_indices.data(), pname, service_params.data());
+  for (size_t ii = 0, jj = 0; ii < indices.size(); ++ii) {
+    if (indices[ii] < num_service_uniforms) {
+      params[ii] = service_params[jj++];
+    }
+  }
 }
 
 const Program::ProgramOutputInfo* Program::GetProgramOutputInfo(

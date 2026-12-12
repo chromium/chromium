@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/memory/raw_ptr_exclusion.h"
 #include "gpu/command_buffer/common/context_creation_attribs.h"
 #include "gpu/command_buffer/service/shader_translator.h"
 #include "ui/gl/gl_implementation.h"
@@ -84,6 +85,10 @@ class TestHelper {
     GLint real_location;
     GLint desired_location;
     const char* good_name;
+    // The locations of the elements of arrays.  If empty, element `i` is at
+    // `real_location + 2 * i`.
+    // RAW_PTR_EXCLUSION: #global-scope, UniformInfo is used in static arrays.
+    RAW_PTR_EXCLUSION base::span<const GLint> element_locations = {};
   };
 
   struct VaryingInfo {

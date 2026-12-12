@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/ref_counted.h"
@@ -100,7 +101,7 @@ class GPU_GLES2_EXPORT Program : public base::RefCounted<Program> {
                 bool _is_array,
                 const std::vector<GLint>& service_locations);
     ~UniformInfo();
-    bool IsSampler() const {
+    static bool IsSamplerType(GLenum type) {
       switch (type) {
         case GL_SAMPLER_2D:
         case GL_SAMPLER_2D_RECT_ANGLE:
@@ -125,6 +126,7 @@ class GPU_GLES2_EXPORT Program : public base::RefCounted<Program> {
           return false;
       }
     }
+    bool IsSampler() const { return IsSamplerType(type); }
 
     GLsizei size;
     GLenum type;
@@ -283,6 +285,12 @@ class GPU_GLES2_EXPORT Program : public base::RefCounted<Program> {
   // name_length, which we gather through glGetActiveUniform in
   // glGetProgramInfoCHROMIUM.
   bool GetUniformsES3(CommonDecoder::Bucket* bucket) const;
+
+  // Gets `pname` for the uniforms at `indices` into `params`, like
+  // glGetActiveUniformsiv().  The indices must be valid.
+  void GetActiveUniformsiv(base::span<const GLuint> indices,
+                           GLenum pname,
+                           base::span<GLint> params) const;
 
   // Returns the fragment shader output variable color name binding.
   // Returns -1 if |original_name| is not an out variable or error.
@@ -572,6 +580,11 @@ class GPU_GLES2_EXPORT Program : public base::RefCounted<Program> {
   // Uniform info by index.
   UniformInfoVector uniform_infos_;
   UniformLocationVector uniform_locations_;
+
+  // The number of uniforms at the end of `uniform_infos_` that share a native
+  // uniform with another uniform: the samplers that the shader translator
+  // extracted out of arrays of structs (see UpdateUniforms()).
+  size_t num_extra_uniforms_ = 0;
 
   // The indices of the uniforms that are samplers.
   SamplerIndices sampler_indices_;
