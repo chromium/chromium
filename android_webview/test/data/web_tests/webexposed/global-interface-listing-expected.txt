@@ -12627,7 +12627,6 @@ namespace console
     attribute awConsole
     attribute globalThis
     attribute propertyNamesInGlobal
-    getter alwaysOnTopPopup
     getter caches
     getter clientInformation
     getter closed

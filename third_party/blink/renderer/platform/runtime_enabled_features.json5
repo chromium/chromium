@@ -8861,7 +8861,13 @@
     },
     {
       name: "WindowOpenAlwaysOnTop",
-      status: "test",
+      status: {
+        "Win": "test",
+        "Mac": "test",
+        "Linux": "test",
+        "ChromeOS": "test",
+        "default": "",
+      },
     },
     {
       // If enabled, "attributionsrc" in window.open() features will not
