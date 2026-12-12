@@ -206,7 +206,8 @@ std::optional<std::string> EncodeExperimentOverlayPayloadForTesting(
     const ExperimentOverlayConfig& config);
 
 // Generates a real ML-DSA-44 + ECDSA P-256 keypair and signs seeds using the
-// Tink COMPOSITE_SIGN_MLDSA_44_ECDSA_P256_TINK_RAW scheme.
+// Tink COMPOSITE_SIGN_MLDSA_44_ECDSA_P256_TINK_RAW scheme. Safe to use during
+// early startup before `base::FeatureList` is registered.
 class TestHybridKeyPair {
  public:
   TestHybridKeyPair();

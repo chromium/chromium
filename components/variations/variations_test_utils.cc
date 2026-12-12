@@ -433,8 +433,10 @@ std::vector<uint8_t> TestHybridKeyPair::SignRaw(
 
 std::string TestHybridKeyPair::SignHeader(std::string_view seed_bytes,
                                           uint32_t key_id) const {
+  // Use `Base64EncodeEarlyStartup()` to support unit tests exercising that
+  // scenario.
   return base::StrCat({base::NumberToString(key_id), ":",
-                       base::Base64Encode(SignRaw(seed_bytes))});
+                       base::Base64EncodeEarlyStartup(SignRaw(seed_bytes))});
 }
 
 }  // namespace variations

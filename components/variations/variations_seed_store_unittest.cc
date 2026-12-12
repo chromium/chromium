@@ -17,6 +17,7 @@
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/debug/dump_without_crashing.h"
+#include "base/feature_list.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
@@ -5222,6 +5223,101 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
   histogram_tester.ExpectUniqueSample("Variations.SeedLoadResult",
                                       LoadSeedResult::kInvalidSignature, 1);
   EXPECT_TRUE(mobile_store.GetSeedReaderWriterForTesting()->IsEmpty());
+}
+
+TEST_F(VariationsSeedStoreHybridSignatureTest,
+       EarlyStartupHybridSeedVerificationDoesNotAccessFeatureList) {
+  base::ScopedClosureRunner key_override =
+      VariationsSeedStore::OverridePinnedHybridKeyForTesting(
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
+
+  const std::string seed_bytes = SerializeSeed(CreateTestSeed());
+  const std::string pq_signature =
+      key_pair_.SignHeader(seed_bytes, /*key_id=*/1);
+
+  auto expect_no_early_feature_access = []() {
+    const base::Feature* early_feature =
+        base::FeatureList::GetEarlyAccessedFeatureForTesting();
+    EXPECT_FALSE(early_feature)
+        << "Accessed feature before FeatureList registration: "
+        << early_feature->name;
+  };
+
+  // Regular seed load during early startup before `base::FeatureList` is
+  // registered. Run this before `StoreSafeSeed()` so the regular seed is not
+  // aliased to the safe seed via `kIdenticalToSafeSeedSentinel`.
+  ASSERT_TRUE(StoreSeedSync(seed_bytes, pq_signature));
+  ASSERT_FALSE(seed_store_->GetSeedReaderWriterForTesting()
+                   ->IsIdenticalToSafeSeedSentinel());
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithNullFeatureAndFieldTrialLists();
+    ASSERT_FALSE(base::FeatureList::GetInstance());
+
+    base::HistogramTester histogram_tester;
+    LoadAndExpectSeed(*seed_store_, seed_bytes, pq_signature);
+    histogram_tester.ExpectUniqueSample("Variations.LoadSeedSignature",
+                                        VerifySignatureResult::kValidSignature,
+                                        1);
+    expect_no_early_feature_access();
+  }
+
+  // Safe seed load during early startup.
+  std::unique_ptr<ClientFilterableState> client_state =
+      CreateTestClientFilterableState();
+  base::test::TestFuture<bool> store_safe_future;
+  seed_store_->StoreSafeSeed(store_safe_future.GetCallback(), seed_bytes,
+                             pq_signature, /*seed_milestone=*/1, *client_state,
+                             base::Time::Now());
+  ASSERT_TRUE(store_safe_future.Get());
+  std::unique_ptr<ClientFilterableState> loaded_safe_client_state =
+      CreateTestClientFilterableState();
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithNullFeatureAndFieldTrialLists();
+    ASSERT_FALSE(base::FeatureList::GetInstance());
+
+    base::HistogramTester histogram_tester;
+    VariationsSeed loaded_safe_seed;
+    EXPECT_TRUE(seed_store_->LoadSafeSeedSync(&loaded_safe_seed,
+                                              loaded_safe_client_state.get()));
+    histogram_tester.ExpectUniqueSample(
+        "Variations.SafeMode.LoadSafeSeed.SignatureValidity",
+        VerifySignatureResult::kValidSignature, 1);
+    expect_no_early_feature_access();
+  }
+
+  // Initial seed import during early startup.
+  TestingPrefServiceSimple initial_seed_prefs;
+  VariationsSeedStore::RegisterPrefs(initial_seed_prefs.registry());
+  auto initial_seed = std::make_unique<SeedResponse>();
+  initial_seed->data = base::ToVector(base::as_byte_span(seed_bytes));
+  initial_seed->signature = pq_signature;
+  initial_seed->country = "us";
+  initial_seed->date = base::Time::Now();
+  initial_seed->is_gzip_compressed = false;
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitWithNullFeatureAndFieldTrialLists();
+    ASSERT_FALSE(base::FeatureList::GetInstance());
+
+    base::HistogramTester histogram_tester;
+    TestVariationsSeedStore initial_seed_store(
+        &initial_seed_prefs, base::FilePath(),
+        /*signature_verification_needed=*/true, std::move(initial_seed),
+        /*use_first_run_prefs=*/false);
+    EXPECT_TRUE(initial_seed_prefs.GetBoolean(
+        prefs::kVariationsLegacySeedKeyDistrusted));
+    LoadAndExpectSeed(initial_seed_store, seed_bytes, pq_signature);
+    histogram_tester.ExpectUniqueSample("Variations.StoreSeedSignature",
+                                        VerifySignatureResult::kValidSignature,
+                                        1);
+    histogram_tester.ExpectUniqueSample("Variations.LoadSeedSignature",
+                                        VerifySignatureResult::kValidSignature,
+                                        1);
+    expect_no_early_feature_access();
+  }
 }
 
 }  // namespace variations
