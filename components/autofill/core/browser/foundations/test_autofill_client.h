@@ -50,6 +50,7 @@
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_phish_guard_delegate.h"
 #include "components/autofill/core/browser/integrators/optimization_guide/mock_autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/integrators/password_manager/password_manager_delegate.h"
+#include "components/autofill/core/browser/integrators/personal_context/personal_context_notice_tracker.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/logging/log_router.h"
 #include "components/autofill/core/browser/logging/text_log_receiver.h"
@@ -573,6 +574,10 @@ class TestAutofillClientTemplate : public T {
     return &personal_context_first_run_service_;
   }
 
+  PersonalContextNoticeTracker* GetPersonalContextNoticeTracker() override {
+    return &personal_context_notice_tracker_;
+  }
+
   personal_context::PersonalContextEligibilityService*
   GetPersonalContextEligibilityService() const override {
     return personal_context_eligibility_service_;
@@ -945,6 +950,7 @@ class TestAutofillClientTemplate : public T {
 
   personal_context::TestPersonalContextFirstRunService
       personal_context_first_run_service_;
+  PersonalContextNoticeTracker personal_context_notice_tracker_{prefs_.get()};
 
   SuggestionHidingReason popup_hidden_reason_ =
       SuggestionHidingReason::kNoSuggestions;

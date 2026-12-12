@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_PERSONAL_CONTEXT_FIRST_RUN_PERSONAL_CONTEXT_FIRST_RUN_SERVICE_IMPL_H_
 #define COMPONENTS_PERSONAL_CONTEXT_FIRST_RUN_PERSONAL_CONTEXT_FIRST_RUN_SERVICE_IMPL_H_
 
-#include <optional>
-
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -32,9 +30,6 @@ class PersonalContextFirstRunServiceImpl
       const PersonalContextFirstRunServiceImpl&) = delete;
   ~PersonalContextFirstRunServiceImpl() override;
 
-  // PersonalContextFirstRunService:
-  void RecordAmbientAutofillNoticeImpression(uint32_t session_id) override;
-
   // signin::IdentityManager::Observer:
   void OnPrimaryAccountChanged(
       const signin::PrimaryAccountChangeEvent& event_details) override;
@@ -47,8 +42,6 @@ class PersonalContextFirstRunServiceImpl
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
-
-  std::optional<uint32_t> last_logged_ambient_autofill_session_id_;
 };
 
 }  // namespace personal_context

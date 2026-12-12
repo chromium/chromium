@@ -5037,9 +5037,10 @@ TEST_F(AutofillExternalDelegateTest, OnSuggestionsShown_PersonalContextNotice) {
   IssueOnQuery();
   ON_CALL(autofill_client(), GetSessionIdForCurrentAutofillSuggestions)
       .WillByDefault(Return(AutofillClient::SuggestionUiSessionId(1)));
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  PrefService* prefs = autofill_client().GetPrefs();
+  EXPECT_EQ(prefs->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             0);
 
   external_delegate().OnSuggestionsShown(
@@ -5047,9 +5048,9 @@ TEST_F(AutofillExternalDelegateTest, OnSuggestionsShown_PersonalContextNotice) {
           Suggestion(SuggestionType::kPersonalContextNotice)},
       /*metadata=*/{});
 
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  EXPECT_EQ(prefs->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             1);
 
   // Showing suggestions again in the same session should not increment.
@@ -5058,9 +5059,9 @@ TEST_F(AutofillExternalDelegateTest, OnSuggestionsShown_PersonalContextNotice) {
           Suggestion(SuggestionType::kPersonalContextNotice)},
       /*metadata=*/{});
 
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  EXPECT_EQ(prefs->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             1);
 
   // Hiding and showing again should increment if we generate a new session ID.
@@ -5072,9 +5073,9 @@ TEST_F(AutofillExternalDelegateTest, OnSuggestionsShown_PersonalContextNotice) {
           Suggestion(SuggestionType::kPersonalContextNotice)},
       /*metadata=*/{});
 
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  EXPECT_EQ(prefs->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             2);
 }
 

@@ -66,6 +66,7 @@
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
 #include "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
+#include "components/autofill/core/browser/integrators/personal_context/personal_context_notice_tracker.h"
 #include "components/autofill/core/browser/metrics/autofill_in_devtools_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_util.h"
@@ -97,7 +98,6 @@
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/personal_context/core/personal_context_prefs.h"
-#include "components/personal_context/first_run/personal_context_first_run_service.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #include "ui/gfx/geometry/rect.h"
@@ -719,13 +719,12 @@ void AutofillExternalDelegate::OnSuggestionsShown(
 
     if (shown_suggestion_types.contains(
             SuggestionType::kPersonalContextNotice)) {
-      if (personal_context::PersonalContextFirstRunService* service =
-              manager_->client().GetPersonalContextFirstRunService()) {
+      if (PersonalContextNoticeTracker* tracker =
+              manager_->client().GetPersonalContextNoticeTracker()) {
         std::optional<AutofillClient::SuggestionUiSessionId> session_id =
             manager_->client().GetSessionIdForCurrentAutofillSuggestions();
         if (session_id) {
-          service->RecordAmbientAutofillNoticeImpression(
-              session_id->GetUnsafeValue());
+          tracker->RecordAmbientAutofillNoticeImpression(*session_id);
         }
       }
     }

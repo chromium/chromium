@@ -173,6 +173,7 @@ class TouchToFillAutofillDelegate;
 class ValuablesDataManager;
 class AutofillAiPersonalContextAccessManager;
 class PersonalContextEntityMetadataManager;
+class PersonalContextNoticeTracker;
 class VotesUploader;
 class PasswordManagerAutofillHelperDelegate;
 class WalletPassAccessManager;
@@ -500,6 +501,10 @@ class AutofillClient {
   // client.
   virtual personal_context::PersonalContextFirstRunService*
   GetPersonalContextFirstRunService();
+
+  // Returns the `PersonalContextNoticeTracker` instance for the tab of this
+  // client, or `nullptr` if unavailable.
+  virtual PersonalContextNoticeTracker* GetPersonalContextNoticeTracker();
 
   // Gets the AutocompleteHistoryManager instance associated with the client.
   virtual AutocompleteHistoryManager* GetAutocompleteHistoryManager() = 0;

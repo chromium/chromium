@@ -267,15 +267,15 @@ TEST_F(TouchToFillAutofillDelegateAndroidImplTest,
   autofill_manager().AddSeenForm(
       form, std::vector<FieldType>(form.fields().size(), UNKNOWN_TYPE));
   EXPECT_FALSE(delegate().IsShowingTouchToFill());
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  EXPECT_EQ(autofill_client().GetPrefs()->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             0);
   EXPECT_TRUE(delegate().TryToShowTouchToFill(form, form.fields()[0]));
   EXPECT_TRUE(delegate().IsShowingTouchToFill());
-  EXPECT_EQ(autofill_client()
-                .GetPersonalContextFirstRunService()
-                ->ambient_autofill_notice_impressions(),
+  EXPECT_EQ(autofill_client().GetPrefs()->GetInteger(
+                personal_context::prefs::
+                    kPersonalContextAmbientAutofillNoticeImpressionCount),
             1);
 }
 

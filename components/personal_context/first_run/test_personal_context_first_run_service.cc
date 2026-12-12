@@ -12,13 +12,4 @@ TestPersonalContextFirstRunService::TestPersonalContextFirstRunService() =
 TestPersonalContextFirstRunService::~TestPersonalContextFirstRunService() =
     default;
 
-void TestPersonalContextFirstRunService::RecordAmbientAutofillNoticeImpression(
-    uint32_t session_id) {
-  if (!last_ambient_autofill_session_id_ ||
-      session_id != *last_ambient_autofill_session_id_) {
-    ambient_autofill_notice_impressions_++;
-    last_ambient_autofill_session_id_ = session_id;
-  }
-}
-
 }  // namespace personal_context

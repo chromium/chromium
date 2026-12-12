@@ -19,9 +19,6 @@ namespace personal_context {
 class PersonalContextFirstRunService : public KeyedService {
  public:
   ~PersonalContextFirstRunService() override = default;
-
-  // Records an impression for the Ambient Autofill notice.
-  virtual void RecordAmbientAutofillNoticeImpression(uint32_t session_id) = 0;
 };
 
 }  // namespace personal_context

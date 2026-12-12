@@ -139,6 +139,11 @@ AutofillClient::GetPersonalContextFirstRunService() {
   return nullptr;
 }
 
+PersonalContextNoticeTracker*
+AutofillClient::GetPersonalContextNoticeTracker() {
+  return nullptr;
+}
+
 AutofillComposeDelegate* AutofillClient::GetComposeDelegate() {
   return nullptr;
 }

@@ -547,6 +547,11 @@ ChromeAutofillClient::GetPersonalContextFirstRunService() {
   return PersonalContextFirstRunServiceFactory::GetForProfile(profile);
 }
 
+PersonalContextNoticeTracker*
+ChromeAutofillClient::GetPersonalContextNoticeTracker() {
+  return &personal_context_notice_tracker_;
+}
+
 SingleFieldFillRouter& ChromeAutofillClient::GetSingleFieldFillRouter() {
   return single_field_fill_router_;
 }
@@ -1384,6 +1389,7 @@ void ChromeAutofillClient::NotifyIphFeatureUsed(
 
 ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
     : ContentAutofillClient(web_contents),
+      personal_context_notice_tracker_(GetProfile()->GetPrefs()),
       ablation_study_(g_browser_process->local_state()),
       identity_credential_delegate_(web_contents),
       otp_field_detector_(std::make_unique<OtpFieldDetector>(this)),

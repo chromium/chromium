@@ -95,30 +95,5 @@ TEST_F(PersonalContextFirstRunServiceImplTest, ClearsPrefOnSignout) {
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
-TEST_F(PersonalContextFirstRunServiceImplTest,
-       RecordsAmbientAutofillNoticeImpression) {
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            0);
-
-  // First impression in session 0 should increment.
-  service()->RecordAmbientAutofillNoticeImpression(0);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            1);
-
-  // Second impression in same session 0 should NOT increment.
-  service()->RecordAmbientAutofillNoticeImpression(0);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            1);
-
-  // Impression in new session 1 should increment.
-  service()->RecordAmbientAutofillNoticeImpression(1);
-  EXPECT_EQ(pref_service()->GetInteger(
-                prefs::kPersonalContextAmbientAutofillNoticeImpressionCount),
-            2);
-}
-
 }  // namespace
 }  // namespace personal_context

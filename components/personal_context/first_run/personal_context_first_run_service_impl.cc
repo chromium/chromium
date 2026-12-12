@@ -49,18 +49,6 @@ void PersonalContextFirstRunServiceImpl::OnPrimaryAccountChanged(
   if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
       signin::PrimaryAccountChangeEvent::Type::kCleared) {
     ResetNoticePrefs(pref_service_);
-    last_logged_ambient_autofill_session_id_ = std::nullopt;
-  }
-}
-
-void PersonalContextFirstRunServiceImpl::RecordAmbientAutofillNoticeImpression(
-    uint32_t session_id) {
-  if (pref_service_ && session_id != last_logged_ambient_autofill_session_id_) {
-    int count = pref_service_->GetInteger(
-        prefs::kPersonalContextAmbientAutofillNoticeImpressionCount);
-    pref_service_->SetInteger(
-        prefs::kPersonalContextAmbientAutofillNoticeImpressionCount, count + 1);
-    last_logged_ambient_autofill_session_id_ = session_id;
   }
 }
 

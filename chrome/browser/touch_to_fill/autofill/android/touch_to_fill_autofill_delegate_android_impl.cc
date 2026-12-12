@@ -19,13 +19,13 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
 #include "components/autofill/core/browser/integrators/personal_context/personal_context_autofill_util.h"
+#include "components/autofill/core/browser/integrators/personal_context/personal_context_notice_tracker.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
-#include "components/personal_context/first_run/personal_context_first_run_service.h"
 #include "components/prefs/pref_service.h"
 
 namespace autofill {
@@ -148,11 +148,10 @@ bool TouchToFillAutofillDelegateAndroidImpl::ShowNotice(NoticeType notice) {
               weak_ptr_factory_.GetWeakPtr())) {
         return false;
       }
-      if (personal_context::PersonalContextFirstRunService* service =
-              manager_->client().GetPersonalContextFirstRunService()) {
-        service->RecordAmbientAutofillNoticeImpression(
-            AutofillSuggestionController::GenerateSuggestionUiSessionId()
-                .value());
+      if (PersonalContextNoticeTracker* tracker =
+              manager_->client().GetPersonalContextNoticeTracker()) {
+        tracker->RecordAmbientAutofillNoticeImpression(
+            AutofillSuggestionController::GenerateSuggestionUiSessionId());
       }
       return true;
     case NoticeType::kPrivateInference:
