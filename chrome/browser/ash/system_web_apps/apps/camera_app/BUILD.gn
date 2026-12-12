@@ -96,3 +96,37 @@ source_set("browser_tests") {
     "//content/test:test_support",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "chrome_camera_save_delegate_unittest.cc" ]
+
+  deps = [
+    ":camera_app",
+    "//ash/constants",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/ash/drive",
+    "//chrome/browser/ash/file_manager",
+    "//chrome/browser/ash/file_system_provider",
+    "//chrome/browser/ash/file_system_provider:test_support",
+    "//chrome/browser/ash/login/users:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
+    "//chromeos/ash/components/disks",
+    "//chromeos/ash/components/disks:test_support",
+    "//chromeos/ash/experiences/camera:camera_save_handler",
+    "//components/account_id",
+    "//components/drive",
+    "//components/keyed_service/core",
+    "//components/prefs",
+    "//components/sync_preferences:test_support",
+    "//components/user_manager:test_support",
+    "//content/test:test_support",
+    "//google_apis",
+    "//storage/browser",
+    "//testing/gtest",
+  ]
+}
