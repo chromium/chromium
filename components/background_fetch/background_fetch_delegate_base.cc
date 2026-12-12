@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/feature_list.h"
@@ -248,13 +249,22 @@ void BackgroundFetchDelegateBase::Abort(const std::string& job_id) {
     return;
   }
 
+  // Cancelling a download can synchronously call back into this class and
+  // free `job_details`, or whatever owns `job_id`. Copy what is needed first.
+  const std::string unique_id = job_id;
   job_details->job_state = JobDetails::State::kCancelled;
 
+  std::vector<std::string> download_guids;
   for (const auto& download_guid_pair : job_details->current_fetch_guids) {
-    GetDownloadService()->CancelDownload(download_guid_pair.first);
-    download_job_id_map_.erase(download_guid_pair.first);
+    download_guids.push_back(download_guid_pair.first);
   }
-  DoUpdateUi(job_id);
+  for (const std::string& download_guid : download_guids) {
+    download_job_id_map_.erase(download_guid);
+  }
+  for (const std::string& download_guid : download_guids) {
+    GetDownloadService()->CancelDownload(download_guid);
+  }
+  DoUpdateUi(unique_id);
 }
 
 void BackgroundFetchDelegateBase::MarkJobComplete(const std::string& job_id) {

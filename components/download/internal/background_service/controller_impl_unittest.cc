@@ -15,10 +15,12 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
@@ -125,8 +127,15 @@ class UploadClient : public test::MockClient {
       std::optional<net::IsolationInfo> isolation_info) {
     custom_isolation_info_ = std::move(isolation_info);
   }
+  // Runs synchronously at the start of GetUploadData(), before the response
+  // is posted.
+  void set_on_get_upload_data(
+      base::RepeatingCallback<void(const std::string&)> callback) {
+    on_get_upload_data_ = std::move(callback);
+  }
 
  private:
+  base::RepeatingCallback<void(const std::string&)> on_get_upload_data_;
   std::map<std::string, unsigned int> upload_response_delay_;
   bool requires_custom_request_parameters_ = false;
   bool include_post_body_ = true;
@@ -136,6 +145,9 @@ class UploadClient : public test::MockClient {
 
 void UploadClient::GetUploadData(const std::string& guid,
                                  GetUploadDataCallback callback) {
+  if (on_get_upload_data_) {
+    on_get_upload_data_.Run(guid);
+  }
   DownloadRequestParameters params;
   if (include_post_body_) {
     params.post_body = base::MakeRefCounted<network::ResourceRequestBody>();
@@ -4084,6 +4096,52 @@ TEST_F(DownloadServiceControllerImplTest,
 
   EXPECT_EQ(driver_->last_resume_fetch_request_mode(),
             network::mojom::RequestMode::kCors);
+}
+
+// A client can cancel downloads synchronously from GetUploadData(), e.g.
+// Background Fetch aborting a job whose service worker is gone. The cancelled
+// entries are freed, and the controller must not touch them afterwards.
+TEST_F(DownloadServiceControllerImplTest,
+       ClientCancelsDownloadsFromGetUploadData) {
+  Entry entry1 = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry1.client = DownloadClient::TEST_3;
+  Entry entry2 = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry2.client = DownloadClient::TEST_3;
+  config_->max_concurrent_downloads = 8u;
+  config_->max_running_downloads = 8u;
+
+  // Like aborting a Background Fetch job, cancel every download of the client
+  // the first time it is asked for upload data.
+  bool cancelled = false;
+  client3_->set_on_get_upload_data(
+      base::BindLambdaForTesting([&](const std::string& guid) {
+        if (cancelled) {
+          return;
+        }
+        cancelled = true;
+        controller_->CancelDownload(entry1.guid);
+        controller_->CancelDownload(entry2.guid);
+      }));
+
+  EXPECT_CALL(*client3_, OnDownloadFailed(entry1.guid, _,
+                                          Client::FailureReason::CANCELLED))
+      .Times(1);
+  EXPECT_CALL(*client3_, OnDownloadFailed(entry2.guid, _,
+                                          Client::FailureReason::CANCELLED))
+      .Times(1);
+
+  // No driver entries: on start-up both ACTIVE entries go through
+  // PrepareToStartDownload(), which asks the client for upload data.
+  InitReadyController(
+      {entry1, entry2}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardBy(base::Seconds(10));
+
+  EXPECT_TRUE(cancelled);
+  EXPECT_EQ(nullptr, model_->Get(entry1.guid));
+  EXPECT_EQ(nullptr, model_->Get(entry2.guid));
+  EXPECT_FALSE(driver_->Find(entry1.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry2.guid).has_value());
 }
 
 }  // namespace download

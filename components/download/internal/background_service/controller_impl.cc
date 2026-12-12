@@ -1099,6 +1099,10 @@ void ControllerImpl::UpdateDriverStateWithGuid(const std::string& guid) {
 void ControllerImpl::UpdateDriverState(Entry* entry) {
   DCHECK_EQ(controller_state_, State::READY);
 
+  // Some of the calls below can synchronously run client code that removes
+  // `entry` from the model, so keep a copy of its GUID to look it up again.
+  const std::string guid = entry->guid;
+
   if ((entry->state != Entry::State::ACTIVE &&
        entry->state != Entry::State::PAUSED) ||
       pending_uploads_.find(entry->guid) != pending_uploads_.end()) {
@@ -1189,29 +1193,40 @@ void ControllerImpl::UpdateDriverState(Entry* entry) {
     } else {
       if (driver_entry.has_value() && !can_resume_or_retry) {
         // Non-GET or upload requests cannot be resumed, they must be restarted.
-        driver_->Remove(entry->guid, /*remove_file=*/false);
+        driver_->Remove(guid, /*remove_file=*/false);
+        entry = model_->Get(guid);
+        if (!entry) {
+          return;
+        }
       }
       stats::LogEntryEvent(stats::DownloadEvent::START);
       PrepareToStartDownload(entry);
+      // The client is asked for upload data synchronously, and may remove the
+      // entry in response, e.g. when Background Fetch aborts the job.
+      if (!model_->Get(guid)) {
+        return;
+      }
     }
   }
 
-  log_sink_->OnServiceDownloadChanged(entry->guid);
+  log_sink_->OnServiceDownloadChanged(guid);
 }
 
 void ControllerImpl::PrepareToStartDownload(Entry* entry) {
-  pending_uploads_.insert(entry->guid);
+  // GetUploadData() below can remove `entry`, so don't use it after that.
+  const std::string guid = entry->guid;
+  pending_uploads_.insert(guid);
 
   auto* client = clients_->GetClient(entry->client);
   DCHECK(client);
 
   auto callback = base::BindOnce(&ControllerImpl::OnDownloadReadyToStart,
-                                 weak_ptr_factory_.GetWeakPtr(), entry->guid);
+                                 weak_ptr_factory_.GetWeakPtr(), guid);
 
   // To ensure no re-entrancy, we post the response again after receiving from
   // the client
-  client->GetUploadData(entry->guid, base::BindOnce(&RunOnDownloadReadyToStart,
-                                                    std::move(callback)));
+  client->GetUploadData(
+      guid, base::BindOnce(&RunOnDownloadReadyToStart, std::move(callback)));
 
   // Reset the timeout timer in case client doesn't respond.
   cancel_uploads_callback_.Reset(base::BindOnce(
