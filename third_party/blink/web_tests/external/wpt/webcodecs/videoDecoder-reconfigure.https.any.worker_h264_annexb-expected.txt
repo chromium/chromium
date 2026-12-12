@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Test configure() with an unsupported codec outputs the frames decoded with the previous configuration
+  assert_array_equals: output timestamps lengths differ, expected array [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] length 10, got [0, 1, 2, 3, 4, 5, 6, 7, 8] length 9
+Harness: the test ran to completion.
+

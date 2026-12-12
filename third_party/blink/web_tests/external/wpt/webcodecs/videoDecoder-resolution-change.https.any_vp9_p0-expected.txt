@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Test decoding across key frames that change the resolution
+  assert_equals: codedWidth of frame 0 expected 64 but got 128
+Harness: the test ran to completion.
+
