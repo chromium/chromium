@@ -351,6 +351,43 @@ public class CompositorViewHolder extends FrameLayout
                 }
             };
 
+    /**
+     * Provides the state of the virtual keyboard to {@link
+     * VirtualKeyboardState#clampWebContentsHeight}. Only used while {@link
+     * #mApplicationBottomInsetSupplier} is set.
+     */
+    private final VirtualKeyboardState.KeyboardStateProvider mKeyboardStateProvider =
+            new VirtualKeyboardState.KeyboardStateProvider() {
+                @Override
+                public boolean isKeyboardVisible() {
+                    return KeyboardVisibilityDelegate.getInstance()
+                            .isKeyboardObscuring(CompositorViewHolder.this);
+                }
+
+                @Override
+                public boolean isKeyboardAnimationRunning() {
+                    return mRunningKeyboardAnimation != null;
+                }
+
+                @Override
+                public boolean isKeyboardCompensationActive() {
+                    return getEffectiveWebContentsHeightInset() < 0
+                            || getRawWebContentsHeightInset() < 0;
+                }
+
+                @Override
+                public boolean isKeyboardInsetTransitionInProgress() {
+                    return mDeferredWebContentsHeightInsetUpdate != null
+                            || getRawWebContentsHeightInset() != mAppliedWebContentsHeightInset;
+                }
+
+                private int getRawWebContentsHeightInset() {
+                    return assumeNonNull(mApplicationBottomInsetSupplier)
+                            .getInsets()
+                            .webContentsHeightInset;
+                }
+            };
+
     private @Nullable View mUrlBar;
 
     private PrefService mPrefService;
@@ -1285,84 +1322,15 @@ public class CompositorViewHolder extends FrameLayout
         int webContentsWidth = width - horizontalViewportInsets;
         int webContentsHeight = height - verticalViewportInsets;
 
+        // mKeyboardStateProvider needs mApplicationBottomInsetSupplier, so the height is only
+        // clamped while that is set.
         // TODO(crbug.com/590252154): |tab| is not always the foreground tab, for example in
         // onSizeChanged(). Decide which heights such a tab uses when there are two foreground
         // tabs.
-        VirtualKeyboardState keyboardState = getVirtualKeyboardState();
-
-        if (ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                && keyboardState.isOutsetWebContentsMode()
-                && mApplicationBottomInsetSupplier != null) {
-            int rawWebContentsHeightInset =
-                    mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
-            boolean keyboardCompensationActive =
-                    webContentsHeightInset < 0 || rawWebContentsHeightInset < 0;
-            boolean keyboardInsetTransitionInProgress =
-                    mDeferredWebContentsHeightInsetUpdate != null
-                            || rawWebContentsHeightInset != mAppliedWebContentsHeightInset;
-            boolean keyboardVisible =
-                    KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this);
-            Integer lastStableHeight = keyboardState.getLastStableOutsetModeHeight();
-
-            if (ChromeFeatureList.sVirtualKeyboardLiveHeightOnceSettled.isEnabled()) {
-                // Once the keyboard has settled, the live height is right: it accounts for
-                // everything the keyboard changes, such as edge-to-edge padding that includes the
-                // navigation bar and browser controls that hide while the keyboard is showing. The
-                // renderer also learns about browser controls changes separately, so the height
-                // must follow them. Only hold the last settled height while a keyboard insets
-                // animation is running, when the keyboard inset and Android layout may be out of
-                // sync. See https://crbug.com/565837684.
-                if (mRunningKeyboardAnimation != null && lastStableHeight != null) {
-                    webContentsHeight = lastStableHeight;
-                } else {
-                    keyboardState.setLastStableOutsetModeHeight(webContentsHeight);
-                }
-            } else if (!keyboardCompensationActive
-                    && !keyboardInsetTransitionInProgress
-                    && !keyboardVisible) {
-                // Only refresh the baseline once keyboard state has fully settled.
-                keyboardState.setLastStableOutsetModeHeight(webContentsHeight);
-            } else if (lastStableHeight != null) {
-                // Clamp both directions while keyboard state is in flight.
-                webContentsHeight = lastStableHeight;
-            }
-        }
-
-        if (ChromeFeatureList.sVirtualKeyboardResizesContentTransientOvershootFix.isEnabled()
-                && keyboardState.isInsetWebContentsMode()
-                && mApplicationBottomInsetSupplier != null) {
-            boolean keyboardVisible =
-                    KeyboardVisibilityDelegate.getInstance().isKeyboardObscuring(this);
-            Integer keyboardClosedHeight = keyboardState.getKeyboardClosedHeight();
-            Integer keyboardOpenHeight = keyboardState.getKeyboardOpenHeight();
-
-            if (keyboardVisible) {
-                // Clamp transient height increases caused by browser controls hiding before the
-                // WindowAndroid layout has resized the view hierarchy for the opening keyboard.
-                if (keyboardClosedHeight != null) {
-                    webContentsHeight = Math.min(webContentsHeight, keyboardClosedHeight);
-                }
-                // Track the open keyboard height. Using (< keyboardClosedHeight) as an upper bound
-                // ensures that intermediate IME animation frames are accommodated while rejecting
-                // transient spikes above the closed baseline.
-                if (webContentsHeight > 0
-                        && (keyboardClosedHeight == null
-                                || webContentsHeight < keyboardClosedHeight)) {
-                    keyboardState.setKeyboardOpenHeight(webContentsHeight);
-                }
-            } else {
-                // Clamp transient height decreases caused by browser controls showing before the
-                // WindowAndroid layout has restored the view hierarchy for the closing keyboard.
-                if (keyboardOpenHeight != null) {
-                    webContentsHeight = Math.max(webContentsHeight, keyboardOpenHeight);
-                }
-                // Track the closed page height. Using (> keyboardOpenHeight) as a lower bound
-                // ensures the baseline is updated only after window layout restoration completes.
-                if (webContentsHeight > 0
-                        && (keyboardOpenHeight == null || webContentsHeight > keyboardOpenHeight)) {
-                    keyboardState.setKeyboardClosedHeight(webContentsHeight);
-                }
-            }
+        if (mApplicationBottomInsetSupplier != null) {
+            webContentsHeight =
+                    getVirtualKeyboardState()
+                            .clampWebContentsHeight(webContentsHeight, mKeyboardStateProvider);
         }
 
         if (isAttachedToWindow(view)) {
