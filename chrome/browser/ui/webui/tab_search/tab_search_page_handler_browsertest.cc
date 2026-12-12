@@ -94,6 +94,7 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
+#include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller_test_support.h"
 #include "chrome/common/chrome_features.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
@@ -2506,6 +2507,128 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerSplitTest,
             tab_strip_model->GetActiveWebContents()->GetURL());
 
   ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), false));
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ActionsBlockedInLockedFullscreen) {
+  AddTabWithTitle(browser1(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser1(), tab_url2_, kTabName2);
+  AddTabWithTitle(browser1(), tab_url3_, kTabName3);
+
+  TabStripModel* const tab_strip_model = browser1()->tab_strip_model();
+  tab_strip_model->CloseWebContentsAt(
+      0, TabCloseTypes::CLOSE_CREATE_HISTORICAL_TAB);
+  sessions::TabRestoreService* const tab_restore_service =
+      TabRestoreServiceFactory::GetForProfile(profile1());
+  ASSERT_TRUE(tab_restore_service);
+  ASSERT_FALSE(tab_restore_service->entries().empty());
+  const int32_t closed_session_id =
+      tab_restore_service->entries().front()->id.id();
+  const size_t initial_restore_count = tab_restore_service->entries().size();
+
+  const int initial_tab_count = tab_strip_model->count();
+  ASSERT_GE(initial_tab_count, 2);
+  const int initial_active_index = tab_strip_model->active_index();
+  const int other_tab_index = initial_active_index == 0 ? 1 : 0;
+  const int32_t other_tab_id =
+      tab_strip_model->GetTabAtIndex(other_tab_index)->GetHandle().raw_value();
+
+  // Locking the host browser blocks show, switch, restore, and close actions.
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), true));
+  ASSERT_TRUE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+
+  {
+    TestEmbedder embedder;
+    webui_controller()->set_embedder(embedder.GetWeakPtr());
+    handler()->MaybeShowUI();
+    EXPECT_FALSE(embedder.ui_shown());
+  }
+
+  {
+    base::test::TestFuture<void> switch_future;
+    auto switch_info = tab_search::mojom::SwitchToTabInfo::New();
+    switch_info->tab_id = other_tab_id;
+    handler()->SwitchToTab(std::move(switch_info), switch_future.GetCallback());
+    EXPECT_TRUE(switch_future.Wait());
+    EXPECT_EQ(initial_active_index, tab_strip_model->active_index());
+  }
+
+  {
+    base::test::TestFuture<void> restore_future;
+    handler()->OpenRecentlyClosedEntry(closed_session_id,
+                                       restore_future.GetCallback());
+    EXPECT_TRUE(restore_future.Wait());
+    EXPECT_EQ(initial_tab_count, tab_strip_model->count());
+    EXPECT_EQ(initial_restore_count, tab_restore_service->entries().size());
+  }
+
+  handler()->CloseTab(other_tab_id);
+  handler()->CloseTabs({other_tab_id});
+  EXPECT_EQ(initial_tab_count, tab_strip_model->count());
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser1(), false));
+  ASSERT_FALSE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+
+  // Actions resume normally once unlocked.
+  {
+    TestEmbedder embedder;
+    webui_controller()->set_embedder(embedder.GetWeakPtr());
+    handler()->MaybeShowUI();
+    EXPECT_TRUE(embedder.ui_shown());
+  }
+
+  {
+    base::test::TestFuture<void> switch_future;
+    auto switch_info = tab_search::mojom::SwitchToTabInfo::New();
+    switch_info->tab_id = other_tab_id;
+    handler()->SwitchToTab(std::move(switch_info), switch_future.GetCallback());
+    EXPECT_TRUE(switch_future.Wait());
+    EXPECT_EQ(other_tab_index, tab_strip_model->active_index());
+  }
+
+  {
+    base::test::TestFuture<void> restore_future;
+    handler()->OpenRecentlyClosedEntry(closed_session_id,
+                                       restore_future.GetCallback());
+    EXPECT_TRUE(restore_future.Wait());
+    EXPECT_EQ(initial_tab_count + 1, tab_strip_model->count());
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest,
+                       ActionsOnLockedOtherWindowBlocked) {
+  AddTabWithTitle(browser2(), tab_url1_, kTabName1);
+  AddTabWithTitle(browser2(), tab_url2_, kTabName2);
+
+  TabStripModel* const tab_strip_model = browser2()->tab_strip_model();
+  const int initial_tab_count = tab_strip_model->count();
+  ASSERT_GE(initial_tab_count, 2);
+  const int initial_active_index = tab_strip_model->active_index();
+  const int other_tab_index = initial_active_index == 0 ? 1 : 0;
+  const int32_t other_tab_id =
+      tab_strip_model->GetTabAtIndex(other_tab_index)->GetHandle().raw_value();
+
+  // Tab Search is hosted in browser1, which stays unlocked.
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser2(), true));
+  ASSERT_TRUE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser2()));
+  ASSERT_FALSE(
+      BrowserWindowFullscreenController::IsLockedFullscreen(browser1()));
+
+  base::test::TestFuture<void> switch_future;
+  auto switch_info = tab_search::mojom::SwitchToTabInfo::New();
+  switch_info->tab_id = other_tab_id;
+  handler()->SwitchToTab(std::move(switch_info), switch_future.GetCallback());
+  EXPECT_TRUE(switch_future.Wait());
+  EXPECT_EQ(initial_active_index, tab_strip_model->active_index());
+
+  handler()->CloseTab(other_tab_id);
+  handler()->CloseTabs({other_tab_id});
+  EXPECT_EQ(initial_tab_count, tab_strip_model->count());
+
+  ASSERT_NO_FATAL_FAILURE(SetLockedFullscreen(browser2(), false));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

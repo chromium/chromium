@@ -231,7 +231,7 @@ TabSearchPageHandler::~TabSearchPageHandler() {
 
 void TabSearchPageHandler::CloseTab(int32_t tab_id) {
   tabs::TabInterface* const tab = GetTabInterface(tab_id);
-  if (!tab) {
+  if (!tab || IsLockedFullscreen(tab)) {
     return;
   }
 
@@ -265,13 +265,16 @@ void TabSearchPageHandler::CloseTab(int32_t tab_id) {
 }
 
 void TabSearchPageHandler::CloseTabs(const std::vector<int32_t>& tab_ids) {
+  if (IsLockedFullscreen()) {
+    return;
+  }
   std::vector<tabs_api::NodeId> nodes;
   std::optional<split_tabs::SplitTabId> split_id;
   tabs::TabInterface* valid_tab = nullptr;
 
   for (int32_t tab_id : tab_ids) {
     tabs::TabInterface* const tab = GetTabInterface(tab_id);
-    if (!tab) {
+    if (!tab || IsLockedFullscreen(tab)) {
       continue;
     }
 
@@ -317,8 +320,7 @@ void TabSearchPageHandler::CloseTabs(const std::vector<int32_t>& tab_ids) {
 }
 
 void TabSearchPageHandler::CloseWebUiTab() {
-  if (BrowserWindowFullscreenController::IsLockedFullscreen(
-          webui::GetBrowserWindowInterface(web_ui_->GetWebContents()))) {
+  if (IsLockedFullscreen()) {
     return;
   }
   tabs::TabInterface* const tab =
@@ -384,6 +386,13 @@ tabs::TabInterface* TabSearchPageHandler::GetTabInterface(int32_t tab_id) {
   return tab;
 }
 
+bool TabSearchPageHandler::IsLockedFullscreen(tabs::TabInterface* tab) const {
+  return BrowserWindowFullscreenController::IsLockedFullscreen(
+             webui::GetBrowserWindowInterface(web_ui_->GetWebContents())) ||
+         (tab && BrowserWindowFullscreenController::IsLockedFullscreen(
+                     tab->GetBrowserWindowInterface()));
+}
+
 void TabSearchPageHandler::GetIsSplit(GetIsSplitCallback callback) {
   bool is_split = false;
   const GURL& url = web_ui_->GetWebContents()->GetLastCommittedURL();
@@ -399,7 +408,7 @@ void TabSearchPageHandler::SwitchToTab(
     SwitchToTabCallback callback) {
   base::ScopedClosureRunner callback_runner(std::move(callback));
   tabs::TabInterface* const tab = GetTabInterface(switch_to_tab_info->tab_id);
-  if (!tab) {
+  if (!tab || IsLockedFullscreen(tab)) {
     return;
   }
 
@@ -457,7 +466,8 @@ void TabSearchPageHandler::OpenRecentlyClosedEntry(
   base::ScopedClosureRunner callback_runner(std::move(callback));
   BrowserWindowInterface* const browser =
       webui::GetBrowserWindowInterface(web_ui_->GetWebContents());
-  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
+      IsLockedFullscreen()) {
     return;
   }
   sessions::TabRestoreService* tab_restore_service =
@@ -501,7 +511,7 @@ void TabSearchPageHandler::ReplaceActiveSplitTab(int32_t replacement_tab_id) {
   BrowserWindowInterface* const browser =
       webui::GetBrowserWindowInterface(web_ui_->GetWebContents());
   if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL ||
-      BrowserWindowFullscreenController::IsLockedFullscreen(browser)) {
+      IsLockedFullscreen()) {
     return;
   }
   tabs::TabInterface* const active_tab = browser->GetActiveTabInterface();
@@ -531,6 +541,9 @@ void TabSearchPageHandler::SaveRecentlyClosedExpandedPref(bool expanded) {
 }
 
 void TabSearchPageHandler::MaybeShowUI() {
+  if (IsLockedFullscreen()) {
+    return;
+  }
   auto embedder = webui_controller_->embedder();
   if (embedder) {
     embedder->ShowUI();

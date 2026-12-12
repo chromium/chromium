@@ -183,6 +183,10 @@ class TabSearchPageHandler
   // Returns the tab associated with the given tab id.
   tabs::TabInterface* GetTabInterface(int32_t tab_id);
 
+  // Returns true if the browser hosting this WebUI, or the browser owning
+  // `tab` if given, is in locked fullscreen.
+  bool IsLockedFullscreen(tabs::TabInterface* tab = nullptr) const;
+
   // Handles updates to tab data and notifies the WebUI page if the change
   // is relevant.
   void OnTabDataChanged(const tabs_api::mojom::TabChange& event);
