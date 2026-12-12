@@ -7,6 +7,7 @@
 #include <utility>
 #include <variant>
 
+#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
@@ -262,8 +263,11 @@ void Button::SetState(ButtonState state) {
   GetViewAccessibility().SetIsEnabled(state_ != STATE_DISABLED);
   GetViewAccessibility().SetIsHovered(state_ == STATE_HOVERED);
   UpdateAccessibleCheckedState();
+  auto weak_this = weak_ptr_factory_.GetWeakPtr();
   StateChanged(old_state);
+  CHECK(weak_this);
   OnPropertyChanged(&state_, PropertyEffects::kPaint);
+  CHECK(weak_this);
 }
 
 int Button::GetTag() const {
