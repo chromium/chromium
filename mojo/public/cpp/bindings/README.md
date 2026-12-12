@@ -2044,9 +2044,12 @@ The following gaps are tracked under <https://crbug.com/570738039>:
   `mojo::ReportBadMessage()` automatically on failure is under consideration.
 * **Response parameters:** Only request parameters are supported today;
   response parameters are not yet supported.
-* **Other languages:** Only C++, JNI, and MojoLPM generators support
-  `[Unverified]`; other language generators fail at build time (set
-  `generate_legacy_js = false` on C++-only `mojom()` targets if needed).
+* **Other languages:** Only C++, JNI, and MojoLPM generators enforce
+  `[Unverified]`. Fuzzilli, JavaScript, and TypeScript treat `[Unverified]` as
+  a no-op (implementation will be added later; for now do not implement
+  interfaces with `[Unverified]` parameters in non-test JS/TS code, as the
+  attribute implies verification that is not enforced). Java and Rust fail at
+  build time.
 * **Type and placement limits:** Top-level handles and interface endpoints,
   nested handles, `[Native]` structs, and struct/union fields are disallowed.
 

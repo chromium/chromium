@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 
 from mojom_bindings_generator import _BUILTIN_GENERATORS
-from mojom_bindings_generator import _UNVERIFIED_SUPPORTED_GENERATORS
+from mojom_bindings_generator import _UNVERIFIED_ALLOWED_GENERATORS
 from mojom_bindings_generator import LoadGenerators
 from mojom_bindings_generator import MakeImportStackMessage
 from mojom_bindings_generator import MojomProcessor
@@ -385,7 +385,7 @@ class MojoBindingsGeneratorUnverifiedTest(MojomParserTestCase):
 
   def testUnsupportedGeneratorsRejectUnverifiedInterfaces(self):
     unsupported_languages = sorted(
-      set(_BUILTIN_GENERATORS.keys()) - _UNVERIFIED_SUPPORTED_GENERATORS
+      set(_BUILTIN_GENERATORS.keys()) - _UNVERIFIED_ALLOWED_GENERATORS
     )
     for lang in unsupported_languages:
       for extra_args in ((), ('-c', '')):
@@ -396,16 +396,15 @@ class MojoBindingsGeneratorUnverifiedTest(MojomParserTestCase):
           self.assertIn('UnverifiedService', message)
           self.assertIn(lang, message)
           self.assertNotIn('PlainService', message)
-          if lang in ('javascript', 'fuzzilli'):
-            self.assertIn('generate_legacy_js = false', message)
-          else:
-            self.assertNotIn('generate_legacy_js = false', message)
 
-  def testSupportedGeneratorsAllowUnverifiedInterfaces(self):
+  def testAllowedGeneratorsAllowUnverifiedInterfaces(self):
     self.assertEqual(
-      _UNVERIFIED_SUPPORTED_GENERATORS, frozenset({'c++', 'jni', 'mojolpm'})
+      _UNVERIFIED_ALLOWED_GENERATORS,
+      frozenset(
+        {'c++', 'fuzzilli', 'javascript', 'jni', 'mojolpm', 'typescript'}
+      ),
     )
-    for lang in sorted(_UNVERIFIED_SUPPORTED_GENERATORS):
+    for lang in sorted(_UNVERIFIED_ALLOWED_GENERATORS):
       with self.subTest(lang=lang):
         gen_cls = LoadGenerators(lang)[lang].Generator
         with mock.patch.object(gen_cls, 'GenerateFiles') as mock_gen:

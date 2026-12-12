@@ -635,13 +635,15 @@ interesting attributes supported today.
   referenced in a templating system and can be used for conditional generation.
 
 * **`[Unverified]`** *(experimental, optional)*:
-  Marks an interface request parameter as untrusted so receiving bindings
+  Marks an interface request parameter as untrusted so receiving C++ bindings
   require an explicit validation step before accessing the value (see
   [Unverified
   Parameters](/mojo/public/cpp/bindings/README.md#unverified-parameters) and
   [Mojo Security
   Guidelines](/docs/security/mojo.md#marking-unverified-parameters)).
-  `[Unverified]` is experimental and not required for now. Adding or removing
+  `[Unverified]` is experimental and not required for now, and is a no-op in
+  JavaScript, TypeScript, and Fuzzilli bindings (interfaces with `[Unverified]`
+  parameters must not be implemented in non-test JS/TS code). Adding or removing
   `[Unverified]` does not change the wire format or affect `[Stable]`
   compatibility.
 

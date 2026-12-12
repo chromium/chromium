@@ -55,11 +55,16 @@ _BUILTIN_GENERATORS = {
   "rust": "mojom_rust_generator",
 }
 
-# Generators that support interfaces with [Unverified] method parameters.
-# All other generators are rejected by default so new languages cannot silently
-# omit receiver-side mojo::Unverified<T> enforcement.
-# TODO(crbug.com/570738039): Add support for other languages.
-_UNVERIFIED_SUPPORTED_GENERATORS = frozenset({"c++", "jni", "mojolpm"})
+# Generators allowed for interfaces with [Unverified] method parameters:
+# C++, JNI, and MojoLPM enforce mojo::Unverified<T>; Fuzzilli, JavaScript, and
+# TypeScript treat it as a no-op. Other generators are rejected by default.
+# TODO(crbug.com/570738039): Add support for Java and Rust.
+#
+# Note: implementing interfaces in non-test JS/TS with [Unverified] params is a
+# security issue as the attribute implies verification without enforcing it.
+_UNVERIFIED_ALLOWED_GENERATORS = frozenset(
+  {"c++", "fuzzilli", "javascript", "jni", "mojolpm", "typescript"}
+)
 
 _BUILTIN_CHECKS = {
   "attributes": "mojom_attributes_check",
@@ -256,7 +261,7 @@ def _CheckUnverifiedGeneratorSupport(module, generator_modules):
   unsupported_languages = sorted(
     language
     for language in generator_modules
-    if language not in _UNVERIFIED_SUPPORTED_GENERATORS
+    if language not in _UNVERIFIED_ALLOWED_GENERATORS
   )
   if not unsupported_languages:
     return
@@ -267,17 +272,11 @@ def _CheckUnverifiedGeneratorSupport(module, generator_modules):
   ]
   if not unverified_interfaces:
     return
-  hint = (
-    " For C++-only mojom() targets, set `generate_legacy_js = false` in "
-    "BUILD.gn."
-    if any(lang in ("javascript", "fuzzilli") for lang in unsupported_languages)
-    else ""
-  )
   raise check.CheckException(
     module,
     f"[Unverified] method parameters on interface(s) "
-    f"{', '.join(unverified_interfaces)} are only supported in C++, JNI, "
-    f"and MojoLPM bindings, not: {', '.join(unsupported_languages)}.{hint}",
+    f"{', '.join(unverified_interfaces)} are not supported in: "
+    f"{', '.join(unsupported_languages)}.",
   )
 
 

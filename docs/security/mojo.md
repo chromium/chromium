@@ -239,6 +239,10 @@ value. `[Unverified]` ensures an explicit validation step is present and visible
 during IPC review, but does **not** guarantee the validator logic is complete;
 the receiver must still call `mojo::ReportBadMessage()` and return on failure.
 
+Do not implement interfaces with `[Unverified]` parameters in non-test
+JavaScript or TypeScript code: JS/TS bindings treat `[Unverified]` as a no-op,
+so the Mojom would imply security verification that is not enforced.
+
 See the [Mojom IDL reference](/mojo/public/tools/bindings/README.md#attributes)
 and [C++ Bindings
 guide](/mojo/public/cpp/bindings/README.md#unverified-parameters) for syntax,
