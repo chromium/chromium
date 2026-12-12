@@ -62,6 +62,8 @@ source_set("impl") {
     "pinned_tab_container_view_vertical_layout.h",
     "root_tab_collection_node.cc",
     "split_tab_view.cc",
+    "tab_agent_activity_painter.cc",
+    "tab_agent_activity_painter.h",
     "tab_agent_activity_shader.cc",
     "tab_agent_activity_shader.h",
     "tab_collection_animating_layout_manager.cc",
@@ -263,6 +265,7 @@ source_set("browser_tests") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "tab_agent_activity_painter_unittest.cc",
     "tab_agent_activity_shader_unittest.cc",
     "tab_collection_animating_layout_manager_unittest.cc",
     "tab_collection_z_order_manager_unittest.cc",
@@ -294,6 +297,8 @@ source_set("unit_tests") {
     "//ui/base:features",
     "//ui/base/l10n/test:test_support",
     "//ui/base/mojom:ui_base_types",
+    "//ui/color",
+    "//ui/compositor",
     "//ui/events:test_support",
     "//ui/gfx:test_support",
     "//ui/gfx/geometry",

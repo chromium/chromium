@@ -1,0 +1,507 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/views/tabs/common/tab_agent_activity_painter.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "base/check.h"
+#include "base/check_deref.h"
+#include "base/functional/callback.h"
+#include "base/time/time.h"
+#include "cc/paint/paint_canvas.h"
+#include "cc/paint/paint_filter.h"
+#include "cc/paint/paint_flags.h"
+#include "cc/paint/paint_shader.h"
+#include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/views/tabs/common/tab_agent_activity_shader.h"
+#include "content/public/browser/gpu_data_manager.h"
+#include "third_party/skia/include/core/SkClipOp.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkM44.h"
+#include "third_party/skia/include/core/SkPoint.h"
+#include "third_party/skia/include/core/SkRRect.h"
+#include "third_party/skia/include/core/SkRefCnt.h"
+#include "third_party/skia/include/core/SkTileMode.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/compositor/compositor.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/tween.h"
+#include "ui/gfx/canvas.h"
+#include "ui/gfx/color_palette.h"
+#include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/insets_f.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/skia_conversions.h"
+#include "ui/gfx/scoped_canvas.h"
+#include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
+
+namespace {
+
+constexpr base::TimeDelta kFadeDuration = base::Milliseconds(200);
+constexpr double kMaxElapsedSeconds = 3600.0;
+
+SkV4 ColorToVec4(SkColor color) {
+  return SkV4{SkColorGetR(color) / 255.0f, SkColorGetG(color) / 255.0f,
+              SkColorGetB(color) / 255.0f, 1.0f};
+}
+
+SkColor MixColor(SkColor a, SkColor b, double t) {
+  return gfx::Tween::ColorValueBetween(t, a, b);
+}
+
+bool IsNeutralGrey(SkColor color) {
+  const int r = SkColorGetR(color);
+  const int g = SkColorGetG(color);
+  const int b = SkColorGetB(color);
+  // Cool neutral tokens under kChromeDarkNeutrals26 (e.g. #42444D, #DADBE5)
+  // have an RGB spread of up to 11, while the lowest chromatic theme hover
+  // token has a spread of 14.
+  return std::max({r, g, b}) - std::min({r, g, b}) < 12;
+}
+
+SkColor GetPreferredColor(const ui::ColorProvider* color_provider,
+                          ui::ColorId preferred,
+                          ui::ColorId fallback) {
+  const SkColor color = color_provider->GetColor(preferred);
+  return color != gfx::kPlaceholderColor ? color
+                                         : color_provider->GetColor(fallback);
+}
+
+}  // namespace
+
+TabAgentActivityPainter::TabAgentActivityPainter(
+    views::View* host_view,
+    base::RepeatingClosure on_fade_out_complete)
+    : host_view_(CHECK_DEREF(host_view)),
+      on_fade_out_complete_(std::move(on_fade_out_complete)) {
+  // Ambient agent activity effects remain visible for the full task lifetime.
+  set_check_active_duration(false);
+
+  content::GpuDataManager* gpu_data_manager =
+      content::GpuDataManager::GetInstance();
+  has_hardware_acceleration_ =
+      gpu_data_manager->IsGpuRasterizationForUIEnabled();
+  gpu_data_manager_observation_.Observe(gpu_data_manager);
+  palette_ = ResolvePalette(host_view_->GetColorProvider());
+}
+
+TabAgentActivityPainter::~TabAgentActivityPainter() = default;
+
+void TabAgentActivityPainter::SetState(tabs::AgentActivityState state) {
+  if (target_state_ == state) {
+    return;
+  }
+
+  const bool was_showing = IsShowing();
+  target_state_ = state;
+  if (state != tabs::AgentActivityState::kNone) {
+    rendered_state_ = state;
+  }
+
+  if (gfx::Animation::PrefersReducedMotion() || !IsHostVisible()) {
+    if (state == tabs::AgentActivityState::kNone) {
+      FinalizeFadeOut(/*notify=*/was_showing);
+      return;
+    }
+    SnapOpacity(1.0f);
+    StopObservingCompositor();
+    host_view_->SchedulePaint();
+    return;
+  }
+
+  if (state == tabs::AgentActivityState::kNone && opacity_ <= 0.0f) {
+    FinalizeFadeOut(/*notify=*/was_showing);
+    return;
+  }
+
+  fade_start_opacity_ = opacity_;
+  fade_start_time_ = base::TimeTicks();
+
+  if (NeedsAnimation()) {
+    StartObservingCompositor();
+    if (!compositor_observation_.IsObserving()) {
+      if (state == tabs::AgentActivityState::kNone) {
+        FinalizeFadeOut(/*notify=*/was_showing);
+        return;
+      }
+      SnapOpacity(1.0f);
+    }
+  } else {
+    StopObservingCompositor();
+  }
+  host_view_->SchedulePaint();
+}
+
+void TabAgentActivityPainter::StopImmediately() {
+  target_state_ = tabs::AgentActivityState::kNone;
+  rendered_state_ = tabs::AgentActivityState::kNone;
+  SnapOpacity(0.0f);
+  animation_start_time_ = base::TimeTicks();
+  elapsed_seconds_ = 0.0f;
+  StopObservingCompositor();
+}
+
+void TabAgentActivityPainter::OnAddedToWidget() {
+  palette_ = ResolvePalette(host_view_->GetColorProvider());
+  SyncAnimationState();
+}
+
+void TabAgentActivityPainter::OnRemovedFromWidget() {
+  StopObservingCompositor();
+  if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
+    FinalizeFadeOut(/*notify=*/true);
+  }
+}
+
+void TabAgentActivityPainter::OnVisibilityChanged() {
+  SyncAnimationState();
+}
+
+void TabAgentActivityPainter::OnThemeChanged() {
+  palette_ = ResolvePalette(host_view_->GetColorProvider());
+  SyncAnimationState();
+}
+
+bool TabAgentActivityPainter::IsShowing() const {
+  return rendered_state_ != tabs::AgentActivityState::kNone &&
+         (target_state_ != tabs::AgentActivityState::kNone || opacity_ > 0.0f);
+}
+
+// static
+TabAgentActivityPalette TabAgentActivityPainter::ResolvePalette(
+    const ui::ColorProvider* color_provider) {
+  if (!color_provider) {
+    return TabAgentActivityPalette{};
+  }
+
+  const SkColor header =
+      GetPreferredColor(color_provider, kColorTabBackgroundInactiveFrameActive,
+                        ui::kColorSysHeader);
+  const SkColor hover = GetPreferredColor(
+      color_provider, kColorTabBackgroundInactiveHoverFrameActive,
+      ui::kColorSysStateHeaderHover);
+  if (header == gfx::kPlaceholderColor || hover == gfx::kPlaceholderColor) {
+    return TabAgentActivityPalette{};
+  }
+
+  const bool is_dark = color_utils::IsDark(header);
+  SkColor primary = color_provider->GetColor(ui::kColorSysPrimary);
+  if (primary == gfx::kPlaceholderColor) {
+    primary = hover;
+  }
+  SkColor header_container =
+      color_provider->GetColor(ui::kColorSysHeaderContainer);
+  if (header_container == gfx::kPlaceholderColor) {
+    header_container = hover;
+  }
+
+  const SkColor neutral_hover = color_provider->GetColor(
+      is_dark ? ui::kColorRefNeutral30 : ui::kColorRefNeutral80);
+  const SkColor neutral_header = color_provider->GetColor(
+      is_dark ? ui::kColorRefNeutral12 : ui::kColorRefNeutral90);
+  const bool matches_neutral_tokens =
+      neutral_hover != gfx::kPlaceholderColor &&
+      neutral_header != gfx::kPlaceholderColor && hover == neutral_hover &&
+      header == neutral_header;
+  const bool is_grey =
+      matches_neutral_tokens || (IsNeutralGrey(hover) && IsNeutralGrey(header));
+
+  TabAgentActivityPalette palette;
+  palette.is_dark = is_dark;
+  palette.accent = ColorToVec4(hover);
+
+  if (is_dark) {
+    palette.comp = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.16)
+                                       : MixColor(hover, primary, 0.22));
+    palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.26)
+                                      : MixColor(hover, primary, 0.34));
+    palette.rim = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.34)
+                                      : MixColor(hover, primary, 0.44));
+    return palette;
+  }
+
+  constexpr SkColor kLightGreyRim = SkColorSetRGB(107, 107, 107);
+  palette.comp = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.14)
+                                     : MixColor(hover, header_container, 0.22));
+  palette.end = ColorToVec4(is_grey ? MixColor(hover, SK_ColorWHITE, 0.34)
+                                    : MixColor(hover, header_container, 0.48));
+  palette.rim = ColorToVec4(is_grey ? MixColor(hover, kLightGreyRim, 0.26)
+                                    : MixColor(hover, primary, 0.24));
+  return palette;
+}
+
+void TabAgentActivityPainter::Paint(
+    gfx::Canvas* canvas,
+    const TabAgentActivityPaintParams& params) const {
+  if (!IsShowing() || opacity_ <= 0.0f || params.paint_bounds.IsEmpty() ||
+      params.shape_rect.IsEmpty()) {
+    return;
+  }
+
+  if (has_hardware_acceleration_) {
+    const bool static_pose = gfx::Animation::PrefersReducedMotion();
+    if (sk_sp<cc::PaintShader> shader = BuildTabAgentActivityShader(
+            rendered_state_, params, palette_,
+            static_pose ? 0.0f : elapsed_seconds_, opacity_, static_pose,
+            canvas->image_scale())) {
+      cc::PaintFlags flags;
+      flags.setAntiAlias(true);
+      flags.setShader(std::move(shader));
+      canvas->DrawRect(params.paint_bounds, flags);
+      return;
+    }
+  }
+
+  PaintFallback(canvas, params);
+}
+
+void TabAgentActivityPainter::OnAnimationStep(base::TimeTicks timestamp) {
+  const float target_opacity =
+      target_state_ == tabs::AgentActivityState::kNone ? 0.0f : 1.0f;
+
+  if (gfx::Animation::PrefersReducedMotion()) {
+    if (target_state_ == tabs::AgentActivityState::kNone) {
+      FinalizeFadeOut(/*notify=*/IsShowing());
+      return;
+    }
+    SnapOpacity(1.0f);
+    StopObservingCompositor();
+    host_view_->SchedulePaint();
+    return;
+  }
+
+  if (animation_start_time_.is_null()) {
+    animation_start_time_ = timestamp;
+  }
+
+  const double raw_elapsed =
+      std::max(0.0, (timestamp - animation_start_time_).InSecondsF());
+  elapsed_seconds_ =
+      static_cast<float>(std::fmod(raw_elapsed, kMaxElapsedSeconds));
+
+  if (opacity_ != target_opacity) {
+    if (fade_start_time_.is_null()) {
+      fade_start_time_ = timestamp;
+    }
+    const double progress =
+        std::clamp((timestamp - fade_start_time_) / kFadeDuration, 0.0, 1.0);
+    opacity_ = static_cast<float>(gfx::Tween::DoubleValueBetween(
+        progress, fade_start_opacity_, target_opacity));
+    if (progress >= 1.0) {
+      SnapOpacity(target_opacity);
+    }
+  }
+
+  if (target_state_ == tabs::AgentActivityState::kNone && opacity_ <= 0.0f) {
+    FinalizeFadeOut(/*notify=*/true);
+    return;
+  }
+  if (!NeedsAnimation()) {
+    StopObservingCompositor();
+  }
+
+  host_view_->SchedulePaint();
+}
+
+void TabAgentActivityPainter::OnCompositingShuttingDown(
+    ui::Compositor* compositor) {
+  CHECK(compositor_observation_.IsObservingSource(compositor));
+  StopObservingCompositor();
+  if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
+    FinalizeFadeOut(/*notify=*/true);
+  }
+}
+
+void TabAgentActivityPainter::OnGpuInfoUpdate() {
+  content::GpuDataManager* gpu_data_manager =
+      content::GpuDataManager::GetInstance();
+  const bool hardware_accelerated =
+      gpu_data_manager->IsGpuRasterizationForUIEnabled();
+  if (has_hardware_acceleration_ == hardware_accelerated) {
+    return;
+  }
+  has_hardware_acceleration_ = hardware_accelerated;
+  SyncAnimationState();
+}
+
+void TabAgentActivityPainter::SetHardwareAccelerationForTesting(bool enabled) {
+  if (has_hardware_acceleration_ == enabled) {
+    return;
+  }
+  has_hardware_acceleration_ = enabled;
+  SyncAnimationState();
+}
+
+bool TabAgentActivityPainter::IsHostVisible() const {
+  views::Widget* widget = host_view_->GetWidget();
+  return widget && widget->IsVisible() && host_view_->IsDrawn();
+}
+
+bool TabAgentActivityPainter::NeedsAnimation() const {
+  if (gfx::Animation::PrefersReducedMotion() || !IsHostVisible()) {
+    return false;
+  }
+  const float target_opacity =
+      target_state_ == tabs::AgentActivityState::kNone ? 0.0f : 1.0f;
+  if (opacity_ != target_opacity) {
+    return true;
+  }
+  // Software fallback renders a static blurred stroke with no time-varying
+  // motion, so stop ticking once the fade settles.
+  return has_hardware_acceleration_ &&
+         target_state_ != tabs::AgentActivityState::kNone;
+}
+
+void TabAgentActivityPainter::SyncAnimationState() {
+  if (!IsHostVisible()) {
+    StopObservingCompositor();
+    if (target_state_ == tabs::AgentActivityState::kNone && IsShowing()) {
+      FinalizeFadeOut(/*notify=*/true);
+    }
+    return;
+  }
+
+  if (gfx::Animation::PrefersReducedMotion()) {
+    if (target_state_ == tabs::AgentActivityState::kNone) {
+      if (IsShowing()) {
+        FinalizeFadeOut(/*notify=*/true);
+      }
+      return;
+    }
+    SnapOpacity(1.0f);
+    StopObservingCompositor();
+    host_view_->SchedulePaint();
+    return;
+  }
+
+  if (NeedsAnimation()) {
+    const float target_opacity =
+        target_state_ == tabs::AgentActivityState::kNone ? 0.0f : 1.0f;
+    if (opacity_ != target_opacity && !compositor_observation_.IsObserving()) {
+      fade_start_opacity_ = opacity_;
+      fade_start_time_ = base::TimeTicks();
+    }
+    StartObservingCompositor();
+    if (!compositor_observation_.IsObserving()) {
+      if (target_state_ == tabs::AgentActivityState::kNone) {
+        FinalizeFadeOut(/*notify=*/IsShowing());
+        return;
+      }
+      SnapOpacity(1.0f);
+    }
+    host_view_->SchedulePaint();
+    return;
+  }
+
+  StopObservingCompositor();
+  if (IsShowing()) {
+    host_view_->SchedulePaint();
+  }
+}
+
+void TabAgentActivityPainter::SnapOpacity(float opacity) {
+  opacity_ = opacity;
+  fade_start_opacity_ = opacity;
+  fade_start_time_ = base::TimeTicks();
+}
+
+void TabAgentActivityPainter::FinalizeFadeOut(bool notify) {
+  SnapOpacity(0.0f);
+  rendered_state_ = tabs::AgentActivityState::kNone;
+  animation_start_time_ = base::TimeTicks();
+  elapsed_seconds_ = 0.0f;
+  StopObservingCompositor();
+  // Schedule paint before notifying the host so callbacks that destroy `this`
+  // cannot cause a use-after-free.
+  host_view_->SchedulePaint();
+  if (notify && on_fade_out_complete_) {
+    on_fade_out_complete_.Run();
+  }
+}
+
+void TabAgentActivityPainter::StartObservingCompositor() {
+  views::Widget* widget = host_view_->GetWidget();
+  ui::Compositor* compositor = widget ? widget->GetCompositor() : nullptr;
+  if (!compositor) {
+    StopObservingCompositor();
+    return;
+  }
+  if (compositor_observation_.IsObservingSource(compositor)) {
+    return;
+  }
+  compositor_observation_.Reset();
+  compositor_observation_.Observe(compositor);
+}
+
+void TabAgentActivityPainter::StopObservingCompositor() {
+  compositor_observation_.Reset();
+}
+
+void TabAgentActivityPainter::PaintFallback(
+    gfx::Canvas* canvas,
+    const TabAgentActivityPaintParams& params) const {
+  gfx::ScopedCanvas scoped_canvas(canvas);
+  gfx::RectF clip_bounds = params.paint_bounds;
+  if (params.mode == TabAgentActivityPaintParams::RenderMode::kOuterGlow) {
+    // Keep software outer glow clear of the 1 DIP top window bevel.
+    clip_bounds.Inset(gfx::InsetsF::TLBR(1.0f, 0.0f, 0.0f, 0.0f));
+  }
+  canvas->ClipRect(clip_bounds);
+
+  const SkVector radii[4] = {
+      {params.shape_radii.upper_left(), params.shape_radii.upper_left()},
+      {params.shape_radii.upper_right(), params.shape_radii.upper_right()},
+      {params.shape_radii.lower_right(), params.shape_radii.lower_right()},
+      {params.shape_radii.lower_left(), params.shape_radii.lower_left()},
+  };
+  SkRRect rrect;
+  rrect.setRectRadii(gfx::RectFToSkRect(params.shape_rect), radii);
+
+  const SkV4& stroke_vec = palette_.is_dark ? palette_.rim : palette_.accent;
+  const float alpha_scale =
+      rendered_state_ == tabs::AgentActivityState::kPaused ? 0.68f : 0.95f;
+  const SkColor4f glow_color{std::clamp(stroke_vec.x, 0.0f, 1.0f),
+                             std::clamp(stroke_vec.y, 0.0f, 1.0f),
+                             std::clamp(stroke_vec.z, 0.0f, 1.0f),
+                             std::clamp(opacity_ * alpha_scale, 0.0f, 1.0f)};
+
+  cc::PaintFlags flags;
+  flags.setAntiAlias(true);
+  flags.setStyle(cc::PaintFlags::kStroke_Style);
+  flags.setStrokeWidth(
+      params.mode == TabAgentActivityPaintParams::RenderMode::kInnerRim ? 2.0f
+                                                                        : 3.0f);
+  flags.setColor(glow_color);
+  flags.setImageFilter(
+      sk_make_sp<cc::BlurPaintFilter>(3.0f, 3.0f, SkTileMode::kDecal, nullptr));
+
+  if (params.mode == TabAgentActivityPaintParams::RenderMode::kOuterGlow) {
+    canvas->sk_canvas()->clipRRect(rrect, SkClipOp::kDifference,
+                                   /*do_anti_alias=*/true);
+  } else {
+    canvas->sk_canvas()->clipRRect(rrect, SkClipOp::kIntersect,
+                                   /*do_anti_alias=*/true);
+  }
+
+  if (rendered_state_ == tabs::AgentActivityState::kViewing) {
+    const float left_inset = std::min(params.shape_radii.lower_left(),
+                                      params.shape_rect.width() * 0.25f);
+    const float right_inset = std::min(params.shape_radii.lower_right(),
+                                       params.shape_rect.width() * 0.25f);
+    flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
+    canvas->sk_canvas()->drawLine(params.shape_rect.x() + left_inset,
+                                  params.shape_rect.bottom(),
+                                  params.shape_rect.right() - right_inset,
+                                  params.shape_rect.bottom(), flags);
+    return;
+  }
+
+  canvas->sk_canvas()->drawRRect(rrect, flags);
+}
