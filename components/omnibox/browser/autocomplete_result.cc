@@ -65,6 +65,7 @@
 #include "third_party/metrics_proto/omnibox_input_type.pb.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
+#include "third_party/omnibox_proto/suggest_template_info.pb.h"
 #include "ui/base/device_form_factor.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -93,6 +94,83 @@ bool IsDesktopAndroidNtpComposebox(
   return is_android_desktop &&
          (page_classification == OmniboxEventProto::NTP_COMPOSEBOX ||
           page_classification == OmniboxEventProto::NTP_COMPOSEBOX_PREFETCH);
+}
+
+// Applies per-arm section header and shortcut label rules for mobile contextual
+// suggestions on Android web zero-prefix results, keeping the shortcut and
+// server suggestions in a single visual section card.
+void FinalizeMobileContextualSection(
+    ACMatches& matches,
+    omnibox::GroupConfigMap& suggestion_groups_map) {
+  const auto& config =
+      omnibox_feature_configs::MobileContextualSuggestions::Get();
+  if (config.AskShortcutLimit() == 0) {
+    return;
+  }
+
+  bool has_contextual_suggestions = false;
+  bool has_contextual_action = false;
+  for (const auto& match : matches) {
+    if (match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH) {
+      has_contextual_suggestions = true;
+    } else if (match.suggestion_group_id ==
+               omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION) {
+      has_contextual_action = true;
+    }
+  }
+  if (!has_contextual_suggestions && !has_contextual_action) {
+    return;
+  }
+
+  const bool show_header =
+      config.ShowSectionTitle() && has_contextual_suggestions;
+
+  auto& action_group =
+      suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION];
+  action_group.clear_header_text();
+  if (has_contextual_suggestions) {
+    auto& suggestions_group =
+        suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH];
+    action_group.set_section(suggestions_group.section());
+    suggestions_group.clear_header_text();
+    if (show_header) {
+      auto& header_group = (config.AskShortcutFirst() && has_contextual_action)
+                               ? action_group
+                               : suggestions_group;
+      header_group.set_header_text(l10n_util::GetStringUTF8(
+          IDS_CONTEXTUAL_SEARCH_OPEN_LENS_ACTION_LABEL));
+    }
+  }
+
+  const std::u16string shortcut_label = l10n_util::GetStringUTF16(
+      show_header ? IDS_CONTEXTUAL_SEARCH_ASK_OWN_QUESTION
+                  : IDS_CONTEXTUAL_SEARCH_OPEN_LENS_ACTION_LABEL);
+  for (auto& match : matches) {
+    if (match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION) {
+      match.contents = shortcut_label;
+      match.contents_class = {{0, ACMatchClassification::NONE}};
+      match.description.clear();
+      match.description_class.clear();
+      match.fill_into_edit = shortcut_label;
+      if (!match.suggest_template) {
+        match.suggest_template.emplace();
+      }
+      match.suggest_template->set_type_icon(
+          omnibox::SuggestTemplateInfo::SEARCH_LOOP_WITH_SPARKLE);
+    } else if (match.suggestion_group_id == omnibox::GROUP_CONTEXTUAL_SEARCH) {
+      match.description.clear();
+      match.description_class.clear();
+      if (!match.suggest_template) {
+        match.suggest_template.emplace();
+      }
+      if (!match.suggest_template->has_type_icon() ||
+          match.suggest_template->type_icon() ==
+              omnibox::SuggestTemplateInfo::ICON_TYPE_UNSPECIFIED) {
+        match.suggest_template->set_type_icon(
+            omnibox::SuggestTemplateInfo::SUB_ARROW_RIGHT);
+      }
+    }
+  }
 }
 
 // Rotates |it| to be in the front of |matches|.
@@ -520,6 +598,7 @@ void AutocompleteResult::SortAndCull(
   // If at zero suggest or `kGroupingFrameworkForNonZPS` is enabled and the
   // current input & platform are supported, delegate to the framework.
   if (is_zero_suggest) {
+    bool finalize_mobile_contextual_section = false;
     PSections sections;
     if (is_android_any &&
         page_classification == metrics::OmniboxEventProto::ANDROID_HUB) {
@@ -572,6 +651,7 @@ void AutocompleteResult::SortAndCull(
             mobile_contextual.arm !=
                 omnibox_feature_configs::MobileContextualSuggestions::Arm::
                     kMvtAblation) {
+          finalize_mobile_contextual_section = true;
           if (mobile_contextual.AskShortcutFirst()) {
             sections.push_back(
                 std::make_unique<AndroidWebZpsContextualAskTopSection>(
@@ -795,6 +875,9 @@ void AutocompleteResult::SortAndCull(
       }
     }
     matches_ = Section::GroupMatches(std::move(sections), matches_);
+    if (finalize_mobile_contextual_section) {
+      FinalizeMobileContextualSection(matches_, suggestion_groups_map_);
+    }
   } else if (use_grouping_for_non_zps) {
     PSections sections;
     if (is_android_any &&

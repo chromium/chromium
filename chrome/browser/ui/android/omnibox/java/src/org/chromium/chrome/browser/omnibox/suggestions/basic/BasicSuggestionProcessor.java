@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.omnibox.suggestions.basic;
 
+import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -90,7 +91,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
     int getFallbackIconFromIconType(@IconType int iconType) {
         switch (iconType) {
             case IconType.ICON_TYPE_UNSPECIFIED:
-                return 0;
+                return Resources.ID_NULL;
 
             case IconType.HISTORY:
                 return R.drawable.ic_history_24dp;
@@ -105,8 +106,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                 return R.drawable.trending_up_black_24dp;
 
             case IconType.SUB_ARROW_RIGHT:
-                // TODO(crbug.com/437177158): Replace with the correct symbol when it's available.
-                return R.drawable.ic_suggestion_magnifier;
+                return R.drawable.ic_subdirectory_arrow_right_24dp;
 
             case IconType.GLOBE_WITH_SEARCH_LOOP:
                 return R.drawable.travel_explore_24dp;
@@ -155,7 +155,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
 
             default: // Icon type is specified, but not recognized
                 assert false : "Unrecognized IconType: " + iconType;
-                return 0;
+                return Resources.ID_NULL;
         }
     }
 
@@ -174,7 +174,7 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                     return R.drawable.trending_up_black_24dp;
                 }
         }
-        return 0;
+        return Resources.ID_NULL;
     }
 
     @Override
@@ -182,35 +182,37 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
         OmniboxDrawableState vectorIcon = getVectorIcon(suggestion);
         if (vectorIcon != null) return vectorIcon;
 
-        @DrawableRes int icon = 0;
+        @DrawableRes int icon = Resources.ID_NULL;
         boolean allowTint = true;
         if (suggestion.getType() == OmniboxSuggestionType.DOCUMENT_SUGGESTION) {
             icon = getDocumentIcon(suggestion.getDocumentType());
             allowTint = false;
         } else if (suggestion.getType() == OmniboxSuggestionType.STARTER_PACK) {
             icon = SearchEngineAssets.getStarterPackDrawableRes(suggestion.getStarterPackId());
-        } else if (suggestion.getTakeoverAction() != null) {
-            var action = suggestion.getTakeoverAction();
-            if (action.icon.chipIconRes != 0) {
-                icon = action.icon.chipIconRes;
-                allowTint = action.icon.tintWithTextColor;
+        } else {
+            if (suggestion.isSearchSuggestion() || suggestion.getTakeoverAction() != null) {
+                icon = getFallbackIconFromIconType(suggestion.getIconType());
+            }
+            if (icon == Resources.ID_NULL && suggestion.getTakeoverAction() != null) {
+                var action = suggestion.getTakeoverAction();
+                if (action.icon.chipIconRes != Resources.ID_NULL) {
+                    icon = action.icon.chipIconRes;
+                    allowTint = action.icon.tintWithTextColor;
+                }
             }
         }
 
-        if (icon == 0 && suggestion.isSearchSuggestion()) {
-            icon = getFallbackIconFromIconType(suggestion.getIconType());
-            if (icon == 0) {
-                icon =
-                        getFallbackIconFromMatchTypeAndSubtypes(
-                                suggestion.getType(), suggestion.getSubtypes());
-            }
+        if (icon == Resources.ID_NULL && suggestion.isSearchSuggestion()) {
+            icon =
+                    getFallbackIconFromMatchTypeAndSubtypes(
+                            suggestion.getType(), suggestion.getSubtypes());
         }
 
-        if (icon == 0 && mBookmarkState.isBookmarked(suggestion.getUrl())) {
+        if (icon == Resources.ID_NULL && mBookmarkState.isBookmarked(suggestion.getUrl())) {
             icon = R.drawable.ic_star_24dp;
         }
 
-        return icon == 0
+        return icon == Resources.ID_NULL
                 ? super.getFallbackIcon(suggestion)
                 : OmniboxDrawableState.forSmallIcon(mUiContext.resourceProvider, icon, allowTint);
     }

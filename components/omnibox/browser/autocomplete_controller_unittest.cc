@@ -518,8 +518,15 @@ TEST_F(AutocompleteControllerTest, UpdateResult_MobileContextualSuggestions) {
   recent_match.suggestion_group_id = omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST;
   recent_match.subtypes.insert(omnibox::SUBTYPE_ZERO_PREFIX);
 
+  AutocompleteMatch contextual_match =
+      CreateZeroSuggestContextualSearchMatch(u"contextual");
+  contextual_match.keyword =
+      controller_.template_url_service_->GetDefaultSearchProvider()->keyword();
+  contextual_match.description = u"Server subtitle";
+  contextual_match.description_class = {{0, ACMatchClassification::DIM}};
+
   std::vector<AutocompleteMatch> matches = {
-      CreateZeroSuggestContextualSearchMatch(u"contextual"),
+      contextual_match,
       CreateLensActionMatch(u"ask"),
       polaris_match,
       recent_match,
@@ -532,9 +539,12 @@ TEST_F(AutocompleteControllerTest, UpdateResult_MobileContextualSuggestions) {
 
   // Eligible with Lens and contextual suggest params: selects
   // `AndroidWebZpsContextualAskBottomSection` (contextual above ask, drops
-  // Polaris) across sync, intermediate async, and final async passes.
+  // Polaris) and finalizes the shortcut label across sync, intermediate async,
+  // and final async passes.
   {
     SCOPED_TRACE("Eligible sync and async passes");
+    const std::string ask_own_question =
+        l10n_util::GetStringUTF8(IDS_CONTEXTUAL_SEARCH_ASK_OWN_QUESTION);
     EXPECT_CALL(*provider_client(), IsLensEnabled())
         .WillRepeatedly(testing::Return(true));
     EXPECT_CALL(*provider_client(), ShouldSendContextualUrlSuggestParam())
@@ -542,13 +552,18 @@ TEST_F(AutocompleteControllerTest, UpdateResult_MobileContextualSuggestions) {
 
     EXPECT_THAT(controller_.SimulateAutocompletePass(
                     /*sync=*/true, /*done=*/false, matches, zps_input),
-                ElementsAre("contextual", "ask", "recent"));
+                ElementsAre("contextual", ask_own_question, "recent"));
     EXPECT_THAT(controller_.SimulateAutocompletePass(
                     /*sync=*/false, /*done=*/false, matches, zps_input),
-                ElementsAre("contextual", "ask", "recent"));
+                ElementsAre("contextual", ask_own_question, "recent"));
     EXPECT_THAT(controller_.SimulateAutocompletePass(
                     /*sync=*/false, /*done=*/true, matches, zps_input),
-                ElementsAre("contextual", "ask", "recent"));
+                ElementsAre("contextual", ask_own_question, "recent"));
+    ASSERT_GE(controller_.result().size(), 2u);
+    EXPECT_TRUE(controller_.result().match_at(0).description.empty());
+    EXPECT_TRUE(controller_.result().match_at(0).description_class.empty());
+    EXPECT_TRUE(controller_.result().match_at(1).description.empty());
+    EXPECT_TRUE(controller_.result().match_at(1).description_class.empty());
   }
 
   // Without `ShouldSendContextualUrlSuggestParam()`, falls back to

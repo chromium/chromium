@@ -52,6 +52,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
+import org.chromium.chrome.browser.lens.LensController;
 import org.chromium.chrome.browser.omnibox.MatchClassificationStyle;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.UrlBarData;
@@ -66,6 +67,7 @@ import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonPropertie
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionHost;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxActionInSuggest;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxContextualSearchFulfillmentAction;
+import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxLensOverlayAction;
 import org.chromium.chrome.browser.omnibox.suggestions.action.OmniboxPedal;
 import org.chromium.chrome.browser.omnibox.suggestions.base.BaseSuggestionViewProperties;
 import org.chromium.chrome.browser.share.ShareDelegate;
@@ -473,7 +475,9 @@ public class BasicSuggestionProcessorUnitTest {
                                 IconType.SEARCH_LOOP_WITH_SPARKLE,
                                 R.drawable.search_spark_black_24dp),
                         Map.entry(IconType.TRENDING, R.drawable.trending_up_black_24dp),
-                        Map.entry(IconType.SUB_ARROW_RIGHT, R.drawable.ic_suggestion_magnifier),
+                        Map.entry(
+                                IconType.SUB_ARROW_RIGHT,
+                                R.drawable.ic_subdirectory_arrow_right_24dp),
                         Map.entry(IconType.GLOBE_WITH_SEARCH_LOOP, R.drawable.travel_explore_24dp),
                         Map.entry(IconType.BANANA, R.drawable.create_image_24dp),
                         Map.entry(IconType.FAVICON, R.drawable.ic_globe_24dp),
@@ -1302,5 +1306,44 @@ public class BasicSuggestionProcessorUnitTest {
                 "google.com/search?q=test",
                 JUnitTestGURLs.SEARCH_URL);
         assertEquals(0, mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+    }
+
+    @Test
+    public void takeoverAction_typeIconOverridesActionIcon() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
+        mProcessor.onNativeInitialized();
+        mSuggestion =
+                createSuggestionBuilder(OmniboxSuggestionType.PEDAL, "Ask your own question")
+                        .setIsSearch(false)
+                        .setUrl(GURL.emptyGURL())
+                        .setIconType(SuggestTemplateInfo.IconType.SEARCH_LOOP_WITH_SPARKLE)
+                        .setTakeoverAction(
+                                new OmniboxLensOverlayAction(0, "Ask Google", "Ask Google"))
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
+        assertEquals(R.drawable.search_spark_black_24dp, icon.resourceIdForTesting);
+        assertTrue(icon.allowTint);
+    }
+
+    @Test
+    public void takeoverAction_fallsBackToActionIconWhenTypeIconUnspecified() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(false);
+        mProcessor.onNativeInitialized();
+        mSuggestion =
+                createSuggestionBuilder(OmniboxSuggestionType.PEDAL, "Ask Google")
+                        .setIsSearch(false)
+                        .setUrl(GURL.emptyGURL())
+                        .setTakeoverAction(
+                                new OmniboxLensOverlayAction(0, "Ask Google", "Ask Google"))
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+
+        OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
+        assertEquals(
+                LensController.getInstance().getLensIconResourceId(), icon.resourceIdForTesting);
     }
 }

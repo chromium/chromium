@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="@macro/default_icon_color"
+    android:autoMirrored="true">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M13,19.57c0,-0.26 0.1,-0.5 0.3,-0.7L16.18,16H7c-0.55,0 -1.02,-0.19 -1.41,-0.59A1.94,1.94 0,0,1 5,14V5c0,-0.28 0.1,-0.52 0.29,-0.71A0.96,0.96 0,0,1 6,4c0.28,0 0.52,0.1 0.71,0.29c0.19,0.19 0.29,0.43 0.29,0.71v9h9.18l-2.9,-2.9a0.93,0.93 0,0,1 -0.28,-0.7c0.01,-0.26 0.1,-0.5 0.28,-0.7c0.2,-0.2 0.43,-0.3 0.7,-0.31c0.27,-0.01 0.5,0.09 0.7,0.29L19.3,14.3a0.85,0.85 0,0,1 0.21,0.32c0.04,0.12 0.06,0.24 0.06,0.38c0,0.14 -0.02,0.26 -0.06,0.38a0.85,0.85 0,0,1 -0.21,0.32l-4.57,4.57a0.97,0.97 0,0,1 -0.71,0.3a0.96,0.96 0,0,1 -0.71,-0.3c-0.2,-0.2 -0.3,-0.43 -0.3,-0.7Z"/>
+</vector>

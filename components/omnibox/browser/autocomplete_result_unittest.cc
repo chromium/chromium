@@ -10,6 +10,7 @@
 #include <array>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <type_traits>
@@ -48,6 +49,7 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/variations/variations_associated_data.h"
 #include "omnibox_focus_type.pb.h"
 #include "omnibox_triggered_feature_service.h"
@@ -60,6 +62,7 @@
 #include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "third_party/omnibox_proto/types.pb.h"
 #include "ui/base/device_form_factor.h"
+#include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -4014,6 +4017,212 @@ TEST_F(AutocompleteResultTest, AndroidWebZpsMobileContextualSuggestions) {
                               /*is_lens_active=*/false, /*is_incognito=*/false,
                               /*can_show_mobile_contextual_suggestions=*/true),
             (std::vector<int>{800, 700, 500, 400}));
+}
+
+TEST_F(AutocompleteResultTest,
+       AndroidWebZpsMobileContextualSectionFinalization) {
+  base::ScopedClosureRunner reset_is_desktop(base::BindOnce(
+      &base::android::device_info::reset_is_desktop_for_testing));
+  base::android::device_info::set_is_desktop_for_testing(false);
+
+  using Arm = omnibox_feature_configs::MobileContextualSuggestions::Arm;
+  const std::string ask_google_utf8 =
+      l10n_util::GetStringUTF8(IDS_CONTEXTUAL_SEARCH_OPEN_LENS_ACTION_LABEL);
+  const std::u16string ask_google_u16 =
+      l10n_util::GetStringUTF16(IDS_CONTEXTUAL_SEARCH_OPEN_LENS_ACTION_LABEL);
+  const std::u16string ask_own_u16 =
+      l10n_util::GetStringUTF16(IDS_CONTEXTUAL_SEARCH_ASK_OWN_QUESTION);
+
+  auto run_sort = [&](Arm arm, bool include_contextual, bool include_shortcut,
+                      bool can_show_mobile_contextual_suggestions = true,
+                      std::optional<omnibox::SuggestTemplateInfo::IconType>
+                          contextual_icon_type = std::nullopt) {
+    omnibox_feature_configs::ScopedConfigForTesting<
+        omnibox_feature_configs::MobileContextualSuggestions>
+        scoped_config;
+    scoped_config.Get().enabled = true;
+    scoped_config.Get().arm = arm;
+    scoped_config.Get().contextual_suggestions_limit = 2u;
+
+    omnibox::GroupConfigMap suggestion_groups_map;
+    if (include_shortcut) {
+      suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION]
+          .set_section(omnibox::SECTION_REMOTE_ZPS_2);
+    }
+    if (include_contextual) {
+      suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH].set_section(
+          omnibox::SECTION_REMOTE_ZPS_1);
+      suggestion_groups_map[omnibox::GROUP_CONTEXTUAL_SEARCH].set_header_text(
+          "Server header");
+    }
+
+    ACMatches matches;
+    if (include_shortcut) {
+      AutocompleteMatch shortcut;
+      shortcut.type = AutocompleteMatchType::kPedal;
+      shortcut.relevance = 700;
+      shortcut.destination_url = GURL("https://example.com/ask");
+      shortcut.contents = u"example.com";
+      shortcut.description = u"Original subtitle";
+      shortcut.description_class = {{0, ACMatchClassification::NONE}};
+      shortcut.suggestion_group_id = omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION;
+      matches.push_back(shortcut);
+    }
+    if (include_contextual) {
+      AutocompleteMatch ctx;
+      ctx.type = AutocompleteMatchType::kSearchSuggest;
+      ctx.relevance = 600;
+      ctx.destination_url = GURL("https://www.google.com/search?q=ctx");
+      ctx.contents = u"Contextual question";
+      ctx.description = u"Server subtitle";
+      ctx.description_class = {{0, ACMatchClassification::DIM}};
+      ctx.suggestion_group_id = omnibox::GROUP_CONTEXTUAL_SEARCH;
+      if (contextual_icon_type) {
+        ctx.suggest_template.emplace().set_type_icon(*contextual_icon_type);
+      }
+      matches.push_back(ctx);
+    }
+
+    AutocompleteInput input(u"https://example.com", OmniboxEventProto::OTHER,
+                            TestSchemeClassifier());
+    input.set_current_url(GURL("https://example.com"));
+    input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
+
+    AutocompleteResult result;
+    result.MergeSuggestionGroupsMap(suggestion_groups_map);
+    result.AppendMatches(matches);
+    result.SortAndCull(input, &template_url_service(),
+                       triggered_feature_service(), /*is_lens_active=*/false,
+                       /*can_show_contextual_suggestions=*/false,
+                       /*mia_enabled=*/false, /*is_incognito=*/false,
+                       /*default_match_to_preserve=*/std::nullopt,
+                       can_show_mobile_contextual_suggestions);
+    return result;
+  };
+
+  {
+    SCOPED_TRACE("Arm 2 with contextual suggestions");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskBottom, /*include_contextual=*/true,
+                 /*include_shortcut=*/true);
+    ASSERT_EQ(2u, result.size());
+    const auto& groups = result.suggestion_groups_map();
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).section(),
+              omnibox::SECTION_REMOTE_ZPS_1);
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).section(),
+              groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).section());
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).header_text(),
+              ask_google_utf8);
+    EXPECT_TRUE(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION)
+                    .header_text()
+                    .empty());
+    EXPECT_TRUE(result.match_at(0)->description.empty());
+    EXPECT_TRUE(result.match_at(0)->description_class.empty());
+    ASSERT_TRUE(result.match_at(0)->suggest_template.has_value());
+    EXPECT_EQ(result.match_at(0)->suggest_template->type_icon(),
+              omnibox::SuggestTemplateInfo::SUB_ARROW_RIGHT);
+    EXPECT_EQ(result.match_at(1)->contents, ask_own_u16);
+    EXPECT_EQ(result.match_at(1)->fill_into_edit, ask_own_u16);
+    EXPECT_TRUE(result.match_at(1)->description.empty());
+    EXPECT_TRUE(result.match_at(1)->description_class.empty());
+    ASSERT_TRUE(result.match_at(1)->suggest_template.has_value());
+    EXPECT_EQ(result.match_at(1)->suggest_template->type_icon(),
+              omnibox::SuggestTemplateInfo::SEARCH_LOOP_WITH_SPARKLE);
+  }
+
+  {
+    SCOPED_TRACE("Arm 2 preserves explicit server icon on contextual match");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskBottom, /*include_contextual=*/true,
+                 /*include_shortcut=*/true,
+                 /*can_show_mobile_contextual_suggestions=*/true,
+                 omnibox::SuggestTemplateInfo::NOTES_SPARK);
+    ASSERT_EQ(2u, result.size());
+    ASSERT_TRUE(result.match_at(0)->suggest_template.has_value());
+    EXPECT_EQ(result.match_at(0)->suggest_template->type_icon(),
+              omnibox::SuggestTemplateInfo::NOTES_SPARK);
+  }
+
+  {
+    SCOPED_TRACE("Arm 2 without contextual suggestions");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskBottom, /*include_contextual=*/false,
+                 /*include_shortcut=*/true);
+    ASSERT_EQ(1u, result.size());
+    const auto& groups = result.suggestion_groups_map();
+    EXPECT_FALSE(groups.contains(omnibox::GROUP_CONTEXTUAL_SEARCH));
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).section(),
+              omnibox::SECTION_REMOTE_ZPS_2);
+    EXPECT_TRUE(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION)
+                    .header_text()
+                    .empty());
+    EXPECT_EQ(result.match_at(0)->contents, ask_google_u16);
+    EXPECT_TRUE(result.match_at(0)->description.empty());
+  }
+
+  {
+    SCOPED_TRACE("Arm 3 with contextual suggestions and shortcut");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskTop, /*include_contextual=*/true,
+                 /*include_shortcut=*/true);
+    ASSERT_EQ(2u, result.size());
+    const auto& groups = result.suggestion_groups_map();
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).section(),
+              groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).section());
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).header_text(),
+              ask_google_utf8);
+    EXPECT_TRUE(
+        groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).header_text().empty());
+    EXPECT_EQ(result.match_at(0)->contents, ask_own_u16);
+    EXPECT_TRUE(result.match_at(0)->description.empty());
+    EXPECT_TRUE(result.match_at(1)->description.empty());
+  }
+
+  {
+    SCOPED_TRACE("Arm 3 with contextual suggestions only (no shortcut)");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskTop, /*include_contextual=*/true,
+                 /*include_shortcut=*/false);
+    ASSERT_EQ(1u, result.size());
+    const auto& groups = result.suggestion_groups_map();
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).header_text(),
+              ask_google_utf8);
+    EXPECT_TRUE(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION)
+                    .header_text()
+                    .empty());
+    EXPECT_TRUE(result.match_at(0)->description.empty());
+  }
+
+  {
+    SCOPED_TRACE("Arm 4 with contextual suggestions");
+    AutocompleteResult result =
+        run_sort(Arm::kNoTitleAskTop, /*include_contextual=*/true,
+                 /*include_shortcut=*/true);
+    ASSERT_EQ(2u, result.size());
+    const auto& groups = result.suggestion_groups_map();
+    EXPECT_EQ(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION).section(),
+              groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).section());
+    EXPECT_TRUE(
+        groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH).header_text().empty());
+    EXPECT_TRUE(groups.at(omnibox::GROUP_CONTEXTUAL_SEARCH_ACTION)
+                    .header_text()
+                    .empty());
+    EXPECT_EQ(result.match_at(0)->contents, ask_google_u16);
+    EXPECT_TRUE(result.match_at(0)->description.empty());
+    EXPECT_TRUE(result.match_at(1)->description.empty());
+  }
+
+  {
+    SCOPED_TRACE("Fallback leaves shortcut label, subtitle, and icon untouched");
+    AutocompleteResult result =
+        run_sort(Arm::kTitleAskBottom, /*include_contextual=*/false,
+                 /*include_shortcut=*/true,
+                 /*can_show_mobile_contextual_suggestions=*/false);
+    ASSERT_EQ(1u, result.size());
+    EXPECT_EQ(result.match_at(0)->contents, u"example.com");
+    EXPECT_EQ(result.match_at(0)->description, u"Original subtitle");
+    EXPECT_FALSE(result.match_at(0)->suggest_template.has_value());
+  }
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
