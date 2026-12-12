@@ -40,6 +40,10 @@ class MODULES_EXPORT BackgroundReadback
   static const char kSupplementName[];
   static BackgroundReadback* From(ExecutionContext& context);
 
+  // Note: `result_cb` and `done_cb` may run on a background worker thread or on
+  // the calling thread's default (unpausable) task runner. Callers that touch
+  // ExecutionContext/V8 state must pre-bind callbacks to an ExecutionContext
+  // task runner via `base::BindPostTask()`.
   void ReadbackTextureBackedFrameToMemoryFrame(
       scoped_refptr<media::VideoFrame> txt_frame,
       ReadbackToFrameDoneCallback result_cb);
