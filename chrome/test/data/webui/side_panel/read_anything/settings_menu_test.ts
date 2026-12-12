@@ -729,52 +729,6 @@ suite('SettingsMenuElement', () => {
         title.textContent.trim(), loadTimeData.getString('lineFocusLabel'));
   });
 
-  test('translate action fires event when clicked', async () => {
-    visualBrowserProxy.translationEnabled = true;
-    settingsMenu.remove();
-    await createSettingsMenu();
-
-    const actionMenu = settingsMenu.$.lazyMenu.get();
-    const menuItems = getItemsInMenu(settingsMenu.$.lazyMenu);
-    const translateItem = menuItems.find(
-        item => item.id === SettingsOption.TRANSLATION_REQUESTED);
-    assertTrue(!!translateItem);
-
-    const whenFired =
-        eventToPromise(ToolbarEvent.TRANSLATION_REQUESTED, settingsMenu);
-    translateItem.click();
-    await whenFired;
-    assertFalse(actionMenu.open);
-  });
-
-  test('clicking translate closes open submenu', async () => {
-    visualBrowserProxy.translationEnabled = true;
-    settingsMenu.remove();
-    await createSettingsMenu();
-
-    const menuItems = getItemsInMenu(settingsMenu.$.lazyMenu);
-    const fontItem = menuItems.find(item => item.id === SettingsOption.FONT);
-    const translateItem = menuItems.find(
-        item => item.id === SettingsOption.TRANSLATION_REQUESTED);
-    assertTrue(!!fontItem);
-    assertTrue(!!translateItem);
-
-    // Click fontItem to open its submenu.
-    const whenSubmenuOpened =
-        eventToPromise(ToolbarEvent.OPEN_SETTINGS_SUBMENU, settingsMenu);
-    fontItem.click();
-    await whenSubmenuOpened;
-    await microtasksFinished();
-
-    const whenFired = eventToPromise<CustomEvent<{previousId: SettingsOption}>>(
-        ToolbarEvent.CLOSE_SUBMENU_REQUESTED, settingsMenu);
-
-    // Now click the Translate action item.
-    translateItem.click();
-    const event = await whenFired;
-    assertEquals(SettingsOption.FONT, event.detail.previousId);
-  });
-
   test('send feedback action fires event when clicked', async () => {
     contentBrowserProxy.sendFeedbackEnabled = true;
     settingsMenu.remove();

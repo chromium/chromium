@@ -5,7 +5,7 @@
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
-import {ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {SettingsItemType, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import type {GroupedActionMenuElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome-untrusted://webui-test/test_util.js';
@@ -275,5 +275,47 @@ suite('GroupedActionMenuElement', () => {
 
     menu.focusItem(1, 0);
     assertEquals(buttons[2], menu.shadowRoot.activeElement);
+  });
+
+  test('renders headerless group without header or separator', async () => {
+    menu.menuGroups = [
+      {
+        items: [
+          {
+            title: 'Action 1',
+            icon: 'read-anything:g-translate',
+            data: undefined,
+            itemType: SettingsItemType.ACTION,
+            eventName: ToolbarEvent.TRANSLATION_REQUESTED,
+          },
+        ],
+      },
+      {
+        header: {title: 'Header 2', separator: true},
+        items: [{title: 'Item 1', data: 1}],
+        eventName: ToolbarEvent.THEME,
+      },
+    ];
+    await microtasksFinished();
+
+    const actionMenu = menu.$.lazyMenu.get();
+    assertEquals(1, actionMenu.querySelectorAll('.menu-group').length);
+    assertEquals(1, actionMenu.querySelectorAll('.header-container').length);
+    assertEquals(
+        1, actionMenu.querySelectorAll('hr.has-separator-true').length);
+
+    const buttons = getItemsInMenu(menu.$.lazyMenu);
+    assertEquals(2, buttons.length);
+    assertEquals('menuitem', buttons[0]!.getAttribute('role'));
+    assertFalse(buttons[0]!.hasAttribute('aria-checked'));
+    assertFalse(!!buttons[0]!.querySelector('.check-mark'));
+    const icon = buttons[0]!.querySelector('cr-icon');
+    assertTrue(!!icon);
+    assertEquals('read-anything:g-translate', icon.icon);
+    assertEquals('Action 1', buttons[0]!.textContent.trim());
+
+    const whenFired = eventToPromise(ToolbarEvent.TRANSLATION_REQUESTED, menu);
+    buttons[0]!.click();
+    await whenFired;
   });
 });

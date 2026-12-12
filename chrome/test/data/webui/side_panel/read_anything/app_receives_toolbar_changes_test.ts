@@ -6,7 +6,7 @@ import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js'
 
 import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import type {AiFeedbackDialogElement, AiPlaybackHeaderElement, AppElement, ContentController, LanguageToastElement, LineFocusController, SpeechController, VoiceLanguageController, VoiceNotificationManager} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AiFeedbackState, AiNegativeFeedbackReason, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AiFeedbackState, AiNegativeFeedbackReason, Colors, ContentType, HighlightGranularity, LetterSpacing, LineFocus, LineFocusMovement, LineFocusStyle, LineSpacing, ReadAloudSettingsChange, ReadAnythingAiPlaybackFeedbackDialogOutcome, ReadAnythingSettingsAction, ReadAnythingSettingsChange, ReadAnythingWebUiOwner, ToolbarEvent} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertArrayEquals, assertDeepEquals, assertEquals, assertFalse, assertLT, assertNotEquals, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome-untrusted://webui-test/keyboard_mock_interactions.js';
 import {eventToPromise, hasStyle, microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
@@ -1263,12 +1263,24 @@ suite('AppReceivesToolbarChanges', () => {
           visualBrowserProxy.getCallCount('sendPinStateRequest'));
     });
 
-    test('translation requested', () => {
+    test('translation requested', async () => {
       visualBrowserProxy.translationEnabled = true;
       emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
 
       assertEquals(
           1, visualBrowserProxy.getCallCount('onTranslationRequested'));
+      assertEquals(
+          ReadAnythingSettingsAction.TRANSLATE_ACTION,
+          await metrics.whenCalled('recordSettingsAction'));
+    });
+
+    test('translation requested ignored when flag disabled', () => {
+      visualBrowserProxy.translationEnabled = false;
+      emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
+
+      assertEquals(
+          0, visualBrowserProxy.getCallCount('onTranslationRequested'));
+      assertEquals(0, metrics.getCallCount('recordSettingsAction'));
     });
 
     test('send feedback requested', () => {

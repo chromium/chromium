@@ -47,7 +47,7 @@ import {VoiceNotificationManager} from '../read_aloud/voice_notification_manager
 import {Colors, HighlightGranularity, LetterSpacing, LineSpacing, ReadAnythingWebUiOwner} from '../read_anything_webui_enums.mojom-webui.js';
 import {getWordCount, isDistilledByReadability} from '../shared/common.js';
 import {isPlayPauseShortcut} from '../shared/keyboard_util.js';
-import {ReadAloudSettingsChange, ReadAnythingSettingsChange} from '../shared/metrics_browser_proxy.js';
+import {ReadAloudSettingsChange, ReadAnythingSettingsAction, ReadAnythingSettingsChange} from '../shared/metrics_browser_proxy.js';
 import {ReadAnythingLogger, TimeFrom} from '../shared/read_anything_logger.js';
 
 import {getCss} from './app.css.js';
@@ -862,6 +862,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   protected onTranslationRequested_() {
     if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
+      this.logger_.logSettingsAction(
+          ReadAnythingSettingsAction.TRANSLATE_ACTION);
       this.visualBrowserProxy_.onTranslationRequested();
     }
   }

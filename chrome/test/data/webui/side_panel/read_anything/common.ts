@@ -49,6 +49,7 @@ export interface AppTestSetupResult extends TestSetupResult {
 export interface AppTestFlags {
   experimentalPlaybackUiEnabled?: boolean;
   readAnythingImprovedUiEnabled?: boolean;
+  translationEnabled?: boolean;
   // Uses the real ReadAloud model instead of TestReadAloudModel.
   // Only for integration tests that need text segmented from the DOM.
   useRealReadAloudModel?: boolean;
@@ -85,6 +86,9 @@ export function setupTestEnvironment(flags?: AppTestFlags): TestSetupResult {
   if (flags?.readAnythingImprovedUiEnabled !== undefined) {
     visualBrowserProxy.readAnythingImprovedUiEnabled =
         flags.readAnythingImprovedUiEnabled;
+  }
+  if (flags?.translationEnabled !== undefined) {
+    visualBrowserProxy.translationEnabled = flags.translationEnabled;
   }
   VisualBrowserProxyImpl.setInstance(visualBrowserProxy);
   const contentBrowserProxy = new TestContentBrowserProxy();

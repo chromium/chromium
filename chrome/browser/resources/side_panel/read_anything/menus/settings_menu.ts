@@ -148,12 +148,6 @@ const MENU_ITEM_DATA: Record<SettingsOption, SettingsItem> = {
     title: 'textSettingsTitle',
     itemType: SettingsItemType.MENU,
   },
-  [SettingsOption.TRANSLATION_REQUESTED]: {
-    id: SettingsOption.TRANSLATION_REQUESTED,
-    icon: 'read-anything:g-translate',
-    title: 'translateLabel',
-    itemType: SettingsItemType.ACTION,
-  },
   [SettingsOption.SEND_FEEDBACK]: {
     id: SettingsOption.SEND_FEEDBACK,
     icon: 'read-anything:feedback',
@@ -292,9 +286,6 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
     ];
 
     optionIDs.push(SettingsOption.PRESENTATION);
-    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
-      optionIDs.push(SettingsOption.TRANSLATION_REQUESTED);
-    }
     optionIDs.push(SettingsOption.LINKS);
     optionIDs.push(SettingsOption.IMAGES);
 
@@ -318,10 +309,6 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
       SettingsOption.AUDIO,
       SettingsOption.LINE_FOCUS,
     ];
-
-    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
-      optionIDs.push(SettingsOption.TRANSLATION_REQUESTED);
-    }
 
     if (this.isImmersiveMode) {
       optionIDs.push(SettingsOption.PINNED_TO_TOOLBAR);
@@ -392,7 +379,8 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
     });
 
     // There should be a separator between the menu items and the action/toggle
-    // items. The base combination is on the Translate action or Links toggle.
+    // items. The base combination is on the Links toggle or Send feedback
+    // action.
     this.options_.forEach(option => {
       if (option.itemType === SettingsItemType.TOGGLE ||
           option.itemType === SettingsItemType.ACTION) {
@@ -483,11 +471,7 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
       this.currentOpenId_ = null;
     }
 
-    if (item.id === SettingsOption.TRANSLATION_REQUESTED) {
-      this.logger_.logSettingsAction(
-          ReadAnythingSettingsAction.TRANSLATE_ACTION);
-      this.fire(ToolbarEvent.TRANSLATION_REQUESTED);
-    } else if (item.id === SettingsOption.SEND_FEEDBACK) {
+    if (item.id === SettingsOption.SEND_FEEDBACK) {
       this.logger_.logSettingsAction(
           ReadAnythingSettingsAction.SEND_FEEDBACK_ACTION);
       this.fire(ToolbarEvent.SEND_FEEDBACK);

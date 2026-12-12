@@ -75,7 +75,7 @@ export interface MenuHeader {
 }
 
 export interface MenuGroup<T> {
-  header: MenuHeader;
+  header?: MenuHeader;
   items: Array<MenuStateItem<T>>;
   eventName?: string;
   // Data of the item that shows the checkmark.

@@ -15,19 +15,22 @@ export function getHtml(this: GroupedActionMenuElement) {
           role-description="$i18n{menu}" ?non-modal="${this.nonModal}"
           tabindex="-1">
         ${this.menuGroups.map((group, groupIndex) => html`
-          <span class="menu-group" role="group"
-              aria-label="${this.getGroupAriaLabel_(group)}"
-              aria-owns="${this.getAriaOwns_(groupIndex, group.items.length)}">
-          </span>
-          <hr class="sp-hr has-separator-${group.header.separator}">
-          <div class="header-container">
-            <span class="header-style" role="heading">
-              ${group.header.title}
+          ${group.header ? html`
+            <span class="menu-group" role="group"
+                aria-label="${this.getGroupAriaLabel_(group.header)}"
+                aria-owns="${
+                    this.getAriaOwns_(groupIndex, group.items.length)}">
             </span>
-            ${group.header.shortcut ? html`
-              <span class="shortcut-text">${group.header.shortcut}</span>
-            ` : ''}
-          </div>
+            <hr class="sp-hr has-separator-${group.header.separator}">
+            <div class="header-container">
+              <span class="header-style" role="heading">
+                ${group.header.title}
+              </span>
+              ${group.header.shortcut ? html`
+                <span class="shortcut-text">${group.header.shortcut}</span>
+              ` : ''}
+            </div>
+          ` : nothing}
           ${group.items.map((item, itemIndex) => html`
             <button id="${this.getItemId_(groupIndex, itemIndex)}"
                 class="dropdown-item" style="${item.style || nothing}"
