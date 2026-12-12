@@ -30,6 +30,7 @@ import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServi
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
 import org.chromium.chrome.browser.offscreen_rendering.OffscreenRenderingManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.notifications.NotificationManagerProxyImpl;
 import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 
@@ -38,6 +39,16 @@ import org.chromium.components.browser_ui.notifications.NotificationProxyUtils;
 @NullMarked
 public class ActorUtils {
     private static final String TAG = "ActorUtils";
+
+    /**
+     * Returns the task with the given ID, or null if the service or the task is not available.
+     * Looks the task up on the original profile, so callers can pass an incognito profile.
+     */
+    public static @Nullable ActorTask getTask(Profile profile, @ActorTaskId int taskId) {
+        ActorKeyedService service =
+                ActorKeyedServiceFactory.getForProfile(profile.getOriginalProfile());
+        return service != null ? service.getTask(taskId) : null;
+    }
 
     /**
      * @return True if Android 16+ live notifications (promoted ongoing) are enabled.

@@ -170,9 +170,7 @@ public class ActorBackgroundActuationManager {
                         callback.onResult(null);
                         return;
                     }
-                    ActorKeyedService actorService =
-                            ActorKeyedServiceFactory.getForProfile(profile);
-                    ActorTask task = actorService != null ? actorService.getTask(taskId) : null;
+                    ActorTask task = ActorUtils.getTask(profile, taskId);
                     if (task == null || !task.isUnderActorControl()) {
                         OffscreenRenderingManager.getInstance().stopOffscreenRendering(preparedTab);
                         preparedTab.destroy();
@@ -395,8 +393,7 @@ public class ActorBackgroundActuationManager {
     }
 
     private static @Nullable Set<Integer> getTaskTabIdsForProfile(Profile profile, int taskId) {
-        ActorKeyedService service = ActorKeyedServiceFactory.getForProfile(profile);
-        ActorTask task = service != null ? service.getTask(taskId) : null;
+        ActorTask task = ActorUtils.getTask(profile, taskId);
         if (task == null) {
             return null;
         }

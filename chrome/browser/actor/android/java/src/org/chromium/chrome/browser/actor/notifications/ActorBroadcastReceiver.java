@@ -11,10 +11,9 @@ import android.content.Intent;
 import org.chromium.base.IntentUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.actor.ActorKeyedService;
-import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorMetrics;
 import org.chromium.chrome.browser.actor.ActorTask;
+import org.chromium.chrome.browser.actor.ActorUtils;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceManager;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -69,10 +68,7 @@ public class ActorBroadcastReceiver extends BroadcastReceiver {
             @Nullable Profile profile, String action, int taskId, int source) {
         if (profile == null) return;
 
-        ActorKeyedService service = ActorKeyedServiceFactory.getForProfile(profile);
-        if (service == null) return;
-
-        ActorTask task = service.getTask(taskId);
+        ActorTask task = ActorUtils.getTask(profile, taskId);
         if (task == null) return;
 
         if (NotificationConstants.ACTION_ACTOR_PAUSE.equals(action)) {

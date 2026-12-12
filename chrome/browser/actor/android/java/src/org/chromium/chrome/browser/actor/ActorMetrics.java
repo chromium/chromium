@@ -631,13 +631,9 @@ public class ActorMetrics implements ActorKeyedService.Observer {
     private static int getActorTaskStateFromTaskId(int taskId, Profile profile) {
         int state = INVALID_TASK_STATE;
         // Prioritize live task state from the service.
-        ActorKeyedService service =
-                ActorKeyedServiceFactory.getForProfile(profile.getOriginalProfile());
-        if (service != null) {
-            ActorTask task = service.getTask(taskId);
-            if (task != null) {
-                state = task.getState();
-            }
+        ActorTask task = ActorUtils.getTask(profile, taskId);
+        if (task != null) {
+            state = task.getState();
         }
         return state;
     }

@@ -19,7 +19,6 @@ import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorKeyedService;
-import org.chromium.chrome.browser.actor.ActorKeyedServiceFactory;
 import org.chromium.chrome.browser.actor.ActorMetrics;
 import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
@@ -476,13 +475,9 @@ public class ActorNotificationService {
 
         int state = INVALID_TASK_STATE;
         if (profile != null) {
-            ActorKeyedService service =
-                    ActorKeyedServiceFactory.getForProfile(profile.getOriginalProfile());
-            if (service != null) {
-                ActorTask task = service.getTask(taskId);
-                if (task != null) {
-                    state = task.getState();
-                }
+            ActorTask task = ActorUtils.getTask(profile, taskId);
+            if (task != null) {
+                state = task.getState();
             }
         }
 

@@ -261,16 +261,12 @@ public class ActorTaskHelper implements ActorKeyedService.Observer, StartStopWit
         if (taskId != null) {
             Profile profile = tabs.get(0).getProfile();
             if (profile != null) {
-                ActorKeyedService service =
-                        ActorKeyedServiceFactory.getForProfile(profile.getOriginalProfile());
-                if (service != null) {
-                    ActorTask task = service.getTask(taskId);
-                    if (task != null) {
-                        Set<Integer> lastActedTabs = task.getLastActedTabs();
-                        for (Tab tab : tabs) {
-                            if (lastActedTabs.contains(tab.getId())) {
-                                return tab;
-                            }
+                ActorTask task = ActorUtils.getTask(profile, taskId);
+                if (task != null) {
+                    Set<Integer> lastActedTabs = task.getLastActedTabs();
+                    for (Tab tab : tabs) {
+                        if (lastActedTabs.contains(tab.getId())) {
+                            return tab;
                         }
                     }
                 }
