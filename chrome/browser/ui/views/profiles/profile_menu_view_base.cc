@@ -47,7 +47,9 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/canvas_image_source.h"
+#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/gfx/vector_icon_types.h"
@@ -144,22 +146,29 @@ class FeatureButtonIconView : public views::ImageView {
 
  public:
   FeatureButtonIconView(const gfx::VectorIcon& icon, float icon_to_image_ratio)
-      : icon_(icon), icon_to_image_ratio_(icon_to_image_ratio) {}
+      : icon_(icon), icon_to_image_ratio_(icon_to_image_ratio) {
+    UpdateColor(ui::kColorIcon);
+  }
+  FeatureButtonIconView(const FeatureButtonIconView&) = delete;
+  FeatureButtonIconView& operator=(const FeatureButtonIconView&) = delete;
   ~FeatureButtonIconView() override = default;
 
   void UpdateColor(ui::ColorId color_id) {
     constexpr int kIconSize = 16;
-    const SkColor icon_color = GetColorProvider()->GetColor(color_id);
-    gfx::ImageSkia image =
-        ImageForMenu(*icon_, icon_to_image_ratio_, icon_color);
-    SetImage(ui::ImageModel::FromImageSkia(
-        SizeImage(ColorImage(image, icon_color), kIconSize)));
-  }
-
-  // views::ImageView:
-  void OnThemeChanged() override {
-    views::ImageView::OnThemeChanged();
-    UpdateColor(ui::kColorIcon);
+    SetImage(ui::ImageModel::FromImageGenerator(
+        base::BindRepeating(
+            [](const gfx::VectorIcon* icon, float icon_to_image_ratio,
+               ui::ColorId color_id, const ui::ColorProvider* color_provider) {
+              if (!color_provider) {
+                return gfx::ImageSkia();
+              }
+              const SkColor icon_color = color_provider->GetColor(color_id);
+              const gfx::ImageSkia image =
+                  ImageForMenu(*icon, icon_to_image_ratio, icon_color);
+              return SizeImage(ColorImage(image, icon_color), kIconSize);
+            },
+            base::Unretained(&icon_.get()), icon_to_image_ratio_, color_id),
+        gfx::Size(kIconSize, kIconSize)));
   }
 
  private:
