@@ -693,6 +693,62 @@ TEST_F(GlicCueTargetTravelEnabledTest, ShoppingAndTravelPdfHandling) {
   }
 }
 
+TEST_F(GlicCueTargetTest, HomepageGuardingForEduAndShopping) {
+  auto shopping_and_edu = CreateMultiAnnotationResult(
+      CategoryType::kShopping, 80, CategoryType::kEducation, 90);
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/"));
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(shopping_and_edu, web_contents()),
+              testing::IsEmpty());
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/us/en"));
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(shopping_and_edu, web_contents()),
+              testing::IsEmpty());
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/products/123"));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(shopping_and_edu, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping));
+}
+
+TEST_F(GlicCueTargetTravelEnabledTest, HomepageAllowsTravelOnly) {
+  auto all_verticals = PageContentAnnotationsResult::CreateCategoryResults(
+      {{CategoryType::kShopping, 0.90f},
+       {CategoryType::kEducation, 0.95f},
+       {CategoryType::kTravel, 0.85f}});
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/"));
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(all_verticals, web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/us/en"));
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(all_verticals, web_contents()),
+              testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/deals/flight"));
+  EXPECT_THAT(
+      target_->GetMatchedUcbTargetKeys(all_verticals, web_contents()),
+      testing::ElementsAre(contextual_cueing::UcbTargetKey::kGlicEdu,
+                           contextual_cueing::UcbTargetKey::kGlicShopping,
+                           contextual_cueing::UcbTargetKey::kGlicTravel));
+
+  // Shopping + Travel PDF on a homepage is still discarded by
+  // kDiscardShoppingPdfs.
+  content::WebContentsTester::For(web_contents())
+      ->NavigateAndCommit(GURL("https://example.com/"));
+  content::WebContentsTester::For(web_contents())
+      ->SetMainFrameMimeType(pdf::kPDFMimeType);
+  EXPECT_THAT(target_->GetMatchedUcbTargetKeys(all_verticals, web_contents()),
+              testing::IsEmpty());
+}
+
 class GlicCueTargetDoNotDiscardShoppingPdfsTest : public GlicCueTargetTest {
  public:
   GlicCueTargetDoNotDiscardShoppingPdfsTest()

@@ -37,6 +37,7 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "components/contextual_cueing/contextual_cueing_utils.h"
 #include "components/optimization_guide/proto/features/contextual_cueing.pb.h"
 #include "components/pdf/common/constants.h"
 #include "components/prefs/pref_service.h"
@@ -61,6 +62,7 @@ struct GlicVerticalSpec {
   page_content_annotations::CategoryType category_type;
   const raw_ref<const base::FeatureParam<double>> threshold;
   contextual_cueing::UcbTargetKey ucb_key;
+  bool disallow_homepage;
 };
 
 // Ordered with default-enabled verticals first so IsAnyVerticalEnabled()
@@ -72,15 +74,18 @@ auto GetGlicVerticalSpecs() {
       {raw_ref(features::kGlicContextualCuesHandleShopping),
        page_content_annotations::CategoryType::kShopping,
        raw_ref(contextual_cueing::kShoppingClassifierThreshold),
-       contextual_cueing::UcbTargetKey::kGlicShopping},
+       contextual_cueing::UcbTargetKey::kGlicShopping,
+       /*disallow_homepage=*/true},
       {raw_ref(features::kGlicContextualCuesHandleEdu),
        page_content_annotations::CategoryType::kEducation,
        raw_ref(contextual_cueing::kEduClassifierThreshold),
-       contextual_cueing::UcbTargetKey::kGlicEdu},
+       contextual_cueing::UcbTargetKey::kGlicEdu,
+       /*disallow_homepage=*/true},
       {raw_ref(features::kGlicContextualCuesHandleTravel),
        page_content_annotations::CategoryType::kTravel,
        raw_ref(contextual_cueing::kTravelClassifierThreshold),
-       contextual_cueing::UcbTargetKey::kGlicTravel},
+       contextual_cueing::UcbTargetKey::kGlicTravel,
+       /*disallow_homepage=*/false},
   });
 }
 
@@ -189,6 +194,8 @@ GlicCueTarget::GetMatchedUcbTargetKeys(
   }
 
   const auto specs = GetGlicVerticalSpecs();
+  const bool is_homepage = contextual_cueing::IsHomepageUrl(
+      active_web_contents->GetLastCommittedURL());
   std::array<std::optional<float>, std::tuple_size_v<decltype(specs)>>
       matched_scores;
   bool raw_passes_shopping = false;
@@ -203,6 +210,9 @@ GlicCueTarget::GetMatchedUcbTargetKeys(
       if (category.category_type ==
           page_content_annotations::CategoryType::kShopping) {
         raw_passes_shopping = true;
+      }
+      if (is_homepage && specs[i].disallow_homepage) {
+        continue;
       }
       matched_scores[i] = matched_scores[i]
                               ? std::max(*matched_scores[i], category.score)

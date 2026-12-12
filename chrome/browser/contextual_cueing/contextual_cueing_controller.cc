@@ -47,7 +47,6 @@
 #include "chrome/common/channel_info.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/contextual_cueing/contextual_cueing_enums.h"
-#include "components/contextual_cueing/contextual_cueing_utils.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/google/core/common/google_util.h"
 #include "components/history/core/browser/history_service.h"
@@ -981,9 +980,6 @@ bool ContextualCueingController::IsUrlEligibleForCue(const GURL& url) {
   }
   if (template_url_service_ &&
       template_url_service_->ExtractSearchMetadata(url)) {
-    return false;
-  }
-  if (IsHomepageUrl(url)) {
     return false;
   }
   return true;

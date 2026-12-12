@@ -40,6 +40,7 @@
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/page_content_annotations/page_content_annotations_service_factory.h"
 #include "chrome/browser/private_insights/private_insights_service_factory.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -64,6 +65,7 @@
 #include "chrome/browser/ui/views/infobars/confirm_infobar.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/user_education/mock_browser_user_education_interface.h"
 #include "components/contextual_cueing/contextual_cueing_enums.h"
@@ -1883,6 +1885,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
                        OtherSearchEngineUrlNotEligible) {
+  search_test_utils::WaitForTemplateURLServiceToLoad(
+      TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()));
+
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
 
@@ -1902,9 +1907,10 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
-                       HomePageNotEligible) {
+                       HomePageEligible) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
+  SeedExecutionResult(MakeCompleteResponse());
 
   // Simulate a new page load.
   GURL homepage_url("https://activetab.com/");
@@ -1913,18 +1919,16 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   optimization_guide::RetryForHistogramUntilCountReached(
       &histogram_tester, "ContextualCueing.V2.Decision", 1);
 
-  // Should not be shown.
   histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
-                                      ContextualCueingDecision::kUrlNotEligible,
-                                      1);
-  VerifyProactiveCueDecision(ukm_recorder,
-                             ContextualCueingDecision::kUrlNotEligible);
+                                      ContextualCueingDecision::kSuccess, 1);
+  VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
-                       HomePageNotEligible_NoTrailingSlash) {
+                       HomePageEligible_NoTrailingSlash) {
   base::HistogramTester histogram_tester;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
+  SeedExecutionResult(MakeCompleteResponse());
 
   // Simulate a new page load.
   GURL homepage_url("https://activetab.com/us/en");
@@ -1933,12 +1937,9 @@ IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
   optimization_guide::RetryForHistogramUntilCountReached(
       &histogram_tester, "ContextualCueing.V2.Decision", 1);
 
-  // Should not be shown.
   histogram_tester.ExpectUniqueSample("ContextualCueing.V2.Decision",
-                                      ContextualCueingDecision::kUrlNotEligible,
-                                      1);
-  VerifyProactiveCueDecision(ukm_recorder,
-                             ContextualCueingDecision::kUrlNotEligible);
+                                      ContextualCueingDecision::kSuccess, 1);
+  VerifyProactiveCueDecision(ukm_recorder, ContextualCueingDecision::kSuccess);
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualCueingControllerBrowserTest,
