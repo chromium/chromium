@@ -489,6 +489,11 @@ const char* AXRoleToAndroidClassName(ax::mojom::Role role, bool has_parent) {
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()
                  ? kAXSectionHeaderClassname
                  : kAXViewClassname;
+    case ax::mojom::Role::kMark:
+      return features::
+                     IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled()
+                 ? kAXMarkClassname
+                 : kAXViewClassname;
     // Includes <footer> scoped to <main> or sectioning content.
     case ax::mojom::Role::kSectionFooter:
       return features::IsAccessibilityMapToNewLandmarkClassNamesEnabled()

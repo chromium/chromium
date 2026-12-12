@@ -6041,6 +6041,7 @@ data/accessibility/html/mark-expected-fuchsia.txt
 data/accessibility/html/mark-expected-mac.txt
 data/accessibility/html/mark-expected-uia-win.txt
 data/accessibility/html/mark-expected-win.txt
+data/accessibility/html/mark-new-class-feature-expected-android-external.txt
 data/accessibility/html/mark.html
 data/accessibility/html/math-expected-android-assist-data.txt
 data/accessibility/html/math-expected-android-external.txt

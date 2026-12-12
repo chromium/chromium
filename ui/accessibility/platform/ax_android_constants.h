@@ -30,6 +30,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXImageClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXImageButtonClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXImageViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXListViewClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXMarkClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXMenuItemClassname[];
 COMPONENT_EXPORT(AX_PLATFORM)
 extern const char kAXMultiAutoCompleteTextViewClassname[];

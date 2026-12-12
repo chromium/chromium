@@ -25,6 +25,7 @@ const char kAXImageClassname[] = "android.widget.Image";
 const char kAXImageButtonClassname[] = "android.widget.ImageButton";
 const char kAXImageViewClassname[] = "android.widget.ImageView";
 const char kAXListViewClassname[] = "android.widget.ListView";
+const char kAXMarkClassname[] = "android.accessibility.role.Mark";
 const char kAXMenuItemClassname[] = "android.view.MenuItem";
 const char kAXMultiAutoCompleteTextViewClassname[] =
     "android.widget.MultiAutoCompleteTextView";

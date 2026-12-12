@@ -1818,6 +1818,12 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
       // Default is no special role description.
       return GetLocalizedString(IDS_AX_MEDIA_VIDEO_ELEMENT);
 
+    case ax::mojom::Role::kMark:
+      return features::
+                     IsAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsEnabled()
+                 ? std::u16string()
+                 : GetLocalizedStringForRoleDescription();
+
     // Landmark roles with new Android className mappings keep roleDescription
     // populated until the paired deprecation flag is enabled alongside the
     // className flag.

@@ -3142,8 +3142,22 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
     public void test_mark() {
         performHtmlTest("mark.html");
+    }
+
+    @Test
+    @SmallTest
+    @EnableFeatures({
+        AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+        AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_EDITORIAL_ANNOTATIONS_ROLE_DESCRIPTIONS
+    })
+    public void test_mark_newClass() {
+        performHtmlTest("mark.html", "mark-new-class-feature");
     }
 
     @Test
