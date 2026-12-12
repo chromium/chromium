@@ -382,6 +382,7 @@
 <translation id="1411400282355634827">重置所有蓝牙设备权限？</translation>
 <translation id="1414315029670184034">不允许网站使用您的摄像头</translation>
 <translation id="1415708812149920388">已被禁止读取剪贴板</translation>
+<translation id="1417092723421264764">当前页面</translation>
 <translation id="141720836055413739">无法上传，请尝试其他文件格式。</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{移除应用}other{移除应用}}</translation>
 <translation id="1419086691207546433">添加扩展程序，保持井然有序、简化任务并提升浏览体验</translation>
@@ -7517,6 +7518,7 @@
 <translation id="9207434080086272167">晴朗</translation>
 <translation id="9207990187617864000">人工, 智能, 写作, 辅助, 助手, 搜索, 助理, 对话, 查询, 提示词, Gemini, AI, artificial, intelligence, writing, aid, helper, search, assistant, chat, query, prompt, Gemini, AI</translation>
 <translation id="9212565256020141627">无法与 Gemini 分享图片。请重试或使用其他图片。</translation>
+<translation id="9213433120051936369">自定义外观</translation>
 <translation id="9215293857209265904">已添加“<ph name="EXTENSION_NAME" />”</translation>
 <translation id="9218430445555521422">设为默认</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" />（不支持此应用）</translation>

@@ -384,6 +384,7 @@
 <translation id="1411400282355634827">بلوٹوتھ آلے کی تمام اجازتیں ری سیٹ کریں؟</translation>
 <translation id="1414315029670184034">سائٹس کو اپنا کیمرا استعمال کرنے کی اجازت نہ دیں</translation>
 <translation id="1415708812149920388">کلپ بورڈ پڑھنے کی رسائی مسترد کر دی گئی</translation>
+<translation id="1417092723421264764">موجودہ صفحہ</translation>
 <translation id="141720836055413739">اپ لوڈ نہیں کر سکتے۔  فائل کا مختلف فارمیٹ آزمائیں۔</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{ایپ ہٹائیں}other{ایپس ہٹائیں}}</translation>
 <translation id="1419086691207546433">منظم رہنے، ٹاسکس کو آسان بنانے اور اپنی براؤزنگ کو بہتر بنانے کے لیے ایکسٹینشنز شامل کریں</translation>
@@ -7531,6 +7532,7 @@
 <translation id="9207434080086272167">دھوپ</translation>
 <translation id="9207990187617864000">‏مصنوعی، ذہانت، تحریر، امداد، مددگار، تلاش، اسسٹنٹ، چیٹ، استفسار، پرامپٹ، Gemini‏، AI</translation>
 <translation id="9212565256020141627">‏‫Gemini کے ساتھ تصویر کا اشتراک نہیں کیا جا سکا۔ دوبارہ کوشش کریں یا دوسری تصویر آزمائیں۔</translation>
+<translation id="9213433120051936369">ہیئت حسب ضرورت بنائیں</translation>
 <translation id="9215293857209265904">"<ph name="EXTENSION_NAME" />" شامل کر دیا گیا</translation>
 <translation id="9218430445555521422">بطور ڈیفالٹ سیٹ کریں</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (غیر تعاون یافتہ ایپ)</translation>

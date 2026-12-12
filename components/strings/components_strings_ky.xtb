@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Бул сервер <ph name="DOMAIN" /> экендигин далилдей алган жок; себеби анын коопсуздук тастыктамасы жокко чыгарылган окшойт. Мындай көйгөй туура эмес конфигурация менен шартталышы мүмкүн же туташууңузга чабуулчу кийлигишип жатат.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Кочкул</translation>
+<translation id="2425492359998362660">Кол коюлган эмес</translation>
 <translation id="2429702686644080813">Видеону сактоо үчүн аккаунтуңузга кириңиз</translation>
 <translation id="2429716554270894715">Кездеме (суу өткөрбөйт)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> бардык <ph name="PROTOCOL" /> шилтемелерин ача берсинби?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Маалыматыңыз түзмөгүңүзгө сакталды</translation>
 <translation id="2683195745483370038">Табылган башка натыйжалар</translation>
 <translation id="2686919536310834199">Жазууга жардам бер функциясы үчүн пикир билдирүү.</translation>
+<translation id="2687416458665007743">Кеңири маалымат алып, параметрлерден тескеңиз</translation>
 <translation id="2687555958734450033">Туура формат</translation>
 <translation id="2688186765492306706">500 x 760 мм.</translation>
 <translation id="2688969097326701645">Ооба, уланта берели</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 дюйм</translation>
 <translation id="2965779286557330949">Бир нече секунд гана калды...</translation>
 <translation id="2967098518029543669">аны Google аккаунтуңузга сактаңыз</translation>
+<translation id="2970246374182665350">Аккаунтуңузга кирип турганда <ph name="DOMAIN" /> колдоого алынган сайттарда <ph name="EMAIL" /> дарегин ырастай алат. Андыктан келген каттар кутусун текшерип отурбайсыз. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Кайталоо</translation>
 <translation id="2974468223369775963">Бул IBAN коду Google аккаунтуңузга сакталган жок. Анын ордуна ал ушул түзмөктөгү Chrome'до сакталды. Бул IBAN кодун кийинки жолу колдонгонуңузда, Chrome муну кайра сурайт.</translation>
 <translation id="297667759942911166">Өтмөктөр тобунда кызматташуу</translation>

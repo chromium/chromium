@@ -384,6 +384,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1411400282355634827">Endurstilla allar heimildir Bluetooth-tækja?</translation>
 <translation id="1414315029670184034">Ekki leyfa vefsvæðum að nota myndavélina</translation>
 <translation id="1415708812149920388">Lesaðgangi að klippiborði var hafnað</translation>
+<translation id="1417092723421264764">Núverandi síða</translation>
 <translation id="141720836055413739">Ekki tókst að hlaða upp.  Prófaðu annað skráarsnið.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Fjarlægja forrit}one{Fjarlægja forrit}other{Fjarlægja forrit}}</translation>
 <translation id="1419086691207546433">Bættu við viðbótum til að hafa skipulag á hlutunum, einfalda verkefni og bæta vafrið</translation>
@@ -7558,6 +7559,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="9207434080086272167">Sólskin</translation>
 <translation id="9207990187617864000">gervigreind, skrif, aðstoð, hjálp, leit, hjálpari, spjall, fyrirspurn, skipun, Gemini, gervigreind</translation>
 <translation id="9212565256020141627">Ekki tókst að deila mynd með Gemini. Reyndu aftur eða prófaðu aðra mynd.</translation>
+<translation id="9213433120051936369">Sérsníða útlit</translation>
 <translation id="9215293857209265904">„<ph name="EXTENSION_NAME" />“ bætt við</translation>
 <translation id="9218430445555521422">Velja sem sjálfgefið</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (óstutt forrit)</translation>

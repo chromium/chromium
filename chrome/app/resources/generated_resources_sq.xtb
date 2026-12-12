@@ -382,6 +382,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1411400282355634827">Të rivendosen të gjitha lejet për pajisjet me Bluetooth?</translation>
 <translation id="1414315029670184034">Mos lejo që sajtet të përdorin kamerën tënde</translation>
 <translation id="1415708812149920388">Qasja për leximin e kujtesës së fragmenteve u refuzua</translation>
+<translation id="1417092723421264764">Faqja aktuale</translation>
 <translation id="141720836055413739">Nuk mund të ngarkohet.  Provo një format tjetër skedari.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Hiq aplikacionin}other{Hiq aplikacionet}}</translation>
 <translation id="1419086691207546433">Shto shtesa për të qëndruar i organizuar, për të thjeshtuar detyrat dhe për të përmirësuar shfletimin</translation>
@@ -7522,6 +7523,7 @@ Kjo mund të përfshijë informacione për softuerët e instaluar, skedarët, sh
 <translation id="9207434080086272167">Me diell</translation>
 <translation id="9207990187617864000">artificiale, inteligjenca, shkrimi, ndihma, ndihmësi, kërkimi, asistenti, biseda, kërkesa, komanda, Gemini, IA</translation>
 <translation id="9212565256020141627">Imazhi nuk mund të ndahej me Gemini. Provo përsëri ose provo një imazh tjetër.</translation>
+<translation id="9213433120051936369">Personalizo pamjen</translation>
 <translation id="9215293857209265904">U shtua "<ph name="EXTENSION_NAME" />"</translation>
 <translation id="9218430445555521422">Cakto si parazgjedhje</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (aplikacion i pambështetur)</translation>

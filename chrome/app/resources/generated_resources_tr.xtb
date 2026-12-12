@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">Cihazınızdaki dosyaları veya klasörleri düzenlemesine izin verilmeyenler</translation>
 <translation id="1177548198167638471">Tekrar Sorma</translation>
 <translation id="1177863135347784049">Özel</translation>
+<translation id="1177936198506050342">Bağlantı kurulamadı (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Bu siteyi okumasına ve değiştirmesine izin veriliyor</translation>
 <translation id="1178581264944972037">Duraklat</translation>
 <translation id="117916940443676133">Güvenlik anahtarınız PIN ile korunmuyor. Oturum açma verilerini yönetmek için önce PIN oluşturun.</translation>
 <translation id="1179400851034021914">IBAN geçersiz</translation>
 <translation id="118057123461613219">Çok büyük tasarruf</translation>
 <translation id="1181037720776840403">Kaldır</translation>
+<translation id="1182836053331840193">Gizlendi. Widget'ları, Chrome'u Özelleştir bölümünde bulabilirsiniz</translation>
 <translation id="1184037892196730210">Ekran yayınlanamıyor</translation>
 <translation id="1187214683155615962">Performans Sorunuyla İlgili Uyarı</translation>
 <translation id="1187722533808055681">Boşta kalma uyanmaları</translation>
@@ -382,6 +384,7 @@
 <translation id="1411400282355634827">Tüm Bluetooth cihaz izinleri sıfırlansın mı?</translation>
 <translation id="1414315029670184034">Sitelerin kameramı kullanmasına izin verme</translation>
 <translation id="1415708812149920388">Pano okuma erişimi reddedildi</translation>
+<translation id="1417092723421264764">Geçerli sayfa</translation>
 <translation id="141720836055413739">Yüklenemiyor.  Farklı bir dosya biçimi deneyin.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Uygulamayı kaldır}other{Uygulamaları kaldır}}</translation>
 <translation id="1419086691207546433">Düzenli kalmak, görevleri basitleştirmek ve göz atma deneyiminizi geliştirmek için uzantı ekleyin</translation>
@@ -967,6 +970,7 @@
 <translation id="2051669996101374349">Mümkün olduğunda HTTPS kullanın ve HTTPS'yi desteklemeyen siteleri yüklemeden önce uyarı alın. Gelişmiş Koruma'yı etkinleştirdiğiniz için bu ayarı değiştiremezsiniz.</translation>
 <translation id="2052353138844549871">Gemini Enterprise'ın yönetilmeyen bir profille kullanılması pek önerilmez</translation>
 <translation id="2052723746739622752">Gemini'ın Sabitlemesini Kaldır</translation>
+<translation id="2054657007637467767">Hizmet kullanılamıyor, daha sonra tekrar deneyin.</translation>
 <translation id="2061366302742593739">Gösterilecek bir şey yok</translation>
 <translation id="2061589908388230480">Chromium, şifrelerinizden birinin herkese açık veri ihlalinde yer aldığını tespit ederse ve oturumunuz açıksa Google Şifre Yöneticisi şifrenizi sizin için değiştirmeyi önerebilir. <ph name="BEGIN_LINK" />Otomatik şifre değişikliği hakkında daha fazla bilgi edinin<ph name="END_LINK" />.</translation>
 <translation id="206308717637808771">Tüm pencereleri kapattığınızda verileri silin. Veriler, görüntülediğiniz siteyle aynı şekilde işlenir</translation>
@@ -1933,6 +1937,7 @@
 <translation id="3109161228145689140">gizli, anonim, gizli mod, gizlilik, güvenlik, izlemeye karşı koruma, çerezler, temizle, önbellek, gizli pencere aç</translation>
 <translation id="3109206895301430738">Kayıtlı Sekme Grupları</translation>
 <translation id="3109724472072898302">Daraltılmış</translation>
+<translation id="3111160012329776038">Bu sayfayı kendinize göre özelleştirin</translation>
 <translation id="3112378005171663295">Daralt</translation>
 <translation id="3112532142993641404">Diğer cihazlarınızdaki sekmeleri görmek için oturum açın ve geçmişi senkronize edin. Ayrıca, yer işaretlerinize ve diğer öğelerinize tüm cihazlarınızdan erişebilirsiniz. Senkronizasyonu istediğiniz zaman ayarlardan durdurabilirsiniz. Google, geçmişinize dayalı olarak Arama'yı ve diğer hizmetleri kişiselleştirebilir.</translation>
 <translation id="311347022006935575">Bu sekme eklendi</translation>
@@ -2471,6 +2476,7 @@
 <translation id="3666196264870170605">Intel Kablosuz NIC Hata Ayıklama Dökümü</translation>
 <translation id="3666971425390608309"><ph name="FILE_NAME" /> dosyasını indirme işlemi duraklatıldı.</translation>
 <translation id="3667189852455120515">Sekme gruplarınızı <ph name="DEVICE_TYPE" /> cihazınızda kullanın</translation>
+<translation id="3668645023570871543">Araştırmalar, planlar ve notlarınızı gözünüzün önünde tutun.</translation>
 <translation id="3668703890943804691">Görev durduruldu</translation>
 <translation id="3670113805793654926">Herhangi bir tedarikçinin cihazları</translation>
 <translation id="3670159164851218963">AI Modu geçmişi</translation>
@@ -2890,6 +2896,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Ayarlar kaydedildi. Senkronizasyon başladı.</translation>
+<translation id="4091346685368677743">Sistem sesiyle paylaş. Geri bildirim gönderilmemesi için bu cihazın sesi kapatılacak.</translation>
 <translation id="4092709865241032354">Google Şifre Yöneticisi'nin oturum açma bilgilerinizi kaydetmesini sağlamak için bu sitedeki kullanıcı adınızı ekleyin</translation>
 <translation id="4093955363990068916">Yerel dosya:</translation>
 <translation id="4095425503313512126">Göz atma ve arama daha hızlıdır</translation>
@@ -4186,6 +4193,7 @@
 <translation id="5541091577812545428">Şifre değiştirilmedi</translation>
 <translation id="5542132724887566711">Profil</translation>
 <translation id="5543983818738093899">Durum kontrol ediliyor...</translation>
+<translation id="5544910982070988770">Kartlarla gününüz</translation>
 <translation id="554517701842997186">Oluşturucu</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Sekmeyi gruba ekle}other{Sekmeleri gruba ekle}}</translation>
 <translation id="554535686826424776">Kupon bul</translation>
@@ -5129,6 +5137,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="6602937173026466876">Yazıcılarınıza erişim</translation>
 <translation id="6603185457265641428">Geçmişin senkronize edilip edilmeyeceğini seçin</translation>
 <translation id="6605847144724004692">Henüz hiçbir kullanıcı puan vermedi.</translation>
+<translation id="6607616419565585433">Kimlik bilgileri geçersiz (sunucu, kimlik bilgilerini reddetti).</translation>
 <translation id="6607831829715835317">Diğer araç&amp;lar</translation>
 <translation id="6608725880745776452"><ph name="DEVICE" /> cihazındaki şifrelerinize ve diğer öğelere erişin</translation>
 <translation id="6609478180749378879">Gizli moddan çıktıktan sonra oturum açma verileriniz bu cihazda saklanır. Daha sonra cihazınızla bu web sitesinde tekrar oturum açabilirsiniz.</translation>
@@ -5485,6 +5494,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="697312151395002334">Pop-up'lar göndemesine ve yönlendirmeler kullanmasına izin verilenler</translation>
 <translation id="69739764870135975">Google'ı varsayılan arama motorunuz olarak da kullanıyorsanız bağlamla daha alakalı, daha iyi öneriler görürsünüz</translation>
 <translation id="6975703659587052829">önemli güvenlik güncellemesi</translation>
+<translation id="6977072448896632778">İstek iptal edildi.</translation>
 <translation id="6978121630131642226">Arama Motorları</translation>
 <translation id="6979041727349121225">Enerji Tasarrufu</translation>
 <translation id="6979044105893951891">Yönetilen misafir oturumunlarını başlatma ve oturumlardan çıkma</translation>
@@ -5985,6 +5995,7 @@ Sızdırılmış # şifreniz daha var. Google Şifre Yöneticisi bu şifreleri h
 <translation id="749028671485790643">Kişi <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Kalan Şifreleri Kontrol Et</translation>
 <translation id="7493355200491857618">Korumalı içerik kimlikleri reddedildi</translation>
+<translation id="7496914811650928195">Arama ve kısayollar</translation>
 <translation id="7497981768003291373">Yakın zamanda yakalanmış herhangi bir WebRTC metin günlüğünüz yok.</translation>
 <translation id="7502220299952823578">"Her zaman etkin kalacak siteler" listesine ekleyin</translation>
 <translation id="7502528909759062987">Sekmeyi <ph name="DEVICE_NAME" /> adlı cihazda yayınlamayı duraklatın</translation>
@@ -6946,6 +6957,7 @@ Anahtar dosyanızı güvenli bir yerde saklayın. Uzantınızın yeni sürümler
 <translation id="8564894539416715395">Yeni sekme sayfası</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" /> kaldırılsın mı?</translation>
 <translation id="8566916288687510520">Yeni şifre alındı</translation>
+<translation id="8567071953506976243">Widget'lara göz atın</translation>
 <translation id="8569682776816196752">Hiçbir hedef bulunamadı</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> politikaları</translation>
 <translation id="8571213806525832805">Son 4 hafta</translation>
@@ -7523,6 +7535,7 @@ Yüklü yazılımlar, dosyalar, tarayıcınız, cihazın işletim sistemi ve IP 
 <translation id="9207434080086272167">Güneşli</translation>
 <translation id="9207990187617864000">yapay, zeka, yazma, yardım, yardımcı, arama, asistan, sohbet, sorgu, istem, Gemini, AI</translation>
 <translation id="9212565256020141627">Görüntü Gemini ile paylaşılamadı. Tekrar deneyin veya başka bir görüntü yükleyin.</translation>
+<translation id="9213433120051936369">Görünümü özelleştir</translation>
 <translation id="9215293857209265904">"<ph name="EXTENSION_NAME" />" eklendi</translation>
 <translation id="9218430445555521422">Varsayılan olarak ayarla</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (desteklenmeyen uygulama)</translation>

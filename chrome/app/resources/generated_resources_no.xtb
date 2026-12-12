@@ -384,6 +384,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1411400282355634827">Vil du tilbakestille alle Bluetooth-enhetstillatelser?</translation>
 <translation id="1414315029670184034">Ikke la nettsteder bruke kameraet</translation>
 <translation id="1415708812149920388">Lesetilgang til utklippstavlen er avvist</translation>
+<translation id="1417092723421264764">Gjeldende side</translation>
 <translation id="141720836055413739">Kan ikke laste opp.  Prøv et annet filformat.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Fjern appen}other{Fjern appene}}</translation>
 <translation id="1419086691207546433">Legg til utvidelser for å holde orden, forenkle oppgaver og forbedre surfingen</translation>
@@ -7542,6 +7543,7 @@ Dette kan omfatte informasjon om installert programvare, filer, nettleseren, enh
 <translation id="9207434080086272167">Sol</translation>
 <translation id="9207990187617864000">kunstig, intelligens, skriving, hjelp, hjelper, søk, assistent, chat, spørsmål, forespørsel, Gemini, AI</translation>
 <translation id="9212565256020141627">Kunne ikke dele bildet med Gemini. Prøv på nytt, eller velg et annet bilde.</translation>
+<translation id="9213433120051936369">Tilpass utseendet</translation>
 <translation id="9215293857209265904">«<ph name="EXTENSION_NAME" />» ble lagt til</translation>
 <translation id="9218430445555521422">Angi som standard</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (appen støttes ikke)</translation>

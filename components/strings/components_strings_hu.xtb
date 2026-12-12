@@ -858,6 +858,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2413528052993050574">A szerver nem tudta bizonyítani, hogy valóban a(z) <ph name="DOMAIN" /> domainbe tartozik; biztonsági tanúsítványát visszavonhatták. Ennek oka lehet konfigurációs hiba, vagy hogy egy támadó eltérítette az Ön kapcsolódását.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Sötét</translation>
+<translation id="2425492359998362660">Aláíratlan</translation>
 <translation id="2429702686644080813">A videó mentéséhez jelentkezzen be</translation>
 <translation id="2429716554270894715">Szövet (vízálló)</translation>
 <translation id="2436186046335138073">Engedélyezi az összes <ph name="PROTOCOL" /> link megnyitását a(z) <ph name="HANDLER_HOSTNAME" /> számára?</translation>
@@ -1021,6 +1022,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2679659833697380">Adatait az eszközre menti a rendszer</translation>
 <translation id="2683195745483370038">További találatok vannak</translation>
 <translation id="2686919536310834199">Visszajelzés küldése a Segítség az íráshoz funkcióval kapcsolatban.</translation>
+<translation id="2687416458665007743">További információ és kezelés a beállításokban</translation>
 <translation id="2687555958734450033">Legjobb illeszkedés</translation>
 <translation id="2688186765492306706">500 × 760 mm</translation>
 <translation id="2688969097326701645">Igen, folytatás</translation>
@@ -1171,6 +1173,7 @@ Ezt egyéb esetben letiltják az Ön adatvédelmi beállításai. Az engedélyez
 <translation id="2962073860865348475">12 × 18 hüvelyk</translation>
 <translation id="2965779286557330949">Már csak néhány másodperc…</translation>
 <translation id="2967098518029543669">mentheti a Google-fiókjába</translation>
+<translation id="2970246374182665350">Amikor be van jelentkezve, a(z) <ph name="DOMAIN" /> megerősítheti a(z) <ph name="EMAIL" /> címet a támogatott webhelyeken, így Önnek nem kell ellenőriznie a beérkező leveleket. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Újra</translation>
 <translation id="2974468223369775963">Nem sikerült menteni az IBAN-számot a Google-fiókjába. Csak az eszköz Chrome alkalmazásába mentette a rendszer. A Chrome újra rákérdez, amikor Ön legközelebb ezt az IBAN-t használja.</translation>
 <translation id="297667759942911166">Együttműködés lapcsoportokban</translation>

@@ -384,6 +384,7 @@ Suriin ang iyong mga password anumang oras sa <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="1411400282355634827">I-reset ang lahat ng pahintulot sa Bluetooth device?</translation>
 <translation id="1414315029670184034">Huwag payagan ang mga site na gamitin ang iyong camera</translation>
 <translation id="1415708812149920388">Tinanggihan ang read access sa clipboard</translation>
+<translation id="1417092723421264764">Kasalukuyang page</translation>
 <translation id="141720836055413739">Hindi ma-upload.  Sumubok ng ibang format ng file.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Alisin ang app}one{Mag-alis ng mga app}other{Mag-alis ng mga app}}</translation>
 <translation id="1419086691207546433">Magdagdag ng mga extension para manatiling organisado, pasimplehin ang mga gawain, at pahusayin ang iyong pag-browse</translation>
@@ -7552,6 +7553,7 @@ Puwedeng kasama rito ang impormasyon tungkol sa naka-install na software, mga fi
 <translation id="9207434080086272167">Maaraw</translation>
 <translation id="9207990187617864000">artificial, intelligence, pagsusulat, tulong, helper, paghahanap, assistant, chat, query, prompt, Gemini, AI</translation>
 <translation id="9212565256020141627">Hindi ma-share ang larawan sa Gemini. Subukan ulit o subukan ang ibang larawan.</translation>
+<translation id="9213433120051936369">I-customize ang hitsura</translation>
 <translation id="9215293857209265904">Idinagdag ang "<ph name="EXTENSION_NAME" />"</translation>
 <translation id="9218430445555521422">Itakda bilang default</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (hindi suportadong app)</translation>

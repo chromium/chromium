@@ -382,7 +382,6 @@
 <translation id="2096716221239095980">حذف همه داده‌ها</translation>
 <translation id="2097502812000646256">هرگاه این سایت را ترک کنید، اجازه‌های <ph name="SITE_DOMAIN" /> به حالت خاموش بازنشانی می‌شوند</translation>
 <translation id="2102396546234652240">اجازه ندادن به سایت‌ها برای استفاده از میکروفون شما</translation>
-<translation id="2104436223719117661">جستجوهای پرطرفدار</translation>
 <translation id="21133533946938348">کوچک کردن برگه</translation>
 <translation id="2113761902638026426">‏به Gemini اجازه می‌دهید به <ph name="SITE_DOMAIN" /> برود؟</translation>
 <translation id="2117650889962717098">مرورتان را با رفتن به «حالت ناشناس» خصوصی نگه دارید</translation>
@@ -647,6 +646,7 @@
 <translation id="2965594942405840553">این کنش واگردشدنی نیست</translation>
 <translation id="2969979262385602596">ورود به سیستم انجام نشد. بعداً دوباره امتحان کنید.</translation>
 <translation id="2975761176769946178">نشانی وب الزامی است</translation>
+<translation id="2976021065742004496">خرید کنید، برنامه‌ریزی کنید، و درباره هر چیزی در صفحه‌تان بپرسید</translation>
 <translation id="297667759942911166">در گروه‌های زبانه مشارکت کنید</translation>
 <translation id="2986080119218811913">بازگشت به <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">‏برای استفاده از «Gemini در Chrome»، با «حساب Google» خود به سیستم Chrome وارد شوید</translation>
@@ -1022,6 +1022,7 @@
 <translation id="422477017457571619">‏محافظت هم‌زمان با بهره‌گیری از هوش مصنوعی دربرابر سایت‌ها، بارگیری‌ها، و افزونه‌های خطرناک که براساس داده‌های مرور ارسالی به Google است</translation>
 <translation id="4231395118547300571">اعلان‌های «بررسی ایمنی» روشن شد</translation>
 <translation id="4232817129213135694">راه‌اندازی گذرکلیدها برای این دستگاه</translation>
+<translation id="4235373062340853035">درباره هر چیزی در صفحه‌تان بپرسید</translation>
 <translation id="4237377247299956313">روی <ph name="BEGIN_BOLD" />برنامه مرور پیش‌فرض<ph name="END_BOLD" /> تک‌ضرب بزنید</translation>
 <translation id="424063167283213501">ذخیره کردن شناسه مسافر شناخته‌شده</translation>
 <translation id="4241893428331130998">هیچ گذرواژه یا گذرکلید ذخیره‌شده‌ای وجود ندارد</translation>
@@ -1470,6 +1471,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="5613297089029360427">مرتب کردن براساس جدیدترین</translation>
 <translation id="561349411957324076">کامل شده</translation>
 <translation id="5614553682702429503">گذرواژه ذخیره شود؟</translation>
+<translation id="5614666236296939157">جستجوی خودکار</translation>
 <translation id="5617769621178348890">‏باز کردن در «برنامه Files»</translation>
 <translation id="5619871095170816857">این کارت آخرین زبانه باز استفاده‌شده در تمام دستگاه‌های همگام‌سازی‌شده مربوط به ۲۴ ساعت اخیر را نشان می‌دهد.</translation>
 <translation id="5624120631404540903">مدیریت گذرواژه‌ها</translation>
@@ -1980,6 +1982,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="7154417656353909837">برداشتن نشانی‌ها</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">همگام‌سازی نشانک‌ها، سابقه، و موارد دیگر در همه دستگاه‌ها</translation>
+<translation id="7164359352230417740">مقایسه کردن و خلاصه کردن در چندین زبانه</translation>
 <translation id="7165323152084385463">شماره شناسایی خودرو</translation>
 <translation id="7171738306460065883">هرگاه از این سایت بازدید کنید، <ph name="SITE_DOMAIN" /> اجازه دارد از دوربینتان استفاده کند</translation>
 <translation id="7173114856073700355">باز کردن تنظیمات</translation>
@@ -2336,6 +2339,7 @@ Handoff باید در بخش عمومی تنظیمات نیز فعال شود و
 <translation id="8233237502828137700">بستن تبلیغات برنما</translation>
 <translation id="823339794112333264">روشن کردن میکروفن</translation>
 <translation id="8244387390464017490">سفارشی‌سازی صفحه زبانه جدید</translation>
+<translation id="824542549449245880">‏بستن Gemini</translation>
 <translation id="8250920743982581267">اسناد</translation>
 <translation id="8258734532103758067">داده‌هایم را صادر کرده‌ام</translation>
 <translation id="8258999165172757081">افزوده شده</translation>

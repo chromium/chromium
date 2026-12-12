@@ -384,6 +384,7 @@
 <translation id="1411400282355634827">Nollataanko kaikki Bluetooth-laitteiden luvat?</translation>
 <translation id="1414315029670184034">Älä salli sivustojen käyttää kameraasi</translation>
 <translation id="1415708812149920388">Leikepöydän lukuoikeus evätty</translation>
+<translation id="1417092723421264764">Nykyinen sivu</translation>
 <translation id="141720836055413739">Ei voi ladata.  Kokeile toista tiedostomuotoa.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Poista sovellus}other{Poista sovellukset}}</translation>
 <translation id="1419086691207546433">Lisää laajennuksia, joiden avulla voit pitää asiat järjestyksessä, yksinkertaistaa tehtäviä ja parantaa selauskokemusta</translation>
@@ -7545,6 +7546,7 @@ Tällaisia tietoja voivat olla esimerkiksi asennetut ohjelmistot, tiedostot, sel
 <translation id="9207434080086272167">Aurinkoinen</translation>
 <translation id="9207990187617864000">tekoäly, kirjoitus, apu, apuri, haku, avustaja, chat, kysely, kehote, Gemini, AI</translation>
 <translation id="9212565256020141627">Kuvaa ei voitu jakaa Geminille. Yritä uudelleen tai kokeile toista kuvaa.</translation>
+<translation id="9213433120051936369">Muokkaa ulkoasua</translation>
 <translation id="9215293857209265904"><ph name="EXTENSION_NAME" /> lisätty</translation>
 <translation id="9218430445555521422">Aseta oletukseksi</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (ei-tuettu sovellus)</translation>

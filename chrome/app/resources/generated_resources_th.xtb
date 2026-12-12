@@ -384,6 +384,7 @@
 <translation id="1411400282355634827">รีเซ็ตสิทธิ์ทั้งหมดของอุปกรณ์บลูทูธไหม</translation>
 <translation id="1414315029670184034">ไม่อนุญาตให้เว็บไซต์ใช้กล้องของคุณ</translation>
 <translation id="1415708812149920388">การเข้าถึงการอ่านคลิปบอร์ดถูกปฏิเสธ</translation>
+<translation id="1417092723421264764">หน้าปัจจุบัน</translation>
 <translation id="141720836055413739">อัปโหลดไม่ได้  ลองใช้รูปแบบไฟล์อื่น</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{นำแอปออก}other{นำแอปออก}}</translation>
 <translation id="1419086691207546433">เพิ่มส่วนขยายเพื่อจัดระเบียบ ลดความซับซ้อนของงาน และปรับปรุงการท่องเว็บ</translation>
@@ -7529,6 +7530,7 @@
 <translation id="9207434080086272167">แดดจัด</translation>
 <translation id="9207990187617864000">ปัญญา, ประดิษฐ์, การเขียน, ตัวช่วย, ผู้ช่วย, ค้นหา, ผู้ช่วย, แชท, คำค้นหา, พรอมต์, Gemini, AI</translation>
 <translation id="9212565256020141627">แชร์รูปภาพกับ Gemini ไม่ได้ โปรดลองอีกครั้งหรือลองใช้รูปภาพอื่น</translation>
+<translation id="9213433120051936369">กำหนดลักษณะที่ปรากฏ</translation>
 <translation id="9215293857209265904">เพิ่ม "<ph name="EXTENSION_NAME" />" แล้ว</translation>
 <translation id="9218430445555521422">ตั้งเป็นค่าเริ่มต้น</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (แอปที่ไม่รองรับ)</translation>

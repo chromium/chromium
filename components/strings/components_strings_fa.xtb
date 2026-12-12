@@ -859,6 +859,7 @@
 <translation id="2413528052993050574">این سرور نتوانست اثبات کند که این <ph name="DOMAIN" /> است؛ ممکن است گواهی امنیتی آن باطل شده باشد. ممکن است علت این موضوع پیکربندی اشتباه باشد یا مهاجمی اتصال شما را قطع کرده است.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">تاریک</translation>
+<translation id="2425492359998362660">امضا نشده</translation>
 <translation id="2429702686644080813">برای ذخیره کردن ویدیو، به سیستم وارد شوید</translation>
 <translation id="2429716554270894715">پارچه (ضدآب)</translation>
 <translation id="2436186046335138073">به <ph name="HANDLER_HOSTNAME" /> امکان داده شود همه پیوندهای <ph name="PROTOCOL" /> را باز کند؟</translation>
@@ -1022,6 +1023,7 @@
 <translation id="2679659833697380">اطلاعات شما در دستگاهتان ذخیره می‌شود</translation>
 <translation id="2683195745483370038">نتایج دیگری پیدا شد</translation>
 <translation id="2686919536310834199">درباره «کمک به نوشتن» بازخورد ارسال کنید.</translation>
+<translation id="2687416458665007743">در تنظیمات بیشتر بدانید و مدیریت کنید</translation>
 <translation id="2687555958734450033">بهترین اندازه</translation>
 <translation id="2688186765492306706">۷۶۰ × ۵۰۰ میلی‌متر</translation>
 <translation id="2688969097326701645">بله، ادامه دادن</translation>
@@ -1172,6 +1174,7 @@
 <translation id="2962073860865348475">۱۸ × ۱۲ اینچ</translation>
 <translation id="2965779286557330949">فقط چند ثانیه دیگر صبر کنید…</translation>
 <translation id="2967098518029543669">‏آن را در «حساب Google» خود ذخیره کنید</translation>
+<translation id="2970246374182665350">وقتی که به سیستم وارد شده‌اید، <ph name="DOMAIN" /> می‌تواند <ph name="EMAIL" /> را در سایت‌های پشتیبانی‌شده تأیید کند تا نیازی به بررسی صندوق ورودی‌تان نباشد. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">ازنو انجام دادن</translation>
 <translation id="2974468223369775963">‏این IBAN در «حساب Google» شما ذخیره نشد. درعوض، در Chrome این دستگاه ذخیره شد. دفعه بعدی که از این IBAN استفاده کنید، Chrome دوباره این شماره را از شما درخواست خواهد کرد.</translation>
 <translation id="297667759942911166">در گروه‌های زبانه مشارکت کنید</translation>

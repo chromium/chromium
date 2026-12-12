@@ -384,6 +384,7 @@
 <translation id="1411400282355634827">모든 블루투스 기기 권한을 재설정하시겠습니까?</translation>
 <translation id="1414315029670184034">사이트에서 카메라를 사용하도록 허용하지 않음</translation>
 <translation id="1415708812149920388">클립 보드 읽기 액세스 거부됨</translation>
+<translation id="1417092723421264764">현재 페이지</translation>
 <translation id="141720836055413739">업로드할 수 없습니다.  다른 파일 형식을 사용해 보세요.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{앱 삭제}other{앱 삭제}}</translation>
 <translation id="1419086691207546433">정리된 상태를 유지하고, 작업을 간소화하고, 브라우징 환경을 향상시키려면 확장 프로그램을 추가하세요.</translation>
@@ -7547,6 +7548,7 @@
 <translation id="9207434080086272167">화창</translation>
 <translation id="9207990187617864000">인공, 지능, 글쓰기, 지원, 도우미, 검색, 어시스턴트, 채팅, 쿼리, 프롬프트, Gemini, AI</translation>
 <translation id="9212565256020141627">Gemini와 이미지를 공유할 수 없습니다. 다시 시도하거나 다른 이미지를 사용해 보세요.</translation>
+<translation id="9213433120051936369">디자인 사용자설정</translation>
 <translation id="9215293857209265904">'<ph name="EXTENSION_NAME" />'이(가) 추가됨</translation>
 <translation id="9218430445555521422">기본값으로 설정</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" />(지원되지 않는 앱)</translation>

@@ -413,6 +413,7 @@
 <translation id="1683083957814090281">Бяспечнае змяненне даных аўтамабіля</translation>
 <translation id="168693727862418163">Не ўдалося пацвердзіць адпаведнасць значэння палітыкі схеме, таму яно будзе ігнаравацца.</translation>
 <translation id="168841957122794586">У сертыфіката сервера слабы крыптаграфічны ключ.</translation>
+<translation id="1688473540025662423">Выдаліць: <ph name="ATTACHMENT_TITLE" /></translation>
 <translation id="1688718429648938412">Захавайце картку лаяльнасці ў Кашальку</translation>
 <translation id="1689333818294560261">Псеўданім</translation>
 <translation id="1699651774646344471">Цяпер вы можаце выкарыстоўваць адрасы з Уліковага запісу Google</translation>
@@ -858,6 +859,7 @@
 <translation id="2413528052993050574">Серверу не ўдалося даказаць, што гэта <ph name="DOMAIN" />; магчыма, яго сертыфікат бяспекі адкліканы. Прычынай могуць быць няправільныя налады або зламыснік, які спрабуе перахапіць падключэнне.</translation>
 <translation id="2414676293664737497">Разметка</translation>
 <translation id="2414886740292270097">Цёмная</translation>
+<translation id="2425492359998362660">Без подпісу</translation>
 <translation id="2429702686644080813">Каб захаваць відэа, увайдзіце ва ўліковы запіс</translation>
 <translation id="2429716554270894715">Воданепранікальная тканіна</translation>
 <translation id="2436186046335138073">Дазволіць <ph name="HANDLER_HOSTNAME" /> адкрываць усе спасылкі тыпу "<ph name="PROTOCOL" />"?</translation>
@@ -901,6 +903,7 @@
 <translation id="2482878487686419369">Апавяшчэнні</translation>
 <translation id="248348093745724435">Палітыкі прылады</translation>
 <translation id="248395913932153421">Дзень</translation>
+<translation id="2484466472376869486">Тут будзе паказвацца ваша гісторыя</translation>
 <translation id="2491120439723279231">Ёсць памылкі ў сертыфікаце сервера.</translation>
 <translation id="2491414235131909199">Старонка заблакіравана пашырэннем</translation>
 <translation id="2493122313108999546">Памер зменены</translation>
@@ -1022,6 +1025,7 @@
 <translation id="2679659833697380">Ваша інфармацыя захоўваецца на прыладзе</translation>
 <translation id="2683195745483370038">Іншыя знойдзеныя вынікі</translation>
 <translation id="2686919536310834199">Адпраўце водгук пра дапамогу з напісаннем.</translation>
+<translation id="2687416458665007743">Даведацца больш і кіраваць у наладах</translation>
 <translation id="2687555958734450033">Аптымальны памер</translation>
 <translation id="2688186765492306706">500 x 760 мм</translation>
 <translation id="2688969097326701645">Так, працягнуць</translation>
@@ -1172,6 +1176,7 @@
 <translation id="2962073860865348475">12 x 18 цаляў</translation>
 <translation id="2965779286557330949">Яшчэ некалькі секунд...</translation>
 <translation id="2967098518029543669">захаваць пароль ва Уліковым запісе Google</translation>
+<translation id="2970246374182665350">Пакуль выкананы ўваход, сайт <ph name="DOMAIN" /> можа спраўджваць адрас электроннай пошты <ph name="EMAIL" /> на сайтах, якія падтрымліваюць такую магчымасць, каб вам не трэба было правяраць паштовую скрыню. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Узнавіць</translation>
 <translation id="2974468223369775963">Не ўдалося захаваць гэты нумар IBAN ва Уліковым запісе Google. Ён захаваны ў Chrome на гэтай прыладзе. Chrome зноў спытае вас пры наступным выкарыстанні гэтага нумара IBAN.</translation>
 <translation id="297667759942911166">Сумесна працаваць з групамі ўкладак</translation>

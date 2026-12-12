@@ -384,6 +384,7 @@
 <translation id="1411400282355634827">Bluetooth デバイスの権限をすべてリセットしますか？</translation>
 <translation id="1414315029670184034">サイトにカメラの使用を許可しない</translation>
 <translation id="1415708812149920388">クリップボードの読み取りアクセスが拒否されました</translation>
+<translation id="1417092723421264764">現在のページ</translation>
 <translation id="141720836055413739">アップロードできません。別のファイル形式をお試しください。</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{アプリを削除}other{アプリを削除}}</translation>
 <translation id="1419086691207546433">拡張機能を追加して、情報を整理したり、タスクを簡素化したり、ブラウジング環境をカスタマイズしたりできます</translation>
@@ -7538,6 +7539,7 @@
 <translation id="9207434080086272167">快活</translation>
 <translation id="9207990187617864000">人工, 知能, ライティング, 支援, ヘルパー, 検索, アシスタント, チャット, クエリ, プロンプト, Gemini, AI</translation>
 <translation id="9212565256020141627">画像を Gemini と共有できませんでした。もう一度お試しいただくか、別の画像をお試しください。</translation>
+<translation id="9213433120051936369">デザインをカスタマイズする</translation>
 <translation id="9215293857209265904">「<ph name="EXTENSION_NAME" />」が追加されました</translation>
 <translation id="9218430445555521422">デフォルトに設定</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" />（サポートされていないアプリ）</translation>

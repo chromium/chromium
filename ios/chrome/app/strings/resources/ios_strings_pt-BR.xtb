@@ -382,7 +382,6 @@
 <translation id="2096716221239095980">Excluir todos os dados</translation>
 <translation id="2097502812000646256">As permissões de <ph name="SITE_DOMAIN" /> serão redefinidas como desativadas quando você sair desse site</translation>
 <translation id="2102396546234652240">Não permitir que os sites usem o microfone</translation>
-<translation id="2104436223719117661">Pesquisas em alta</translation>
 <translation id="21133533946938348">Fixar guia</translation>
 <translation id="2113761902638026426">Permitir que o Gemini acesse <ph name="SITE_DOMAIN" />?</translation>
 <translation id="2117650889962717098">Mude para o modo de navegação anônima e proteja sua privacidade</translation>
@@ -647,6 +646,7 @@
 <translation id="2965594942405840553">Não é possível desfazer essa ação</translation>
 <translation id="2969979262385602596">Falha durante o login. Tente novamente mais tarde.</translation>
 <translation id="2975761176769946178">É obrigatório informar um URL</translation>
+<translation id="2976021065742004496">Compre, planeje e pergunte sobre qualquer coisa na sua página</translation>
 <translation id="297667759942911166">Colaborar em grupos de guias</translation>
 <translation id="2986080119218811913">Voltar para <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Para usar o Gemini no Chrome, faça login no navegador com sua Conta do Google</translation>
@@ -1022,6 +1022,7 @@
 <translation id="422477017457571619">Proteção com tecnologia de IA em tempo real contra sites, extensões e downloads perigosos com base nos seus dados de navegação enviados ao Google.</translation>
 <translation id="4231395118547300571">Notificações da Confirmação de segurança ativadas</translation>
 <translation id="4232817129213135694">Configurar chaves de acesso para este dispositivo</translation>
+<translation id="4235373062340853035">Pergunte sobre qualquer coisa na sua página</translation>
 <translation id="4237377247299956313">Toque em <ph name="BEGIN_BOLD" />App de navegação padrão<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Salvar número de viajante conhecido (KTN)</translation>
 <translation id="4241893428331130998">Nenhuma senha ou chave de acesso salva</translation>
@@ -1470,6 +1471,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="5613297089029360427">Ordenar por mais recentes</translation>
 <translation id="561349411957324076">Concluído</translation>
 <translation id="5614553682702429503">Salvar senha?</translation>
+<translation id="5614666236296939157">Pesquisa automática</translation>
 <translation id="5617769621178348890">Abrir no app Arquivos</translation>
 <translation id="5619871095170816857">Este card mostra a última guia aberta usada em todos os dispositivos sincronizados nas últimas 24 horas.</translation>
 <translation id="5624120631404540903">Gerenciar senhas</translation>
@@ -1980,6 +1982,7 @@ Para continuar pelo computador, mude para <ph name="OTHER_EMAIL" />. Você vai r
 <translation id="7154417656353909837">Remover endereços</translation>
 <translation id="715826717368497238">Melhores juntos</translation>
 <translation id="7161230316646448869">Sincronize seus favoritos, histórico e muito mais em todos os dispositivos</translation>
+<translation id="7164359352230417740">Compare e resuma o conteúdo de várias guias</translation>
 <translation id="7165323152084385463">NIV</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> tem permissão para usar sua câmera sempre que você acessar esse site</translation>
 <translation id="7173114856073700355">Configurações</translation>
@@ -2336,6 +2339,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="8233237502828137700">Fechar banner promocional</translation>
 <translation id="823339794112333264">Ativar microfone</translation>
 <translation id="8244387390464017490">Personalizar "Nova guia"</translation>
+<translation id="824542549449245880">Fechar o Gemini</translation>
 <translation id="8250920743982581267">Documentos</translation>
 <translation id="8258734532103758067">Exportei meus dados</translation>
 <translation id="8258999165172757081">Adicionado</translation>

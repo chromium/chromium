@@ -384,6 +384,7 @@ Svoja gesla lahko kadar koli preverite v storitvi <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1411400282355634827">Želite ponastaviti vsa dovoljenja za napravo Bluetooth?</translation>
 <translation id="1414315029670184034">Spletnim mestom ni dovoljena uporaba kamere.</translation>
 <translation id="1415708812149920388">Dostop za branje odložišča je zavrnjen</translation>
+<translation id="1417092723421264764">Trenutna stran</translation>
 <translation id="141720836055413739">Nalaganje ni mogoče.  Uporabite drugo obliko datoteke.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Odstrani aplikacijo}one{Odstrani aplikacije}two{Odstrani aplikacije}few{Odstrani aplikacije}other{Odstrani aplikacije}}</translation>
 <translation id="1419086691207546433">Dodajte razširitve, če želite ostati organizirani, poenostaviti opravila in izboljšati brskanje</translation>
@@ -7555,6 +7556,7 @@ To lahko vključuje podatke o nameščeni programski opremi, datotekah, brskalni
 <translation id="9207434080086272167">Sončno</translation>
 <translation id="9207990187617864000">umetna, inteligenca, pisanje, pomoč, pomočnik, iskanje, klepet, poizvedba, poziv, Gemini, umetna inteligenca, UI</translation>
 <translation id="9212565256020141627">Slike ni bilo mogoče deliti z Geminijem. Poskusite znova ali uporabite drugo sliko.</translation>
+<translation id="9213433120051936369">Prilagajanje videza</translation>
 <translation id="9215293857209265904">Razširitev »<ph name="EXTENSION_NAME" />« je dodana</translation>
 <translation id="9218430445555521422">Nastavi kot privzeto</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (aplikacija ni podprta)</translation>

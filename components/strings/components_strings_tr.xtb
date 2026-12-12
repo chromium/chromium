@@ -858,6 +858,7 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="2413528052993050574">Bu sunucu <ph name="DOMAIN" /> olduğunu kanıtlayamadı. Güvenlik sertifikası iptal edilmiş olabilir. Bu durum, bir yanlış yapılandırmadan veya bağlantıya müdahale eden bir saldırgandan kaynaklanıyor olabilir.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Koyu</translation>
+<translation id="2425492359998362660">İmzasız</translation>
 <translation id="2429702686644080813">Videonuzu kaydetmek için oturum açın</translation>
 <translation id="2429716554270894715">Kumaş (Su Geçirmez)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> ana makinesinin tüm <ph name="PROTOCOL" /> bağlantılarını açmasına izin verilsin mi?</translation>
@@ -1021,6 +1022,7 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="2679659833697380">Bilgileriniz cihazınıza kaydedilir</translation>
 <translation id="2683195745483370038">Diğer sonuç bulundu</translation>
 <translation id="2686919536310834199">Yazmama yardım et özelliği hakkında geri bildirim gönderin.</translation>
+<translation id="2687416458665007743">Daha fazla bilgi edinmek ve yönetmek için ayarlara gidin</translation>
 <translation id="2687555958734450033">En uygun</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Evet, devam et</translation>
@@ -1171,6 +1173,7 @@ Aksi halde bu işlem gizlilik ayarlarınız tarafından engellenecek. Buna izin 
 <translation id="2962073860865348475">12 x 18 inç</translation>
 <translation id="2965779286557330949">Yalnızca birkaç saniye kaldı.</translation>
 <translation id="2967098518029543669">Google Hesabınıza kaydedin</translation>
+<translation id="2970246374182665350">Oturumunuz açıkken <ph name="DOMAIN" />, desteklenen sitelerde <ph name="EMAIL" /> işlemini onaylayabilir. Böylece gelen kutunuzu kontrol etmeniz gerekmez. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Yinele</translation>
 <translation id="2974468223369775963">Bu IBAN, Google Hesabınıza kaydedilemedi. Bunun yerine bu cihazdaki Chrome'a kaydedildi. Chrome, bir dahaki sefer bu IBAN'ı kullandığınızda tekrar soracak.</translation>
 <translation id="297667759942911166">Sekme gruplarında ortak çalışma yapın</translation>

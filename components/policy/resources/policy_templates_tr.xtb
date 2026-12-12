@@ -546,6 +546,13 @@ Not: Bu politika yalnızca site ayarları kullanıcı arayüzünden manuel silme
 <translation id="1392703142209771447">Yazıcı kimliğiyle eşleşecek normal ifade.</translation>
 <translation id="1393485621820363363">Etkinleştirilmiş kurumsal cihaz yazıcıları</translation>
 <translation id="1395505489889158859">Kullanıcı adını ve dosya adını yerel yazıcılara göndermeyi etkinleştir</translation>
+<translation id="1395535539622745621">Tarayıcının dinamik olarak dolduracağı yer tutucular içerebilen başlık değeri:
+
+* "${profile_id}": Cihazdaki ilgili tarayıcı profilini temsil eden (tarayıcının profil kimliği hizmeti tarafından oluşturulan) sabit ve benzersiz bir tanımlayıcıyla doldurulur.
+
+* "${accept_language}": Tarayıcının mevcut tercih edilen dilleriyle doldurulur.
+
+* "${is_isolated_mode}": İstek kurumsal İzole Mod profilinden geliyorsa "doğru", aksi takdirde "yanlış" değerini alır. 161 sürümünden itibaren kullanılabilir.</translation>
 <translation id="1395988776118675626">Kerberos için "Şifreyi hatırla" özelliğini etkinleştir</translation>
 <translation id="1396119629372155901">ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes özelliği devre dışı</translation>
 <translation id="1397855852561539316">Arama önerileri için varsayılan arama sağlayıcı URL'si</translation>
@@ -3013,6 +3020,17 @@ Politika, Devre dışı değerine ayarlanır veya ayarlanmadan bırakılırsa ku
       Bu politika ayarlanmadığında veya doğru değerine ayarlandığında PDF görüntüleyici PDF'lere not ekleyebilir.
 
       Bu politika yanlış değerine ayarlandığında PDF görüntüleyici PDF'lere not ekleyemez.</translation>
+<translation id="2768760584140302840">Bu politika, yönetilen bir hesap, içerik alanında oturum açtıktan sonra oluşturulmuş yönetilen profile kullanıcıların mevcut tarama verilerini taşımalarına izin verilip verilmediğini kontrol eder.
+
+Bu politika ayarlanmazsa veya <ph name="USER_OPTIN_DATA_ENUM_NAME" /> değerine ayarlanırsa kullanıcı, mevcut tarama verilerini yönetilen profile taşıyıp taşımayacağını seçebilir. Profil oluşturma iletişim kutusunda onay kutusu görünür ve varsayılan olarak kutunun işareti kaldırılmıştır.
+
+Bu politika, <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> değerine (değer 2) ayarlanırsa kullanıcı, mevcut tarama verilerini yönetilen profile taşıyıp taşımayacağını seçebilir. Profil oluşturma iletişim kutusunda onay kutusu görünür ve varsayılan olarak işaretlidir. Bu seçeneğe yalnızca yönetilen cihazlarda izin verilir ve seçenek yalnızca makine düzeyinde yapılandırıldığında geçerli olur. Oturum açan hesap için kullanıcı düzeyinde yapılandırılmasının etkisi yoktur.
+
+Bu politika, <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> değerine (değer 3) ayarlanırsa kullanıcı, mevcut tarama verilerini yönetilen profile taşıyamaz. Profil oluşturma iletişim kutusunda onay kutusu görünmez.
+
+Mevcut tarama verilerini yönetilen profile taşımak, mevcut profilin yönetileceği anlamına gelir. Yeni profil oluşturulmaz.
+
+Mevcut tarama verilerinin yönetilen profile taşınmaması, yeni ve temiz bir profilin oluşturulacağı anlamına gelir. Mevcut tarama verileri, kullanıcının profil seçici aracılığıyla erişebileceği yönetilmeyen bir profilde kalır.</translation>
 <translation id="2769952903507981510">Uzaktan erişim ana makineleri için gerekli alan adını yapılandır</translation>
 <translation id="2770376586681635746">Kullanıcının Kerberos hesapları ekleyip ekleyemeyeceğini kontrol eder.
 
@@ -5346,6 +5364,13 @@ Geçerli site URL kalıpları hakkında ayrıntılı bilgi için https://chromee
 
 Bu politika ayarlanmazsa tüm siteler için genel varsayılan değer kullanılır. Bu değer, ayarlanması halinde <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (varsayılan boşta kalma algılama ayarı) politikasıyla, aksi takdirde kullanıcının kişisel yapılandırmasıyla belirlenir.</translation>
 <translation id="4248277954659222481">URL kalıpları izin verilenler listesinde medyanın otomatik olarak oynatılmasına izin ver</translation>
+<translation id="4248722430554973477">Politikayı Doğru değerine ayarlamak, <ph name="PRODUCT_NAME" /> ürününün her zaman başlangıçta varsayılan tarayıcı olup olmadığını denetlemesini ve mümkünse kendini otomatik olarak kaydetmesini sağlar. Politikayı Yanlış değerine ayarlamak, <ph name="PRODUCT_NAME" /> ürününün varsayılan olup olmadığını kontrol etmesini durdurup bu seçenek için kullanıcı denetimlerini kapatır.
+
+      Politikanının ayarlanmadan bırakılması, <ph name="PRODUCT_NAME" /> ürününün varsayılan olup olmadığını ve varsayılan değilse kullanıcı bildirimlerinin gösterilip gösterilmeyeceğini kullanıcının denetlemesine izin verdiği anlamına gelir.
+
+      Not: <ph name="MS_WIN_NAME" /> yöneticileri için bu ayar yalnızca Windows 7 çalıştıran makinelerde etkinleştirilebilir. Daha yeni sürümlerde <ph name="PRODUCT_NAME" /> ürününü <ph name="HTTPS_PROTOCOL" /> ve <ph name="HTTP_PROTOCOL" /> protokollerinin (ve isteğe bağlı olarak <ph name="FTP_PROTOCOL" /> protokolünün ve diğer dosya biçimlerinin) işleyicisi haline getiren bir "varsayılan uygulama ilişkilendirmeleri" dosyası dağıtmanız gerekir. Chrome Yardım'a (https://support.google.com/chrome?p=make_chrome_default_win) bakın.
+
+      <ph name="ANDROID_NAME" /> üzerinde <ph name="PRODUCT_NAME" />, kendisini otomatik olarak varsayılan tarayıcı olarak kaydedemez. Politika, Doğru değerine ayarlanırsa <ph name="PRODUCT_NAME" />, ilk çalıştırmadan sonra varsayılan tarayıcı olarak ayarlanmasına yönelik istemleri otomatik olarak göstermez. Politika, Yanlış değerine ayarlanırsa ilk çalıştırma da dahil olmak üzere <ph name="PRODUCT_NAME" /> ürününü varsayılan tarayıcı olarak ayarlamaya yönelik tüm istemler devre dışı bırakılır. Ayrıca ayarlarda ve uygulama menüsünde bu seçeneğin kullanıcı denetimleri gizlenir. Yönetilen cihazlarda varsayılan tarayıcıyı ayarlamak için <ph name="ANDROID_NAME" /> yönetim çözümünüzün varsayılan uygulama politikalarını kullanın.</translation>
 <translation id="4250680216510889253">Hayır</translation>
 <translation id="4251370222792468420">Chrome, iOS'te bazı karma içerik (HTTPS sitesinde HTTP) alt kaynaklarını yükseltmeye çalışır.
 Ayrıntılar için https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md sayfasına göz atın.
@@ -5622,6 +5647,23 @@ Bu politikayı ayarlarsanız kullanıcılar <ph name="PRODUCT_NAME" /> ürünün
 <translation id="4447668084338250480">İntranet Yönlendirme Davranışı</translation>
 <translation id="4449469846627734399">Güç tüketimi en üst düzeydeyken pil kullanımına geçilecek gün yapılandırmasını ayarla</translation>
 <translation id="4449545651113180484">Ekranı saat yönünde 270 derece döndür</translation>
+<translation id="4451614606665615389"><ph name="PRODUCT_NAME" /> tarafından proxy yapılandırmalarını dinamik olarak getirmek için kullanılacak olan temel hazırlık alanlarının (PvD'ler) listesini yapılandırır.
+
+Bu politika, RFC 8801'de ("Discovering Provisioning Domain Names and Data") tanımlanan temel hazırlık alanlarını temsil eden alan adlarını liste halinde belirtmenize olanak tanır. Alan adlarına isteğe bağlı olarak bağlantı noktası eklenebilir (ör. "api.prod.securegateway.goog:443"). Tarayıcı, her PvD için "https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd" şeklindeki iyi bilinen uç nokta yoluna bir HTTPS isteği göndererek ilgili JSON yapılandırmasını çözümler.
+
+Listedeki her giriş şunları belirtir:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: Temel hazırlık alanının, URL şeması (ör. "https://") veya yol içermeyen alan adı biçimindeki tanımlayıcısı (isteğe bağlı olarak ":port" sonekiyle).
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: İsteğe bağlı kimlik doğrulama yapılandırması. Yapılandırılmazsa veya "none" değerine ayarlanırsa kimlik doğrulama yapılmaz. "profile_bearer_token" olarak ayarlandığında tarayıcı, oturum açılmış ana hesap için belirtilen kapsamda bir OAuth2 erişim jetonu alır ve bunu "Authorization" başlığına "Bearer" jetonu olarak ekler.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: PvD uç noktası sorgulanırken dahil edilecek isteğe bağlı özel HTTP üstbilgisi listesi. Bu başlıklara "profile_id", "accept_language" veya "is_isolated_mode" gibi dinamik değerler yerleştirilebilir. "profile_id", cihazdaki tarayıcı profilinin sabit ve benzersiz tanımlayıcısını temsil ederek yapılandırmaların profil bazında hedeflenmesini sağlar. "accept_language", tarayıcının tercih edilen dillerini temsil eder. "is_isolated_mode", 161 sürümünden itibaren kullanılabilir ve isteğin kurumsal İzole Mod profilinden gelip gelmediğine bağlı olarak "doğru" veya "yanlış" değerini alır.
+
+Getirilen yapılandırmalar, RFC 8801 şemasına göre ayrıştırılır. PvD'nin JSON yükünden yalnızca proxy yapılandırmasıyla ilgili yönlendirme kuralları ve proxy'ler uygulanır. Bu politika ayarlanmazsa hiçbir temel hazırlık alanı sorgulanmaz veya proxy yapılandırmalarını getirmek için kullanılmaz.
+
+Bu politika ancak kullanıcı tarayıcıyla ilişkiliyse, tarayıcı yönetilmiyorsa veya <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> politikası makine düzeyinde 1 değerine ayarlanmışsa kullanıcı düzeyinde ayarlanabilir. Platform tarafından yönetilen Android cihazlarda (EMM aracılığıyla yönetilen iş profili veya tümüyle yönetilen cihazlar) ve iOS cihazlarda (MDM tarafından yönetilen) kullanıcı kapsamlı <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> için şu koşullardan biri gerekir: Chrome Tarayıcı Bulut Yönetimi kullanıcı ilişkilendirmesi veya <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> politikasının makine düzeyinde 1 değerine ayarlanması.
+
+Bu politika, normal profiller ve Kurumsal İzole Mod profilleri için geçerlidir. "profile_bearer_token" kimlik doğrulaması kullanan yapılandırmalar da dahil olmak üzere Gizli mod, misafir profilleri veya Android'deki geçici özel sekmeler için geçerli değildir. Yöneticiler, kullanıcıların yapılandırılmış temel hazırlık alanlarını atlamasını önlemek için <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> politikasını yapılandırarak Gizli modu ve <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> politikasını yapılandırarak misafir profillerini devre dışı bırakabilir. Gizli modun devre dışı bırakılması, Android'deki geçici özel sekmeleri engellemez.</translation>
 <translation id="4452653762766030431">ChromeOS için Ağ Dosya Paylaşımı'nın kullanılabilirliğini kontrol eder</translation>
 <translation id="445270821089253489">Ne tür kullanıcı ve cihaz bilgilerinin rapor edileceğini kontrol eder.</translation>
 <translation id="4453913621209182880">Yalnızca arka plan grafikleriyle yazdırmaya izin ver</translation>
@@ -8314,6 +8356,7 @@ Politika, Yanlış değerine ayarlanırsa öğretmenler bu özelliğe erişemez.
 <translation id="6075316301208933536"><ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" />, <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" /> olarak ayarlanırsa <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> ayarı, şarj yüzdesine göre pilin şarj edilmesinin ne zaman duracağını özelleştirir. <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" />, <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> değerinin en az yüzde 5 altında olmalıdır.
 
       Politika ayarlanmadan bırakılırsa <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> pil şarj modu uygulanır.</translation>
+<translation id="6075775203983932320">Temel hazırlık alanının, URL şeması veya yol içermeyen alan adı biçimindeki PvD kimliği (isteğe bağlı olarak ":port" ile). PvD'nin tam URL'si https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd olur.</translation>
 <translation id="6077759101739558312">Politika, Etkin değerine ayarlanırsa Güvenli Tarama, belirttiğiniz alan adlarına güvenir. Bu alan adlarında kimlik avı, kötü amaçlı yazılım veya istenmeyen yazılım gibi tehlikeli kaynakların bulunup bulunmadığı kontrol edilmez. Güvenli Tarama'nın indirme işlemlerine yönelik koruma hizmeti (iOS'te desteklenmez), bu alanlarda barındırılan dosyaların indirilmesini kontrol etmez. Şifre koruma hizmeti, şifre yeniden kullanımını kontrol etmez.
 
 Politika ayarlanmadan bırakılırsa varsayılan Güvenli Tarama koruması tüm kaynaklar için geçerli olur.
@@ -8607,6 +8650,13 @@ Ayrıntılı bilgi için https://developer.chrome.com/blog/immutable-document-do
 <translation id="626942726350419209">Tüm sitelerin otomatik olarak birden fazla dosya indirmesine izin ver</translation>
 <translation id="6270615143812355589">Ses girişini etkinleştir</translation>
 <translation id="6270791075656665237">QUIC'ye izin verme</translation>
+<translation id="627113547395002135">Bellekten tasarruf etmek için sekmelerin silinmeye başlamasından önce (sekme tarafından kullanılan bellek serbest kalır ve sekmeye geçiş yapıldığında sekmenin yeniden yüklenmesi gerekir) tek bir <ph name="PRODUCT_NAME" /> örneğinin kullanabileceği bellek miktarını yapılandırır.
+
+      Politika ayarlanırsa tarayıcı, sınır geçildikten sonra bellekten tasarruf etmek için sekmeleri silmeye başlar. Bununla birlikte, tarayıcının her zaman sınırın altında çalışacağına dair herhangi bir garanti yoktur. 1024'ün altındaki değerler 1024'e yuvarlanır.
+
+      Bu politika ayarlanmazsa tarayıcı yalnızca makinesindeki fiziksel bellek miktarının düştüğünü algıladığında bellekten tasarruf etmeye çalışır.
+
+      <ph name="LINUX_OS_NAME" /> üzerinde bellek kullanımı, işlemler genelinde özel bellekte kaplanan toplam yer olarak ölçülür (<ph name="PRODUCT_NAME" /> Görev Yöneticisi'ndeki ölçümle eşleşir). <ph name="MS_WIN_NAME" /> ve <ph name="MAC_OS_NAME" /> üzerinde ise işlem başına yerleşik küme boyutlarının toplamı olarak ölçülür.</translation>
 <translation id="6273015149273504999">
       Kullanıcı etkileşimi olmadan giriş ekranında sessizce yüklenen ve kullanıcı tarafından yüklemesi kaldırılamayan veya devre dışı bırakılamayan uygulama ve uzantıların bir listesini belirtir.
 

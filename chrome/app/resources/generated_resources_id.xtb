@@ -384,6 +384,7 @@ Periksa sandi Anda kapan saja di <ph name="GOOGLE_PASSWORD_MANAGER" />.</transla
 <translation id="1411400282355634827">Reset semua izin perangkat Bluetooth?</translation>
 <translation id="1414315029670184034">Jangan izinkan situs menggunakan kamera Anda</translation>
 <translation id="1415708812149920388">Akses baca papan klip ditolak</translation>
+<translation id="1417092723421264764">Halaman saat ini</translation>
 <translation id="141720836055413739">Tidak dapat mengupload.  Coba format file lain.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Hapus aplikasi}other{Hapus aplikasi}}</translation>
 <translation id="1419086691207546433">Tambahkan ekstensi untuk tetap teratur, menyederhanakan tugas, dan meningkatkan pengalaman menjelajah Anda</translation>
@@ -7548,6 +7549,7 @@ Informasi ini dapat mencakup informasi tentang software yang diinstal, file, bro
 <translation id="9207434080086272167">Cerah</translation>
 <translation id="9207990187617864000">kecerdasan, buatan, penulisan, dukungan, bantuan, penelusuran, asisten, chat, kueri, perintah, Gemini, AI</translation>
 <translation id="9212565256020141627">Tidak dapat membagikan gambar ke Gemini. Coba lagi atau gunakan gambar lain.</translation>
+<translation id="9213433120051936369">Sesuaikan tampilan</translation>
 <translation id="9215293857209265904">"<ph name="EXTENSION_NAME" />" ditambahkan</translation>
 <translation id="9218430445555521422">Jadikan default</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (aplikasi tidak didukung)</translation>

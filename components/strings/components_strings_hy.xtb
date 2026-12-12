@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Այս սերվերը չի կարող ապացուցել, որ <ph name="DOMAIN" /> է: Դրա անվտանգության վկայականը, հավանաբար, հետ է կանչվել: Պատճառը կարող է լինել սխալ կազմաձևումը կամ կապակցման խափանումը հարձակվողի կողմից:</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Մուգ</translation>
+<translation id="2425492359998362660">Չստորագրված</translation>
 <translation id="2429702686644080813">Մուտք գործեք՝ ձեր տեսանյութը պահելու համար</translation>
 <translation id="2429716554270894715">Գործվածք (ջրակայուն)</translation>
 <translation id="2436186046335138073">Թույլատրե՞լ <ph name="HANDLER_HOSTNAME" />-ին բացել <ph name="PROTOCOL" /> հաղորդակարգի բոլոր հղումները:</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Տեղեկությունները պահվում են ձեր սարքում</translation>
 <translation id="2683195745483370038">Այլ արդյունքներ</translation>
 <translation id="2686919536310834199">Կարծիք ուղարկեք «Օգնիր ինձ գրել» գործառույթի մասին</translation>
+<translation id="2687416458665007743">Իմանալ ավելին և կառավարել կարգավորումներում</translation>
 <translation id="2687555958734450033">Լավագույն տարբերակ</translation>
 <translation id="2688186765492306706">500 x 760 մմ</translation>
 <translation id="2688969097326701645">Այո, շարունակել</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 դյույմ</translation>
 <translation id="2965779286557330949">Մի քանի վայրկյան էլ սպասեք...</translation>
 <translation id="2967098518029543669">պահեք այն ձեր Google հաշվում</translation>
+<translation id="2970246374182665350">Երբ մուտք եք գործել հաշիվ, <ph name="DOMAIN" /> կայքը կարող է հաստատել <ph name="EMAIL" /> հասցեն աջակցվող կայքերում, այնպես որ ձեզ հարկավոր չի լինի ստուգել ձեր էլփոստը։ <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Վերարկել</translation>
 <translation id="2974468223369775963">Չհաջողվեց պահել IBAN համարը ձեր Google հաշվում։ Փոխարենը այն պահվել է Chrome-ում՝ այս սարքում։ Chrome-ը կառաջարկի կրկնել փորձը, երբ դուք նորից օգտագործեք այս IBAN համարը։</translation>
 <translation id="297667759942911166">Համագործակցեք ներդիրների խմբերում</translation>

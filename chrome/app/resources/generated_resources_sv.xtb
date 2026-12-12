@@ -384,6 +384,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1411400282355634827">Vill du återställa alla behörigheter för Bluetooth-enheter?</translation>
 <translation id="1414315029670184034">Tillåt inte att webbplatser använder kameran</translation>
 <translation id="1415708812149920388">Läsbehörighet till Urklipp nekades</translation>
+<translation id="1417092723421264764">Aktuell sida</translation>
 <translation id="141720836055413739">Det gick inte att ladda upp.  Testa med ett annat filformat.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Ta bort appen}other{Ta bort appar}}</translation>
 <translation id="1419086691207546433">Lägg till tillägg för att hålla ordning, förenkla uppgifter och förbättra din surfning</translation>
@@ -7557,6 +7558,7 @@ Detta kan omfatta information om installerad mjukvara, filer, webbläsaren, enhe
 <translation id="9207434080086272167">Solig</translation>
 <translation id="9207990187617864000">artificiell, intelligens, skriv, hjälp, hjälpare, sök, assistent, chatt, fråga, prompt, Gemini, AI</translation>
 <translation id="9212565256020141627">Det gick inte att dela bilden med Gemini. Försök igen eller försök med en annan bild.</translation>
+<translation id="9213433120051936369">Anpassa utseendet</translation>
 <translation id="9215293857209265904"><ph name="EXTENSION_NAME" /> har lagts till</translation>
 <translation id="9218430445555521422">Ange som standard</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (appen stöds inte)</translation>

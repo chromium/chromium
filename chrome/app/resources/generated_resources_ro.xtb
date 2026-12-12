@@ -384,6 +384,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1411400282355634827">Resetezi toate permisiunile pentru dispozitivul Bluetooth?</translation>
 <translation id="1414315029670184034">Nu permite site-urilor să utilizeze camera</translation>
 <translation id="1415708812149920388">Accesul de citire la clipboard este interzis</translation>
+<translation id="1417092723421264764">Pagina actuală</translation>
 <translation id="141720836055413739">Încărcarea nu a reușit.  Încearcă alt format de fișier.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Elimină aplicația}few{Elimină aplicații}other{Elimină aplicații}}</translation>
 <translation id="1419086691207546433">Adaugă extensii ca să te organizezi, să simplifici activitățile și să-ți îmbunătățești navigarea</translation>
@@ -7535,6 +7536,7 @@ Aici pot fi incluse informații despre software-ul instalat, fișiere, browser, 
 <translation id="9207434080086272167">Însorit</translation>
 <translation id="9207990187617864000">artificială, inteligență, scris, ajutor, asistent, căutare, chat, solicitare, interogare, Gemini, AI</translation>
 <translation id="9212565256020141627">Imaginea nu a putut fi trimisă către Gemini. Încercați din nou sau folosiți altă imagine.</translation>
+<translation id="9213433120051936369">Personalizează aspectul</translation>
 <translation id="9215293857209265904">S-a adăugat „<ph name="EXTENSION_NAME" />”</translation>
 <translation id="9218430445555521422">Setează ca prestabilit</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (aplicație neacceptată)</translation>

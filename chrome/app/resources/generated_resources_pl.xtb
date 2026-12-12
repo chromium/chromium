@@ -384,6 +384,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1411400282355634827">Zresetować wszystkie uprawnienia urządzenia Bluetooth?</translation>
 <translation id="1414315029670184034">Nie zezwalaj witrynom na używanie kamery</translation>
 <translation id="1415708812149920388">Brak uprawnień do odczytu zawartości schowka</translation>
+<translation id="1417092723421264764">Bieżąca strona</translation>
 <translation id="141720836055413739">Nie udało się przesłać.  Spróbuj użyć innego formatu pliku.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Usuń aplikację}few{Usuń aplikacje}many{Usuń aplikacje}other{Usuń aplikacje}}</translation>
 <translation id="1419086691207546433">Dodaj rozszerzenia, aby utrzymać porządek, uprościć zadania i ulepszyć przeglądanie</translation>
@@ -7518,6 +7519,7 @@ Mogą one obejmować informacje o zainstalowanym oprogramowaniu, plikach, przeg
 <translation id="9207434080086272167">Słoneczny</translation>
 <translation id="9207990187617864000">sztuczna inteligencja, pisanie, pomoc, pomocnik, wyszukiwanie, asystent, czat, zapytanie, prompt, Gemini, AI</translation>
 <translation id="9212565256020141627">Nie udało się udostępnić obrazu w Gemini. Spróbuj ponownie lub prześlij inny obraz.</translation>
+<translation id="9213433120051936369">Dostosuj wygląd</translation>
 <translation id="9215293857209265904">Dodano „<ph name="EXTENSION_NAME" />”</translation>
 <translation id="9218430445555521422">Ustaw jako opcję domyślną</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (nieobsługiwana aplikacja)</translation>

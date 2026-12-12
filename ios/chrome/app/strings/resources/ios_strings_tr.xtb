@@ -382,7 +382,6 @@
 <translation id="2096716221239095980">Tüm verileri sil</translation>
 <translation id="2097502812000646256">Bu siteden ayrıldığınızda <ph name="SITE_DOMAIN" /> izinleri kapalı ayarına sıfırlanır.</translation>
 <translation id="2102396546234652240">Sitelerin mikrofonumu kullanmasına izin verme</translation>
-<translation id="2104436223719117661">Trend olan aramalar</translation>
 <translation id="21133533946938348">Sekmeyi Sabitle</translation>
 <translation id="2113761902638026426">Gemini'ın <ph name="SITE_DOMAIN" /> adresine gitmesine izin verilsin mi?</translation>
 <translation id="2117650889962717098">Gizli moda geçerek tarama işlemlerinizi gizli tutun</translation>
@@ -647,6 +646,7 @@
 <translation id="2965594942405840553">Bu işlem geri alınamaz</translation>
 <translation id="2969979262385602596">Oturum açılamadı. Daha sonra tekrar deneyin.</translation>
 <translation id="2975761176769946178">URL girilmesi zorunludur</translation>
+<translation id="2976021065742004496">Alışveriş ve plan yapın, sayfanızdaki her şey hakkında soru sorun</translation>
 <translation id="297667759942911166">Sekme gruplarında ortak çalışma yapın</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" /> uygulamasına geri dön</translation>
 <translation id="298696743524648170">Chrome'da Gemini'ı kullanmak için Chrome'da Google Hesabınızla oturum açın</translation>
@@ -1022,6 +1022,7 @@
 <translation id="422477017457571619">Tarama verilerinizin Google'a gönderilmesi aracılığıyla tehlikeli siteler, indirmeler ve uzantılara karşı anlık, yapay zeka destekli koruma</translation>
 <translation id="4231395118547300571">Güvenlik Kontrolü bildirimleri açıldı</translation>
 <translation id="4232817129213135694">Bu cihaz için geçiş anahtarları oluşturun</translation>
+<translation id="4235373062340853035">Sayfanızda istediğiniz konuda soru sorun</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />Varsayılan Tarayıcı Uygulaması<ph name="END_BOLD" />'na dokunun.</translation>
 <translation id="424063167283213501">Known Traveler Number'ı kaydedin</translation>
 <translation id="4241893428331130998">Kaydedilmiş şifre veya geçiş anahtarı yok</translation>
@@ -1470,6 +1471,7 @@ Handoff'un ayrıca, Ayarlar'ın Genel bölümünde de etkinleştirilmesi ve ciha
 <translation id="5613297089029360427">En güncel tarihe göre sırala</translation>
 <translation id="561349411957324076">Tamamlandı</translation>
 <translation id="5614553682702429503">Şifre kaydedilsin mi?</translation>
+<translation id="5614666236296939157">Otomatik arama</translation>
 <translation id="5617769621178348890">Dosyalar uygulamasında aç</translation>
 <translation id="5619871095170816857">Bu kart, senkronize edilmiş tüm cihazlarınızda son 24 saat içinde en son kullandığınız açık sekmeyi gösterir.</translation>
 <translation id="5624120631404540903">Şifreleri yönetin</translation>
@@ -1980,6 +1982,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="7154417656353909837">Adresleri kaldır</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Tüm cihazlardaki yer işaretleriniz, geçmişiniz ve diğer öğelerinizi senkronize edin</translation>
+<translation id="7164359352230417740">Birden fazla sekmedeki içerikleri karşılaştırıp özetleyin</translation>
 <translation id="7165323152084385463">Araç şasi numarası</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" />, bu siteyi her ziyaret ettiğinizde kameranızı kullanabilir</translation>
 <translation id="7173114856073700355">Ayarları Aç</translation>
@@ -2336,6 +2339,7 @@ Bilgisayarınızdan devam etmek için <ph name="OTHER_EMAIL" /> hesabına geçin
 <translation id="8233237502828137700">Banner tanıtımı kapat</translation>
 <translation id="823339794112333264">Mikrofonu aç</translation>
 <translation id="8244387390464017490">Yeni sekmeyi özelleştir</translation>
+<translation id="824542549449245880">Gemini'ı kapat</translation>
 <translation id="8250920743982581267">Dokümanlar</translation>
 <translation id="8258734532103758067">Verilerimi dışa aktardım</translation>
 <translation id="8258999165172757081">Eklendi</translation>

@@ -384,6 +384,7 @@ Du kan til enhver tid tjekke dine adgangskoder i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="1411400282355634827">Vil du nulstille alle Bluetooth-enhedstilladelser?</translation>
 <translation id="1414315029670184034">Tillad ikke, at websites anvender dit kamera</translation>
 <translation id="1415708812149920388">Læseadgang til udklipsholderen blev afvist</translation>
+<translation id="1417092723421264764">Aktuel side</translation>
 <translation id="141720836055413739">Det er ikke muligt at uploade.  Prøv et andet filformat.</translation>
 <translation id="1417428793154876133">{NUM_APPS,plural, =1{Fjern app}one{Fjern app}other{Fjern apps}}</translation>
 <translation id="1419086691207546433">Tilføj udvidelser for at bevare overblikket, forenkle opgaver og forbedre din browseroplevelse</translation>
@@ -7553,6 +7554,7 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="9207434080086272167">Sol</translation>
 <translation id="9207990187617864000">kunstig, intelligens, skrive, hjælp, hjælper, søg, assistent, chat, forespørgsel, prompt, Gemini, AI</translation>
 <translation id="9212565256020141627">Billedet kunne ikke deles med Gemini. Prøv igen, eller vælg et andet billede.</translation>
+<translation id="9213433120051936369">Tilpas udseende</translation>
 <translation id="9215293857209265904">"<ph name="EXTENSION_NAME" />" er tilføjet</translation>
 <translation id="9218430445555521422">Angiv som standard</translation>
 <translation id="9218842937876577955"><ph name="APP_NAME" /> (ikke-understøttet app)</translation>

@@ -858,6 +858,7 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="2413528052993050574">Este servidor não conseguiu provar que é <ph name="DOMAIN" />. O certificado de segurança pode ter sido revogado. Isso pode ser causado por uma configuração incorreta ou pela interceptação da sua conexão por um invasor.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Escuro</translation>
+<translation id="2425492359998362660">Sem assinatura</translation>
 <translation id="2429702686644080813">Faça login para salvar seu vídeo</translation>
 <translation id="2429716554270894715">Tecido (à prova d'água)</translation>
 <translation id="2436186046335138073">Permitir que <ph name="HANDLER_HOSTNAME" /> abra todos os links de <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="2679659833697380">Suas informações são salvas no dispositivo</translation>
 <translation id="2683195745483370038">Outros resultados encontrados</translation>
 <translation id="2686919536310834199">Enviar feedback para a opção "Me ajude a escrever".</translation>
+<translation id="2687416458665007743">Saiba mais e gerencie nas configurações</translation>
 <translation id="2687555958734450033">Melhor ajuste</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Sim, continuar</translation>
@@ -1171,6 +1173,7 @@ Se não fizer isso, a permissão será bloqueada pelas configurações de privac
 <translation id="2962073860865348475">12 x 18 pol.</translation>
 <translation id="2965779286557330949">Só mais alguns segundos…</translation>
 <translation id="2967098518029543669">Salve a senha na sua Conta do Google</translation>
+<translation id="2970246374182665350">Enquanto o login estiver feito, <ph name="DOMAIN" /> pode confirmar <ph name="EMAIL" /> em sites compatíveis para que você não precise verificar sua caixa de entrada. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Refazer</translation>
 <translation id="2974468223369775963">Não foi possível salvar o IBAN na sua Conta do Google. Ele foi salvo no Chrome neste dispositivo. O Chrome vai perguntar de novo na próxima vez que você usar esse IBAN.</translation>
 <translation id="297667759942911166">Colaborar em grupos de guias</translation>

@@ -382,7 +382,6 @@
 <translation id="2096716221239095980">Vymazat všechna data</translation>
 <translation id="2097502812000646256">Až web <ph name="SITE_DOMAIN" /> opustíte, jeho oprávnění se resetují na Vypnuto.</translation>
 <translation id="2102396546234652240">Nepovolovat webům používat mikrofon</translation>
-<translation id="2104436223719117661">Populární vyhledávání</translation>
 <translation id="21133533946938348">Připnout kartu</translation>
 <translation id="2113761902638026426">Povolit Gemini přejít na web <ph name="SITE_DOMAIN" />?</translation>
 <translation id="2117650889962717098">Pokud při procházení chcete mít soukromí, použijte anonymní režim</translation>
@@ -647,6 +646,7 @@
 <translation id="2965594942405840553">Tuto akci nebude možné vrátit zpět</translation>
 <translation id="2969979262385602596">Přihlášení se nezdařilo. Zkuste to znovu později.</translation>
 <translation id="2975761176769946178">Adresa URL je povinná</translation>
+<translation id="2976021065742004496">Nakupujte, plánujte a ptejte se na cokoli na stránce</translation>
 <translation id="297667759942911166">Spolupracujte ve skupinách karet</translation>
 <translation id="2986080119218811913">Zpět do aplikace <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Pokud chcete používat Gemini v Chromu, přihlaste se do Chromu pomocí svého účtu Google</translation>
@@ -1022,6 +1022,7 @@
 <translation id="422477017457571619">Proaktivní ochrana před nebezpečnými weby, soubory ke stažení a rozšířeními založená na umělé inteligenci a odesílání údajů o prohlížení do Googlu</translation>
 <translation id="4231395118547300571">Oznámení bezpečnostní kontroly jsou zapnutá</translation>
 <translation id="4232817129213135694">Nastavení přístupových klíčů pro toto zařízení</translation>
+<translation id="4235373062340853035">Zeptejte se na cokoli na stránce</translation>
 <translation id="4237377247299956313">Klepněte na <ph name="BEGIN_BOLD" />Výchozí prohlížeč<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Uložení čísla prověřeného cestujícího</translation>
 <translation id="4241893428331130998">Nejsou uložena žádná hesla ani přístupové klíče</translation>
@@ -1470,6 +1471,7 @@ Funkce Handoff musí být povolena také v Nastavení v sekci Obecné a zaříze
 <translation id="5613297089029360427">Seřadit od nejnovějších</translation>
 <translation id="561349411957324076">Hotovo</translation>
 <translation id="5614553682702429503">Uložit heslo?</translation>
+<translation id="5614666236296939157">Automatické vyhledávání</translation>
 <translation id="5617769621178348890">Otevřít v aplikaci Soubory</translation>
 <translation id="5619871095170816857">Tato karta zobrazuje vaši naposledy použitou otevřenou kartu ze všech vašich synchronizovaných zařízení za posledních 24 hodin.</translation>
 <translation id="5624120631404540903">Spravovat hesla</translation>
@@ -1980,6 +1982,7 @@ Pokud chcete pokračovat z počítače, přepněte na <ph name="OTHER_EMAIL" />
 <translation id="7154417656353909837">Odstranit adresy</translation>
 <translation id="715826717368497238">Společně ještě lepší</translation>
 <translation id="7161230316646448869">Vaše hesla, historie a další údaje na všech zařízeních</translation>
+<translation id="7164359352230417740">Nechte si porovnat a shrnout obsah z několika karet</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">Web <ph name="SITE_DOMAIN" /> má povoleno používat váš fotoaparát, kdykoli ho navštívíte</translation>
 <translation id="7173114856073700355">Otevřít nastavení</translation>
@@ -2336,6 +2339,7 @@ Kdykoli můžete začít znovu.</translation>
 <translation id="8233237502828137700">Zavřít propagační banner</translation>
 <translation id="823339794112333264">Zapnout mikrofon</translation>
 <translation id="8244387390464017490">Upravit stránku nová karta</translation>
+<translation id="824542549449245880">Zavřít Gemini</translation>
 <translation id="8250920743982581267">Dokumenty</translation>
 <translation id="8258734532103758067">Svá data jsem exportoval(a)</translation>
 <translation id="8258999165172757081">Přidáno</translation>

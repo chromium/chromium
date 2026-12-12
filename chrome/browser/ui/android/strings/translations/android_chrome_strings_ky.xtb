@@ -942,6 +942,7 @@ Google аккаунтуңуздун башка Google кызматтарынан
 <translation id="4628972300801601502">360° Стереоскопиялык</translation>
 <translation id="4634124774493850572">Сырсөздү колдонуу</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 сырсөз жана башка нерселер ушул түзмөккө гана сакталды. Аларды башка түзмөктөрдө колдонуу үчүн Google аккаунтуңузда сактаңыз.}other{# сырсөз жана башка нерселер ушул түзмөккө гана сакталды. Аларды башка түзмөктөрдө колдонуу үчүн Google аккаунтуңузда сактаңыз.}}</translation>
+<translation id="4634967805680719927">Gemini менен Chrome'го камераңызды колдонууга уруксат бериңиз</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 уурдалган сырсөз бар}other{# уурдалган сырсөз бар}}</translation>
 <translation id="4641919525231168205">Кийинки бетке өтүү</translation>
 <translation id="4642472735733036929">Бааларга көз салуу токтотулду</translation>
@@ -1044,6 +1045,7 @@ Google аккаунтуңуздун башка Google кызматтарынан
 <translation id="4996042648402406470">Алуу</translation>
 <translation id="4996095658297597226">Сунушталган сырсөздү колдоносузбу?</translation>
 <translation id="4996275162531289114">Google'дун эң коопсуз серептөө куралы</translation>
+<translation id="4999530514893182271">Профилдин сүрөтүн өзгөртүү</translation>
 <translation id="5007392906805964215">Карап көрүү</translation>
 <translation id="5010886807652684893">Визуалдык көрүнүш</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> сайты туташканы жатат</translation>
