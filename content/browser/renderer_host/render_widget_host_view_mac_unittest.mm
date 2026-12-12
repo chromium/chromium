@@ -155,15 +155,18 @@ using testing::Bool;
 @interface MockRenderWidgetHostViewMacDelegate
     : NSObject<RenderWidgetHostViewMacDelegate> {
   BOOL _unhandledWheelEventReceived;
+  AcceptTooltipEvents _acceptsTooltipEvents;
 }
 
 @property(nonatomic) BOOL unhandledWheelEventReceived;
+@property(nonatomic) AcceptTooltipEvents acceptsTooltipEvents;
 
 @end
 
 @implementation MockRenderWidgetHostViewMacDelegate
 
 @synthesize unhandledWheelEventReceived = _unhandledWheelEventReceived;
+@synthesize acceptsTooltipEvents = _acceptsTooltipEvents;
 
 - (void)rendererHandledGestureScrollEvent:(const blink::WebGestureEvent&)event
                                  consumed:(BOOL)consumed {
@@ -670,6 +673,15 @@ class RenderWidgetHostViewMacTest : public RenderViewHostImplTestHarness {
  protected:
   std::string selected_text() const {
     return base::UTF16ToUTF8(rwhv_mac_->GetTextSelection()->selected_text());
+  }
+
+  // Queries the active tooltip on `rwhv_cocoa_`. Relies on ToolTipBaseView
+  // being its own NSViewToolTipOwner (same pattern as NativeWidgetMacTest).
+  NSString* CurrentToolTip() const {
+    return [rwhv_cocoa_ view:rwhv_cocoa_
+            stringForToolTip:0
+                       point:NSZeroPoint
+                    userData:nullptr];
   }
 
   // Waits until at least one input event is sent to the renderer, and returns
@@ -1695,6 +1707,110 @@ TEST_F(RenderWidgetHostViewMacTest, RequestShutdownDuringGotFocusOnSetActive) {
   view->SetActive(true);
   run_loop.Run();
   EXPECT_TRUE(destroyed);
+}
+
+// Verify that resigning key window clears an active tooltip (whether or not the
+// view is first responder), that non-empty tooltips remain suppressed while
+// non-key, and that the bridge cache is reset so a subsequent update with the
+// same text works once the window becomes key again.
+TEST_F(RenderWidgetHostViewMacTest, TooltipClearedWhenWindowResignsKey) {
+  EXPECT_CALL(*host_, Focus()).Times(::testing::AnyNumber());
+  EXPECT_CALL(*host_, Blur()).Times(::testing::AnyNumber());
+
+  // Case 1: View is first responder when the window resigns key.
+  [window_ makeFirstResponder:rwhv_cocoa_];
+  rwhv_mac_->UpdateTooltip(u"Tooltip text");
+  EXPECT_NSEQ(@"Tooltip text", CurrentToolTip());
+
+  // AppKit flips -isKeyWindow to NO before notifying windowDidResignKey:.
+  window_.pretendIsKeyWindow = NO;
+  rwhv_mac_->OnWindowIsKeyChanged(false);
+  EXPECT_NSEQ(nil, CurrentToolTip());
+
+  // Non-empty tooltip updates must still be suppressed while non-key.
+  rwhv_mac_->UpdateTooltip(u"Background tooltip");
+  EXPECT_NSEQ(nil, CurrentToolTip());
+
+  // Becoming key again must allow a subsequent update with the same text to
+  // apply, verifying the bridge's cached tooltip text was cleared as well.
+  window_.pretendIsKeyWindow = YES;
+  rwhv_mac_->OnWindowIsKeyChanged(true);
+  rwhv_mac_->UpdateTooltip(u"Tooltip text");
+  EXPECT_NSEQ(@"Tooltip text", CurrentToolTip());
+
+  // Case 2: View is not first responder (e.g. focus is outside web contents)
+  // when the window resigns key.
+  [window_ makeFirstResponder:nil];
+  rwhv_mac_->UpdateTooltip(u"Hover tooltip");
+  EXPECT_NSEQ(@"Hover tooltip", CurrentToolTip());
+
+  window_.pretendIsKeyWindow = NO;
+  rwhv_mac_->OnWindowIsKeyChanged(false);
+  EXPECT_NSEQ(nil, CurrentToolTip());
+}
+
+// Verify that mouse-leave paths arriving after the window is no longer key
+// (both an ignored mouse move synthesized into kMouseLeave and a direct
+// NSEventTypeMouseExited) still clear an active tooltip.
+TEST_F(RenderWidgetHostViewMacTest,
+       TooltipClearedOnMouseLeaveAfterWindowResignsKey) {
+  // Path 1: MouseMoved on a non-key window is ignored by
+  // -shouldIgnoreMouseEvent: and forwarded as kMouseLeave.
+  rwhv_mac_->UpdateTooltip(u"Tooltip text");
+  EXPECT_NSEQ(@"Tooltip text", CurrentToolTip());
+
+  window_.pretendIsKeyWindow = NO;
+  [rwhv_cocoa_
+      mouseEvent:cocoa_test_event_utils::MouseEventAtPointInWindow(
+                     NSMakePoint(10, 10), NSEventTypeMouseMoved, window_, 0)];
+  EXPECT_NSEQ(nil, CurrentToolTip());
+
+  // Path 2: Direct NSEventTypeMouseExited on a non-key window.
+  window_.pretendIsKeyWindow = YES;
+  [rwhv_cocoa_
+      mouseEvent:cocoa_test_event_utils::MouseEventAtPointInWindow(
+                     NSMakePoint(10, 10), NSEventTypeMouseMoved, window_, 0)];
+  rwhv_mac_->UpdateTooltip(u"Hover tooltip");
+  EXPECT_NSEQ(@"Hover tooltip", CurrentToolTip());
+
+  window_.pretendIsKeyWindow = NO;
+  [rwhv_cocoa_ mouseEvent:cocoa_test_event_utils::ExitEvent(NSMakePoint(10, 10),
+                                                            window_)];
+  EXPECT_NSEQ(nil, CurrentToolTip());
+}
+
+// Verify that empty tooltip clear requests succeed even when the window is not
+// key (kWhenInKeyWindow) or the application is inactive (kWhenInActiveApp),
+// while non-empty updates remain suppressed.
+TEST_F(RenderWidgetHostViewMacTest,
+       TooltipClearedWhenNonKeyOrInactiveAppReceivesEmptyUpdate) {
+  // Default kWhenInKeyWindow policy.
+  rwhv_mac_->UpdateTooltip(u"Tooltip text");
+  EXPECT_NSEQ(@"Tooltip text", CurrentToolTip());
+
+  window_.pretendIsKeyWindow = NO;
+  rwhv_mac_->UpdateTooltip(std::u16string());
+  EXPECT_NSEQ(nil, CurrentToolTip());
+
+  // kWhenInActiveApp policy with an inactive app.
+  ASSERT_FALSE(NSApp.active);
+  MockRenderWidgetHostViewMacDelegate* view_delegate =
+      [[MockRenderWidgetHostViewMacDelegate alloc] init];
+  rwhv_mac_->SetDelegate(view_delegate);
+
+  window_.pretendIsKeyWindow = YES;
+  rwhv_mac_->UpdateTooltip(u"Active tooltip");
+  EXPECT_NSEQ(@"Active tooltip", CurrentToolTip());
+
+  view_delegate.acceptsTooltipEvents = AcceptTooltipEvents::kWhenInActiveApp;
+  rwhv_mac_->UpdateTooltip(u"Inactive app tooltip");
+  EXPECT_NSEQ(@"Active tooltip", CurrentToolTip());
+
+  rwhv_mac_->UpdateTooltip(std::u16string());
+  EXPECT_NSEQ(nil, CurrentToolTip());
+
+  rwhv_mac_->UpdateTooltip(u"Still inactive");
+  EXPECT_NSEQ(nil, CurrentToolTip());
 }
 
 TEST_F(RenderWidgetHostViewMacTest, LastWheelEventLatencyInfoExists) {

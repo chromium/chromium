@@ -190,13 +190,16 @@ void RenderWidgetHostNSViewBridge::SetTooltipText(
     return;
   }
 
-  AcceptTooltipEvents accept_option = [cocoa_view_ acceptsTooltipEvents];
-  bool accept_events = (accept_option == AcceptTooltipEvents::kWhenInActiveApp)
-                           ? NSApp.isActive
-                           : cocoa_view_.window.keyWindow;
-
-  if (!accept_events) {
-    return;
+  // Clearing is always allowed so a stale tooltip cannot outlive key/active
+  // status (e.g. on resign-key or a subsequent mouse leave).
+  if (!tooltip_text.empty()) {
+    bool accepts_tooltip_events = ([cocoa_view_ acceptsTooltipEvents] ==
+                                   AcceptTooltipEvents::kWhenInActiveApp)
+                                      ? NSApp.isActive
+                                      : cocoa_view_.window.keyWindow;
+    if (!accepts_tooltip_events) {
+      return;
+    }
   }
 
   tooltip_text_ = tooltip_text;
