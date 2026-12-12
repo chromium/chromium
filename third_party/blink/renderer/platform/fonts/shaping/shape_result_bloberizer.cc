@@ -447,6 +447,10 @@ class ClusterStarts {
 
   void Finish(wtf_size_t from, wtf_size_t to) {
     std::sort(cluster_starts_.begin(), cluster_starts_.end());
+    // HarfBuzz reordering (e.g. RTL, GSUB) can emit clusters non-monotonically,
+    // so the last-seen check in Accumulate() may have stored duplicates.
+    auto dup = std::ranges::unique(cluster_starts_);
+    cluster_starts_.erase(dup.begin(), dup.end());
     DCHECK_EQ(std::ranges::adjacent_find(cluster_starts_),
               cluster_starts_.end());
     DVLOG(4) << "  Cluster starts: "
