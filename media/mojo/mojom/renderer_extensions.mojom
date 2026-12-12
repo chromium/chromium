@@ -64,22 +64,22 @@ interface MediaFoundationRendererExtension {
 };
 
 // This interface is used by the browser to determine if there are any renderers
-// actively using the Media Foundation Renderer. The number of Media Foundation
-// Renderers in use is determined by the number of active connections. The
-// remote lives in the renderer process and the receiver lives in the browser
-// process.
-interface MediaFoundationRendererObserver {
+// actively using an external audio renderer that bypasses Chrome's audio
+// service. The number of active external audio renderers is determined by the
+// number of active connections. The remote lives in the renderer process and
+// the receiver lives in the browser process.
+interface ExternalAudioRendererObserver {
 };
 
-// This interface is used to notify the browser that the renderer is using the
-// Media Foundation Renderer which uses MediaFoundation to render audio
-// directly. Live Caption will not work in this case because Chrome is unable
-// to tap into the audio rendering pipeline. The remote lives in the renderer
-// process and the receiver lives in the browser process.
-interface MediaFoundationRendererNotifier {
-  // Notify the browser than a Media Foundation Renderer has been created. The
+// This interface is used to notify the browser that a renderer is rendering
+// audio externally (bypassing Chrome's audio service). Features that require
+// tapping Chrome's audio rendering pipeline, such as Live Caption, will not
+// work in this case. The remote lives in the renderer process and the receiver
+// lives in the browser process.
+interface ExternalAudioRendererNotifier {
+  // Notifies the browser that an external audio renderer has been created. The
   // browser will use this event to notify the user that some features
-  // incompatible with the Media Foundation Renderer may not work.
-  MediaFoundationRendererCreated(
-    pending_receiver<MediaFoundationRendererObserver> observer);
+  // incompatible with external audio rendering may not work.
+  ExternalAudioRendererCreated(
+    pending_receiver<ExternalAudioRendererObserver> observer);
 };

@@ -21,8 +21,8 @@ class CaptionBubbleContext;
 // LINT.IfChange(CaptionBubbleErrorType)
 enum CaptionBubbleErrorType {
   kGeneric = 0,
-  kMediaFoundationRendererUnsupported = 1,
-  kMaxValue = kMediaFoundationRendererUnsupported
+  kExternalAudioRendererUnsupported = 1,
+  kMaxValue = kExternalAudioRendererUnsupported
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/accessibility/enums.xml:CaptionBubbleErrorType)
 

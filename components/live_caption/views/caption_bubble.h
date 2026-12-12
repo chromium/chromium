@@ -254,8 +254,8 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   void AdjustPosition(CaptionBubbleModel::Id model_id,
                       const gfx::Rect& context_rect);
 
-  void MediaFoundationErrorCheckboxPressed();
-  bool HasMediaFoundationError();
+  void UnsupportedRendererErrorCheckboxPressed();
+  bool HasUnsupportedRendererError() const;
 
   void LogSessionEvent(SessionEvent event);
 
@@ -300,13 +300,13 @@ class CaptionBubble : public views::BubbleDialogDelegateView,
   raw_ptr<CaptionBubbleFrameView> frame_;
 
 #if BUILDFLAG(IS_WIN)
-  raw_ptr<views::StyledLabel> media_foundation_renderer_error_text_;
-  raw_ptr<views::ImageView> media_foundation_renderer_error_icon_;
-  raw_ptr<views::View> media_foundation_renderer_error_message_;
+  raw_ptr<views::StyledLabel> unsupported_renderer_error_text_;
+  raw_ptr<views::ImageView> unsupported_renderer_error_icon_;
+  raw_ptr<views::View> unsupported_renderer_error_message_;
 
   // Checkbox the user can use to indicate whether to silence the error message
   // for the origin.
-  raw_ptr<views::Checkbox> media_foundation_renderer_error_checkbox_ = nullptr;
+  raw_ptr<views::Checkbox> unsupported_renderer_error_checkbox_ = nullptr;
 #endif
 
   std::optional<ui::CaptionStyle> caption_style_;

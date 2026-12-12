@@ -31,16 +31,16 @@ MediaFoundationRendererClient::MediaFoundationRendererClient(
     mojo::PendingRemote<RendererExtension> pending_renderer_extension,
     std::unique_ptr<DCOMPTextureWrapper> dcomp_texture_wrapper,
     VideoRendererSink* sink,
-    mojo::PendingRemote<media::mojom::MediaFoundationRendererObserver>
-        media_foundation_renderer_observer)
+    mojo::PendingRemote<media::mojom::ExternalAudioRendererObserver>
+        external_audio_renderer_observer)
     : media_task_runner_(std::move(media_task_runner)),
       media_log_(std::move(media_log)),
       mojo_renderer_(std::move(mojo_renderer)),
       pending_renderer_extension_(std::move(pending_renderer_extension)),
       dcomp_texture_wrapper_(std::move(dcomp_texture_wrapper)),
       sink_(sink),
-      pending_media_foundation_renderer_observer_(
-          std::move(media_foundation_renderer_observer)) {
+      pending_external_audio_renderer_observer_(
+          std::move(external_audio_renderer_observer)) {
   DVLOG_FUNC(1);
 }
 
@@ -71,9 +71,8 @@ void MediaFoundationRendererClient::Initialize(MediaResource* media_resource,
   renderer_extension_.Bind(std::move(pending_renderer_extension_),
                            media_task_runner_);
 
-  media_foundation_renderer_observer_.Bind(
-      std::move(pending_media_foundation_renderer_observer_),
-      media_task_runner_);
+  external_audio_renderer_observer_.Bind(
+      std::move(pending_external_audio_renderer_observer_), media_task_runner_);
 
   // Handle unexpected mojo pipe disconnection such as "mf_cdm" utility process
   // crashed or killed in Browser task manager.

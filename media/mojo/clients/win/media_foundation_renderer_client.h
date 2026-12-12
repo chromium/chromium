@@ -54,8 +54,8 @@ class MediaFoundationRendererClient : public Renderer, public RendererClient {
       mojo::PendingRemote<RendererExtension> pending_renderer_extension,
       std::unique_ptr<DCOMPTextureWrapper> dcomp_texture_wrapper,
       VideoRendererSink* sink,
-      mojo::PendingRemote<media::mojom::MediaFoundationRendererObserver>
-          media_foundation_renderer_observer);
+      mojo::PendingRemote<media::mojom::ExternalAudioRendererObserver>
+          external_audio_renderer_observer);
 
   MediaFoundationRendererClient(const MediaFoundationRendererClient&) = delete;
   MediaFoundationRendererClient& operator=(
@@ -133,10 +133,10 @@ class MediaFoundationRendererClient : public Renderer, public RendererClient {
   raw_ptr<CdmContext> cdm_context_ = nullptr;
   CdmAttachedCB cdm_attached_cb_;
 
-  mojo::PendingRemote<media::mojom::MediaFoundationRendererObserver>
-      pending_media_foundation_renderer_observer_;
-  mojo::Remote<media::mojom::MediaFoundationRendererObserver>
-      media_foundation_renderer_observer_;
+  mojo::PendingRemote<media::mojom::ExternalAudioRendererObserver>
+      pending_external_audio_renderer_observer_;
+  mojo::Remote<media::mojom::ExternalAudioRendererObserver>
+      external_audio_renderer_observer_;
 
   // NOTE: Weak pointers must be invalidated before all other member variables.
   base::WeakPtrFactory<MediaFoundationRendererClient> weak_factory_{this};

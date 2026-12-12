@@ -30,8 +30,8 @@ class MediaFoundationRendererClientFactory : public media::RendererFactory {
       MediaLog* media_log,
       GetDCOMPTextureWrapperCB get_dcomp_texture_wrapper_cb,
       std::unique_ptr<media::MojoRendererFactory> mojo_renderer_factory,
-      mojo::Remote<media::mojom::MediaFoundationRendererNotifier>
-          media_foundation_renderer_notifier);
+      mojo::Remote<media::mojom::ExternalAudioRendererNotifier>
+          external_audio_renderer_notifier);
   ~MediaFoundationRendererClientFactory() override;
 
   std::unique_ptr<media::Renderer> CreateRenderer(
@@ -47,8 +47,8 @@ class MediaFoundationRendererClientFactory : public media::RendererFactory {
 
   GetDCOMPTextureWrapperCB get_dcomp_texture_wrapper_cb_;
   std::unique_ptr<media::MojoRendererFactory> mojo_renderer_factory_;
-  mojo::Remote<media::mojom::MediaFoundationRendererNotifier>
-      media_foundation_renderer_notifier_;
+  mojo::Remote<media::mojom::ExternalAudioRendererNotifier>
+      external_audio_renderer_notifier_;
 };
 
 }  // namespace media

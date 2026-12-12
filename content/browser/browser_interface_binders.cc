@@ -1147,8 +1147,8 @@ void PopulateBinderMapWithContext(
   map->Add<media::mojom::SpeechRecognitionClientBrowserInterface>(
       &EmptyBinderForFrame<
           media::mojom::SpeechRecognitionClientBrowserInterface>);
-  map->Add<media::mojom::MediaFoundationRendererNotifier>(
-      &EmptyBinderForFrame<media::mojom::MediaFoundationRendererNotifier>);
+  map->Add<media::mojom::ExternalAudioRendererNotifier>(
+      &EmptyBinderForFrame<media::mojom::ExternalAudioRendererNotifier>);
   map->Add<media::mojom::MediaPlayerObserverClient>(
       &EmptyBinderForFrame<media::mojom::MediaPlayerObserverClient>);
 #endif

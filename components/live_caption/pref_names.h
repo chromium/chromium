@@ -36,8 +36,9 @@ inline constexpr char kLiveCaptionLanguageCode[] =
 inline constexpr char kLiveCaptionMaskOffensiveWords[] =
     "accessibility.captions.live_caption_mask_offensive_words";
 
-// The list of origins that should not display an error message when using the
-// Media Foundation renderer.
+// The list of origins that should not display an error message when using an
+// unsupported external audio renderer. The persisted pref name retains its
+// historical Media Foundation naming for backward compatibility.
 inline constexpr char kLiveCaptionMediaFoundationRendererErrorSilenced[] =
     "accessibility.captions.live_caption_media_foundation_renderer_error_"
     "silenced";

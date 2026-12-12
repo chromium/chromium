@@ -32,7 +32,7 @@ namespace captions {
 // static
 void LiveCaptionUnavailabilityNotifier::Create(
     content::RenderFrameHost* frame_host,
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier>
         receiver) {
   CHECK(frame_host);
   // The object is bound to the lifetime of |frame_host| and the mojo
@@ -43,10 +43,9 @@ void LiveCaptionUnavailabilityNotifier::Create(
 
 LiveCaptionUnavailabilityNotifier::LiveCaptionUnavailabilityNotifier(
     content::RenderFrameHost& frame_host,
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
-        receiver,
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier> receiver,
     base::SelfDeletingPassKey key)
-    : DocumentService<media::mojom::MediaFoundationRendererNotifier>(
+    : DocumentService<media::mojom::ExternalAudioRendererNotifier>(
           frame_host,
           std::move(receiver),
           key) {
@@ -77,12 +76,12 @@ LiveCaptionUnavailabilityNotifier::~LiveCaptionUnavailabilityNotifier() {
                                               context_.get());
 }
 
-void LiveCaptionUnavailabilityNotifier::MediaFoundationRendererCreated(
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererObserver>
+void LiveCaptionUnavailabilityNotifier::ExternalAudioRendererCreated(
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererObserver>
         observer) {
   observers_.Add(this, std::move(observer));
-  if (ShouldDisplayMediaFoundationRendererError()) {
-    DisplayMediaFoundationRendererError();
+  if (ShouldDisplayUnsupportedRendererError()) {
+    DisplayUnsupportedRendererError();
   }
 }
 
@@ -101,7 +100,7 @@ LiveCaptionUnavailabilityNotifier::GetLiveCaptionController() {
 }
 
 bool LiveCaptionUnavailabilityNotifier::
-    ShouldDisplayMediaFoundationRendererError() {
+    ShouldDisplayUnsupportedRendererError() {
   if (!profile_prefs_->GetBoolean(prefs::kLiveCaptionEnabled))
     return false;
 
@@ -117,30 +116,29 @@ bool LiveCaptionUnavailabilityNotifier::ErrorSilencedForOrigin() {
       .contains(render_frame_host().GetLastCommittedOrigin().Serialize());
 }
 
-void LiveCaptionUnavailabilityNotifier::DisplayMediaFoundationRendererError() {
+void LiveCaptionUnavailabilityNotifier::DisplayUnsupportedRendererError() {
   LiveCaptionController* live_caption_controller = GetLiveCaptionController();
   if (!live_caption_controller)
     return;
 
   // This will trigger the caption bubble to display a message informing the
   // user that Live Caption is unavailable and link them to the settings page
-  // where they can disable the media foundation renderer to enable Live
-  // Caption. The error message may be overwritten if recognition events are
-  // received from another audio stream.
+  // where they can adjust site settings to enable Live Caption. The error
+  // message may be overwritten if recognition events are received from another
+  // audio stream.
   live_caption_controller->OnError(
-      context_.get(),
-      CaptionBubbleErrorType::kMediaFoundationRendererUnsupported,
-      base::BindRepeating(&LiveCaptionUnavailabilityNotifier::
-                              OnMediaFoundationRendererErrorClicked,
-                          weak_factory_.GetWeakPtr()),
+      context_.get(), CaptionBubbleErrorType::kExternalAudioRendererUnsupported,
+      base::BindRepeating(
+          &LiveCaptionUnavailabilityNotifier::OnUnsupportedRendererErrorClicked,
+          weak_factory_.GetWeakPtr()),
       base::BindRepeating(
           &LiveCaptionUnavailabilityNotifier::
-              OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked,
+              OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked,
           weak_factory_.GetWeakPtr()));
 }
 
 void LiveCaptionUnavailabilityNotifier::
-    OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(
+    OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(
         CaptionBubbleErrorType error_type,
         bool checked) {
   PrefService* prefs =
@@ -158,8 +156,7 @@ void LiveCaptionUnavailabilityNotifier::
   }
 }
 
-void LiveCaptionUnavailabilityNotifier::
-    OnMediaFoundationRendererErrorClicked() {
+void LiveCaptionUnavailabilityNotifier::OnUnsupportedRendererErrorClicked() {
   Profile* profile =
       Profile::FromBrowserContext(render_frame_host().GetBrowserContext());
   chrome::ShowSiteSettings(
@@ -168,8 +165,8 @@ void LiveCaptionUnavailabilityNotifier::
 
 void LiveCaptionUnavailabilityNotifier::
     OnSpeechRecognitionAvailabilityChanged() {
-  if (ShouldDisplayMediaFoundationRendererError()) {
-    DisplayMediaFoundationRendererError();
+  if (ShouldDisplayUnsupportedRendererError()) {
+    DisplayUnsupportedRendererError();
   }
 }
 

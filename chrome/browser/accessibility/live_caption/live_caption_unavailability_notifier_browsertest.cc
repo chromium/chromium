@@ -46,17 +46,16 @@ class LiveCaptionUnavailabilityNotifierTest : public LiveCaptionBrowserTest {
 
   void CreateLiveCaptionUnavailabilityNotifier(
       content::RenderFrameHost* frame_host) {
-    mojo::Remote<media::mojom::MediaFoundationRendererNotifier> remote;
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
-        receiver;
+    mojo::Remote<media::mojom::ExternalAudioRendererNotifier> remote;
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier> receiver;
     remote.Bind(receiver.InitWithNewPipeAndPassRemote());
     LiveCaptionUnavailabilityNotifier::Create(frame_host, std::move(receiver));
     remotes_.emplace(frame_host, std::move(remote));
   }
 
-  void MediaFoundationRendererCreated(content::RenderFrameHost* frame_host) {
-    mojo::PendingRemote<media::mojom::MediaFoundationRendererObserver> remote;
-    remotes_[frame_host]->MediaFoundationRendererCreated(
+  void ExternalAudioRendererCreated(content::RenderFrameHost* frame_host) {
+    mojo::PendingRemote<media::mojom::ExternalAudioRendererObserver> remote;
+    remotes_[frame_host]->ExternalAudioRendererCreated(
         remote.InitWithNewPipeAndPassReceiver());
   }
 
@@ -78,7 +77,7 @@ class LiveCaptionUnavailabilityNotifierTest : public LiveCaptionBrowserTest {
 
  private:
   std::map<content::RenderFrameHost*,
-           mojo::Remote<media::mojom::MediaFoundationRendererNotifier>>
+           mojo::Remote<media::mojom::ExternalAudioRendererNotifier>>
       remotes_;
 };
 
@@ -98,7 +97,7 @@ IN_PROC_BROWSER_TEST_F(LiveCaptionUnavailabilityNotifierTest,
   base::RunLoop().RunUntilIdle();
   ExpectIsWidgetVisible(false);
 
-  MediaFoundationRendererCreated(frame_host);
+  ExternalAudioRendererCreated(frame_host);
   base::RunLoop().RunUntilIdle();
   ExpectIsWidgetVisible(true);
 

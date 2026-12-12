@@ -32,8 +32,8 @@ class LiveCaptionController;
 // Used to notify the browser that the renderer does not support Live Caption.
 class LiveCaptionUnavailabilityNotifier
     : public content::DocumentService<
-          media::mojom::MediaFoundationRendererNotifier>,
-      public media::mojom::MediaFoundationRendererObserver {
+          media::mojom::ExternalAudioRendererNotifier>,
+      public media::mojom::ExternalAudioRendererObserver {
  public:
   LiveCaptionUnavailabilityNotifier(const LiveCaptionUnavailabilityNotifier&) =
       delete;
@@ -43,18 +43,18 @@ class LiveCaptionUnavailabilityNotifier
   // static
   static void Create(
       content::RenderFrameHost* frame_host,
-      mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
+      mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier>
           receiver);
 
   LiveCaptionUnavailabilityNotifier(
       content::RenderFrameHost& frame_host,
-      mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
+      mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier>
           pending_receiver,
       base::SelfDeletingPassKey key);
 
-  // media::mojom::MediaFoundationRendererNotifier:
-  void MediaFoundationRendererCreated(
-      mojo::PendingReceiver<media::mojom::MediaFoundationRendererObserver>
+  // media::mojom::ExternalAudioRendererNotifier:
+  void ExternalAudioRendererCreated(
+      mojo::PendingReceiver<media::mojom::ExternalAudioRendererObserver>
           observer) override;
 
  private:
@@ -67,16 +67,16 @@ class LiveCaptionUnavailabilityNotifier
   // does not exist.
   LiveCaptionController* GetLiveCaptionController();
 
-  bool ShouldDisplayMediaFoundationRendererError();
+  bool ShouldDisplayUnsupportedRendererError();
   bool ErrorSilencedForOrigin();
-  void DisplayMediaFoundationRendererError();
-  void OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(
+  void DisplayUnsupportedRendererError();
+  void OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(
       CaptionBubbleErrorType error_type,
       bool checked);
-  void OnMediaFoundationRendererErrorClicked();
+  void OnUnsupportedRendererErrorClicked();
   void OnSpeechRecognitionAvailabilityChanged();
 
-  mojo::ReceiverSet<media::mojom::MediaFoundationRendererObserver> observers_;
+  mojo::ReceiverSet<media::mojom::ExternalAudioRendererObserver> observers_;
   std::unique_ptr<CaptionBubbleContextBrowser> context_;
   std::unique_ptr<PrefChangeRegistrar> pref_change_registrar_;
   raw_ptr<PrefService> profile_prefs_;

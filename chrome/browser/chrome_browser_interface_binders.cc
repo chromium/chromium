@@ -425,9 +425,9 @@ void BindSpeechRecognitionRecognizerClientHandler(
 }
 
 #if BUILDFLAG(IS_WIN)
-void BindMediaFoundationRendererNotifierHandler(
+void BindExternalAudioRendererNotifierHandler(
     content::RenderFrameHost* frame_host,
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier>
         receiver) {
   if (captions::IsLiveCaptionFeatureSupported()) {
     captions::LiveCaptionUnavailabilityNotifier::Create(frame_host,
@@ -645,8 +645,8 @@ void PopulateChromeFrameBinders(
   map->Add<media::mojom::SpeechRecognitionRecognizerClient>(
       &BindSpeechRecognitionRecognizerClientHandler);
 #if BUILDFLAG(IS_WIN)
-  map->Add<media::mojom::MediaFoundationRendererNotifier>(
-      &BindMediaFoundationRendererNotifierHandler);
+  map->Add<media::mojom::ExternalAudioRendererNotifier>(
+      &BindExternalAudioRendererNotifierHandler);
 #endif
 #endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 

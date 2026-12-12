@@ -367,9 +367,9 @@ class CaptionBubbleControllerViewsTest
     return controller_ && controller_->IsWidgetVisibleForTesting();
   }
 
-  bool HasMediaFoundationError() {
+  bool HasUnsupportedRendererError() {
     return controller_ &&
-           controller_->caption_bubble_->HasMediaFoundationError();
+           controller_->caption_bubble_->HasUnsupportedRendererError();
   }
 
   void SetTargetLanguage(std::string language_code) {
@@ -447,14 +447,15 @@ class CaptionBubbleControllerViewsTest
             [](CaptionBubbleErrorType error_type, bool checked) {}));
   }
 
-  void OnMediaFoundationError() {
-    OnMediaFoundationError(GetCaptionBubbleContext());
+  void OnUnsupportedRendererError() {
+    OnUnsupportedRendererError(GetCaptionBubbleContext());
   }
 
-  void OnMediaFoundationError(CaptionBubbleContext* caption_bubble_context) {
+  void OnUnsupportedRendererError(
+      CaptionBubbleContext* caption_bubble_context) {
     GetController()->OnError(
         caption_bubble_context,
-        CaptionBubbleErrorType::kMediaFoundationRendererUnsupported,
+        CaptionBubbleErrorType::kExternalAudioRendererUnsupported,
         base::RepeatingClosure(),
         base::BindRepeating(
             [](CaptionBubbleErrorType error_type, bool checked) {}));

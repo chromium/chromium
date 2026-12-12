@@ -664,17 +664,17 @@ MediaFactory::CreateRendererFactorySelector(
                             render_thread->GetDCOMPTextureFactory(),
                             render_thread->GetMediaSequencedTaskRunner());
 
-    mojo::Remote<media::mojom::MediaFoundationRendererNotifier>
-        media_foundation_renderer_notifier;
+    mojo::Remote<media::mojom::ExternalAudioRendererNotifier>
+        external_audio_renderer_notifier;
     GetInterfaceBroker().GetInterface(
-        media_foundation_renderer_notifier.BindNewPipeAndPassReceiver());
+        external_audio_renderer_notifier.BindNewPipeAndPassReceiver());
 
     factory_selector->AddFactory(
         RendererType::kMediaFoundation,
         std::make_unique<media::MediaFoundationRendererClientFactory>(
             media_log, std::move(dcomp_texture_creation_cb),
             CreateMojoRendererFactory(),
-            std::move(media_foundation_renderer_notifier)));
+            std::move(external_audio_renderer_notifier)));
 
     if (use_mf_for_clear && !is_base_renderer_factory_set) {
       // We want to use Media Foundation even for non-explicit Media Foundation

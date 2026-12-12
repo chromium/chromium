@@ -31,10 +31,9 @@ class LiveCaptionUnavailabilityNotifierTest
 
   bool ErrorSilencedForOrigin() { return notifier_->ErrorSilencedForOrigin(); }
 
-  void OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(
-      bool checked) {
-    notifier_->OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(
-        CaptionBubbleErrorType::kMediaFoundationRendererUnsupported, checked);
+  void OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(bool checked) {
+    notifier_->OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(
+        CaptionBubbleErrorType::kExternalAudioRendererUnsupported, checked);
   }
 
  protected:
@@ -45,8 +44,7 @@ class LiveCaptionUnavailabilityNotifierTest
     content::NavigationSimulator::NavigateAndCommitFromBrowser(
         web_contents(), GURL(kExampleSite));
 
-    mojo::PendingReceiver<media::mojom::MediaFoundationRendererNotifier>
-        receiver;
+    mojo::PendingReceiver<media::mojom::ExternalAudioRendererNotifier> receiver;
     remote_.Bind(receiver.InitWithNewPipeAndPassRemote());
 
     // The LiveCaptionUnavailabilityNotifier is self-owned and is reset upon the
@@ -61,20 +59,20 @@ class LiveCaptionUnavailabilityNotifierTest
   }
 
  private:
-  mojo::Remote<media::mojom::MediaFoundationRendererNotifier> remote_;
+  mojo::Remote<media::mojom::ExternalAudioRendererNotifier> remote_;
   raw_ptr<LiveCaptionUnavailabilityNotifier> notifier_ = nullptr;
 };
 
-TEST_F(LiveCaptionUnavailabilityNotifierTest, MediaFoundationRendererCreated) {
+TEST_F(LiveCaptionUnavailabilityNotifierTest, ExternalAudioRendererCreated) {
   ASSERT_FALSE(ErrorSilencedForOrigin());
 
-  OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(true);
+  OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(true);
   ASSERT_TRUE(ErrorSilencedForOrigin());
 
   NavigateAndCommit(GURL(kExampleSiteSameOrigin));
   ASSERT_TRUE(ErrorSilencedForOrigin());
 
-  OnMediaFoundationRendererErrorDoNotShowAgainCheckboxClicked(false);
+  OnUnsupportedRendererErrorDoNotShowAgainCheckboxClicked(false);
   ASSERT_FALSE(ErrorSilencedForOrigin());
 
   NavigateAndCommit(GURL(kExampleSiteDifferentOrigin));

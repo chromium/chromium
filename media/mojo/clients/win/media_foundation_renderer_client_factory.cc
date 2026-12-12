@@ -23,13 +23,13 @@ MediaFoundationRendererClientFactory::MediaFoundationRendererClientFactory(
     MediaLog* media_log,
     GetDCOMPTextureWrapperCB get_dcomp_texture_wrapper_cb,
     std::unique_ptr<media::MojoRendererFactory> mojo_renderer_factory,
-    mojo::Remote<media::mojom::MediaFoundationRendererNotifier>
-        media_foundation_renderer_notifier)
+    mojo::Remote<media::mojom::ExternalAudioRendererNotifier>
+        external_audio_renderer_notifier)
     : media_log_(MediaLog::CloneSafely(media_log)),
       get_dcomp_texture_wrapper_cb_(std::move(get_dcomp_texture_wrapper_cb)),
       mojo_renderer_factory_(std::move(mojo_renderer_factory)),
-      media_foundation_renderer_notifier_(
-          std::move(media_foundation_renderer_notifier)) {
+      external_audio_renderer_notifier_(
+          std::move(external_audio_renderer_notifier)) {
   DVLOG_FUNC(1);
 }
 
@@ -76,21 +76,20 @@ MediaFoundationRendererClientFactory::CreateRenderer(
           std::move(renderer_extension_receiver), media_task_runner,
           video_renderer_sink);
 
-  // Notify the browser that a Media Foundation Renderer has been created. Live
+  // Notify the browser that an external audio renderer has been created. Live
   // Caption supports muted media so this is run regardless of whether the media
   // is audible.
-  mojo::PendingRemote<media::mojom::MediaFoundationRendererObserver>
-      media_foundation_renderer_observer_remote;
-  media_foundation_renderer_notifier_->MediaFoundationRendererCreated(
-      media_foundation_renderer_observer_remote
-          .InitWithNewPipeAndPassReceiver());
+  mojo::PendingRemote<media::mojom::ExternalAudioRendererObserver>
+      external_audio_renderer_observer_remote;
+  external_audio_renderer_notifier_->ExternalAudioRendererCreated(
+      external_audio_renderer_observer_remote.InitWithNewPipeAndPassReceiver());
 
   // mojo_renderer's ownership is passed to MediaFoundationRendererClient.
   return std::make_unique<MediaFoundationRendererClient>(
       media_task_runner, MediaLog::CloneSafely(media_log_.get()),
       std::move(mojo_renderer), std::move(renderer_extension_remote),
       std::move(dcomp_texture_wrapper), video_renderer_sink,
-      std::move(media_foundation_renderer_observer_remote));
+      std::move(external_audio_renderer_observer_remote));
 }
 
 }  // namespace media

@@ -1280,7 +1280,7 @@ Unknown properties are collapsed to zero. -->
 
 <enum name="CaptionBubbleErrorType">
   <int value="0" label="Generic"/>
-  <int value="1" label="Media foundation renderer unsupported"/>
+  <int value="1" label="External audio renderer unsupported"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/live_caption/views/caption_bubble_model.h:CaptionBubbleErrorType) -->

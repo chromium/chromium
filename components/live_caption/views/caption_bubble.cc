@@ -943,42 +943,39 @@ void CaptionBubble::Init() {
 
 #if BUILDFLAG(IS_WIN)
   // Define an error message that will be displayed in the caption bubble if the
-  // renderer is using hardware-based decryption.
-  auto media_foundation_renderer_error_message =
-      std::make_unique<views::View>();
-  media_foundation_renderer_error_message
+  // media renderer is unsupported by Live Caption.
+  auto unsupported_renderer_error_message = std::make_unique<views::View>();
+  unsupported_renderer_error_message
       ->SetLayoutManager(std::make_unique<views::BoxLayout>(
           views::BoxLayout::Orientation::kHorizontal, gfx::Insets(),
           kErrorMessageBetweenChildSpacingDip))
       ->set_cross_axis_alignment(views::BoxLayout::CrossAxisAlignment::kStart);
-  media_foundation_renderer_error_message->SetVisible(false);
-  auto media_foundation_renderer_error_icon =
-      std::make_unique<views::ImageView>();
-  auto media_foundation_renderer_error_text =
+  unsupported_renderer_error_message->SetVisible(false);
+  auto unsupported_renderer_error_icon = std::make_unique<views::ImageView>();
+  auto unsupported_renderer_error_text =
       std::make_unique<MediaFoundationRendererErrorMessageView>(this);
-  media_foundation_renderer_error_text->SetAutoColorReadabilityEnabled(false);
-  media_foundation_renderer_error_text->SetSubpixelRenderingEnabled(false);
-  media_foundation_renderer_error_text->SetFocusBehavior(FocusBehavior::ALWAYS);
-  media_foundation_renderer_error_text->SetTextContext(
+  unsupported_renderer_error_text->SetAutoColorReadabilityEnabled(false);
+  unsupported_renderer_error_text->SetSubpixelRenderingEnabled(false);
+  unsupported_renderer_error_text->SetFocusBehavior(FocusBehavior::ALWAYS);
+  unsupported_renderer_error_text->SetTextContext(
       views::style::CONTEXT_DIALOG_BODY_TEXT);
 
   // Make the whole text view behave as a link for accessibility.
-  media_foundation_renderer_error_text->GetViewAccessibility().SetRole(
+  unsupported_renderer_error_text->GetViewAccessibility().SetRole(
       ax::mojom::Role::kLink);
 
   const std::u16string link =
       l10n_util::GetStringUTF16(IDS_LIVE_CAPTION_BUBBLE_CONTENT_SETTINGS);
 
-  media_foundation_renderer_error_text->SetText(l10n_util::GetStringFUTF16(
+  unsupported_renderer_error_text->SetText(l10n_util::GetStringFUTF16(
       IDS_LIVE_CAPTION_BUBBLE_MEDIA_FOUNDATION_RENDERER_ERROR, link));
 
-  auto media_foundation_renderer_error_checkbox =
-      std::make_unique<views::Checkbox>(
-          l10n_util::GetStringUTF16(
-              IDS_LIVE_CAPTION_BUBBLE_MEDIA_FOUNDATION_RENDERER_ERROR_CHECKBOX),
-          base::BindRepeating(
-              &CaptionBubble::MediaFoundationErrorCheckboxPressed,
-              base::Unretained(this)));
+  auto unsupported_renderer_error_checkbox = std::make_unique<views::Checkbox>(
+      l10n_util::GetStringUTF16(
+          IDS_LIVE_CAPTION_BUBBLE_MEDIA_FOUNDATION_RENDERER_ERROR_CHECKBOX),
+      base::BindRepeating(
+          &CaptionBubble::UnsupportedRendererErrorCheckboxPressed,
+          base::Unretained(this)));
 #endif
 
   base::RepeatingClosure expand_or_collapse_callback = base::BindRepeating(
@@ -1037,23 +1034,22 @@ void CaptionBubble::Init() {
       content_container->AddChildView(std::move(generic_error_message));
 
 #if BUILDFLAG(IS_WIN)
-  media_foundation_renderer_error_icon_ =
-      media_foundation_renderer_error_message->AddChildView(
-          std::move(media_foundation_renderer_error_icon));
+  unsupported_renderer_error_icon_ =
+      unsupported_renderer_error_message->AddChildView(
+          std::move(unsupported_renderer_error_icon));
 
   auto inner_box_layout = std::make_unique<views::BoxLayoutView>();
   inner_box_layout->SetOrientation(views::BoxLayout::Orientation::kVertical);
   inner_box_layout->SetBetweenChildSpacing(
       views::LayoutProvider::Get()->GetDistanceMetric(
           views::DISTANCE_UNRELATED_CONTROL_VERTICAL));
-  media_foundation_renderer_error_text_ = inner_box_layout->AddChildView(
-      std::move(media_foundation_renderer_error_text));
-  media_foundation_renderer_error_checkbox_ = inner_box_layout->AddChildView(
-      std::move(media_foundation_renderer_error_checkbox));
-  media_foundation_renderer_error_message->AddChildView(
-      std::move(inner_box_layout));
-  media_foundation_renderer_error_message_ = content_container->AddChildView(
-      std::move(media_foundation_renderer_error_message));
+  unsupported_renderer_error_text_ = inner_box_layout->AddChildView(
+      std::move(unsupported_renderer_error_text));
+  unsupported_renderer_error_checkbox_ = inner_box_layout->AddChildView(
+      std::move(unsupported_renderer_error_checkbox));
+  unsupported_renderer_error_message->AddChildView(std::move(inner_box_layout));
+  unsupported_renderer_error_message_ = content_container->AddChildView(
+      std::move(unsupported_renderer_error_message));
 #endif
 
   expand_button_ = content_container->AddChildView(std::move(expand_button));
@@ -1546,13 +1542,12 @@ void CaptionBubble::OnErrorChanged(
   UpdateScrollControlsVisibility();
 
 #if BUILDFLAG(IS_WIN)
-  if (error_type ==
-      CaptionBubbleErrorType::kMediaFoundationRendererUnsupported) {
-    media_foundation_renderer_error_message_->SetVisible(has_error);
+  if (error_type == CaptionBubbleErrorType::kExternalAudioRendererUnsupported) {
+    unsupported_renderer_error_message_->SetVisible(has_error);
     generic_error_message_->SetVisible(false);
   } else {
     generic_error_message_->SetVisible(has_error);
-    media_foundation_renderer_error_message_->SetVisible(false);
+    unsupported_renderer_error_message_->SetVisible(false);
   }
 #else
   generic_error_message_->SetVisible(has_error);
@@ -1707,10 +1702,10 @@ void CaptionBubble::SetTextSizeAndFontFamily() {
                 kErrorImageSizeDip * textScaleFactor));
 
 #if BUILDFLAG(IS_WIN)
-  media_foundation_renderer_error_icon_->SetImageSize(
+  unsupported_renderer_error_icon_->SetImageSize(
       gfx::Size(kErrorImageSizeDip, kErrorImageSizeDip));
-  media_foundation_renderer_error_text_->SizeToFit(
-      kMaxWidthDip * textScaleFactor - kSidePaddingDip * 2);
+  unsupported_renderer_error_text_->SizeToFit(kMaxWidthDip * textScaleFactor -
+                                              kSidePaddingDip * 2);
 #endif
 }
 
@@ -1768,32 +1763,29 @@ void CaptionBubble::SetTextColor() {
       l10n_util::GetStringUTF16(IDS_LIVE_CAPTION_BUBBLE_CONTENT_SETTINGS),
       &offset);
 
-  media_foundation_renderer_error_text_->ClearStyleRanges();
+  unsupported_renderer_error_text_->ClearStyleRanges();
   views::StyledLabel::RangeStyleInfo error_message_style;
   error_message_style.override_color = primary_color;
-  media_foundation_renderer_error_text_->AddStyleRange(gfx::Range(0, offset),
-                                                       error_message_style);
+  unsupported_renderer_error_text_->AddStyleRange(gfx::Range(0, offset),
+                                                  error_message_style);
 
   views::StyledLabel::RangeStyleInfo link_style =
       views::StyledLabel::RangeStyleInfo::CreateForLink(
           base::BindRepeating(&CaptionBubble::OnContentSettingsLinkClicked,
                               base::Unretained(this)));
   link_style.override_color = ui::kColorLiveCaptionBubbleLink;
-  media_foundation_renderer_error_text_->AddStyleRange(
+  unsupported_renderer_error_text_->AddStyleRange(
       gfx::Range(offset, offset + link.length()), link_style);
 
-  media_foundation_renderer_error_text_->AddStyleRange(
+  unsupported_renderer_error_text_->AddStyleRange(
       gfx::Range(offset + link.length(), text.length()), error_message_style);
-  media_foundation_renderer_error_icon_->SetImage(
-      ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
-                                         ? vector_icons::kErrorIcon
-                                         : vector_icons::kErrorOutlineOldIcon,
-                                     primary_color));
-  media_foundation_renderer_error_checkbox_->SetEnabledTextColors(
-      primary_color);
-  media_foundation_renderer_error_checkbox_->SetTextSubpixelRenderingEnabled(
-      false);
-  media_foundation_renderer_error_checkbox_->SetCheckedIconImageColor(
+  unsupported_renderer_error_icon_->SetImage(ui::ImageModel::FromVectorIcon(
+      features::IsRoundedIconsEnabled() ? vector_icons::kErrorIcon
+                                        : vector_icons::kErrorOutlineOldIcon,
+      primary_color));
+  unsupported_renderer_error_checkbox_->SetEnabledTextColors(primary_color);
+  unsupported_renderer_error_checkbox_->SetTextSubpixelRenderingEnabled(false);
+  unsupported_renderer_error_checkbox_->SetCheckedIconImageColor(
       color_provider->GetColor(ui::kColorLiveCaptionBubbleCheckbox));
 #endif
   views::SetImageFromVectorIconWithColor(
@@ -1962,11 +1954,11 @@ void CaptionBubble::UpdateContentSize() {
   translation_view_wrapper_->UpdateContentSize();
 
 #if BUILDFLAG(IS_WIN)
-  // The Media Foundation renderer error message should not scale with the
-  // user's caption style preference.
-  if (HasMediaFoundationError()) {
+  // The unsupported renderer error message should not scale with the user's
+  // caption style preference.
+  if (HasUnsupportedRendererError()) {
     width = kMaxWidthDip;
-    content_height = media_foundation_renderer_error_message_
+    content_height = unsupported_renderer_error_message_
                          ->GetPreferredSize(
                              views::SizeBounds(width - kSidePaddingDip * 2, {}))
                          .height();
@@ -2050,18 +2042,18 @@ void CaptionBubble::Hide() {
   LogSessionEvent(SessionEvent::kStreamEnded);
 }
 
-void CaptionBubble::MediaFoundationErrorCheckboxPressed() {
+void CaptionBubble::UnsupportedRendererErrorCheckboxPressed() {
 #if BUILDFLAG(IS_WIN)
   error_silenced_callback_.Run(
-      CaptionBubbleErrorType::kMediaFoundationRendererUnsupported,
-      media_foundation_renderer_error_checkbox_->GetChecked());
+      CaptionBubbleErrorType::kExternalAudioRendererUnsupported,
+      unsupported_renderer_error_checkbox_->GetChecked());
 #endif
 }
 
-bool CaptionBubble::HasMediaFoundationError() {
+bool CaptionBubble::HasUnsupportedRendererError() const {
   return (model_ && model_->HasError() &&
           model_->ErrorType() ==
-              CaptionBubbleErrorType::kMediaFoundationRendererUnsupported);
+              CaptionBubbleErrorType::kExternalAudioRendererUnsupported);
 }
 
 void CaptionBubble::LogSessionEvent(SessionEvent event) {
