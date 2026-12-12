@@ -6,8 +6,8 @@
 #define COMPONENTS_PAGE_CONTENT_ANNOTATIONS_CONTENT_PAGE_EMBEDDINGS_SERVICE_H_
 
 #include <cstdint>
+#include <functional>
 #include <map>
-#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -15,6 +15,7 @@
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "components/keyed_service/core/keyed_service.h"
@@ -23,8 +24,6 @@
 #include "components/page_content_annotations/core/page_embeddings_common.h"
 #include "components/passage_embeddings/core/passage_embeddings_types.h"
 #include "content/public/browser/page.h"
-#include "content/public/browser/visibility.h"
-#include "content/public/browser/web_contents_observer.h"
 
 namespace content {
 class WebContents;
@@ -160,33 +159,35 @@ class PageEmbeddingsService : public KeyedService,
 
  private:
   friend class PageEmbeddingsServiceTest;
-  class WebContentsEventsObserver;
 
   struct Restoring;
   struct Pending;
   struct Computing;
   struct Available;
-  struct Unavailable;
-
-  struct WebContentsState;
+  struct LogicalPageEmbeddings;
 
   // Producer<std::vector<PassageEmbedding>>:
   void OnSubscribersChanged() override;
 
   void OnPageContentDelivered(LogicalPageHandle& logical_page,
                               const PageContent& page_content);
-  void SetLogicalPageHandle(WebContentsState& state,
-                            LogicalPageHandle& logical_page);
+  // Inserts a new `LogicalPageEmbeddings` entry for `logical_page` and
+  // registers its invalidation callback. Expects that `logical_page.page()` is
+  // not already present in `page_embeddings_`.
+  template <typename StateT>
+  LogicalPageEmbeddings& InsertLogicalPageEmbeddings(
+      LogicalPageHandle& logical_page,
+      StateT initial_state);
   void OnLogicalPageWillInvalidate(
       base::WeakPtr<LogicalPageHandle> logical_page);
   void UpdatePageContentExtractionRegistration();
   void UpdateUsageMode();
 
-  // Computes embeddings for `state`. Expects that
-  // `state.logical_page` is valid and `state.embeddings_state` is
-  // `Pending`.
-  void ComputeEmbeddings(WebContentsState& state);
-  void ComputeEmbeddingsOnHide(content::WebContents* web_contents);
+  // Computes embeddings for `page_embeddings`. Expects that
+  // `page_embeddings.logical_page` is valid and
+  // `page_embeddings.embeddings_state` is `Pending`.
+  void ComputeEmbeddings(LogicalPageEmbeddings& page_embeddings);
+  void ComputeEmbeddingsOnHide(base::WeakPtr<LogicalPageHandle> logical_page);
 
   void OnEmbeddingsComputed(
       std::vector<EmbeddingPassageType> passage_types,
@@ -229,7 +230,12 @@ class PageEmbeddingsService : public KeyedService,
 
   UsageMode current_usage_mode_ = kOnDemand;
 
-  std::map<content::WebContents*, WebContentsState> web_contents_states_;
+  // Active embeddings state keyed by page. Every entry owns an invalidation
+  // subscription on its `LogicalPageHandle` that erases the entry before the
+  // `content::Page` is destroyed, keeping the `raw_ref` key valid.
+  // `std::less<>` enables transparent lookup by `content::Page&`.
+  std::map<raw_ref<content::Page>, LogicalPageEmbeddings, std::less<>>
+      page_embeddings_;
 
   base::WeakPtrFactory<PageEmbeddingsService> weak_ptr_factory_{this};
 };
