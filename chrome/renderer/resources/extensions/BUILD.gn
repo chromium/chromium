@@ -27,7 +27,6 @@ generate_grd("build_grdp") {
     "notifications_custom_bindings.js",
     "omnibox_custom_bindings.js",
     "page_action_custom_bindings.js",
-    "page_capture_custom_bindings.js",
     "sync_file_system_custom_bindings.js",
     "system_indicator_custom_bindings.js",
     "tab_capture_custom_bindings.js",

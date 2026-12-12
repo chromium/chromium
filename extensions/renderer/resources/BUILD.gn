@@ -78,6 +78,7 @@ generate_grd("build_grdp") {
     "keep_alive.js",
     "mime_handler_private_custom_bindings.js",
     "mojo_private_custom_bindings.js",
+    "page_capture_custom_bindings.js",
     "permissions_custom_bindings.js",
     "platform_app.css",
     "platform_app.js",
