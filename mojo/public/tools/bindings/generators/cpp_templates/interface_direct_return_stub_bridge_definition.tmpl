@@ -15,9 +15,7 @@ void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params(
 
   stub_->{{method.name}}(
 {%-    for param in method.parameters -%}
-{%-      if param.unverified -%}
-           std::move({{param.name}})
-{%-      elif param.kind|is_non_const_ref_kind -%}
+{%-      if (not param.unverified) and param.kind|is_non_const_ref_kind -%}
            {{param.name}}
 {%-      else -%}
            std::move({{param.name}})
@@ -33,9 +31,7 @@ void {{class_scope}}::{{method.name}}({{interface_macros.declare_request_params(
 
   std::move(callback).Run(stub_->{{method.name}}(
 {%-    for param in method.parameters -%}
-{%-      if param.unverified %}
-      std::move({{param.name}})
-{%-      elif param.kind|is_non_const_ref_kind %}
+{%-      if (not param.unverified) and param.kind|is_non_const_ref_kind %}
       {{param.name}}
 {%-      else %}
       std::move({{param.name}})

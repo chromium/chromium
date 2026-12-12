@@ -720,13 +720,13 @@ template("mojom") {
       enable_mojom_fuzzer && (!defined(invoker.testonly) || !invoker.testonly)
   not_needed([ "generate_js_fuzzing" ])
 
-  generate_mojolpm_fuzzing =
-      (!defined(invoker.enable_mojolpm_fuzzing) ||
-       invoker.enable_mojolpm_fuzzing) && enable_mojom_fuzzer &&
-      (!defined(invoker.testonly) || !invoker.testonly)
   if (defined(invoker.testonly) && invoker.testonly) {
     generate_mojolpm_fuzzing = defined(invoker.enable_mojolpm_fuzzing) &&
                                invoker.enable_mojolpm_fuzzing
+  } else {
+    generate_mojolpm_fuzzing =
+        (!defined(invoker.enable_mojolpm_fuzzing) ||
+         invoker.enable_mojolpm_fuzzing) && enable_mojom_fuzzer
   }
 
   parser_target_name = "${target_name}__parser"

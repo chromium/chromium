@@ -178,9 +178,7 @@ bool {{class_name}}::{{method.name}}({{interface_macros.declare_sync_method_para
 void {{class_name}}::{{method.name}}({{interface_macros.declare_request_params("", method, allow_non_const_ref=True, wrap_unverified=True)}}) {
   {{method.name}}(
 {%-     for param in method.parameters -%}
-{%-       if param.unverified -%}
-            std::move({{param.name}})
-{%-       elif param.kind|is_non_const_ref_kind -%}
+{%-       if (not param.unverified) and param.kind|is_non_const_ref_kind -%}
             const_cast<{{param.kind|cpp_wrapper_param_type}}>({{param.name}})
 {%-       else -%}
             std::move({{param.name}})

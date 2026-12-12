@@ -23,6 +23,7 @@ group("tests") {
     "mojom_parser.py",
     "result_unittest.py",
     "stable_attribute_unittest.py",
+    "unverified_attribute_unittest.py",
     "version_compatibility_unittest.py",
   ]
 }
