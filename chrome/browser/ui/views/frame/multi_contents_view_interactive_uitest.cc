@@ -8,6 +8,7 @@
 #include "base/numerics/clamped_math.h"
 #include "base/numerics/ranges.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_timeouts.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -39,10 +40,12 @@
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_mini_toolbar.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
+#include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/views/test/split_view_interactive_test_mixin.h"
 #include "chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h"
+#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -68,6 +71,7 @@
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/controls/separator.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/root_view.h"
 #include "ui/views/widget/widget.h"
@@ -1265,6 +1269,12 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewOutlineHighlightUiTest,
 
 IN_PROC_BROWSER_TEST_P(MultiContentsViewOutlineHighlightUiTest,
                        HighlightShowsForPageInfoBubble) {
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  if (features::IsWebUILocationBarEnabled()) {
+    WaitForInitialWebUIToolbar(browser());
+    ASSERT_TRUE(SetWebUIToolbarClickSuppressionThreshold(
+        browser(), TestTimeouts::action_timeout()));
+  }
   RunTestSequence(
       CheckOutlineHighlightState(0, false),
       CheckOutlineHighlightState(1, false), InstrumentTab(kNewTab),
@@ -1274,6 +1284,20 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewOutlineHighlightUiTest,
       FocusElement(kNewTab), CheckOutlineHighlightState(0, false),
       CheckOutlineHighlightState(1, false), PressButton(kLocationIconElementId),
       CheckOutlineHighlightState(0, true), CheckOutlineHighlightState(1, false),
+      InAnyContext(WaitForShow(
+          PageInfoBubbleViewBase::kPageInfoBubbleElementIdentifier)),
+      InAnyContext(
+          WithView(PageInfoBubbleViewBase::kPageInfoBubbleElementIdentifier,
+                   [](views::View* view) {
+                     views::Widget* bubble_widget = view->GetWidget();
+                     ASSERT_TRUE(bubble_widget);
+                     bubble_widget->Activate();
+                     views::test::WaitForWidgetActive(bubble_widget, true);
+                   })),
+      Check([this]() {
+        return !features::IsWebUILocationBarEnabled() ||
+               FlushWebUIToolbarPipes(browser());
+      }),
       // Clicking the location icon again should close the page info bubble and
       // hide the scrim.
       MoveMouseTo(kLocationIconElementId), ClickMouse(),
