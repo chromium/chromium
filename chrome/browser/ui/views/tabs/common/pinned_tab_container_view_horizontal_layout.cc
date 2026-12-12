@@ -10,13 +10,10 @@
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
-#include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
-#include "ui/views/controls/scroll_view.h"
 #include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view.h"
-#include "ui/views/view_utils.h"
 
 PinnedTabContainerViewHorizontalLayout::
     PinnedTabContainerViewHorizontalLayout() = default;
@@ -100,22 +97,7 @@ PinnedTabContainerViewHorizontalLayout::CalculateProposedLayout(
     layouts.child_layouts.emplace_back(child, true, bounds);
   }
 
-  int host_width = visible_count > 0 ? (x + tab_overlap) : 0;
-  if (size_bounds.width().is_bounded() &&
-      host_width > size_bounds.width().value()) {
-    const views::ScrollView* scroll_view =
-        PinnedTabContainerView().GetScrollViewForContainer();
-    const auto* tab_strip_view =
-        scroll_view ? views::AsViewClass<TabStripView>(scroll_view->parent())
-                    : nullptr;
-    if (tab_strip_view && tab_strip_view->unpinned_tabs_scroll_view() &&
-        tab_strip_view->unpinned_tabs_scroll_view()
-                ->GetPreferredSize({})
-                .width() > 0) {
-      host_width += tab_overlap / 2;
-    }
-  }
-  layouts.host_size.set_width(host_width);
+  layouts.host_size.set_width(visible_count > 0 ? (x + tab_overlap) : 0);
   return layouts;
 }
 

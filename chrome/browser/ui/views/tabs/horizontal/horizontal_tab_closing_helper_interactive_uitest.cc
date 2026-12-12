@@ -765,15 +765,15 @@ IN_PROC_BROWSER_TEST_F(
         auto* unpinned_scroll_view =
             views::ScrollView::GetScrollViewForContents(unpinned_container);
 
-        auto close_until_unpinned_not_overflowing = [&](int expected_overlap) {
+        auto close_until_unpinned_not_overflowing = [&]() {
           CreateOverflowingTabs();
           ASSERT_TRUE(IsUnpinnedContainerOverflowing());
 
           const int initial_pinned_width = pinned_scroll_view->width();
           const int initial_unpinned_width = unpinned_scroll_view->width();
           const int first_unpinned = model->IndexOfFirstNonPinnedTab();
-          const int expected_unpinned_x =
-              pinned_scroll_view->bounds().right() - expected_overlap;
+          const int expected_unpinned_x = pinned_scroll_view->bounds().right() -
+                                          TabStyle::Get()->GetTabOverlap();
           EXPECT_EQ(unpinned_scroll_view->x(), expected_unpinned_x);
 
           // Close unpinned tabs until the container exits overflow.
@@ -808,7 +808,7 @@ IN_PROC_BROWSER_TEST_F(
         for (int i = 0; i < 2; ++i) {
           model->SetTabPinned(i, true);
         }
-        close_until_unpinned_not_overflowing(TabStyle::Get()->GetTabOverlap());
+        close_until_unpinned_not_overflowing();
         GetClosingHelper()->ExitTabClosingMode();
         LayoutAndFinishAnimations();
         EXPECT_EQ(unpinned_scroll_view->x(),
@@ -817,12 +817,11 @@ IN_PROC_BROWSER_TEST_F(
 
         // With 6 pinned tabs (pinned container capped at 50% and overflowing),
         // closing unpinned tabs out of overflow keeps the pinned container
-        // locked at its capped width.
+        // locked at its capped width and overlapping by `tab_overlap`.
         for (int i = 2; i < 6; ++i) {
           model->SetTabPinned(i, true);
         }
-        close_until_unpinned_not_overflowing(TabStyle::Get()->GetTabOverlap() /
-                                             2);
+        close_until_unpinned_not_overflowing();
       }));
 }
 

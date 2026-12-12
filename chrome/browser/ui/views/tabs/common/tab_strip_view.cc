@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/auto_reset.h"
 #include "base/callback_list.h"
 #include "base/check_deref.h"
 #include "base/check_op.h"
@@ -323,7 +324,12 @@ TabStripView::~TabStripView() {
 }
 
 void TabStripView::Layout(PassKey) {
-  LayoutSuperclass<views::View>(this);
+  {
+    // Suppress mid-layout UpdateScrollViewLayers() callbacks from
+    // BeforeApplyLayout() / ScrollView::Layout() while bounds are stale.
+    base::AutoReset<bool> in_layout(&is_in_layout_, true);
+    LayoutSuperclass<views::View>(this);
+  }
   UpdateScrollViewLayers();
   if (tab_scroll_button_container_) {
     // ScrollView layout can update the scroll range or clamp the offset without
@@ -711,7 +717,7 @@ gfx::Rect TabStripView::GetUnmirroredScrollViewUnmaskedBounds(
       left_inset = pinned_left_overflow_indicator_->overlap();
     }
     if (pinned_right_overflow_indicator_ &&
-        pinned_tabs_scroll_view_->GetDrawOverflowIndicator()) {
+        pinned_right_overflow_indicator_->GetVisible()) {
       right_inset = pinned_right_overflow_indicator_->overlap();
     }
   } else if (scroll_view == unpinned_tabs_scroll_view_) {
@@ -1156,21 +1162,20 @@ gfx::Insets TabStripView::GetHorizontalOverflowIndicatorInsets(
   const auto* right_indicator = GetRightIndicator(scroll_view);
   const bool has_pinned =
       pinned_tabs_scroll_view_ && pinned_tabs_scroll_view_->width() > 0;
-  const bool has_unpinned =
-      unpinned_tabs_scroll_view_ && unpinned_tabs_scroll_view_->width() > 0;
-  const bool is_pinned_overflowing =
-      has_pinned && pinned_tabs_scroll_view_->GetDrawOverflowIndicator();
+  const int container_overlap = GetSeamContainerOverlap();
+  const bool pinned_right_visible =
+      pinned_right_overflow_indicator_ &&
+      pinned_right_overflow_indicator_->GetVisible();
   const int leading_overlap =
       std::clamp(leading_overlap_, 0,
                  HorizontalTabStripOverflowIndicatorView::GetMaxOverlap());
   const int left_overlap =
       (scroll_view == unpinned_tabs_scroll_view_ && has_pinned)
-          ? (is_pinned_overflowing ? 0 : TabStyle::Get()->GetTabOverlap())
+          ? (pinned_right_visible ? container_overlap - container_overlap / 2
+                                  : container_overlap)
           : leading_overlap;
   const int right_overlap =
-      (scroll_view == pinned_tabs_scroll_view_ && has_unpinned)
-          ? TabStyle::Get()->GetTabOverlap() / 2
-          : 0;
+      scroll_view == pinned_tabs_scroll_view_ ? container_overlap / 2 : 0;
   return gfx::Insets::TLBR(
       0,
       left_indicator
@@ -1196,7 +1201,7 @@ gfx::Rect TabStripView::GetOpaqueVisibleRectForScrollTarget(
   // (used by vertical tabs). For horizontal tabs, inset by the painted width
   // of any visible custom overflow indicators (or indicators that will become
   // visible after scrolling `target_bounds` into view) so scrolled-to-fit tabs
-  // clear both the indicator shadow and seam padding.
+  // clear both the indicator shadow and overlap inset.
   const gfx::Rect visible_rect = scroll_view->GetVisibleRect();
   const auto* left_indicator = GetLeftIndicator(scroll_view);
   const auto* right_indicator = GetRightIndicator(scroll_view);
@@ -1225,6 +1230,16 @@ gfx::Rect TabStripView::GetOpaqueVisibleRectForScrollTarget(
   return opaque_visible_rect;
 }
 
+int TabStripView::GetSeamContainerOverlap() const {
+  if (!pinned_tabs_scroll_view_ || pinned_tabs_scroll_view_->width() <= 0 ||
+      !unpinned_tabs_scroll_view_ || unpinned_tabs_scroll_view_->width() <= 0) {
+    return 0;
+  }
+  return std::clamp(pinned_tabs_scroll_view_->bounds().right() -
+                        unpinned_tabs_scroll_view_->bounds().x(),
+                    0, TabStyle::Get()->GetTabOverlap());
+}
+
 bool TabStripView::ShouldDrawPinnedAboveUnpinned() const {
   const bool unpinned_left_visible =
       unpinned_left_overflow_indicator_ &&
@@ -1240,7 +1255,7 @@ bool TabStripView::ShouldDrawPinnedAboveUnpinned() const {
 }
 
 void TabStripView::UpdateScrollViewLayers() {
-  if (orientation_ != TabStripOrientation::kHorizontal) {
+  if (orientation_ != TabStripOrientation::kHorizontal || is_in_layout_) {
     return;
   }
 
@@ -1249,22 +1264,16 @@ void TabStripView::UpdateScrollViewLayers() {
                  HorizontalTabStripOverflowIndicatorView::GetMaxOverlap());
   const bool has_pinned =
       pinned_tabs_scroll_view_ && pinned_tabs_scroll_view_->width() > 0;
-  const int container_overlap =
-      (has_pinned && unpinned_tabs_scroll_view_)
-          ? std::min(gfx::IntersectRects(pinned_tabs_scroll_view_->bounds(),
-                                         unpinned_tabs_scroll_view_->bounds())
-                         .width(),
-                     TabStyle::Get()->GetTabOverlap())
-          : 0;
-  const bool is_pinned_overflowing =
-      has_pinned && pinned_tabs_scroll_view_->GetDrawOverflowIndicator();
+  const int container_overlap = GetSeamContainerOverlap();
+  const bool pinned_right_visible =
+      pinned_right_overflow_indicator_ &&
+      pinned_right_overflow_indicator_->GetVisible();
   const bool unpinned_left_visible =
       unpinned_left_overflow_indicator_ &&
       unpinned_left_overflow_indicator_->GetVisible();
   const int seam_pinned_overlap =
-      is_pinned_overflowing
-          ? container_overlap
-          : (unpinned_left_visible ? 0 : container_overlap / 2);
+      (unpinned_left_visible && !pinned_right_visible) ? 0
+                                                       : container_overlap / 2;
   const int seam_unpinned_overlap = container_overlap - seam_pinned_overlap;
   if (pinned_left_overflow_indicator_) {
     pinned_left_overflow_indicator_->SetOverlap(leading_overlap);
@@ -1382,9 +1391,8 @@ void TabStripView::SchedulePaintPinnedTrailingSeparator() {
     return;
   }
   // Schedule paint on the last pinned tab view's trailing overlap rather than
-  // the container's trailing edge: overflowing pinned containers add
-  // `tab_overlap / 2` padding, and `last_view` may temporarily paint to its own
-  // layer during animations.
+  // the container's trailing edge, since `last_view` may temporarily paint to
+  // its own layer during animations.
   TabCollectionNode* last_pinned = pinned_node->children().back().get();
   if (last_pinned->type() == TabCollectionNode::Type::SPLIT &&
       !last_pinned->children().empty()) {

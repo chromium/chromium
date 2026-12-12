@@ -159,11 +159,6 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
     pinned_width = CalculatePinnedContainerMainAxisSize(
         pinned_preferred_width, unpinned_preferred_width,
         available_width.value(), /*min_pinned_size=*/0);
-    if (has_unpinned && pinned_width < pinned_preferred_width) {
-      pinned_width = CalculatePinnedContainerMainAxisSize(
-          pinned_preferred_width, unpinned_preferred_width + tab_overlap / 2,
-          available_width.value(), /*min_pinned_size=*/0);
-    }
   }
 
   const bool is_pinned_overflowing = pinned_width < pinned_preferred_width;
@@ -182,8 +177,7 @@ views::ProposedLayout TabStripViewLayout::CalculateHorizontalLayout(
       pinned_bounds, views::SizeBounds(pinned_width, container_height));
 
   if (pinned_width > 0) {
-    int container_overlap =
-        is_pinned_overflowing ? tab_overlap / 2 : tab_overlap;
+    int container_overlap = tab_overlap;
     const int single_pinned_width =
         TabStyle::Get()->GetPinnedWidth(/*is_split=*/false);
     if (single_pinned_width > 0 && pinned_width < single_pinned_width) {
