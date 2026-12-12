@@ -232,8 +232,10 @@ static_library("test_support") {
     "//components/prefs",
     "//components/variations/service",
     "//components/web_resource:test_support",
+    "//crypto",
     "//services/network:test_support",
     "//services/network/public/cpp",
+    "//third_party/boringssl",
     "//third_party/zlib/google:compression_utils",
   ]
 }

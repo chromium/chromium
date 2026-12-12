@@ -5,10 +5,16 @@
 #ifndef COMPONENTS_VARIATIONS_VARIATIONS_TEST_UTILS_H_
 #define COMPONENTS_VARIATIONS_VARIATIONS_TEST_UTILS_H_
 
+#include <stdint.h>
+
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <vector>
 
+#include "base/containers/span.h"
 #include "base/memory/raw_span.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
@@ -198,6 +204,34 @@ bool IsSortedAndUnique(const Container& container) {
 // returns `std::nullopt` on failure.
 std::optional<std::string> EncodeExperimentOverlayPayloadForTesting(
     const ExperimentOverlayConfig& config);
+
+// Generates a real ML-DSA-44 + ECDSA P-256 keypair and signs seeds using the
+// Tink COMPOSITE_SIGN_MLDSA_44_ECDSA_P256_TINK_RAW scheme.
+class TestHybridKeyPair {
+ public:
+  TestHybridKeyPair();
+  TestHybridKeyPair(const TestHybridKeyPair&) = delete;
+  TestHybridKeyPair& operator=(const TestHybridKeyPair&) = delete;
+  ~TestHybridKeyPair();
+
+  // Returns the raw concatenated ML-DSA-44 and DER ECDSA P-256 signature bytes
+  // over `seed_bytes`.
+  std::vector<uint8_t> SignRaw(std::string_view seed_bytes) const;
+
+  // Returns an `X-Seed-Signature` header value formatted as
+  // "<key_id>:<base64_signature>" for `seed_bytes` and `key_id`.
+  std::string SignHeader(std::string_view seed_bytes, uint32_t key_id) const;
+
+  base::span<const uint8_t> mldsa_public_key() const { return mldsa_pub_; }
+  base::span<const uint8_t> ecdsa_public_key() const { return ecdsa_pub_; }
+
+ private:
+  struct PrivateKeys;
+
+  std::unique_ptr<PrivateKeys> private_keys_;
+  std::vector<uint8_t> mldsa_pub_;
+  std::vector<uint8_t> ecdsa_pub_;
+};
 
 }  // namespace variations
 

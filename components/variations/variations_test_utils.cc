@@ -4,15 +4,27 @@
 
 #include "components/variations/variations_test_utils.h"
 
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
 #include "base/base64.h"
 #include "base/base64url.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/json/json_file_value_serializer.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_view_util.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "components/metrics/clean_exit_beacon.h"
@@ -29,7 +41,11 @@
 #include "components/variations/synthetic_trial_registry.h"
 #include "components/variations/variations_associated_data.h"
 #include "components/variations/variations_switches.h"
+#include "crypto/hash.h"
+#include "crypto/keypair.h"
+#include "crypto/sign.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/mldsa.h"
 #include "third_party/zlib/google/compression_utils.h"
 
 namespace variations {
@@ -370,6 +386,55 @@ std::optional<std::string> EncodeExperimentOverlayPayloadForTesting(
 
   return base::Base64UrlEncode(*json_str,
                                base::Base64UrlEncodePolicy::OMIT_PADDING);
+}
+
+struct TestHybridKeyPair::PrivateKeys {
+  PrivateKeys() : ecdsa_priv(crypto::keypair::PrivateKey::GenerateEcP256()) {}
+
+  MLDSA44_private_key mldsa_priv;
+  crypto::keypair::PrivateKey ecdsa_priv;
+};
+
+TestHybridKeyPair::TestHybridKeyPair()
+    : private_keys_(std::make_unique<PrivateKeys>()),
+      mldsa_pub_(MLDSA44_PUBLIC_KEY_BYTES),
+      ecdsa_pub_(
+          crypto::keypair::PublicKey::FromPrivateKey(private_keys_->ecdsa_priv)
+              .ToUncompressedX962Point()) {
+  std::array<uint8_t, MLDSA_SEED_BYTES> mldsa_seed = {};
+  CHECK(MLDSA44_generate_key(mldsa_pub_.data(), mldsa_seed.data(),
+                             &private_keys_->mldsa_priv));
+  CHECK_EQ(ecdsa_pub_.size(), 65u);
+}
+
+TestHybridKeyPair::~TestHybridKeyPair() = default;
+
+std::vector<uint8_t> TestHybridKeyPair::SignRaw(
+    std::string_view seed_bytes) const {
+  constexpr std::string_view kPrefix = "CompositeAlgorithmSignatures2025";
+  constexpr std::string_view kLabel = "COMPSIG-MLDSA44-ECDSA-P256-SHA256";
+  const std::array<uint8_t, crypto::hash::kSha256Size> seed_hash =
+      crypto::hash::Sha256(seed_bytes);
+  const std::string m_prime =
+      base::StrCat({kPrefix, kLabel, std::string_view("\0", 1),
+                    base::as_string_view(seed_hash)});
+  const base::span<const uint8_t> m_prime_bytes = base::as_byte_span(m_prime);
+
+  std::vector<uint8_t> raw_sig(MLDSA44_SIGNATURE_BYTES);
+  CHECK(MLDSA44_sign(raw_sig.data(), &private_keys_->mldsa_priv,
+                     m_prime_bytes.data(), m_prime_bytes.size(),
+                     base::as_byte_span(kLabel).data(), kLabel.size()));
+  std::vector<uint8_t> ecdsa_sig =
+      crypto::sign::Sign(crypto::sign::SignatureKind::ECDSA_SHA256,
+                         private_keys_->ecdsa_priv, m_prime_bytes);
+  raw_sig.insert(raw_sig.end(), ecdsa_sig.begin(), ecdsa_sig.end());
+  return raw_sig;
+}
+
+std::string TestHybridKeyPair::SignHeader(std::string_view seed_bytes,
+                                          uint32_t key_id) const {
+  return base::StrCat({base::NumberToString(key_id), ":",
+                       base::Base64Encode(SignRaw(seed_bytes))});
 }
 
 }  // namespace variations

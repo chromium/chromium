@@ -4,7 +4,6 @@
 
 #include "components/variations/variations_seed_store.h"
 
-#include <array>
 #include <memory>
 #include <string_view>
 #include <tuple>
@@ -15,7 +14,6 @@
 #include "base/build_time.h"
 #include "base/byte_size.h"
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/debug/dump_without_crashing.h"
@@ -25,7 +23,6 @@
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
@@ -56,9 +53,6 @@
 #include "components/variations/variations_safe_seed_store.h"
 #include "components/variations/variations_switches.h"
 #include "components/variations/variations_test_utils.h"
-#include "crypto/hash.h"
-#include "crypto/keypair.h"
-#include "crypto/sign.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -423,48 +417,6 @@ void CheckSafeSeedAndSeedPrefsAreCleared(const TestingPrefServiceSimple& prefs,
   EXPECT_TRUE(PrefHasDefaultValue(prefs, prefs::kVariationsSafeSeedLocale));
 }
 
-// Helper that generates a real ML-DSA-44 + ECDSA P-256 keypair and signs seeds
-// using the exact Tink COMPOSITE_SIGN_MLDSA_44_ECDSA_P256_TINK_RAW scheme.
-struct TestHybridKeyPair {
-  TestHybridKeyPair()
-      : mldsa_priv(std::make_unique<MLDSA44_private_key>()),
-        ecdsa_priv(crypto::keypair::PrivateKey::GenerateEcP256()) {
-    uint8_t mldsa_seed[MLDSA_SEED_BYTES];
-    CHECK(MLDSA44_generate_key(mldsa_pub.data(), mldsa_seed, mldsa_priv.get()));
-    ecdsa_pub = crypto::keypair::PublicKey::FromPrivateKey(ecdsa_priv)
-                    .ToUncompressedX962Point();
-    CHECK_EQ(ecdsa_pub.size(), 65u);
-  }
-
-  std::vector<uint8_t> SignRaw(const std::string& seed_bytes) const {
-    constexpr std::string_view kPrefix = "CompositeAlgorithmSignatures2025";
-    constexpr std::string_view kLabel = "COMPSIG-MLDSA44-ECDSA-P256-SHA256";
-    const auto seed_hash = crypto::hash::Sha256(seed_bytes);
-    const std::string m_prime =
-        base::StrCat({kPrefix, kLabel, std::string_view("\0", 1),
-                      base::as_string_view(seed_hash)});
-    const base::span<const uint8_t> m_prime_bytes = base::as_byte_span(m_prime);
-
-    std::vector<uint8_t> raw_sig(MLDSA44_SIGNATURE_BYTES);
-    CHECK(MLDSA44_sign(raw_sig.data(), mldsa_priv.get(), m_prime_bytes.data(),
-                       m_prime_bytes.size(), base::as_byte_span(kLabel).data(),
-                       kLabel.size()));
-    std::vector<uint8_t> ecdsa_sig = crypto::sign::Sign(
-        crypto::sign::SignatureKind::ECDSA_SHA256, ecdsa_priv, m_prime_bytes);
-    raw_sig.insert(raw_sig.end(), ecdsa_sig.begin(), ecdsa_sig.end());
-    return raw_sig;
-  }
-
-  std::string SignHeader(const std::string& seed_bytes, uint32_t key_id) const {
-    return base::StrCat({base::NumberToString(key_id), ":",
-                         base::Base64Encode(SignRaw(seed_bytes))});
-  }
-
-  std::unique_ptr<MLDSA44_private_key> mldsa_priv;
-  std::array<uint8_t, MLDSA44_PUBLIC_KEY_BYTES> mldsa_pub = {};
-  crypto::keypair::PrivateKey ecdsa_priv;
-  std::vector<uint8_t> ecdsa_pub;
-};
 }  // namespace
 
 class VariationsSeedStoreTest : public ::testing::Test {
@@ -4835,7 +4787,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        InvalidMalformedAndTruncatedHybridSignaturesRejected) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/2, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/2, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   const std::string seed_bytes = SerializeSeed(CreateTestSeed());
   const std::vector<uint8_t> valid_raw_sig = key_pair_.SignRaw(seed_bytes);
@@ -4880,7 +4833,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
 
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
   const std::string pq_signature =
       key_pair_.SignHeader(seed_bytes, /*key_id=*/1);
 
@@ -4908,7 +4862,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        ImportInitialSeedWithPqSignatureVerifiesAndDistrustsLegacyKey) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/3, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/3, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   const std::string seed_bytes = SerializeSeed(CreateTestSeed());
   const std::string pq_signature =
@@ -4933,7 +4888,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        RejectedLegacySeedWhenDistrustedPreservesStoredPqSeed) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   const std::string pq_seed_bytes = SerializeSeed(CreateTestSeed());
   const std::string pq_signature =
@@ -5006,7 +4962,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
 
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
   const std::string seed_bytes = SerializeSeed(CreateTestSeed());
   const std::string pq_signature =
       key_pair_.SignHeader(seed_bytes, /*key_id=*/1);
@@ -5031,10 +4988,12 @@ TEST_F(VariationsSeedStoreHybridSignatureTest, CrossKeyIdMismatchRejected) {
   TestHybridKeyPair second_key_pair;
   base::ScopedClosureRunner key1_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
   base::ScopedClosureRunner key2_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/2, second_key_pair.mldsa_pub, second_key_pair.ecdsa_pub);
+          /*key_id=*/2, second_key_pair.mldsa_public_key(),
+          second_key_pair.ecdsa_public_key());
 
   const std::string seed_bytes = SerializeSeed(CreateTestSeed());
   // Sign with Key 1's private key, but label the signature as Key 2.
@@ -5055,7 +5014,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        DeltaCompressedSeedWithHybridSignatureVerifiesAndDistrustsLegacyKey) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   // Seed the store with the uncompressed initial seed while the legacy key is
   // still trusted.
@@ -5120,7 +5080,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        HybridSeedWithReceiveVerificationDisabledDoesNotDistrustLegacyKey) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   TestVariationsSeedStore unverified_store(
       &prefs_, base::FilePath(), /*signature_verification_needed=*/false);
@@ -5144,7 +5105,8 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
        LegacySafeSeedRejectedWhenLoadVerificationDisabled) {
   base::ScopedClosureRunner key_override =
       VariationsSeedStore::OverridePinnedHybridKeyForTesting(
-          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+          /*key_id=*/1, key_pair_.mldsa_public_key(),
+          key_pair_.ecdsa_public_key());
 
   // Configure the store like Android/iOS Chrome: signature verification runs on
   // receive, but full crypto verification is disabled on startup load.
