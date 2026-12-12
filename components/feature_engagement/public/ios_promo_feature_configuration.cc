@@ -680,6 +680,9 @@ std::optional<FeatureConfig> GetCustomConfig(const base::Feature* feature) {
     config.valid = true;
     config.availability = kAlwaysAvailable;
     config.session_rate = kNoRestrictions;
+    // Passive overflow menu entry points should not consume other IPHs'
+    // session-rate budget.
+    config.session_rate_impact.type = SessionRateImpact::Type::NONE;
     config.storage_type = StorageType::DEVICE;
     config.blocked_by.type = BlockedBy::Type::NONE;
     config.blocking.type = Blocking::Type::NONE;
@@ -700,6 +703,9 @@ std::optional<FeatureConfig> GetCustomConfig(const base::Feature* feature) {
     config.valid = true;
     config.availability = kAlwaysAvailable;
     config.session_rate = kNoRestrictions;
+    // Passive overflow menu entry points should not consume other IPHs'
+    // session-rate budget.
+    config.session_rate_impact.type = SessionRateImpact::Type::NONE;
     config.storage_type = StorageType::DEVICE;
     config.blocked_by.type = BlockedBy::Type::NONE;
     config.blocking.type = Blocking::Type::NONE;
