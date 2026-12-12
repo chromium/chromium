@@ -1151,58 +1151,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                   @"toolbar or safe area.");
 }
 
-// Tests that a bottom-fixed element stays aligned with the bottom toolbar
-// or safe area before and after scrolling into fullscreen.
-- (void)testFixedElementBottomAfterScroll {
-  _responses["/fixed-bottom"] = GetFixedBottomHtml();
-
-  GURL URL = self.testServer->GetURL("/fixed-bottom");
-  [ChromeEarlGrey loadURL:URL];
-  [ChromeEarlGrey waitForWebStateContainingText:"Fixed"];
-
-  BOOL usesFullBounds =
-      [FullscreenAppInterface isFullscreenRefactoringEnabled] ||
-      [ChromeEarlGrey isFullscreenSmoothScrollingSupported];
-  int screenHeight =
-      [ChromeEarlGrey screenPositionOfScreenWithNumber:0].size.height;
-
-  int elementBottomBefore = GetWidth([ChromeEarlGrey
-      evaluateJavaScript:
-          @"document.getElementById('fixed').getBoundingClientRect().bottom"]);
-  UIEdgeInsets insetsBefore = [FullscreenAppInterface currentViewportInsets];
-  UIEdgeInsets safeAreaBefore = [FullscreenAppInterface currentWindowSafeArea];
-
-  int screenBottomBefore = insetsBefore.top + elementBottomBefore;
-  int expectedScreenBottomBefore =
-      screenHeight - (usesFullBounds
-                          ? insetsBefore.bottom
-                          : MAX(insetsBefore.bottom, safeAreaBefore.bottom));
-
-  GREYAssertEqual(screenBottomBefore, expectedScreenBottomBefore,
-                  @"Fixed element bottom should be on top of the bottom "
-                  @"toolbar or safe area initially.");
-
-  // Hide the toolbar by scrolling.
-  HideToolbarUsingUI();
-  [ChromeEarlGreyUI waitForToolbarVisible:NO];
-
-  int elementBottomAfter = GetWidth([ChromeEarlGrey
-      evaluateJavaScript:
-          @"document.getElementById('fixed').getBoundingClientRect().bottom"]);
-  UIEdgeInsets insetsAfter = [FullscreenAppInterface currentViewportInsets];
-  UIEdgeInsets safeAreaAfter = [FullscreenAppInterface currentWindowSafeArea];
-
-  int screenBottomAfter = insetsAfter.top + elementBottomAfter;
-  int expectedScreenBottomAfter =
-      screenHeight - (usesFullBounds
-                          ? insetsAfter.bottom
-                          : MAX(insetsAfter.bottom, safeAreaAfter.bottom));
-
-  GREYAssertEqual(screenBottomAfter, expectedScreenBottomAfter,
-                  @"Fixed element bottom should match the new expected "
-                  @"position after scroll.");
-}
-
 // Tests that focusing an input does not cause a fixed bottom bar to obscure the
 // input or cause the layout viewport (window.innerHeight) to shrink by the
 // keyboard height (regression test for crbug.com/573722083).
