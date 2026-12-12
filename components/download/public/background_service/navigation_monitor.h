@@ -6,6 +6,7 @@
 #define COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE_NAVIGATION_MONITOR_H_
 
 #include "base/component_export.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/keyed_service/core/keyed_service.h"
 
@@ -33,6 +34,11 @@ class COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
   class Observer {
    public:
     virtual void OnNavigationEvent() = 0;
+
+    // Called immediately when all tracked navigations finish, before
+    // `navigation_completion_delay` elapses.
+    virtual void OnNavigationCompleted() = 0;
+
     virtual ~Observer() = default;
   };
 
@@ -53,6 +59,9 @@ class COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
   // lost so that download service can resume.
   virtual void Configure(base::TimeDelta navigation_completion_delay,
                          base::TimeDelta navigation_timeout_delay) = 0;
+
+  // Returns a weak pointer invalidated on `Shutdown()` or destruction.
+  virtual base::WeakPtr<NavigationMonitor> GetWeakPtr() = 0;
 
  protected:
   ~NavigationMonitor() override = default;

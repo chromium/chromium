@@ -18,6 +18,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -25,6 +26,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/test/test_simple_task_runner.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "components/download/internal/background_service/client_set.h"
 #include "components/download/internal/background_service/config.h"
@@ -2298,15 +2300,53 @@ TEST_F(DownloadServiceControllerImplTest,
   EXPECT_TRUE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
   EXPECT_FALSE(driver_->Find(entry.guid).has_value());
 
+  // A new navigation during the short post-load settle window cancels resume.
   navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
-  task_runner_->FastForwardBy(config_->navigation_completion_delay);
+  task_runner_->FastForwardBy(base::Seconds(1));
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->FastForwardBy(kNavigationPostponeResumeDelay.Get());
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  // Once idle for the short settle delay, the download starts well before
+  // `config_->navigation_completion_delay` (30s).
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  task_runner_->FastForwardBy(kNavigationPostponeResumeDelay.Get());
 
   ASSERT_TRUE(driver_->Find(entry.guid).has_value());
   EXPECT_FALSE(driver_->Find(entry.guid)->paused);
 }
 
 TEST_F(DownloadServiceControllerImplTest,
-       PauseResumableHighPriorityDownloadDuringNavigation) {
+       DeviceStatusChangeDuringSettleWindowDoesNotStartEarly) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  task_runner_->FastForwardBy(base::Seconds(1));
+  device_status_listener_->NotifyObserver(
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  task_runner_->FastForwardBy(kNavigationPostponeResumeDelay.Get() -
+                              base::Seconds(1));
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       InFlightResumableHighPriorityDownloadNotPausedDuringNavigation) {
   ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
                               "PauseModelTrial");
   Entry entry =
@@ -2320,17 +2360,100 @@ TEST_F(DownloadServiceControllerImplTest,
   EXPECT_FALSE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
 
   navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
-  task_runner_->RunUntilIdle();
+  task_runner_->FastForwardBy(base::TimeDelta());
 
-  EXPECT_TRUE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
-  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
-  EXPECT_TRUE(driver_->Find(entry.guid)->paused);
-
-  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
-  task_runner_->FastForwardBy(config_->navigation_completion_delay);
-
+  EXPECT_FALSE(base::FieldTrialList::IsTrialActive("PauseModelTrial"));
   ASSERT_TRUE(driver_->Find(entry.guid).has_value());
   EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PostponedHighPriorityDownloadStartsAfterMaxDelayCap) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  // Continuous browsing resets the settle window, but cannot starve the
+  // download past `kMaxNavigationPostponeDelay`.
+  const base::TimeDelta max_delay = kMaxNavigationPostponeDelay.Get();
+  task_runner_->FastForwardBy(base::Seconds(5));
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  task_runner_->FastForwardBy(base::Seconds(1));
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->FastForwardBy(max_delay - base::Seconds(7));
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+
+  task_runner_->FastForwardBy(base::Seconds(1));
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       PostponedHighPriorityResumeDoesNotUnpauseNormalDownloadEarly) {
+  ScopedPauseModelTrial trial(base::FeatureList::OVERRIDE_ENABLE_FEATURE,
+                              "PauseModelTrial");
+  Entry high_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::HIGH,
+                       /*pause_on_navigation=*/true);
+  Entry normal_entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::NORMAL,
+                       /*pause_on_navigation=*/false);
+  DriverEntry normal_dentry =
+      BuildDriverEntry(normal_entry, DriverEntry::State::IN_PROGRESS);
+  normal_dentry.can_resume = true;
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  InitReadyController(
+      {high_entry, normal_entry}, {normal_dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  EXPECT_FALSE(driver_->Find(high_entry.guid).has_value());
+  ASSERT_TRUE(driver_->Find(normal_entry.guid).has_value());
+  EXPECT_TRUE(driver_->Find(normal_entry.guid)->paused);
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  const base::TimeDelta resume_delay = kNavigationPostponeResumeDelay.Get();
+  task_runner_->FastForwardBy(resume_delay);
+
+  ASSERT_TRUE(driver_->Find(high_entry.guid).has_value());
+  EXPECT_FALSE(driver_->Find(high_entry.guid)->paused);
+  EXPECT_TRUE(driver_->Find(normal_entry.guid)->paused);
+
+  task_runner_->FastForwardBy(config_->navigation_completion_delay -
+                              resume_delay);
+  EXPECT_FALSE(driver_->Find(normal_entry.guid)->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RepeatedNavigationDoesNotRelogSuspendForAlreadyPausedDownload) {
+  Entry entry =
+      BuildActiveEntry(DownloadClient::TEST, SchedulingParams::Priority::NORMAL,
+                       /*pause_on_navigation=*/false);
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.can_resume = true;
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  base::HistogramTester histogram_tester;
+
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  navigation_monitor.OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  task_runner_->FastForwardBy(base::TimeDelta());
+
+  ASSERT_TRUE(driver_->Find(entry.guid).has_value());
+  EXPECT_TRUE(driver_->Find(entry.guid)->paused);
+  histogram_tester.ExpectBucketCount("Download.Service.Entry.Event",
+                                     stats::DownloadEvent::SUSPEND, 1);
+  // One ANY and one EXTERNAL_NAVIGATION sample from the initial pause.
+  histogram_tester.ExpectTotalCount("Download.Service.PauseReason", 2);
 }
 
 TEST_F(DownloadServiceControllerImplTest,

@@ -104,9 +104,10 @@ struct COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
   NetworkRequirements network_requirements;
   BatteryRequirements battery_requirements;
 
-  // Whether a `Priority::HIGH` download should be paused or postponed during an
-  // ongoing navigation. `Priority::LOW` and `Priority::NORMAL` downloads always
-  // pause during navigation regardless of this flag. Not supported on iOS.
+  // Whether starting a `Priority::HIGH` download should be postponed during an
+  // ongoing navigation (already-started downloads are not paused).
+  // `Priority::LOW` and `Priority::NORMAL` downloads always pause during
+  // navigation regardless of this flag. Not supported on iOS.
   bool pause_on_navigation = false;
 };
 

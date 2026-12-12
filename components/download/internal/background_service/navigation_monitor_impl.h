@@ -22,12 +22,16 @@ class NavigationMonitorImpl : public NavigationMonitor {
 
   ~NavigationMonitorImpl() override;
 
+  // KeyedService implementation.
+  void Shutdown() override;
+
   // NavigationMonitor implementation.
   void SetObserver(NavigationMonitor::Observer* observer) override;
   void OnNavigationEvent(NavigationEvent event) override;
   bool IsNavigationInProgress() const override;
   void Configure(base::TimeDelta navigation_completion_delay,
                  base::TimeDelta navigation_timeout_delay) override;
+  base::WeakPtr<NavigationMonitor> GetWeakPtr() override;
 
  private:
   void NotifyNavigationFinished();

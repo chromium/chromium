@@ -4,6 +4,8 @@
 
 #include "components/download/internal/background_service/navigation_monitor_impl.h"
 
+#include <memory>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -36,6 +38,10 @@ class TestNavigationMonitorObserver : public NavigationMonitor::Observer {
     navigation_in_progress_ = monitor_->IsNavigationInProgress();
   }
 
+  void OnNavigationCompleted() override { ++navigation_completed_count_; }
+
+  int navigation_completed_count() const { return navigation_completed_count_; }
+
   void VerifyNavigationState(bool expected) {
     EXPECT_EQ(expected, navigation_in_progress_);
   }
@@ -52,6 +58,7 @@ class TestNavigationMonitorObserver : public NavigationMonitor::Observer {
   scoped_refptr<base::TestMockTimeTaskRunner> task_runner_;
   raw_ptr<NavigationMonitor> monitor_;
   bool navigation_in_progress_;
+  int navigation_completed_count_ = 0;
   base::WeakPtrFactory<TestNavigationMonitorObserver> weak_ptr_factory_{this};
 };
 
@@ -199,6 +206,30 @@ TEST_F(NavigationMonitorImplTest, NavigationStartedBeforeConfigure) {
   task_runner_->FastForwardBy(kDefaultNavigationTimeoutDelay);
 
   EXPECT_FALSE(unconfigured_monitor->IsNavigationInProgress());
+}
+
+TEST_F(NavigationMonitorImplTest,
+       OnNavigationCompletedFiresImmediatelyWhenLastNavigationEnds) {
+  navigation_monitor_->SetObserver(observer_.get());
+  navigation_monitor_->OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+  navigation_monitor_->OnNavigationEvent(NavigationEvent::START_NAVIGATION);
+
+  navigation_monitor_->OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  EXPECT_EQ(0, observer_->navigation_completed_count());
+
+  navigation_monitor_->OnNavigationEvent(NavigationEvent::NAVIGATION_COMPLETE);
+  EXPECT_EQ(1, observer_->navigation_completed_count());
+  EXPECT_FALSE(navigation_monitor_->IsNavigationInProgress());
+}
+
+TEST_F(NavigationMonitorImplTest, ShutdownInvalidatesWeakPtr) {
+  base::WeakPtr<NavigationMonitor> weak_monitor =
+      navigation_monitor_->GetWeakPtr();
+  ASSERT_TRUE(weak_monitor);
+
+  navigation_monitor_->Shutdown();
+
+  EXPECT_FALSE(weak_monitor);
 }
 
 }  // namespace

@@ -140,6 +140,7 @@ class ControllerImpl : public Controller,
 
   // NavigationMonitor::Observer implementation.
   void OnNavigationEvent() override;
+  void OnNavigationCompleted() override;
 
   // Checks if initialization is complete and successful.  If so, completes the
   // internal state initialization.
@@ -225,9 +226,23 @@ class ControllerImpl : public Controller,
   void ActivateMoreDownloads();
 
   // Returns whether the download should be paused or postponed while a
-  // navigation is in progress. `already_blocked` avoids querying experiment
-  // flags when another condition already blocks the download.
+  // navigation is in progress, arming a bounded `kMaxNavigationPostponeDelay`
+  // cap timer on first postponement of an unstarted `Priority::HIGH` download.
+  // `already_blocked` avoids querying experiment flags when another condition
+  // already blocks the download.
   bool ShouldBlockDownloadOnNavigation(Entry* entry, bool already_blocked);
+
+  // Resumes downloads postponed by
+  // `kPausePredictionModelDownloadsDuringNavigation` after the short
+  // post-navigation settle delay elapses.
+  void OnNavigationPostponeResume();
+
+  // Releases a single download that reached `kMaxNavigationPostponeDelay`
+  // during continuous navigation.
+  void OnNavigationPostponeTimeout(const std::string& guid);
+
+  // Clears postponement tracking and cancels idle timers for `guid`.
+  void ClearNavigationPostponeState(const std::string& guid);
 
   void RemoveCleanupEligibleDownloads();
 
@@ -297,6 +312,16 @@ class ControllerImpl : public Controller,
   std::map<DownloadTaskType, TaskFinishedCallback> task_finished_callbacks_;
   base::CancelableOnceClosure cancel_downloads_callback_;
   base::CancelableOnceClosure cancel_uploads_callback_;
+  // Post-navigation settle timer; kept cancelled whenever
+  // `navigation_postpone_cap_callbacks_` is empty and checked while idle so
+  // unrelated driver updates do not start postponed entries before it fires.
+  base::CancelableOnceClosure navigation_postpone_resume_callback_;
+  // Active `kMaxNavigationPostponeDelay` timers keyed by postponed entry GUID.
+  std::map<std::string, base::CancelableOnceClosure>
+      navigation_postpone_cap_callbacks_;
+  // Entries moved out of `navigation_postpone_cap_callbacks_` when their cap
+  // timer fires so continuous browsing cannot re-postpone or re-enroll them.
+  std::set<std::string> navigation_postpone_expired_guids_;
 
   // Only used to post tasks on the same thread.
   base::WeakPtrFactory<ControllerImpl> weak_ptr_factory_{this};

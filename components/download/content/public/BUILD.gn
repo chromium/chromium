@@ -39,12 +39,18 @@ source_set("public") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "all_download_item_notifier_unittest.cc" ]
+  sources = [
+    "all_download_item_notifier_unittest.cc",
+    "download_navigation_observer_unittest.cc",
+  ]
 
   deps = [
     ":public",
+    "//base",
+    "//components/download/public/background_service:public",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",
+    "//url",
   ]
 }
