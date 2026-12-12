@@ -2550,7 +2550,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
-external/wpt/content-security-policy/frame-ancestors/frame-ancestors-from-serviceworker-cross-site.https.sub.html [ Skip Timeout ]
+crbug.com/596286722 external/wpt/content-security-policy/frame-ancestors/frame-ancestors-from-serviceworker-cross-site.https.sub.html [ Skip Timeout ]
 crbug.com/596170698 [ Win ] external/wpt/css/CSS2/linebox/vertical-align-middle-001.html [ Failure ]
 crbug.com/596090161 [ Linux ] external/wpt/encoding/unsupported-labels.window.html [ Timeout ]
 crbug.com/595906135 [ Android ] external/wpt/webdriver/tests/bidi/browser/create_user_context/unhandled_prompt_behavior.py [ Failure ]
