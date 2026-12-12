@@ -48,12 +48,6 @@ namespace {
 constexpr int kDefaultMaxPayloadBytes = 1024 * 1024;
 constexpr base::TimeDelta kDefaultUploadTimeout = base::Seconds(10);
 
-size_t GetMaxPayloadBytes() {
-  const int configured = kActorTabContextMaxPayloadBytes.Get();
-  return static_cast<size_t>(configured > 0 ? configured
-                                            : kDefaultMaxPayloadBytes);
-}
-
 base::TimeDelta GetUploadTimeout() {
   const base::TimeDelta configured = kActorTabContextUploadTimeout.Get();
   return configured.is_positive() && !configured.is_inf()
@@ -148,6 +142,24 @@ TabContextItemUploader::~TabContextItemUploader() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
+// static
+bool TabContextItemUploader::IsFeatureEnabled() {
+  return base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContext) &&
+         base::FeatureList::IsEnabled(kActorTabContextUpload);
+}
+
+// static
+size_t TabContextItemUploader::GetMaxPayloadBytes() {
+  const int configured = kActorTabContextMaxPayloadBytes.Get();
+  return static_cast<size_t>(configured > 0 ? configured
+                                            : kDefaultMaxPayloadBytes);
+}
+
+bool TabContextItemUploader::CanUpload() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return IsAvailable() && !GetPrimaryObfuscatedGaiaId().empty();
+}
+
 base::expected<TabContextItemUploader::Container, TabContextUploadError>
 TabContextItemUploader::CreateContainer() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -226,9 +238,7 @@ void TabContextItemUploader::Upload(const Container& container,
 }
 
 bool TabContextItemUploader::IsAvailable() const {
-  return tab_context_sync_service_ && identity_manager_ &&
-         base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContext) &&
-         base::FeatureList::IsEnabled(kActorTabContextUpload);
+  return tab_context_sync_service_ && identity_manager_ && IsFeatureEnabled();
 }
 
 std::string TabContextItemUploader::GetPrimaryObfuscatedGaiaId() const {

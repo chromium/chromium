@@ -79,6 +79,7 @@ class TabContextItemUploaderTest : public testing::Test {
 TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
   TabContextItemUploader uploader(&mock_sync_service_,
                                   identity_test_env_.identity_manager());
+  EXPECT_TRUE(uploader.CanUpload());
 
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(mock_sync_service_, CreateContainerPossiblyUnencryptedEphemeral())
@@ -96,17 +97,20 @@ TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
   TabContextItemUploader null_service_uploader(
       /*tab_context_sync_service=*/nullptr,
       identity_test_env_.identity_manager());
+  EXPECT_FALSE(null_service_uploader.CanUpload());
   EXPECT_EQ(null_service_uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 
   TabContextItemUploader null_identity_uploader(&mock_sync_service_,
                                                 /*identity_manager=*/nullptr);
+  EXPECT_FALSE(null_identity_uploader.CanUpload());
   EXPECT_EQ(null_identity_uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 
   signin::IdentityTestEnvironment signed_out_env;
   TabContextItemUploader signed_out_uploader(&mock_sync_service_,
                                              signed_out_env.identity_manager());
+  EXPECT_FALSE(signed_out_uploader.CanUpload());
   EXPECT_EQ(signed_out_uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 }
@@ -114,6 +118,8 @@ TEST_F(TabContextItemUploaderTest, CreateContainerSuccessAndErrors) {
 TEST_F(TabContextItemUploaderTest, FeatureDisabledFailsCreateAndUpload) {
   TabContextItemUploader uploader(&mock_sync_service_,
                                   identity_test_env_.identity_manager());
+  EXPECT_TRUE(TabContextItemUploader::IsFeatureEnabled());
+  EXPECT_TRUE(uploader.CanUpload());
   const Container container = CreateTestContainer(
       uploader, ContainerId(base::Uuid::GenerateRandomV4()));
 
@@ -122,6 +128,8 @@ TEST_F(TabContextItemUploaderTest, FeatureDisabledFailsCreateAndUpload) {
     base::test::ScopedFeatureList disabled_feature;
     disabled_feature.InitAndDisableFeature(syncer::kSyncEncryptedTabContext);
 
+    EXPECT_FALSE(TabContextItemUploader::IsFeatureEnabled());
+    EXPECT_FALSE(uploader.CanUpload());
     EXPECT_EQ(uploader.CreateContainer().error(),
               TabContextUploadError::kUnavailable);
 
@@ -136,6 +144,8 @@ TEST_F(TabContextItemUploaderTest, FeatureDisabledFailsCreateAndUpload) {
     base::test::ScopedFeatureList disabled_killswitch;
     disabled_killswitch.InitAndDisableFeature(kActorTabContextUpload);
 
+    EXPECT_FALSE(TabContextItemUploader::IsFeatureEnabled());
+    EXPECT_FALSE(uploader.CanUpload());
     EXPECT_EQ(uploader.CreateContainer().error(),
               TabContextUploadError::kUnavailable);
 
@@ -311,6 +321,9 @@ TEST_F(TabContextItemUploaderTest, FinchParamsConfigureLimitsAndFallback) {
     invalid_params.InitAndEnableFeatureWithParameters(
         kActorTabContextUpload, {{kActorTabContextMaxPayloadBytes.name, "-1"},
                                  {kActorTabContextUploadTimeout.name, "inf"}});
+    EXPECT_TRUE(TabContextItemUploader::IsFeatureEnabled());
+    EXPECT_EQ(TabContextItemUploader::GetMaxPayloadBytes(),
+              static_cast<size_t>(1024 * 1024));
 
     TabContextItemUploader uploader(&mock_sync_service_,
                                     identity_test_env_.identity_manager());
@@ -564,6 +577,7 @@ TEST(TabContextItemUploaderShutdownTest,
 
   TabContextItemUploader uploader(&mock_sync_service,
                                   local_identity_env->identity_manager());
+  EXPECT_TRUE(uploader.CanUpload());
   const ContainerId container_id(base::Uuid::GenerateRandomV4());
   EXPECT_CALL(mock_sync_service, CreateContainerPossiblyUnencryptedEphemeral())
       .WillOnce(Return(container_id));
@@ -604,6 +618,7 @@ TEST(TabContextItemUploaderShutdownTest,
   EXPECT_EQ(posted_before_shutdown_future.Get().error(),
             TabContextUploadError::kAccountChanged);
 
+  EXPECT_FALSE(uploader.CanUpload());
   EXPECT_EQ(uploader.CreateContainer().error(),
             TabContextUploadError::kUnavailable);
 

@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ACTOR_TRANSPORT_TAB_CONTEXT_ITEM_UPLOADER_H_
 #define CHROME_BROWSER_ACTOR_TRANSPORT_TAB_CONTEXT_ITEM_UPLOADER_H_
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
@@ -126,6 +127,18 @@ class TabContextItemUploader {
   TabContextItemUploader(const TabContextItemUploader&) = delete;
   TabContextItemUploader& operator=(const TabContextItemUploader&) = delete;
   ~TabContextItemUploader();
+
+  // Returns true when both `syncer::kSyncEncryptedTabContext` and
+  // `kActorTabContextUpload` are enabled.
+  static bool IsFeatureEnabled();
+
+  // Returns the configured maximum uncompressed payload size in bytes (falling
+  // back to the 1 MiB default for non-positive overrides).
+  static size_t GetMaxPayloadBytes();
+
+  // Returns whether TabContext upload prerequisites (feature flags, sync
+  // service, identity manager, and primary signed-in account) are met.
+  bool CanUpload() const;
 
   // Synchronously creates a new TabContext container bound to the current
   // primary signed-in account (using Trusted Vault when active, or falling back
