@@ -59,7 +59,7 @@ base::FilePath ChromeCameraSaveDelegate::GetMyFilesFolder() const {
 }
 
 base::FilePath ChromeCameraSaveDelegate::GetGoogleDriveRoot() const {
-  return policy::local_user_files::GetGoogleDriveRoot();
+  return policy::local_user_files::GetGoogleDriveRoot(context_);
 }
 
 base::FilePath ChromeCameraSaveDelegate::GetFinalPathRelativeToRoot() const {

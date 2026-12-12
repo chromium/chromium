@@ -11,8 +11,9 @@
 #include "chrome/browser/ash/file_manager/path_util.h"
 #include "chrome/browser/ash/policy/handlers/screen_capture_location_policy_handler.h"
 #include "chrome/browser/ash/policy/skyvault/policy_utils.h"
-#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/ash/cloud_upload/cloud_upload_util.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "components/user_manager/user.h"
 
 namespace policy::local_user_files {
@@ -21,8 +22,8 @@ namespace {
 
 constexpr char kOdfsVirtualPath[] = "/odfs-virtual-path";
 
-base::FilePath GetDriveFsMountPointPath() {
-  Profile* profile = ProfileManager::GetPrimaryUserProfile();
+base::FilePath GetDriveFsMountPointPath(content::BrowserContext* context) {
+  Profile* profile = Profile::FromBrowserContext(context);
   if (!profile) {
     return base::FilePath();
   }
@@ -55,8 +56,8 @@ bool IsValidLocationString(std::string_view str) {
   return true;
 }
 
-base::FilePath GetGoogleDriveRoot() {
-  base::FilePath drive_path = GetDriveFsMountPointPath();
+base::FilePath GetGoogleDriveRoot(content::BrowserContext* context) {
+  base::FilePath drive_path = GetDriveFsMountPointPath(context);
   if (drive_path.empty()) {
     // Returning default if Google Drive can't be found.
     return base::FilePath();
@@ -78,8 +79,9 @@ base::FilePath ResolvePath(const user_manager::User& user,
   const size_t google_drive_position =
       path_str.find(kGoogleDrivePolicyVariableName);
   if (google_drive_position != std::string::npos) {
-    base::FilePath drive_path = GetDriveFsMountPointPath();
-    if (drive_path.empty()) {
+    const base::FilePath drive_root = GetGoogleDriveRoot(
+        ash::BrowserContextHelper::Get()->GetBrowserContextByUser(&user));
+    if (drive_root.empty()) {
       // Returning default if Google Drive can't be found.
       return base::FilePath();
     }
@@ -88,7 +90,7 @@ base::FilePath ResolvePath(const user_manager::User& user,
         base::FilePath(
             result_str.replace(google_drive_position,
                                strlen(kGoogleDrivePolicyVariableName),
-                               drive_path.Append("root").AsUTF8Unsafe()))
+                               drive_root.AsUTF8Unsafe()))
             .StripTrailingSeparators();
     return resolved;
   }
