@@ -668,6 +668,10 @@ void CourierRenderer::OnStatisticsUpdate(
     metrics_recorder_.OnEvidenceOfPlayoutAtReceiver();
   }
   UpdateVideoStatsQueue(stats.video_frames_decoded, stats.video_frames_dropped);
+  // The reported memory usage is for the remote device, so clear it before
+  // updating stats or it'll taint the memory usage for the renderer client
+  stats.audio_memory_usage = 0;
+  stats.video_memory_usage = 0;
   client_->OnStatisticsUpdate(stats);
 }
 

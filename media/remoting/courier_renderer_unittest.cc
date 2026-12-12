@@ -425,10 +425,10 @@ class CourierRendererTest : public testing::Test {
     }
   }
 
-  // Issues RPC_RC_ONSTATISTICSUPDATE RPC message with DefaultStats().
-  void IssueStatisticsUpdateRpc() {
+  // Issues RPC_RC_ONSTATISTICSUPDATE RPC message with `stats`.
+  void IssueStatisticsUpdateRpc(
+      const PipelineStatistics& stats = DefaultStats()) {
     EXPECT_CALL(*render_client_, OnStatisticsUpdate(_)).Times(1);
-    const PipelineStatistics stats = DefaultStats();
     std::unique_ptr<openscreen::cast::RpcMessage> rpc(
         new openscreen::cast::RpcMessage());
     rpc->set_handle(5);
@@ -790,9 +790,33 @@ TEST_F(CourierRendererTest, OnVideoOpacityChange) {
 
 TEST_F(CourierRendererTest, OnStatisticsUpdate) {
   InitializeRenderer();
-  EXPECT_NE(DefaultStats(), render_client_->stats());
+  PipelineStatistics stats = DefaultStats();
+  EXPECT_NE(stats, render_client_->stats());
   IssueStatisticsUpdateRpc();
-  EXPECT_EQ(DefaultStats(), render_client_->stats());
+  // Everything is forwarded except the receiver's memory usage.
+  stats.audio_memory_usage = 0;
+  stats.video_memory_usage = 0;
+  EXPECT_EQ(stats, render_client_->stats());
+}
+
+// Receiver memory usage shouldn't affect renderer client.
+TEST_F(CourierRendererTest, OnStatisticsUpdateIgnoresReceiverMemoryUsage) {
+  InitializeRenderer();
+  EXPECT_EQ(0, render_client_->stats().audio_memory_usage);
+  EXPECT_EQ(0, render_client_->stats().video_memory_usage);
+  // Positive memory usage.
+  PipelineStatistics stats = DefaultStats();
+  IssueStatisticsUpdateRpc(stats);
+  EXPECT_EQ(0, render_client_->stats().audio_memory_usage);
+  EXPECT_EQ(0, render_client_->stats().video_memory_usage);
+  // Negative memory usage.
+  stats.audio_memory_usage = -5678;
+  stats.video_memory_usage = -6789;
+  IssueStatisticsUpdateRpc(stats);
+  EXPECT_EQ(0, render_client_->stats().audio_memory_usage);
+  EXPECT_EQ(0, render_client_->stats().video_memory_usage);
+  EXPECT_EQ(stats.video_frames_decoded,
+            render_client_->stats().video_frames_decoded);
 }
 
 TEST_F(CourierRendererTest, OnPacingTooSlowly) {
