@@ -377,6 +377,7 @@ bool IsSuggestionRefreshAllowed() {
     _webStateListObserver.reset();
     _webStateList = nullptr;
   }
+  self.provider = nil;
   [_bottomOmniboxEnabled stop];
   [_bottomOmniboxEnabled setObserver:nil];
   _bottomOmniboxEnabled = nil;
@@ -392,6 +393,7 @@ bool IsSuggestionRefreshAllowed() {
     _formActivityObserverBridge.reset();
     _autofillBottomSheetObserverBridge.reset();
   }
+  self.provider = nil;
 }
 
 - (BOOL)lastFocusedFieldWasObfuscated {

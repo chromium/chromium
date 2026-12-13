@@ -7,8 +7,10 @@
 #import <memory>
 
 #import "base/apple/foundation_util.h"
+#import "base/check_op.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/autofill/core/browser/ui/autofill_suggestion_delegate.h"
@@ -159,6 +161,13 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
                           webState:(web::WebState*)webState
           accessoryViewUpdateBlock:
               (FormSuggestionsReadyCompletion)accessoryViewUpdateBlock {
+  if (![self activeWebState]) {
+    return;
+  }
+  CHECK_EQ(_webState, webState, base::NotFatalUntil::M165);
+  if (_webState != webState) {
+    return;
+  }
   [self processPage:webState];
 
   self.requestIdentifier += 1;
@@ -190,13 +199,14 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
       // `_suggestionProviders` is immutable, so the subscripting is
       // always valid.
       FormSuggestionController* strongSelf = weakSelf;
-      if (!strongSelf) {
+      web::WebState* currentWebState = [strongSelf activeWebState];
+      if (!currentWebState) {
         return;
       }
       id<FormSuggestionProvider> provider = strongSelf->_suggestionProviders[i];
       [provider checkIfSuggestionsAvailableForForm:formQuery
                                     hasUserGesture:hasUserGesture
-                                          webState:webState
+                                          webState:currentWebState
                                  completionHandler:completion];
     };
     [findProviderBlocks addObject:block];
@@ -218,24 +228,23 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
 
   // Once a provider is found, use it to retrieve suggestions.
   PipelineCompletionBlock completion = ^(NSUInteger providerIndex) {
-    // Ignore outdated results.
-    if (weakSelf.requestIdentifier != requestIdentifier) {
+    FormSuggestionController* strongSelf = weakSelf;
+    web::WebState* currentWebState = [strongSelf activeWebState];
+    // Ignore outdated results or callbacks after `WebState` detachment or
+    // destruction.
+    if (!currentWebState || strongSelf.requestIdentifier != requestIdentifier) {
       return;
     }
     if (providerIndex == NSNotFound) {
       if (accessoryViewUpdateBlock) {
-        accessoryViewUpdateBlock(@[], weakSelf);
+        accessoryViewUpdateBlock(@[], strongSelf);
       }
-      return;
-    }
-    FormSuggestionController* strongSelf = weakSelf;
-    if (!strongSelf) {
       return;
     }
     id<FormSuggestionProvider> provider =
         strongSelf->_suggestionProviders[providerIndex];
     [provider retrieveSuggestionsForForm:formQuery
-                                webState:webState
+                                webState:currentWebState
                        completionHandler:readyCompletion];
   };
 
@@ -249,6 +258,9 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
                   provider:(id<FormSuggestionProvider>)provider
                     params:(const autofill::FormActivityParams&)params
                 completion:(FormSuggestionsReadyCompletion)completion {
+  if (![self activeWebState]) {
+    return;
+  }
   _provider = provider;
 
   if (completion) {
@@ -333,6 +345,13 @@ NSArray<FormSuggestion*>* SetParamsAndProviderInSuggestions(
 }
 
 #pragma mark - Private
+
+// Returns `_webState` if it is still attached and not being destroyed, or
+// `nullptr` otherwise.
+- (web::WebState*)activeWebState {
+  return (_webState && !_webState->IsBeingDestroyed()) ? _webState.get()
+                                                       : nullptr;
+}
 
 // Copies the incoming suggestions, making adjustments if necessary.
 - (NSArray<FormSuggestion*>*)copyAndAdjustSuggestions:

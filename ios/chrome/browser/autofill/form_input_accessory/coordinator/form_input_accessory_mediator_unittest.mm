@@ -685,6 +685,47 @@ TEST_F(FormInputAccessoryMediatorTest, DidSelectSuggestion_AfterDisconnect) {
   EXPECT_OCMOCK_VERIFY(formInputSuggestionProviderMock);
 }
 
+// Tests that switching to a `WebState` without a `FormSuggestionTabHelper`
+// clears the previous `WebState`'s provider so form activity on the new tab
+// does not query the old tab's provider.
+TEST_F(FormInputAccessoryMediatorTest,
+       ClearsProviderWhenSwitchingToWebStateWithoutSuggestionTabHelper) {
+  OCMockObject<FormInputSuggestionsProvider>* old_provider =
+      OCMProtocolMock(@protocol(FormInputSuggestionsProvider));
+  [mediator_ injectProvider:old_provider];
+
+  std::unique_ptr<web::FakeWebState> second_web_state =
+      std::make_unique<web::FakeWebState>();
+  web::FakeWebState* second_web_state_ptr = second_web_state.get();
+  second_web_state->SetBrowserState(profile_.get());
+  second_web_state->SetCurrentURL(GURL("https://example.com"));
+  second_web_state->SetWebFramesManager(
+      ContentWorldForAutofillJavascriptFeatures(),
+      std::make_unique<web::FakeWebFramesManager>());
+  second_web_state->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  AutofillBottomSheetTabHelper::CreateForWebState(second_web_state_ptr);
+  second_web_state->WasShown();
+
+  web_state_list_.InsertWebState(
+      std::move(second_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  autofill::TestFormActivityTabHelper second_form_activity_tab_helper(
+      second_web_state_ptr);
+  FormActivityParams params =
+      CreateFormActivityParams(FormActivityParams::FieldType::kText);
+  [[[old_provider reject] ignoringNonObjectArgs]
+      retrieveSuggestionsForForm:params
+                        webState:second_web_state_ptr
+        accessoryViewUpdateBlock:[OCMArg any]];
+  second_form_activity_tab_helper.FormActivityRegistered(main_frame_.get(),
+                                                         params);
+
+  EXPECT_TRUE(mediator_.inputAccessoryViewActive);
+  EXPECT_OCMOCK_VERIFY(old_provider);
+}
+
 // Tests that shouldShowRPId returns YES if and only if the suggestion RP ID
 // does not match the active WebState's host.
 TEST_F(FormInputAccessoryMediatorTest, ShouldShowRPId) {

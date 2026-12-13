@@ -4,9 +4,12 @@
 
 #import "ios/chrome/browser/autofill/model/form_suggestion_controller.h"
 
+#import <memory>
 #import <string>
 
+#import "base/functional/bind.h"
 #import "base/functional/callback_helpers.h"
+#import "base/memory/weak_ptr.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #import "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
@@ -240,7 +243,60 @@ using FieldType = autofill::FormActivityParams::FieldType;
 
 @end
 
+// Test provider that captures its completion handlers so tests can trigger them
+// manually, and dereferences `webState` when queried.
+@interface ManualCompletionSuggestionProvider : TestSuggestionProvider
+
+// Completion handler captured from the latest availability check. Cleared by
+// tests once invoked or discarded.
+@property(nonatomic, copy)
+    SuggestionsAvailableCompletion pendingAvailabilityCompletion;
+
+// Completion handler captured from the latest suggestion retrieval. Cleared by
+// tests once invoked or discarded.
+@property(nonatomic, copy)
+    SuggestionsReadyCompletion pendingSuggestionsReadyCompletion;
+
+@end
+
+@implementation ManualCompletionSuggestionProvider
+
+- (void)checkIfSuggestionsAvailableForForm:
+            (FormSuggestionProviderQuery*)formQuery
+                            hasUserGesture:(BOOL)hasUserGesture
+                                  webState:(web::WebState*)webState
+                         completionHandler:
+                             (SuggestionsAvailableCompletion)completion {
+  self.askedIfSuggestionsAvailable = YES;
+  (void)webState->GetLastCommittedURL();
+  self.pendingAvailabilityCompletion = completion;
+}
+
+- (void)retrieveSuggestionsForForm:(FormSuggestionProviderQuery*)formQuery
+                          webState:(web::WebState*)webState
+                 completionHandler:(SuggestionsReadyCompletion)completion {
+  self.askedForSuggestions = YES;
+  (void)webState->GetLastCommittedURL();
+  self.pendingSuggestionsReadyCompletion = completion;
+}
+
+@end
+
 namespace {
+
+// `FakeWebState` subclass that allows simulating `IsBeingDestroyed()` returning
+// true during teardown before `WebStateDestroyed()` runs.
+class DestroyingFakeWebState : public web::FakeWebState {
+ public:
+  bool IsBeingDestroyed() const override { return is_being_destroyed_; }
+
+  void set_is_being_destroyed(bool is_being_destroyed) {
+    is_being_destroyed_ = is_being_destroyed;
+  }
+
+ private:
+  bool is_being_destroyed_ = false;
+};
 
 // Test fixture for FormSuggestionController testing.
 class FormSuggestionControllerTest : public PlatformTest {
@@ -311,6 +367,44 @@ class FormSuggestionControllerTest : public PlatformTest {
   // Returns true if suggestions were actually received by the consumer.
   bool SuggestionsReceived() { return received_suggestions_; }
 
+  // Starts a focus-triggered suggestion retrieval on `suggestion_controller_`
+  // for `web_state`, setting `update_block_called_` if
+  // `accessoryViewUpdateBlock` is invoked.
+  void RetrieveSuggestions(web::FakeWebState* web_state) {
+    autofill::FormActivityParams params;
+    params.form_name = "form";
+    params.field_identifier = "field_id";
+    params.field_type = FieldType::kText;
+    params.type = ActivityType::kFocus;
+
+    [suggestion_controller_
+        retrieveSuggestionsForForm:params
+                          webState:web_state
+          accessoryViewUpdateBlock:
+              base::CallbackToBlock(base::BindOnce(
+                  &FormSuggestionControllerTest::OnAccessoryViewUpdated,
+                  weak_ptr_factory_.GetWeakPtr()))];
+  }
+
+  // Creates `suggestion_controller_` observing `web_state` with `providers` and
+  // starts a focus-triggered suggestion retrieval.
+  void StartSuggestionRetrieval(
+      web::FakeWebState* web_state,
+      NSArray<id<FormSuggestionProvider>>* providers) {
+    web_state->SetCurrentURL(GURL("https://example.com"));
+    suggestion_controller_ =
+        [[FormSuggestionController alloc] initWithWebState:web_state
+                                                 providers:providers];
+    RetrieveSuggestions(web_state);
+  }
+
+  // Records that `accessoryViewUpdateBlock` was invoked.
+  void OnAccessoryViewUpdated(
+      NSArray<FormSuggestion*>* suggestions,
+      id<FormInputSuggestionsProvider> suggestion_provider) {
+    update_block_called_ = true;
+  }
+
   // The associated test Web Threads.
   web::WebTaskEnvironment task_environment_;
 
@@ -319,6 +413,10 @@ class FormSuggestionControllerTest : public PlatformTest {
 
   // The FormSuggestionController under test.
   FormSuggestionController* suggestion_controller_;
+
+  // Whether the `accessoryViewUpdateBlock` passed by `RetrieveSuggestions()`
+  // has been invoked.
+  bool update_block_called_ = false;
 
   // The suggestions the controller sent to the client, if any.
   NSArray* received_suggestions_ = nil;
@@ -337,6 +435,8 @@ class FormSuggestionControllerTest : public PlatformTest {
 
   // Mock FormInputAccessoryMediatorHandler used by the accessory mediator.
   id mock_handler_;
+
+  base::WeakPtrFactory<FormSuggestionControllerTest> weak_ptr_factory_{this};
 };
 
 // Tests that no suggestions are displayed when no providers are registered.
@@ -721,6 +821,193 @@ TEST_F(FormSuggestionControllerTest,
   ASSERT_EQ(adjusted_suggestions.count, 1U);
   EXPECT_EQ(adjusted_suggestions[0].metadata.suggestion_delegate.get(),
             &mock_delegate);
+}
+
+// Tests that advancing the suggestion search pipeline after the `WebState` is
+// destroyed does not pass a dangling `WebState` pointer to subsequent
+// providers.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotUseWebStateAfterDestructionWhenAdvancingPipeline) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      std::make_unique<web::FakeWebState>();
+  ManualCompletionSuggestionProvider* provider1 =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  ManualCompletionSuggestionProvider* provider2 =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  StartSuggestionRetrieval(web_state.get(), @[ provider1, provider2 ]);
+
+  ASSERT_TRUE(provider1.askedIfSuggestionsAvailable);
+  ASSERT_TRUE(provider1.pendingAvailabilityCompletion);
+  ASSERT_FALSE(provider2.askedIfSuggestionsAvailable);
+
+  SuggestionsAvailableCompletion completion =
+      provider1.pendingAvailabilityCompletion;
+  provider1.pendingAvailabilityCompletion = nil;
+
+  // Destroy `web_state` while `suggestion_controller_` is still alive and the
+  // async provider check is pending.
+  web_state.reset();
+  completion(NO);
+
+  EXPECT_FALSE(provider2.askedIfSuggestionsAvailable);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that completing the suggestion search pipeline after the `WebState` is
+// destroyed does not pass a dangling `WebState` pointer when retrieving
+// suggestions.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotUseWebStateAfterDestructionWhenRetrievingSuggestions) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      std::make_unique<web::FakeWebState>();
+  ManualCompletionSuggestionProvider* provider =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  StartSuggestionRetrieval(web_state.get(), @[ provider ]);
+
+  ASSERT_TRUE(provider.askedIfSuggestionsAvailable);
+  ASSERT_TRUE(provider.pendingAvailabilityCompletion);
+
+  SuggestionsAvailableCompletion completion =
+      provider.pendingAvailabilityCompletion;
+  provider.pendingAvailabilityCompletion = nil;
+
+  // Destroy `web_state` while `suggestion_controller_` is still alive and the
+  // async provider check is pending.
+  web_state.reset();
+  completion(YES);
+
+  EXPECT_FALSE(provider.askedForSuggestions);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that detaching from the `WebState` stops in-flight pipeline completion
+// callbacks (including the `NSNotFound` path) from running.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotCompletePipelineAfterDetachFromWebState) {
+  web::FakeWebState web_state;
+  ManualCompletionSuggestionProvider* provider =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  StartSuggestionRetrieval(&web_state, @[ provider ]);
+
+  ASSERT_TRUE(provider.askedIfSuggestionsAvailable);
+  ASSERT_TRUE(provider.pendingAvailabilityCompletion);
+
+  SuggestionsAvailableCompletion completion =
+      provider.pendingAvailabilityCompletion;
+  provider.pendingAvailabilityCompletion = nil;
+
+  [suggestion_controller_ detachFromWebState];
+
+  // Completing with NO hits the `NSNotFound` branch of the single-provider
+  // pipeline and should be ignored once detached.
+  completion(NO);
+
+  EXPECT_FALSE(provider.askedForSuggestions);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that callbacks firing while `WebState::IsBeingDestroyed()` is true
+// (before `webStateDestroyed:` runs) do not advance the pipeline or invoke
+// `accessoryViewUpdateBlock`.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotCompletePipelineWhileWebStateIsBeingDestroyed) {
+  DestroyingFakeWebState web_state;
+  ManualCompletionSuggestionProvider* provider1 =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  ManualCompletionSuggestionProvider* provider2 =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  StartSuggestionRetrieval(&web_state, @[ provider1, provider2 ]);
+
+  ASSERT_TRUE(provider1.askedIfSuggestionsAvailable);
+  ASSERT_TRUE(provider1.pendingAvailabilityCompletion);
+  ASSERT_FALSE(provider2.askedIfSuggestionsAvailable);
+
+  SuggestionsAvailableCompletion completion =
+      provider1.pendingAvailabilityCompletion;
+  provider1.pendingAvailabilityCompletion = nil;
+
+  // Simulate `~WebStateImpl()` during teardown before `webStateDestroyed:`
+  // clears `_webState`.
+  web_state.set_is_being_destroyed(true);
+  completion(NO);
+
+  EXPECT_FALSE(provider2.askedIfSuggestionsAvailable);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that delivering retrieved suggestions after the `WebState` is destroyed
+// does not update `_provider` or invoke `accessoryViewUpdateBlock`.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotDeliverSuggestionsAfterWebStateDestruction) {
+  std::unique_ptr<web::FakeWebState> web_state =
+      std::make_unique<web::FakeWebState>();
+  ManualCompletionSuggestionProvider* provider =
+      [[ManualCompletionSuggestionProvider alloc] initWithSuggestions:@[]];
+  provider.type = SuggestionProviderTypePassword;
+  StartSuggestionRetrieval(web_state.get(), @[ provider ]);
+
+  ASSERT_TRUE(provider.pendingAvailabilityCompletion);
+  SuggestionsAvailableCompletion availability_completion =
+      provider.pendingAvailabilityCompletion;
+  provider.pendingAvailabilityCompletion = nil;
+  availability_completion(YES);
+
+  ASSERT_TRUE(provider.askedForSuggestions);
+  ASSERT_TRUE(provider.pendingSuggestionsReadyCompletion);
+  SuggestionsReadyCompletion ready_completion =
+      provider.pendingSuggestionsReadyCompletion;
+  provider.pendingSuggestionsReadyCompletion = nil;
+
+  // Destroy `web_state` while suggestion retrieval is in flight.
+  web_state.reset();
+  ready_completion(@[], provider);
+
+  EXPECT_EQ(suggestion_controller_.type, SuggestionProviderTypeUnknown);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that calling `-retrieveSuggestionsForForm:webState:...` after
+// `-detachFromWebState` returns early before resetting suggestion state,
+// querying providers, or invoking `accessoryViewUpdateBlock`.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotRetrieveSuggestionsAfterDetachFromWebState) {
+  web::FakeWebState web_state;
+  TestSuggestionProvider* provider =
+      [TestSuggestionProvider providerWithSuggestions];
+  provider.type = SuggestionProviderTypePassword;
+  StartSuggestionRetrieval(&web_state, @[ provider ]);
+  ASSERT_EQ(suggestion_controller_.type, SuggestionProviderTypePassword);
+
+  provider.askedIfSuggestionsAvailable = NO;
+  update_block_called_ = false;
+  [suggestion_controller_ detachFromWebState];
+  RetrieveSuggestions(&web_state);
+
+  EXPECT_EQ(suggestion_controller_.type, SuggestionProviderTypePassword);
+  EXPECT_FALSE(provider.askedIfSuggestionsAvailable);
+  EXPECT_FALSE(update_block_called_);
+}
+
+// Tests that calling `-retrieveSuggestionsForForm:webState:...` while
+// `WebState::IsBeingDestroyed()` is true returns early before resetting
+// suggestion state, querying providers, or invoking `accessoryViewUpdateBlock`.
+TEST_F(FormSuggestionControllerTest,
+       DoesNotRetrieveSuggestionsWhileWebStateIsBeingDestroyed) {
+  DestroyingFakeWebState web_state;
+  TestSuggestionProvider* provider =
+      [TestSuggestionProvider providerWithSuggestions];
+  provider.type = SuggestionProviderTypePassword;
+  StartSuggestionRetrieval(&web_state, @[ provider ]);
+  ASSERT_EQ(suggestion_controller_.type, SuggestionProviderTypePassword);
+
+  provider.askedIfSuggestionsAvailable = NO;
+  update_block_called_ = false;
+  web_state.set_is_being_destroyed(true);
+  RetrieveSuggestions(&web_state);
+
+  EXPECT_EQ(suggestion_controller_.type, SuggestionProviderTypePassword);
+  EXPECT_FALSE(provider.askedIfSuggestionsAvailable);
+  EXPECT_FALSE(update_block_called_);
 }
 
 }  // namespace
