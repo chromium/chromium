@@ -293,8 +293,7 @@ void GlicInstanceCoordinatorImpl::OnInvoked(mojom::InvocationSource source) {
 }
 
 void GlicInstanceCoordinatorImpl::OnUserLeftPanel(
-    BrowserWindowInterface& window,
-    bool closed_by_user) {
+    BrowserWindowInterface& window) {
   if (!wayfinding_controller_) {
     return;
   }
@@ -303,13 +302,11 @@ void GlicInstanceCoordinatorImpl::OnUserLeftPanel(
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel,
-                     weak_ptr_factory_.GetWeakPtr(), window.GetWeakPtr(),
-                     closed_by_user));
+                     weak_ptr_factory_.GetWeakPtr(), window.GetWeakPtr()));
 }
 
 void GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel(
-    base::WeakPtr<BrowserWindowInterface> window,
-    bool closed_by_user) {
+    base::WeakPtr<BrowserWindowInterface> window) {
   // Only posted when the controller exists, which is for the whole lifetime of
   // `this`.
   CHECK(wayfinding_controller_);
@@ -322,8 +319,8 @@ void GlicInstanceCoordinatorImpl::MaybeReportUserLeftPanel(
     return;
   }
   // Resolved now, not at construction, so the provider is known.
-  wayfinding_controller_->OnUserLeftPanel(GlicMetricReporter(profile_), *window,
-                                          closed_by_user);
+  wayfinding_controller_->OnUserLeftPanel(GlicMetricReporter(profile_),
+                                          *window);
 }
 
 void GlicInstanceCoordinatorImpl::OnProfileReadyStateChanged() {

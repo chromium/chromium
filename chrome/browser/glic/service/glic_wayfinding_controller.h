@@ -57,12 +57,8 @@ class GlicWayfindingController {
   // the caps would allow is skipped, without counting it, if enterprise policy
   // turns off promotions, the Ask Gemini button isn't shown in `window` or
   // can't play the cue, or another in-product help promo is showing.
-  // `closed_by_user` is true for the close button, Esc or closing the tab. If
-  // it's true and the user has sent a prompt, also asks User Education to show
-  // the Wayfinding tip.
   void OnUserLeftPanel(const GlicMetricReporter& reporter,
-                       BrowserWindowInterface& window,
-                       bool closed_by_user);
+                       BrowserWindowInterface& window);
 
  private:
   friend class GlicWayfindingControllerTest;

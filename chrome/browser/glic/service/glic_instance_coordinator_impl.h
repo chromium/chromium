@@ -114,8 +114,7 @@ class GlicInstanceCoordinatorImpl
   void CancelInvokesOnPanelClose(GlicInstanceImpl* instance,
                                  GlicInvokeError error) override;
   void OnInvoked(mojom::InvocationSource source) override;
-  void OnUserLeftPanel(BrowserWindowInterface& window,
-                       bool closed_by_user) override;
+  void OnUserLeftPanel(BrowserWindowInterface& window) override;
   std::unique_ptr<GlicWebContentsManager> CreateWebContentsManager() override;
   bool SwitchWebTabConversation(GlicInstanceImpl& source_instance,
                                 GlicWebHost& web_host,
@@ -253,8 +252,7 @@ class GlicInstanceCoordinatorImpl
  private:
   // Tells the Wayfinding controller the user left Glic, unless Glic is showing
   // on `window`'s active tab or the window has closed.
-  void MaybeReportUserLeftPanel(base::WeakPtr<BrowserWindowInterface> window,
-                                bool closed_by_user);
+  void MaybeReportUserLeftPanel(base::WeakPtr<BrowserWindowInterface> window);
   void OnProfileReadyStateChanged();
   void RemoveAllInstances(InstanceRemovalReason reason);
   void TransferTabGroupBinding(GlicInstanceImpl& source_instance,
