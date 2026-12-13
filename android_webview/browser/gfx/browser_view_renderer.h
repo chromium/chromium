@@ -114,6 +114,10 @@ class BrowserViewRenderer : public content::SynchronousCompositorClient,
   float dip_scale() const { return dip_scale_; }
   float page_scale_factor() const { return page_scale_factor_; }
 
+  // Sets how much of the app's top controls is visible, in physical pixels.
+  // The page is drawn below them.
+  void SetTopControlsVisibleHeight(int visible_height);
+
   // Set the root layer scroll offset to |new_value|. The |new_value| here is in
   // physical pixel.
   void ScrollTo(const gfx::Point& new_value);
@@ -286,6 +290,9 @@ class BrowserViewRenderer : public content::SynchronousCompositorClient,
   gfx::Rect last_on_draw_global_visible_rect_;
 
   gfx::Size size_;
+  // How much of the app's top controls is visible, in physical pixels: 0 if
+  // it has none. Goes with every draw of the view.
+  int top_controls_visible_height_ = 0;
 
   gfx::SizeF scrollable_size_dip_;
 

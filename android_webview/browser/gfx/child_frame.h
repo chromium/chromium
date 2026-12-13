@@ -43,7 +43,8 @@ class ChildFrame {
       bool did_invalidate,
       const viz::BeginFrameArgs& begin_frame_args,
       const std::vector<viz::Thread>& renderer_threads,
-      base::PlatformThreadId browser_io_thread_id);
+      base::PlatformThreadId browser_io_thread_id,
+      int top_controls_visible_height);
 
   ChildFrame(const ChildFrame&) = delete;
   ChildFrame& operator=(const ChildFrame&) = delete;
@@ -68,6 +69,9 @@ class ChildFrame {
   const gfx::Transform transform_for_tile_priority;
   const bool offscreen_pre_raster;
   const float device_scale_factor;
+  // How much of the app's top controls is visible in the draw that asked for
+  // this frame, in physical pixels. The frame is drawn that far down.
+  const int top_controls_visible_height;
 
   CopyOutputRequestQueue copy_requests;
 

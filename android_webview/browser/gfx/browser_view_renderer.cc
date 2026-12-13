@@ -318,8 +318,7 @@ bool BrowserViewRenderer::OnDrawHardware() {
   scoped_refptr<content::SynchronousCompositor::FrameFuture> future =
       compositor_->DemandDrawHwAsync(
           size_, viewport_rect_for_tile_priority_in_view_space,
-          external_draw_constraints_.transform,
-          /*top_controls_visible_height=*/std::nullopt);
+          external_draw_constraints_.transform, top_controls_visible_height_);
   CopyOutputRequestQueue requests;
   copy_requests_.swap(requests);
   for (auto& copy_request_ptr : requests) {
@@ -331,7 +330,7 @@ bool BrowserViewRenderer::OnDrawHardware() {
       external_draw_constraints_.transform, offscreen_pre_raster_, dip_scale_,
       std::move(requests), did_invalidate,
       begin_frame_source_->LastDispatchedBeginFrameArgs(), renderer_threads_,
-      browser_io_thread_id_);
+      browser_io_thread_id_, top_controls_visible_height_);
 
   ReturnUnusedResource(
       current_compositor_frame_consumer_->SetFrameOnUI(std::move(child_frame)));
@@ -675,6 +674,12 @@ void BrowserViewRenderer::SetActiveCompositor(
       existing_compositor->OnCompositorHidden();
     }
   }
+}
+
+void BrowserViewRenderer::SetTopControlsVisibleHeight(int visible_height) {
+  DCHECK_GE(visible_height, 0);
+  // Goes to the compositor with the next draw of the view.
+  top_controls_visible_height_ = visible_height;
 }
 
 void BrowserViewRenderer::SetDipScale(float dip_scale) {

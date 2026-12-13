@@ -64,8 +64,10 @@
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "third_party/skia/include/gpu/ganesh/GrDirectContext.h"
 #include "third_party/skia/include/gpu/ganesh/GrTypes.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/gfx/gpu_fence.h"
 #include "ui/gl/gl_bindings.h"
@@ -340,6 +342,12 @@ class HardwareRenderer::OnViz : public viz::DisplayClient {
   base::circular_deque<scoped_refptr<PendingPresentation>>
       pending_presentations_;
   base::CancelableOnceClosure check_pending_presentations_task_;
+
+  // The color for the gutter that the app's top controls leave above the page:
+  // the background of the last frame from the child compositor. White until
+  // there is one, like the child Surface.
+  SkColor4f top_controls_gutter_color_ = SkColors::kWhite;
+
   THREAD_CHECKER(viz_thread_checker_);
   base::WeakPtr<OnViz> weak_ptr_;
   base::WeakPtrFactory<OnViz> weak_factory_{this};
@@ -458,6 +466,8 @@ void HardwareRenderer::OnViz::DrawAndSwapOnViz(
     // Renderer threads are not trusted, and need to go through verification
     // in SubmitChildCompositorFrame before being reported to the ADPF session.
     browser_io_thread_id_ = child_frame->browser_io_thread_id;
+    top_controls_gutter_color_ =
+        child_frame->frame->metadata.root_background_color;
     without_gpu_->SubmitChildCompositorFrame(child_frame);
   }
 
@@ -490,20 +500,47 @@ void HardwareRenderer::OnViz::DrawAndSwapOnViz(
                       gfx::Transform());
   render_pass->has_transparent_background = false;
 
+  // Draw the child Surface below the visible part of the app's top controls.
+  // The child frame stays as large as the view: its compositor shortens the
+  // page's viewport inside the frame by the shown height, so the rows that
+  // move past the bottom of the view are below that viewport.
+  const int top_offset = std::clamp(child_frame->top_controls_visible_height, 0,
+                                    frame_size.height());
+  const gfx::Rect visible_rect(frame_size.width(),
+                               frame_size.height() - top_offset);
+
   viz::SharedQuadState* quad_state =
       render_pass->CreateAndAppendSharedQuadState();
   quad_state->quad_to_target_transform = transform;
+  // The offset is in the view's own space, so the view's transform applies to
+  // it as well.
+  quad_state->quad_to_target_transform.Translate(0, top_offset);
   quad_state->quad_layer_rect = gfx::Rect(frame_size);
-  quad_state->visible_quad_layer_rect = gfx::Rect(frame_size);
+  quad_state->visible_quad_layer_rect = visible_rect;
   quad_state->opacity = 1.f;
 
   viz::SurfaceDrawQuad* surface_quad =
       render_pass->CreateAndAppendDrawQuad<viz::SurfaceDrawQuad>();
   surface_quad->SetNew(quad_state, gfx::Rect(quad_state->quad_layer_rect),
-                       gfx::Rect(quad_state->quad_layer_rect),
-                       viz::SurfaceRange(std::nullopt, child_id),
+                       visible_rect, viz::SurfaceRange(std::nullopt, child_id),
                        SkColors::kWhite,
                        /*stretch_content_to_fill_bounds=*/false);
+
+  // Fill the gutter above the child Surface with the page's background, unless
+  // that is fully transparent.
+  if (top_offset > 0 && top_controls_gutter_color_.fA != 0.0f) {
+    const gfx::Rect gutter_rect(frame_size.width(), top_offset);
+    viz::SharedQuadState* gutter_state =
+        render_pass->CreateAndAppendSharedQuadState();
+    gutter_state->quad_to_target_transform = transform;
+    gutter_state->quad_layer_rect = gutter_rect;
+    gutter_state->visible_quad_layer_rect = gutter_rect;
+    gutter_state->are_contents_opaque = top_controls_gutter_color_.isOpaque();
+    gutter_state->opacity = 1.0f;
+    render_pass->CreateAndAppendDrawQuad<viz::SolidColorDrawQuad>()->SetNew(
+        gutter_state, gutter_rect, gutter_rect, top_controls_gutter_color_,
+        /*anti_aliasing_off=*/false);
+  }
 
   viz::CompositorFrame frame;
   // We draw synchronously, so acknowledge a manual BeginFrame.

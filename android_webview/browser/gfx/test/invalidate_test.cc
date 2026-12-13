@@ -407,7 +407,8 @@ class InvalidateTest
         future, kRootClientSinkId, kFrameSize, gfx::Transform(), false, 1.0f,
         CopyOutputRequestQueue(), /*did_invalidate=*/invalidated, args,
         /*renderer_thread_ids=*/std::vector<viz::Thread>(),
-        /*browser_io_thread_id=*/base::kInvalidThreadId);
+        /*browser_io_thread_id=*/base::kInvalidThreadId,
+        /*top_controls_visible_height=*/0);
     return child_frame;
   }
 

@@ -23,13 +23,15 @@ ChildFrame::ChildFrame(
     bool did_invalidate,
     const viz::BeginFrameArgs& begin_frame_args,
     const std::vector<viz::Thread>& renderer_threads,
-    base::PlatformThreadId browser_io_thread_id)
+    base::PlatformThreadId browser_io_thread_id,
+    int top_controls_visible_height)
     : frame_future(std::move(frame_future)),
       frame_sink_id(frame_sink_id),
       viewport_size_for_tile_priority(viewport_size_for_tile_priority),
       transform_for_tile_priority(transform_for_tile_priority),
       offscreen_pre_raster(offscreen_pre_raster),
       device_scale_factor(device_scale_factor),
+      top_controls_visible_height(top_controls_visible_height),
       copy_requests(std::move(copy_requests)),
       did_invalidate(did_invalidate),
       begin_frame_args(begin_frame_args),
