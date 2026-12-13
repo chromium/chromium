@@ -2,5 +2,8 @@
 # This is consumed by pdb_processing.py and passed to source_index.py.
 # Put one directory per line.
 
-# Rust toolchain library:
-third_party\rust-toolchain\lib\rustlib\src\rust
+# Prebuilt Rust toolchain (includes stdlib and crubit headers):
+third_party\rust-toolchain
+
+# Prebuilt Clang/LLVM toolchain:
+third_party\llvm-build
