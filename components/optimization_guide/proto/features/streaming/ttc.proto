@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-edition = "2024";
+edition = "2026";
 
 package optimization_guide.proto;
 
@@ -15,7 +15,6 @@ import "components/optimization_guide/proto/common_types.proto";
 
 import option "google/protobuf/cpp_features.proto";
 
-option features.default_symbol_visibility = STRICT;
 option features.(pb.cpp).string_type = STRING;
 option features.(pb.cpp).enum_name_uses_string_view = false;
 option objc_class_prefix = "TTC";
