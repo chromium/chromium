@@ -600,4 +600,7 @@ public class Features {
     // WebStorageCompat.getBrowsingDataSites
     public static final String WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING =
             "WEB_STORAGE_SELECTIVE_BROWSING_DATA_CLEARING";
+
+    // WebViewCompat.setInset
+    public static final String INSET_V1 = "INSET_V1";
 }

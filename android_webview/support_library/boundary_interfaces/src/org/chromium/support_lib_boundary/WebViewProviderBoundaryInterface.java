@@ -38,6 +38,14 @@ public interface WebViewProviderBoundaryInterface {
         int DOCUMENT_END = 1;
     }
 
+    @IntDef({
+        InsetType.TOP,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    @interface InsetType {
+        int TOP = 0;
+    }
+
     void insertVisualStateCallback(
             long requestId, /* VisualStateCallback */ InvocationHandler callback);
 
@@ -144,4 +152,10 @@ public interface WebViewProviderBoundaryInterface {
             Executor executor, /* DownloadHandler */ InvocationHandler downloadHandler);
 
     void clearDownloadHandler();
+
+    /**
+     * Sets how much of an app-drawn bar of {@code type} is visible right now, and the bar height
+     * that the page is laid out for, both in pixels.
+     */
+    void setInset(@InsetType int type, int visualInset, int layoutInset);
 }

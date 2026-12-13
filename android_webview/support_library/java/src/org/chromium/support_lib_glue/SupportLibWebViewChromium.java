@@ -746,4 +746,24 @@ class SupportLibWebViewChromium implements WebViewProviderBoundaryInterface {
             sharedWebViewChromium.getAwContents().clearDownloadHandler();
         }
     }
+
+    @Override
+    public void setInset(@InsetType int type, int visualInset, int layoutInset) {
+        ThreadUtils.checkUiThread();
+        try (TraceEvent event = TraceEvent.scoped("WebView.APICall.AndroidX.SET_INSET")) {
+            recordApiCall(ApiCall.SET_INSET);
+            SharedWebViewChromium sharedWebViewChromium = mSharedWebViewChromium.get();
+            if (sharedWebViewChromium == null) {
+                throw new IllegalStateException(
+                        "Support lib method called on WebView that no longer exists.");
+            }
+            switch (type) {
+                case InsetType.TOP:
+                    sharedWebViewChromium.getAwContents().setTopInsets(visualInset, layoutInset);
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unknown inset type: " + type);
+            }
+        }
+    }
 }
