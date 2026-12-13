@@ -345,9 +345,11 @@ void ChromeShellDelegate::SetUpEnvironmentForLockedFullscreen(
     const ash::WindowState& window_state) {
   const bool locked = window_state.IsPinned();
   // Reset the clipboard and kill dev tools when entering or exiting locked
-  // fullscreen (security concerns).
-  if (locked) {
-    ash::ClipboardImageModelFactory::Get()->CancelAllRequests();
+  // fullscreen (security concerns). Cancel clipboard image renders before
+  // clearing because stopping an active render restores temporarily replaced
+  // clipboard data.
+  if (auto* factory = ash::ClipboardImageModelFactory::Get()) {
+    factory->CancelAllRequests();
   }
   ui::Clipboard::GetForCurrentThread()->Clear(ui::ClipboardBuffer::kCopyPaste);
   content::DevToolsAgentHost::DetachAllClients();
