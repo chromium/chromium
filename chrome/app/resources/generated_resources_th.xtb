@@ -882,6 +882,7 @@
 <translation id="1947136734041527201">ช่วยให้ลงชื่อเข้าใช้เว็บไซต์ได้ผ่านบัญชีที่คุณมีด้วยบริการระบุตัวตน</translation>
 <translation id="1949054568937504107">เป็นที่นิยมในภูมิภาคของคุณ</translation>
 <translation id="1949332606889020901">รหัสข้อขัดข้อง</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (ใช้งานอยู่ <ph name="MEMORY_LIVE" />)</translation>
 <translation id="1949980990364952348">ชื่อแอป</translation>
 <translation id="1951823516285577843">ค้นหาทางเลือก</translation>
 <translation id="1953626242273481999">อนุญาตให้ใช้การแก้ไขข้อบกพร่องจากระยะไกลใช่ไหม</translation>
@@ -2105,6 +2106,7 @@
 <translation id="3275464924531706548">ยุบ <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">เปิดเป็นหน้าต่าง</translation>
 <translation id="3277325180914877290">ทำให้ข้อความใหญ่ขึ้น</translation>
+<translation id="3278775704893809168">แสดงชื่อหน้าและจัดการกลุ่มแท็บได้ง่ายๆ โดยเปลี่ยนไปใช้แท็บแนวตั้ง</translation>
 <translation id="3280237271814976245">บันทึกใ&amp;ห้เป็น...</translation>
 <translation id="3280243678470289153">อยู่ภายใน Chrome</translation>
 <translation id="3282210178675490297">กำลังแชร์แท็บกับ <ph name="APP_NAME" /></translation>
@@ -2850,6 +2852,7 @@
 <translation id="4029556917477724407">กลับไปจากหน้า <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">อนุญาตให้ใช้ไมโครโฟน</translation>
 <translation id="4031527940632463547">มีการบล็อกเซ็นเซอร์</translation>
+<translation id="4032175885665689035">มีแท็บมากเกินไปใช่ไหม</translation>
 <translation id="4033471457476425443">เพิ่มโฟลเดอร์ใหม่</translation>
 <translation id="4033963223187371752">เว็บไซต์ที่ปลอดภัยอาจฝังเนื้อหา เช่น เฟรมรูปภาพหรือเว็บ ซึ่งไม่ปลอดภัย</translation>
 <translation id="4034824040120875894">เครื่องพิมพ์</translation>
@@ -6445,6 +6448,7 @@
 <translation id="8018298733481692628">ลบโปรไฟล์นี้ใช่ไหม</translation>
 <translation id="8018313076035239964">ควบคุมว่าจะให้เว็บไซต์ใช้ข้อมูลใดได้บ้าง และสามารถแสดงเนื้อหาใดให้กับคุณ</translation>
 <translation id="801927266093816478">จัดการวิธีที่เว็บไซต์ใช้คุกกี้และข้อมูลของคุณ</translation>
+<translation id="8019287756929464919">ฟีเจอร์เหล่านี้จะมีบางฟีเจอร์ที่ส่งข้อมูลไปยัง Google โปรดตรวจสอบการตั้งค่าที่เกี่ยวข้องเพื่อดูรายละเอียด</translation>
 <translation id="802154636333426148">การดาวน์โหลดล้มเหลว</translation>
 <translation id="8023133589013344428">จัดการภาษาในการตั้งค่า Chrome OS Flex</translation>
 <translation id="8023801379949507775">อัปเดตส่วนขยายทันที</translation>
@@ -6585,6 +6589,7 @@
 <translation id="8163152278172770963">ไม่อนุญาตให้เว็บไซต์เข้าสู่การแสดงภาพซ้อนภาพโดยอัตโนมัติ</translation>
 <translation id="8163708146810922598">เก่าที่สุด</translation>
 <translation id="8164842729077473463">บล็อกเว็บไซต์นี้ไม่ให้ใช้ตัวระบุเพื่อเล่นเนื้อหาที่มีการคุ้มครองต่อไป</translation>
+<translation id="8165789580595874008">ลองใช้เลย</translation>
 <translation id="8168423969194642240">ตอนนี้คุณสามารถท่องเว็บด้วย Gemini ที่สร้างขึ้นสำหรับการทำงานได้แล้ว โดยสามารถค้นหาข้อมูลหรือให้คำตอบที่อิงตามแหล่งข้อมูลจากไฟล์และบริการขององค์กร</translation>
 <translation id="8168435359814927499">เนื้อหา</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{เพิ่มแท็บไปยังเรื่องรออ่าน}other{เพิ่มหลายแท็บไปยังเรื่องรออ่าน}}</translation>
@@ -6676,6 +6681,7 @@
 <translation id="8260177673299865994">ปรับปรุงการป้องกันการดาวน์โหลด</translation>
 <translation id="8261378640211443080">ส่วนขยายนี้ไม่ได้ระบุไว้ใน <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> และอาจถูกเพิ่มเข้ามาโดยที่คุณไม่รู้ตัว</translation>
 <translation id="8261506727792406068">ลบ</translation>
+<translation id="8262511836401011407">ดูชื่อหน้าเพิ่มเติม</translation>
 <translation id="8263149565724023141">แอปพลิเคชันที่เกี่ยวข้อง</translation>
 <translation id="8263228331881858381">บันทึกพาสคีย์แล้ว</translation>
 <translation id="8264024885325823677">การตั้งค่านี้จัดการโดยผู้ดูแลระบบ</translation>
@@ -6799,6 +6805,7 @@
 <translation id="8398877366907290961">ดำเนินการต่อ</translation>
 <translation id="8399282673057829204">ดูรหัสผ่าน</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{บุ๊กมาร์ก}=1{บุ๊กมาร์ก ({SELECTED_ITEMS})}other{บุ๊กมาร์ก ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">ลองย้ายแท็บไปด้านข้าง</translation>
 <translation id="8403807918453631441"><ph name="BRAND" />จะตรวจสอบรหัสผ่านได้เมื่อคุณบันทึกไว้</translation>
 <translation id="8405118833120731611">{0,plural, =1{ปิดโปรไฟล์นี้}other{ปิดโปรไฟล์นี้ (# หน้าต่าง)}}</translation>
 <translation id="8407199357649073301">ระดับบันทึก:</translation>
