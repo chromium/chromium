@@ -31,6 +31,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_bubble_delegate_view.h"
+#include "chrome/browser/ui/views/profiles/avatar_toolbar_button.h"
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_device_picker_bubble_view.h"
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_no_target_device_bubble_view.h"
 #include "chrome/browser/ui/views/toolbar/avatar_toolbar_button_interface.h"
@@ -53,6 +54,7 @@
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
@@ -73,11 +75,16 @@ namespace send_tab_to_self {
 namespace {
 
 bool ShouldAnchorBubbleToAvatarPill(EntryPointDisplayReason reason) {
-  if (reason != EntryPointDisplayReason::kOfferSignIn &&
-      reason != EntryPointDisplayReason::kOfferReauth) {
-    return false;
+  switch (reason) {
+    case EntryPointDisplayReason::kOfferFeature:
+      return false;
+    case EntryPointDisplayReason::kOfferSignIn:
+    case EntryPointDisplayReason::kOfferReauth:
+    case EntryPointDisplayReason::kInformNoTargetDevice:
+      return base::FeatureList::IsEnabled(
+          kSendTabToSelfAnchorPromosToProfilePill);
   }
-  return base::FeatureList::IsEnabled(kSendTabToSelfAnchorPromosToProfilePill);
+  NOTREACHED();
 }
 
 struct ResolvedBubbleAnchor {
@@ -196,19 +203,22 @@ void SendTabToSelfBubbleController::ShowBubbleImpl(
   if (browser) {
     browser_weak_ptr = browser->GetWeakPtr();
     if (ShouldAnchorBubbleToAvatarPill(reason)) {
-      if (ToolbarButtonProvider* toolbar_button_provider =
-              ToolbarButtonProvider::From(browser)) {
-        if (AvatarToolbarButtonInterface* avatar_button =
-                toolbar_button_provider->GetAvatarToolbarButtonInterface()) {
-          avatar_button->RunWhenVisible(base::BindOnce(
-              &SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor,
-              avatar_anchor_weak_ptr_factory_.GetWeakPtr(), browser_weak_ptr));
-          return;
+      if (AvatarToolbarButtonInterface::CanShowForProfile(GetProfile())) {
+        if (ToolbarButtonProvider* toolbar_button_provider =
+                ToolbarButtonProvider::From(browser)) {
+          if (AvatarToolbarButtonInterface* avatar_button =
+                  toolbar_button_provider->GetAvatarToolbarButtonInterface()) {
+            avatar_button->RunWhenVisible(base::BindOnce(
+                &SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor,
+                avatar_anchor_weak_ptr_factory_.GetWeakPtr(), reason,
+                browser_weak_ptr));
+            return;
+          }
+        } else if (BrowserElements* browser_elements =
+                       BrowserElements::From(browser)) {
+          anchor = views::BubbleAnchor(
+              browser_elements->GetElement(kToolbarAvatarButtonElementId));
         }
-      } else if (BrowserElements* browser_elements =
-                     BrowserElements::From(browser)) {
-        anchor = views::BubbleAnchor(
-            browser_elements->GetElement(kToolbarAvatarButtonElementId));
       }
       if (anchor.IsNull()) {
         ShowBubbleWithAnchor(
@@ -238,6 +248,7 @@ void SendTabToSelfBubbleController::ShowBubbleImpl(
 }
 
 void SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor(
+    EntryPointDisplayReason requested_reason,
     base::WeakPtr<BrowserWindowInterface> browser,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
@@ -253,26 +264,30 @@ void SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor(
     return;
   }
 
-  // Re-check the display reason in case the user signed in or sign-in became
-  // disallowed while waiting for the avatar button to pop out; constructing
-  // `BubbleSignInPromoDialogView` after sign-in hits `NOTREACHED()`.
-  std::optional<EntryPointDisplayReason> current_reason =
-      GetEntryPointDisplayReason();
-  if (!current_reason || !ShouldAnchorBubbleToAvatarPill(*current_reason)) {
+  // Re-check the display reason in case auth or device state changed while
+  // waiting for the avatar button to pop out; constructing the requested promo
+  // view after state changes can hit `NOTREACHED()` or `CHECK()`, or bypass
+  // `ShouldShowNoTargetDeviceQrBubble()`.
+  if (GetEntryPointDisplayReason() != requested_reason) {
     entry_point_ = std::nullopt;
     return;
   }
 
-  if (anchor.IsNull()) {
+  // Fall back to floating in `BrowserView` if `RunWhenVisible()` returned a
+  // null anchor or a non-`AvatarToolbarButton` container view (e.g. a hidden
+  // avatar button in an app window).
+  if (anchor.IsNull() ||
+      (anchor.GetIfView() &&
+       !views::IsViewClass<AvatarToolbarButton>(anchor.GetIfView()))) {
     keep_visible.RunAndReset();
     ShowBubbleWithAnchor(
-        *current_reason, browser,
+        requested_reason, browser,
         base::unexpected(GetAnchorFailureReason::kAnchorNotFound));
     return;
   }
 
   keep_avatar_anchor_visible_ = std::move(keep_visible);
-  ShowBubbleWithAnchor(*current_reason, browser, std::move(anchor));
+  ShowBubbleWithAnchor(requested_reason, browser, std::move(anchor));
 }
 
 void SendTabToSelfBubbleController::ShowBubbleWithAnchor(
@@ -414,8 +429,9 @@ void SendTabToSelfBubbleController::OnManageDevicesClicked(
 }
 
 void SendTabToSelfBubbleController::PrimaryPageChanged(content::Page& page) {
-  // Keep avatar-pill-anchored sign-in and reauth promo bubbles open across
-  // same-tab navigations, consistent with other profile-pill promos.
+  // Keep avatar-pill-anchored promo bubbles (sign-in, reauth, and
+  // no-target-device) open across same-tab navigations, consistent with other
+  // profile-pill promos.
   if (is_bubble_anchored_to_avatar_pill_) {
     return;
   }

@@ -106,7 +106,8 @@ class SendTabToSelfBubbleController
 
   // Callback for `AvatarToolbarButtonInterface::RunWhenVisible()` that shows
   // the promo bubble anchored to the avatar pill once visible.
-  void ShowBubbleWithAvatarAnchor(base::WeakPtr<BrowserWindowInterface> browser,
+  void ShowBubbleWithAvatarAnchor(EntryPointDisplayReason requested_reason,
+                                  base::WeakPtr<BrowserWindowInterface> browser,
                                   views::BubbleAnchor anchor,
                                   base::ScopedClosureRunner keep_visible);
 
@@ -135,9 +136,10 @@ class SendTabToSelfBubbleController
   raw_ptr<LocationBarBubbleDelegateView> send_tab_to_self_bubble_view_ =
       nullptr;
   // True if the currently shown bubble was opened via the avatar-pill promo
-  // path (including popup windows where the bubble floats in the browser
-  // window), so it neither ephemerally popped out `kActionSendTabToSelf` nor
-  // closes on same-tab navigations.
+  // path (including windows without a visible avatar button where the bubble
+  // falls back to the toolbar or floats in the browser window), so it neither
+  // ephemerally popped out `kActionSendTabToSelf` nor closes on same-tab
+  // navigations.
   bool is_bubble_anchored_to_avatar_pill_ = false;
   // Keeps the avatar toolbar button popped out while a promo bubble is
   // anchored to it.
