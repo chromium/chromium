@@ -46,7 +46,7 @@ AudioWorkletGlobalScope::AudioWorkletGlobalScope(
 
   if (RuntimeEnabledFeatures::AudioWorkletPerformanceEnabled()) {
     performance_ = MakeGarbageCollected<WorkletPerformance>(
-        TimeOrigin(), CrossOriginIsolatedCapability());
+        TimeOrigin(), TimeOriginTimestamp(), CrossOriginIsolatedCapability());
   }
 }
 

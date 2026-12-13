@@ -66,6 +66,7 @@ class MODULES_EXPORT AudioWorklet final : public Worklet {
   FRIEND_TEST_ALL_PREFIXES(AudioContextTest, AudioWorkletTerminatedOnClose);
   FRIEND_TEST_ALL_PREFIXES(AudioContextTest,
                            AudioWorkletCreateProcessorTeardownOnMainThread);
+  FRIEND_TEST_ALL_PREFIXES(AudioContextTest, AudioWorkletPerformanceTimeOrigin);
 
   // Implements Worklet
   bool NeedsToCreateGlobalScope() final;

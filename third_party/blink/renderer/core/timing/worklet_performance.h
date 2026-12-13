@@ -16,18 +16,21 @@ namespace blink {
 //
 // Unlike Performance, this is not an EventTarget and owns no timeline state;
 // it only holds the values now() needs so that it can be called from the
-// rendering thread without allocating.
+// rendering thread without allocating, plus the coarsened timeOrigin() value.
 class CORE_EXPORT WorkletPerformance final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
   WorkletPerformance(base::TimeTicks time_origin,
+                     DOMHighResTimeStamp time_origin_timestamp,
                      bool has_cross_origin_isolated_capability);
 
   DOMHighResTimeStamp now() const;
+  DOMHighResTimeStamp timeOrigin() const { return time_origin_timestamp_; }
 
  private:
   const base::TimeTicks time_origin_;
+  const DOMHighResTimeStamp time_origin_timestamp_;
   const bool has_cross_origin_isolated_capability_;
 };
 

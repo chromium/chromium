@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_param_descriptor.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_worklet_node_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_automation_rate.h"
+#include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/inspector/worker_devtools_params.h"
@@ -48,6 +49,7 @@
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/time_clamper.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/core/timing/worklet_performance.h"
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
 #include "third_party/blink/renderer/core/workers/worker_backing_thread.h"
@@ -124,7 +126,8 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
 
   std::unique_ptr<OfflineAudioWorkletThread> CreateAudioWorkletThread(
       bool cross_origin_isolated_capability = false,
-      base::TimeTicks time_origin = base::TimeTicks()) {
+      base::TimeTicks time_origin = base::TimeTicks(),
+      DOMHighResTimeStamp time_origin_timestamp = 0.0) {
     std::unique_ptr<OfflineAudioWorkletThread> thread =
         std::make_unique<OfflineAudioWorkletThread>(*reporting_proxy_);
     LocalDOMWindow* window = GetFrame().DomWindow();
@@ -148,6 +151,7 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
         window->GetAgentClusterID(), ukm::kInvalidSourceId,
         window->GetExecutionContextToken(), cross_origin_isolated_capability,
         /*parent_is_isolated_context=*/false, time_origin);
+    creation_params->time_origin_timestamp = time_origin_timestamp;
     thread->Start(std::move(creation_params), std::nullopt,
                   std::make_unique<WorkerDevToolsParams>());
     return thread;
@@ -354,10 +358,15 @@ class AudioWorkletGlobalScopeTest : public PageTestBase, public ModuleTestBase {
       bool enabled,
       Callback callback,
       bool cross_origin_isolated_capability = false,
-      base::TimeTicks time_origin = base::TimeTicks()) {
+      base::TimeTicks time_origin = base::TimeTicks(),
+      DOMHighResTimeStamp time_origin_timestamp = 0.0,
+      bool time_origin_enabled = false) {
     ScopedAudioWorkletPerformanceForTest scoped_feature(enabled);
+    ScopedAudioWorkletPerformanceTimeOriginForTest scoped_time_origin(
+        enabled && time_origin_enabled);
     std::unique_ptr<OfflineAudioWorkletThread> thread =
-        CreateAudioWorkletThread(cross_origin_isolated_capability, time_origin);
+        CreateAudioWorkletThread(cross_origin_isolated_capability, time_origin,
+                                 time_origin_timestamp);
     base::WaitableEvent waitable_event;
     PostCrossThreadTask(
         *thread->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
@@ -1273,6 +1282,69 @@ TEST_F(AudioWorkletGlobalScopeTest, WorkletPerformanceDisabled) {
             global->Has(context, V8AtomicString(isolate, "WorkletPerformance"))
                 .FromMaybe(true));
       });
+}
+
+TEST_F(AudioWorkletGlobalScopeTest, WorkletPerformanceTimeOriginExposed) {
+  WindowPerformance* window_perf =
+      DOMWindowPerformance::performance(*GetFrame().DomWindow());
+  const base::TimeTicks origin = window_perf->GetTimeOriginInternal();
+  const DOMHighResTimeStamp expected_time_origin = window_perf->timeOrigin();
+  ASSERT_FALSE(origin.is_null());
+  ASSERT_GT(expected_time_origin, 0.0);
+
+  RunWithWorkletPerformance(
+      /*enabled=*/true,
+      [expected_time_origin](AudioWorkletGlobalScope* global_scope,
+                             ScriptState* script_state) {
+        WorkletPerformance* cpp_perf = global_scope->performance();
+        ASSERT_NE(cpp_perf, nullptr);
+        EXPECT_EQ(cpp_perf->timeOrigin(), expected_time_origin);
+        EXPECT_TRUE(std::isfinite(cpp_perf->timeOrigin() + cpp_perf->now()));
+
+        v8::Isolate* isolate = script_state->GetIsolate();
+        v8::Local<v8::Context> context = script_state->GetContext();
+        v8::Local<v8::Value> js_perf_val;
+        ASSERT_TRUE(context->Global()
+                        ->Get(context, V8AtomicString(isolate, "performance"))
+                        .ToLocal(&js_perf_val));
+        ASSERT_TRUE(js_perf_val->IsObject());
+        v8::Local<v8::Object> js_perf = js_perf_val.As<v8::Object>();
+        EXPECT_FALSE(
+            js_perf
+                ->HasOwnProperty(context, V8AtomicString(isolate, "timeOrigin"))
+                .FromMaybe(true));
+        v8::Local<v8::Value> js_time_origin;
+        ASSERT_TRUE(js_perf->Get(context, V8AtomicString(isolate, "timeOrigin"))
+                        .ToLocal(&js_time_origin));
+        ASSERT_TRUE(js_time_origin->IsNumber());
+        EXPECT_EQ(js_time_origin.As<v8::Number>()->Value(),
+                  expected_time_origin);
+      },
+      /*cross_origin_isolated_capability=*/false, origin, expected_time_origin,
+      /*time_origin_enabled=*/true);
+}
+
+TEST_F(AudioWorkletGlobalScopeTest, WorkletPerformanceTimeOriginDisabled) {
+  RunWithWorkletPerformance(
+      /*enabled=*/true,
+      [](AudioWorkletGlobalScope* global_scope, ScriptState* script_state) {
+        ASSERT_NE(global_scope->performance(), nullptr);
+        v8::Isolate* isolate = script_state->GetIsolate();
+        v8::Local<v8::Context> context = script_state->GetContext();
+        v8::Local<v8::Value> js_perf_val;
+        ASSERT_TRUE(context->Global()
+                        ->Get(context, V8AtomicString(isolate, "performance"))
+                        .ToLocal(&js_perf_val));
+        ASSERT_TRUE(js_perf_val->IsObject());
+        v8::Local<v8::Object> js_perf = js_perf_val.As<v8::Object>();
+        EXPECT_TRUE(js_perf->Has(context, V8AtomicString(isolate, "now"))
+                        .FromMaybe(false));
+        EXPECT_FALSE(
+            js_perf->Has(context, V8AtomicString(isolate, "timeOrigin"))
+                .FromMaybe(true));
+      },
+      /*cross_origin_isolated_capability=*/false, base::TimeTicks(), 0.0,
+      /*time_origin_enabled=*/false);
 }
 
 }  // namespace blink

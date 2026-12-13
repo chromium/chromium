@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
 #include "third_party/blink/renderer/core/script/script.h"
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/core/workers/global_scope_creation_params.h"
 #include "third_party/blink/renderer/core/workers/outside_settings_csp_violation_reporter.h"
 #include "third_party/blink/renderer/core/workers/threaded_worklet_object_proxy.h"
@@ -64,6 +65,9 @@ void ThreadedWorkletMessagingProxy::Initialize(
   DCHECK(csp);
 
   LocalFrameClient* frame_client = window->GetFrame()->Client();
+  // Match window.performance's time origin directly; after LocalDOMWindow
+  // reuse, DocumentLoader's reference time can advance ahead of it.
+  WindowPerformance* performance = DOMWindowPerformance::performance(*window);
   auto global_scope_creation_params =
       std::make_unique<GlobalScopeCreationParams>(
           window->Url(), mojom::blink::ScriptType::kModule, global_scope_name,
@@ -85,10 +89,9 @@ void ThreadedWorkletMessagingProxy::Initialize(
           window->GetAgentClusterID(), ukm::kInvalidSourceId,
           window->GetExecutionContextToken(),
           window->CrossOriginIsolatedCapability(), window->IsIsolatedContext(),
-          // Match window.performance's time origin directly; after
-          // LocalDOMWindow reuse, DocumentLoader's reference time can advance
-          // ahead of it.
-          DOMWindowPerformance::performance(*window)->GetTimeOriginInternal());
+          performance->GetTimeOriginInternal());
+  global_scope_creation_params->time_origin_timestamp =
+      performance->timeOrigin();
 
   // Worklets share the pre-initialized backing thread so that we don't have to
   // specify the backing thread startup data.

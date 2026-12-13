@@ -881,6 +881,12 @@
       status: "test",
     },
     {
+      // Exposes WorkletPerformance.timeOrigin in AudioWorkletGlobalScope.
+      // https://chromestatus.com/feature/5108412173123584
+      name: "AudioWorkletPerformanceTimeOrigin",
+      depends_on: ["AudioWorkletPerformance"],
+    },
+    {
       name: "AudioWorkletProcessorErrorEventType",
       status: "stable",
     },

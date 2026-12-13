@@ -9,4 +9,7 @@
     RuntimeEnabled=AudioWorkletPerformance
 ] interface WorkletPerformance {
     [Affects=Nothing, NoAllocDirectCall] DOMHighResTimeStamp now();
+    // TODO(crbug.com/591763068): Remove RuntimeEnabled flag once
+    // https://github.com/w3c/hr-time/pull/180 merges.
+    [RuntimeEnabled=AudioWorkletPerformanceTimeOrigin] readonly attribute DOMHighResTimeStamp timeOrigin;
 };

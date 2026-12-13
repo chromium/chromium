@@ -10,8 +10,10 @@ namespace blink {
 
 WorkletPerformance::WorkletPerformance(
     base::TimeTicks time_origin,
+    DOMHighResTimeStamp time_origin_timestamp,
     bool has_cross_origin_isolated_capability)
     : time_origin_(time_origin),
+      time_origin_timestamp_(time_origin_timestamp),
       has_cross_origin_isolated_capability_(
           has_cross_origin_isolated_capability) {}
 

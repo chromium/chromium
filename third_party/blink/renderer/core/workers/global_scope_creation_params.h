@@ -32,6 +32,7 @@
 #include "third_party/blink/public/platform/web_content_settings_client.h"
 #include "third_party/blink/public/platform/web_worker_fetch_context.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
 #include "third_party/blink/renderer/core/workers/worker_clients.h"
 #include "third_party/blink/renderer/core/workers/worker_settings.h"
@@ -258,6 +259,10 @@ struct CORE_EXPORT GlobalScopeCreationParams final {
   // Parent document's time origin for WorkletGlobalScope (HTML spec "set up a
   // worklet environment settings object").
   const base::TimeTicks time_origin;
+
+  // Parent window's coarsened performance.timeOrigin timestamp so
+  // WorkletPerformance.timeOrigin matches window.performance.timeOrigin.
+  DOMHighResTimeStamp time_origin_timestamp = 0.0;
 
   // Direct Sockets might be enabled outside of Isolated Context in selected
   // scenarios.

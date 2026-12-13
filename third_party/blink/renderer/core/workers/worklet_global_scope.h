@@ -14,6 +14,7 @@
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom-blink-forward.h"
 #include "third_party/blink/public/platform/web_url_request.h"
 #include "third_party/blink/renderer/core/core_export.h"
+#include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/workers/worker_or_worklet_global_scope.h"
@@ -161,6 +162,9 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
 
  protected:
   base::TimeTicks TimeOrigin() const { return time_origin_; }
+  DOMHighResTimeStamp TimeOriginTimestamp() const {
+    return time_origin_timestamp_;
+  }
 
  private:
   enum class ThreadType {
@@ -227,6 +231,7 @@ class CORE_EXPORT WorkletGlobalScope : public WorkerOrWorkletGlobalScope {
   const bool parent_is_isolated_context_;
 
   const base::TimeTicks time_origin_;
+  const DOMHighResTimeStamp time_origin_timestamp_;
 
   // This is the interface that handles generated code cache
   // requests both to fetch code cache when loading resources

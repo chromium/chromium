@@ -27,6 +27,7 @@
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/frame/lifecycle.mojom-blink.h"
 #include "third_party/blink/public/mojom/media/capture_handle_config.mojom-blink.h"
@@ -65,7 +66,10 @@
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/performance.h"
+#include "third_party/blink/renderer/core/timing/window_performance.h"
+#include "third_party/blink/renderer/core/timing/worklet_performance.h"
 #include "third_party/blink/renderer/core/workers/worker_thread.h"
 #include "third_party/blink/renderer/modules/mediastream/sub_capture_target.h"
 #include "third_party/blink/renderer/modules/peerconnection/peer_connection_dependency_factory.h"
@@ -2109,6 +2113,52 @@ TEST_F(AudioContextTest, AudioWorkletTerminatedOnClose) {
 
   // Wait for worker thread to shut down to avoid race on g_platform.
   proxy->GetBackingWorkerThread()->WaitForShutdownForTesting();
+}
+
+// Verifies WindowPerformance::timeOrigin() propagates through
+// ThreadedWorkletMessagingProxy::Initialize() to WorkletPerformance.
+TEST_F(AudioContextTest, AudioWorkletPerformanceTimeOrigin) {
+  ScopedAudioWorkletPerformanceForTest scoped_performance(true);
+  ScopedAudioWorkletPerformanceTimeOriginForTest scoped_time_origin(true);
+
+  AudioContext* audio_context =
+      AudioContext::Create(GetFrame().DomWindow(),
+                           AudioContextOptions::Create(), ASSERT_NO_EXCEPTION);
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope scope(script_state);
+
+  auto* audio_worklet = audio_context->audioWorklet();
+  audio_worklet->proxies_.push_back(audio_worklet->CreateGlobalScope());
+  WorkerThread* worker_thread =
+      audio_worklet->GetMessagingProxy()->GetBackingWorkerThread();
+  ASSERT_TRUE(worker_thread);
+
+  DOMHighResTimeStamp worklet_time_origin = 0.0;
+  base::WaitableEvent done;
+  PostCrossThreadTask(
+      *worker_thread->GetTaskRunner(TaskType::kInternalTest), FROM_HERE,
+      CrossThreadBindOnce(
+          [](WorkerThread* thread, DOMHighResTimeStamp* out_time_origin,
+             base::WaitableEvent* event) {
+            absl::Cleanup signal_on_exit = [event] { event->Signal(); };
+            auto* global_scope =
+                To<AudioWorkletGlobalScope>(thread->GlobalScope());
+            ASSERT_NE(global_scope->performance(), nullptr);
+            *out_time_origin = global_scope->performance()->timeOrigin();
+          },
+          CrossThreadUnretained(worker_thread),
+          CrossThreadUnretained(&worklet_time_origin),
+          CrossThreadUnretained(&done)));
+  done.Wait();
+
+  EXPECT_GT(worklet_time_origin, 0.0);
+  EXPECT_EQ(
+      worklet_time_origin,
+      DOMWindowPerformance::performance(*GetFrame().DomWindow())->timeOrigin());
+
+  DummyExceptionStateForTesting exception_state;
+  audio_context->closeContext(script_state, exception_state);
+  worker_thread->WaitForShutdownForTesting();
 }
 
 // Test that releasing the last reference to an AudioWorkletHandler during
