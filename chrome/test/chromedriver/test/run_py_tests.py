@@ -98,6 +98,14 @@ if util.IsLinux():
 
 _ELEMENT_REF_REGEX = r'f\.[a-zA-Z0-9]+\.d\.[a-zA-Z0-9]+\.e\.\d+'
 
+# Default host-resolver-rules switch that makes any non-localhost hostname fail
+# to resolve, to prevent accidental access of external sites by tests.
+_DEFAULT_HOST_RESOLVER_RULES_SWITCH = (
+  '--host-resolver-rules='
+  'MAP * ^NOTFOUND, EXCLUDE localhost, EXCLUDE *.localhost, '
+  'EXCLUDE 127.0.0.1, EXCLUDE ::1'
+)
+
 _NEGATIVE_FILTER = [
   # This test is too flaky on the bots, but seems to run perfectly fine
   # on developer workstations.
@@ -574,9 +582,17 @@ class ChromeDriverBaseTest(unittest.TestCase):
     browser_name=None,
     **kwargs,
   ):
-    kwargs.setdefault('chrome_switches', []).append(
-      '--force-device-scale-factor=1'
-    )
+    switches = list(kwargs.get('chrome_switches') or [])
+    switches.append('--force-device-scale-factor=1')
+    # If a test does not specify its own host-resolver-rules, supply a default
+    # that makes any non localhost fail to resolve, to prevent accidental
+    # access of external sites by tests.
+    if not any(
+      s.strip().removeprefix('--').startswith('host-resolver-rules=')
+      for s in switches
+    ):
+      switches.append(_DEFAULT_HOST_RESOLVER_RULES_SWITCH)
+    kwargs['chrome_switches'] = switches
     if server_url is None:
       server_url = _CHROMEDRIVER_SERVER_URL
     if server_pid is None:
@@ -4733,7 +4749,11 @@ class ChromeDriverTest(ChromeDriverBaseTestWithWebServer):
     self._driver.Load(self.GetHttpUrlForFile('/chromedriver/empty.html'))
     different_domain = self._driver.NewWindow()['handle']
     self._driver.SwitchToWindow(different_domain)
-    self._driver.Load('https://google.com')
+    self._driver.Load(
+      self.ReplaceHostName(
+        self.GetHttpUrlForFile('/chromedriver/empty.html'), 'localhost'
+      )
+    )
     self._driver.SetPermission(
       {'descriptor': {'name': 'geolocation'}, 'state': 'denied'}
     )
@@ -9161,6 +9181,7 @@ class ChromeDriverLogTest(CustomChromeDriverInstanceTest):
         chromedriver_server.GetPid(),
         chrome_binary=_CHROME_BINARY,
         http_timeout=_HTTP_TIMEOUT,
+        chrome_switches=[_DEFAULT_HOST_RESOLVER_RULES_SWITCH],
       )
       # Cause the renderer to crash.
       driver.SendCommandAndGetResult("Page.crash", {})
@@ -9342,6 +9363,8 @@ class RemoteBrowserTest(ChromeDriverBaseTest):
         '--no-first-run',
         '--use-mock-keychain',
         '--password-store=basic',
+        '--disable-background-networking',
+        _DEFAULT_HOST_RESOLVER_RULES_SWITCH,
         'data:,',
       ]
       process = subprocess.Popen(cmd)
@@ -9617,6 +9640,7 @@ class PureBidiTest(ChromeDriverBaseTestWithWebServer):
     chrome_switches.append('force-color-profile=srgb')
     # Resampling can change the distance of a synthetic scroll.
     chrome_switches.append('disable-features=ResamplingScrollEvents')
+    chrome_switches.append(_DEFAULT_HOST_RESOLVER_RULES_SWITCH)
     options['args'] = chrome_switches
     # TODO(crbug.com/40101714): Work around a bug with headless on Mac.
     if (
@@ -10708,18 +10732,12 @@ class CustomBidiMapperTest(CustomChromeDriverInstanceTest):
       _CHROMEDRIVER_BINARY, log_path=log_path, bidi_mapper_path=bidi_mapper_path
     )
 
-    driver = chromedriver.ChromeDriver(
+    return super().CreateDriver(
       server_url=chromedriver_server.GetUrl(),
       server_pid=chromedriver_server.GetPid(),
-      chrome_binary=_CHROME_BINARY,
-      http_timeout=_HTTP_TIMEOUT,
-      test_name=self.id(),
       web_socket_url=True,
-      browser_name=_BROWSER_NAME,
       **kwargs,
     )
-    self._drivers += [driver]
-    return driver
 
   def testInvalidCustomBidiMapperPath(self):
     # Test that an invalid bidi mapper path raises an exception.
