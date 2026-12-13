@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -39,8 +40,8 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) BufferedVoiceIsolation
   BufferedVoiceIsolation(const BufferedVoiceIsolation&) = delete;
   BufferedVoiceIsolation& operator=(const BufferedVoiceIsolation&) = delete;
 
-  void ProcessAudio(base::span<const float> input,
-                    base::span<float> output) override;
+  std::optional<double> ProcessAudio(base::span<const float> input,
+                                     base::span<float> output) override;
 
   size_t FrameSize() const override;
 
@@ -63,6 +64,7 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) BufferedVoiceIsolation
   const size_t frame_size_;
   const size_t frames_per_second_;
   HalfFrame next_half_ = HalfFrame::kFirst;
+  std::optional<double> last_noise_power_;
 };
 
 }  // namespace media

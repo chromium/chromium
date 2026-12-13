@@ -108,8 +108,11 @@ class AudioProcessorHandlerTest : public ::testing::Test {
       std::unique_ptr<media::AudioDebugRecorder> debug_recorder = nullptr) {
     // Pass-through.
     ON_CALL(*mock_voice_isolation, ProcessAudio(_, _))
-        .WillByDefault([](const media::AudioBus& input,
-                          media::AudioBus& output) { input.CopyTo(&output); });
+        .WillByDefault(
+            [](const media::AudioBus& input, media::AudioBus& output) {
+              input.CopyTo(&output);
+              return 0.0;
+            });
     return VoiceIsolationHandler::CreateForTesting(
         std::move(mock_voice_isolation), output_params, callback,
         /*log_callback=*/base::DoNothing(), std::move(debug_recorder));
@@ -210,6 +213,7 @@ TEST_F(AudioProcessorHandlerTest, ProcessingWithVoiceIsolationHandler) {
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
+        return 0.0;
       });
 
   auto handler = std::make_unique<AudioProcessorHandler>(
@@ -258,6 +262,7 @@ TEST_F(AudioProcessorHandlerTest, VolumeAdjustmentWithVoiceIsolation) {
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
+        return 0.0;
       });
 
   auto handler = std::make_unique<AudioProcessorHandler>(
@@ -1007,6 +1012,7 @@ TEST_F(AudioProcessorHandlerTest, AudioProcessedAndDeliveredViaDedicatedFifo) {
   EXPECT_CALL(*mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
+        return 0.0;
       });
 
   base::RunLoop run_loop;
@@ -1165,8 +1171,11 @@ TEST_F(AudioProcessorHandlerTest,
   auto mock_voice_isolation = std::make_unique<media::MockVoiceIsolation>();
   media::MockVoiceIsolation* mock_ptr = mock_voice_isolation.get();
   EXPECT_CALL(*mock_ptr, ProcessAudio(_, _))
-      .WillRepeatedly([](const media::AudioBus& input,
-                         media::AudioBus& output) { input.CopyTo(&output); });
+      .WillRepeatedly(
+          [](const media::AudioBus& input, media::AudioBus& output) {
+            input.CopyTo(&output);
+            return 0.0;
+          });
 
   auto handler = CreateVoiceIsolationHandlerWithMock(
       std::move(mock_voice_isolation), output_params_, deliver_callback_.Get());
@@ -1208,6 +1217,7 @@ TEST_F(AudioProcessorHandlerTest,
   EXPECT_CALL(*voice_isolation_mock_ptr, ProcessAudio(_, _))
       .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
         input.CopyTo(&output);
+        return 0.0;
       });
 
   auto audio_processor_handler = std::make_unique<AudioProcessorHandler>(
@@ -1325,6 +1335,7 @@ TEST_F(AudioProcessorHandlerTest,
     EXPECT_CALL(*mock_ptr, ProcessAudio(_, _))
         .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
           input.CopyTo(&output);
+          return 0.0;
         });
     EXPECT_CALL(deliver_callback_, Run(_, _, _)).WillOnce([&]() {
       run_loop.Quit();
@@ -1356,6 +1367,7 @@ TEST_F(AudioProcessorHandlerTest,
     EXPECT_CALL(*mock_ptr, ProcessAudio(_, _))
         .WillOnce([](const media::AudioBus& input, media::AudioBus& output) {
           input.CopyTo(&output);
+          return 0.0;
         });
     EXPECT_CALL(deliver_callback_, Run(_, _, _)).WillOnce([&]() {
       run_loop.Quit();
@@ -1715,6 +1727,7 @@ TEST_F(AudioProcessorHandlerTest,
           [&](const media::AudioBus& input, media::AudioBus& output) {
             input.CopyTo(voice_isolation_input.get());
             FillBus(output, kDenoisedLevel);
+            return 0.0;
           });
 
   std::unique_ptr<media::AudioBus> input_bus =
@@ -1793,6 +1806,7 @@ TEST_F(AudioProcessorHandlerTest,
   ON_CALL(*mock_ptr, ProcessAudio(_, _))
       .WillByDefault([](const media::AudioBus&, media::AudioBus& output) {
         FillBus(output, kDenoisedLevel);
+        return 0.0;
       });
 
   std::unique_ptr<media::AudioBus> input_bus =
@@ -1871,6 +1885,7 @@ TEST_F(AudioProcessorHandlerTest,
   ON_CALL(*mock_ptr, ProcessAudio(_, _))
       .WillByDefault([](const media::AudioBus&, media::AudioBus& output) {
         FillBus(output, kDenoisedLevel);
+        return 0.0;
       });
 
   std::unique_ptr<media::AudioBus> input_bus =
@@ -1939,6 +1954,7 @@ TEST_F(AudioProcessorHandlerTest,
           [&](const media::AudioBus& input, media::AudioBus& output) {
             input.CopyTo(voice_isolation_input.get());
             FillBus(output, kDenoisedLevel);
+            return 0.0;
           });
 
   std::unique_ptr<media::AudioBus> input_bus =

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -22,7 +23,9 @@ namespace media {
 namespace {
 
 using testing::_;
+using testing::DoubleEq;
 using testing::Each;
+using testing::Optional;
 using testing::Return;
 
 // Realistic configuration: a 20 ms internal frame at 48 kHz, driven by 10 ms
@@ -104,8 +107,8 @@ TEST(BufferedVoiceIsolationTest, ProcessAudioBuffering) {
   std::vector<float> output2(kExternalFrameSize);
   EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _))
       .WillOnce([](base::span<const float> input, base::span<float> output) {
-        ASSERT_EQ(input.size(), kInternalFrameSize);
-        ASSERT_EQ(output.size(), kInternalFrameSize);
+        EXPECT_EQ(input.size(), kInternalFrameSize);
+        EXPECT_EQ(output.size(), kInternalFrameSize);
         EXPECT_THAT(input.first(kExternalFrameSize), Each(kFirstInputValue));
         EXPECT_THAT(input.subspan(kExternalFrameSize), Each(kSecondInputValue));
         base::span<float> first_half = output.first(kExternalFrameSize);
@@ -113,6 +116,7 @@ TEST(BufferedVoiceIsolationTest, ProcessAudioBuffering) {
         std::fill(first_half.begin(), first_half.end(), kFirstHalfOutputValue);
         std::fill(second_half.begin(), second_half.end(),
                   kSecondHalfOutputValue);
+        return 0.0;
       });
   buffered.ProcessAudio(input2, output2);
   EXPECT_THAT(output2, Each(kFirstHalfOutputValue));
@@ -205,6 +209,79 @@ TEST(BufferedVoiceIsolationTest, ClearBuffersPropagatesToInternalComponent) {
   BufferedVoiceIsolation buffered(std::move(mock_internal));
 
   buffered.ClearBuffers();
+}
+
+TEST(BufferedVoiceIsolationTest, HoldsNoisePowerAcrossFramesAndResetsOnClear) {
+  constexpr double kFirstNoisePower = 0.125;
+  constexpr double kSecondNoisePower = 0.375;
+
+  std::unique_ptr<MockVoiceIsolationComponent> mock_internal =
+      CreateMockInternal();
+  MockVoiceIsolationComponent* mock_internal_ptr = mock_internal.get();
+  BufferedVoiceIsolation buffered(std::move(mock_internal));
+
+  const std::vector<float> input(kExternalFrameSize, kFirstInputValue);
+  std::vector<float> output(kExternalFrameSize);
+
+  // First call only buffers the first half and does not run the inner stage.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_EQ(buffered.ProcessAudio(input, output), std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // Second call runs the inner stage and returns its noise power estimate.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _))
+      .WillOnce(Return(kFirstNoisePower));
+  EXPECT_THAT(buffered.ProcessAudio(input, output),
+              Optional(DoubleEq(kFirstNoisePower)));
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // Next first-half call holds the previous estimate without running the inner
+  // stage.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_THAT(buffered.ProcessAudio(input, output),
+              Optional(DoubleEq(kFirstNoisePower)));
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // Next second-half call updates the estimate.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _))
+      .WillOnce(Return(kSecondNoisePower));
+  EXPECT_THAT(buffered.ProcessAudio(input, output),
+              Optional(DoubleEq(kSecondNoisePower)));
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // ClearBuffers() resets the held estimate back to std::nullopt.
+  EXPECT_CALL(*mock_internal_ptr, ClearBuffers()).Times(1);
+  buffered.ClearBuffers();
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_EQ(buffered.ProcessAudio(input, output), std::nullopt);
+}
+
+TEST(BufferedVoiceIsolationTest, HoldsNulloptWhenInnerReturnsNullopt) {
+  std::unique_ptr<MockVoiceIsolationComponent> mock_internal =
+      CreateMockInternal();
+  MockVoiceIsolationComponent* mock_internal_ptr = mock_internal.get();
+  BufferedVoiceIsolation buffered(std::move(mock_internal));
+
+  const std::vector<float> input(kExternalFrameSize, kFirstInputValue);
+  std::vector<float> output(kExternalFrameSize);
+
+  // First call only buffers the first half and does not run the inner stage.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_EQ(buffered.ProcessAudio(input, output), std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // Second call runs the inner stage, which returns std::nullopt while priming.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _))
+      .WillOnce(Return(std::nullopt));
+  EXPECT_EQ(buffered.ProcessAudio(input, output), std::nullopt);
+  testing::Mock::VerifyAndClearExpectations(mock_internal_ptr);
+
+  // Third call (next first half) holds std::nullopt without running the inner
+  // stage.
+  EXPECT_CALL(*mock_internal_ptr, ProcessAudio(_, _)).Times(0);
+  EXPECT_EQ(buffered.ProcessAudio(input, output), std::nullopt);
 }
 
 TEST(BufferedVoiceIsolationDeathTest, OddInternalFrameSizeCrashes) {

@@ -5,6 +5,8 @@
 #ifndef MEDIA_WEBRTC_VOICE_ISOLATION_VOICE_ISOLATION_COMPONENT_H_
 #define MEDIA_WEBRTC_VOICE_ISOLATION_VOICE_ISOLATION_COMPONENT_H_
 
+#include <optional>
+
 #include "base/component_export.h"
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -48,8 +50,14 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) VoiceIsolationComponent {
   // Processes audio from the `input` span and writes the isolated voice audio
   // into the `output` span. Both spans must have exactly `FrameSize()`
   // elements.
-  virtual void ProcessAudio(base::span<const float> input,
-                            base::span<float> output) = 0;
+  //
+  // Returns the estimated linear power (mean squared sample value) of the
+  // removed noise, matching the scale of nominal [-1.0, 1.0] audio samples
+  // (>= 0.0, not capped at 1.0). Returns std::nullopt after construction or
+  // ClearBuffers() until enough audio has been processed to compute an
+  // estimate.
+  virtual std::optional<double> ProcessAudio(base::span<const float> input,
+                                             base::span<float> output) = 0;
 
   // Returns the exact number of samples that this component expects in the
   // `input` and `output` spans for a single call to ProcessAudio().

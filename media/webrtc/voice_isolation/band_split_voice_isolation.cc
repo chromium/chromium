@@ -10,6 +10,7 @@
 #include <limits>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -180,8 +181,9 @@ BandSplitVoiceIsolation::BandSplitVoiceIsolation(
 
 BandSplitVoiceIsolation::~BandSplitVoiceIsolation() = default;
 
-void BandSplitVoiceIsolation::ProcessAudio(base::span<const float> dfts_input,
-                                           base::span<float> dfts_output) {
+std::optional<double> BandSplitVoiceIsolation::ProcessAudio(
+    base::span<const float> dfts_input,
+    base::span<float> dfts_output) {
   TRACE_EVENT("audio", "BandSplitVoiceIsolation::ProcessAudio");
   CHECK_EQ(dfts_input.size(), kFrameSize);
   CHECK_EQ(dfts_output.size(), kFrameSize);
@@ -212,8 +214,9 @@ void BandSplitVoiceIsolation::ProcessAudio(base::span<const float> dfts_input,
   }
 
   // Run the internal 16kHz voice isolation model on the extracted low band.
-  internal_voice_isolation_->ProcessAudio(internal_input_buffer_,
-                                          internal_output_buffer_);
+  const std::optional<double> noise_power =
+      internal_voice_isolation_->ProcessAudio(internal_input_buffer_,
+                                              internal_output_buffer_);
 
   // Compute the gain of the high band of each DFT from the speech mask that the
   // model reports for the low band.
@@ -258,6 +261,10 @@ void BandSplitVoiceIsolation::ProcessAudio(base::span<const float> dfts_input,
       output[i] = input[i] * gain;
     }
   }
+
+  // This reports only the low-band (0 to 8kHz) model's removed-noise power;
+  // high-band (> 8kHz) attenuation is not included.
+  return noise_power;
 }
 
 size_t BandSplitVoiceIsolation::FrameSize() const {

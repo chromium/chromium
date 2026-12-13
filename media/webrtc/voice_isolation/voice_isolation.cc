@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check_op.h"
@@ -75,7 +76,8 @@ class VoiceIsolationImpl : public VoiceIsolation {
   VoiceIsolationImpl(const VoiceIsolationImpl&) = delete;
   VoiceIsolationImpl& operator=(const VoiceIsolationImpl&) = delete;
 
-  void ProcessAudio(const AudioBus& input_bus, AudioBus& output_bus) override;
+  std::optional<double> ProcessAudio(const AudioBus& input_bus,
+                                     AudioBus& output_bus) override;
   void ClearBuffers() override;
   base::TimeDelta AlgorithmicDelay() const override;
 
@@ -138,8 +140,9 @@ VoiceIsolationImpl::VoiceIsolationImpl(
 
 VoiceIsolationImpl::~VoiceIsolationImpl() = default;
 
-void VoiceIsolationImpl::ProcessAudio(const AudioBus& input_bus,
-                                      AudioBus& output_bus) {
+std::optional<double> VoiceIsolationImpl::ProcessAudio(
+    const AudioBus& input_bus,
+    AudioBus& output_bus) {
   TRACE_EVENT("audio", "VoiceIsolationImpl::ProcessAudio");
 
   // Enforce the documented contract: two different buses, both with the
@@ -151,15 +154,18 @@ void VoiceIsolationImpl::ProcessAudio(const AudioBus& input_bus,
   CHECK_EQ(input_bus.channels(), channels_);
 
   if (channels_ == 1) {
-    voice_isolation_component_->ProcessAudio(input_bus.channel(0),
-                                             output_bus.channel(0));
-    return;
+    return voice_isolation_component_->ProcessAudio(input_bus.channel(0),
+                                                    output_bus.channel(0));
   }
 
   downmixer_->Transform(&input_bus, mono_input_bus_.get());
-  voice_isolation_component_->ProcessAudio(mono_input_bus_->channel(0),
-                                           mono_output_bus_->channel(0));
+  // For multi-channel audio, the returned removed-noise power reflects the
+  // downmixed mono signal processed by the component.
+  const std::optional<double> noise_power =
+      voice_isolation_component_->ProcessAudio(mono_input_bus_->channel(0),
+                                               mono_output_bus_->channel(0));
   upmixer_->Transform(mono_output_bus_.get(), &output_bus);
+  return noise_power;
 }
 
 void VoiceIsolationImpl::ClearBuffers() {

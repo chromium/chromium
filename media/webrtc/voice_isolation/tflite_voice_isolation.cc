@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -419,8 +420,13 @@ TfLiteVoiceIsolation::MaybeCreate(const tflite::FlatBufferModel* model) {
 
 TfLiteVoiceIsolation::~TfLiteVoiceIsolation() = default;
 
-void TfLiteVoiceIsolation::ProcessAudio(base::span<const float> input_dfts,
-                                        base::span<float> output_dfts) {
+// Processes a span of two 20 ms real DFT frames packed in PFFFT ordered layout
+// with 50% overlap and returns the estimator's mean-square removed-noise power
+// (>= 0.0), or std::nullopt on the first call after construction or
+// ClearBuffers().
+std::optional<double> TfLiteVoiceIsolation::ProcessAudio(
+    base::span<const float> input_dfts,
+    base::span<float> output_dfts) {
   TRACE_EVENT("audio", "TfLiteVoiceIsolation::ProcessAudio");
   CHECK_EQ(input_dfts.size(), FrameSize());
   CHECK_EQ(output_dfts.size(), FrameSize());
@@ -460,9 +466,9 @@ void TfLiteVoiceIsolation::ProcessAudio(base::span<const float> input_dfts,
 
   // The denoising-only output of the model removes noise but keeps
   // reverberation. Unpack it with the DC and Nyquist components of the input
-  // and estimate the speech mask from it, so that the mask only reflects the
-  // noise that the model removes. This runs before the output loop, which may
-  // overwrite `input_dfts` if it aliases `output_dfts`.
+  // and estimate the speech mask and removed-noise power from it, so neither
+  // counts removed reverberation as removed noise. This runs before the output
+  // loop, which may overwrite `input_dfts` if it aliases `output_dfts`.
   const base::span<float> denoising_only_dfts(denoising_only_dfts_);
   for (size_t i = 0; i < kNumFfts; ++i) {
     const size_t frame_index = i * kExpectedFftSize * num_output_channels;
@@ -507,6 +513,8 @@ void TfLiteVoiceIsolation::ProcessAudio(base::span<const float> input_dfts,
                             kDenoisingOnlyWeight * denoising_only_slice[j + 3];
     }
   }
+
+  return speech_mask_and_noise_estimator_.noise_power();
 }
 
 size_t TfLiteVoiceIsolation::FrameSize() const {

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -49,8 +50,9 @@ BufferedVoiceIsolation::BufferedVoiceIsolation(
 
 BufferedVoiceIsolation::~BufferedVoiceIsolation() = default;
 
-void BufferedVoiceIsolation::ProcessAudio(base::span<const float> input,
-                                          base::span<float> output) {
+std::optional<double> BufferedVoiceIsolation::ProcessAudio(
+    base::span<const float> input,
+    base::span<float> output) {
   const bool is_first_half = next_half_ == HalfFrame::kFirst;
   TRACE_EVENT("audio", "BufferedVoiceIsolation::ProcessAudio", "phase",
               is_first_half ? "buffer_first_half" : "process_full_frame");
@@ -65,9 +67,12 @@ void BufferedVoiceIsolation::ProcessAudio(base::span<const float> input,
       .copy_from_nonoverlapping(input);
 
   // Once both halves are buffered, run the internal component on the full
-  // frame.
+  // frame. `last_noise_power_` is updated on every second call, held across
+  // the following first-half call, and starts as std::nullopt after
+  // construction or ClearBuffers().
   if (!is_first_half) {
-    internal_voice_isolation_->ProcessAudio(internal_input_, internal_output_);
+    last_noise_power_ = internal_voice_isolation_->ProcessAudio(
+        internal_input_, internal_output_);
   }
 
   // Output the half that is one external frame behind the input: the second
@@ -77,6 +82,7 @@ void BufferedVoiceIsolation::ProcessAudio(base::span<const float> input,
       base::span(internal_output_).subspan(output_offset, frame_size));
 
   next_half_ = is_first_half ? HalfFrame::kSecond : HalfFrame::kFirst;
+  return last_noise_power_;
 }
 
 size_t BufferedVoiceIsolation::FrameSize() const {
@@ -91,6 +97,7 @@ void BufferedVoiceIsolation::ClearBuffers() {
   // Restart at the first half and drop buffered audio. std::fill does not
   // allocate, so this is safe on the real-time audio thread.
   next_half_ = HalfFrame::kFirst;
+  last_noise_power_.reset();
   std::fill(internal_input_.begin(), internal_input_.end(), 0.0f);
   std::fill(internal_output_.begin(), internal_output_.end(), 0.0f);
   internal_voice_isolation_->ClearBuffers();

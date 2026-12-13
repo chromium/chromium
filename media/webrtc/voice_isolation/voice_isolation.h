@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 
 #include "base/component_export.h"
 #include "base/time/time.h"
@@ -71,8 +72,14 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) VoiceIsolation {
   // `audio_params` passed to Create(): the same number of channels and exactly
   // `frames_per_buffer()` (`kFrameSize`, 480) frames. Violations cause a CHECK
   // failure.
-  virtual void ProcessAudio(const AudioBus& input_bus,
-                            AudioBus& output_bus) = 0;
+  //
+  // Returns the estimated linear power (mean squared sample value) of the
+  // removed noise, matching the scale of nominal [-1.0, 1.0] audio samples
+  // (>= 0.0, not capped at 1.0). Returns std::nullopt after construction or
+  // ClearBuffers() until enough audio has been processed to compute an
+  // estimate.
+  virtual std::optional<double> ProcessAudio(const AudioBus& input_bus,
+                                             AudioBus& output_bus) = 0;
 
   // Clears all internal state and buffers. In multi-threaded environments it
   // should be called from the same sequence as `ProcessAudio`.

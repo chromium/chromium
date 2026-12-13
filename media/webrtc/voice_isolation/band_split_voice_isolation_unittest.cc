@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -26,9 +27,11 @@
 namespace media {
 
 using testing::_;
+using testing::DoubleEq;
 using testing::Each;
 using testing::FloatNear;
 using testing::NiceMock;
+using testing::Optional;
 using testing::Pointwise;
 using testing::Return;
 
@@ -158,6 +161,7 @@ std::unique_ptr<NiceMockComponent> CreateScalingModel(
         for (size_t i = 0; i < output.size(); ++i) {
           output[i] = input[i] * model_gain;
         }
+        return 0.0;
       });
   return model;
 }
@@ -317,6 +321,7 @@ TEST(BandSplitVoiceIsolationTest,
                                     base::span<float> output) {
         model_input.assign(input.begin(), input.end());
         output.copy_from_nonoverlapping(input);
+        return 0.0;
       });
 
   BandSplitVoiceIsolation band_split(std::move(model));
@@ -494,6 +499,31 @@ TEST(BandSplitVoiceIsolationTest, SpectrumRemovesHighBandWithZeroMask) {
   EXPECT_NEAR(correlations.low_band, kUnchangedToneCorrelation,
               kCorrelationTolerance);
   EXPECT_NEAR(correlations.high_band, 0.0f, kCorrelationTolerance);
+}
+
+TEST(BandSplitVoiceIsolationTest, ForwardsNoisePowerFromInternalComponent) {
+  constexpr double kExpectedNoisePower = 0.125;
+  std::array<float, kSpeechMaskSize> speech_mask;
+  speech_mask.fill(1.0f);
+  std::unique_ptr<NiceMockComponent> model =
+      CreateScalingModel(speech_mask, /*model_gain=*/1.0f);
+  EXPECT_CALL(*model, ProcessAudio(_, _))
+      .WillOnce([](base::span<const float> input, base::span<float> output) {
+        output.copy_from_nonoverlapping(input);
+        return kExpectedNoisePower;
+      })
+      .WillOnce([](base::span<const float> input, base::span<float> output) {
+        output.copy_from_nonoverlapping(input);
+        return std::nullopt;
+      });
+
+  BandSplitVoiceIsolation band_split(std::move(model));
+  const std::vector<float> input = MakeRampInput();
+  std::vector<float> output(BandSplit::kFrameSize);
+
+  EXPECT_THAT(band_split.ProcessAudio(input, output),
+              Optional(DoubleEq(kExpectedNoisePower)));
+  EXPECT_EQ(band_split.ProcessAudio(input, output), std::nullopt);
 }
 
 }  // namespace media

@@ -10,6 +10,7 @@
 #include <memory>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -151,6 +152,27 @@ std::vector<float> ProcessInBlocks(VoiceIsolation& voice_isolation,
         .copy_from_nonoverlapping(output_bus->channel(0));
   }
   return output;
+}
+
+// Runs VoiceIsolation::ProcessAudio() with `layout` on a mock component that
+// reports `noise_power`, returning the forwarded removed-noise power.
+std::optional<double> ProcessWithNoisePower(const ChannelLayoutConfig& layout,
+                                            std::optional<double> noise_power) {
+  std::unique_ptr<testing::NiceMock<MockVoiceIsolationComponent>>
+      mock_component = CreateMockComponent();
+  EXPECT_CALL(*mock_component, ProcessAudio(testing::_, testing::_))
+      .WillOnce(testing::Return(noise_power));
+
+  const AudioParameters params(AudioParameters::AUDIO_PCM_LINEAR, layout,
+                               kSampleRateHz, kComponentFrameSize);
+  std::unique_ptr<VoiceIsolation> voice_isolation =
+      VoiceIsolation::Create(std::move(mock_component), params);
+  std::unique_ptr<AudioBus> input_bus = AudioBus::Create(params);
+  input_bus->Zero();
+  std::unique_ptr<AudioBus> output_bus = AudioBus::Create(params);
+  output_bus->Zero();
+
+  return voice_isolation->ProcessAudio(*input_bus, *output_bus);
 }
 
 }  // namespace
@@ -787,6 +809,116 @@ TEST(VoiceIsolationTest,
   constexpr float kTolerance = 1e-6f;
   EXPECT_THAT(output,
               testing::Pointwise(testing::FloatNear(kTolerance), expected));
+}
+
+TEST(VoiceIsolationTest, ForwardsRemovedNoisePowerForMonoAndStereo) {
+  constexpr double kRemovedNoisePower = 0.0125;
+
+  EXPECT_THAT(
+      ProcessWithNoisePower(ChannelLayoutConfig::Mono(), kRemovedNoisePower),
+      testing::Optional(testing::DoubleEq(kRemovedNoisePower)));
+  EXPECT_THAT(
+      ProcessWithNoisePower(ChannelLayoutConfig::Stereo(), kRemovedNoisePower),
+      testing::Optional(testing::DoubleEq(kRemovedNoisePower)));
+}
+
+TEST(VoiceIsolationTest, ReturnsNulloptWhenComponentReturnsNullopt) {
+  EXPECT_EQ(ProcessWithNoisePower(ChannelLayoutConfig::Mono(), std::nullopt),
+            std::nullopt);
+  EXPECT_EQ(ProcessWithNoisePower(ChannelLayoutConfig::Stereo(), std::nullopt),
+            std::nullopt);
+}
+
+TEST(VoiceIsolationTest, PassthroughReturnsZeroRemovedNoisePower) {
+  constexpr double kExpectedZeroPower = 0.0;
+  std::unique_ptr<VoiceIsolation> voice_isolation =
+      CreatePassthroughVoiceIsolation(ChannelLayoutConfig::Mono());
+  const AudioParameters params(AudioParameters::AUDIO_PCM_LINEAR,
+                               ChannelLayoutConfig::Mono(), kSampleRateHz,
+                               kComponentFrameSize);
+  std::unique_ptr<AudioBus> input_bus = AudioBus::Create(params);
+  input_bus->Zero();
+  std::unique_ptr<AudioBus> output_bus = AudioBus::Create(params);
+  output_bus->Zero();
+
+  EXPECT_THAT(voice_isolation->ProcessAudio(*input_bus, *output_bus),
+              testing::Optional(testing::DoubleEq(kExpectedZeroPower)));
+}
+
+TEST(VoiceIsolationTest, RemovedNoisePowerEndToEndWithStatelessModel) {
+  constexpr float kToneFrequencyHz = 1000.0f;
+  constexpr float kToneAmplitude = 0.2f;
+  constexpr double kRelativePowerTolerance = 1.0e-3;
+  constexpr size_t kNumBlocks = 7;
+  constexpr size_t kFirstEstimateBlock = 3;
+  constexpr size_t kFirstHeldBlock = 4;
+  constexpr size_t kSteadyUpdateBlock = 5;
+  constexpr size_t kSteadyHeldBlock = 6;
+
+  // A steady 1 kHz cosine lies inside the denoised low band (up to 8 kHz),
+  // where BuildStatelessTestModel() scales the denoising-only output by
+  // `kStatelessModelDenoisingOnlyGain`.
+  const double input_power =
+      0.5 * double{kToneAmplitude} * double{kToneAmplitude};
+  const double gain = double{kStatelessModelDenoisingOnlyGain};
+  const double expected_removed_power = input_power * (1.0 - gain * gain);
+
+  const AudioParameters params(AudioParameters::AUDIO_PCM_LINEAR,
+                               ChannelLayoutConfig::Mono(), kSampleRateHz,
+                               kComponentFrameSize);
+  FakeModel fake_model = BuildStatelessTestModel();
+  std::unique_ptr<VoiceIsolation> voice_isolation =
+      VoiceIsolation::Create(fake_model.model.get(), params);
+  ASSERT_NE(voice_isolation, nullptr);
+
+  std::unique_ptr<AudioBus> input_bus = AudioBus::Create(params);
+  std::unique_ptr<AudioBus> output_bus = AudioBus::Create(params);
+
+  std::vector<std::optional<double>> noise_powers(kNumBlocks);
+  for (size_t block = 0; block < kNumBlocks; ++block) {
+    base::span<float> channel = input_bus->channel(0);
+    for (size_t i = 0; i < kComponentFrameSize; ++i) {
+      const size_t sample_index = block * kComponentFrameSize + i;
+      channel[i] = kToneAmplitude * std::cos(2.0f * std::numbers::pi_v<float> *
+                                             kToneFrequencyHz *
+                                             static_cast<float>(sample_index) /
+                                             static_cast<float>(kSampleRateHz));
+    }
+    noise_powers[block] =
+        voice_isolation->ProcessAudio(*input_bus, *output_bus);
+  }
+
+  // Blocks 0..2 return std::nullopt: block 0 fills BufferedVoiceIsolation's
+  // first half, block 1 runs the estimator's priming call, and block 2 holds
+  // that std::nullopt across the next first-half call. Block 3 (the 4th 10 ms
+  // call) runs the estimator's second call and yields the first estimate.
+  for (size_t block = 0; block < kFirstEstimateBlock; ++block) {
+    EXPECT_EQ(noise_powers[block], std::nullopt) << "block " << block;
+  }
+  ASSERT_TRUE(noise_powers[kFirstEstimateBlock].has_value());
+  EXPECT_THAT(
+      noise_powers[kFirstHeldBlock],
+      testing::Optional(testing::DoubleEq(*noise_powers[kFirstEstimateBlock])));
+
+  // 0-indexed block 5 (6th call, second half) updates the steady-state noise
+  // power and block 6 (7th call, first half) holds that exact value.
+  ASSERT_TRUE(noise_powers[kSteadyUpdateBlock].has_value());
+  EXPECT_NEAR(*noise_powers[kSteadyUpdateBlock], expected_removed_power,
+              expected_removed_power * kRelativePowerTolerance);
+  EXPECT_THAT(
+      noise_powers[kSteadyHeldBlock],
+      testing::Optional(testing::DoubleEq(*noise_powers[kSteadyUpdateBlock])));
+
+  // ClearBuffers() resets both BufferedVoiceIsolation and the inner estimator,
+  // repeating the 3-call warmup before the 4th call yields an estimate again.
+  voice_isolation->ClearBuffers();
+  for (size_t block = 0; block < kFirstEstimateBlock; ++block) {
+    EXPECT_EQ(voice_isolation->ProcessAudio(*input_bus, *output_bus),
+              std::nullopt)
+        << "post-clear block " << block;
+  }
+  EXPECT_TRUE(
+      voice_isolation->ProcessAudio(*input_bus, *output_bus).has_value());
 }
 
 }  // namespace media

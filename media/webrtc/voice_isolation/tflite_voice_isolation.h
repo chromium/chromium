@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -32,18 +33,17 @@ namespace media {
 // remove all noise in the input signal preserving only human speech. The model
 // has two outputs: the dereverberated output (noise and reverberation removed)
 // and the denoising-only output (noise removed, reverberation kept).
-// ProcessAudio() returns a mix of both that is mostly the dereverberated output
-// and keeps a little of the room reverberation. The speech mask that
-// SpeechMask() returns is estimated from the denoising-only output alone.
+// ProcessAudio() writes a mix of both into `output_dfts` that is mostly the
+// dereverberated output and keeps a little of the room reverberation. Both the
+// speech mask returned by SpeechMask() and the removed-noise power returned by
+// ProcessAudio() are estimated from the denoising-only output alone.
 class COMPONENT_EXPORT(MEDIA_WEBRTC) TfLiteVoiceIsolation
     : public SpectralVoiceIsolationComponent {
  public:
   ~TfLiteVoiceIsolation() override;
 
-  // This method takes a stack of two complex DFT coefficients of 20ms each with
-  // a 50% overlap.
-  void ProcessAudio(base::span<const float> input_dfts,
-                    base::span<float> output_dfts) override;
+  std::optional<double> ProcessAudio(base::span<const float> input_dfts,
+                                     base::span<float> output_dfts) override;
 
   size_t FrameSize() const override;
   size_t FramesPerSecond() const override;
@@ -58,8 +58,9 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) TfLiteVoiceIsolation
   // them, and the audio service then stops using the model:
   // - All ops are supported by optimization_guide::TFLiteOpResolver
   //   (kInterpreterCreationFailed).
-  // - One float32 input with 640 elements (two 16 kHz DFTs, see
-  //   ProcessAudio()) and one float32 output with 1280 elements (per bin:
+  // - One float32 input with 640 elements (two 20 ms 16 kHz DFTs with 50%
+  //   overlap, see tflite_voice_isolation.cc) and one float32 output with
+  //   1280 elements (per bin:
   //   dereverberated re, im, then denoising-only re, im). Both live in the
   //   interpreter arena: they are neither constant model data nor resized
   //   during Invoke() (kIncompatibleModel).

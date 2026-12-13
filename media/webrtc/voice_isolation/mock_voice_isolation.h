@@ -6,6 +6,7 @@
 #define MEDIA_WEBRTC_VOICE_ISOLATION_MOCK_VOICE_ISOLATION_H_
 
 #include <cstddef>
+#include <optional>
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -22,7 +23,7 @@ class MockVoiceIsolation : public VoiceIsolation {
   MockVoiceIsolation();
   ~MockVoiceIsolation() override;
 
-  MOCK_METHOD(void,
+  MOCK_METHOD(std::optional<double>,
               ProcessAudio,
               (const AudioBus& input_bus, AudioBus& output_bus),
               (override));
@@ -35,7 +36,7 @@ class MockVoiceIsolationComponent : public SpectralVoiceIsolationComponent {
   MockVoiceIsolationComponent();
   ~MockVoiceIsolationComponent() override;
 
-  MOCK_METHOD(void,
+  MOCK_METHOD(std::optional<double>,
               ProcessAudio,
               (base::span<const float> input, base::span<float> output),
               (override));

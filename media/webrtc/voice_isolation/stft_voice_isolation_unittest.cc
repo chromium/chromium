@@ -6,6 +6,10 @@
 
 #include <cmath>
 #include <complex>
+#include <cstddef>
+#include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -18,6 +22,8 @@
 namespace media {
 
 using testing::_;
+using testing::DoubleEq;
+using testing::Optional;
 using testing::Return;
 
 TEST(VoiceIsolationWindowedFftTest, WindowOlaProperty) {
@@ -140,6 +146,7 @@ TEST(StftVoiceIsolationTest, ProcessAudioLoopback) {
           [](base::span<const float> input, base::span<float> output) {
             // Passthrough frequency domain data.
             output.copy_from_nonoverlapping(input);
+            return 0.0;
           });
 
   StftVoiceIsolation stft(std::move(mock_passthrough_inner));
@@ -192,6 +199,7 @@ TEST(StftVoiceIsolationTest, ClearBuffersResetsHistoryAndForwards) {
       .WillRepeatedly(
           [](base::span<const float> input, base::span<float> output) {
             output.copy_from_nonoverlapping(input);
+            return 0.0;
           });
 
   StftVoiceIsolation stft(std::move(mock_passthrough_inner));
@@ -222,6 +230,34 @@ TEST(StftVoiceIsolationTest, ClearBuffersResetsHistoryAndForwards) {
   for (size_t i = 0; i < frame_size; ++i) {
     EXPECT_FLOAT_EQ(output[i], 0.0f);
   }
+}
+
+TEST(StftVoiceIsolationTest, ForwardsNoisePowerFromInternalComponent) {
+  constexpr size_t kFftSize = 160;
+  constexpr size_t kFramesPerSecond = 50;
+  constexpr double kExpectedNoisePower = 0.25;
+
+  auto mock_inner = std::make_unique<MockVoiceIsolationComponent>();
+  EXPECT_CALL(*mock_inner, FrameSize()).WillRepeatedly(Return(2 * kFftSize));
+  EXPECT_CALL(*mock_inner, FramesPerSecond())
+      .WillRepeatedly(Return(kFramesPerSecond));
+  EXPECT_CALL(*mock_inner, ProcessAudio(_, _))
+      .WillOnce([](base::span<const float> input, base::span<float> output) {
+        output.copy_from_nonoverlapping(input);
+        return kExpectedNoisePower;
+      })
+      .WillOnce([](base::span<const float> input, base::span<float> output) {
+        output.copy_from_nonoverlapping(input);
+        return std::nullopt;
+      });
+
+  StftVoiceIsolation stft(std::move(mock_inner));
+  const std::vector<float> input(stft.FrameSize(), 0.0f);
+  std::vector<float> output(stft.FrameSize(), 0.0f);
+
+  EXPECT_THAT(stft.ProcessAudio(input, output),
+              Optional(DoubleEq(kExpectedNoisePower)));
+  EXPECT_EQ(stft.ProcessAudio(input, output), std::nullopt);
 }
 
 }  // namespace media

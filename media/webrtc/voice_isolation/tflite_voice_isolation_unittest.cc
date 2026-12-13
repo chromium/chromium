@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -30,8 +31,10 @@
 namespace media {
 namespace {
 
+using ::testing::DoubleEq;
 using ::testing::Each;
 using ::testing::FloatNear;
+using ::testing::Optional;
 
 // Layout of the TfLiteVoiceIsolation frame: two DFTs of `kDftSize` floats
 // each. The first two floats of every DFT hold the DC and Nyquist components,
@@ -832,11 +835,12 @@ TEST(TfLiteVoiceIsolation, SpeechMaskMatchesStatelessModelDenoisingOnlyGain) {
   }
 }
 
-// The speech mask comes from the denoising-only output alone, not from the
-// output mix: it matches a SpeechMaskAndNoiseEstimator fed the closed-form
-// denoising-only output of the stateful test model, whose mask differs from
-// that of the mix ProcessAudio() returns.
-TEST(TfLiteVoiceIsolation, SpeechMaskIgnoresDereverberatedOutput) {
+// The speech mask and removed-noise power come from the denoising-only output
+// alone, not from the output mix: both match a SpeechMaskAndNoiseEstimator fed
+// the closed-form denoising-only output of the stateful test model, whose
+// estimates differ from those of the mix ProcessAudio() writes to
+// `output_dfts`.
+TEST(TfLiteVoiceIsolation, SpeechMaskAndNoisePowerIgnoreDereverberatedOutput) {
   std::unique_ptr<tflite::FlatBufferModel> model =
       LoadVoiceIsolationTestModel();
   ASSERT_NE(model, nullptr);
@@ -865,16 +869,16 @@ TEST(TfLiteVoiceIsolation, SpeechMaskIgnoresDereverberatedOutput) {
     base::span(reference_dfts).copy_from_nonoverlapping(mix);
     mix_estimator.Estimate(input, reference_dfts);
 
-    voice_isolation->ProcessAudio(input, output);
+    return voice_isolation->ProcessAudio(input, output);
   };
 
-  // The first call primes the overlap-add history of the speech mask
-  // estimators.
-  process_frame(/*frame=*/0);
+  // The first call primes the overlap-add history of the estimators and has
+  // no noise power estimate yet.
+  EXPECT_EQ(process_frame(/*frame=*/0), std::nullopt);
 
   constexpr int kNumCheckedFrames = 3;
   for (int frame = 1; frame <= kNumCheckedFrames; ++frame) {
-    process_frame(frame);
+    const std::optional<double> noise_power = process_frame(frame);
     const std::vector<float> expected_mask =
         base::ToVector(denoising_only_estimator.mask());
 
@@ -882,6 +886,13 @@ TEST(TfLiteVoiceIsolation, SpeechMaskIgnoresDereverberatedOutput) {
     ASSERT_NE(expected_mask, base::ToVector(mix_estimator.mask()))
         << "frame " << frame;
     EXPECT_EQ(base::ToVector(voice_isolation->SpeechMask()), expected_mask)
+        << "frame " << frame;
+    const std::optional<double> expected_noise_power =
+        denoising_only_estimator.noise_power();
+    ASSERT_TRUE(expected_noise_power.has_value()) << "frame " << frame;
+    ASSERT_NE(expected_noise_power, mix_estimator.noise_power())
+        << "frame " << frame;
+    EXPECT_THAT(noise_power, Optional(DoubleEq(*expected_noise_power)))
         << "frame " << frame;
   }
 }
@@ -905,16 +916,28 @@ TEST(TfLiteVoiceIsolation, ProcessAudioSupportsInPlaceAliasing) {
       out_of_place_voice_isolation->FrameSize());
 
   for (size_t call = 0; call < kNumSpeechMaskCalls; ++call) {
-    out_of_place_voice_isolation->ProcessAudio(input_dfts[call],
-                                               out_of_place_output);
+    const std::optional<double> out_of_place_noise_power =
+        out_of_place_voice_isolation->ProcessAudio(input_dfts[call],
+                                                   out_of_place_output);
 
     std::vector<float> in_place_buffer = input_dfts[call];
-    in_place_voice_isolation->ProcessAudio(in_place_buffer, in_place_buffer);
+    const std::optional<double> in_place_noise_power =
+        in_place_voice_isolation->ProcessAudio(in_place_buffer,
+                                               in_place_buffer);
 
     EXPECT_EQ(in_place_buffer, out_of_place_output) << "call " << call;
     EXPECT_EQ(base::ToVector(in_place_voice_isolation->SpeechMask()),
               base::ToVector(out_of_place_voice_isolation->SpeechMask()))
         << "call " << call;
+    if (call == 0) {
+      EXPECT_EQ(out_of_place_noise_power, std::nullopt) << "call " << call;
+      EXPECT_EQ(in_place_noise_power, std::nullopt) << "call " << call;
+    } else {
+      ASSERT_TRUE(out_of_place_noise_power.has_value()) << "call " << call;
+      EXPECT_THAT(in_place_noise_power,
+                  Optional(DoubleEq(*out_of_place_noise_power)))
+          << "call " << call;
+    }
   }
 }
 

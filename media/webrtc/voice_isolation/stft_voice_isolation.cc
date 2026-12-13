@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -252,18 +253,21 @@ StftVoiceIsolation::StftVoiceIsolation(
 
 StftVoiceIsolation::~StftVoiceIsolation() = default;
 
-void StftVoiceIsolation::ProcessAudio(base::span<const float> waveform_input,
-                                      base::span<float> waveform_output) {
+std::optional<double> StftVoiceIsolation::ProcessAudio(
+    base::span<const float> waveform_input,
+    base::span<float> waveform_output) {
   TRACE_EVENT("audio", "StftVoiceIsolation::ProcessAudio");
   CHECK_EQ(waveform_input.size(), FrameSize());
   CHECK_EQ(waveform_output.size(), FrameSize());
 
   windowed_fft_->ForwardTransform(waveform_input, internal_input_buffer_);
 
-  internal_voice_isolation_->ProcessAudio(internal_input_buffer_,
-                                          internal_output_buffer_);
+  const std::optional<double> noise_power =
+      internal_voice_isolation_->ProcessAudio(internal_input_buffer_,
+                                              internal_output_buffer_);
 
   windowed_fft_->InverseTransform(internal_output_buffer_, waveform_output);
+  return noise_power;
 }
 
 size_t StftVoiceIsolation::FrameSize() const {

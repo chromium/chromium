@@ -5,6 +5,8 @@
 #ifndef MEDIA_WEBRTC_VOICE_ISOLATION_PASSTHROUGH_VOICE_ISOLATION_H_
 #define MEDIA_WEBRTC_VOICE_ISOLATION_PASSTHROUGH_VOICE_ISOLATION_H_
 
+#include <optional>
+
 #include "base/component_export.h"
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -20,8 +22,8 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) PassthroughVoiceIsolation
  public:
   PassthroughVoiceIsolation(size_t frame_size, size_t frames_per_second);
 
-  void ProcessAudio(base::span<const float> input,
-                    base::span<float> output) override;
+  std::optional<double> ProcessAudio(base::span<const float> input,
+                                     base::span<float> output) override;
 
   size_t FrameSize() const override;
 

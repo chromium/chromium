@@ -6,6 +6,7 @@
 #define MEDIA_WEBRTC_VOICE_ISOLATION_STFT_VOICE_ISOLATION_H_
 
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/component_export.h"
@@ -30,8 +31,8 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) StftVoiceIsolation
       std::unique_ptr<VoiceIsolationComponent> internal_voice_isolation);
   ~StftVoiceIsolation() override;
 
-  void ProcessAudio(base::span<const float> input,
-                    base::span<float> output) override;
+  std::optional<double> ProcessAudio(base::span<const float> input,
+                                     base::span<float> output) override;
 
   size_t FrameSize() const override;
 

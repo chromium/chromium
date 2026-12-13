@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 
 #include "base/component_export.h"
 #include "base/containers/span.h"
@@ -49,8 +50,8 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) BandSplitVoiceIsolation
   BandSplitVoiceIsolation(const BandSplitVoiceIsolation&) = delete;
   BandSplitVoiceIsolation& operator=(const BandSplitVoiceIsolation&) = delete;
 
-  void ProcessAudio(base::span<const float> dfts_input,
-                    base::span<float> dfts_output) override;
+  std::optional<double> ProcessAudio(base::span<const float> dfts_input,
+                                     base::span<float> dfts_output) override;
 
   size_t FrameSize() const override;
 

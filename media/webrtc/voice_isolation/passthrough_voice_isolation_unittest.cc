@@ -26,7 +26,9 @@ TEST(PassthroughVoiceIsolationTest, ProcessAudioPassthrough) {
   std::vector<float> input(10, 1.0f);
   std::vector<float> output(10, 0.0f);
 
-  passthrough.ProcessAudio(input, output);
+  constexpr double kZeroNoisePower = 0.0;
+  EXPECT_THAT(passthrough.ProcessAudio(input, output),
+              testing::Optional(testing::DoubleEq(kZeroNoisePower)));
 
   for (size_t i = 0; i < 10; ++i) {
     EXPECT_EQ(output[i], input[i]);
