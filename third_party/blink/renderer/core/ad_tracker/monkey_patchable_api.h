@@ -31,12 +31,6 @@ enum class MonkeyPatchableApi {
 
 using MonkeyPatchableApiSet = base::EnumSet<MonkeyPatchableApi>;
 
-inline constexpr MonkeyPatchableApiSet kDomInsertionApis = {
-    MonkeyPatchableApi::kNodeAppendChild,
-    MonkeyPatchableApi::kNodeInsertBefore,
-    MonkeyPatchableApi::kElementAppend,
-};
-
 // A struct to hold the results from `GetMonkeyPatchableApiFunctionInfo`.
 struct MonkeyPatchableApiFunctionInfo {
   v8::MaybeLocal<v8::Function> function;
