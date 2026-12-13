@@ -25,6 +25,7 @@
 #include "media/base/cdm_capability.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/decrypt_config.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/video_codecs.h"
 #include "media/cdm/supported_audio_codecs.h"
 #include "media/cdm/supported_cdm_versions.h"
@@ -126,16 +127,15 @@ bool CheckForCompatibleVersion(const base::DictValue& manifest,
 // 'cenc', so if the manifest entry is missing, the result will indicate support
 // for 'cenc' only. Incorrect types in the manifest entry will log the error and
 // fail. Unrecognized values will be reported but otherwise ignored.
-bool GetEncryptionSchemes(
-    const base::DictValue& manifest,
-    base::flat_set<media::EncryptionScheme>* encryption_schemes) {
+bool GetEncryptionSchemes(const base::DictValue& manifest,
+                          media::EncryptionSchemeSet* encryption_schemes) {
   DCHECK(encryption_schemes);
 
   const base::Value* value = manifest.Find(kCdmSupportedEncryptionSchemesName);
   if (!value) {
     // No manifest entry found, so assume only 'cenc' supported for backwards
     // compatibility.
-    encryption_schemes->insert(media::EncryptionScheme::kCenc);
+    encryption_schemes->Put(media::EncryptionScheme::kCenc);
     return true;
   }
 
@@ -145,7 +145,7 @@ bool GetEncryptionSchemes(
     return false;
   }
 
-  base::flat_set<media::EncryptionScheme> result;
+  media::EncryptionSchemeSet result;
   for (const auto& item : value->GetList()) {
     ASSIGN_OR_RETURN(std::string_view scheme, item.GetIfStr(), [&] {
       DLOG(ERROR) << "Unrecognized item type in CDM manifest entry "
@@ -153,9 +153,9 @@ bool GetEncryptionSchemes(
       return false;
     });
     if (scheme == kCdmSupportedEncryptionSchemeCenc) {
-      result.insert(media::EncryptionScheme::kCenc);
+      result.Put(media::EncryptionScheme::kCenc);
     } else if (scheme == kCdmSupportedEncryptionSchemeCbcs) {
-      result.insert(media::EncryptionScheme::kCbcs);
+      result.Put(media::EncryptionScheme::kCbcs);
     } else {
       DLOG(WARNING) << "Unrecognized encryption scheme '" << scheme
                     << "' in CDM manifest entry "
@@ -167,7 +167,7 @@ bool GetEncryptionSchemes(
   if (result.empty())
     return false;
 
-  encryption_schemes->swap(result);
+  *encryption_schemes = result;
   return true;
 }
 
@@ -181,7 +181,7 @@ bool GetAudioCodecs(const base::DictValue& manifest,
   // no decoding. Manifest does not contain any audio codecs, so return
   // the standard set of audio codecs supported only if there is at least
   // one encryption scheme specified.
-  base::flat_set<media::EncryptionScheme> encryption_schemes;
+  media::EncryptionSchemeSet encryption_schemes;
   if (!GetEncryptionSchemes(manifest, &encryption_schemes)) {
     return false;
   }

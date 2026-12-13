@@ -15,7 +15,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/path_service.h"
-#include "base/stl_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -108,8 +107,8 @@ constexpr AudioCodec kAllAudioCodecs[] = {
 };
 #endif  // BUILDFLAG(USE_PROPRIETARY_CODECS)
 
-constexpr EncryptionScheme kAllEncryptionSchemes[] = {EncryptionScheme::kCenc,
-                                                      EncryptionScheme::kCbcs};
+constexpr EncryptionSchemeSet kAllEncryptionSchemes = {EncryptionScheme::kCenc,
+                                                       EncryptionScheme::kCbcs};
 
 using IsTypeSupportedCallback =
     base::RepeatingCallback<bool(bool is_hw_secure,
@@ -237,14 +236,14 @@ std::string GetTypeString(VideoCodec video_codec,
       /*offsets=*/nullptr);
 }
 
-base::flat_set<EncryptionScheme> GetSupportedEncryptionSchemes(
+EncryptionSchemeSet GetSupportedEncryptionSchemes(
     bool is_hw_secure,
     VideoCodec video_codec,
     IsTypeSupportedCallback is_type_supported_cb,
-    const base::flat_set<EncryptionScheme>& schemes_to_query) {
-  base::flat_set<EncryptionScheme> supported_schemes;
+    EncryptionSchemeSet schemes_to_query) {
+  EncryptionSchemeSet supported_schemes;
 
-  for (const auto scheme : schemes_to_query) {
+  for (EncryptionScheme scheme : schemes_to_query) {
     FeatureMap extra_features = {
         {kEncryptionSchemeQueryName, GetName(scheme)},
         {kEncryptionIvQueryName, base::NumberToString(GetIvSize(scheme))}};
@@ -253,7 +252,7 @@ base::flat_set<EncryptionScheme> GetSupportedEncryptionSchemes(
             is_hw_secure,
             GetTypeString(video_codec, /*audio_codec=*/std::nullopt,
                           extra_features))) {
-      supported_schemes.insert(scheme);
+      supported_schemes.Put(scheme);
     }
   }
   return supported_schemes;
@@ -499,31 +498,29 @@ CdmCapabilityOrStatus GetCdmCapability(
   // encryption scheme may be dependent on video codecs, so we query the
   // encryption scheme for all supported video codecs and get the intersection
   // of the encryption schemes which work for all codecs.
-  base::flat_set<EncryptionScheme> intersection(
-      std::begin(kAllEncryptionSchemes), std::end(kAllEncryptionSchemes));
+  EncryptionSchemeSet intersection = kAllEncryptionSchemes;
 
   for (const auto& [video_codec, codec_info] : capability.video_codecs) {
-    base::flat_set<EncryptionScheme> schemes_to_query = intersection;
-    base::flat_set<EncryptionScheme> supported_schemes;
+    EncryptionSchemeSet schemes_to_query = intersection;
+    EncryptionSchemeSet supported_schemes;
 
     // If this codec supports cenc-clearlead (we check only for HW secure
     // CDMs), we know it supports cenc without querying and only need to query
     // for the CBCS encryption scheme.
     if (is_hw_secure && codec_info.supports_clear_lead) {
-      supported_schemes.insert(EncryptionScheme::kCenc);
-      schemes_to_query.erase(EncryptionScheme::kCenc);
+      supported_schemes.Put(EncryptionScheme::kCenc);
+      schemes_to_query.Remove(EncryptionScheme::kCenc);
     }
 
     // This stores all the schemes that are supported via the IsTypeSupportedEx
     // query. We then insert it into the supported schemes, which may or may not
     // have been populated previously depending if we are querying for clearlead
     // support on hardware secure OS CDMs.
-    const auto queried_schemes = GetSupportedEncryptionSchemes(
+    const EncryptionSchemeSet queried_schemes = GetSupportedEncryptionSchemes(
         is_hw_secure, video_codec, is_type_supported_cb, schemes_to_query);
-    supported_schemes.insert(queried_schemes.begin(), queried_schemes.end());
+    supported_schemes.PutAll(queried_schemes);
 
-    intersection = base::STLSetIntersection<base::flat_set<EncryptionScheme>>(
-        intersection, supported_schemes);
+    intersection.RetainAll(supported_schemes);
 
     // Check after every codec's intersection for encryption scheme is computed.
     // If the intersection is empty for one codec, do not loop and check

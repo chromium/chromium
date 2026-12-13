@@ -7,7 +7,6 @@
 
 #include <string>
 
-#include "base/containers/flat_set.h"
 #include "media/base/eme_constants.h"
 #include "media/base/encryption_scheme.h"
 #include "media/base/key_system_info.h"
@@ -19,12 +18,11 @@ namespace cdm {
 // make use of persistence and identifiers.
 class AndroidKeySystemInfo : public media::KeySystemInfo {
  public:
-  AndroidKeySystemInfo(
-      const std::string& name,
-      media::SupportedCodecs sw_secure_codecs,
-      base::flat_set<media::EncryptionScheme> sw_secure_encryption_schemes,
-      media::SupportedCodecs hw_secure_codecs,
-      base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes);
+  AndroidKeySystemInfo(const std::string& name,
+                       media::SupportedCodecs sw_secure_codecs,
+                       media::EncryptionSchemeSet sw_secure_encryption_schemes,
+                       media::SupportedCodecs hw_secure_codecs,
+                       media::EncryptionSchemeSet hw_secure_encryption_schemes);
   ~AndroidKeySystemInfo() override;
 
   std::string GetBaseKeySystemName() const override;
@@ -46,9 +44,9 @@ class AndroidKeySystemInfo : public media::KeySystemInfo {
  private:
   const std::string name_;
   const media::SupportedCodecs sw_secure_codecs_;
-  const base::flat_set<media::EncryptionScheme> sw_secure_encryption_schemes_;
+  const media::EncryptionSchemeSet sw_secure_encryption_schemes_;
   const media::SupportedCodecs hw_secure_codecs_;
-  const base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes_;
+  const media::EncryptionSchemeSet hw_secure_encryption_schemes_;
 };
 
 }  // namespace cdm

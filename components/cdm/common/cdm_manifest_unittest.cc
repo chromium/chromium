@@ -21,6 +21,7 @@
 #include "base/version.h"
 #include "content/public/common/cdm_info.h"
 #include "media/base/cdm_capability.h"
+#include "media/base/encryption_scheme.h"
 #include "media/cdm/api/content_decryption_module.h"
 #include "media/cdm/supported_cdm_versions.h"
 #include "media/media_buildflags.h"
@@ -116,9 +117,8 @@ void CheckAudioCodecs(const base::flat_set<media::AudioCodec>& actual,
   EXPECT_EQ(actual, expected);
 }
 
-void CheckEncryptionSchemes(
-    const base::flat_set<media::EncryptionScheme>& actual,
-    const std::vector<media::EncryptionScheme>& expected) {
+void CheckEncryptionSchemes(media::EncryptionSchemeSet actual,
+                            media::EncryptionSchemeSet expected) {
   EXPECT_EQ(actual, expected);
 }
 

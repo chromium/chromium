@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
 #include "third_party/widevine/cdm/buildflags.h"
@@ -23,6 +24,7 @@ using media::EmeFeatureSupport;
 using media::EmeInitDataType;
 using media::EmeMediaType;
 using media::EncryptionScheme;
+using media::EncryptionSchemeSet;
 using media::SupportedCodecs;
 using Robustness = cdm::WidevineKeySystemInfo::Robustness;
 
@@ -49,20 +51,20 @@ Robustness ConvertRobustness(const std::string& robustness) {
 
 WidevineKeySystemInfo::WidevineKeySystemInfo(
     SupportedCodecs codecs,
-    base::flat_set<EncryptionScheme> encryption_schemes,
+    EncryptionSchemeSet encryption_schemes,
     base::flat_set<CdmSessionType> session_types,
     SupportedCodecs hw_secure_codecs,
-    base::flat_set<EncryptionScheme> hw_secure_encryption_schemes,
+    EncryptionSchemeSet hw_secure_encryption_schemes,
     base::flat_set<CdmSessionType> hw_secure_session_types,
     Robustness max_audio_robustness,
     Robustness max_video_robustness,
     EmeFeatureSupport persistent_state_support,
     EmeFeatureSupport distinctive_identifier_support)
     : codecs_(codecs),
-      encryption_schemes_(std::move(encryption_schemes)),
+      encryption_schemes_(encryption_schemes),
       session_types_(std::move(session_types)),
       hw_secure_codecs_(hw_secure_codecs),
-      hw_secure_encryption_schemes_(std::move(hw_secure_encryption_schemes)),
+      hw_secure_encryption_schemes_(hw_secure_encryption_schemes),
       hw_secure_session_types_(std::move(hw_secure_session_types)),
       max_audio_robustness_(max_audio_robustness),
       max_video_robustness_(max_video_robustness),
@@ -100,9 +102,9 @@ bool WidevineKeySystemInfo::IsSupportedInitDataType(
 
 EmeConfig::Rule WidevineKeySystemInfo::GetEncryptionSchemeConfigRule(
     EncryptionScheme encryption_scheme) const {
-  bool is_supported = encryption_schemes_.contains(encryption_scheme);
+  bool is_supported = encryption_schemes_.Has(encryption_scheme);
   bool is_hw_secure_supported =
-      hw_secure_encryption_schemes_.contains(encryption_scheme);
+      hw_secure_encryption_schemes_.Has(encryption_scheme);
   if (is_supported && is_hw_secure_supported) {
     return EmeConfig::SupportedRule();
   } else if (is_supported && !is_hw_secure_supported) {

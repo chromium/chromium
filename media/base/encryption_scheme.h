@@ -8,6 +8,7 @@
 #include <iosfwd>
 #include <string>
 
+#include "base/containers/enum_set.h"
 #include "media/base/media_export.h"
 
 namespace media {
@@ -17,11 +18,14 @@ namespace media {
 // GENERATED_JAVA_ENUM_PACKAGE: org.chromium.media
 enum class EncryptionScheme {
   kUnencrypted = 0,
+  kMinValue = kUnencrypted,
   kCenc,  // 'cenc' subsample encryption using AES-CTR mode.
   kCbcs,  // 'cbcs' pattern encryption using AES-CBC mode.
   kMaxValue = kCbcs
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:EncryptionScheme)
+
+using EncryptionSchemeSet = base::EnumSet<EncryptionScheme>;
 
 // For logging use only.
 MEDIA_EXPORT std::string GetEncryptionSchemeName(

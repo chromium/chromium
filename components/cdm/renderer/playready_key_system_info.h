@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-#include "base/containers/flat_set.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/key_system_info.h"
 
 namespace cdm {
@@ -18,7 +18,7 @@ class PlayReadyKeySystemInfo : public media::KeySystemInfo {
  public:
   PlayReadyKeySystemInfo(
       media::SupportedCodecs hw_secure_codecs,
-      base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes);
+      media::EncryptionSchemeSet hw_secure_encryption_schemes);
   ~PlayReadyKeySystemInfo() override;
 
   std::string GetBaseKeySystemName() const override;
@@ -41,7 +41,7 @@ class PlayReadyKeySystemInfo : public media::KeySystemInfo {
 
  private:
   const media::SupportedCodecs hw_secure_codecs_;
-  const base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes_;
+  const media::EncryptionSchemeSet hw_secure_encryption_schemes_;
 };
 
 }  // namespace cdm

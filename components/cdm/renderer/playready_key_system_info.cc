@@ -8,6 +8,7 @@
 #include "base/trace_event/trace_event.h"
 #include "components/cdm/common/buildflags.h"
 #include "components/cdm/common/playready_cdm_common.h"
+#include "media/base/encryption_scheme.h"
 
 #if !BUILDFLAG(ENABLE_PLAYREADY)
 #error This file should only be built when PlayReady is enabled.
@@ -24,9 +25,9 @@ namespace cdm {
 
 PlayReadyKeySystemInfo::PlayReadyKeySystemInfo(
     media::SupportedCodecs hw_secure_codecs,
-    base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes)
+    media::EncryptionSchemeSet hw_secure_encryption_schemes)
     : hw_secure_codecs_(hw_secure_codecs),
-      hw_secure_encryption_schemes_(std::move(hw_secure_encryption_schemes)) {}
+      hw_secure_encryption_schemes_(hw_secure_encryption_schemes) {}
 
 PlayReadyKeySystemInfo::~PlayReadyKeySystemInfo() = default;
 
@@ -71,7 +72,7 @@ bool PlayReadyKeySystemInfo::IsSupportedInitDataType(
 
 EmeConfig::Rule PlayReadyKeySystemInfo::GetEncryptionSchemeConfigRule(
     media::EncryptionScheme encryption_scheme) const {
-  if (hw_secure_encryption_schemes_.count(encryption_scheme)) {
+  if (hw_secure_encryption_schemes_.Has(encryption_scheme)) {
     return EmeConfig{.hw_secure_codecs = EmeConfigRuleState::kRequired};
   }
 

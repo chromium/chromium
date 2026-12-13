@@ -9,6 +9,7 @@
 
 #include "base/containers/flat_set.h"
 #include "media/base/content_decryption_module.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/key_system_info.h"
 
 namespace cdm {
@@ -30,10 +31,10 @@ class WidevineKeySystemInfo : public media::KeySystemInfo {
 
   WidevineKeySystemInfo(
       media::SupportedCodecs codecs,
-      base::flat_set<media::EncryptionScheme> encryption_schemes,
+      media::EncryptionSchemeSet encryption_schemes,
       base::flat_set<media::CdmSessionType> session_types,
       media::SupportedCodecs hw_secure_codecs,
-      base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes,
+      media::EncryptionSchemeSet hw_secure_encryption_schemes,
       base::flat_set<media::CdmSessionType> hw_secure_session_types,
       Robustness max_audio_robustness,
       Robustness max_video_robustness,
@@ -61,10 +62,10 @@ class WidevineKeySystemInfo : public media::KeySystemInfo {
 
  private:
   const media::SupportedCodecs codecs_;
-  const base::flat_set<media::EncryptionScheme> encryption_schemes_;
+  const media::EncryptionSchemeSet encryption_schemes_;
   const base::flat_set<media::CdmSessionType> session_types_;
   const media::SupportedCodecs hw_secure_codecs_;
-  const base::flat_set<media::EncryptionScheme> hw_secure_encryption_schemes_;
+  const media::EncryptionSchemeSet hw_secure_encryption_schemes_;
   const base::flat_set<media::CdmSessionType> hw_secure_session_types_;
   const Robustness max_audio_robustness_;
   const Robustness max_video_robustness_;

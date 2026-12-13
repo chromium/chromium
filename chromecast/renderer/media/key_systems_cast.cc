@@ -14,6 +14,7 @@
 #include "chromecast/media/base/key_systems_common.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/eme_constants.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/key_system_info.h"
 #include "media/media_buildflags.h"
 #include "third_party/widevine/cdm/buildflags.h"
@@ -29,6 +30,7 @@ using ::media::EmeFeatureSupport;
 using ::media::EmeInitDataType;
 using ::media::EmeMediaType;
 using ::media::EncryptionScheme;
+using ::media::EncryptionSchemeSet;
 using ::media::SupportedCodecs;
 
 namespace chromecast {
@@ -84,8 +86,8 @@ void AddCmaKeySystems(::media::KeySystemInfos* key_system_infos,
 #if BUILDFLAG(ENABLE_WIDEVINE)
   using Robustness = cdm::WidevineKeySystemInfo::Robustness;
 
-  const base::flat_set<EncryptionScheme> kEncryptionSchemes = {
-      EncryptionScheme::kCenc, EncryptionScheme::kCbcs};
+  constexpr EncryptionSchemeSet kEncryptionSchemes = {EncryptionScheme::kCenc,
+                                                      EncryptionScheme::kCbcs};
 
   const base::flat_set<CdmSessionType> kSessionTypes = {
       CdmSessionType::kTemporary, CdmSessionType::kPersistentLicense};

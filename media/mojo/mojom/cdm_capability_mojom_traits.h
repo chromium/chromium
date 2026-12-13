@@ -13,6 +13,7 @@
 #include "media/base/encryption_scheme.h"
 #include "media/base/video_codecs.h"
 #include "media/mojo/mojom/key_system_support.mojom.h"
+#include "mojo/public/cpp/bindings/array_traits_enum_set.h"
 
 namespace mojo {
 
@@ -45,7 +46,7 @@ struct StructTraits<media::mojom::CdmCapabilityDataView, media::CdmCapability> {
   }
 
   // List of encryption schemes supported by the CDM (e.g. cenc).
-  static const base::flat_set<media::EncryptionScheme>& encryption_schemes(
+  static media::EncryptionSchemeSet encryption_schemes(
       const media::CdmCapability& input) {
     return input.encryption_schemes;
   }

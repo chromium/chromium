@@ -4,12 +4,11 @@
 
 #include "components/cdm/renderer/android_key_system_info.h"
 
-#include <utility>
-
 #include "base/check_op.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "build/build_config.h"
+#include "media/base/encryption_scheme.h"
 #include "third_party/widevine/cdm/widevine_cdm_common.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -22,6 +21,7 @@ using media::EmeFeatureSupport;
 using media::EmeInitDataType;
 using media::EmeMediaType;
 using media::EncryptionScheme;
+using media::EncryptionSchemeSet;
 using media::SupportedCodecs;
 
 namespace cdm {
@@ -29,14 +29,14 @@ namespace cdm {
 AndroidKeySystemInfo::AndroidKeySystemInfo(
     const std::string& name,
     SupportedCodecs sw_secure_codecs,
-    base::flat_set<EncryptionScheme> sw_secure_encryption_schemes,
+    EncryptionSchemeSet sw_secure_encryption_schemes,
     SupportedCodecs hw_secure_codecs,
-    base::flat_set<EncryptionScheme> hw_secure_encryption_schemes)
+    EncryptionSchemeSet hw_secure_encryption_schemes)
     : name_(name),
       sw_secure_codecs_(sw_secure_codecs),
-      sw_secure_encryption_schemes_(std::move(sw_secure_encryption_schemes)),
+      sw_secure_encryption_schemes_(sw_secure_encryption_schemes),
       hw_secure_codecs_(hw_secure_codecs),
-      hw_secure_encryption_schemes_(std::move(hw_secure_encryption_schemes)) {
+      hw_secure_encryption_schemes_(hw_secure_encryption_schemes) {
   DCHECK_NE(name, kWidevineKeySystem)
       << "Use WidevineKeySystemInfo for Widevine";
 }
@@ -67,9 +67,9 @@ bool AndroidKeySystemInfo::IsSupportedInitDataType(
 EmeConfig::Rule AndroidKeySystemInfo::GetEncryptionSchemeConfigRule(
     EncryptionScheme encryption_scheme) const {
   bool is_sw_secure_supported =
-      sw_secure_encryption_schemes_.contains(encryption_scheme);
+      sw_secure_encryption_schemes_.Has(encryption_scheme);
   bool is_hw_secure_supported =
-      hw_secure_encryption_schemes_.contains(encryption_scheme);
+      hw_secure_encryption_schemes_.Has(encryption_scheme);
   if (is_sw_secure_supported && is_hw_secure_supported) {
     return EmeConfig::SupportedRule();
   } else if (is_sw_secure_supported && !is_hw_secure_supported) {

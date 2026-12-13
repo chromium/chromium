@@ -20,6 +20,7 @@
 #include "components/cdm/common/buildflags.h"
 #include "content/public/common/cdm_info.h"
 #include "media/base/cdm_capability.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/media_switches.h"
 #include "media/cdm/cdm_type.h"
 #include "media/cdm/clear_key_cdm_common.h"
@@ -288,8 +289,8 @@ void AddHardwareSecureWidevine(std::vector<content::CdmInfo>* cdms) {
 #endif
 
   // Both encryption schemes are supported on ChromeOS.
-  capability.encryption_schemes.insert(media::EncryptionScheme::kCenc);
-  capability.encryption_schemes.insert(media::EncryptionScheme::kCbcs);
+  capability.encryption_schemes.Put(media::EncryptionScheme::kCenc);
+  capability.encryption_schemes.Put(media::EncryptionScheme::kCbcs);
 
   // Both temporary and persistent sessions are supported on ChromeOS.
   capability.session_types.insert(media::CdmSessionType::kTemporary);

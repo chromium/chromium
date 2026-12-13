@@ -4,10 +4,14 @@
 
 #include "media/mojo/mojom/cdm_capability_mojom_traits.h"
 
+#include <stddef.h>
+
 #include <set>
 #include <utility>
 
 #include "base/notreached.h"
+#include "media/base/encryption_scheme.h"
+#include "mojo/public/cpp/bindings/array_data_view.h"
 
 namespace mojo {
 
@@ -49,9 +53,16 @@ bool StructTraits<media::mojom::CdmCapabilityDataView, media::CdmCapability>::
   if (!input.ReadVideoCodecs(&video_codecs))
     return false;
 
-  std::vector<media::EncryptionScheme> encryption_schemes;
-  if (!input.ReadEncryptionSchemes(&encryption_schemes))
-    return false;
+  ArrayDataView<media::mojom::EncryptionScheme> encryption_schemes_data_view;
+  input.GetEncryptionSchemesDataView(&encryption_schemes_data_view);
+  media::EncryptionSchemeSet encryption_schemes;
+  for (size_t i = 0; i < encryption_schemes_data_view.size(); ++i) {
+    media::EncryptionScheme scheme;
+    if (!encryption_schemes_data_view.Read(i, &scheme)) {
+      return false;
+    }
+    encryption_schemes.Put(scheme);
+  }
 
   std::vector<media::CdmSessionType> session_types;
   if (!input.ReadSessionTypes(&session_types))
@@ -62,12 +73,11 @@ bool StructTraits<media::mojom::CdmCapabilityDataView, media::CdmCapability>::
     return false;
   }
 
-  // |encryption_schemes|, |session_types| and |audio_codecs| are converted
-  // to a base::flat_map implicitly.
-  *output =
-      media::CdmCapability(std::move(audio_codecs), std::move(video_codecs),
-                           std::move(encryption_schemes),
-                           std::move(session_types), std::move(version));
+  // `session_types` and `audio_codecs` are converted to a `base::flat_set`
+  // implicitly.
+  *output = media::CdmCapability(std::move(audio_codecs),
+                                 std::move(video_codecs), encryption_schemes,
+                                 std::move(session_types), std::move(version));
   return true;
 }
 

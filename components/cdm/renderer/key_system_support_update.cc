@@ -24,6 +24,7 @@
 #include "media/base/cdm_capability.h"
 #include "media/base/content_decryption_module.h"
 #include "media/base/eme_constants.h"
+#include "media/base/encryption_scheme.h"
 #include "media/base/key_system_capability.h"
 #include "media/base/key_system_info.h"
 #include "media/base/media_switches.h"
@@ -319,8 +320,8 @@ void AddWidevine(const media::KeySystemCapability& capability,
   // Codecs and encryption schemes.
   SupportedCodecs codecs = media::EME_CODEC_NONE;
   SupportedCodecs hw_secure_codecs = media::EME_CODEC_NONE;
-  base::flat_set<::media::EncryptionScheme> encryption_schemes;
-  base::flat_set<::media::EncryptionScheme> hw_secure_encryption_schemes;
+  ::media::EncryptionSchemeSet encryption_schemes;
+  ::media::EncryptionSchemeSet hw_secure_encryption_schemes;
   base::flat_set<CdmSessionType> session_types;
   base::flat_set<CdmSessionType> hw_secure_session_types;
 
@@ -447,7 +448,7 @@ void AddPlayReady(const media::KeySystemCapability& capability,
 
   // Codecs and encryption schemes.
   SupportedCodecs hw_secure_codecs = media::EME_CODEC_NONE;
-  base::flat_set<::media::EncryptionScheme> hw_secure_encryption_schemes;
+  ::media::EncryptionSchemeSet hw_secure_encryption_schemes;
   if (!capability.hw_cdm_capability_or_status.has_value()) {
     DVLOG(2) << __func__ << ": Hardware secure PlayReady NOT supported";
     return;
@@ -525,8 +526,8 @@ void AddAndroidPlatformKeySystem(const std::string& key_system,
   // Codecs and encryption schemes.
   SupportedCodecs sw_secure_codecs = media::EME_CODEC_NONE;
   SupportedCodecs hw_secure_codecs = media::EME_CODEC_NONE;
-  base::flat_set<::media::EncryptionScheme> sw_secure_encryption_schemes;
-  base::flat_set<::media::EncryptionScheme> hw_secure_encryption_schemes;
+  ::media::EncryptionSchemeSet sw_secure_encryption_schemes;
+  ::media::EncryptionSchemeSet hw_secure_encryption_schemes;
 
   if (capability.sw_cdm_capability_or_status.has_value()) {
     const auto sw_secure_capability =

@@ -173,8 +173,8 @@ void DetermineKeySystemSupport(const std::string& key_system,
     }
   }
 
-  capability.encryption_schemes.insert(media::EncryptionScheme::kCenc);
-  capability.encryption_schemes.insert(media::EncryptionScheme::kCbcs);
+  capability.encryption_schemes.Put(media::EncryptionScheme::kCenc);
+  capability.encryption_schemes.Put(media::EncryptionScheme::kCbcs);
 
   capability.session_types.insert(media::CdmSessionType::kTemporary);
   if (MediaDrmBridge::IsPersistentLicenseTypeSupported(key_system)) {

@@ -89,7 +89,8 @@ base::DictValue CdmCapabilityToDict(
   }
 
   base::ListValue encryption_scheme_list;
-  for (const auto& encryption_scheme : cdm_capability.encryption_schemes) {
+  for (media::EncryptionScheme encryption_scheme :
+       cdm_capability.encryption_schemes) {
     encryption_scheme_list.Append(
         media::GetEncryptionSchemeName(encryption_scheme));
   }
