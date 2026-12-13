@@ -10,6 +10,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabHidingType;
@@ -45,6 +46,7 @@ public class CustomTabNavigationEventObserver implements TabObserver {
 
     @Override
     public void onPageLoadStarted(@Nullable Tab tab, @Nullable GURL url) {
+        if (AppTabsPlaceholder.is(tab)) return;
         if (mIsPrerender) {
             mPageLoadStarted = true;
             return;
@@ -54,6 +56,7 @@ public class CustomTabNavigationEventObserver implements TabObserver {
 
     @Override
     public void onPageLoadFinished(@Nullable Tab tab, @Nullable GURL url) {
+        if (AppTabsPlaceholder.is(tab)) return;
         if (mIsPrerender) {
             mPageLoadFinished = true;
             return;
@@ -64,6 +67,7 @@ public class CustomTabNavigationEventObserver implements TabObserver {
     @Override
     @SuppressWarnings("TraditionalSwitchExpression")
     public void onPageLoadFailed(@Nullable Tab tab, int errorCode) {
+        if (AppTabsPlaceholder.is(tab)) return;
         if (mIsPrerender) {
             mPageLoadFailed = errorCode;
             return;
@@ -95,6 +99,8 @@ public class CustomTabNavigationEventObserver implements TabObserver {
 
     @Override
     public void onShown(Tab tab, @TabSelectionType int type) {
+        // A switcher-only launch's placeholder tab never shows a page, so don't report it.
+        if (AppTabsPlaceholder.is(tab)) return;
         if (mIsPrerender) {
             mIsPrerender = false;
             if (mPageLoadStarted) onPageLoadStarted(null, null);
@@ -106,6 +112,7 @@ public class CustomTabNavigationEventObserver implements TabObserver {
 
     @Override
     public void onHidden(Tab tab, @TabHidingType int type) {
+        if (AppTabsPlaceholder.is(tab)) return;
         mConnection.notifyNavigationEvent(mSessionToken, CustomTabsCallback.TAB_HIDDEN);
     }
 }

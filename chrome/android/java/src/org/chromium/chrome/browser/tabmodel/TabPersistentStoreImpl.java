@@ -38,6 +38,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.BackgroundTabRestorationHelper;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.crash.ChromePureJavaExceptionReporter;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -360,13 +361,15 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
                     @Override
                     public void onFinishingMultipleTabClosure(List<Tab> tabs, boolean canRestore) {
-                        if (!mTabModelSelector.isIncognitoSelected()) {
+                        if (!mTabModelSelector.isIncognitoSelected()
+                                && !areAllAppTabsPlaceholders(tabs)) {
                             saveTabListAsynchronously();
                         }
                     }
 
                     @Override
                     public void didSelectTab(Tab tab, @TabSelectionType int type, int lastId) {
+                        if (AppTabsPlaceholder.is(tab)) return;
                         // Initialization will create the current tab and select it, this isn't a
                         // meaningful change that needs to be saved.
                         if (!mTabModelSelector.isTabStateInitialized()
@@ -388,6 +391,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
                             @TabLaunchType int type,
                             @TabCreationState int creationState,
                             boolean markedForSelection) {
+                        if (AppTabsPlaceholder.is(tab)) return;
                         // Ignore all tabs being restored as part of init, they're all already on
                         // disk.
                         if (!mTabModelSelector.isTabStateInitialized()
@@ -400,6 +404,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
                     @Override
                     public void tabRemoved(Tab tab) {
+                        if (AppTabsPlaceholder.is(tab)) return;
                         saveTabListAsynchronously();
                     }
                 };
@@ -1068,6 +1073,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
 
     @VisibleForTesting
     /* package */ void addTabToSaveQueue(@Nullable Tab tab) {
+        if (AppTabsPlaceholder.is(tab)) return;
         addTabToSaveQueueIfApplicable(tab);
         saveNextTab();
     }
@@ -1079,7 +1085,7 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
     }
 
     private void addTabToSaveQueueIfApplicable(@Nullable Tab tab) {
-        if (tab == null || tab.isDestroyed()) return;
+        if (tab == null || tab.isDestroyed() || AppTabsPlaceholder.is(tab)) return;
         TabStateAttributes tabStateAttributes =
                 TabStateAttributesRegistry.getAttributesFor(tab, TabPersistentStoreImpl.class);
         if (tabStateAttributes == null) return;
@@ -2255,8 +2261,9 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
         for (Tab tab : tabModel) {
             index++;
             // This tab has likely just been deleted, and it's possible we're being notified before
-            // hand because undo is not allowed. This shouldn't be persisted.
-            if (tab.isClosing()) {
+            // hand because undo is not allowed. App-tabs placeholders are transient and shouldn't
+            // be persisted either.
+            if (tab.isClosing() || AppTabsPlaceholder.is(tab)) {
                 // Select the previous tab if there is one. 0 should be fine even if there are no
                 // tabs left.
                 if (index == activeIndex) {
@@ -2276,6 +2283,14 @@ public class TabPersistentStoreImpl implements TabPersistentStore {
             modelInfo.urls.add(tab.getUrl().getSpec());
         }
         return modelInfo;
+    }
+
+    private static boolean areAllAppTabsPlaceholders(List<Tab> tabs) {
+        if (tabs.isEmpty()) return false;
+        for (Tab tab : tabs) {
+            if (!AppTabsPlaceholder.is(tab)) return false;
+        }
+        return true;
     }
 
     /**

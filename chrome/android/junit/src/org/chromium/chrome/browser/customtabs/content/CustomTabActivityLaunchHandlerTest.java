@@ -171,7 +171,8 @@ public class CustomTabActivityLaunchHandlerTest {
                 env.intentDataProvider,
                 twaStrategy,
                 env.activity,
-                env.mMinimizationManagerHolder);
+                env.mMinimizationManagerHolder,
+                env.openTabSwitcherForEmbedderRunnable);
         env.tabProvider.swapTab(null);
 
         shadowOf(Looper.getMainLooper()).idle();

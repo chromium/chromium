@@ -556,6 +556,46 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
     }
 
     @Test
+    public void testAccountSwitchDeletesMetadataWhenOnlyPlaceholderTabsExist() {
+        CustomTabActivityTabFactory factoryA =
+                createTabFactory(mActivity1, mPolicy1, "tab_state_active_78_uuid1");
+        TabModelOrchestrator activityOrchA = factoryA.createTabModelOrchestrator();
+        mActivity1.setTabModelOrchestratorForTesting(activityOrchA);
+        factoryA.createTabModels();
+
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivity1, CLIENT_PACKAGE, ACCOUNT_A);
+
+        TabModelSelectorImpl selectorA = (TabModelSelectorImpl) activityOrchA.getTabModelSelector();
+        TabModelJniBridge mockNormalModel = mock(TabModelJniBridge.class);
+        IncognitoTabModelInternal mockIncognitoModel = mock(IncognitoTabModelInternal.class);
+        when(mockNormalModel.getCount()).thenReturn(1);
+        when(mockNormalModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+        when(mockIncognitoModel.isIncognito()).thenReturn(true);
+        when(mockIncognitoModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+        selectorA.initializeForTesting(mockNormalModel, mockIncognitoModel);
+        selectorA.markTabStateInitialized();
+        publishSelectorToActivity(mActivity1, selectorA);
+
+        // Simulate closePlaceholderTabs() removing the only tab in the model.
+        doAnswer(
+                        inv -> {
+                            when(mockNormalModel.getCount()).thenReturn(0);
+                            return null;
+                        })
+                .when(mActivity1.getCustomTabActivityTabController())
+                .closePlaceholderTabs();
+
+        CustomTabAppTabModelOrchestrator.getOrCreate(mActivityAccountB, CLIENT_PACKAGE, ACCOUNT_B);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mActivity1.getCustomTabActivityTabController()).closePlaceholderTabs();
+        verify(mPolicy1).deleteMetadataStateFileAsync();
+        verify(mPolicy1, never()).retireMetadataStateFileAsync();
+        verify(mNavigationController1).finish(FinishReason.OTHER);
+        factoryA.destroyTabModelOrchestrator();
+    }
+
+    @Test
     public void testAccountSwitchDoesNotOverwriteActiveMetadataWhenTabStateUninitialized()
             throws Exception {
         when(mIntentDataProvider.isTabbedCctEnabled()).thenReturn(true);

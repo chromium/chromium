@@ -10,6 +10,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.PersistableBundle;
 import android.text.TextUtils;
 import android.util.SparseArray;
 import android.view.View;
@@ -57,6 +58,7 @@ import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.PauseResumeWithNativeObserver;
+import org.chromium.chrome.browser.lifecycle.SaveInstanceStateObserver;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileProvider;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -92,7 +94,15 @@ import java.util.function.Supplier;
 
 /** Creates a new Tab or retrieves an existing Tab for the CustomTabActivity, and initializes it. */
 @NullMarked
-public class CustomTabActivityTabController implements PauseResumeWithNativeObserver, Destroyable {
+public class CustomTabActivityTabController
+        implements PauseResumeWithNativeObserver, SaveInstanceStateObserver, Destroyable {
+    /**
+     * Saved while a switcher-only launch still shows only its {@link AppTabsPlaceholder} tab, so
+     * that a recreated activity creates a placeholder again instead of loading the launch URL.
+     */
+    @VisibleForTesting
+    static final String KEY_IS_SWITCHER_ONLY_PLACEHOLDER =
+            "org.chromium.chrome.browser.customtabs.content.IS_SWITCHER_ONLY_PLACEHOLDER";
 
     private final OneshotSupplier<ProfileProvider> mProfileProviderSupplier;
     private final CustomTabDelegateFactory mCustomTabDelegateFactory;
@@ -168,6 +178,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
      * @return whether allocating a child connection is needed during native initialization.
      */
     public boolean shouldAllocateChildConnection() {
+        if (isSwitcherOnlyLaunch()) return false;
         boolean hasSpeculated = !TextUtils.isEmpty(mTabProvider.getSpeculatedUrl());
         int mode = mTabProvider.getInitialTabCreationMode();
         if (mode == TabCreationMode.EARLY || mode == TabCreationMode.HIDDEN) return false;
@@ -263,26 +274,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                 return;
             }
             TabModel regularModel = selector.getModel(/* incognito= */ false);
-            @Nullable List<Tab> placeholders = null;
-            for (Tab tab : regularModel) {
-                if (AppTabsPlaceholder.is(tab)) {
-                    if (placeholders == null) {
-                        placeholders = new ArrayList<>();
-                    }
-                    placeholders.add(tab);
-                }
-            }
-            if (placeholders != null) {
-                regularModel
-                        .getTabRemover()
-                        .closeTabs(
-                                TabClosureParams.closeTabs(placeholders)
-                                        .allowUndo(false)
-                                        .saveToTabRestoreService(false)
-                                        .allowUnloadHandlers(false)
-                                        .build(),
-                                /* allowDialog= */ false);
-            }
+            closePlaceholderTabs(regularModel);
             if (regularModel.getCount() == 0) {
                 mTabFactory.getTabModelOrchestrator().clearCurrentWindow();
                 mTabPersistencePolicy.deleteMetadataStateFileAsync();
@@ -295,10 +287,66 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         }
     }
 
+    /**
+     * Closes any {@link AppTabsPlaceholder} tabs in this activity's regular {@link TabModel}. Safe
+     * to call before tab state is initialized.
+     */
+    public void closePlaceholderTabs() {
+        TabModelSelector selector = mTabFactory.getTabModelSelectorIfInitialized();
+        if (selector == null || !selector.isTabStateInitialized()) {
+            return;
+        }
+        closePlaceholderTabs(selector.getModel(/* incognito= */ false));
+    }
+
+    private void closePlaceholderTabs(TabModel regularModel) {
+        List<Tab> placeholders = null;
+        for (Tab tab : regularModel) {
+            if (AppTabsPlaceholder.is(tab)) {
+                if (placeholders == null) {
+                    placeholders = new ArrayList<>();
+                }
+                placeholders.add(tab);
+            }
+        }
+        if (placeholders == null) return;
+        for (Tab tab : placeholders) {
+            if (mClientDataHeaderObserver != null) {
+                tab.removeObserver(mClientDataHeaderObserver);
+            }
+            // Remove managed observers before closing so CustomTabObserver#onDestroyed() does not
+            // tear down shared activity observer state while another real tab is active.
+            mTabObserverRegistrar.removeObserversForTab(tab);
+        }
+        regularModel
+                .getTabRemover()
+                .closeTabs(
+                        TabClosureParams.closeTabs(placeholders)
+                                .allowUndo(false)
+                                .saveToTabRestoreService(false)
+                                .allowUnloadHandlers(false)
+                                .build(),
+                        /* allowDialog= */ false);
+    }
+
     public void saveState() {
+        if (hasOnlyPlaceholderTabs()) return;
         TabModelOrchestrator tabModelOrchestrator = mTabFactory.getTabModelOrchestrator();
         assumeNonNull(tabModelOrchestrator);
         tabModelOrchestrator.saveState();
+    }
+
+    private boolean hasOnlyPlaceholderTabs() {
+        if (mIntentDataProvider.isOffTheRecord()) return false;
+        TabModelSelector selector = mTabFactory.getTabModelSelectorIfInitialized();
+        if (selector == null || !selector.isTabStateInitialized()) return false;
+        TabModel regularModel = selector.getModel(/* incognito= */ false);
+        boolean hasPlaceholder = false;
+        for (Tab tab : regularModel) {
+            if (!AppTabsPlaceholder.is(tab)) return false;
+            hasPlaceholder = true;
+        }
+        return hasPlaceholder;
     }
 
     public TabModelSelector getTabModelSelector() {
@@ -319,6 +367,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         int index = regularModel.indexOf(tab);
         if (index != TabModel.INVALID_TAB_INDEX && regularModel.index() != index) {
             regularModel.setIndex(index, TabSelectionType.FROM_USER);
+            closePlaceholderTabs(regularModel);
             saveState();
         }
     }
@@ -400,6 +449,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         if (selectedIndex != TabModel.INVALID_TAB_INDEX && regularModel.index() != selectedIndex) {
             regularModel.setIndex(selectedIndex, TabSelectionType.FROM_USER);
         }
+        closePlaceholderTabs(regularModel);
         if (!mIntentDataProvider.isWebappOrWebApkActivity()) {
             requestFocus(selectedTab);
         }
@@ -487,6 +537,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
         if (tabIndex != TabModel.INVALID_TAB_INDEX && regularModel.index() != tabIndex) {
             regularModel.setIndex(tabIndex, TabSelectionType.FROM_USER);
         }
+        closePlaceholderTabs(regularModel);
         if (!mIntentDataProvider.isWebappOrWebApkActivity()) {
             requestFocus(tab);
         }
@@ -623,6 +674,21 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
 
     @Override
     public void onResumeWithNative() {}
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        // Before the initial tab is created, keep the mode this activity was started in.
+        boolean isSwitcherOnlyPlaceholder =
+                mTabProvider.getInitialTabCreationMode() == TabCreationMode.NONE
+                        ? isSwitcherOnlyLaunch()
+                        : AppTabsPlaceholder.is(mTabProvider.getTab());
+        if (isSwitcherOnlyPlaceholder) {
+            outState.putBoolean(KEY_IS_SWITCHER_ONLY_PLACEHOLDER, true);
+        }
+    }
+
+    @Override
+    public void onSaveInstanceState(Bundle outState, PersistableBundle outPersistentState) {}
 
     // Intentionally not using lifecycle.DestroyObserver because that is notified after the tab
     // models have been destroyed and that would result in the Profile destruction triggering
@@ -786,6 +852,13 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
 
     private @Nullable Tab tryRestoringTab(TabModelOrchestrator tabModelOrchestrator) {
         if (mSavedInstanceStateSupplier.get() == null) return null;
+        if (isSwitcherOnlyLaunch()) {
+            // A switcher-only launch recreated while still showing only its placeholder has no real
+            // tab to restore. Discard any persisted metadata so we create a fresh placeholder tab.
+            tabModelOrchestrator.clearCurrentWindow();
+            mTabPersistencePolicy.deleteMetadataStateFileAsync();
+            return null;
+        }
 
         // An in-process recreation reparents the live tab through AsyncTabParamsManager without
         // reading its encrypted TabState file, so it can be restored before SessionStateCryptor has
@@ -871,33 +944,15 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
             // programmatically for popup windows (e.g. extension WebAuthFlow).
             String appId =
                     CustomTabsConnection.getInstance().getClientPackageNameForSession(mSession);
-            Tab restoredTab = maybeRestoreTab(profile, appId);
-            if (restoredTab != null) {
-                tab = restoredTab;
-            } else if (warmupManager.hasSpareTab(profile, mIntentDataProvider.hasTargetNetwork())) {
-                // Start hidden as Tab needs to be shown after observers are attached.
-                boolean startHidden = true;
-                tab =
-                        warmupManager.takeSpareTab(
-                                profile, startHidden, TabLaunchType.FROM_EXTERNAL_APP);
-                needsShow = startHidden;
-                if (appId != null) {
-                    TabAssociatedApp.from(tab).setAppId(appId);
-                }
-                ReparentingTask.from(tab)
-                        .finish(
-                                /* compositorViewHolder= */ null,
-                                mWindowAndroid,
-                                mCustomTabDelegateFactory,
-                                /* finalizeCallback= */ null);
-            } else {
+            if (isSwitcherOnlyLaunch()) {
+                // The Tab Switcher opens instead of the launch URL, so create a lightweight
+                // placeholder without spinning up a renderer or consuming WarmupManager's spare
+                // tab.
                 WebContents webContents =
-                        WebContentsFactory.createWebContentsWithWarmRenderer(
+                        WebContentsFactory.createWebContents(
                                 profile,
-                                /* initiallyHidden= */ false,
-                                AutofillClientProviderUtils.isPlatformAutofillEnabledForProfile(
-                                        profile),
-                                mIntentDataProvider.getTargetNetwork());
+                                /* initiallyHidden= */ true,
+                                /* initializeRenderer= */ false);
                 Callback<Tab> tabCallback =
                         preInitTab -> {
                             if (appId != null) {
@@ -905,6 +960,46 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
                             }
                         };
                 tab = mTabFactory.createTab(webContents, mCustomTabDelegateFactory, tabCallback);
+                AppTabsPlaceholder.mark(tab);
+            } else {
+                Tab restoredTab = maybeRestoreTab(profile, appId);
+                if (restoredTab != null) {
+                    tab = restoredTab;
+                } else if (warmupManager.hasSpareTab(
+                        profile, mIntentDataProvider.hasTargetNetwork())) {
+                    // Start hidden as Tab needs to be shown after observers are attached.
+                    boolean startHidden = true;
+                    tab =
+                            warmupManager.takeSpareTab(
+                                    profile, startHidden, TabLaunchType.FROM_EXTERNAL_APP);
+                    needsShow = startHidden;
+                    if (appId != null) {
+                        TabAssociatedApp.from(tab).setAppId(appId);
+                    }
+                    ReparentingTask.from(tab)
+                            .finish(
+                                    /* compositorViewHolder= */ null,
+                                    mWindowAndroid,
+                                    mCustomTabDelegateFactory,
+                                    /* finalizeCallback= */ null);
+                } else {
+                    WebContents webContents =
+                            WebContentsFactory.createWebContentsWithWarmRenderer(
+                                    profile,
+                                    /* initiallyHidden= */ false,
+                                    AutofillClientProviderUtils.isPlatformAutofillEnabledForProfile(
+                                            profile),
+                                    mIntentDataProvider.getTargetNetwork());
+                    Callback<Tab> tabCallback =
+                            preInitTab -> {
+                                if (appId != null) {
+                                    TabAssociatedApp.from(preInitTab).setAppId(appId);
+                                }
+                            };
+                    tab =
+                            mTabFactory.createTab(
+                                    webContents, mCustomTabDelegateFactory, tabCallback);
+                }
             }
         }
 
@@ -914,7 +1009,7 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
             tab.show(TabSelectionType.FROM_NEW);
         }
 
-        if (mIntentDataProvider.getTranslateLanguage() != null) {
+        if (!AppTabsPlaceholder.is(tab) && mIntentDataProvider.getTranslateLanguage() != null) {
             TranslateBridge.setPredefinedTargetLanguage(
                     tab,
                     mIntentDataProvider.getTranslateLanguage(),
@@ -933,7 +1028,9 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
     }
 
     private void initializeTab(Tab tab, boolean isHiddenTab, boolean isBackgroundTab) {
-        registerTabIfResumptionEnabled(tab);
+        if (!AppTabsPlaceholder.is(tab)) {
+            registerTabIfResumptionEnabled(tab);
+        }
         // TODO(pkotwicz): Determine whether these should be done for webapps.
         if (!mIntentDataProvider.isWebappOrWebApkActivity()) {
             if (!hasParentInTabModel(tab)) {
@@ -1119,6 +1216,18 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
 
         return AsyncTabParamsManagerSingleton.getInstance()
                 .hasParamsWithTabToReparent(IntentHandler.getTabId(intent));
+    }
+
+    /**
+     * Returns whether this activity was started by a switcher-only launch, which opens the Tab
+     * Switcher instead of loading the launch URL. A recreated activity stays switcher-only only if
+     * it still showed just its placeholder tab when it was saved.
+     */
+    private boolean isSwitcherOnlyLaunch() {
+        if (!mIntentDataProvider.shouldOpenTabSwitcherOnLaunch()) return false;
+        Bundle savedInstanceState = mSavedInstanceStateSupplier.get();
+        return savedInstanceState == null
+                || savedInstanceState.getBoolean(KEY_IS_SWITCHER_ONLY_PLACEHOLDER, false);
     }
 
     @VisibleForTesting

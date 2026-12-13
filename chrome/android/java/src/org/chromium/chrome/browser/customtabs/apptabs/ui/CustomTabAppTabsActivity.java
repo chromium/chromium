@@ -50,7 +50,8 @@ public class CustomTabAppTabsActivity extends SnackbarActivity {
     private static final String EXTRA_ACCOUNT_ID =
             "org.chromium.chrome.browser.customtabs.apptabs.EXTRA_ACCOUNT_ID";
 
-    private static final String EXTRA_CURRENT_TAB_ID =
+    @VisibleForTesting
+    static final String EXTRA_CURRENT_TAB_ID =
             "org.chromium.chrome.browser.customtabs.apptabs.EXTRA_CURRENT_TAB_ID";
 
     private static final String EXTRA_IS_IN_NIGHT_MODE =

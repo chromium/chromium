@@ -65,6 +65,7 @@ import org.chromium.chrome.browser.actor.BackgroundPoolTab;
 import org.chromium.chrome.browser.actor.BackgroundTabPool;
 import org.chromium.chrome.browser.actor.BackgroundTabPoolManager;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
 import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
@@ -919,6 +920,90 @@ public class TabPersistentStoreUnitTest {
                         /* markedForSelection= */ false);
         verify(mSequencedTaskRunner).execute(any(), any());
         reset(mSequencedTaskRunner);
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testSerializeTabModelSelector_skipsAppTabsPlaceholders() {
+        Tab placeholderTab = mock(Tab.class);
+        when(placeholderTab.getId()).thenReturn(10);
+        when(placeholderTab.getUrl()).thenReturn(GURL.emptyGURL());
+        when(placeholderTab.getUserDataHost()).thenReturn(new UserDataHost());
+        AppTabsPlaceholder.mark(placeholderTab);
+
+        Tab realTab = mock(Tab.class);
+        when(realTab.getId()).thenReturn(20);
+        when(realTab.getUrl()).thenReturn(new GURL(REGULAR_TAB_STRING_1));
+        when(realTab.getUserDataHost()).thenReturn(new UserDataHost());
+
+        when(mNormalTabModel.getCount()).thenReturn(2);
+        when(mNormalTabModel.index()).thenReturn(1);
+        when(mNormalTabModel.iterator())
+                .thenAnswer(inv -> List.of(placeholderTab, realTab).iterator());
+        when(mIncognitoTabModel.getCount()).thenReturn(0);
+        when(mIncognitoTabModel.index()).thenReturn(TabList.INVALID_TAB_INDEX);
+        when(mIncognitoTabModel.iterator()).thenAnswer(inv -> Collections.emptyIterator());
+
+        TabModelSelectorMetadata metadata =
+                TabPersistentStoreImpl.extractTabMetadataFromSelector(
+                        mTabModelSelector, null, /* isRecreating= */ false);
+
+        assertEquals(0, metadata.normalModelMetadata.index);
+        assertEquals(List.of(20), metadata.normalModelMetadata.ids);
+        assertEquals(List.of(REGULAR_TAB_STRING_1), metadata.normalModelMetadata.urls);
+
+        // Also skip when the active tab itself is the only placeholder tab.
+        when(mNormalTabModel.getCount()).thenReturn(1);
+        when(mNormalTabModel.index()).thenReturn(0);
+        when(mNormalTabModel.iterator()).thenAnswer(inv -> List.of(placeholderTab).iterator());
+
+        TabModelSelectorMetadata placeholderOnlyMetadata =
+                TabPersistentStoreImpl.extractTabMetadataFromSelector(
+                        mTabModelSelector, null, /* isRecreating= */ false);
+
+        assertEquals(0, placeholderOnlyMetadata.normalModelMetadata.index);
+        assertTrue(placeholderOnlyMetadata.normalModelMetadata.ids.isEmpty());
+    }
+
+    @Test
+    @Feature("TabPersistentStore")
+    public void testTabModelObserver_ignoresAppTabsPlaceholderEvents() {
+        when(mTabModelSelector.isTabStateInitialized()).thenReturn(true);
+        when(mTabModelSelector.isIncognitoSelected()).thenReturn(false);
+
+        Tab placeholderTab = mock(Tab.class);
+        when(placeholderTab.getId()).thenReturn(10);
+        when(placeholderTab.getUrl()).thenReturn(GURL.emptyGURL());
+        when(placeholderTab.getUserDataHost()).thenReturn(new UserDataHost());
+        AppTabsPlaceholder.mark(placeholderTab);
+
+        mPersistentStore =
+                new TabPersistentStoreImpl(
+                        TabOrchestratorType.CUSTOM,
+                        mPersistencePolicy,
+                        mTabModelSelector,
+                        mTabCreatorManager,
+                        mTabWindowManager,
+                        mSessionStateCryptor,
+                        /* isAuthoritative= */ true,
+                        /* recordLegacyTabCountMetrics= */ false);
+        mPersistentStore.setSequencedTaskRunnerForTesting(mSequencedTaskRunner);
+        mPersistentStore.onNativeLibraryReady();
+        verify(mNormalTabModel).addObserver(mTabModelObserverCaptor.capture());
+
+        TabModelObserver observer = mTabModelObserverCaptor.getValue();
+        observer.didAddTab(
+                placeholderTab,
+                TabLaunchType.FROM_EXTERNAL_APP,
+                TabCreationState.LIVE_IN_FOREGROUND,
+                /* markedForSelection= */ true);
+        observer.didSelectTab(placeholderTab, TabSelectionType.FROM_NEW, /* lastId= */ 0);
+        observer.onFinishingMultipleTabClosure(List.of(placeholderTab), /* canRestore= */ false);
+        observer.tabRemoved(placeholderTab);
+        mPersistentStore.addTabToSaveQueue(placeholderTab);
+
+        verify(mSequencedTaskRunner, never()).execute(any(), any());
+        assertFalse(mPersistentStore.isTabPendingSave(placeholderTab));
     }
 
     @Test

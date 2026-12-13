@@ -5,10 +5,12 @@
 package org.chromium.chrome.browser.customtabs;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsSessionToken;
@@ -22,13 +24,19 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.UserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabHidingType;
+import org.chromium.chrome.browser.tab.TabSelectionType;
 import org.chromium.net.NetError;
+import org.chromium.url.GURL;
 
 /** Tests for some parts of {@link CustomTabNavigationEventObserver}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -37,6 +45,8 @@ public class CustomTabNavigationEventObserverUnitTest {
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private CustomTabsConnection mConnection;
+    @Mock private Tab mTab;
+    @Mock private Tab mPlaceholderTab;
 
     private final SessionHolder mSessionHolder =
             SessionHolder.of(CustomTabsSessionToken.createMockSessionTokenForTesting());
@@ -103,6 +113,33 @@ public class CustomTabNavigationEventObserverUnitTest {
                 .notifyNavigationEvent(any(), eq(CustomTabsCallback.NAVIGATION_STARTED));
         verify(mConnection, times(1))
                 .notifyNavigationEvent(any(), eq(CustomTabsCallback.NAVIGATION_FINISHED));
+    }
+
+    @Test
+    public void placeholderTab_suppressesAllNavigationEvents() {
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
+        when(mPlaceholderTab.getUserDataHost()).thenReturn(new UserDataHost());
+        AppTabsPlaceholder.mark(mPlaceholderTab);
+        CustomTabNavigationEventObserver observer =
+                new CustomTabNavigationEventObserver(mSessionHolder, /* forPrerender= */ false);
+
+        observer.onPageLoadStarted(mPlaceholderTab, GURL.emptyGURL());
+        observer.onPageLoadFinished(mPlaceholderTab, GURL.emptyGURL());
+        observer.onPageLoadFailed(mPlaceholderTab, NetError.ERR_INTERNET_DISCONNECTED);
+        observer.onShown(mPlaceholderTab, TabSelectionType.FROM_NEW);
+        observer.onHidden(mPlaceholderTab, TabHidingType.CHANGED_TABS);
+        verify(mConnection, never()).notifyNavigationEvent(any(), anyInt());
+        verify(mConnection, never()).notifyNavigationEvent(any(), anyInt(), any());
+
+        observer.onPageLoadStarted(mTab, GURL.emptyGURL());
+        observer.onPageLoadFinished(mTab, GURL.emptyGURL());
+        observer.onShown(mTab, TabSelectionType.FROM_NEW);
+        observer.onHidden(mTab, TabHidingType.CHANGED_TABS);
+        verify(mConnection).notifyNavigationEvent(any(), eq(CustomTabsCallback.NAVIGATION_STARTED));
+        verify(mConnection)
+                .notifyNavigationEvent(any(), eq(CustomTabsCallback.NAVIGATION_FINISHED));
+        verify(mConnection).notifyNavigationEvent(any(), eq(CustomTabsCallback.TAB_SHOWN));
+        verify(mConnection).notifyNavigationEvent(any(), eq(CustomTabsCallback.TAB_HIDDEN));
     }
 
     private HistogramWatcher buildHistogramWatcher(int err) {

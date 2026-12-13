@@ -53,7 +53,23 @@ public class AppTabsPlaceholderUnitTest {
         when(mTab.isDestroyed()).thenReturn(true);
 
         AppTabsPlaceholder.mark(mTab);
+        AppTabsPlaceholder.clear(mTab);
         assertFalse(AppTabsPlaceholder.is(mTab));
         verify(mTab, never()).getUserDataHost();
+    }
+
+    @Test
+    public void clear_removesMarkerAndHandlesUnmarkedOrNullTab() {
+        when(mTab.getUserDataHost()).thenReturn(new UserDataHost());
+        AppTabsPlaceholder.mark(mTab);
+        assertTrue(AppTabsPlaceholder.is(mTab));
+
+        AppTabsPlaceholder.clear(mTab);
+        assertFalse(AppTabsPlaceholder.is(mTab));
+
+        // Clearing an unmarked or null tab is a no-op.
+        AppTabsPlaceholder.clear(mTab);
+        AppTabsPlaceholder.clear(null);
+        assertFalse(AppTabsPlaceholder.is(mTab));
     }
 }

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.customtabs.apptabs;
 
 import org.chromium.base.UserData;
+import org.chromium.base.UserDataHost;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -30,9 +31,19 @@ public final class AppTabsPlaceholder implements UserData {
         tab.getUserDataHost().setUserData(USER_DATA_KEY, INSTANCE);
     }
 
+    /** Clears the app-tabs placeholder marker from {@code tab}, if present. */
+    public static void clear(@Nullable Tab tab) {
+        if (tab == null || tab.isDestroyed()) return;
+        UserDataHost host = tab.getUserDataHost();
+        if (host != null && host.getUserData(USER_DATA_KEY) != null) {
+            host.removeUserData(USER_DATA_KEY);
+        }
+    }
+
     /** Returns whether {@code tab} is marked as an app-tabs placeholder tab. */
     public static boolean is(@Nullable Tab tab) {
         if (tab == null || tab.isDestroyed()) return false;
-        return tab.getUserDataHost().getUserData(USER_DATA_KEY) != null;
+        UserDataHost host = tab.getUserDataHost();
+        return host != null && host.getUserData(USER_DATA_KEY) != null;
     }
 }

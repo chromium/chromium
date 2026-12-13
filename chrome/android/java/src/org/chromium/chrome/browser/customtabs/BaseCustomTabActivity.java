@@ -927,7 +927,8 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
                         mIntentDataProvider,
                         customTabIntentHandlingStrategy,
                         this,
-                        getCustomTabMinimizationManagerHolder());
+                        getCustomTabMinimizationManagerHolder(),
+                        this::openTabSwitcherForEmbedder);
 
         mBackPressManager.setFallbackOnBackPressed(this::handleBackPressed);
         mBackPressManager.addHandler(
@@ -1358,6 +1359,9 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
 
     /** Opens the app tab switcher when Tabbed Custom Tabs is enabled. */
     protected void openTabSwitcher() {}
+
+    /** Opens the app tab switcher in response to an embedder switcher request. */
+    public void openTabSwitcherForEmbedder() {}
 
     @Override
     protected int getControlContainerLayoutId() {

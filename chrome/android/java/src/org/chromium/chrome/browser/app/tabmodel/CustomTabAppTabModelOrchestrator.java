@@ -4,8 +4,6 @@
 
 package org.chromium.chrome.browser.app.tabmodel;
 
-import android.text.TextUtils;
-
 import androidx.annotation.WorkerThread;
 
 import org.chromium.base.Callback;
@@ -23,6 +21,7 @@ import org.chromium.chrome.browser.app.tabmodel.CustomTabAppTabModel.PersistedAp
 import org.chromium.chrome.browser.customtabs.BaseCustomTabActivity;
 import org.chromium.chrome.browser.customtabs.CustomTabTabPersistencePolicy;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
+import org.chromium.chrome.browser.customtabs.apptabs.TabbedCctAccountUtils;
 import org.chromium.chrome.browser.customtabs.content.CustomTabActivityNavigationController.FinishReason;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
@@ -45,7 +44,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
@@ -544,9 +542,7 @@ public class CustomTabAppTabModelOrchestrator {
     }
 
     private boolean isSameAccount(@Nullable String otherAccountId) {
-        String normThis = TextUtils.isEmpty(mAccountId) ? null : mAccountId;
-        String normOther = TextUtils.isEmpty(otherAccountId) ? null : otherAccountId;
-        return Objects.equals(normThis, normOther);
+        return TabbedCctAccountUtils.isSameAccount(mAccountId, otherAccountId);
     }
 
     private void registerActivity(BaseCustomTabActivity activity) {
@@ -692,15 +688,29 @@ public class CustomTabAppTabModelOrchestrator {
                     TabModelOrchestrator activityOrchestrator =
                             customTabActivity.getTabModelOrchestratorSupplier().get();
                     TabModelSelector selector = customTabActivity.getTabModelSelector();
+                    boolean hadNoRegularTabs = false;
                     // Only save state if tab state has finished loading/initializing; otherwise
                     // saveState() would overwrite an existing tab_state_active_* file on disk with
                     // 0 tabs before loadState() restores them.
                     if (selector.isTabStateInitialized() && activityOrchestrator != null) {
-                        activityOrchestrator.saveState();
+                        customTabActivity
+                                .getCustomTabActivityTabController()
+                                .closePlaceholderTabs();
+                        if (selector.getModel(/* incognito= */ false).getCount() == 0) {
+                            hadNoRegularTabs = true;
+                            activityOrchestrator.clearCurrentWindow();
+                            customTabActivity
+                                    .getCustomTabTabPersistencePolicy()
+                                    .deleteMetadataStateFileAsync();
+                        } else {
+                            activityOrchestrator.saveState();
+                        }
                     }
-                    customTabActivity
-                            .getCustomTabTabPersistencePolicy()
-                            .retireMetadataStateFileAsync();
+                    if (!hadNoRegularTabs) {
+                        customTabActivity
+                                .getCustomTabTabPersistencePolicy()
+                                .retireMetadataStateFileAsync();
+                    }
                     if (activityOrchestrator != null) {
                         activityOrchestrator.destroyTabPersistentStore();
                     }

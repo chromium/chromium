@@ -17,6 +17,8 @@ import org.chromium.chrome.browser.browserservices.intents.SessionHolder;
 import org.chromium.chrome.browser.browserservices.intents.WebappExtras;
 import org.chromium.chrome.browser.customtabs.CustomTabResumeManager;
 import org.chromium.chrome.browser.customtabs.CustomTabsConnection;
+import org.chromium.chrome.browser.customtabs.apptabs.AppTabsPlaceholder;
+import org.chromium.chrome.browser.customtabs.apptabs.TabbedCctAccountUtils;
 import org.chromium.chrome.browser.customtabs.features.minimizedcustomtab.CustomTabMinimizationManagerHolder;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
@@ -35,18 +37,21 @@ public class CustomTabIntentHandler {
     private final Context mContext;
     private @Nullable Runnable mOnTabCreatedRunnable;
     private final CustomTabMinimizationManagerHolder mMinimizationManagerHolder;
+    private final Runnable mOpenTabSwitcherForEmbedderRunnable;
 
     public CustomTabIntentHandler(
             CustomTabActivityTabProvider tabProvider,
             BrowserServicesIntentDataProvider intentDataProvider,
             CustomTabIntentHandlingStrategy handlingStrategy,
             Context context,
-            CustomTabMinimizationManagerHolder minimizationManagerHolder) {
+            CustomTabMinimizationManagerHolder minimizationManagerHolder,
+            Runnable openTabSwitcherForEmbedderRunnable) {
         mTabProvider = tabProvider;
         mIntentDataProvider = intentDataProvider;
         mHandlingStrategy = handlingStrategy;
         mContext = context;
         mMinimizationManagerHolder = minimizationManagerHolder;
+        mOpenTabSwitcherForEmbedderRunnable = openTabSwitcherForEmbedderRunnable;
 
         observeInitialTabCreationIfNecessary();
         handleInitialIntent();
@@ -74,6 +79,8 @@ public class CustomTabIntentHandler {
     private void handleInitialIntent() {
         runWhenTabCreated(
                 () -> {
+                    // A switcher-only launch opens the Tab Switcher instead of the launch URL.
+                    if (AppTabsPlaceholder.is(mTabProvider.getTab())) return;
                     if (mTabProvider.getInitialTabCreationMode() != TabCreationMode.RESTORED) {
                         mHandlingStrategy.handleInitialIntent(mIntentDataProvider);
                     } else if (mIntentDataProvider.getActivityType() == ActivityType.WEBAPP
@@ -129,9 +136,34 @@ public class CustomTabIntentHandler {
             return false;
         }
 
-        runWhenTabCreated(() -> mHandlingStrategy.handleNewIntent(intentDataProvider));
+        if (intentDataProvider.shouldOpenTabSwitcherOnLaunch()) {
+            // A Tab Switcher request never loads its placeholder URL in the current tab. The
+            // session matched above, so open the switcher here if the account matches too.
+            if (!isSameTabbedCctAccount(intentDataProvider)) return false;
+            runWhenTabCreated(mOpenTabSwitcherForEmbedderRunnable);
+            return true;
+        }
+
+        runWhenTabCreated(
+                () -> {
+                    // A real URL delivered via onNewIntent() replaces any startup placeholder.
+                    AppTabsPlaceholder.clear(mTabProvider.getTab());
+                    mHandlingStrategy.handleNewIntent(intentDataProvider);
+                });
 
         return true;
+    }
+
+    /**
+     * Returns whether this Custom Tab is a Tabbed Custom Tab for the same account as {@code
+     * newIntentDataProvider}.
+     */
+    private boolean isSameTabbedCctAccount(
+            BrowserServicesIntentDataProvider newIntentDataProvider) {
+        return mIntentDataProvider.isTabbedCctEnabled()
+                && TabbedCctAccountUtils.isSameAccount(
+                        mIntentDataProvider.getTabbedCctAccountId(),
+                        newIntentDataProvider.getTabbedCctAccountId());
     }
 
     private boolean maybeRelaunchForCctResumption(

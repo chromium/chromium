@@ -120,6 +120,7 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
     @Mock public TabModelInitializer tabModelInitializer;
     @Mock public MockWebContents webContents;
     @Mock public CustomTabMinimizationManagerHolder mMinimizationManagerHolder;
+    @Mock public Runnable openTabSwitcherForEmbedderRunnable;
     @Spy public ProfileProvider profileProvider;
     @Mock public SessionStateCryptor sessionStateCryptor;
     @Mock private Profile mProfile;
@@ -271,7 +272,8 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
                         currentPageVerifier,
                         activity),
                 activity,
-                mMinimizationManagerHolder);
+                mMinimizationManagerHolder,
+                openTabSwitcherForEmbedderRunnable);
     }
 
     public void warmUp() {
@@ -288,6 +290,11 @@ public class CustomTabActivityContentTestEnvironment extends TestWatcher {
         when(tabModelSelector.getCurrentTab()).thenReturn(tab);
         when(tabModelOrchestrator.getCurrentTab()).thenReturn(tab);
         when(tabModel.iterator()).thenAnswer(inv -> List.of(tab).iterator());
+    }
+
+    /** Simulates recreating the activity from {@code savedInstanceState}. */
+    public void setSavedInstanceState(@Nullable Bundle savedInstanceState) {
+        mSavedInstanceState = savedInstanceState;
     }
 
     public Tab prepareHiddenTab() {

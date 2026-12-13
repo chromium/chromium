@@ -940,6 +940,215 @@ public class CustomTabActivityTabControllerUnitTest {
         verify(env.tabPersistencePolicy, never()).deleteMetadataStateFileAsync();
     }
 
+    @Test
+    public void closePlaceholderTabs_detachesObserversAndClosesOnlyPlaceholderTabs() {
+        Tab realTab = env.prepareTab();
+        Tab placeholderTab = env.prepareTab();
+        AppTabsPlaceholder.mark(placeholderTab);
+        List<Tab> tabs = new ArrayList<>(List.of(placeholderTab, realTab));
+        TabRemover tabRemover = setUpRegularTabModelForRetain(tabs);
+
+        mTabController.closePlaceholderTabs();
+
+        InOrder inOrder = inOrder(env.tabObserverRegistrar, tabRemover);
+        inOrder.verify(env.tabObserverRegistrar).removeObserversForTab(placeholderTab);
+        inOrder.verify(tabRemover)
+                .closeTabs(
+                        eq(
+                                TabClosureParams.closeTabs(List.of(placeholderTab))
+                                        .allowUndo(false)
+                                        .saveToTabRestoreService(false)
+                                        .allowUnloadHandlers(false)
+                                        .build()),
+                        eq(false));
+        verify(env.tabObserverRegistrar, never()).removeObserversForTab(realTab);
+        assertEquals(List.of(realTab), tabs);
+    }
+
+    @Test
+    public void closePlaceholderTabs_uninitializedOrNoPlaceholders_isNoOp() {
+        when(env.tabFactory.getTabModelSelectorIfInitialized()).thenReturn(null);
+        mTabController.closePlaceholderTabs();
+
+        Tab realTab = env.prepareTab();
+        TabRemover tabRemover = setUpRegularTabModelForRetain(new ArrayList<>(List.of(realTab)));
+        mTabController.closePlaceholderTabs();
+
+        verify(tabRemover, never()).closeTabs(any(), anyBoolean());
+    }
+
+    @Test
+    public void saveState_onlyPlaceholderTab_skipsSaving() {
+        Tab placeholderTab = env.prepareTab();
+        AppTabsPlaceholder.mark(placeholderTab);
+        setUpRegularTabModelForRetain(new ArrayList<>(List.of(placeholderTab)));
+
+        mTabController.saveState();
+
+        verify(env.tabModelOrchestrator, never()).saveState();
+    }
+
+    @Test
+    public void saveState_withRealTab_savesState() {
+        Tab realTab = env.prepareTab();
+        setUpRegularTabModelForRetain(new ArrayList<>(List.of(realTab)));
+
+        mTabController.saveState();
+
+        verify(env.tabModelOrchestrator).saveState();
+    }
+
+    @Test
+    public void adoptReparentedTabs_closesPlaceholderBeforeSavingState() {
+        Tab placeholderTab = env.prepareTab();
+        AppTabsPlaceholder.mark(placeholderTab);
+        Tab movedTab = env.prepareTab();
+        when(movedTab.getId()).thenReturn(10);
+        when(movedTab.getParentId()).thenReturn(Tab.INVALID_TAB_ID);
+        List<Tab> tabs = new ArrayList<>(List.of(placeholderTab, movedTab));
+        TabRemover tabRemover = setUpRegularTabModelForRetain(tabs);
+        when(env.tabModel.indexOf(movedTab)).thenReturn(1);
+        when(env.tabModel.index()).thenReturn(0);
+
+        mTabController.adoptReparentedTabs(List.of(movedTab), movedTab);
+
+        InOrder inOrder = inOrder(env.tabModel, tabRemover, env.tabModelOrchestrator);
+        inOrder.verify(env.tabModel).setIndex(1, TabSelectionType.FROM_USER);
+        inOrder.verify(tabRemover).closeTabs(any(), eq(false));
+        inOrder.verify(env.tabModelOrchestrator).saveState();
+        assertEquals(List.of(movedTab), tabs);
+    }
+
+    @Test
+    public void switcherOnlyLaunch_marksTabCreatedWithoutRendererOrSpareTab() {
+        when(env.intentDataProvider.shouldOpenTabSwitcherOnLaunch()).thenReturn(true);
+        when(env.warmupManager.hasSpareTab(any(), anyBoolean())).thenReturn(true);
+        env.resumeManager = mock(CustomTabResumeManager.class);
+        when(env.resumeManager.getTabCreationMode(any(), anyInt()))
+                .thenAnswer(inv -> inv.getArgument(1));
+        mTabController = spy(env.createTabController());
+
+        assertFalse(mTabController.shouldAllocateChildConnection());
+
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        assertEquals(env.tabFromFactory, env.tabProvider.getTab());
+        assertTrue(AppTabsPlaceholder.is(env.tabFromFactory));
+        verify(env.warmupManager, never()).takeSpareTab(any(), anyBoolean(), anyInt());
+        verify(env.mWebContentsFactoryJni)
+                .createWebContents(
+                        /* profile= */ any(),
+                        /* initiallyHidden= */ eq(true),
+                        /* initializeRenderer= */ eq(false),
+                        /* usesPlatformAutofill= */ eq(false),
+                        /* targetNetwork= */ eq((long) NetId.INVALID),
+                        any());
+        verify(env.resumeManager, never())
+                .maybeRestoreTab(any(), any(), any(), anyBoolean(), any(), any(), any());
+        verify(env.resumeManager, never()).registerTabIfResumptionEnabled(any());
+    }
+
+    @Test
+    public void switcherOnlyLaunch_marksEarlyCreatedTabAsPlaceholder() {
+        env.warmUp();
+        when(env.intentDataProvider.shouldOpenTabSwitcherOnLaunch()).thenReturn(true);
+
+        mTabController.setUpInitialTab(null);
+
+        assertEquals(TabCreationMode.EARLY, env.tabProvider.getInitialTabCreationMode());
+        assertTrue(AppTabsPlaceholder.is(env.tabProvider.getTab()));
+    }
+
+    @Test
+    public void switcherOnlyLaunch_recreatedAfterRealTabShown_doesNotMarkNewTabAsPlaceholder() {
+        // The saved state has no placeholder flag because a real tab was shown. Without a tab to
+        // restore, the recreated activity falls back to creating a regular tab.
+        env.saveTab(env.prepareTab());
+        when(env.tabModelOrchestrator.getCurrentTab()).thenReturn(null);
+        when(env.intentDataProvider.shouldOpenTabSwitcherOnLaunch()).thenReturn(true);
+
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        assertEquals(env.tabFromFactory, env.tabProvider.getTab());
+        assertFalse(AppTabsPlaceholder.is(env.tabFromFactory));
+    }
+
+    @Test
+    public void switcherOnlyLaunch_recreatedWhilePlaceholder_skipsRestoreAndDeletesMetadata() {
+        // Even if stale persisted tab metadata exists on disk, recreating a switcher-only
+        // placeholder activity must discard it and create a fresh placeholder instead of restoring
+        // an unmarked tab.
+        env.saveTab(env.prepareTab());
+        Bundle savedInstanceState = new Bundle();
+        savedInstanceState.putBoolean(
+                CustomTabActivityTabController.KEY_IS_SWITCHER_ONLY_PLACEHOLDER, true);
+        env.setSavedInstanceState(savedInstanceState);
+        when(env.intentDataProvider.shouldOpenTabSwitcherOnLaunch()).thenReturn(true);
+
+        assertFalse(mTabController.shouldAllocateChildConnection());
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        verify(env.tabModelOrchestrator, never()).loadState(anyBoolean(), anyBoolean(), any());
+        verify(env.tabModelOrchestrator, never()).restoreTabs(anyBoolean());
+        verify(env.tabModelOrchestrator).clearCurrentWindow();
+        verify(env.tabPersistencePolicy).deleteMetadataStateFileAsync();
+        assertEquals(env.tabFromFactory, env.tabProvider.getTab());
+        assertTrue(AppTabsPlaceholder.is(env.tabFromFactory));
+    }
+
+    @Test
+    public void switcherOnlyLaunch_savesPlaceholderFlagOnlyWhilePlaceholderIsShown() {
+        when(env.intentDataProvider.shouldOpenTabSwitcherOnLaunch()).thenReturn(true);
+
+        // Before the initial tab is created, the flag follows the launch mode.
+        Bundle beforeTabState = new Bundle();
+        mTabController.onSaveInstanceState(beforeTabState);
+        assertTrue(
+                beforeTabState.getBoolean(
+                        CustomTabActivityTabController.KEY_IS_SWITCHER_ONLY_PLACEHOLDER));
+
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        Bundle placeholderState = new Bundle();
+        mTabController.onSaveInstanceState(placeholderState);
+        assertTrue(
+                placeholderState.getBoolean(
+                        CustomTabActivityTabController.KEY_IS_SWITCHER_ONLY_PLACEHOLDER));
+
+        // After a real tab is shown, recreation restores it rather than a placeholder.
+        env.changeTab(env.prepareTab());
+        Bundle realTabState = new Bundle();
+        mTabController.onSaveInstanceState(realTabState);
+        assertFalse(
+                realTabState.containsKey(
+                        CustomTabActivityTabController.KEY_IS_SWITCHER_ONLY_PLACEHOLDER));
+    }
+
+    @Test
+    public void regularLaunch_doesNotSavePlaceholderFlag() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        Bundle savedInstanceState = new Bundle();
+        mTabController.onSaveInstanceState(savedInstanceState);
+        assertFalse(
+                savedInstanceState.containsKey(
+                        CustomTabActivityTabController.KEY_IS_SWITCHER_ONLY_PLACEHOLDER));
+    }
+
+    @Test
+    public void regularLaunch_doesNotMarkInitialTabAsPlaceholder() {
+        mTabController.setUpInitialTab(null);
+        mTabController.finishNativeInitialization();
+
+        assertEquals(env.tabFromFactory, env.tabProvider.getTab());
+        assertFalse(AppTabsPlaceholder.is(env.tabFromFactory));
+    }
+
     private TabRemover setUpRegularTabModelForRetain(List<Tab> tabs) {
         when(env.tabFactory.getTabModelSelectorIfInitialized()).thenReturn(env.tabModelSelector);
         when(env.tabModelSelector.isTabStateInitialized()).thenReturn(true);
