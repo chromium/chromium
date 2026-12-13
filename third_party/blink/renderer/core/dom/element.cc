@@ -34,6 +34,7 @@
 #include <ranges>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/no_destructor.h"
 #include "cc/input/snap_selection_strategy.h"
@@ -4793,16 +4794,24 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
 
 void Element::AttachColumnPseudoElements(AttachContext& context) {
   if (const ColumnPseudoElementsVector* columns = GetColumnPseudoElements()) {
+    const auto* initial_data = columns->data();
+    const wtf_size_t initial_size = columns->size();
     for (ColumnPseudoElement* column : *columns) {
       column->AttachLayoutTree(context);
+      CHECK_EQ(columns->data(), initial_data);
+      CHECK_EQ(columns->size(), initial_size);
     }
   }
 }
 
 void Element::DetachColumnPseudoElements(DetachReason reason) {
   if (const ColumnPseudoElementsVector* columns = GetColumnPseudoElements()) {
+    const auto* initial_data = columns->data();
+    const wtf_size_t initial_size = columns->size();
     for (ColumnPseudoElement* column : *columns) {
       column->DetachLayoutTree(reason);
+      CHECK_EQ(columns->data(), initial_data);
+      CHECK_EQ(columns->size(), initial_size);
     }
   }
 }
@@ -6530,8 +6539,12 @@ void Element::RebuildPseudoElementLayoutTree(
 void Element::RebuildColumnLayoutTrees(
     WhitespaceAttacher& whitespace_attacher) {
   if (const ColumnPseudoElementsVector* columns = GetColumnPseudoElements()) {
+    const auto* initial_data = columns->data();
+    const wtf_size_t initial_size = columns->size();
     for (ColumnPseudoElement* column : *columns) {
       RebuildLayoutTreeForChild(column, whitespace_attacher);
+      CHECK_EQ(columns->data(), initial_data);
+      CHECK_EQ(columns->size(), initial_size);
     }
   }
 }

@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/check_deref.h"
+#include "base/check_op.h"
 #include "base/not_fatal_until.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
@@ -433,10 +434,14 @@ void AttachScrollMarkers(LayoutObject& parent,
   if (parent_box && parent_box->IsFragmentationContextRoot()) {
     if (const ColumnPseudoElementsVector* column_pseudos =
             To<Element>(parent.EnclosingNode())->GetColumnPseudoElements()) {
+      const auto* initial_data = column_pseudos->data();
+      const wtf_size_t initial_size = column_pseudos->size();
       for (const auto& column_pseudo : *column_pseudos) {
         if (PseudoElement* scroll_marker =
                 column_pseudo->GetPseudoElement(kPseudoIdScrollMarker)) {
           scroll_marker->AttachLayoutTree(context);
+          CHECK_EQ(column_pseudos->data(), initial_data);
+          CHECK_EQ(column_pseudos->size(), initial_size);
         }
       }
     }
