@@ -38,7 +38,8 @@ FakeWindowStateDelegate::FakeWindowStateDelegate() = default;
 FakeWindowStateDelegate::~FakeWindowStateDelegate() = default;
 
 bool FakeWindowStateDelegate::ToggleFullscreen(WindowState* window_state) {
-  return false;
+  ++toggle_fullscreen_count_;
+  return toggle_fullscreen_return_value_;
 }
 
 void FakeWindowStateDelegate::ToggleTrustedPinned(WindowState* window_state) {

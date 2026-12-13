@@ -165,10 +165,14 @@ void WideFrameView::OnMouseEvent(ui::MouseEvent* event) {
   if (event->IsOnlyLeftMouseButton()) {
     if ((event->flags() & ui::EF_IS_DOUBLE_CLICK) &&
         event->type() == ui::EventType::kMousePressed) {
-      base::RecordAction(
-          base::UserMetricsAction("Caption_ClickTogglesMaximize"));
-      const WMEvent wm_event(WM_EVENT_TOGGLE_MAXIMIZE_CAPTION);
-      WindowState::Get(target_->GetNativeWindow())->OnWMEvent(&wm_event);
+      WindowState* window_state =
+          target_ ? WindowState::Get(target_->GetNativeWindow()) : nullptr;
+      if (window_state && !window_state->IsTrustedPinned()) {
+        base::RecordAction(
+            base::UserMetricsAction("Caption_ClickTogglesMaximize"));
+        const WMEvent wm_event(WM_EVENT_TOGGLE_MAXIMIZE_CAPTION);
+        window_state->OnWMEvent(&wm_event);
+      }
     }
     event->SetHandled();
   }

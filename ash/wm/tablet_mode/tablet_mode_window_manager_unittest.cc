@@ -10,6 +10,7 @@
 #include "ash/public/cpp/overview_test_api.h"
 #include "ash/public/cpp/shelf_config.h"
 #include "ash/public/cpp/shelf_prefs.h"
+#include "ash/public/cpp/system/toast_manager.h"
 #include "ash/public/cpp/test/shell_test_api.h"
 #include "ash/public/cpp/window_properties.h"
 #include "ash/root_window_controller.h"
@@ -22,6 +23,7 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/mru_window_tracker.h"
 #include "ash/wm/overview/overview_controller.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/snap_group/snap_group_controller.h"
 #include "ash/wm/splitview/split_view_constants.h"
 #include "ash/wm/splitview/split_view_controller.h"
@@ -30,9 +32,11 @@
 #include "ash/wm/switchable_windows.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
+#include "ash/wm/test/fake_window_state.h"
 #include "ash/wm/window_properties.h"
 #include "ash/wm/window_resizer.h"
 #include "ash/wm/window_state.h"
+#include "ash/wm/window_state_delegate.h"
 #include "ash/wm/window_state_observer.h"
 #include "ash/wm/window_util.h"
 #include "ash/wm/wm_event.h"
@@ -1221,6 +1225,96 @@ TEST_F(TabletModeWindowManagerTest, TrustedPinnedWindowCannotMinimize) {
   EXPECT_FALSE(window_state->IsMinimized());
 
   // Exit tablet mode.
+  DestroyTabletModeWindowManager();
+}
+
+TEST_F(TabletModeWindowManagerTest, TrustedPinnedWindowIgnoresCompoundEvents) {
+  std::unique_ptr<aura::Window> window(CreateWindow(
+      aura::client::WINDOW_TYPE_NORMAL, gfx::Rect(20, 140, 100, 100)));
+  WindowState* window_state = WindowState::Get(window.get());
+  ASSERT_TRUE(window_state->CanMaximize());
+  ASSERT_TRUE(window_state->CanResize());
+  ASSERT_TRUE(window_state->CanFullscreen());
+
+  auto delegate = std::make_unique<FakeWindowStateDelegate>();
+  delegate->set_toggle_fullscreen_return_value(true);
+  FakeWindowStateDelegate* delegate_ptr = delegate.get();
+  window_state->SetDelegate(std::move(delegate));
+
+  CreateTabletModeWindowManager();
+  {
+    const WMEvent pin_event(WM_EVENT_TRUSTED_PIN);
+    window_state->OnWMEvent(&pin_event);
+  }
+  ASSERT_TRUE(window_state->IsTrustedPinned());
+  ASSERT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+  ASSERT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+  ASSERT_EQ(ui::mojom::WindowShowState::kFullscreen,
+            window->GetProperty(aura::client::kShowStateKey));
+
+  for (WMEventType event_type :
+       {WM_EVENT_TOGGLE_MAXIMIZE_CAPTION, WM_EVENT_TOGGLE_MAXIMIZE,
+        WM_EVENT_TOGGLE_VERTICAL_MAXIMIZE, WM_EVENT_TOGGLE_HORIZONTAL_MAXIMIZE,
+        WM_EVENT_TOGGLE_FULLSCREEN}) {
+    SCOPED_TRACE(event_type);
+    const WMEvent event(event_type);
+    window_state->OnWMEvent(&event);
+    EXPECT_TRUE(window_state->IsTrustedPinned());
+    EXPECT_EQ(WindowStateType::kTrustedPinned, window_state->GetStateType());
+    EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+    EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+              window->GetProperty(aura::client::kShowStateKey));
+    EXPECT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+    EXPECT_EQ(0, delegate_ptr->toggle_fullscreen_count());
+  }
+
+  for (WMEventType snap_type :
+       {WM_EVENT_CYCLE_SNAP_PRIMARY, WM_EVENT_CYCLE_SNAP_SECONDARY}) {
+    SCOPED_TRACE(snap_type);
+    const WindowSnapWMEvent snap_event(snap_type);
+    window_state->OnWMEvent(&snap_event);
+    EXPECT_TRUE(window_state->IsTrustedPinned());
+    EXPECT_EQ(WindowStateType::kTrustedPinned, window_state->GetStateType());
+    EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+    EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+              window->GetProperty(aura::client::kShowStateKey));
+    EXPECT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+    EXPECT_FALSE(ToastManager::Get()->IsToastShown(kAppCannotSnapToastId));
+  }
+
+  // Workspace events should still update bounds while keeping trusted-pinned
+  // state intact.
+  UpdateDisplay("900x600");
+  EXPECT_TRUE(window_state->IsTrustedPinned());
+  EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+  EXPECT_EQ(gfx::Rect(0, 0, 900, 600), window->GetBoundsInScreen());
+
+  // Restore should still exit trusted-pinned state cleanly, after which
+  // compound events work normally.
+  window_state->Restore();
+  EXPECT_FALSE(window_state->IsTrustedPinned());
+  EXPECT_FALSE(Shell::Get()->screen_pinning_controller()->IsPinned());
+  EXPECT_EQ(2, delegate_ptr->toggle_trusted_pinned_count());
+
+  {
+    const WMEvent toggle_fullscreen(WM_EVENT_TOGGLE_FULLSCREEN);
+    window_state->OnWMEvent(&toggle_fullscreen);
+  }
+  EXPECT_EQ(1, delegate_ptr->toggle_fullscreen_count());
+
+  // `WM_EVENT_NORMAL` should also exit trusted-pinned state cleanly.
+  {
+    const WMEvent pin_event(WM_EVENT_TRUSTED_PIN);
+    window_state->OnWMEvent(&pin_event);
+  }
+  ASSERT_TRUE(window_state->IsTrustedPinned());
+  {
+    const WMEvent normal_event(WM_EVENT_NORMAL);
+    window_state->OnWMEvent(&normal_event);
+  }
+  EXPECT_FALSE(window_state->IsTrustedPinned());
+  EXPECT_FALSE(Shell::Get()->screen_pinning_controller()->IsPinned());
+
   DestroyTabletModeWindowManager();
 }
 

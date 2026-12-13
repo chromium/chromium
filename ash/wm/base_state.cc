@@ -40,10 +40,10 @@ void BaseState::OnWMEvent(WindowState* window_state, const WMEvent* event) {
     }
     return;
   }
-  if (window_state->IsPinned() &&
-      (event->type() != WM_EVENT_NORMAL && event->type() != WM_EVENT_RESTORE &&
-       event->IsTransitionEvent())) {
-    // PIN state can be exited only by normal event or restore event.
+  if (window_state->IsPinned() && event->type() != WM_EVENT_NORMAL &&
+      event->type() != WM_EVENT_RESTORE &&
+      (event->IsTransitionEvent() || event->IsCompoundEvent())) {
+    // Pinned state can be exited only by normal or restore events.
     return;
   }
 

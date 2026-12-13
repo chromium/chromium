@@ -16,6 +16,7 @@
 #include "ash/test/ash_test_base.h"
 #include "ash/wm/desks/desks_util.h"
 #include "ash/wm/overview/overview_controller.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller_test_api.h"
 #include "ash/wm/window_state.h"
@@ -25,6 +26,7 @@
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "chromeos/ui/base/window_properties.h"
 #include "chromeos/ui/frame/caption_buttons/frame_caption_button_container_view.h"
 #include "chromeos/ui/frame/default_frame_header.h"
@@ -878,6 +880,50 @@ TEST_F(FrameViewAshTest, WideFrameButton) {
                      : views::kWindowControlRestoreOldIcon.name,
                  test_api.size_button()->icon_definition_for_test()->name);
   }
+}
+
+TEST_F(FrameViewAshTest, WideFrameDoubleClickOnTrustedPinnedWindow) {
+  TabletModeControllerTestApi().EnterTabletMode();
+
+  auto* delegate = new FrameViewAshTestWidgetDelegate();
+  std::unique_ptr<views::Widget> widget = CreateTestWidget(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET, delegate,
+      desks_util::GetActiveDeskContainerId(), gfx::Rect(100, 0, 400, 500));
+  delegate->SetCanMaximize(true);
+
+  window_util::PinWindow(widget->GetNativeWindow(), /*trusted=*/true);
+  WindowState* window_state = WindowState::Get(widget->GetNativeWindow());
+  ASSERT_TRUE(window_state->IsTrustedPinned());
+  ASSERT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+
+  auto wide_frame_context = CreateWideFrame(widget.get());
+  WideFrameView* wide_frame_view = wide_frame_context.view;
+  wide_frame_view->GetWidget()->Show();
+
+  base::UserActionTester user_action_tester;
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->MoveMouseToCenterOf(
+      wide_frame_view->GetWidget()->GetNativeWindow());
+  generator->DoubleClickLeftButton();
+
+  EXPECT_TRUE(window_state->IsTrustedPinned());
+  EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+  EXPECT_EQ(0,
+            user_action_tester.GetActionCount("Caption_ClickTogglesMaximize"));
+
+  // Double-clicking the wide frame still toggles maximize once unpinned.
+  TabletModeControllerTestApi().LeaveTabletMode();
+  window_state->Restore();
+  ASSERT_FALSE(window_state->IsPinned());
+  widget->Maximize();
+  ASSERT_TRUE(widget->IsMaximized());
+
+  generator->MoveMouseToCenterOf(
+      wide_frame_view->GetWidget()->GetNativeWindow());
+  generator->DoubleClickLeftButton();
+  EXPECT_FALSE(widget->IsMaximized());
+  EXPECT_EQ(1,
+            user_action_tester.GetActionCount("Caption_ClickTogglesMaximize"));
 }
 
 TEST_F(FrameViewAshTest, MoveFullscreenWideFrameBetweenDisplay) {

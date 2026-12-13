@@ -24,10 +24,13 @@
 #include "ash/wm/overview/overview_test_util.h"
 #include "ash/wm/overview/overview_utils.h"
 #include "ash/wm/pip/pip_positioner.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/splitview/split_view_controller.h"
 #include "ash/wm/splitview/split_view_divider.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
+#include "ash/wm/test/fake_window_state.h"
 #include "ash/wm/window_resizer.h"
+#include "ash/wm/window_state_delegate.h"
 #include "ash/wm/window_state_util.h"
 #include "ash/wm/window_util.h"
 #include "ash/wm/wm_event.h"
@@ -868,6 +871,84 @@ TEST_F(WindowStateTest, TrustedPinned) {
   // Unpin should work.
   window_state->Restore();
   EXPECT_FALSE(window_state->IsTrustedPinned());
+}
+
+TEST_F(WindowStateTest, PinnedWindowIgnoresCompoundEvents) {
+  for (bool trusted : {false, true}) {
+    SCOPED_TRACE(trusted);
+    std::unique_ptr<aura::Window> window(
+        CreateTestWindowInShell({.window_id = 0}));
+    WindowState* window_state = WindowState::Get(window.get());
+    ASSERT_TRUE(window_state->CanMaximize());
+    ASSERT_TRUE(window_state->CanResize());
+    ASSERT_TRUE(window_state->CanFullscreen());
+
+    auto delegate = std::make_unique<FakeWindowStateDelegate>();
+    delegate->set_toggle_fullscreen_return_value(true);
+    FakeWindowStateDelegate* delegate_ptr = delegate.get();
+    window_state->SetDelegate(std::move(delegate));
+
+    window_util::PinWindow(window.get(), trusted);
+    const WindowStateType expected_state =
+        trusted ? WindowStateType::kTrustedPinned : WindowStateType::kPinned;
+    ASSERT_EQ(expected_state, window_state->GetStateType());
+    ASSERT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+    ASSERT_EQ(ui::mojom::WindowShowState::kFullscreen,
+              window->GetProperty(aura::client::kShowStateKey));
+    ASSERT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+
+    for (WMEventType event_type :
+         {WM_EVENT_TOGGLE_MAXIMIZE_CAPTION, WM_EVENT_TOGGLE_MAXIMIZE,
+          WM_EVENT_TOGGLE_VERTICAL_MAXIMIZE,
+          WM_EVENT_TOGGLE_HORIZONTAL_MAXIMIZE, WM_EVENT_TOGGLE_FULLSCREEN}) {
+      SCOPED_TRACE(event_type);
+      const WMEvent event(event_type);
+      window_state->OnWMEvent(&event);
+      EXPECT_EQ(expected_state, window_state->GetStateType());
+      EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+      EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+                window->GetProperty(aura::client::kShowStateKey));
+      EXPECT_EQ(0, delegate_ptr->toggle_fullscreen_count());
+      EXPECT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+    }
+
+    for (WMEventType snap_type :
+         {WM_EVENT_CYCLE_SNAP_PRIMARY, WM_EVENT_CYCLE_SNAP_SECONDARY}) {
+      SCOPED_TRACE(snap_type);
+      const WindowSnapWMEvent snap_event(snap_type);
+      window_state->OnWMEvent(&snap_event);
+      EXPECT_EQ(expected_state, window_state->GetStateType());
+      EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+      EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+                window->GetProperty(aura::client::kShowStateKey));
+      EXPECT_EQ(1, delegate_ptr->toggle_trusted_pinned_count());
+    }
+
+    // Display metric updates should still resize while keeping pinned state.
+    UpdateDisplay("320x200");
+    EXPECT_EQ("0,0 320x200", window->GetBoundsInScreen().ToString());
+    EXPECT_EQ(expected_state, window_state->GetStateType());
+
+    // Restore exits pinned state normally, after which compound events work.
+    window_state->Restore();
+    EXPECT_FALSE(window_state->IsPinned());
+    EXPECT_FALSE(Shell::Get()->screen_pinning_controller()->IsPinned());
+    EXPECT_EQ(2, delegate_ptr->toggle_trusted_pinned_count());
+
+    const WMEvent toggle_maximize(WM_EVENT_TOGGLE_MAXIMIZE);
+    window_state->OnWMEvent(&toggle_maximize);
+    EXPECT_TRUE(window_state->IsMaximized());
+
+    // Explicit `WM_EVENT_NORMAL` also exits pinned state cleanly.
+    window_util::PinWindow(window.get(), trusted);
+    ASSERT_EQ(expected_state, window_state->GetStateType());
+    const WMEvent normal_event(WM_EVENT_NORMAL);
+    window_state->OnWMEvent(&normal_event);
+    EXPECT_FALSE(window_state->IsPinned());
+    EXPECT_FALSE(Shell::Get()->screen_pinning_controller()->IsPinned());
+
+    UpdateDisplay("800x600");
+  }
 }
 
 TEST_F(WindowStateTest, AllowSetBoundsDirect) {

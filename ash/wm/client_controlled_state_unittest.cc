@@ -1940,6 +1940,74 @@ TEST_F(ClientControlledStateTest, TrustedPinnedBasic) {
   EXPECT_EQ(2, window_state_delegate()->toggle_trusted_pinned_count());
 }
 
+TEST_F(ClientControlledStateTest, PinnedWindowIgnoresCompoundEvents) {
+  widget_delegate()->SetCanFullscreen(true);
+  widget_delegate()->EnableSnap();
+  ASSERT_TRUE(window_state()->CanMaximize());
+  ASSERT_TRUE(window_state()->CanResize());
+  ASSERT_TRUE(window_state()->CanSnap());
+  ASSERT_TRUE(window_state()->CanFullscreen());
+
+  auto ws_delegate = std::make_unique<FakeWindowStateDelegate>();
+  ws_delegate->set_toggle_fullscreen_return_value(true);
+  FakeWindowStateDelegate* ws_delegate_ptr = ws_delegate.get();
+  window_state()->SetDelegate(nullptr);
+  window_state()->SetDelegate(std::move(ws_delegate));
+
+  for (WindowStateType pin_state :
+       {WindowStateType::kPinned, WindowStateType::kTrustedPinned}) {
+    SCOPED_TRACE(pin_state);
+    state()->EnterNextState(window_state(), pin_state);
+    ASSERT_EQ(pin_state, window_state()->GetStateType());
+    ASSERT_TRUE(GetScreenPinningController()->IsPinned());
+    ASSERT_EQ(ui::mojom::WindowShowState::kFullscreen,
+              window()->GetProperty(aura::client::kShowStateKey));
+    delegate()->Reset();
+
+    for (WMEventType event_type :
+         {WM_EVENT_TOGGLE_MAXIMIZE_CAPTION, WM_EVENT_TOGGLE_MAXIMIZE,
+          WM_EVENT_TOGGLE_VERTICAL_MAXIMIZE,
+          WM_EVENT_TOGGLE_HORIZONTAL_MAXIMIZE, WM_EVENT_TOGGLE_FULLSCREEN}) {
+      SCOPED_TRACE(event_type);
+      const WMEvent event(event_type);
+      window_state()->OnWMEvent(&event);
+      EXPECT_EQ(pin_state, window_state()->GetStateType());
+      EXPECT_TRUE(GetScreenPinningController()->IsPinned());
+      EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+                window()->GetProperty(aura::client::kShowStateKey));
+      EXPECT_EQ(WindowStateType::kDefault, delegate()->new_state());
+      EXPECT_TRUE(delegate()->requested_bounds().IsEmpty());
+      EXPECT_EQ(0, ws_delegate_ptr->toggle_fullscreen_count());
+    }
+
+    for (WMEventType snap_type :
+         {WM_EVENT_CYCLE_SNAP_PRIMARY, WM_EVENT_CYCLE_SNAP_SECONDARY}) {
+      SCOPED_TRACE(snap_type);
+      const WindowSnapWMEvent snap_event(snap_type);
+      window_state()->OnWMEvent(&snap_event);
+      EXPECT_EQ(pin_state, window_state()->GetStateType());
+      EXPECT_TRUE(GetScreenPinningController()->IsPinned());
+      EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+                window()->GetProperty(aura::client::kShowStateKey));
+      EXPECT_EQ(WindowStateType::kDefault, delegate()->new_state());
+      EXPECT_TRUE(delegate()->requested_bounds().IsEmpty());
+    }
+
+    widget()->Restore();
+    EXPECT_EQ(pin_state, delegate()->old_state());
+    EXPECT_EQ(WindowStateType::kNormal, delegate()->new_state());
+    state()->EnterNextState(window_state(), WindowStateType::kNormal);
+    EXPECT_FALSE(window_state()->IsPinned());
+    EXPECT_FALSE(GetScreenPinningController()->IsPinned());
+  }
+
+  // Compound events work normally once unpinned.
+  delegate()->Reset();
+  const WMEvent toggle_maximize(WM_EVENT_TOGGLE_MAXIMIZE);
+  window_state()->OnWMEvent(&toggle_maximize);
+  EXPECT_EQ(WindowStateType::kMaximized, delegate()->new_state());
+}
+
 TEST_F(ClientControlledStateTest, ClosePinned) {
   int toggle_count = 0;
   std::optional<bool> last_is_pinned;

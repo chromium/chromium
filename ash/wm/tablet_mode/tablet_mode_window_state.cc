@@ -291,11 +291,10 @@ void TabletModeWindowState::OnWMEvent(WindowState* window_state,
   // Note that we don't apply this guard to standard pinned mode (kPinned).
   // Standard pinned mode can be exited by the user using back gestures (which
   // triggers minimization/transition events in tablet mode).
-  if (window_state->IsTrustedPinned() &&
-      (event->type() != WM_EVENT_NORMAL && event->type() != WM_EVENT_RESTORE &&
-       event->IsTransitionEvent())) {
-    // Trusted pinned state can be exited only by normal event or restore
-    // event.
+  if (window_state->IsTrustedPinned() && event->type() != WM_EVENT_NORMAL &&
+      event->type() != WM_EVENT_RESTORE &&
+      (event->IsTransitionEvent() || event->IsCompoundEvent())) {
+    // Trusted pinned state can be exited only by normal or restore events.
     return;
   }
 

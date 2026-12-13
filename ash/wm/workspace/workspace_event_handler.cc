@@ -71,6 +71,13 @@ void WorkspaceEventHandler::OnMouseEvent(ui::MouseEvent* event) {
       if (!target_state)
         return;
 
+      if ((event->flags() & ui::EF_IS_DOUBLE_CLICK) &&
+          target_state->IsTrustedPinned()) {
+        // Do not attempt to resize or update trusted pinned windows.
+        click_component_ = HTNOWHERE;
+        return;
+      }
+
       if (event->IsOnlyLeftMouseButton()) {
         if (event->flags() & ui::EF_IS_DOUBLE_CLICK) {
           int component =

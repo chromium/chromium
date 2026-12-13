@@ -9,6 +9,7 @@
 #include "ash/screen_util.h"
 #include "ash/shell.h"
 #include "ash/test/ash_test_base.h"
+#include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/tablet_mode/tablet_mode_controller.h"
 #include "ash/wm/window_pin_util.h"
 #include "ash/wm/window_state.h"
@@ -19,6 +20,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "chromeos/ui/base/window_pin_type.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/test/test_window_delegate.h"
@@ -26,6 +28,7 @@
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
+#include "ui/base/mojom/window_show_state.mojom.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_processor.h"
 #include "ui/events/event_utils.h"
@@ -650,6 +653,54 @@ TEST_F(WorkspaceEventHandlerTest,
   generator.GestureTapAt(tap_target);
   generator.GestureTapAt(tap_target);
   EXPECT_TRUE(window_state->IsTrustedPinned());
+}
+
+TEST_F(WorkspaceEventHandlerTest,
+       DoubleClickOnTrustedPinnedWindowDoesNotToggleMaximize) {
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(true);
+
+  aura::test::TestWindowDelegate delegate;
+  const gfx::Rect bounds(10, 20, 300, 400);
+  const std::unique_ptr<aura::Window> window(
+      CreateTestWindow(&delegate, bounds));
+  window->SetProperty(aura::client::kResizeBehaviorKey,
+                      aura::client::kResizeBehaviorCanMaximize |
+                          aura::client::kResizeBehaviorCanResize);
+
+  window_util::PinWindow(window.get(), /*trusted=*/true);
+  WindowState* const window_state = WindowState::Get(window.get());
+  ASSERT_TRUE(window_state->IsTrustedPinned());
+  ASSERT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+
+  base::UserActionTester user_action_tester;
+  ui::test::EventGenerator generator(Shell::GetPrimaryRootWindow(),
+                                     window.get());
+
+  for (int component : {HTCAPTION, HTTOP, HTBOTTOM, HTLEFT, HTRIGHT}) {
+    SCOPED_TRACE(component);
+    delegate.set_window_component(component);
+    generator.DoubleClickLeftButton();
+    EXPECT_TRUE(window_state->IsTrustedPinned());
+    EXPECT_TRUE(Shell::Get()->screen_pinning_controller()->IsPinned());
+    EXPECT_EQ(ui::mojom::WindowShowState::kFullscreen,
+              window->GetProperty(aura::client::kShowStateKey));
+  }
+  EXPECT_EQ(0,
+            user_action_tester.GetActionCount("Caption_ClickTogglesMaximize"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "WindowBorder_ClickTogglesSingleAxisMaximize"));
+
+  // After unpinning and exiting tablet mode, double-clicking the caption
+  // toggles maximize normally.
+  window_state->Restore();
+  ASSERT_FALSE(window_state->IsTrustedPinned());
+  Shell::Get()->tablet_mode_controller()->SetEnabledForTest(false);
+  ASSERT_FALSE(window_state->IsMaximized());
+
+  delegate.set_window_component(HTCAPTION);
+  generator.MoveMouseToCenterOf(window.get());
+  generator.DoubleClickLeftButton();
+  EXPECT_TRUE(window_state->IsMaximized());
 }
 
 // Verifies deleting the window while dragging doesn't crash.
