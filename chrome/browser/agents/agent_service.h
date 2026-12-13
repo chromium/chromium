@@ -21,6 +21,7 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/agents/agent.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/origin_gating/core/decision.h"
@@ -50,6 +51,9 @@ class OriginGatingRegistration;
 namespace agents {
 
 class AgentPermissionsManager;
+#if !BUILDFLAG(IS_ANDROID)
+class AgentTabGroupCoordinator;
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Profile-scoped service that tracks enabled extensions declaring the `agent`
 // manifest key, exposing one `Agent` per extension and notifying observers when
@@ -290,6 +294,20 @@ class AgentService : public KeyedService,
   // Removes any tabs from `paused_actuation_tabs_` that are no longer in any
   // active task's `allowed_write_tabs`.
   void PrunePausedActuationTabs();
+#if !BUILDFLAG(IS_ANDROID)
+  // Groups newly added active-task write tabs for `(extension_id,
+  // conversation_id)` into the conversation's tab group (or records ineligible
+  // live tabs in `standalone_tabs`).
+  void SyncConversationTabGroup(const extensions::ExtensionId& extension_id,
+                                std::string_view conversation_id);
+  // Clears coordinator state for conversations dropped, stopped, or whose
+  // `active_task` was replaced by `SetConversations()`, then syncs all active
+  // conversations of `extension_id`.
+  void SyncReplacedConversationsTabGroups(
+      const extensions::ExtensionId& extension_id,
+      const std::vector<Agent::Conversation>& previous_conversations,
+      const base::flat_set<std::string>& replaced_task_ids);
+#endif  // !BUILDFLAG(IS_ANDROID)
 
   // KeyedService:
   void Shutdown() override;
@@ -331,6 +349,11 @@ class AgentService : public KeyedService,
   // temporarily taken over. Tab-scoped across all agents and pruned only when
   // no active task holds write access to the tab.
   base::flat_set<tabs::TabHandle> paused_actuation_tabs_;
+#if !BUILDFLAG(IS_ANDROID)
+  // Coordinates default tab grouping for newly actuated tabs across windows
+  // using `tabs::TabCollectionHandle`.
+  std::unique_ptr<AgentTabGroupCoordinator> tab_group_coordinator_;
+#endif  // !BUILDFLAG(IS_ANDROID)
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>

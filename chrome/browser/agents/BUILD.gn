@@ -71,6 +71,10 @@ source_set("impl") {
     "//ui/gfx/geometry",
     "//url",
   ]
+
+  if (!is_android) {
+    deps += [ ":tab_group_coordinator" ]
+  }
 }
 
 source_set("tab_controller") {
