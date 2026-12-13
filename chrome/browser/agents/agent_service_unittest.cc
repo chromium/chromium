@@ -39,6 +39,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_registry.h"
@@ -1884,6 +1885,142 @@ TEST_F(AgentServiceTest, TabActivityStatePrecedenceAcrossAgents) {
 
   ASSERT_TRUE(service->StopTask(id_a, "c1"));
   EXPECT_EQ(State::kPausedByAgent, service->GetTabActivityState(tab));
+}
+
+TEST_F(AgentServiceTest, GetAgentForTabGroup) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  const tabs::TabCollectionHandle group_a(101);
+  const tabs::TabCollectionHandle group_b(202);
+  const tabs::TabCollectionHandle unknown_group(303);
+
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_a));
+
+  const extensions::ExtensionId id_a =
+      LoadAgentWithConversations(service, {"c1", "c2"}, "Agent A");
+  const extensions::ExtensionId id_b =
+      LoadAgentWithConversations(service, {"c3"}, "Agent B");
+
+  Agent::Conversation c1;
+  c1.id = "c1";
+  c1.tab_group_handle = group_a;
+  Agent::Conversation c2;
+  c2.id = "c2";
+  ASSERT_TRUE(service->SetConversations(id_a, {c1, c2}));
+
+  Agent::Conversation c3;
+  c3.id = "c3";
+  c3.tab_group_handle = group_b;
+  ASSERT_TRUE(service->SetConversations(id_b, {c3}));
+
+  EXPECT_EQ(nullptr,
+            service->GetAgentForTabGroup(tabs::TabCollectionHandle::Null()));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(unknown_group));
+  EXPECT_EQ(service->GetAgent(id_a), service->GetAgentForTabGroup(group_a));
+  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
+
+  // Dropping the conversation disassociates the tab group.
+  ASSERT_TRUE(service->SetConversations(id_a, {c2}));
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_a));
+  EXPECT_EQ(service->GetAgent(id_b), service->GetAgentForTabGroup(group_b));
+
+  // Unloading the extension disassociates its tab groups.
+  scoped_refptr<const extensions::Extension> extension_b =
+      extensions::ExtensionRegistry::Get(&profile_)
+          ->enabled_extensions()
+          .GetByID(id_b);
+  ASSERT_TRUE(extension_b);
+  UnloadExtension(extension_b);
+  EXPECT_EQ(nullptr, service->GetAgentForTabGroup(group_b));
+}
+
+TEST_F(AgentServiceTest, ConversationTabGroupAndStandaloneTabLifecycle) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"c1"});
+
+  const tabs::TabCollectionHandle group(77);
+  const tabs::TabHandle tab1(10);
+  const tabs::TabHandle tab2(20);
+  const tabs::TabHandle unpermitted_tab(30);
+
+  // Incoming standalone tabs without an active task are cleared.
+  Agent::Conversation without_task;
+  without_task.id = "c1";
+  without_task.tab_group_handle = group;
+  without_task.standalone_tabs = {tab1};
+  ASSERT_TRUE(service->SetConversations(id, {without_task}));
+  const Agent* agent = service->GetAgent(id);
+  ASSERT_NE(nullptr, agent);
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
+
+  // Incoming standalone tabs are pruned to the active task's write set, and
+  // null handles are always rejected.
+  Agent::Conversation with_task;
+  with_task.id = "c1";
+  with_task.title = u"Title";
+  with_task.tab_group_handle = group;
+  with_task.active_task = MakeTask({tab1, tab2, tabs::TabHandle::Null()});
+  with_task.standalone_tabs = {tab1, tab2, unpermitted_tab,
+                               tabs::TabHandle::Null()};
+  ASSERT_TRUE(service->SetConversations(id, {with_task}));
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_THAT(agent->conversations[0].standalone_tabs,
+              testing::UnorderedElementsAre(tab1, tab2));
+
+  TestObserver observer;
+  base::ScopedObservation<AgentService, AgentService::Observer> observation(
+      &observer);
+  observation.Observe(service);
+
+  // SetConversations with unset handles preserves both tab_group_handle and
+  // standalone_tabs without notifying when nothing changed.
+  Agent::Conversation unchanged_metadata;
+  unchanged_metadata.id = "c1";
+  unchanged_metadata.title = u"Title";
+  ASSERT_TRUE(service->SetConversations(id, {unchanged_metadata}));
+  EXPECT_EQ(0, observer.change_count());
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_THAT(agent->conversations[0].standalone_tabs,
+              testing::UnorderedElementsAre(tab1, tab2));
+
+  // Replacing active_task in SetConversations does not carry over the previous
+  // task's standalone_tabs.
+  Agent::Conversation replaced_task;
+  replaced_task.id = "c1";
+  replaced_task.title = u"Title";
+  replaced_task.active_task = MakeTask({tab1, tab2});
+  ASSERT_TRUE(service->SetConversations(id, {replaced_task}));
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
+
+  // Re-attach standalone_tabs for the UpdateTaskPermissions / StopTask checks.
+  ASSERT_TRUE(service->SetConversations(id, {with_task}));
+  EXPECT_THAT(agent->conversations[0].standalone_tabs,
+              testing::UnorderedElementsAre(tab1, tab2));
+  const int changes_before_update = observer.change_count();
+
+  // UpdateTaskPermissions prunes standalone tabs removed from write access.
+  Agent::Conversation::Permissions updated_permissions;
+  updated_permissions.allowed_read_tabs = {tab1};
+  updated_permissions.allowed_write_tabs = {tab2};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id, "c1", updated_permissions));
+  EXPECT_EQ(changes_before_update + 1, observer.change_count());
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_THAT(agent->conversations[0].standalone_tabs,
+              testing::UnorderedElementsAre(tab2));
+
+  // StopTask clears standalone_tabs while preserving tab_group_handle so the
+  // conversation remains linked to its tab group.
+  ASSERT_TRUE(service->StopTask(id, "c1"));
+  EXPECT_EQ(changes_before_update + 2, observer.change_count());
+  EXPECT_EQ(group, agent->conversations[0].tab_group_handle);
+  EXPECT_TRUE(agent->conversations[0].standalone_tabs.empty());
 }
 
 }  // namespace

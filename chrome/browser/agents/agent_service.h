@@ -25,6 +25,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/origin_gating/core/decision.h"
 #include "components/origin_gating/core/origin_gating_checker.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
@@ -116,6 +117,13 @@ class AgentService : public KeyedService,
   // on `Shutdown()`.
   const Agent* GetAgent(const extensions::ExtensionId& extension_id) const;
 
+  // Returns the agent owning a conversation linked to `group_handle`, or
+  // nullptr if `group_handle` is null or not associated with any conversation.
+  // The returned pointer is invalidated when an agent is added or removed, or
+  // on `Shutdown()`.
+  const Agent* GetAgentForTabGroup(
+      tabs::TabCollectionHandle group_handle) const;
+
   // Returns the permissions manager of the agent backed by `extension_id`, or
   // nullptr if there is none. The returned pointer is invalidated when the
   // agent is removed or on `Shutdown()`.
@@ -123,12 +131,13 @@ class AgentService : public KeyedService,
       const extensions::ExtensionId& extension_id);
 
   // Replaces the conversations for the agent backed by `extension_id`, and
-  // notifies observers if they changed. For each incoming conversation that
-  // leaves `active_task` unset, preserves any existing `active_task` from the
-  // previously stored conversation with the same ID. Completed (`kFinished`)
-  // conversations are marked unseen unless an existing conversation with the
-  // same ID and `last_activity_time` was already completed and seen. Returns
-  // false if there is no such agent.
+  // notifies observers if they changed. For each incoming conversation,
+  // preserves any existing `active_task`, `tab_group_handle`, and
+  // `standalone_tabs` from the previously stored conversation with the same ID
+  // when left unset/empty, and prunes any `standalone_tabs` without active
+  // write access. Completed (`kFinished`) conversations are marked unseen
+  // unless an existing conversation with the same ID and `last_activity_time`
+  // was already completed and seen. Returns false if there is no such agent.
   bool SetConversations(const extensions::ExtensionId& extension_id,
                         std::vector<Agent::Conversation> conversations);
 
@@ -158,18 +167,19 @@ class AgentService : public KeyedService,
 
   // Replaces the permissions of the active task on the conversation identified
   // by `conversation_id` for the agent backed by `extension_id`, prunes any
-  // `tab_states` entries no longer permitted by the new permissions, and
-  // notifies observers if the permissions changed. The task's title and
-  // description stay unchanged. Returns false if there is no such agent or
-  // conversation, or if the conversation has no active task.
+  // `tab_states` and `standalone_tabs` entries no longer permitted by the new
+  // permissions, and notifies observers if the permissions changed. The task's
+  // title and description stay unchanged. Returns false if there is no such
+  // agent or conversation, or if the conversation has no active task.
   bool UpdateTaskPermissions(const extensions::ExtensionId& extension_id,
                              std::string_view conversation_id,
                              Agent::Conversation::Permissions permissions);
 
-  // Clears the active task and its permissions on the conversation identified
-  // by `conversation_id` for the agent backed by `extension_id`, and notifies
-  // observers. Returns false if there is no such agent or conversation, or if
-  // the conversation has no active task.
+  // Clears the active task, its permissions, and `standalone_tabs` on the
+  // conversation identified by `conversation_id` for the agent backed by
+  // `extension_id` (preserving `tab_group_handle`), and notifies observers.
+  // Returns false if there is no such agent or conversation, or if the
+  // conversation has no active task.
   bool StopTask(const extensions::ExtensionId& extension_id,
                 std::string_view conversation_id);
 

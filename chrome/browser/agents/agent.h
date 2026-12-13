@@ -12,6 +12,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/time/time.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/models/image_model.h"
@@ -125,6 +126,14 @@ struct Agent {
     // Whether this completed (`kFinished`) conversation has not yet been seen
     // by the user. Managed by `AgentService`.
     bool unseen = false;
+    // Tab group collection associated with this conversation, if one has been
+    // created. At most one group is tracked per conversation; managed by
+    // `AgentService`.
+    tabs::TabCollectionHandle tab_group_handle;
+    // Active task write tabs that could not be pulled into `tab_group_handle`
+    // (for example, pinned, split, already grouped, or in another window) and
+    // are tracked individually instead. Managed by `AgentService`.
+    base::flat_set<tabs::TabHandle> standalone_tabs;
   };
 
   // An additional item shown in the agent's flyout menu.

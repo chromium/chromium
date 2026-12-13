@@ -39,6 +39,7 @@
 #include "components/origin_gating/core/origin_gating_registration.h"
 #include "components/origin_gating/core/origin_gating_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
@@ -130,6 +131,18 @@ void PruneTaskTabStates(Agent::Conversation::Task& task) {
   });
 }
 
+void PruneStandaloneTabs(Agent::Conversation& conversation) {
+  if (!conversation.active_task) {
+    conversation.standalone_tabs.clear();
+    return;
+  }
+  const base::flat_set<tabs::TabHandle>& allowed_write_tabs =
+      conversation.active_task->permissions.allowed_write_tabs;
+  base::EraseIf(conversation.standalone_tabs, [&](tabs::TabHandle tab) {
+    return tab == tabs::TabHandle::Null() || !allowed_write_tabs.contains(tab);
+  });
+}
+
 }  // namespace
 
 AgentService::ConversationUpdate::ConversationUpdate() = default;
@@ -197,6 +210,21 @@ const Agent* AgentService::GetAgent(
   return it == agents_.end() ? nullptr : &*it;
 }
 
+const Agent* AgentService::GetAgentForTabGroup(
+    tabs::TabCollectionHandle group_handle) const {
+  if (group_handle == tabs::TabCollectionHandle::Null()) {
+    return nullptr;
+  }
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (conversation.tab_group_handle == group_handle) {
+        return &agent;
+      }
+    }
+  }
+  return nullptr;
+}
+
 AgentPermissionsManager* AgentService::GetPermissionsManager(
     const extensions::ExtensionId& extension_id) {
   return base::FindPtrOrNull(permissions_managers_, extension_id);
@@ -216,13 +244,23 @@ bool AgentService::SetConversations(
   }
   for (Agent::Conversation& conversation : conversations) {
     auto it = previous.find(conversation.id);
-    if (!conversation.active_task && it != previous.end() &&
-        it->second->active_task) {
+    const bool preserved_active_task = !conversation.active_task &&
+                                       it != previous.end() &&
+                                       it->second->active_task;
+    if (preserved_active_task) {
       conversation.active_task = it->second->active_task;
+    }
+    if (conversation.tab_group_handle == tabs::TabCollectionHandle::Null() &&
+        it != previous.end()) {
+      conversation.tab_group_handle = it->second->tab_group_handle;
+    }
+    if (preserved_active_task && conversation.standalone_tabs.empty()) {
+      conversation.standalone_tabs = it->second->standalone_tabs;
     }
     if (conversation.active_task) {
       PruneTaskTabStates(*conversation.active_task);
     }
+    PruneStandaloneTabs(conversation);
     if (conversation.status != Agent::Conversation::Status::kFinished) {
       conversation.unseen = false;
       continue;
@@ -334,6 +372,7 @@ bool AgentService::UpdateTaskPermissions(
   if (conversation->active_task->permissions != permissions) {
     conversation->active_task->permissions = std::move(permissions);
     PruneTaskTabStates(*conversation->active_task);
+    PruneStandaloneTabs(*conversation);
     PrunePausedActuationTabs();
     observers_.Notify(&Observer::OnAgentsChanged);
   }
@@ -348,6 +387,7 @@ bool AgentService::StopTask(const extensions::ExtensionId& extension_id,
     return false;
   }
   conversation->active_task.reset();
+  PruneStandaloneTabs(*conversation);
   PrunePausedActuationTabs();
   observers_.Notify(&Observer::OnAgentsChanged);
   return true;
