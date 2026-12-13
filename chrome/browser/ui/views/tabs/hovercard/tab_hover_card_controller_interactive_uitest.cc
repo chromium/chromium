@@ -16,6 +16,8 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -28,6 +30,7 @@
 #include "chrome/browser/ui/performance_controls/test_support/memory_saver_interactive_test_mixin.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
+#include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/tabs/hovercard/fade_footer_view.h"
@@ -36,6 +39,7 @@
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_test_util.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
+#include "chrome/browser/ui/views/tabs/tab_group_header.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/test/tab_strip_interactive_test_mixin.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
@@ -54,6 +58,7 @@
 #include "components/performance_manager/public/decorators/process_metrics_decorator.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_alert.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -149,6 +154,14 @@ class TabHoverCardInteractiveUiTest
   // hovering the tabstrip. All subsequent interactions will be simulated.
   void SetUpOnMainThread() override {
     MemorySaverInteractiveTestMixin::SetUpOnMainThread();
+    // Wait for TabGroupSyncService to finish initializing before tests create
+    // tab groups; otherwise initialization can complete during browser teardown
+    // and try to connect a local group whose browser is already closed.
+    if (tab_groups::TabGroupSyncService* service =
+            tab_groups::TabGroupSyncServiceFactory::GetForProfile(
+                browser()->GetProfile())) {
+      ASSERT_TRUE(tab_groups::WaitForTabGroupSyncServiceInitialized(service));
+    }
     Tab::SetShowHoverCardOnMouseHoverForTesting(true);
     base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
     gfx::Point upper_left;
@@ -166,7 +179,12 @@ class TabHoverCardInteractiveUiTest
     MemorySaverInteractiveTestMixin::TearDownOnMainThread();
   }
 
-  auto UnhoverTarget() { return Steps(MoveMouseTo(kNewTabButtonElementId)); }
+  auto UnhoverTarget() {
+    // Finish animations and flush layout before moving to the new tab button so
+    // it has settled to its final position outside the tab strip.
+    return Steps(FinishTabstripAnimations(),
+                 MoveMouseTo(kNewTabButtonElementId));
+  }
 
   StepBuilder CheckHovercardIsOpen() {
     return WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId);
@@ -906,51 +924,63 @@ IN_PROC_BROWSER_TEST_F(TabHoverCardSystemWebAppTest,
 }
 #endif
 
-// TODO(crbug.com/497970633): Fix flakiness and enable tab group header
-// hover card tests.
 IN_PROC_BROWSER_TEST_F(TabHoverCardInteractiveUiTest,
-                       DISABLED_HoverCardShowsOnGroupHeader) {
-  browser()->GetTabStripModel()->AddToNewGroup({0});
+                       HoverCardShowsOnGroupHeader) {
+  const tab_groups::TabGroupId group_id =
+      browser()->GetTabStripModel()->AddToNewGroup({0});
 
   RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId),
-      MoveMouseTo(kNewTabButtonElementId),
-      MoveMouseTo(kTabGroupHeaderElementId),
-      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId));
+      WaitForShow(kTabGroupHeaderElementId), UnhoverTarget(),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      HoverTabGroupHeader(group_id),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      WaitForShow(TabHoverCardBubbleView::kGroupCardElementId),
+      EnsureNotPresent(TabHoverCardBubbleView::kTabCardElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(TabHoverCardInteractiveUiTest,
-                       DISABLED_GroupHoverCardHidesOnMouseExit) {
-  browser()->GetTabStripModel()->AddToNewGroup({0});
+                       GroupHoverCardHidesOnMouseExit) {
+  const tab_groups::TabGroupId group_id =
+      browser()->GetTabStripModel()->AddToNewGroup({0});
+
   RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId),
-      MoveMouseTo(kNewTabButtonElementId),
-      MoveMouseTo(kTabGroupHeaderElementId),
+      WaitForShow(kTabGroupHeaderElementId), UnhoverTarget(),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      HoverTabGroupHeader(group_id),
       WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
-      MoveMouseTo(kNewTabButtonElementId),
+      WaitForShow(TabHoverCardBubbleView::kGroupCardElementId), UnhoverTarget(),
       WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(TabHoverCardInteractiveUiTest,
-                       DISABLED_HoverCardShownOnGroupHeaderFocus) {
+                       HoverCardShownOnGroupHeaderFocus) {
   browser()->GetTabStripModel()->AddToNewGroup({0});
+  constexpr char kGroupHeaderTitleChip[] = "Group header title chip";
+
   RunTestSequence(
       WaitForShow(kTabGroupHeaderElementId), FinishTabstripAnimations(),
-      FocusElement(kTabGroupHeaderElementId),
-      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId));
+      NameViewRelative(kTabGroupHeaderElementId, kGroupHeaderTitleChip,
+                       [](TabGroupHeader* header) {
+                         return header->title_chip_for_testing();
+                       }),
+      FocusElement(kGroupHeaderTitleChip),
+      WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      WaitForShow(TabHoverCardBubbleView::kGroupCardElementId),
+      EnsureNotPresent(TabHoverCardBubbleView::kTabCardElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(TabHoverCardInteractiveUiTest,
-                       DISABLED_HoverCardTransitionFromGroupToTab) {
+                       HoverCardTransitionFromGroupToTab) {
   ASSERT_TRUE(
       AddTabAtIndex(1, GURL(url::kAboutBlankURL), ui::PAGE_TRANSITION_TYPED));
 
-  browser()->GetTabStripModel()->AddToNewGroup({0});
+  const tab_groups::TabGroupId group_id =
+      browser()->GetTabStripModel()->AddToNewGroup({0});
 
   RunTestSequence(
-      WaitForShow(kTabGroupHeaderElementId),
-      MoveMouseTo(kNewTabButtonElementId),
-      MoveMouseTo(kTabGroupHeaderElementId),
+      WaitForShow(kTabGroupHeaderElementId), UnhoverTarget(),
+      WaitForHide(TabHoverCardBubbleView::kHoverCardBubbleElementId),
+      HoverTabGroupHeader(group_id),
       WaitForShow(TabHoverCardBubbleView::kHoverCardBubbleElementId),
       WaitForShow(TabHoverCardBubbleView::kGroupCardElementId),
       EnsureNotPresent(TabHoverCardBubbleView::kTabCardElementId),
