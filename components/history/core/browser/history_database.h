@@ -239,12 +239,15 @@ class HistoryDatabase : public DownloadDatabase,
       URLID,
       std::vector<std::pair<base::Time, ui::PageTransition>>>;
 
-  // Fetches the most recent visits (up to |max_visits_per_url|) for all URLs
-  // that match the "significant" criteria. Returns a map from URLID to visit
-  // info. This replaces the per-URL GetMostRecentVisitsForURL pattern during
-  // RebuildFromHistory, converting N+1 SQL queries into a single query.
-  RecentVisitsMap GetBatchRecentVisitsForSignificantURLs(
-      int max_visits_per_url);
+  // Fetches the most recent visits (up to `max_visits_per_url`) for the top
+  // `max_urls` (> 0) URLs that match the "significant" criteria, ordered by
+  // (typed_count DESC, last_visit_time DESC, visit_count DESC) matching
+  // `InitURLEnumeratorForSignificant()`. Returns a map from `URLID` to visit
+  // info. This replaces the per-URL `GetMostRecentVisitsForURL()` pattern
+  // during `RebuildFromHistory()`, converting N+1 SQL queries into a single
+  // query.
+  RecentVisitsMap GetBatchRecentVisitsForSignificantURLs(int max_visits_per_url,
+                                                         int max_urls);
 
   // Sync metadata storage ----------------------------------------------------
 

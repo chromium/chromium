@@ -274,8 +274,9 @@ TEST_F(BatchRecentVisitsTest, ReturnsVisitsForSignificantURLs) {
   AddTestVisit(url_id1, now - base::Hours(2), ui::PAGE_TRANSITION_LINK);
   AddTestVisit(url_id1, now - base::Hours(1), ui::PAGE_TRANSITION_TYPED);
 
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/100);
 
   // Should have visits for url_id1.
   ASSERT_TRUE(result.contains(url_id1));
@@ -294,8 +295,9 @@ TEST_F(BatchRecentVisitsTest, ExcludesHiddenURLs) {
   ASSERT_TRUE(hidden_id);
   AddTestVisit(hidden_id, base::Time::Now());
 
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/100);
   EXPECT_FALSE(result.contains(hidden_id));
 }
 
@@ -313,8 +315,9 @@ TEST_F(BatchRecentVisitsTest, ExcludesInsignificantURLs) {
   ASSERT_TRUE(url_id);
   AddTestVisit(url_id, base::Time::Now() - base::Days(30));
 
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/100);
   EXPECT_FALSE(result.contains(url_id));
 }
 
@@ -330,10 +333,71 @@ TEST_F(BatchRecentVisitsTest, RespectsMaxVisitsPerUrl) {
   }
 
   // Request only 2 visits per URL.
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/2);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/2,
+                                                 /*max_urls=*/100);
   ASSERT_TRUE(result.contains(url_id));
   EXPECT_EQ(2u, result[url_id].size());
+}
+
+TEST_F(BatchRecentVisitsTest, RespectsMaxUrls) {
+  base::Time now = base::Time::Now();
+
+  // Add 4 significant URLs with distinct (typed_count, last_visit_time,
+  // visit_count) priority matching `InitURLEnumeratorForSignificant()`
+  // ordering:
+  //   1. id3: typed_count=3 (highest typed_count)
+  //   2. id2: typed_count=2, last_visit=now - 1h (newer than id1/id4)
+  //   3. id1: typed_count=2, last_visit=now - 2h, visit_count=10
+  //   4. id4: typed_count=2, last_visit=now - 2h, visit_count=5
+  auto add_url_with_visit = [&](const char* spec, int visit_count,
+                                int typed_count,
+                                base::Time last_visit) -> URLID {
+    URLRow url_row{GURL(spec)};
+    url_row.set_title(u"Test");
+    url_row.set_visit_count(visit_count);
+    url_row.set_typed_count(typed_count);
+    url_row.set_last_visit(last_visit);
+    URLID id = db_.AddURL(url_row);
+    EXPECT_TRUE(id);
+    AddTestVisit(id, last_visit);
+    return id;
+  };
+
+  URLID id1 = add_url_with_visit("http://www.one.com/", /*visit_count=*/10,
+                                 /*typed_count=*/2, now - base::Hours(2));
+  URLID id2 = add_url_with_visit("http://www.two.com/", /*visit_count=*/5,
+                                 /*typed_count=*/2, now - base::Hours(1));
+  URLID id3 = add_url_with_visit("http://www.three.com/", /*visit_count=*/4,
+                                 /*typed_count=*/3, now - base::Hours(4));
+  URLID id4 = add_url_with_visit("http://www.four.com/", /*visit_count=*/5,
+                                 /*typed_count=*/2, now - base::Hours(2));
+
+  // Verify that `max_urls = 2` returns only the top 2 significant URLs (id3 and
+  // id2), and `max_urls = 3` breaks ties on `visit_count DESC` (adding id1).
+  HistoryDatabase::RecentVisitsMap top2_result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/2);
+  EXPECT_EQ(2u, top2_result.size());
+  EXPECT_TRUE(top2_result.contains(id3));
+  EXPECT_TRUE(top2_result.contains(id2));
+  EXPECT_FALSE(top2_result.contains(id1));
+  EXPECT_FALSE(top2_result.contains(id4));
+
+  HistoryDatabase::RecentVisitsMap top3_result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/3);
+  EXPECT_EQ(3u, top3_result.size());
+  EXPECT_TRUE(top3_result.contains(id3));
+  EXPECT_TRUE(top3_result.contains(id2));
+  EXPECT_TRUE(top3_result.contains(id1));
+  EXPECT_FALSE(top3_result.contains(id4));
+
+  // A `max_urls` larger than the number of significant URLs returns all 4.
+  HistoryDatabase::RecentVisitsMap all_result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/10);
+  EXPECT_EQ(4u, all_result.size());
 }
 
 TEST_F(BatchRecentVisitsTest, MultipleURLsWithVisits) {
@@ -349,8 +413,9 @@ TEST_F(BatchRecentVisitsTest, MultipleURLsWithVisits) {
   AddTestVisit(id1, now - base::Hours(2));
   AddTestVisit(id2, now - base::Hours(3));
 
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/100);
   ASSERT_TRUE(result.contains(id1));
   ASSERT_TRUE(result.contains(id2));
   EXPECT_EQ(2u, result[id1].size());
@@ -358,8 +423,9 @@ TEST_F(BatchRecentVisitsTest, MultipleURLsWithVisits) {
 }
 
 TEST_F(BatchRecentVisitsTest, EmptyDatabase) {
-  auto result =
-      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10);
+  HistoryDatabase::RecentVisitsMap result =
+      db_.GetBatchRecentVisitsForSignificantURLs(/*max_visits_per_url=*/10,
+                                                 /*max_urls=*/100);
   EXPECT_TRUE(result.empty());
 }
 

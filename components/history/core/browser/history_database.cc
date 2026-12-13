@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
@@ -660,8 +661,9 @@ bool HistoryDatabase::InitVisitedLinkWithUrlEnumeratorForEverything(
 }
 
 HistoryDatabase::RecentVisitsMap
-HistoryDatabase::GetBatchRecentVisitsForSignificantURLs(
-    int max_visits_per_url) {
+HistoryDatabase::GetBatchRecentVisitsForSignificantURLs(int max_visits_per_url,
+                                                        int max_urls) {
+  CHECK_GT(max_urls, 0);
   RecentVisitsMap result;
 
   // Fetch the most recent visits for all "significant" URLs in a single query.
@@ -696,6 +698,14 @@ HistoryDatabase::GetBatchRecentVisitsForSignificantURLs(
   //    disabled in Chromium's SQLite build (SQLITE_OMIT_WINDOWFUNC). The
   //    C++ limiting is trivial and the extra rows read are minimal since
   //    most URLs have few visits.
+  //
+  // 5. BOUNDED SIGNIFICANT URL SUBQUERY: Ordering the subquery by
+  //    (typed_count DESC, last_visit_time DESC, visit_count DESC) with LIMIT ?
+  //    matches `InitURLEnumeratorForSignificant()` and caps the query to
+  //    `max_urls` (`RebuildFromHistory()`'s `max_urls_indexed` cap of 100-400
+  //    on mobile or 20,000 on desktop), avoiding scanning visits or populating
+  //    `RecentVisitsMap` entries for thousands of tail URLs that
+  //    `RebuildFromHistory()` will never index.
   sql::Statement statement(GetDB().GetUniqueStatement(
       "SELECT url, visit_time, transition "
       "FROM visits "
@@ -703,11 +713,14 @@ HistoryDatabase::GetBatchRecentVisitsForSignificantURLs(
       "  SELECT id FROM urls"
       "  WHERE hidden = 0"
       "  AND (last_visit_time >= ? OR visit_count >= ? OR typed_count >= ?)"
+      "  ORDER BY typed_count DESC, last_visit_time DESC, visit_count DESC"
+      "  LIMIT ?"
       ") "
       "ORDER BY url, visit_time DESC, id DESC"));
   statement.BindTime(0, AutocompleteAgeThreshold());
   statement.BindInt(1, kLowQualityMatchVisitLimit);
   statement.BindInt(2, kLowQualityMatchTypedLimit);
+  statement.BindInt(3, max_urls);
 
   URLID current_url_id = -1;
   std::vector<std::pair<base::Time, ui::PageTransition>>* current_visits =
