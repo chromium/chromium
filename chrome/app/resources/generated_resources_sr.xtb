@@ -882,6 +882,7 @@
 <translation id="1947136734041527201">Омогућава вам да се пријављујете на веб-сајтове помоћу налога који имате у услузи за идентитет</translation>
 <translation id="1949054568937504107">Популарно у вашем региону</translation>
 <translation id="1949332606889020901">ИД-ови отказивања</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> уживо)</translation>
 <translation id="1949980990364952348">Назив апликације</translation>
 <translation id="1951823516285577843">Пронађи алтернативу</translation>
 <translation id="1953626242273481999">Желите да дозволите даљинско отклањање грешака?</translation>
@@ -2107,6 +2108,7 @@
 <translation id="3275464924531706548">Скупите <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Отвори као прозор</translation>
 <translation id="3277325180914877290">Увећајте текст</translation>
+<translation id="3278775704893809168">Нека наслови страница буду видљиви и лако управљајте групама картица тако што ћете прећи на вертикалне картице</translation>
 <translation id="3280237271814976245">Сачувај &amp;као...</translation>
 <translation id="3280243678470289153">Остани у Chrome-у</translation>
 <translation id="3282210178675490297">Картица се дели са апликацијом <ph name="APP_NAME" /></translation>
@@ -2852,6 +2854,7 @@
 <translation id="4029556917477724407">Назад са странице <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Микрофон је дозвољен</translation>
 <translation id="4031527940632463547">Приступ сензорима је блокиран</translation>
+<translation id="4032175885665689035">Превише картица?</translation>
 <translation id="4033471457476425443">Додај нови фолдер</translation>
 <translation id="4033963223187371752">Безбедни сајтови могу да уграде садржај, попут слика или веб-оквира који нису безбедни</translation>
 <translation id="4034824040120875894">Штампач</translation>
@@ -6456,6 +6459,7 @@
 <translation id="8018298733481692628">Желите ли да избришете овај профил?</translation>
 <translation id="8018313076035239964">Контролишу које информације веб-сајтови могу да користе и који садржај могу да вам приказују</translation>
 <translation id="801927266093816478">Управљајте начином на који сајтови користе колачиће и ваше податке</translation>
+<translation id="8019287756929464919">Неке од ових функција шаљу податке Google-у. Прегледајте релевантна подешавања за детаље</translation>
 <translation id="802154636333426148">Преузимање није успело</translation>
 <translation id="8023133589013344428">Управљајте језицима у подешавањима Chrome OS Flex-а</translation>
 <translation id="8023801379949507775">Ажурирај додатке</translation>
@@ -6596,6 +6600,7 @@
 <translation id="8163152278172770963">Не дозвољавајте сајтовима да аутоматски улазе у слику у слици</translation>
 <translation id="8163708146810922598">најстарије</translation>
 <translation id="8164842729077473463">И даље не дозвољаваj овом сајту да користи идентификаторе за пуштање заштићеног садржаја</translation>
+<translation id="8165789580595874008">Испробај одмах</translation>
 <translation id="8168423969194642240">Сада можете да прегледате помоћу Gemini-ја који је направљен за посао. Може да пронађе информације или пружи одговоре засноване на фајловима и услугама организације.</translation>
 <translation id="8168435359814927499">Садржај</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Додај картицу на листу за читање}one{Додај картице на листу за читање}few{Додај картице на листу за читање}other{Додај картице на листу за читање}}</translation>
@@ -6687,6 +6692,7 @@
 <translation id="8260177673299865994">Побољшајте заштиту при преузимању</translation>
 <translation id="8261378640211443080"><ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> не наводи овај додатак и он је можда додат без вашег знања.</translation>
 <translation id="8261506727792406068">Избриши</translation>
+<translation id="8262511836401011407">Прегледајте више наслова страница</translation>
 <translation id="8263149565724023141">Повезане апликације</translation>
 <translation id="8263228331881858381">Приступни кључ је сачуван</translation>
 <translation id="8264024885325823677">Овим подешавањем управља администратор.</translation>
@@ -6810,6 +6816,7 @@
 <translation id="8398877366907290961">Ипак настави</translation>
 <translation id="8399282673057829204">Прикажи лозинку</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Обележивачи}=1{Обележивачи ({SELECTED_ITEMS})}one{Обележивачи ({SELECTED_ITEMS})}few{Обележивачи ({SELECTED_ITEMS})}other{Обележивачи ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Пробајте да преместите картице у страну</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> може да проверава лозинке када их сачувате</translation>
 <translation id="8405118833120731611">{0,plural, =1{Затвори овај профил}one{Затвори овај профил (# прозор)}few{Затвори овај профил (# прозора)}other{Затвори овај профил (# прозора)}}</translation>
 <translation id="8407199357649073301">Ниво евиденције:</translation>

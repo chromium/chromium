@@ -882,6 +882,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="1947136734041527201">Omogućava vam da se prijavljujete na veb-sajtove pomoću naloga koji imate u usluzi za identitet</translation>
 <translation id="1949054568937504107">Popularno u vašem regionu</translation>
 <translation id="1949332606889020901">ID-ovi otkazivanja</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> uživo)</translation>
 <translation id="1949980990364952348">Naziv aplikacije</translation>
 <translation id="1951823516285577843">Pronađi alternativu</translation>
 <translation id="1953626242273481999">Želite da dozvolite daljinsko otklanjanje grešaka?</translation>
@@ -2107,6 +2108,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="3275464924531706548">Skupite <ph name="HEADER" /></translation>
 <translation id="3275778913554317645">Otvori kao prozor</translation>
 <translation id="3277325180914877290">Uvećajte tekst</translation>
+<translation id="3278775704893809168">Neka naslovi stranica budu vidljivi i lako upravljajte grupama kartica tako što ćete preći na vertikalne kartice</translation>
 <translation id="3280237271814976245">Sačuvaj &amp;kao...</translation>
 <translation id="3280243678470289153">Ostani u Chrome-u</translation>
 <translation id="3282210178675490297">Kartica se deli sa aplikacijom <ph name="APP_NAME" /></translation>
@@ -2852,6 +2854,7 @@ Proverite lozinke u bilo kom trenutku u: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="4029556917477724407">Nazad sa stranice <ph name="PAGE_TITLE" /></translation>
 <translation id="4031179711345676612">Mikrofon je dozvoljen</translation>
 <translation id="4031527940632463547">Pristup senzorima je blokiran</translation>
+<translation id="4032175885665689035">Previše kartica?</translation>
 <translation id="4033471457476425443">Dodaj novi folder</translation>
 <translation id="4033963223187371752">Bezbedni sajtovi mogu da ugrade sadržaj, poput slika ili veb-okvira koji nisu bezbedni</translation>
 <translation id="4034824040120875894">Štampač</translation>
@@ -6456,6 +6459,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8018298733481692628">Želite li da izbrišete ovaj profil?</translation>
 <translation id="8018313076035239964">Kontrolišu koje informacije veb-sajtovi mogu da koriste i koji sadržaj mogu da vam prikazuju</translation>
 <translation id="801927266093816478">Upravljajte načinom na koji sajtovi koriste kolačiće i vaše podatke</translation>
+<translation id="8019287756929464919">Neke od ovih funkcija šalju podatke Google-u. Pregledajte relevantna podešavanja za detalje</translation>
 <translation id="802154636333426148">Preuzimanje nije uspelo</translation>
 <translation id="8023133589013344428">Upravljajte jezicima u podešavanjima Chrome OS Flex-a</translation>
 <translation id="8023801379949507775">Ažuriraj dodatke</translation>
@@ -6596,6 +6600,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8163152278172770963">Ne dozvoljavajte sajtovima da automatski ulaze u sliku u slici</translation>
 <translation id="8163708146810922598">najstarije</translation>
 <translation id="8164842729077473463">I dalje ne dozvoljavaj ovom sajtu da koristi identifikatore za puštanje zaštićenog sadržaja</translation>
+<translation id="8165789580595874008">Isprobaj odmah</translation>
 <translation id="8168423969194642240">Sada možete da pregledate pomoću Gemini-ja koji je napravljen za posao. Može da pronađe informacije ili pruži odgovore zasnovane na fajlovima i uslugama organizacije.</translation>
 <translation id="8168435359814927499">Sadržaj</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{Dodaj karticu na listu za čitanje}one{Dodaj kartice na listu za čitanje}few{Dodaj kartice na listu za čitanje}other{Dodaj kartice na listu za čitanje}}</translation>
@@ -6687,6 +6692,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8260177673299865994">Poboljšajte zaštitu pri preuzimanju</translation>
 <translation id="8261378640211443080"><ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> ne navodi ovaj dodatak i on je možda dodat bez vašeg znanja.</translation>
 <translation id="8261506727792406068">Izbriši</translation>
+<translation id="8262511836401011407">Pregledajte više naslova stranica</translation>
 <translation id="8263149565724023141">Povezane aplikacije</translation>
 <translation id="8263228331881858381">Pristupni ključ je sačuvan</translation>
 <translation id="8264024885325823677">Ovim podešavanjem upravlja administrator.</translation>
@@ -6810,6 +6816,7 @@ Datoteka ključa: <ph name="KEY_FILE" />
 <translation id="8398877366907290961">Ipak nastavi</translation>
 <translation id="8399282673057829204">Prikaži lozinku</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{Obeleživači}=1{Obeleživači ({SELECTED_ITEMS})}one{Obeleživači ({SELECTED_ITEMS})}few{Obeleživači ({SELECTED_ITEMS})}other{Obeleživači ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">Probajte da premestite kartice u stranu</translation>
 <translation id="8403807918453631441"><ph name="BRAND" /> može da proverava lozinke kada ih sačuvate</translation>
 <translation id="8405118833120731611">{0,plural, =1{Zatvori ovaj profil}one{Zatvori ovaj profil (# prozor)}few{Zatvori ovaj profil (# prozora)}other{Zatvori ovaj profil (# prozora)}}</translation>
 <translation id="8407199357649073301">Nivo evidencije:</translation>

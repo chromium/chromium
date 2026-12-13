@@ -1400,6 +1400,7 @@
 <translation id="5355191726083956201">Побољшана заштита је укључена</translation>
 <translation id="5359436665022446585">Боље отварање линкова</translation>
 <translation id="536067926684072644">Прикажи обележиваче</translation>
+<translation id="5363863932842622610">Обухвата сајт који можда садржи осетљиве информације</translation>
 <translation id="5364647308446127983">{count,plural, =1{Увоз {count} приступног кључа није успео}one{Увоз {count} приступног кључа није успео}few{Увоз {count} приступна кључа није успео}other{Увоз {count} приступних кључева није успео}}</translation>
 <translation id="5371112366564891538">Повећајте величину текста</translation>
 <translation id="5376135254804080693">Опозови све</translation>
@@ -1880,6 +1881,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6815692190508268848">Примењена су подешавања изгледа</translation>
 <translation id="681631578600400068">Сачувајте возачку дозволу</translation>
 <translation id="6825078212112407882">{count,plural, =1{Обележивач је сачуван на Google налогу, {email}}one{{count} обележивач је сачуван на Google налогу, {email}}few{{count} обележивача су сачувана на Google налогу, {email}}other{{count} обележивача је сачувано на Google налогу, {email}}}</translation>
+<translation id="6825385364789506352">Gemini тренутно не може да доврши задатак. Пробајте поново касније.</translation>
 <translation id="6830728435402077660">Није безбедно</translation>
 <translation id="6831043979455480757">Преведи</translation>
 <translation id="6842136130964845393">Да бисте били сигурни да увек можете да приступате сачуваним лозинкама, потврдите да сте то ви</translation>
