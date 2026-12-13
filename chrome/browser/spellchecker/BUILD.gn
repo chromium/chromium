@@ -195,10 +195,6 @@ if (!is_android) {
       sources += [ "spellcheck_service_browsertest.cc" ]
     }
 
-    if (is_mac) {
-      sources += [ "spell_check_host_chrome_impl_mac_browsertest.cc" ]
-    }
-
     if (is_win) {
       sources += [ "spell_check_host_chrome_impl_win_browsertest.cc" ]
     }
