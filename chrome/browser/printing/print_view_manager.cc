@@ -49,8 +49,10 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/policy/dlp/dlp_content_manager.h"
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/printing/print_attribution.h"
-#endif
+#include "components/tabs/public/tab_interface.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 #include "chrome/browser/enterprise/data_protection/print_utils.h"
@@ -80,6 +82,18 @@ void OnScriptedPrintPreviewReply(
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M162);
   std::move(callback).Run();
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Returns true if `web_contents` is a tab, or is embedded in a tab, of a
+// browser window in locked fullscreen mode, where printing browser commands
+// are disabled.
+bool IsInLockedFullscreenMode(content::WebContents* web_contents) {
+  tabs::TabInterface* tab = tabs::TabInterface::MaybeGetFromContents(
+      web_contents->GetResponsibleWebContents());
+  return tab && platform_util::IsBrowserLockedFullscreen(
+                    tab->GetBrowserWindowInterface());
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 std::string PrintMsgPrintParamsErrorDetails(const mojom::PrintParams& params) {
   std::vector<std::string_view> details;
@@ -312,6 +326,12 @@ void PrintViewManager::RejectPrintPreviewRequestIfRestricted(
   content::WebContents* attribution_contents =
       GetPrintAttributionContents(*web_contents());
   if (!attribution_contents) {
+    std::move(callback).Run(/*should_proceed=*/false);
+    return;
+  }
+  // Do not start print preview while in locked fullscreen mode, where printing
+  // browser commands are disabled.
+  if (IsInLockedFullscreenMode(attribution_contents)) {
     std::move(callback).Run(/*should_proceed=*/false);
     return;
   }

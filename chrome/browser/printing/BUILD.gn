@@ -215,6 +215,7 @@ if (enable_printing) {
         "web_api/web_printing_service_binder.cc",
       ]
       deps += [
+        "//chrome/browser:primitives",
         "//chrome/browser/pdf:pdf_pref_names",
         "//chrome/browser/task_manager",
         "//chrome/browser/ui/webui",

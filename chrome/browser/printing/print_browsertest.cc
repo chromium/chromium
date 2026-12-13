@@ -110,6 +110,13 @@
 #include "sandbox/policy/switches.h"
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "ash/wm/window_pin_util.h"
+#include "chromeos/ui/base/window_pin_type.h"
+#include "ui/aura/window.h"
+#include "ui/base/base_window.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 namespace printing {
 
 using testing::_;
@@ -288,8 +295,68 @@ class TestPrintRenderFrame
   mojo::AssociatedReceiver<mojom::PrintRenderFrame> receiver_{this};
 };
 
+namespace {
+
+// Lives on the UI thread. Records whether `PrintViewManager`'s restriction
+// checks allowed or rejected a print preview request.
+class TestPrintViewManagerWithAllowance : public TestPrintViewManager {
+ public:
+  enum class PrintAllowance {
+    // No checks done yet to determine whether printing is allowed or not.
+    kUnknown,
+    // There are no restrictions/user allowed printing.
+    kAllowed,
+    // There are restrictions or user canceled the printing.
+    kDisallowed,
+  };
+
+  static TestPrintViewManagerWithAllowance* CreateForWebContents(
+      content::WebContents* web_contents) {
+    auto manager =
+        std::make_unique<TestPrintViewManagerWithAllowance>(web_contents);
+    auto* manager_ptr = manager.get();
+    web_contents->SetUserData(PrintViewManager::UserDataKey(),
+                              std::move(manager));
+    return manager_ptr;
+  }
+
+  explicit TestPrintViewManagerWithAllowance(content::WebContents* web_contents)
+      : TestPrintViewManager(web_contents) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    PrintViewManager::SetReceiverImplForTesting(this);
+  }
+  TestPrintViewManagerWithAllowance(const TestPrintViewManagerWithAllowance&) =
+      delete;
+  TestPrintViewManagerWithAllowance& operator=(
+      const TestPrintViewManagerWithAllowance&) = delete;
+  ~TestPrintViewManagerWithAllowance() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    PrintViewManager::SetReceiverImplForTesting(nullptr);
+  }
+
+  PrintAllowance GetPrintAllowance() const {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    return allowance_;
+  }
+
+ private:
+  void PrintPreviewRejectedForTesting() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    TestPrintViewManager::PrintPreviewRejectedForTesting();
+    allowance_ = PrintAllowance::kDisallowed;
+  }
+
+  void PrintPreviewAllowedForTesting() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    TestPrintViewManager::PrintPreviewAllowedForTesting();
+    allowance_ = PrintAllowance::kAllowed;
+  }
+
+  PrintAllowance allowance_ = PrintAllowance::kUnknown;
+};
+
 // Lives on the UI thread.
-class TestPrintViewManagerForDLP : public TestPrintViewManager {
+class TestPrintViewManagerForDLP : public TestPrintViewManagerWithAllowance {
  public:
   // Used to simulate Data Leak Prevention polices and possible user actions.
   enum class RestrictionLevel {
@@ -314,36 +381,14 @@ class TestPrintViewManagerForDLP : public TestPrintViewManager {
     return manager_ptr;
   }
 
-  // Used by the TestPrintViewManagerForDLP to check that the correct action is
-  // taken based on the restriction level.
-  enum class PrintAllowance {
-    // No checks done yet to determine whether printing is allowed or not.
-    kUnknown,
-    // There are no restrictions/user allowed printing.
-    kAllowed,
-    // There are BLOCK restrictions or user canceled the printing.
-    kDisallowed,
-  };
-
   TestPrintViewManagerForDLP(content::WebContents* web_contents,
                              RestrictionLevel restriction_level)
-      : TestPrintViewManager(web_contents),
-        restriction_level_(restriction_level) {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    PrintViewManager::SetReceiverImplForTesting(this);
-  }
+      : TestPrintViewManagerWithAllowance(web_contents),
+        restriction_level_(restriction_level) {}
   TestPrintViewManagerForDLP(const TestPrintViewManagerForDLP&) = delete;
   TestPrintViewManagerForDLP& operator=(const TestPrintViewManagerForDLP&) =
       delete;
-  ~TestPrintViewManagerForDLP() override {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    PrintViewManager::SetReceiverImplForTesting(nullptr);
-  }
-
-  PrintAllowance GetPrintAllowance() const {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    return allowance_;
-  }
+  ~TestPrintViewManagerForDLP() override = default;
 
  private:
   void RejectPrintPreviewRequestIfRestricted(
@@ -362,21 +407,10 @@ class TestPrintViewManagerForDLP : public TestPrintViewManager {
     }
   }
 
-  void PrintPreviewRejectedForTesting() override {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    TestPrintViewManager::PrintPreviewRejectedForTesting();
-    allowance_ = PrintAllowance::kDisallowed;
-  }
-
-  void PrintPreviewAllowedForTesting() override {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-    TestPrintViewManager::PrintPreviewAllowedForTesting();
-    allowance_ = PrintAllowance::kAllowed;
-  }
-
   RestrictionLevel restriction_level_ = RestrictionLevel::kNotSet;
-  PrintAllowance allowance_ = PrintAllowance::kUnknown;
 };
+
+}  // namespace
 
 PrintBrowserTest::WorkerHelper::WorkerHelper(
     base::WeakPtr<PrintBrowserTest> owner)
@@ -1523,6 +1557,104 @@ IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPBlockedWithWindowDotPrint) {
   print_view_manager->WaitUntilPreviewIsShownOrCancelled();
   ASSERT_EQ(print_view_manager->GetPrintAllowance(),
             TestPrintViewManagerForDLP::PrintAllowance::kDisallowed);
+}
+
+IN_PROC_BROWSER_TEST_F(PrintBrowserTest, LockedFullscreenPrintBlocked) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  TestPrintViewManagerWithAllowance* print_view_manager =
+      TestPrintViewManagerWithAllowance::CreateForWebContents(web_contents);
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+  ASSERT_EQ(ash::GetWindowPinType(window),
+            chromeos::WindowPinType::kTrustedPinned);
+
+  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kUnknown);
+  test::StartPrint(web_contents);
+  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
+  EXPECT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kDisallowed);
+
+  ash::UnpinWindow(window);
+}
+
+IN_PROC_BROWSER_TEST_F(PrintBrowserTest,
+                       LockedFullscreenPrintBlockedWithWindowDotPrint) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  TestPrintViewManagerWithAllowance* print_view_manager =
+      TestPrintViewManagerWithAllowance::CreateForWebContents(web_contents);
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+  ASSERT_EQ(ash::GetWindowPinType(window),
+            chromeos::WindowPinType::kTrustedPinned);
+
+  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kUnknown);
+  content::ExecuteScriptAsync(web_contents->GetPrimaryMainFrame(),
+                              "window.print();");
+  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
+  EXPECT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kDisallowed);
+
+  ash::UnpinWindow(window);
+}
+
+IN_PROC_BROWSER_TEST_F(PrintBrowserTest,
+                       PrintAllowedAfterLockedFullscreenExit) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  TestPrintViewManagerWithAllowance* print_view_manager =
+      TestPrintViewManagerWithAllowance::CreateForWebContents(web_contents);
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/true);
+  ASSERT_EQ(ash::GetWindowPinType(window),
+            chromeos::WindowPinType::kTrustedPinned);
+  ash::UnpinWindow(window);
+  ASSERT_EQ(ash::GetWindowPinType(window), chromeos::WindowPinType::kNone);
+
+  test::StartPrint(web_contents);
+  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
+  EXPECT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kAllowed);
+}
+
+IN_PROC_BROWSER_TEST_F(PrintBrowserTest, PrintAllowedInPinnedWindow) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
+
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  TestPrintViewManagerWithAllowance* print_view_manager =
+      TestPrintViewManagerWithAllowance::CreateForWebContents(web_contents);
+
+  aura::Window* window = browser()->GetWindow()->GetNativeWindow();
+  ash::PinWindow(window, /*trusted=*/false);
+  ASSERT_EQ(ash::GetWindowPinType(window), chromeos::WindowPinType::kPinned);
+
+  test::StartPrint(web_contents);
+  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
+  EXPECT_EQ(print_view_manager->GetPrintAllowance(),
+            TestPrintViewManagerWithAllowance::PrintAllowance::kAllowed);
+
+  ash::UnpinWindow(window);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
