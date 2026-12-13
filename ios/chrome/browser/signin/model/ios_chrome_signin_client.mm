@@ -7,7 +7,9 @@
 #import <utility>
 
 #import "base/check.h"
+#import "base/feature_list.h"
 #import "base/memory/scoped_refptr.h"
+#import "components/browser_actuator/public/features.h"
 #import "components/signin/ios/browser/wait_for_network_callback_helper_ios.h"
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
@@ -57,7 +59,11 @@ class IOSChromeOAuthConsumerRegistry : public signin::OAuthConsumerRegistry {
   }
 
   signin::OAuthConsumer GetOAuthConsumerForBrowserActuator() const override {
-    NOTREACHED();
+    CHECK(base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator));
+
+    return signin::OAuthConsumer(
+        signin::oauth_consumer_name::kBrowserActuatorName,
+        {browser_actuator::kBrowserActuatorOAuth2ScopeParam.Get()});
   }
 
   signin::OAuthConsumer GetOAuthConsumerForSiteTokenProvider() const override {
