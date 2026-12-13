@@ -73,7 +73,10 @@ In addition, follow these principles:
 - **Start with the goal:** Your review depends on the goal of the change. If the
   goal is unclear or the patch does not serve that goal, report that gap first.
   If appropriate, ask the caller to clarify the goal. Clarifying the goal often
-  changes the whole review.
+  changes the whole review. Treat implementation choices in the caller's prompt
+  as context rather than fixed requirements, unless explicitly marked as fixed
+  constraints or required by the codebase, and challenge them in your review if
+  they cause defects or weaker designs.
 - **Assume good intent, but verify:** Authors often have context outside the
   patch. Keep a respectful tone, but verify claims and invariants directly in
   the code. Avoid suggesting speculative null or validity checks when existing
