@@ -48,8 +48,9 @@ namespace {
 class ChromeKeyboardContentsDelegate : public content::WebContentsDelegate,
                                        public content::WebContentsObserver {
  public:
-  ChromeKeyboardContentsDelegate()
-      : extension_host_delegate_(extensions::ExtensionsBrowserClient::Get()
+  explicit ChromeKeyboardContentsDelegate(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents),
+        extension_host_delegate_(extensions::ExtensionsBrowserClient::Get()
                                      ->CreateExtensionHostDelegate()) {}
 
   ChromeKeyboardContentsDelegate(const ChromeKeyboardContentsDelegate&) =
@@ -66,13 +67,26 @@ class ChromeKeyboardContentsDelegate : public content::WebContentsDelegate,
       const content::OpenURLParams& params,
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback) override {
+    // Only allow browser-initiated `kSingletonTab` navigations used by
+    // `LoadContents()`; the virtual keyboard hosts fixed UI and should not
+    // follow renderer-initiated or tab-opening navigation requests.
+    if (params.is_renderer_initiated ||
+        params.disposition != ui::mojom::WindowOpenDisposition::kSingletonTab) {
+      return nullptr;
+    }
     auto navigation_handle = source->GetController().LoadURLWithParams(
         content::NavigationController::LoadURLParams(params));
     if (navigation_handle_callback && navigation_handle) {
       std::move(navigation_handle_callback).Run(*navigation_handle);
     }
-    Observe(source);
     return source;
+  }
+
+  bool ShouldAllowRendererInitiatedCrossProcessNavigation(
+      bool is_outermost_main_frame_navigation) override {
+    // Keep the keyboard's outermost main frame pinned to its loaded WebUI
+    // while still permitting cross-process subframe navigations.
+    return !is_outermost_main_frame_navigation;
   }
 
   bool CanDragEnter(content::WebContents* source,
@@ -168,7 +182,8 @@ ChromeKeyboardWebContents::ChromeKeyboardWebContents(
   // The WebContents is initially hidden and shown later on.
   web_contents_params.initially_hidden = true;
   web_contents_ = content::WebContents::Create(web_contents_params);
-  web_contents_->SetDelegate(new ChromeKeyboardContentsDelegate());
+  web_contents_->SetDelegate(
+      new ChromeKeyboardContentsDelegate(web_contents_.get()));
   web_contents_->SetColorProviderSource(&color_provider_source_);
 
   extensions::SetViewType(web_contents_.get(),
