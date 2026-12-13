@@ -220,6 +220,7 @@ if (!is_android) {
       ":tab_strip_model_observer",
       "//base",
       "//components/tab_groups",
+      "//ui/base",
       "//ui/base/unowned_user_data",
       "//ui/color:color_headers",
       "//ui/gfx/range",
@@ -263,7 +264,12 @@ if (!is_android) {
       "//chrome/common",
       "//components/saved_tab_groups/internal:tab_group_sync_bridge",
       "//components/tab_groups",
+      "//extensions/buildflags",
     ]
+
+    if (enable_extensions_core) {
+      deps += [ "//chrome/browser/agents" ]
+    }
   }
 
   source_set("tab_model") {
@@ -1259,6 +1265,14 @@ if (!is_android) {
     ]
     if (is_chromeos) {
       deps += [ "//chrome/browser/lifetime" ]
+    }
+    if (enable_extensions_core) {
+      sources += [ "tab_group_data_unittest.cc" ]
+      deps += [
+        "//chrome/browser/agents",
+        "//chrome/common:chrome_features",
+        "//ui/gfx:test_support",
+      ]
     }
   }
 }

@@ -19,6 +19,7 @@
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
+#include "ui/base/models/image_model.h"
 #include "url/gurl.h"
 
 namespace tabs {
@@ -53,6 +54,7 @@ struct TabGroupData {
 
   bool needs_attention = false;
   bool is_sharing_group = false;
+  ui::ImageModel agent_icon;
   std::vector<TabGroupTabData> tab_data;
   tab_groups::TabGroupVisualData visual_data;
   int num_tabs_in_group = 0;
@@ -79,10 +81,13 @@ class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
   void OnAttentionStateChanged() override;
 
  private:
+  class AgentIconObserver;
   class TabDataObserver;
 
   void OnTabDataChanged();
+  void OnAgentIconChanged();
   bool RefreshTabData();
+  bool RefreshAgentIcon();
   bool IsTabGroupShared();
 
   void OnGroupChanged();
@@ -91,6 +96,7 @@ class TabGroupDataObserver : public TabGroupAttentionIndicator::Observer {
   raw_ptr<TabGroup> tab_group_;
   std::unordered_map<TabInterface*, std::unique_ptr<TabDataObserver>>
       tab_data_observers_;
+  std::unique_ptr<AgentIconObserver> agent_icon_observer_;
   base::RepeatingClosureList tab_group_data_changed_callback_list_;
   TabGroupData tab_group_data_;
   base::ScopedObservation<TabGroupAttentionIndicator,
