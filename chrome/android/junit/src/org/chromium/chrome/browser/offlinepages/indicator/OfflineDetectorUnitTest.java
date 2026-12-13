@@ -31,6 +31,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ApplicationState;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -40,7 +41,9 @@ import org.chromium.chrome.browser.net.connectivitydetector.ConnectivityDetector
 /** Unit tests for {@link OfflineDetector}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class OfflineDetectorUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private ConnectivityDetector mConnectivityDetector;
     @Mock private Handler mHandler;
 
