@@ -3591,6 +3591,10 @@ test("content_unittests") {
     ]
   }
 
+  if (enable_library_cdms || is_win) {
+    sources += [ "../browser/media/service_factory_unittest.cc" ]
+  }
+
   if (enable_screen_ai_service) {
     sources += [
       "../renderer/accessibility/annotations/ax_canvas_annotator_unittest.cc",

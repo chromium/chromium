@@ -6,18 +6,24 @@
 
 #include <map>
 #include <string>
+#include <tuple>
+#include <type_traits>
 #include <utility>
 
+#include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/no_destructor.h"
 #include "base/threading/sequence_local_storage_slot.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/service_process_host.h"
 #include "content/public/common/content_client.h"
-#include "media/base/cdm_context.h"
 #include "media/base/media_switches.h"
 #include "media/cdm/cdm_type.h"
 #include "media/media_buildflags.h"
@@ -143,13 +149,22 @@ void RegisterGpuInfoObserver(
 // disconnect and effectively kill it.
 constexpr auto kServiceIdleTimeout = base::Seconds(5);
 
-// Services are keyed on CDM type, user profile and site URL. Note that site
-// is not normal URL nor origin. See chrome/browser/site_isolation for details.
-using ServiceKey = std::tuple<media::CdmType, const BrowserContext*, GURL>;
+// Services are keyed on CDM type, user profile token, and site URL. Note that
+// site is not normal URL nor origin. See chrome/browser/site_isolation for
+// details. A null token represents global (profile-independent) services.
+using ServiceKey = std::tuple<media::CdmType, base::UnguessableToken, GURL>;
+
+// Returns the unique token for `browser_context`, or a null token if
+// `browser_context` is null (i.e., for global, profile-independent services).
+const base::UnguessableToken& GetBrowserContextId(
+    BrowserContext* browser_context) {
+  return browser_context ? browser_context->UniqueToken()
+                         : base::UnguessableToken::Null();
+}
 
 std::ostream& operator<<(std::ostream& os, const ServiceKey& key) {
-  return os << "{" << std::get<0>(key).ToString() << ", " << std::get<1>(key)
-            << ", " << std::get<2>(key) << "}";
+  return os << "{" << std::get<0>(key).ToString() << ", "
+            << std::get<1>(key).ToString() << ", " << std::get<2>(key) << "}";
 }
 
 template <typename T>
@@ -176,6 +191,26 @@ void InitializeBroker(
                                base::BindOnce(&RegisterGpuInfoObserver));
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+// Holds the test-only binder installed by
+// `OverrideCdmServiceBrokerBinderForTesting()`. Always null in production.
+CdmServiceBrokerBinder& GetCdmServiceBrokerBinderOverride() {
+  static base::NoDestructor<CdmServiceBrokerBinder> binder;
+  return *binder;
+}
+
+template <typename BrokerType>
+void LaunchBroker(mojo::PendingReceiver<BrokerType> receiver,
+                  ServiceProcessHost::Options options) {
+  if constexpr (std::is_same_v<BrokerType, media::mojom::CdmServiceBroker>) {
+    // Allow tests to intercept launching the CdmServiceBroker utility process.
+    if (auto& binder = GetCdmServiceBrokerBinderOverride()) {
+      binder.Run(std::move(receiver));
+      return;
+    }
+  }
+  ServiceProcessHost::Launch(std::move(receiver), std::move(options));
+}
 
 // A map hosts all service remotes, each of which corresponds to one service
 // process. There should be only one instance of this class stored in
@@ -216,6 +251,7 @@ ServiceMap<T>& GetServiceMap() {
 // Erases the service instance identified by `key`.
 template <typename T>
 void EraseCdmService(const ServiceKey& key) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
   DVLOG(2) << __func__ << ": key=" << key;
   GetServiceMap<T>().EraseRemote(key);
 }
@@ -228,8 +264,9 @@ T& GetService(const media::CdmType& cdm_type,
               const GURL& site,
               const std::string& service_name,
               const base::FilePath& cdm_path) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
   // The service is always per CDM type, per user profile and per site.
-  ServiceKey key = {cdm_type, browser_context, site};
+  ServiceKey key = {cdm_type, GetBrowserContextId(browser_context), site};
   DVLOG(2) << __func__ << ": key=" << key;
 
   // Generate the service display name.
@@ -251,8 +288,7 @@ T& GetService(const media::CdmType& cdm_type,
     if (base::FeatureList::IsEnabled(media::kCdmProcessPriorityElevation)) {
       options.WithPriority(base::Process::Priority::kUserBlocking);
     }
-    ServiceProcessHost::Launch(broker_remote.BindNewPipeAndPassReceiver(),
-                               options.Pass());
+    LaunchBroker(broker_remote.BindNewPipeAndPassReceiver(), options.Pass());
 
     // Initialize the broker if necessary.
     InitializeBroker(broker_remote);
@@ -291,7 +327,8 @@ media::mojom::CdmService& GetCdmService(BrowserContext* browser_context,
 void ResetCdmService(BrowserContext* browser_context,
                      const GURL& site,
                      const media::CdmType& cdm_type) {
-  EraseCdmService<media::mojom::CdmService>({cdm_type, browser_context, site});
+  EraseCdmService<media::mojom::CdmService>(
+      {cdm_type, GetBrowserContextId(browser_context), site});
 }
 
 #if BUILDFLAG(IS_WIN)
@@ -307,8 +344,16 @@ media::mojom::MediaFoundationService& GetMediaFoundationService(
 void ResetMediaFoundationService(BrowserContext* browser_context,
                                  const GURL& site) {
   EraseCdmService<media::mojom::MediaFoundationService>(
-      {media::CdmType(), browser_context, site});
+      {media::CdmType(), GetBrowserContextId(browser_context), site});
 }
 #endif  // BUILDFLAG(IS_WIN)
+
+base::AutoReset<CdmServiceBrokerBinder>
+OverrideCdmServiceBrokerBinderForTesting(  // IN-TEST
+    CdmServiceBrokerBinder binder) {
+  CHECK_IS_TEST();
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  return {&GetCdmServiceBrokerBinderOverride(), std::move(binder)};
+}
 
 }  // namespace content
