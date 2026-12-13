@@ -815,6 +815,10 @@ public final class ChromePreferenceKeys {
     // If the toolbar should be shown on top.
     public static final String TOOLBAR_TOP_ANCHORED = "Chrome.Toolbar.TopAnchored";
 
+    /** Whether the unused most visited tiles cache directory was deleted. */
+    public static final String TOP_SITES_CACHE_REMOVED =
+            "Chrome.MostVisitedTiles.TopSitesCacheRemoved";
+
     public static final String TWA_DISCLOSURE_ACCEPTED_PACKAGES =
             "trusted_web_activity_disclosure_accepted_packages";
     public static final String TWA_DISCLOSURE_SEEN_PACKAGES =
@@ -1098,6 +1102,7 @@ public final class ChromePreferenceKeys {
                 TIPS_NOTIFICATIONS_OPT_IN_PROMO_SHOW_COUNT,
                 TIPS_NOTIFICATIONS_OPT_IN_PROMO_LAST_SHOWN_TIMESTAMP,
                 TOOLBAR_TOP_ANCHORED,
+                TOP_SITES_CACHE_REMOVED,
                 TWA_DISCLOSURE_SEEN_PACKAGES,
                 UMA_ON_POSTCREATE_COUNTER,
                 UMA_ON_RESUME_COUNTER,
