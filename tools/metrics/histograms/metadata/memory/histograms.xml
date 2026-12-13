@@ -3929,13 +3929,14 @@ chromium-metrics-reviews@google.com.
   </token>
 </histogram>
 
-<histogram name="Memory.{Type}.Renderer.AreAllPagesFrozen"
+<histogram name="Memory.{Type}.Renderer.AreAllPagesFrozen2"
     enum="BooleanAreAllPagesFrozen" expires_after="2027-06-21">
   <owner>thiabaud@google.com</owner>
   <owner>lizeb@google.com</owner>
   <summary>
     Whether all pages in the renderer are frozen. Recorded right before we begin
-    self-compaction.
+    {Type}. Replaces the previous AreAllPagesFrozen histogram, which always
+    recorded to the SelfCompact2 variant.
   </summary>
   <token key="Type" variants="CompactionType"/>
 </histogram>

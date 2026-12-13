@@ -7,6 +7,9 @@
 #include <errno.h>
 #include <sys/mman.h>
 
+#include <string_view>
+#include <utility>
+
 #include "base/android/pre_freeze_background_memory_trimmer.h"
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -79,9 +82,9 @@ SelfCompactionManager& SelfCompactionManager::Instance() {
 
 // static
 void SelfCompactionManager::SetOnStartSelfCompactionCallback(
-    base::RepeatingClosure callback) {
+    base::RepeatingCallback<void(std::string_view)> callback) {
   base::AutoLock locker(lock());
-  Instance().on_self_compact_callback_ = callback;
+  Instance().on_self_compact_callback_ = std::move(callback);
 }
 
 // static
@@ -116,9 +119,10 @@ base::TimeDelta SelfCompactionManager::GetDelayBetweenCompaction() {
   return base::Milliseconds(base::RandIntInclusive(100, 300));
 }
 
-void SelfCompactionManager::MaybeRunOnSelfCompactCallback() {
+void SelfCompactionManager::MaybeRunOnSelfCompactCallback(
+    std::string_view metric_prefix) {
   if (on_self_compact_callback_) {
-    on_self_compact_callback_.Run();
+    on_self_compact_callback_.Run(metric_prefix);
   }
 }
 
@@ -229,7 +233,7 @@ void SelfCompactionManager::StartCompaction(
     process_compacted_metadata_.emplace(
         "PreFreezeBackgroundMemoryTrimmer.ProcessCompacted",
         /*is_compacted=*/1, base::SampleMetadataScope::kProcess);
-    MaybeRunOnSelfCompactCallback();
+    MaybeRunOnSelfCompactCallback(state->metric_prefix_);
   }
   metric->RecordBeforeMetrics();
   MaybePostCompactionTask(std::move(state), std::move(metric));

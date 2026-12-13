@@ -9,6 +9,8 @@
 #include <sys/utsname.h>
 
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/android/application_status_listener.h"
 #include "base/android/self_compaction_manager.h"
@@ -16,6 +18,8 @@
 #include "base/compiler_specific.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_file.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/page_size.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
@@ -173,6 +177,11 @@ class PreFreezeSelfCompactionTest : public testing::Test {
 
   std::optional<ByteSize> CompactRegion(debug::MappedMemoryRegion region) {
     return SelfCompactionManager::CompactRegion(region);
+  }
+
+  void StartCompaction(
+      std::unique_ptr<SelfCompactionManager::CompactionState> state) {
+    SelfCompactionManager::Instance().StartCompaction(std::move(state));
   }
 
   // |size| is in bytes.
@@ -1191,6 +1200,21 @@ TEST_F(PreFreezeSelfCompactionTest, OnSelfFreezeCancel) {
       task_environment_.NextMainThreadPendingTaskDelay());
 
   EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), 0u);
+}
+
+TEST_P(PreFreezeSelfCompactionTestWithParam, OnStartSelfCompactionCallback) {
+  std::string recorded_prefix;
+  SelfCompactionManager::SetOnStartSelfCompactionCallback(base::BindRepeating(
+      [](std::string* out, std::string_view prefix) { *out = prefix; },
+      base::Unretained(&recorded_prefix)));
+
+  const auto triggered_at = base::TimeTicks::Now();
+  auto state = GetState(triggered_at);
+  StartCompaction(std::move(state));
+
+  EXPECT_EQ(recorded_prefix, GetMetricName(""));
+
+  SelfCompactionManager::SetOnStartSelfCompactionCallback(base::NullCallback());
 }
 
 TEST_F(PreFreezeBackgroundMemoryTrimmerTest,

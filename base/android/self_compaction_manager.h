@@ -62,10 +62,13 @@ class BASE_EXPORT SelfCompactionManager {
   static void MaybeCancelCompaction(
       CompactCancellationReason cancellation_reason) LOCKS_EXCLUDED(lock());
 
-  // The callback runs in the thread pool. The caller cannot make any thread
-  // safety assumptions for the callback execution (e.g. it could run
-  // concurrently with the thread that registered it).
-  static void SetOnStartSelfCompactionCallback(base::RepeatingClosure callback)
+  // The callback runs in the thread pool and receives the histogram prefix for
+  // the compaction being started (e.g. "Memory.SelfCompact2.Renderer."). The
+  // caller cannot make any thread safety assumptions for the callback
+  // execution (e.g. it could run concurrently with the thread that registered
+  // it).
+  static void SetOnStartSelfCompactionCallback(
+      base::RepeatingCallback<void(std::string_view)> callback)
       LOCKS_EXCLUDED(lock());
 
   class CompactionMetric final : public RefCountedThreadSafe<CompactionMetric> {
@@ -198,7 +201,8 @@ class BASE_EXPORT SelfCompactionManager {
   static std::optional<ByteSize> CompactRegion(
       debug::MappedMemoryRegion region);
 
-  void MaybeRunOnSelfCompactCallback() EXCLUSIVE_LOCKS_REQUIRED(lock());
+  void MaybeRunOnSelfCompactCallback(std::string_view metric_prefix)
+      EXCLUSIVE_LOCKS_REQUIRED(lock());
 
   static void ResetCompactionForTesting() LOCKS_EXCLUDED(lock());
   static std::unique_ptr<CompactionState> GetSelfCompactionStateForTesting(
@@ -232,7 +236,8 @@ class BASE_EXPORT SelfCompactionManager {
   // being cancelled). Used to record metrics.
   base::TimeTicks compaction_last_finished_ GUARDED_BY(lock()) =
       base::TimeTicks::Min();
-  base::RepeatingClosure on_self_compact_callback_ GUARDED_BY(lock());
+  base::RepeatingCallback<void(std::string_view)> on_self_compact_callback_
+      GUARDED_BY(lock());
   std::optional<base::ScopedSampleMetadata> process_compacted_metadata_
       GUARDED_BY(lock());
 };

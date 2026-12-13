@@ -73,9 +73,13 @@
 #include "v8/include/v8.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include <string>
+#include <string_view>
+
 #include "base/android/self_compaction_manager.h"
 #include "base/functional/callback_forward.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #endif
@@ -2583,15 +2587,17 @@ void MainThreadSchedulerImpl::OnPageFrozen(
   base::android::SelfCompactionManager::SetOnStartSelfCompactionCallback(
       base::BindRepeating(
           [](scoped_refptr<base::SequencedTaskRunner> task_runner,
-             base::WeakPtr<MainThreadSchedulerImpl> s) {
+             base::WeakPtr<MainThreadSchedulerImpl> s,
+             std::string_view metric_prefix) {
             task_runner->PostTask(
                 FROM_HERE,
                 base::BindOnce(
-                    [](base::WeakPtr<MainThreadSchedulerImpl> s) {
+                    [](base::WeakPtr<MainThreadSchedulerImpl> s,
+                       std::string metric_name) {
                       s->memory_purge_manager_.RecordAreAllPagesFrozenMetric(
-                          "Memory.SelfCompact2.Renderer.AreAllPagesFrozen");
+                          metric_name);
                     },
-                    s));
+                    s, base::StrCat({metric_prefix, "AreAllPagesFrozen2"})));
           },
           base::SequencedTaskRunner::GetCurrentDefault(),
           // |memory_purge_manager_| is a member of |this|, and will be deleted
