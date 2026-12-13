@@ -4,6 +4,7 @@
 
 #include "android_webview/browser/aw_contents.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <limits>
@@ -142,6 +143,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/skia/include/core/SkPicture.h"
+#include "ui/android/view_android.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -1156,11 +1158,36 @@ void AwContents::OnSizeChanged(JNIEnv* env, int w, int h, int ow, int oh) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   gfx::Size size(w, h);
   web_contents_->GetNativeView()->OnPhysicalBackingSizeChanged(size);
-  web_contents_->GetNativeView()->OnSizeChanged(w, h);
+  web_contents_->GetNativeView()->OnSizeChanged(w, GetLayoutHeight(h));
   browser_view_renderer_.OnSizeChanged(w, h);
   AwBrowserProcess::GetInstance()
       ->visibility_metrics_logger()
       ->ClientVisibilityChanged(this);
+}
+
+void AwContents::OnTopControlsLayoutChanged(JNIEnv* env) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  ui::ViewAndroid* view = web_contents_->GetNativeView();
+  const gfx::Size size = browser_view_renderer_.size();
+  view->OnSizeChanged(size.width(), GetLayoutHeight(size.height()));
+  view->OnBrowserControlsHeightChanged();
+}
+
+void AwContents::SetTopControlsVisibleHeight(JNIEnv* env, int visible_height) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  browser_view_renderer_.SetTopControlsVisibleHeight(visible_height);
+}
+
+int AwContents::GetLayoutHeight(int view_height) const {
+  // The page gives up the space under the app's top controls for as long as
+  // they are fully shown.
+  if (!web_contents_delegate_ ||
+      !web_contents_delegate_->DoBrowserControlsShrinkRendererSize(
+          web_contents_.get())) {
+    return view_height;
+  }
+  return std::max(0,
+                  view_height - web_contents_delegate_->GetTopControlsHeight());
 }
 
 void AwContents::SetViewVisibility(JNIEnv* env, bool visible) {

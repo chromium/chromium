@@ -173,6 +173,8 @@ class AwContents : public FindHelper::Listener,
   base::android::ScopedJavaLocalRef<jbyteArray> GetCertificate(JNIEnv* env);
   void UpdateLastHitTestData(JNIEnv* env);
   void OnSizeChanged(JNIEnv* env, int w, int h, int ow, int oh);
+  void OnTopControlsLayoutChanged(JNIEnv* env);
+  void SetTopControlsVisibleHeight(JNIEnv* env, int visible_height);
   void SetViewVisibility(JNIEnv* env, bool visible);
   void SetWindowVisibility(JNIEnv* env, bool visible);
   void SetIsPaused(JNIEnv* env, bool paused);
@@ -415,6 +417,9 @@ class AwContents : public FindHelper::Listener,
   void SetDipScaleInternal(float dip_scale);
 
   void UpdateAwRenderProcessAssociation();
+
+  // The height that the page is laid out for in a view of `view_height`.
+  int GetLayoutHeight(int view_height) const;
 
   JavaObjectWeakGlobalRef java_ref_;
   BrowserViewRenderer browser_view_renderer_;  // Must outlive |web_contents_|.

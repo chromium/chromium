@@ -341,6 +341,16 @@ class AwWebContentsDelegateAdapter extends AwWebContentsDelegate {
     }
 
     @Override
+    public int getTopControlsHeight() {
+        return mAwContents.getTopInsetsController().getTopControlsHeight();
+    }
+
+    @Override
+    public boolean controlsResizeView() {
+        return mAwContents.getTopInsetsController().controlsResizeView();
+    }
+
+    @Override
     public void loadingStateChanged() {
         mContentsClient.updateTitle(mAwContents.getTitle(), false);
     }

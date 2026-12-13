@@ -346,6 +346,7 @@ if (_is_default_toolchain) {
       "java/src/org/chromium/android_webview/AwSettings.java",
       "java/src/org/chromium/android_webview/AwSupportLibIsomorphic.java",
       "java/src/org/chromium/android_webview/AwThreadUtils.java",
+      "java/src/org/chromium/android_webview/AwTopInsetsController.java",
       "java/src/org/chromium/android_webview/AwTracingController.java",
       "java/src/org/chromium/android_webview/AwViewAndroidDelegate.java",
       "java/src/org/chromium/android_webview/AwViewMethods.java",
