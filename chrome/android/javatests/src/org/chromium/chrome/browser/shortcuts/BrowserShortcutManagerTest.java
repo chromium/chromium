@@ -252,7 +252,7 @@ public class BrowserShortcutManagerTest {
 
     @Test
     @SmallTest
-    public void testShouldIgnoreKeyEvent_TvAndNonAlphabeticF1() {
+    public void testShouldIgnoreKeyEvent_TvAndNonAlphabeticFunctionKeys() {
         assertTrue(
                 BrowserShortcutManager.shouldIgnoreKeyEvent(
                         new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_TV)));
@@ -264,6 +264,13 @@ public class BrowserShortcutManagerTest {
         assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_F1, 0));
         assertFalse(handleKeyDown(KeyEvent.KEYCODE_F1, 0));
         verify(mCommandDelegate, never()).executeCommand(ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD);
+        assertTrue(
+                BrowserShortcutManager.shouldIgnoreKeyEvent(
+                        new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_F11)));
+        assertEquals(NOT_HANDLED, preHandleKey(ACTION_DOWN, KeyEvent.KEYCODE_F11, 0));
+        assertFalse(handleKeyDown(KeyEvent.KEYCODE_F11, 0));
+        verify(mCommandDelegate, never()).executeCommand(ChromeCommandIds.FULLSCREEN);
+
         KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
         when(mCommandDelegate.executeCommand(ChromeCommandIds.HELP_PAGE_VIA_KEYBOARD))
                 .thenReturn(true);
@@ -271,6 +278,11 @@ public class BrowserShortcutManagerTest {
                 BrowserShortcutManager.shouldIgnoreKeyEvent(
                         new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_F1)));
         assertTrue(handleKeyDown(KeyEvent.KEYCODE_F1, 0));
+        when(mCommandDelegate.executeCommand(ChromeCommandIds.FULLSCREEN)).thenReturn(true);
+        assertFalse(
+                BrowserShortcutManager.shouldIgnoreKeyEvent(
+                        new KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_F11)));
+        assertTrue(handleKeyDown(KeyEvent.KEYCODE_F11, 0));
     }
 
     @Test

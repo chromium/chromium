@@ -83,6 +83,7 @@ import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
 import org.chromium.chrome.browser.compositor.layouts.LayoutManagerImpl;
 import org.chromium.chrome.browser.flags.ActivityType;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.fullscreen.FullscreenManager;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.media.FullscreenVideoPictureInPictureController;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -150,6 +151,7 @@ public class ChromeActivityUnitTest {
     @Mock FullscreenVideoPictureInPictureController mFullscreenVideoPictureInPictureController;
     @Mock PictureInPictureUiState mPictureInPictureUiState;
     @Mock ExclusiveAccessManager mExclusiveAccessManager;
+    @Mock FullscreenManager mFullscreenManager;
     @Mock EnterpriseInfo mEnterpriseInfo;
     @Mock UkmRecorder.Natives mUkmRecorderJniMock;
     @Mock WebDistillerUrlUtilsJni mWebDistillerUrlUtilsJni;
@@ -376,6 +378,11 @@ public class ChromeActivityUnitTest {
         @Override
         public boolean didFinishNativeInitialization() {
             return mNativeInitialized;
+        }
+
+        @Override
+        public FullscreenManager getFullscreenManager() {
+            return mFullscreenManager;
         }
 
         @Override
@@ -1201,10 +1208,16 @@ public class ChromeActivityUnitTest {
         assertFalse(
                 chromeActivity.dispatchKeyEvent(
                         new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F1)));
+        assertFalse(
+                chromeActivity.dispatchKeyEvent(
+                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11)));
         KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
         assertTrue(
                 chromeActivity.dispatchKeyEvent(
                         new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F1)));
+        assertTrue(
+                chromeActivity.dispatchKeyEvent(
+                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11)));
 
         chromeActivity.mConsumeOnKeyDown = false;
         assertFalse(
@@ -1273,5 +1286,24 @@ public class ChromeActivityUnitTest {
         assertEquals(
                 KeyEventPreHandleResult.NOT_HANDLED,
                 chromeActivity.preHandleKeyboardEvent(searchDown));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING)
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testHandleKeyboardEvent_LegacyIgnoresNonAlphabeticF11() {
+        TestChromeActivity chromeActivity = new TestChromeActivity();
+        chromeActivity.mNativeInitialized = true;
+        chromeActivity.mConsumeOnKeyDown = true;
+
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
+        assertFalse(
+                chromeActivity.handleKeyboardEvent(
+                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11)));
+
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
+        assertTrue(
+                chromeActivity.handleKeyboardEvent(
+                        new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_F11)));
     }
 }

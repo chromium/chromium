@@ -1336,6 +1336,9 @@ public class KeyboardShortcuts {
         if (event.getRepeatCount() != 0 || KeyEvent.isModifierKey(keyCode)) {
             return false;
         }
+        if (BrowserShortcutManager.shouldIgnoreKeyEvent(event)) {
+            return false;
+        }
         if (keyCode == KeyEvent.KEYCODE_MENU) {
             if (KeyboardUtils.getMetaState(event) == NO_MODIFIER
                     && ContentFeatureMap.isEnabled(BlinkFeatures.ANDROID_KEYBOARD_CONTEXT_MENU)) {

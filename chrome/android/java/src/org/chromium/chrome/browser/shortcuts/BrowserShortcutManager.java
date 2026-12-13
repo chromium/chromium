@@ -58,7 +58,8 @@ public class BrowserShortcutManager {
 
     /**
      * Returns whether {@code event} must be left unhandled by Chrome so the Android system can
-     * process it (TV/AV mode keys and non-alphabetic {@link KeyEvent#KEYCODE_F1}).
+     * process it (TV/AV mode keys and non-alphabetic {@link KeyEvent#KEYCODE_F1} and {@link
+     * KeyEvent#KEYCODE_F11}).
      *
      * @param event The incoming key event.
      * @return {@code true} if Chrome should leave {@code event} unhandled.
@@ -76,7 +77,10 @@ public class BrowserShortcutManager {
                     KeyEvent.KEYCODE_TV_POWER,
                     KeyEvent.KEYCODE_WINDOW ->
                     true;
-            case KeyEvent.KEYCODE_F1 -> !KeyEventUtils.isFromAlphabeticKeyboard(event);
+            // Ignore F1/F11 from non-alphabetic input devices (e.g. OEM phone hardware buttons
+            // mapped to function keycodes) while preserving real alphabetic keyboard shortcuts.
+            case KeyEvent.KEYCODE_F1, KeyEvent.KEYCODE_F11 ->
+                    !KeyEventUtils.isFromAlphabeticKeyboard(event);
             default -> false;
         };
     }

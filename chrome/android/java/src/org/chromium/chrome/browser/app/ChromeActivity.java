@@ -2469,8 +2469,10 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                             getFullscreenManager(),
                             /* menuOrKeyboardActionController= */ this,
                             /* context= */ this);
-            if (Boolean.TRUE.equals(dispatchResult)) {
-                return true;
+            // Return early for both handled (true) and explicitly ignored (false) events so
+            // ignored keys (e.g. non-alphabetic F1/F11) do not fall through to onKeyDown().
+            if (dispatchResult != null) {
+                return dispatchResult;
             }
         }
 

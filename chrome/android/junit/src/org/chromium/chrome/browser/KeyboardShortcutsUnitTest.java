@@ -426,6 +426,7 @@ public class KeyboardShortcutsUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testToggleImmersive_F11_EntersInOnKeyDownAndExitsInDispatchWhenFullscreen() {
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
         KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);
         doReturn(true)
                 .when(mController)
@@ -489,8 +490,41 @@ public class KeyboardShortcutsUnitTest {
     }
 
     @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
+    @DisableFeatures(UiAndroidFeatures.ANDROID_UNIFIED_KEYBOARD_SHORTCUTS)
+    public void testToggleImmersive_F11_IgnoredForNonAlphabeticKeyboard() {
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(false);
+        KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);
+
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(false);
+        assertEquals(
+                Boolean.FALSE,
+                KeyboardShortcuts.dispatchKeyEvent(
+                        event,
+                        /* uiInitialized= */ true,
+                        mFullscreenManager,
+                        mController,
+                        ApplicationProvider.getApplicationContext()));
+        assertFalse(onKeyDown(event));
+
+        when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
+        assertEquals(
+                Boolean.FALSE,
+                KeyboardShortcuts.dispatchKeyEvent(
+                        event,
+                        /* uiInitialized= */ true,
+                        mFullscreenManager,
+                        mController,
+                        ApplicationProvider.getApplicationContext()));
+        assertFalse(onKeyDown(event));
+
+        verify(mController, never()).onMenuOrKeyboardAction(anyInt(), anyBoolean());
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.ANDROID_ZOOM_IMMERSIVE)
     public void testToggleImmersive_F11_DisabledWhenFeatureOff() {
+        KeyEventUtils.setIsFromAlphabeticKeyboardForTesting(true);
         KeyEvent event = createKeyEvent(KeyEvent.KEYCODE_F11, /* metaState= */ 0);
         when(mFullscreenManager.getPersistentFullscreenMode()).thenReturn(true);
 
