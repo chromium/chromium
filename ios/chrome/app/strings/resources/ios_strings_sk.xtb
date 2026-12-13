@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">Obrázky sa nepodarilo načítať</translation>
 <translation id="3565930036634619844">Karta. <ph name="TAB_INDEX" /> z <ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Uložiť inak</translation>
+<translation id="3570112771874223231">Obsah stránky a webové adresy, ktoré bude Gemini používať počas vykonávania úlohy, sa budú zdieľať s Googlom a môžu byť skontrolované z hľadiska bezpečnosti.</translation>
 <translation id="3572607909481582402">Vo vašom účte Google</translation>
 <translation id="3575234738189584619">Vyhľadávať pomocou funkcie Lens</translation>
 <translation id="3575426792457739946">Tento zoznam obsahuje všetky načítané profily.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Spravovať skupinu</translation>
 <translation id="4172051516777682613">Vždy zobraziť</translation>
 <translation id="417273154673973994">{count,plural, =1{Bola zavretá a uložená 1 skupina kariet}few{Boli zavreté a uložené {count} skupiny kariet}many{{count} tab groups closed and saved}other{Bolo zavretých a uložených {count} skupín kariet}}</translation>
+<translation id="4173129130568053653">Gemini vám môže pomôcť rezervovať stretnutia, vytvoriť nákupné košíky alebo vykonať ďalšie úlohy, ktoré mu zadáte.</translation>
 <translation id="4180726336228139707">Iba v tomto zariadení</translation>
 <translation id="4181841719683918333">Jazyky</translation>
 <translation id="4182186201916145900">Ak túto kartu zavriete, vaša úloha sa ukončí. Ak chcete túto úlohu ponechať aktívnu počas návštevy iných webov, otvorte novú kartu.</translation>
@@ -1718,6 +1720,7 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="6355820205320395730">Slabé heslá sa dajú ľahko uhádnuť. Vytvárajte si silné heslá. <ph name="BEGIN_LINK" />Ďalšie tipy na zabezpečenie<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Prihláste sa a získajte prístup k všetkému svojmu obsahu, ako sú heslá, záložky a podobne.</translation>
 <translation id="6364268785720100355">Prihláste sa a používajte heslá a ďalší obsah vo všetkých svojich zariadeniach.</translation>
+<translation id="6367853307713830174">Gemini zobrazuje svoje kroky a pred vykonaním citlivých akcií sa snaží získať vaše potvrdenie. Kedykoľvek ho môžete zastaviť alebo prevziať kontrolu.</translation>
 <translation id="6368038301482806847">Vyberte v zozname vyhľadávač.</translation>
 <translation id="6368102751067608420">Na odstránenie všetkých údajov správcu hesiel</translation>
 <translation id="6372558618707314581">Prejdite na ľubovoľnú stránku</translation>
@@ -2202,6 +2205,7 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="7846161022626028328">Vyskytla sa chyba. Skúste to znova.</translation>
 <translation id="784623644169604270">Žiadna nedávna aktivita</translation>
 <translation id="7846296061357476882">Služby Googlu</translation>
+<translation id="7848926355794727168">Automatická navigácia</translation>
 <translation id="784934925303690534">Obdobie</translation>
 <translation id="7851858861565204677">Ďalšie zariadenia</translation>
 <translation id="7853202427316060426">Aktivita</translation>

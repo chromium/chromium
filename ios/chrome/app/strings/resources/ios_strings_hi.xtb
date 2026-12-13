@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">इमेज लोड नहीं की जा सकीं</translation>
 <translation id="3565930036634619844">टैब. <ph name="NUMBER_OF_TABS" /> में से <ph name="TAB_INDEX" />.</translation>
 <translation id="3567168891086460374">दूसरे तरीके से सेव करें</translation>
+<translation id="3570112771874223231">कोई टास्क करने के दौरान, Gemini जिन पेज का कॉन्टेंट और यूआरएल इस्तेमाल करता है उन्हें Google के साथ शेयर किया जाएगा. साथ ही, सुरक्षा के लिए उनकी समीक्षा की जा सकती है.</translation>
 <translation id="3572607909481582402">आपके Google खाते में</translation>
 <translation id="3575234738189584619">Lens की मदद से खोजें</translation>
 <translation id="3575426792457739946">इस सूची में, लोड की गई सभी प्रोफ़ाइलें शामिल की गई हैं.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">ग्रुप मैनेज करें</translation>
 <translation id="4172051516777682613">हमेशा दिखाएं</translation>
 <translation id="417273154673973994">{count,plural, =1{1 टैब ग्रुप बंद और सेव किया गया}one{{count} टैब ग्रुप बंद और सेव किया गया}other{{count} टैब ग्रुप बंद और सेव किए गए}}</translation>
+<translation id="4173129130568053653">Gemini, अपॉइंटमेंट बुक करने, शॉपिंग कार्ट बनाने या आपके दिए गए अन्य काम पूरे करने में आपकी मदद कर सकता है.</translation>
 <translation id="4180726336228139707">सिर्फ़ इस डिवाइस पर</translation>
 <translation id="4181841719683918333">भाषाएं</translation>
 <translation id="4182186201916145900">इस टैब को बंद करने पर आपका टास्क खत्म हो जाएगा. इस टास्क को बंद किए बिना दूसरी साइटों पर जाने के लिए नया टैब खोलें.</translation>
@@ -1719,6 +1721,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6355820205320395730">कमज़ोर पासवर्ड आसानी से हैक किए जा सकते हैं. पक्का करें कि आपने मज़बूत पासवर्ड बनाए हैं. <ph name="BEGIN_LINK" />सुरक्षा से जुड़ी और सलाह देखें.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">पासवर्ड, बुकमार्क वगैरह ऐक्सेस करने के लिए साइन इन करें.</translation>
 <translation id="6364268785720100355">अपने सभी डिवाइसों पर पासवर्ड वगैरह का ऐक्सेस पाने के लिए साइन इन करें.</translation>
+<translation id="6367853307713830174">Gemini, अपनी हर कार्रवाई के चरण दिखाता है और कोई भी संवेदनशील कार्रवाई करने से पहले आपसे अनुमति लेता है. उस कार्रवाई को किसी भी समय रोका या कंट्रोल किया जा सकता है.</translation>
 <translation id="6368038301482806847">सूची में से कोई सर्च इंजन चुनें.</translation>
 <translation id="6368102751067608420">पासवर्ड मैनेजर का पूरा डेटा मिटाने के लिए पेज</translation>
 <translation id="6372558618707314581">किसी भी पेज पर जाएं</translation>
@@ -2204,6 +2207,7 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="7846161022626028328">कोई गड़बड़ी हुई. फिर से कोशिश करें.</translation>
 <translation id="784623644169604270">हाल ही में कोई गतिविधि नहीं हुई</translation>
 <translation id="7846296061357476882">Google की सेवाएं</translation>
+<translation id="7848926355794727168">ऑटो ब्राउज़</translation>
 <translation id="784934925303690534">समयसीमा</translation>
 <translation id="7851858861565204677">अन्य डिवाइस</translation>
 <translation id="7853202427316060426">गतिविधि</translation>

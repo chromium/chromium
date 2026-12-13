@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">이미지를 로드할 수 없습니다</translation>
 <translation id="3565930036634619844">탭. <ph name="NUMBER_OF_TABS" />개 중 <ph name="TAB_INDEX" />번째.</translation>
 <translation id="3567168891086460374">다른 방법으로 저장</translation>
+<translation id="3570112771874223231">Gemini가 작업을 수행하는 동안 사용하는 페이지 콘텐츠와 URL이 Google에 공유되며 안전을 위해 검토될 수 있습니다.</translation>
 <translation id="3572607909481582402">내 Google 계정에서</translation>
 <translation id="3575234738189584619">렌즈로 검색</translation>
 <translation id="3575426792457739946">이 목록에는 로드된 모든 프로필이 포함되어 있습니다</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">그룹 관리</translation>
 <translation id="4172051516777682613">항상 표시</translation>
 <translation id="417273154673973994">{count,plural, =1{탭 그룹 1개를 닫고 저장함}other{탭 그룹 {count}개를 닫고 저장함}}</translation>
+<translation id="4173129130568053653">Gemini는 약속 잡기, 장바구니 만들기 또는 사용자가 지정한 기타 작업을 처리하는 데 도움이 됩니다.</translation>
 <translation id="4180726336228139707">이 기기에서만</translation>
 <translation id="4181841719683918333">언어</translation>
 <translation id="4182186201916145900">이 탭을 닫으면 작업이 종료됩니다. 다른 사이트를 방문하는 동안 이 작업을 계속하려면 새 탭을 여세요.</translation>
@@ -1718,6 +1720,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6355820205320395730">취약한 비밀번호는 추측하기 쉽습니다. 안전한 비밀번호를 만들어야 합니다. <ph name="BEGIN_LINK" />보안 도움말 더보기<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">비밀번호, 북마크 등 모든 콘텐츠를 사용하려면 로그인하세요.</translation>
 <translation id="6364268785720100355">모든 기기에서 비밀번호 등을 가져오려면 Chrome에 로그인하세요.</translation>
+<translation id="6367853307713830174">Gemini는 작업 단계를 표시하고, 민감한 작업은 수행 전에 확인을 시도합니다. 언제든지 중지하거나 직접 작업을 수행할 수 있습니다.</translation>
 <translation id="6368038301482806847">목록에서 검색엔진을 선택하세요.</translation>
 <translation id="6368102751067608420">모든 비밀번호 관리자 데이터 삭제하기</translation>
 <translation id="6372558618707314581">원하는 페이지로 이동합니다.</translation>
@@ -2202,6 +2205,7 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="7846161022626028328">오류가 발생했습니다. 다시 시도하세요.</translation>
 <translation id="784623644169604270">최근 활동 없음</translation>
 <translation id="7846296061357476882">Google 서비스</translation>
+<translation id="7848926355794727168">자동 탐색</translation>
 <translation id="784934925303690534">기간</translation>
 <translation id="7851858861565204677">다른 기기</translation>
 <translation id="7853202427316060426">활동</translation>

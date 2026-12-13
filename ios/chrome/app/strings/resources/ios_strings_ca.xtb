@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">No s'han pogut carregar les imatges</translation>
 <translation id="3565930036634619844">Pestanya. <ph name="TAB_INDEX" /> de <ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Desa d'altra forma</translation>
+<translation id="3570112771874223231">El contingut i els URL de les pàgines que Gemini utilitzi durant una tasca es compartiran amb Google i és possible que es revisin per motius de seguretat.</translation>
 <translation id="3572607909481582402">Al teu Compte de Google</translation>
 <translation id="3575234738189584619">Cerca amb Lens</translation>
 <translation id="3575426792457739946">Aquesta llista conté tots els perfils carregats.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Gestiona el grup</translation>
 <translation id="4172051516777682613">Mostra sempre</translation>
 <translation id="417273154673973994">{count,plural, =1{S'ha tancat i desat 1 grup de pestanyes}other{S'han tancat i desat {count} grups de pestanyes}}</translation>
+<translation id="4173129130568053653">Gemini et pot ajudar a reservar cites, crear carretons electrònics o fer altres tasques que li encomanis.</translation>
 <translation id="4180726336228139707">Només en aquest dispositiu</translation>
 <translation id="4181841719683918333">Idiomes</translation>
 <translation id="4182186201916145900">Si tanques aquesta pestanya, la tasca finalitzarà. Per mantenir la tasca activa mentre visites altres llocs web, obre una altra pestanya.</translation>
@@ -1719,6 +1721,7 @@ Handoff també ha d'estar activat a la secció General de Configuració, i els v
 <translation id="6355820205320395730">Les contrasenyes poc segures són fàcils d'endevinar. Crea contrasenyes que siguin segures. <ph name="BEGIN_LINK" />Consulta més consells de seguretat<ph name="END_LINK" />.</translation>
 <translation id="6357455205205567365">Inicia la sessió per accedir a totes les teves coses, com ara contrasenyes, adreces d'interès i més.</translation>
 <translation id="6364268785720100355">Inicia la sessió per obtenir les teves contrasenyes i més en tots els teus dispositius.</translation>
+<translation id="6367853307713830174">Gemini mostra els passos que segueix i prova de confirmar abans de dur a terme passos sensibles. Pots aturar-ho o prendre el control en qualsevol moment.</translation>
 <translation id="6368038301482806847">Tria un motor de cerca de la llista.</translation>
 <translation id="6368102751067608420">Per suprimir totes les dades del gestor de contrasenyes</translation>
 <translation id="6372558618707314581">Ves a la pàgina que vulguis</translation>
@@ -2204,6 +2207,7 @@ Pots reiniciar Level Up en qualsevol moment.</translation>
 <translation id="7846161022626028328">S'ha produït un error. Torna-ho a provar.</translation>
 <translation id="784623644169604270">Sense activitat recent</translation>
 <translation id="7846296061357476882">Serveis de Google</translation>
+<translation id="7848926355794727168">Navegació automàtica</translation>
 <translation id="784934925303690534">Interval de temps</translation>
 <translation id="7851858861565204677">Altres dispositius</translation>
 <translation id="7853202427316060426">Activitat</translation>

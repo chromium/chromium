@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">無法載入圖片</translation>
 <translation id="3565930036634619844">分頁。<ph name="NUMBER_OF_TABS" /> 個分頁入面嘅第 <ph name="TAB_INDEX" /> 個。</translation>
 <translation id="3567168891086460374">儲存其他方式</translation>
+<translation id="3570112771874223231">Gemini 在處理任務期間所用的網頁內容和網址會與 Google 分享，並可能會受到審查以確保安全。</translation>
 <translation id="3572607909481582402">在你的 Google 帳戶中</translation>
 <translation id="3575234738189584619">用「智能鏡頭」搜尋</translation>
 <translation id="3575426792457739946">此清單包含所有已載入的個人檔案。</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">管理群組</translation>
 <translation id="4172051516777682613">永遠顯示</translation>
 <translation id="417273154673973994">{count,plural, =1{已關閉並儲存 1 個分頁群組}other{已關閉並儲存 {count} 個分頁群組}}</translation>
+<translation id="4173129130568053653">Gemini 可助你預約、建立購物車，或執行你指派的其他任務。</translation>
 <translation id="4180726336228139707">只儲存在此裝置上</translation>
 <translation id="4181841719683918333">語言</translation>
 <translation id="4182186201916145900">如關閉此分頁，工作將會結束。如要在瀏覽其他網站時繼續此工作，請開啟新分頁。</translation>
@@ -1718,6 +1720,7 @@
 <translation id="6355820205320395730">安全性弱的密碼很容易被猜到。請務必設定安全度高的密碼。<ph name="BEGIN_LINK" />查看更多安全提示。<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">登入即可存取密碼、書籤和其他資料。</translation>
 <translation id="6364268785720100355">登入帳戶即可在任何裝置上存取密碼及其他資料。</translation>
+<translation id="6367853307713830174">Gemini 會顯示正在執行的步驟，並在採取敏感操作前請你確認。你可隨時停止操作或接手。</translation>
 <translation id="6368038301482806847">由清單度揀搜尋引擎。</translation>
 <translation id="6368102751067608420">如要刪除所有密碼管理工具資料</translation>
 <translation id="6372558618707314581">前往要瀏覽的頁面</translation>
@@ -2200,6 +2203,7 @@
 <translation id="7846161022626028328">發生錯誤，請再試一次。</translation>
 <translation id="784623644169604270">沒有近期活動</translation>
 <translation id="7846296061357476882">Google 服務</translation>
+<translation id="7848926355794727168">自動瀏覽</translation>
 <translation id="784934925303690534">時間範圍</translation>
 <translation id="7851858861565204677">其他裝置</translation>
 <translation id="7853202427316060426">活動</translation>

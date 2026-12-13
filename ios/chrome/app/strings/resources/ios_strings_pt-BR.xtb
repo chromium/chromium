@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">Não foi possível carregar as imagens</translation>
 <translation id="3565930036634619844">Guia. <ph name="TAB_INDEX" /> de <ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Salvar de outra forma</translation>
+<translation id="3570112771874223231">O conteúdo da página e os URLs que o Gemini usa durante uma tarefa são compartilhados com o Google e podem ser analisados para fins de segurança.</translation>
 <translation id="3572607909481582402">Na Conta do Google</translation>
 <translation id="3575234738189584619">Pesquise com o Lens</translation>
 <translation id="3575426792457739946">Esta lista contém todos os perfis carregados.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Gerenciar grupo</translation>
 <translation id="4172051516777682613">Sempre mostrar</translation>
 <translation id="417273154673973994">{count,plural, =1{1 grupo de guias fechado e salvo}one{{count} grupo de guias fechado e salvo}other{{count} grupos de guias fechados e salvos}}</translation>
+<translation id="4173129130568053653">O Gemini pode ajudar você a marcar consultas, criar carrinhos de compras ou fazer outras ações que você pedir.</translation>
 <translation id="4180726336228139707">Somente neste dispositivo</translation>
 <translation id="4181841719683918333">Idiomas</translation>
 <translation id="4182186201916145900">Se você fechar esta guia, a tarefa será encerrada. Abra uma nova guia para manter a tarefa ativa enquanto visita outros sites.</translation>
@@ -1718,6 +1720,7 @@ A "Transição" também deve ser ativada na seção "Geral" das configurações.
 <translation id="6355820205320395730">Senhas fracas são fáceis de adivinhar. Você precisa criar senhas fortes. <ph name="BEGIN_LINK" />Confira mais dicas de segurança<ph name="END_LINK" />.</translation>
 <translation id="6357455205205567365">Faça login para acessar todos os seus itens, como senhas, favoritos e muito mais.</translation>
 <translation id="6364268785720100355">Faça login para acessar senhas e muito mais em todos os seus dispositivos.</translation>
+<translation id="6367853307713830174">O Gemini mostra as etapas e pede sua confirmação antes de realizar ações sensíveis. Você pode parar ou assumir o controle a qualquer momento.</translation>
 <translation id="6368038301482806847">Selecione um mecanismo de pesquisa na lista.</translation>
 <translation id="6368102751067608420">Para excluir todos os dados do Gerenciador de senhas</translation>
 <translation id="6372558618707314581">Acesse a página que quiser</translation>
@@ -2202,6 +2205,7 @@ Você pode reiniciar a qualquer momento.</translation>
 <translation id="7846161022626028328">Ocorreu um erro. Tente de novo.</translation>
 <translation id="784623644169604270">Nenhuma atividade recente</translation>
 <translation id="7846296061357476882">Serviços do Google</translation>
+<translation id="7848926355794727168">Navegação automática</translation>
 <translation id="784934925303690534">Período</translation>
 <translation id="7851858861565204677">Outros dispositivos</translation>
 <translation id="7853202427316060426">Atividade</translation>

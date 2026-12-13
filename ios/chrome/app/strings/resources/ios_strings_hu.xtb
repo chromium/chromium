@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">Nem sikerült a képek betöltése</translation>
 <translation id="3565930036634619844">Lap. <ph name="NUMBER_OF_TABS" />/<ph name="TAB_INDEX" />.</translation>
 <translation id="3567168891086460374">Mentés más módon</translation>
+<translation id="3570112771874223231">A Gemini által az adott feladat során használt oldaltartalmak és URL-ek meg lesznek osztva a Google-lal, és biztonsági ellenőrzésen eshetnek át.</translation>
 <translation id="3572607909481582402">A Google-fiókjában</translation>
 <translation id="3575234738189584619">Keresés a Lens segítségével</translation>
 <translation id="3575426792457739946">Ez a lista az összes betöltött profilt tartalmazza.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Csoport kezelése</translation>
 <translation id="4172051516777682613">Mindig mutassa</translation>
 <translation id="417273154673973994">{count,plural, =1{1 lapcsoport bezárva és mentve}other{{count} lapcsoport bezárva és mentve}}</translation>
+<translation id="4173129130568053653">A Gemini segíthet időpontok foglalásában, bevásárlókosarak létrehozásában, vagy más, Ön által megadott feladatok elvégzésében.</translation>
 <translation id="4180726336228139707">Csak ezen az eszközön</translation>
 <translation id="4181841719683918333">Nyelvek</translation>
 <translation id="4182186201916145900">Ha bezárja ezt a lapot, a feladat befejeződik. Ha meg szeretné tartani ezt a feladatot, miközben más webhelyeket keres fel, nyisson meg egy új lapot.</translation>
@@ -1718,6 +1720,7 @@ Az Átadást engedélyezni kell a Beállítások általános részében is, és 
 <translation id="6355820205320395730">A gyenge jelszavakat könnyű kitalálni. Figyeljen arra, hogy erős jelszavakat hozzon létre. <ph name="BEGIN_LINK" />Itt további biztonsági tippeket talál.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Jelentkezzen be, hogy hozzáférhessen a jelszavaihoz, a könyvjelzőihez és egyebekhez.</translation>
 <translation id="6364268785720100355">A bejelentkezéssel valamennyi eszközén hozzáférhet jelszavaihoz és egyebekhez.</translation>
+<translation id="6367853307713830174">A Gemini megmutatja az elvégzendő lépéseit, és megpróbál megerősítést kérni az érzékeny lépésekhez, mielőtt végrehajtaná őket. Bármikor leállíthatja, vagy átveheti az irányítást.</translation>
 <translation id="6368038301482806847">Válasszon a listán szereplő keresőmotorok közül.</translation>
 <translation id="6368102751067608420">A jelszókezelő összes adatának törlése</translation>
 <translation id="6372558618707314581">Lépjen a kívánt oldalra.</translation>
@@ -2202,6 +2205,7 @@ Bármikor újraindíthatja.</translation>
 <translation id="7846161022626028328">Valami hiba történt. Próbálja újra.</translation>
 <translation id="784623644169604270">Nincs tevékenység a közelmúltból</translation>
 <translation id="7846296061357476882">Google-szolgáltatások</translation>
+<translation id="7848926355794727168">Automatikus böngészés</translation>
 <translation id="784934925303690534">Időszak</translation>
 <translation id="7851858861565204677">Egyéb eszközök</translation>
 <translation id="7853202427316060426">Aktivitás</translation>

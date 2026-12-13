@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">Ayikwazanga ukulayisha imifanekiso</translation>
 <translation id="3565930036634619844">Ithebhu <ph name="TAB_INDEX" /> kokungu-<ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Londoloza ngenye indlela</translation>
+<translation id="3570112771874223231">Ikhontenti yekhasi nama-URL iGemini ewasebenzisayo phakathi nomsebenzi kuzokwabelwana ngawo neGoogle futhi kungase kubuyekezwe ukuze kuphephe.</translation>
 <translation id="3572607909481582402">KuGoogle Account yakho</translation>
 <translation id="3575234738189584619">Sesha nge-Lens</translation>
 <translation id="3575426792457739946">Lolu hlu luqukethe wonke amaphrofayela alayishiwe.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Lawula iqembu</translation>
 <translation id="4172051516777682613">Bonisa njalo</translation>
 <translation id="417273154673973994">{count,plural, =1{Iqembu lethebhu eli-1 livaliwe futhi lalondolozwa}one{Amaqembu ethebhu angu-{count} avaliwe futhi alondolozwa}other{Amaqembu ethebhu angu-{count} avaliwe futhi alondolozwa}}</translation>
+<translation id="4173129130568053653">IGemini ingakusiza ubhukhe ama-aphoyintimenti, usungule obhasikidi bokuthenga, noma wenze eminye imisebenzi oyinikezayo.</translation>
 <translation id="4180726336228139707">Kule divayisi kuphela</translation>
 <translation id="4181841719683918333">Izilimi</translation>
 <translation id="4182186201916145900">Uma uvala le thebhu umsebenzi wakho uzophela. Ukuze ugcine lo msebenzi uqhubeka ngenkathi uvakashela amanye amasayithi, vula ithebhu entsha.</translation>
@@ -1718,6 +1720,7 @@ I-Handoff futhi kufanele inikwe amandla esigabeni sokuvamile zezilungiselelo, fu
 <translation id="6355820205320395730">Amaphasiwedi angaqinile aqageleka kalula. Qinisekisa ukuthi usungula iphasiwedi eqinile. <ph name="BEGIN_LINK" />Bona amathiphu amaningi okuvikeleka.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Ngena ngemvume ukuze uthole zonke izinto zakho ezifana namaphasiwedi, amabhukhimakhi, nokuningi.</translation>
 <translation id="6364268785720100355">Ngena ngemvume ukuze uthole amaphasiwedi nokuningi kuwo wonke amadivayisi akho.</translation>
+<translation id="6367853307713830174">IGemini ibonisa izinyathelo zayo futhi izama ukuqinisekisa ngaphambi kokuthatha izinyathelo ezibucayi. Ungamisa noma uthathe noma nini.</translation>
 <translation id="6368038301482806847">Khetha injini yokusesha kusuka kuhlu.</translation>
 <translation id="6368102751067608420">Ukusula yonke idatha yomphathi wamaphasiwedi</translation>
 <translation id="6372558618707314581">Yiya kunoma yiliphi ikhasi olithandayo.</translation>
@@ -2202,6 +2205,7 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="7846161022626028328">Kube nephutha. Zama futhi.</translation>
 <translation id="784623644169604270">Awukho umsebenzi wakamuva</translation>
 <translation id="7846296061357476882">Amasevisi we-Google</translation>
+<translation id="7848926355794727168">Ukubhrawuza ngokuzenzekela</translation>
 <translation id="784934925303690534">Ibanga lesikhathi</translation>
 <translation id="7851858861565204677">Amanye amadivayisi</translation>
 <translation id="7853202427316060426">Umsebenzi</translation>

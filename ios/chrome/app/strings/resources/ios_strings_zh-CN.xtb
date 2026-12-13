@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">无法加载图片</translation>
 <translation id="3565930036634619844">标签页。第 <ph name="NUMBER_OF_TABS" /> 个，共 <ph name="TAB_INDEX" /> 个。</translation>
 <translation id="3567168891086460374">换一种方式保存</translation>
+<translation id="3570112771874223231">Gemini 在执行任务期间使用的网页内容和网址会分享给 Google，并可能会接受安全审核。</translation>
 <translation id="3572607909481582402">在您的 Google 账号中</translation>
 <translation id="3575234738189584619">使用智能镜头搜索</translation>
 <translation id="3575426792457739946">此列表包含所有已加载的个人资料。</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">管理分组</translation>
 <translation id="4172051516777682613">一律显示</translation>
 <translation id="417273154673973994">{count,plural, =1{已关闭并保存 1 个标签页分组}other{已关闭并保存 {count} 个标签页分组}}</translation>
+<translation id="4173129130568053653">Gemini 可帮您预约、创建购物车，或执行您交给它的其他任务。</translation>
 <translation id="4180726336228139707">仅在此设备上</translation>
 <translation id="4181841719683918333">语言</translation>
 <translation id="4182186201916145900">如果您关闭此标签页，任务将会结束。如要在访问其他网站时继续执行此任务，请打开新标签页。</translation>
@@ -1718,6 +1720,7 @@
 <translation id="6355820205320395730">安全系数低的密码容易被人猜到。请务必创建安全系数高的密码。<ph name="BEGIN_LINK" />查看更多安全提示<ph name="END_LINK" />。</translation>
 <translation id="6357455205205567365">登录后即可获取您的所有内容，例如密码、书签等。</translation>
 <translation id="6364268785720100355">登录后即可将密码等信息同步到您的所有设备上。</translation>
+<translation id="6367853307713830174">Gemini 会显示处理步骤，并在执行敏感操作之前请您确认。您可以随时停止或接管操作。</translation>
 <translation id="6368038301482806847">从列表中选择搜索引擎。</translation>
 <translation id="6368102751067608420">删除所有密码管理工具数据</translation>
 <translation id="6372558618707314581">前往您喜欢的任何页面</translation>
@@ -2202,6 +2205,7 @@
 <translation id="7846161022626028328">出错了，请重试。</translation>
 <translation id="784623644169604270">近期无活动</translation>
 <translation id="7846296061357476882">Google 服务</translation>
+<translation id="7848926355794727168">自动浏览</translation>
 <translation id="784934925303690534">时间范围</translation>
 <translation id="7851858861565204677">其他设备的同步内容</translation>
 <translation id="7853202427316060426">活动</translation>

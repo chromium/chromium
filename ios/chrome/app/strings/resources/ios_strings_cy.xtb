@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">Methu â llwytho lluniau</translation>
 <translation id="3565930036634619844">Tab. <ph name="TAB_INDEX" /> o <ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Cadw mewn ffordd arall</translation>
+<translation id="3570112771874223231">Bydd cynnwys tudalen a chyfeiriadau URL y mae Gemini yn eu defnyddio yn ystod tasg yn cael eu rhannu â Google a gallant gael eu hadolygu ar gyfer diogelwch.</translation>
 <translation id="3572607909481582402">Yn eich Cyfrif Google</translation>
 <translation id="3575234738189584619">Chwilio gyda Lens</translation>
 <translation id="3575426792457739946">Mae'r rhestr hon yn cynnwys yr holl broffiliau sydd wedi'u llwytho.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Rheoli grŵp</translation>
 <translation id="4172051516777682613">Dangos bob tro</translation>
 <translation id="417273154673973994">{count,plural, =1{1 grŵp tabiau wedi'i gau a'i gadw}zero{{count} grŵp tabiau wedi'u cau a'u cadw}two{{count} grŵp tabiau wedi'u cau a'u cadw}few{{count} grŵp tabiau wedi'u cau a'u cadw}many{{count} grŵp tabiau wedi'u cau a'u cadw}other{{count} grŵp tabiau wedi'u cau a'u cadw}}</translation>
+<translation id="4173129130568053653">Gall Gemini eich helpu i archebu apwyntiadau, creu basgedi siopa, neu wneud tasgau eraill rydych yn eu rhoi iddo.</translation>
 <translation id="4180726336228139707">Ar y ddyfais hon yn unig</translation>
 <translation id="4181841719683918333">Ieithoedd</translation>
 <translation id="4182186201916145900">Os byddwch yn cau'r tab hwn bydd eich tasg yn dod i ben. I gadw'r dasg hon i fynd tra byddwch yn ymweld â gwefannau eraill, agorwch dab newydd.</translation>
@@ -1719,6 +1721,7 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6355820205320395730">Mae'n hawdd dyfalu cyfrineiriau gwan. Gwnewch yn siŵr eich bod yn creu cyfrineiriau cryf. <ph name="BEGIN_LINK" />Gweld rhagor o awgrymiadau diogelwch.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Mewngofnodi i gael eich holl bethau megis cyfrineiriau, nodau tudalen a rhagor.</translation>
 <translation id="6364268785720100355">Mewngofnodwch i gael eich cyfrineiriau a rhagor ar eich holl ddyfeisiau.</translation>
+<translation id="6367853307713830174">Mae Gemini yn dangos ei gamau ac yn ceisio cadarnhau cyn cymryd rhai sensitif. Gallwch stopio neu gymryd drosodd unrhyw bryd.</translation>
 <translation id="6368038301482806847">Dewiswch beiriant chwilio o'r rhestr.</translation>
 <translation id="6368102751067608420">I ddileu holl ddata rheolwr cyfrineiriau</translation>
 <translation id="6372558618707314581">Ewch i unrhyw dudalen rydych yn ei hoffi</translation>
@@ -2204,6 +2207,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="7846161022626028328">Bu gwall. Rhowch gynnig arall arni.</translation>
 <translation id="784623644169604270">Nid oes unrhyw weithgarwch diweddar</translation>
 <translation id="7846296061357476882">Gwasanaethau Google</translation>
+<translation id="7848926355794727168">Awto-bori</translation>
 <translation id="784934925303690534">Ystod amser</translation>
 <translation id="7851858861565204677">Dyfeisiau eraill</translation>
 <translation id="7853202427316060426">Gweithgarwch</translation>

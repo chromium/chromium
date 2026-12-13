@@ -825,6 +825,7 @@
 <translation id="3565012355885596568">No se pudieron cargar las imágenes</translation>
 <translation id="3565930036634619844">Pestaña. <ph name="TAB_INDEX" /> de <ph name="NUMBER_OF_TABS" />.</translation>
 <translation id="3567168891086460374">Guardar de otra forma</translation>
+<translation id="3570112771874223231">El contenido de la página y las URLs que Gemini use durante una tarea se compartirán con Google y podrían revisarse por motivos de seguridad.</translation>
 <translation id="3572607909481582402">En tu Cuenta de Google</translation>
 <translation id="3575234738189584619">Buscar con Lens</translation>
 <translation id="3575426792457739946">Esta lista contiene todos los perfiles cargados.</translation>
@@ -1008,6 +1009,7 @@
 <translation id="417138788035229076">Administrar grupo</translation>
 <translation id="4172051516777682613">Mostrar siempre</translation>
 <translation id="417273154673973994">{count,plural, =1{Se cerró y guardó 1 grupo de pestañas}other{Se cerraron y guardaron {count} grupos de pestañas}}</translation>
+<translation id="4173129130568053653">Gemini puede ayudarte a reservar citas, crear carritos de compras o realizar otras tareas que le asignes.</translation>
 <translation id="4180726336228139707">Solo en este dispositivo</translation>
 <translation id="4181841719683918333">Idiomas</translation>
 <translation id="4182186201916145900">Si cierras esta pestaña, finalizará tu tarea. Para continuar con la tarea mientras visitas otros sitios, abre una pestaña nueva.</translation>
@@ -1718,6 +1720,7 @@ Handoff también debe estar habilitado en la sección General de la configuraci�
 <translation id="6355820205320395730">Las contraseñas poco seguras son fáciles de adivinar. Asegúrate de crear contraseñas seguras. <ph name="BEGIN_LINK" />Obtén más sugerencias de seguridad.<ph name="END_LINK" /></translation>
 <translation id="6357455205205567365">Accede para obtener todo tu contenido, como contraseñas, favoritos y mucho más.</translation>
 <translation id="6364268785720100355">Accede para obtener tus contraseñas y más en todos tus dispositivos.</translation>
+<translation id="6367853307713830174">Gemini muestra sus pasos y trata de confirmar antes de realizar acciones sensibles. Puedes pedirle que se detenga o tomar el control en cualquier momento.</translation>
 <translation id="6368038301482806847">Elige un motor de búsqueda de la lista.</translation>
 <translation id="6368102751067608420">Para borrar todos los datos del administrador de contraseñas</translation>
 <translation id="6372558618707314581">Ve a cualquier página que quieras</translation>
@@ -2202,6 +2205,7 @@ Puedes reiniciar en cualquier momento.</translation>
 <translation id="7846161022626028328">Se produjo un error. Vuelve a intentarlo.</translation>
 <translation id="784623644169604270">No hay actividad reciente</translation>
 <translation id="7846296061357476882">Servicios de Google</translation>
+<translation id="7848926355794727168">Navegación automática</translation>
 <translation id="784934925303690534">Período</translation>
 <translation id="7851858861565204677">Otros dispositivos</translation>
 <translation id="7853202427316060426">Actividad</translation>
