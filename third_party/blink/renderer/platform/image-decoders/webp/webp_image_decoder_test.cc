@@ -482,12 +482,15 @@ TEST(StaticWebPTests, incrementalDecode) {
   TestByteByByteDecode(&CreateWEBPDecoder,
                        "/images/resources/size-failure.b186640109.webp", 1u,
                        kAnimationNone);
+  TestByteByByteDecode(&CreateWEBPDecoder,
+                       "/images/resources/webp-color-profile-lossy.webp", 1u,
+                       kAnimationNone);
 }
 
 TEST(StaticWebPTests, isSizeAvailable) {
   TestByteByByteSizeAvailable(&CreateWEBPDecoder,
                               "/images/resources/webp-color-profile-lossy.webp",
-                              520u, true, kAnimationNone);
+                              530u, true, kAnimationNone);
   TestByteByByteSizeAvailable(&CreateWEBPDecoder, "/images/resources/test.webp",
                               30u, false, kAnimationNone);
   TestByteByByteSizeAvailable(&CreateWEBPDecoder,
