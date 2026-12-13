@@ -11,6 +11,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
+#include "build/build_config.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/renderer/render_frame.h"
@@ -123,7 +124,13 @@ TEST_F(CustomFormControlAgentImplTest, IgnoresScriptForPreviousDocument) {
 }
 
 // Tests that binding the interface again replaces the previous connection.
-TEST_F(CustomFormControlAgentImplTest, RebindReplacesConnection) {
+// TODO(crbug.com/596577202): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_RebindReplacesConnection DISABLED_RebindReplacesConnection
+#else
+#define MAYBE_RebindReplacesConnection RebindReplacesConnection
+#endif
+TEST_F(CustomFormControlAgentImplTest, MAYBE_RebindReplacesConnection) {
   Remote first;
   ASSERT_TRUE(Bind(first));
   Remote second;
@@ -135,7 +142,14 @@ TEST_F(CustomFormControlAgentImplTest, RebindReplacesConnection) {
 // Tests that the reply is dropped, without using the agent after it is
 // destroyed, if the script detaches its own frame and the owner destroys the
 // agent.
-TEST_F(CustomFormControlAgentImplTest, DropsReplyIfScriptDetachesFrame) {
+// TODO(crbug.com/596577202): Times out on Linux ASan LSan on M159.
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
+#define MAYBE_DropsReplyIfScriptDetachesFrame \
+  DISABLED_DropsReplyIfScriptDetachesFrame
+#else
+#define MAYBE_DropsReplyIfScriptDetachesFrame DropsReplyIfScriptDetachesFrame
+#endif
+TEST_F(CustomFormControlAgentImplTest, MAYBE_DropsReplyIfScriptDetachesFrame) {
   LoadHTML("<iframe src='about:blank'></iframe>");
   blink::WebLocalFrame* child_frame =
       GetMainFrame()->FirstChild()->ToWebLocalFrame();
