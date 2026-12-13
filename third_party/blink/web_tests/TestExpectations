@@ -461,9 +461,6 @@ crbug.com/599095 svg/custom/zoomed-background-alignment.html [ Failure ]
 # ==== Regressions introduced by BlinkGenPropertyTrees =====
 # Reflection / mask ordering issue
 crbug.com/767318 compositing/reflections/nested-reflection-mask-change.html [ Failure ]
-# Incorrect scrollbar invalidation.
-crbug.com/887000 virtual/prefer_compositing_to_lcd_text/scrollbars/hidden-scrollbars-invisible.html [ Failure Timeout ]
-crbug.com/887000 [ Mac13-arm64 ] scrollbars/hidden-scrollbars-invisible.html [ Failure ]
 
 crbug.com/882975 [ Win10.20h2 ] virtual/threaded/fast/events/pinch/gesture-pinch-zoom-prevent-in-handler.html [ Failure Pass ]
 crbug.com/882975 [ Win10.20h2 ] virtual/threaded/fast/events/pinch/scroll-visual-viewport-send-boundary-events.html [ Failure Pass ]
@@ -3949,7 +3946,6 @@ crbug.com/383911311 [ Mac15 ] external/wpt/webrtc/RTCRtpParameters-encodings.htm
 crbug.com/383911311 [ Mac15 ] external/wpt/webrtc/RTCRtpParameters-encodings.html?rest [ Timeout ]
 crbug.com/383999274 [ Mac13 ] external/wpt/css/css-layout-api/edges/padding-vrl.https.html [ Failure ]
 crbug.com/383999274 [ Win10.20h2 ] external/wpt/css/css-layout-api/edges/padding-vrl.https.html [ Failure ]
-crbug.com/383814062 [ Mac13 ] virtual/disable-raster-inducing-scroll/external/wpt/acid/acid2/reftest.html [ Failure ]
 crbug.com/383999267 [ Mac ] external/wpt/editing/run/forwarddelete-chars-following-collapsible-white-space.html [ Failure ]
 crbug.com/383814059 [ Win11-arm64 ] external/wpt/css/css-paint-api/geometry-background-image-tiled-003.https.html [ Failure ]
 [ Mac13 ] external/wpt/webrtc/protocol/video-codecs.https.html [ Timeout ]
@@ -6772,8 +6768,6 @@ crbug.com/1448021 fast/webgl/texture-color-profile.html [ Failure Pass ]
 crbug.com/1448024 external/wpt/scroll-animations/scroll-timelines/scroll-timeline-invalidation.html [ Failure Pass ]
 crbug.com/1447101 media/video-source-none-supported.html [ Failure Pass Timeout ]
 
-crbug.com/1449459 [ Mac13 ] scrollbars/hidden-scrollbars-invisible.html [ Failure ]
-
 # Sheriff 2023-05-29
 # Those tests seems to be flaky on mac13-arm64
 crbug.com/1449995 [ Mac13-arm64 ] svg/text/text-selection-fonts-01-t.svg [ Failure Pass ]
@@ -7064,7 +7058,6 @@ crbug.com/330207209 external/wpt/html/browsers/browsing-the-web/history-traversa
 [ Mac14 ] http/tests/devtools/oopif/oopif-console-preserves-log-on-frame-navigation.js [ Failure ]
 [ Mac14 ] http/tests/inspector-protocol/webaudio/graph-event-lifecycle.js [ Failure ]
 crbug.com/432218257 [ Mac14 ] jquery/event.html [ Failure Skip Timeout ]
-[ Mac14 ] scrollbars/hidden-scrollbars-invisible.html [ Failure ]
 [ Mac14 ] svg/text/textLength-spacingAndGlyphs-decoration.svg [ Failure ]
 [ Mac14 ] svg/W3C-SVG-1.1/text-align-08-b.svg [ Failure ]
 [ Mac14 ] transforms/2d/hindi-rotated.html [ Failure ]
@@ -7129,7 +7122,6 @@ crbug.com/374090995 [ Mac14-arm64 ] fast/webgl/offscreenCanvas-transferToImageBi
 [ Mac14-arm64 ] images/color-profile-munsell-adobe-to-srgb-webgl.html [ Timeout ]
 [ Mac14-arm64 ] inspector-protocol/debugger/domdebugger-webgl-breakpoint.js [ Skip Timeout ]
 [ Mac14-arm64 ] paint/markers/inline-spelling-markers-hidpi.html [ Failure ]
-[ Mac14-arm64 ] scrollbars/hidden-scrollbars-invisible.html [ Failure ]
 [ Mac14-arm64 ] svg/filters/feImage-preserveAspectRatio-all.svg [ Failure ]
 [ Mac14-arm64 ] svg/text/textLength-spacingAndGlyphs-decoration.svg [ Failure ]
 [ Mac14-arm64 ] svg/transforms/text-with-pattern-inside-transformed-html.xhtml [ Failure ]
@@ -7214,8 +7206,6 @@ crbug.com/446116790 [ Linux ] external/wpt/pointerevents/persistentDeviceId/get-
 [ Mac15 ] external/wpt/css/css-overflow/scrollbar-gutter-002.html [ Failure ]
 [ Mac15 ] external/wpt/css/css-overflow/scrollbar-gutter-vertical-lr-002.html [ Failure ]
 [ Mac15 ] external/wpt/css/css-overflow/scrollbar-gutter-vertical-rl-002.html [ Failure ]
-[ Mac15 ] virtual/disable-raster-inducing-scroll/scrollbars/hidden-scrollbars-invisible.html [ Failure ]
-[ Mac26 ] virtual/disable-raster-inducing-scroll/scrollbars/hidden-scrollbars-invisible.html [ Failure ]
 [ Mac15-arm64 ] compositing/draws-content/webgl-simple-background.html [ Failure ]
 [ Mac15-arm64 ] external/wpt/css/css-content/quotes-020.html [ Failure ]
 [ Mac15-arm64 ] external/wpt/css/css-overflow/scrollbar-gutter-002.html [ Failure ]
@@ -7224,8 +7214,6 @@ crbug.com/446116790 [ Linux ] external/wpt/pointerevents/persistentDeviceId/get-
 [ Mac15-arm64 ] external/wpt/html/canvas/element/manual/drawing-images-to-the-canvas/image-orientation/drawImage-from-blob.tentative.html [ Failure ]
 [ Mac15-arm64 ] fast/canvas/bug1283434.html [ Failure ]
 [ Mac15-arm64 ] fast/webgl/webgl-shadow-no-alpha.html [ Failure ]
-[ Mac15-arm64 ] virtual/disable-raster-inducing-scroll/scrollbars/hidden-scrollbars-invisible.html [ Failure ]
-[ Mac26-arm64 ] virtual/disable-raster-inducing-scroll/scrollbars/hidden-scrollbars-invisible.html [ Failure ]
 
 # Mac15/arm64 - Timeout on webgl
 crbug.com/356931190 [ Mac15-arm64 ] fast/webgl/canvas-to-data-url.html [ Timeout ]

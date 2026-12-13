@@ -951,36 +951,6 @@
     ],
     "expires": "Jul 1, 2025"
   },
-  "Exclusive tests due to crbug.com/349939555",
-  {
-    "prefix": "disable-raster-inducing-scroll",
-    "platforms": [
-      "Linux",
-      "Mac",
-      "Win"
-    ],
-    "bases": [
-      "compositing",
-      "paint",
-      "scrollbars",
-      "external/wpt/acid/acid2/reftest.html",
-      "fast/scroll-behavior",
-      "fast/events/touch/compositor-touch-hit-rects-iframes.html",
-      "fast/events/touch/compositor-touch-hit-rects-non-composited-scroll-overflow-with-handler.html",
-      "fast/events/touch/compositor-touch-hit-rects-non-composited-scroll.html"
-    ],
-    "exclusive_tests": [
-      "scrollbars/auto-scrollbar-fades-out.html",
-      "scrollbars/hidden-scrollbars-invisible.html"
-    ],
-    "args": [
-      "--disable-features=RasterInducingScroll"
-    ],
-    "owners": [
-      "wangxianzhu@chromium.org"
-    ],
-    "expires": "Dec 31, 2024"
-  },
   {
     "prefix": "disable-single-axis-scroll-containers",
     "platforms": ["Linux", "Mac", "Win", "Android"],
