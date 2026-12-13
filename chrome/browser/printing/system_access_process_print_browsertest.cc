@@ -55,10 +55,10 @@
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #include "chrome/browser/printing/printer_query_oop.h"
 #include "chrome/browser/task_manager/task_manager_browsertest_util.h"
-#include "chrome/browser/task_manager/task_manager_interface.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/services/printing/public/mojom/print_backend_service.mojom.h"
+#include "components/task_manager/task_manager_interface.h"
+#include "components/task_manager/task_manager_observer.h"
 #endif
 
 #if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)

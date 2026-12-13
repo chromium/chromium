@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/task_manager_impl.h"
+#include "components/task_manager/sampling/task_manager_impl.h"
 
 #include <algorithm>
 #include <memory>
@@ -23,10 +23,9 @@
 #include "base/notimplemented.h"
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/common/task_manager_features.h"
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
-#include "chrome/browser/task_manager/task_manager_client.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/sampling/shared_sampler.h"
+#include "components/task_manager/task_manager_client.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
 #include "content/public/browser/gpu_data_manager.h"
@@ -349,8 +348,9 @@ bool TaskManagerImpl::GetWebCacheStats(
     TaskId task_id,
     blink::WebCacheResourceTypeStats* stats) const {
   const Task* task = GetTaskByTaskId(task_id);
-  if (!task->ReportsWebCacheStats())
+  if (!task->ReportsWebCacheStats()) {
     return false;
+  }
 
   *stats = task->GetWebCacheStats();
 
@@ -359,8 +359,9 @@ bool TaskManagerImpl::GetWebCacheStats(
 
 int TaskManagerImpl::GetKeepaliveCount(TaskId task_id) const {
   const Task* task = GetTaskByTaskId(task_id);
-  if (!task)
+  if (!task) {
     return -1;
+  }
 
   return task->GetKeepaliveCount();
 }
@@ -416,10 +417,11 @@ const TaskIdList& TaskManagerImpl::GetTaskIdsList() const {
 
       // Build the parent-to-child map, for use later.
       for (const Task* task : tasks) {
-        if (task->HasParentTask())
+        if (task->HasParentTask()) {
           children[task->GetParentTask().get()].push_back(task);
-        else
+        } else {
           CHECK(!group_task->HasParentTask(), base::NotFatalUntil::M162);
+        }
       }
     }
 
@@ -453,15 +455,17 @@ const TaskIdList& TaskManagerImpl::GetTaskIdsList() const {
 
       // Mark |current_group| as visited. If this fails, we've already added
       // the group, and should skip over it.
-      if (!visited_groups.insert(current_group).second)
+      if (!visited_groups.insert(current_group).second) {
         continue;
+      }
 
       // Make a copy of |current_group->tasks()|, sort it, and append the ids.
       current_group_tasks = current_group->tasks();
       std::sort(current_group_tasks.begin(), current_group_tasks.end(),
                 comparator);
-      for (Task* task : current_group_tasks)
+      for (Task* task : current_group_tasks) {
         sorted_task_ids_.push_back(task->task_id());
+      }
 
       // Find the children of the tasks we just added, and push them into
       // |tasks_to_visit|, so that we visit them soon. Work in reverse order,
@@ -496,8 +500,9 @@ TaskIdList TaskManagerImpl::GetIdsOfTasksSharingSameProcess(
   TaskGroup* group = GetTaskGroupByTaskId(task_id);
   if (group) {
     result.reserve(group->tasks().size());
-    for (Task* task : group->tasks())
+    for (Task* task : group->tasks()) {
       result.push_back(task->task_id());
+    }
   }
   return result;
 }
@@ -512,12 +517,14 @@ bool TaskManagerImpl::IsRunningInVM(TaskId task_id) const {
 
 TaskId TaskManagerImpl::GetTaskIdForWebContents(
     content::WebContents* web_contents) const {
-  if (!web_contents)
+  if (!web_contents) {
     return -1;
+  }
   content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
   Task* task = GetTaskByRoute(rfh->GetGlobalId());
-  if (!task)
+  if (!task) {
     return -1;
+  }
   return task->task_id();
 }
 
@@ -577,8 +584,9 @@ void TaskManagerImpl::TaskRemoved(Task* task) {
   task_group->RemoveTask(task);
   task_groups_by_task_id_.erase(task_id);
 
-  if (task_group->empty())
+  if (task_group->empty()) {
     task_group_map.erase(proc_id);  // Deletes |task_group|.
+  }
 
   // Invalidate the cached sorted IDs by clearing the list.
   sorted_task_ids_.clear();
@@ -601,15 +609,17 @@ void TaskManagerImpl::UpdateAccumulatedStatsNetworkForRoute(
     base::ByteSize recv_bytes,
     base::ByteSize sent_bytes) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
-  if (!is_running_)
+  if (!is_running_) {
     return;
+  }
   Task* task = GetTaskByRoute(render_frame_host_id);
   if (!task) {
     // Orphaned/unaccounted activity is credited to the Browser process.
     task = GetTaskByRoute(content::GlobalRenderFrameHostId());
   }
-  if (!task)
+  if (!task) {
     return;
+  }
   task->OnNetworkBytesRead(recv_bytes);
   task->OnNetworkBytesSent(sent_bytes);
 }
@@ -684,15 +694,17 @@ void TaskManagerImpl::Refresh() {
 }
 
 void TaskManagerImpl::StartUpdating() {
-  if (is_running_)
+  if (is_running_) {
     return;
+  }
 
   is_running_ = true;
 
   content::GetNetworkService()->EnableDataUseUpdates(true);
 
-  for (const auto& provider : task_providers_)
+  for (const auto& provider : task_providers_) {
     provider->SetObserver(this);
+  }
 
   // Kick off fetch of asynchronous data, e.g., memory footprint, so that it
   // will be displayed sooner after opening the task manager.
@@ -700,15 +712,17 @@ void TaskManagerImpl::StartUpdating() {
 }
 
 void TaskManagerImpl::StopUpdating() {
-  if (!is_running_)
+  if (!is_running_) {
     return;
+  }
 
   is_running_ = false;
 
   content::GetNetworkService()->EnableDataUseUpdates(false);
 
-  for (const auto& provider : task_providers_)
+  for (const auto& provider : task_providers_) {
     provider->ClearObserver();
+  }
 
   task_groups_by_proc_id_.clear();
   arc_vm_task_groups_by_proc_id_.clear();
@@ -726,8 +740,9 @@ Task* TaskManagerImpl::GetTaskByRoute(
     Task* task = task_provider->GetTaskOfUrlRequest(
         render_frame_host_id.child_id.GetUnsafeValue(),
         render_frame_host_id.frame_routing_id);
-    if (task)
+    if (task) {
       return task;
+    }
   }
   return nullptr;
 }
@@ -750,12 +765,14 @@ void TaskManagerImpl::OnTaskGroupBackgroundCalculationsDone() {
   }
 
   for (const auto& groups_itr : task_groups_by_proc_id_) {
-    if (!groups_itr.second->AreBackgroundCalculationsDone())
+    if (!groups_itr.second->AreBackgroundCalculationsDone()) {
       return;
+    }
   }
   NotifyObserversOnRefreshWithBackgroundCalculations(GetTaskIdsList());
-  for (const auto& groups_itr : task_groups_by_proc_id_)
+  for (const auto& groups_itr : task_groups_by_proc_id_) {
     groups_itr.second->ClearCurrentBackgroundCalculationsFlags();
+  }
 }
 
 }  // namespace task_manager

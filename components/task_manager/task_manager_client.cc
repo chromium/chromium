@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/task_manager_client.h"
+#include "components/task_manager/task_manager_client.h"
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "chrome/browser/task_manager/sampling/task_manager_impl.h"
+#include "components/task_manager/sampling/task_manager_impl.h"
 
 namespace task_manager {
 

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/task.h"
+#include "components/task_manager/task.h"
 
 #include <stddef.h>
 
@@ -10,9 +10,9 @@
 
 #include "base/numerics/safe_conversions.h"
 #include "base/process/process.h"
-#include "chrome/browser/task_manager/providers/task_provider_observer.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/task_manager_observer.h"
+#include "components/task_manager/task_provider_observer.h"
 #include "content/public/common/result_codes.h"
 #include "ui/base/resource/resource_bundle.h"
 
@@ -25,8 +25,9 @@ int64_t g_last_id = 0;
 
 base::ProcessId DetermineProcessId(base::ProcessHandle handle,
                                    base::ProcessId process_id) {
-  if (process_id != base::kNullProcessId)
+  if (process_id != base::kNullProcessId) {
     return process_id;
+  }
   return base::GetProcId(handle);
 }
 
@@ -50,14 +51,16 @@ bool Task::IsKillable() {
   // Protects from trying to kill a task that doesn't have an accurate process
   // Id yet. This can result in calling "kill 0" which kills all processes in
   // the process group.
-  if (process_id() == base::kNullProcessId)
+  if (process_id() == base::kNullProcessId) {
     return false;
+  }
   return true;
 }
 
 bool Task::Kill() {
-  if (!IsKillable())
+  if (!IsKillable()) {
     return false;
+  }
   CHECK_NE(process_id(), base::GetCurrentProcId(), base::NotFatalUntil::M162);
   base::Process process = base::Process::Open(process_id());
   return process.Terminate(content::RESULT_CODE_KILLED, false);
@@ -66,8 +69,9 @@ bool Task::Kill() {
 void Task::Refresh(const base::TimeDelta& update_interval,
                    int64_t refresh_flags) {
   if ((refresh_flags & REFRESH_TYPE_NETWORK_USAGE) == 0 ||
-      update_interval == base::TimeDelta())
+      update_interval == base::TimeDelta()) {
     return;
+  }
 
   base::ByteSizeDelta current_cycle_read_byte_count =
       cumulative_bytes_read_ - last_refresh_cumulative_bytes_read_;
@@ -89,8 +93,9 @@ void Task::UpdateProcessInfo(base::ProcessHandle handle,
   process_id = DetermineProcessId(handle, process_id);
 
   // Don't remove the task if there is no change to the process ID.
-  if (process_id == process_id_)
+  if (process_id == process_id_) {
     return;
+  }
 
   // TaskManagerImpl and TaskGroup implementations assume that a process ID is
   // consistent for the lifetime of a Task. So to change the process ID,
@@ -191,8 +196,9 @@ gfx::ImageSkia* Task::FetchIcon(int id, gfx::ImageSkia** result_image) {
   if (!*result_image && ui::ResourceBundle::HasSharedInstance()) {
     *result_image =
         ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(id);
-    if (*result_image)
+    if (*result_image) {
       (*result_image)->MakeThreadSafe();
+    }
   }
   return *result_image;
 }

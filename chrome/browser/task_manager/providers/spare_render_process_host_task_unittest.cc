@@ -6,8 +6,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/task_manager/providers/spare_render_process_host_task_provider.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "testing/gmock/include/gmock/gmock.h"

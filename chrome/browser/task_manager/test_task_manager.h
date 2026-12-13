@@ -10,7 +10,7 @@
 
 #include "base/byte_size.h"
 #include "base/time/time.h"
-#include "chrome/browser/task_manager/task_manager_interface.h"
+#include "components/task_manager/task_manager_interface.h"
 #include "content/public/common/child_process_id.h"
 
 namespace task_manager {

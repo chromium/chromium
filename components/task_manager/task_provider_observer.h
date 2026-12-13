@@ -2,11 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_PROVIDER_OBSERVER_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_PROVIDER_OBSERVER_H_
+#ifndef COMPONENTS_TASK_MANAGER_TASK_PROVIDER_OBSERVER_H_
+#define COMPONENTS_TASK_MANAGER_TASK_PROVIDER_OBSERVER_H_
 
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_manager_observer.h"
 
 namespace task_manager {
 
@@ -39,4 +39,4 @@ class TaskProviderObserver {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_PROVIDER_OBSERVER_H_
+#endif  // COMPONENTS_TASK_MANAGER_TASK_PROVIDER_OBSERVER_H_

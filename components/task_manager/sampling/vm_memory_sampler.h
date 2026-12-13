@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_
-#define CHROME_BROWSER_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_
+#ifndef COMPONENTS_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_
+#define COMPONENTS_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_
 
 #include <stdint.h>
 
@@ -16,7 +16,7 @@ namespace task_manager {
 
 // Samples the memory footprint of processes running inside a VM (e.g. ARC on
 // ChromeOS), which cannot be sampled like regular child processes.
-// ArcSharedSampler implements it.
+// Task providers supply it; see TaskProvider::GetVmMemorySampler().
 class VmMemorySampler {
  public:
   using MemoryFootprintBytes = uint64_t;
@@ -40,4 +40,4 @@ class VmMemorySampler {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_
+#endif  // COMPONENTS_TASK_MANAGER_SAMPLING_VM_MEMORY_SAMPLER_H_

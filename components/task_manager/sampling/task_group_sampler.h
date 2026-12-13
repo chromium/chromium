@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_
-#define CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_
+#ifndef COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_
+#define COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_
 
 #include <stdint.h>
 
@@ -100,4 +100,4 @@ class TaskGroupSampler : public base::RefCountedThreadSafe<TaskGroupSampler> {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_
+#endif  // COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_SAMPLER_H_

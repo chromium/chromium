@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
+#include "components/task_manager/sampling/shared_sampler.h"
 
 #include "base/task/sequenced_task_runner.h"
 #include "content/public/browser/browser_thread.h"

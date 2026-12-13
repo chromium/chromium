@@ -10,7 +10,7 @@
 #include <vector>
 
 #include "base/android/scoped_java_ref.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/task_manager_observer.h"
 
 namespace task_manager {
 

@@ -9,7 +9,7 @@
 
 #include "base/containers/flat_map.h"
 #include "base/scoped_observation.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
+#include "components/task_manager/task_provider.h"
 #include "content/public/browser/spare_render_process_host_manager.h"
 #include "content/public/common/child_process_id.h"
 

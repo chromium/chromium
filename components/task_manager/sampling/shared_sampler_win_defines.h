@@ -2,11 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_
-#define CHROME_BROWSER_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_
+#ifndef COMPONENTS_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_
+#define COMPONENTS_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_
 
 #include <windows.h>
-
 #include <winternl.h>
 
 #include "build/build_config.h"
@@ -92,4 +91,4 @@ static_assert(sizeof(SYSTEM_PROCESS_INFORMATION) == 248,
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_
+#endif  // COMPONENTS_TASK_MANAGER_SAMPLING_SHARED_SAMPLER_WIN_DEFINES_H_

@@ -6,7 +6,7 @@
 #define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_BROWSER_PROCESS_TASK_PROVIDER_H_
 
 #include "chrome/browser/task_manager/providers/browser_process_task.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
+#include "components/task_manager/task_provider.h"
 
 namespace task_manager {
 

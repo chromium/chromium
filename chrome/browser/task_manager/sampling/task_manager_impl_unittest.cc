@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/task_manager_impl.h"
+#include "components/task_manager/sampling/task_manager_impl.h"
 
 #include <memory>
 #include <string>
@@ -14,17 +14,17 @@
 #include "build/build_config.h"
 #include "chrome/browser/task_manager/common/task_manager_features.h"
 #include "chrome/browser/task_manager/providers/browser_process_task_provider.h"
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
-#include "chrome/browser/task_manager/test/null_task_manager_client.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_manager_observer.h"
+#include "components/task_manager/test/null_task_manager_client.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/task_manager/sampling/vm_memory_sampler.h"
+#include "components/task_manager/sampling/vm_memory_sampler.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace task_manager {

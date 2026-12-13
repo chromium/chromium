@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/task_group.h"
+#include "components/task_manager/sampling/task_group.h"
 
 #include <algorithm>
 #include <limits>
@@ -14,8 +14,8 @@
 #include "base/functional/callback.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/sampling/shared_sampler.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "gpu/ipc/common/memory_stats.h"
@@ -131,8 +131,9 @@ void TaskGroup::Refresh(const gpu::VideoMemoryUsageStats& gpu_memory_stats,
                         int64_t refresh_flags) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK(!empty(), base::NotFatalUntil::M162);
-  if (is_running_in_vm_)
+  if (is_running_in_vm_) {
     refresh_flags &= ~kUnsupportedVMRefreshFlags;
+  }
 
   expected_on_bg_done_flags_ = refresh_flags & kBackgroundRefreshTypesMask;
   // If a refresh type was recently disabled, we need to account for that too.
@@ -188,14 +189,16 @@ void TaskGroup::Refresh(const gpu::VideoMemoryUsageStats& gpu_memory_stats,
   // 7-  Idle Wakeups per second.
   // 8-  (Linux and ChromeOS only) The number of file descriptors current open.
   // 9- Process priority (foreground vs. background).
-  if (worker_thread_sampler_)
+  if (worker_thread_sampler_) {
     worker_thread_sampler_->Refresh(refresh_flags);
+  }
 }
 
 Task* TaskGroup::GetTaskById(TaskId task_id) const {
   for (Task* task : tasks_) {
-    if (task->task_id() == task_id)
+    if (task->task_id() == task_id) {
       return task;
+    }
   }
   NOTREACHED();
 }
@@ -316,8 +319,9 @@ void TaskGroup::OnBackgroundRefreshTypeFinished(int64_t finished_refresh_type) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
   current_on_bg_done_flags_ |= finished_refresh_type;
-  if (AreBackgroundCalculationsDone())
+  if (AreBackgroundCalculationsDone()) {
     on_background_calculations_done_.Run();
+  }
 }
 
 }  // namespace task_manager

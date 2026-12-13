@@ -10,8 +10,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
-#include "chrome/browser/task_manager/providers/task_provider_observer.h"
+#include "components/task_manager/task_provider.h"
+#include "components/task_manager/task_provider_observer.h"
 
 namespace task_manager {
 

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_CLIENT_H_
-#define CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_CLIENT_H_
+#ifndef COMPONENTS_TASK_MANAGER_TASK_MANAGER_CLIENT_H_
+#define COMPONENTS_TASK_MANAGER_TASK_MANAGER_CLIENT_H_
 
 #include <memory>
 #include <vector>
@@ -26,7 +26,7 @@ class TaskProvider;
 // - All methods are called on the UI thread.
 //
 // Tests that need a client create one, typically a NullTaskManagerClient
-// (chrome/browser/task_manager:test_support).
+// (components/task_manager:test_support).
 class TaskManagerClient {
  public:
   // Returns the global client. It must exist.
@@ -52,4 +52,4 @@ class TaskManagerClient {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_CLIENT_H_
+#endif  // COMPONENTS_TASK_MANAGER_TASK_MANAGER_CLIENT_H_

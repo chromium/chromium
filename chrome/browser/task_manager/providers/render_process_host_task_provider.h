@@ -10,7 +10,7 @@
 
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
+#include "components/task_manager/task_provider.h"
 #include "content/public/browser/render_process_host_creation_observer.h"
 #include "content/public/browser/render_process_host_observer.h"
 #include "content/public/common/child_process_id.h"

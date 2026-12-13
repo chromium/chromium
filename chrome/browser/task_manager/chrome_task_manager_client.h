@@ -9,12 +9,12 @@
 #include <vector>
 
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/task_manager_client.h"
+#include "components/task_manager/task_manager_client.h"
 
 namespace task_manager {
 
 // Chrome's TaskManagerClient. Supplies Chrome's task providers to the task
-// manager. Owned by ChromeBrowserMainParts.
+// manager in //components/task_manager. Owned by ChromeBrowserMainParts.
 class ChromeTaskManagerClient : public TaskManagerClient {
  public:
   ChromeTaskManagerClient();

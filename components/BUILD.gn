@@ -609,6 +609,12 @@ test("components_unittests") {
     ]
   }
 
+  # Only the platforms that ship a task manager. On iOS the sampling code
+  # doesn't build (base::Process has no GetPriority() there).
+  if (is_win || is_mac || is_linux || is_chromeos || is_android) {
+    deps += [ "//components/task_manager:unit_tests" ]
+  }
+
   if (is_linux || is_win || is_mac || is_android || is_ios) {
     deps += [ "//components/enterprise/idle:unit_tests" ]
   }

@@ -7,10 +7,6 @@ import("//components/guest_view/buildflags/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//pdf/features.gni")
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
 # The public interface for task_manager does not allow circular dependencies.
 source_set("task_manager") {
   sources = [
@@ -23,9 +19,6 @@ source_set("task_manager") {
     "providers/per_profile_worker_task_tracker.h",
     "providers/render_process_host_task_provider.h",
     "providers/spare_render_process_host_task_provider.h",
-    "providers/task.h",
-    "providers/task_provider.h",
-    "providers/task_provider_observer.h",
     "providers/web_contents/back_forward_cache_task.h",
     "providers/web_contents/devtools_tag.h",
     "providers/web_contents/devtools_task.h",
@@ -50,15 +43,7 @@ source_set("task_manager") {
     "providers/web_contents/web_contents_task_provider.h",
     "providers/worker_task.h",
     "providers/worker_task_provider.h",
-    "sampling/shared_sampler.h",
-    "sampling/task_group.h",
-    "sampling/task_group_sampler.h",
-    "sampling/task_manager_impl.h",
-    "sampling/vm_memory_sampler.h",
-    "task_manager_client.h",
-    "task_manager_interface.h",
     "task_manager_metrics_recorder.h",
-    "task_manager_observer.h",
     "web_contents_tags.h",
   ]
   public_deps = [
@@ -69,6 +54,7 @@ source_set("task_manager") {
     "//components/favicon/core",
     "//components/guest_view/buildflags",
     "//components/sessions:session_id",
+    "//components/task_manager",
     "//components/webapps/common",
     "//content/public/browser",
     "//extensions/buildflags",
@@ -77,10 +63,6 @@ source_set("task_manager") {
     "//third_party/blink/public/common/tokens:tokens_headers",
     "//ui/gfx",
   ]
-
-  if (is_win) {
-    sources += [ "sampling/shared_sampler_win_defines.h" ]
-  }
 
   if (is_chromeos) {
     sources += [
@@ -134,8 +116,6 @@ source_set("impl") {
     "providers/per_profile_worker_task_tracker.cc",
     "providers/render_process_host_task_provider.cc",
     "providers/spare_render_process_host_task_provider.cc",
-    "providers/task.cc",
-    "providers/task_provider.cc",
     "providers/web_contents/back_forward_cache_task.cc",
     "providers/web_contents/devtools_tag.cc",
     "providers/web_contents/devtools_task.cc",
@@ -160,13 +140,7 @@ source_set("impl") {
     "providers/web_contents/web_contents_task_provider.cc",
     "providers/worker_task.cc",
     "providers/worker_task_provider.cc",
-    "sampling/task_group.cc",
-    "sampling/task_group_sampler.cc",
-    "sampling/task_manager_impl.cc",
-    "task_manager_client.cc",
-    "task_manager_interface.cc",
     "task_manager_metrics_recorder.cc",
-    "task_manager_observer.cc",
     "web_contents_tags.cc",
   ]
 
@@ -208,15 +182,8 @@ source_set("impl") {
     "//url",
   ]
 
-  libs = []
   if (is_mac || is_win || is_linux || is_chromeos) {
     deps += [ "//components/webapps/isolated_web_apps:scheme" ]
-  }
-  if (is_win) {
-    sources += [ "sampling/shared_sampler_win.cc" ]
-    libs += [ "ntdll.lib" ]
-  } else {
-    sources += [ "sampling/shared_sampler_stub.cc" ]
   }
   if (is_android) {
     deps += [ "//chrome/browser/android:tabs_public" ]
@@ -278,24 +245,12 @@ source_set("impl") {
   }
 }
 
-if (is_android) {
-  java_cpp_enum("java_enum_srcjar") {
-    visibility = [ "//chrome/browser/task_manager/internal/android:*" ]
-    sources = [
-      "providers/task.h",
-      "task_manager_observer.h",
-    ]
-  }
-}
-
 source_set("test_support") {
   testonly = true
 
   sources = [
     "mock_web_contents_task_manager.cc",
     "mock_web_contents_task_manager.h",
-    "test/null_task_manager_client.cc",
-    "test/null_task_manager_client.h",
   ]
 
   deps = [
@@ -345,6 +300,7 @@ source_set("unit_tests") {
     "//chrome/browser/task_manager/common",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//components/task_manager:test_support",
     "//content/public/browser",
     "//content/test:test_support",
     "//testing/gmock",
@@ -353,17 +309,12 @@ source_set("unit_tests") {
 
   if (!is_android) {
     sources += [
-      "sampling/task_group_unittest.cc",
       "sampling/task_manager_impl_unittest.cc",
       "task_manager_metrics_recorder_unittest.cc",
       "task_manager_observer_unittest.cc",
       "test_task_manager.cc",
       "test_task_manager.h",
     ]
-  }
-
-  if (is_win) {
-    sources += [ "sampling/shared_sampler_win_unittest.cc" ]
   }
 }
 

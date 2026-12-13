@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_
-#define CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_
+#ifndef COMPONENTS_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_
+#define COMPONENTS_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_
 
 #include <stddef.h>
 #include <stdint.h>
@@ -18,9 +18,9 @@
 #include "base/process/process_handle.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/common/child_process_id.h"
 
@@ -313,4 +313,4 @@ class TaskManagerInterface {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_
+#endif  // COMPONENTS_TASK_MANAGER_TASK_MANAGER_INTERFACE_H_

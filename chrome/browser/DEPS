@@ -368,6 +368,7 @@ include_rules = [
   "+components/sync_user_events",
   "+components/tab_groups",
   "+components/tabs",
+  "+components/task_manager",
   "+components/themes",
   "+components/thin_webview",
   "+components/touch_to_search/core/browser",

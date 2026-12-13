@@ -1,0 +1,109 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+if (is_android) {
+  import("//build/config/android/rules.gni")
+}
+
+# The platform-independent core of the task manager: the task model, the
+# TaskManagerInterface/TaskManagerObserver API and the sampling engine.
+# Embedder-specific task providers are supplied through TaskManagerClient.
+source_set("task_manager") {
+  sources = [
+    "sampling/shared_sampler.h",
+    "sampling/task_group.cc",
+    "sampling/task_group.h",
+    "sampling/task_group_sampler.cc",
+    "sampling/task_group_sampler.h",
+    "sampling/task_manager_impl.cc",
+    "sampling/task_manager_impl.h",
+    "sampling/vm_memory_sampler.h",
+    "task.cc",
+    "task.h",
+    "task_manager_client.cc",
+    "task_manager_client.h",
+    "task_manager_interface.cc",
+    "task_manager_interface.h",
+    "task_manager_observer.cc",
+    "task_manager_observer.h",
+    "task_provider.cc",
+    "task_provider.h",
+    "task_provider_observer.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/sessions:session_id",
+    "//content/public/browser",
+    "//content/public/common",
+    "//gpu/ipc/common",
+    "//services/resource_coordinator/public/cpp/memory_instrumentation",
+    "//third_party/blink/public/common:headers",
+    "//ui/gfx",
+  ]
+
+  deps = [
+    "//content/public/common:result_codes",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//ui/base",
+  ]
+
+  if (is_win) {
+    sources += [
+      "sampling/shared_sampler_win.cc",
+      "sampling/shared_sampler_win_defines.h",
+    ]
+    libs = [ "ntdll.lib" ]
+  } else {
+    sources += [ "sampling/shared_sampler_stub.cc" ]
+  }
+}
+
+if (is_android) {
+  java_cpp_enum("java_enum_srcjar") {
+    visibility = [ "//chrome/browser/task_manager/internal/android:*" ]
+
+    # TODO(crbug.com/579698322): The enums are still generated into the
+    # org.chromium.chrome.browser.task_manager Java package. Move them to a
+    # components package together with their Java callers.
+    sources = [
+      "task.h",
+      "task_manager_observer.h",
+    ]
+  }
+}
+
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "test/null_task_manager_client.cc",
+    "test/null_task_manager_client.h",
+  ]
+  public_deps = [ ":task_manager" ]
+  deps = [ "//base" ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = []
+  if (!is_android) {
+    sources += [ "sampling/task_group_unittest.cc" ]
+  }
+  if (is_win) {
+    sources += [ "sampling/shared_sampler_win_unittest.cc" ]
+  }
+  deps = [
+    ":task_manager",
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//components/sessions:session_id",
+    "//content/public/browser",
+    "//content/public/common",
+    "//content/test:test_support",
+    "//gpu/ipc/common",
+    "//testing/gtest",
+  ]
+}

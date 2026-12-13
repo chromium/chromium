@@ -13,10 +13,10 @@
 #include "base/memory/weak_ptr.h"
 #include "base/process/process.h"
 #include "chrome/browser/task_manager/providers/arc/arc_process_task.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
 #include "chrome/browser/task_manager/sampling/arc_shared_sampler.h"
 #include "chromeos/ash/experiences/arc/process/arc_process.h"
 #include "chromeos/ash/experiences/arc/process/arc_process_service.h"
+#include "components/task_manager/task_provider.h"
 
 namespace task_manager {
 

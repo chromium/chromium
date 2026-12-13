@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
+#include "components/task_manager/sampling/shared_sampler.h"
 
 #include <windows.h>
 #include <winternl.h>
@@ -17,8 +17,8 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
-#include "chrome/browser/task_manager/sampling/shared_sampler_win_defines.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/sampling/shared_sampler_win_defines.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/browser_thread.h"
 
 // ntstatus.h conflicts with windows.h so define this locally.
@@ -141,7 +141,7 @@ struct ProcessData {
 typedef std::map<base::ProcessId, ProcessData> ProcessDataMap;
 
 ULONG CountContextSwitchesDelta(const ProcessData& prev_process_data,
-  const ProcessData& new_process_data) {
+                                const ProcessData& new_process_data) {
   // This one pass algorithm relies on the threads vectors to be
   // ordered by thread_id.
   ULONG delta = 0;
@@ -183,14 +183,16 @@ ULONG CountContextSwitchesDelta(const ProcessData& prev_process_data,
 // Seeks a matching ProcessData by Process ID in a previous snapshot.
 // This uses the fact that ProcessDataMap entries are ordered by Process ID.
 const ProcessData* SeekInPreviousSnapshot(
-  base::ProcessId process_id, ProcessDataMap::const_iterator* iter_to_advance,
-  const ProcessDataMap::const_iterator& range_end) {
+    base::ProcessId process_id,
+    ProcessDataMap::const_iterator* iter_to_advance,
+    const ProcessDataMap::const_iterator& range_end) {
   for (; *iter_to_advance != range_end; ++(*iter_to_advance)) {
     if ((*iter_to_advance)->first == process_id) {
       return &((*iter_to_advance)++)->second;
     }
-    if ((*iter_to_advance)->first > process_id)
+    if ((*iter_to_advance)->first > process_id) {
       break;
+    }
   }
 
   return nullptr;
@@ -248,8 +250,9 @@ void SharedSampler::RegisterCallback(
     OnSamplingCompleteCallback on_sampling_complete) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
-  if (process_id == 0)
+  if (process_id == 0) {
     return;
+  }
 
   bool result =
       callbacks_map_.emplace(process_id, std::move(on_sampling_complete))
@@ -260,21 +263,24 @@ void SharedSampler::RegisterCallback(
 void SharedSampler::UnregisterCallback(base::ProcessId process_id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
 
-  if (process_id == 0)
+  if (process_id == 0) {
     return;
+  }
 
   callbacks_map_.erase(process_id);
 
-  if (callbacks_map_.empty())
+  if (callbacks_map_.empty()) {
     ClearState();
+  }
 }
 
 void SharedSampler::Refresh(base::ProcessId process_id, int64_t refresh_flags) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   CHECK_NE(0, refresh_flags & GetSupportedFlags(), base::NotFatalUntil::M162);
 
-  if (process_id == 0)
+  if (process_id == 0) {
     return;
+  }
 
   CHECK(callbacks_map_.find(process_id) != callbacks_map_.end(),
         base::NotFatalUntil::M162);
@@ -330,8 +336,9 @@ std::vector<base::FilePath> SharedSampler::GetSupportedImageNames(
   std::vector<base::FilePath> supported_names;
 
   base::FilePath current_exe;
-  if (base::PathService::Get(base::FILE_EXE, &current_exe))
+  if (base::PathService::Get(base::FILE_EXE, &current_exe)) {
     supported_names.push_back(current_exe.BaseName());
+  }
 
   if (!browser_process_executable_name.empty()) {
     supported_names.push_back(browser_process_executable_name);
@@ -344,8 +351,9 @@ bool SharedSampler::IsSupportedImageName(
     base::FilePath::StringViewType image_name) const {
   for (const base::FilePath& supported_name : supported_image_names_) {
     if (base::FilePath::CompareEqualIgnoreCase(image_name,
-                                               supported_name.value()))
+                                               supported_name.value())) {
       return true;
+    }
   }
 
   return false;
@@ -429,14 +437,16 @@ std::unique_ptr<ProcessDataSnapshot> SharedSampler::CaptureSnapshot() {
 
         // Order thread data by thread ID to help diff two snapshots.
         std::sort(process_data.threads.begin(), process_data.threads.end(),
-            [](const ThreadData& l, const ThreadData r) {
-              return l.thread_id < r.thread_id;
-            });
+                  [](const ThreadData& l, const ThreadData r) {
+                    return l.thread_id < r.thread_id;
+                  });
 
         base::ProcessId process_id = static_cast<base::ProcessId>(
             reinterpret_cast<uintptr_t>(pi->ProcessId));
-        bool inserted = snapshot->processes.insert(
-            std::make_pair(process_id, std::move(process_data))).second;
+        bool inserted =
+            snapshot->processes
+                .insert(std::make_pair(process_id, std::move(process_data)))
+                .second;
         CHECK(inserted, base::NotFatalUntil::M162);
       }
     }
@@ -457,8 +467,8 @@ SharedSampler::AllSamplingResults SharedSampler::MakeResultsFromTwoSnapshots(
     const ProcessDataSnapshot& prev_snapshot,
     const ProcessDataSnapshot& snapshot) {
   // Time delta in seconds.
-  double time_delta = (snapshot.timestamp - prev_snapshot.timestamp)
-      .InSecondsF();
+  double time_delta =
+      (snapshot.timestamp - prev_snapshot.timestamp).InSecondsF();
 
   // Iterate over processes in both snapshots in parallel. This algorithm relies
   // on map entries being ordered by Process ID.

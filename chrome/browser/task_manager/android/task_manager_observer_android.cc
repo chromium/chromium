@@ -8,8 +8,8 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/time/time.h"
 #include "chrome/browser/task_manager/internal/android/jni/TaskManagerObserver_jni.h"
-#include "chrome/browser/task_manager/task_manager_interface.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/task_manager_interface.h"
+#include "components/task_manager/task_manager_observer.h"
 
 namespace task_manager {
 

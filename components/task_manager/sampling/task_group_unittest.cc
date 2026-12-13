@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/task_group.h"
+#include "components/task_manager/sampling/task_group.h"
 
 #include <memory>
 #include <string>
@@ -14,9 +14,9 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/gtest_util.h"
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
-#include "chrome/test/base/testing_browser_process_death_test_mixin.h"
+#include "build/build_config.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/sampling/shared_sampler.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/common/child_process_id.h"
@@ -57,9 +57,7 @@ class FakeTask : public Task {
 
 }  // namespace
 
-class TaskGroupTest
-    : public chrome_test_utils::TestingBrowserProcessDeathTestMixin,
-      public testing::Test {
+class TaskGroupTest : public testing::Test {
  public:
   TaskGroupTest()
       : io_task_runner_(content::GetIOThreadTaskRunner({})),
@@ -150,7 +148,16 @@ TEST_F(TaskGroupTest, AsyncRefresh) {
 // asynchronously. Idle wakeups are reported via SharedSampler on some systems
 // and via asynchronous refresh on others, so we just test that that field
 // requires background calculations, similarly to the AsyncRefresh test above.
-TEST_F(TaskGroupTest, SharedAsyncRefresh) {
+// TODO(crbug.com/588161862): Other platforms (e.g. Fuchsia) do not sample idle
+// wakeups, so the background calculations never finish there. Run the test
+// everywhere once TaskGroup stops waiting for idle wakeups on them.
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
+    BUILDFLAG(IS_MAC)
+#define MAYBE_SharedAsyncRefresh SharedAsyncRefresh
+#else
+#define MAYBE_SharedAsyncRefresh DISABLED_SharedAsyncRefresh
+#endif
+TEST_F(TaskGroupTest, MAYBE_SharedAsyncRefresh) {
   CreateTaskGroup(false);
   task_group_->Refresh(gpu::VideoMemoryUsageStats(), base::TimeDelta(),
                        REFRESH_TYPE_IDLE_WAKEUPS);

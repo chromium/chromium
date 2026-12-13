@@ -2,19 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/task_manager_interface.h"
+#include "components/task_manager/task_manager_interface.h"
 
 #include "base/byte_size.h"
 #include "base/functional/bind.h"
 #include "base/observer_list.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/sampling/task_manager_impl.h"
+#include "components/task_manager/sampling/task_manager_impl.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_host.h"
-
-#if BUILDFLAG(IS_MAC)
-#include "chrome/browser/ui/dialogs/browser_dialogs.h"  // nogncheck
-#endif  // BUILDFLAG(IS_MAC)
 
 namespace task_manager {
 
@@ -53,8 +49,9 @@ void TaskManagerInterface::AddObserver(TaskManagerObserver* observer) {
   if (!observers_.HasObserver(observer)) {
     return;
   }
-  if (observer->desired_refresh_time() > current_refresh_time)
+  if (observer->desired_refresh_time() > current_refresh_time) {
     return;
+  }
 
   // Reached here, then this is EITHER (not the first observer to be added AND
   // it requires a more frequent refresh rate) OR (it's the very first observer
@@ -71,8 +68,9 @@ void TaskManagerInterface::RemoveObserver(TaskManagerObserver* observer) {
   int64_t flags = 0;
   base::TimeDelta min_time = base::TimeDelta::Max();
   for (auto& obs : observers_) {
-    if (obs.desired_refresh_time() < min_time)
+    if (obs.desired_refresh_time() < min_time) {
       min_time = obs.desired_refresh_time();
+    }
 
     flags |= obs.desired_resources_flags();
   }
@@ -90,8 +88,9 @@ void TaskManagerInterface::RemoveObserver(TaskManagerObserver* observer) {
 
 void TaskManagerInterface::RecalculateRefreshFlags() {
   int64_t flags = 0;
-  for (auto& observer : observers_)
+  for (auto& observer : observers_) {
     flags |= observer.desired_resources_flags();
+  }
 
   SetEnabledResourceFlags(flags);
 }
@@ -110,30 +109,35 @@ TaskManagerInterface::TaskManagerInterface()
 TaskManagerInterface::~TaskManagerInterface() = default;
 
 void TaskManagerInterface::NotifyObserversOnTaskAdded(TaskId id) {
-  for (TaskManagerObserver& observer : observers_)
+  for (TaskManagerObserver& observer : observers_) {
     observer.OnTaskAdded(id);
+  }
 }
 
 void TaskManagerInterface::NotifyObserversOnTaskToBeRemoved(TaskId id) {
-  for (TaskManagerObserver& observer : observers_)
+  for (TaskManagerObserver& observer : observers_) {
     observer.OnTaskToBeRemoved(id);
+  }
 }
 
 void TaskManagerInterface::NotifyObserversOnRefresh(
     const TaskIdList& task_ids) {
-  for (TaskManagerObserver& observer : observers_)
+  for (TaskManagerObserver& observer : observers_) {
     observer.OnTasksRefreshed(task_ids);
+  }
 }
 
 void TaskManagerInterface::NotifyObserversOnRefreshWithBackgroundCalculations(
     const TaskIdList& task_ids) {
-  for (TaskManagerObserver& observer : observers_)
+  for (TaskManagerObserver& observer : observers_) {
     observer.OnTasksRefreshedWithBackgroundCalculations(task_ids);
+  }
 }
 
 void TaskManagerInterface::NotifyObserversOnTaskUnresponsive(TaskId id) {
-  for (TaskManagerObserver& observer : observers_)
+  for (TaskManagerObserver& observer : observers_) {
     observer.OnTaskUnresponsive(id);
+  }
 }
 
 base::TimeDelta TaskManagerInterface::GetCurrentRefreshTime() const {

@@ -1,0 +1,17 @@
+include_rules = [
+  "+components/sessions/core",
+  "+content/public/browser",
+  "+content/public/common",
+  "+gpu/ipc/common",
+  "+services/network/public",
+  "+services/resource_coordinator/public/cpp/memory_instrumentation",
+  "+third_party/blink/public/common/web_cache",
+  "+ui/base/resource",
+  "+ui/gfx",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+content/public/test",
+  ],
+}

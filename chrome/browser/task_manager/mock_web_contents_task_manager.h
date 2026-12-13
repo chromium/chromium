@@ -12,11 +12,11 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/providers/task_provider_observer.h"
 #include "chrome/browser/task_manager/providers/web_contents/web_contents_tags_manager.h"
 #include "chrome/browser/task_manager/providers/web_contents/web_contents_task_provider.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_provider_observer.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace task_manager {

@@ -13,7 +13,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/profiles/profile_observer.h"
-#include "chrome/browser/task_manager/providers/task_provider.h"
+#include "components/task_manager/task_provider.h"
 
 class ProfileManager;
 

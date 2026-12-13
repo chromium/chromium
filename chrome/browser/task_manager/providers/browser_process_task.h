@@ -8,7 +8,7 @@
 #include <stdint.h>
 
 #include "base/byte_size.h"
-#include "chrome/browser/task_manager/providers/task.h"
+#include "components/task_manager/task.h"
 #include "content/public/common/child_process_id.h"
 
 namespace task_manager {

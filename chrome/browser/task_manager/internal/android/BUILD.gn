@@ -48,7 +48,7 @@ android_library("java") {
 
   srcjar_deps = [
     ":jni",
-    "//chrome/browser/task_manager:java_enum_srcjar",
+    "//components/task_manager:java_enum_srcjar",
   ]
 
   resources_package = "org.chromium.chrome.browser.task_manager.ui"

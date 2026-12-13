@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/task_manager_observer.h"
 
-#include "chrome/browser/task_manager/task_manager_interface.h"
+#include "components/task_manager/task_manager_interface.h"
 
 namespace task_manager {
 
@@ -22,29 +22,33 @@ TaskManagerObserver::TaskManagerObserver(base::TimeDelta refresh_time,
       desired_resources_flags_(resources_flags) {}
 
 TaskManagerObserver::~TaskManagerObserver() {
-  if (observed_task_manager())
+  if (observed_task_manager()) {
     observed_task_manager()->RemoveObserver(this);
+  }
 }
 
 void TaskManagerObserver::AddRefreshType(RefreshType type) {
   desired_resources_flags_ |= type;
 
-  if (observed_task_manager_)
+  if (observed_task_manager_) {
     observed_task_manager_->RecalculateRefreshFlags();
+  }
 }
 
 void TaskManagerObserver::RemoveRefreshType(RefreshType type) {
   desired_resources_flags_ &= ~type;
 
-  if (observed_task_manager_)
+  if (observed_task_manager_) {
     observed_task_manager_->RecalculateRefreshFlags();
+  }
 }
 
 void TaskManagerObserver::SetRefreshTypesFlags(int64_t flags) {
   desired_resources_flags_ = flags;
 
-  if (observed_task_manager_)
+  if (observed_task_manager_) {
     observed_task_manager_->RecalculateRefreshFlags();
+  }
 }
 
 }  // namespace task_manager

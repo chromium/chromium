@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/sampling/task_group_sampler.h"
+#include "components/task_manager/sampling/task_group_sampler.h"
 
 #include <limits>
 #include <utility>
@@ -13,7 +13,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/browser/browser_child_process_host.h"
 #include "content/public/browser/browser_thread.h"
 

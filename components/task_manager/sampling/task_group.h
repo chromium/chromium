@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_H_
-#define CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_H_
+#ifndef COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_H_
+#define COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_H_
 
 #include <stddef.h>
 #include <stdint.h>
@@ -18,13 +18,13 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/sampling/shared_sampler.h"
-#include "chrome/browser/task_manager/sampling/task_group_sampler.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
+#include "components/task_manager/sampling/shared_sampler.h"
+#include "components/task_manager/sampling/task_group_sampler.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_manager_observer.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/task_manager/sampling/vm_memory_sampler.h"
+#include "components/task_manager/sampling/vm_memory_sampler.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace gpu {
@@ -236,4 +236,4 @@ class TaskGroup {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_SAMPLING_TASK_GROUP_H_
+#endif  // COMPONENTS_TASK_MANAGER_SAMPLING_TASK_GROUP_H_

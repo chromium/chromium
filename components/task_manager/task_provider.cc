@@ -2,13 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/task_manager/providers/task_provider.h"
+#include "components/task_manager/task_provider.h"
 
 namespace task_manager {
 
-TaskProvider::TaskProvider()
-    : observer_(nullptr) {
-}
+TaskProvider::TaskProvider() : observer_(nullptr) {}
 
 TaskProvider::~TaskProvider() = default;
 

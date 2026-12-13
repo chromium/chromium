@@ -11,9 +11,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/task_manager/providers/task.h"
-#include "chrome/browser/task_manager/task_manager_observer.h"
 #include "components/sessions/core/session_id.h"
+#include "components/task_manager/task.h"
+#include "components/task_manager/task_manager_observer.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/process_type.h"
 #include "content/public/test/browser_task_environment.h"

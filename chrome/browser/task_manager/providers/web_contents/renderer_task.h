@@ -12,8 +12,8 @@
 #include "base/byte_size.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "chrome/browser/task_manager/providers/task.h"
 #include "components/favicon/core/favicon_driver_observer.h"
+#include "components/task_manager/task.h"
 #include "content/public/common/child_process_id.h"
 
 class ProcessResourceUsage;

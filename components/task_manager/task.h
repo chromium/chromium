@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_H_
-#define CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_H_
+#ifndef COMPONENTS_TASK_MANAGER_TASK_H_
+#define COMPONENTS_TASK_MANAGER_TASK_H_
 
 #include <stdint.h>
 
@@ -261,4 +261,4 @@ class Task {
 
 }  // namespace task_manager
 
-#endif  // CHROME_BROWSER_TASK_MANAGER_PROVIDERS_TASK_H_
+#endif  // COMPONENTS_TASK_MANAGER_TASK_H_
