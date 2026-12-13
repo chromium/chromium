@@ -53,6 +53,10 @@
 #include "ui/android/dummy_screen_android.h"
 #endif
 
+#if BUILDFLAG(IS_IOS)
+#include "ui/display/test/test_screen.h"  // nogncheck
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "ui/base/win/scoped_ole_initializer.h"
 #endif
@@ -244,7 +248,15 @@ void RenderViewHostTestHarness::SetUp() {
 #if BUILDFLAG(IS_WIN)
   ole_initializer_ = std::make_unique<ui::ScopedOleInitializer>();
 #endif
-#if BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_IOS)
+  // Tests run in processes spawned by the test launcher, which have no
+  // UIScene, so the native screen has no display there. Use a TestScreen with
+  // a display instead.
+  if (!display::Screen::HasScreen()) {
+    screen_ = std::make_unique<display::test::TestScreen>(
+        /*create_display=*/true, /*register_screen=*/true);
+  }
+#elif BUILDFLAG(IS_MAC)
   screen_ = std::make_unique<display::ScopedNativeScreen>();
 #endif
 

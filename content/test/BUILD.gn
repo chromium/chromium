@@ -771,6 +771,7 @@ static_library("test_support") {
       "../browser/renderer_host/test_render_widget_host_view_ios_factory.h",
       "../browser/renderer_host/test_render_widget_host_view_ios_factory.mm",
     ]
+    deps += [ "//ui/display:test_support" ]
   }
 
   if (use_ozone) {
