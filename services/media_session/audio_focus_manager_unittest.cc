@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <utility>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "base/run_loop.h"
 #include "base/test/power_monitor_test.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "services/media_session/audio_focus_request.h"
@@ -69,8 +72,9 @@ class AudioFocusManagerTest
   AudioFocusManager::RequestId GetAudioFocusedSession() {
     const auto audio_focus_requests = GetRequests();
     for (const auto& request : std::views::reverse(audio_focus_requests)) {
-      if (request->audio_focus_type == mojom::AudioFocusType::kGain)
+      if (request->audio_focus_type == mojom::AudioFocusType::kGain) {
         return request->request_id.value();
+      }
     }
     return base::UnguessableToken::Null();
   }
@@ -160,8 +164,9 @@ class AudioFocusManagerTest
       mojom::MediaSessionInfo::SessionState state) {
     // If enforcement is enabled then returns the provided state, otherwise
     // returns kActive because without enforcement we did not change state.
-    if (IsEnforcementEnabled())
+    if (IsEnforcementEnabled()) {
       return state;
+    }
     return mojom::MediaSessionInfo::SessionState::kActive;
   }
 
@@ -186,8 +191,9 @@ class AudioFocusManagerTest
   bool IsEnforcementEnabled() const {
 #if BUILDFLAG(IS_CHROMEOS)
     // Enforcement is enabled by default on Chrome OS.
-    if (GetParam() == mojom::EnforcementMode::kDefault)
+    if (GetParam() == mojom::EnforcementMode::kDefault) {
       return true;
+    }
 #endif
 
     return GetParam() == mojom::EnforcementMode::kSingleSession ||
@@ -240,6 +246,12 @@ class AudioFocusManagerTest
 
   void FlushForTesting() { audio_focus_remote_.FlushForTesting(); }
 
+  void FlushAudioFocusStack() {
+    base::test::TestFuture<void> future;
+    GetService()->FlushForTesting(future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+  }
+
  private:
   int GetCountForType(mojom::AudioFocusType type) {
     const auto audio_focus_requests = GetRequests();
@@ -253,8 +265,9 @@ class AudioFocusManagerTest
     GetService()->GetFocusRequests(base::BindOnce(
         [](std::vector<mojom::AudioFocusRequestStatePtr>* out,
            std::vector<mojom::AudioFocusRequestStatePtr> requests) {
-          for (auto& request : requests)
+          for (auto& request : requests) {
             out->push_back(request.Clone());
+          }
         },
         &result));
 
@@ -271,8 +284,9 @@ class AudioFocusManagerTest
   }
 
   void FlushForTestingIfEnabled() {
-    if (!IsEnforcementEnabled())
+    if (!IsEnforcementEnabled()) {
       return;
+    }
 
     audio_focus_remote_.FlushForTesting();
   }
@@ -1817,6 +1831,136 @@ TEST_P(AudioFocusManagerTest, StartDuckingAllAudio_WithExemption) {
                 ? mojom::MediaSessionInfo::SessionState::kActive
                 : mojom::MediaSessionInfo::SessionState::kSuspended,
             GetState(&media_session_1));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session_2));
+}
+
+TEST_P(AudioFocusManagerTest, StartDuckingAllAudio_MultipleReceivers) {
+  test::MockMediaSession media_session;
+  RequestAudioFocus(&media_session, mojom::AudioFocusType::kGain);
+  ASSERT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session));
+
+  mojo::Remote<mojom::AudioFocusManager> remote_1 =
+      CreateAudioFocusManagerRemote();
+  mojo::Remote<mojom::AudioFocusManager> remote_2 =
+      CreateAudioFocusManagerRemote();
+
+  remote_1->StartDuckingAllAudio(std::nullopt);
+  remote_1.FlushForTesting();
+  remote_2->StartDuckingAllAudio(std::nullopt);
+  remote_2.FlushForTesting();
+  FlushAudioFocusStack();
+  ASSERT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session));
+
+  remote_1->StopDuckingAllAudio();
+  remote_1.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session));
+
+  remote_2->StopDuckingAllAudio();
+  remote_2.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session));
+}
+
+TEST_P(AudioFocusManagerTest,
+       StartDuckingAllAudio_ReceiverDisconnectReleasesHold) {
+  test::MockMediaSession media_session;
+  RequestAudioFocus(&media_session, mojom::AudioFocusType::kGain);
+  ASSERT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session));
+
+  mojo::Remote<mojom::AudioFocusManager> remote =
+      CreateAudioFocusManagerRemote();
+  remote->StartDuckingAllAudio(std::nullopt);
+  remote.FlushForTesting();
+  FlushAudioFocusStack();
+  ASSERT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session));
+
+  remote.reset();
+  FlushAudioFocusStack();
+
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session));
+}
+
+TEST_P(AudioFocusManagerTest, StartDuckingAllAudio_OverlappingExemptions) {
+  test::MockMediaSession media_session_bg;
+  test::MockMediaSession media_session_1;
+  test::MockMediaSession media_session_2;
+
+  base::UnguessableToken group_id = base::UnguessableToken::Create();
+  base::UnguessableToken id_1 = base::UnguessableToken::Create();
+  base::UnguessableToken id_2 = base::UnguessableToken::Create();
+
+  ASSERT_TRUE(RequestGroupedAudioFocus(base::UnguessableToken::Create(),
+                                       &media_session_bg,
+                                       mojom::AudioFocusType::kGain, group_id));
+  ASSERT_TRUE(RequestGroupedAudioFocus(id_1, &media_session_1,
+                                       mojom::AudioFocusType::kGain, group_id));
+  ASSERT_TRUE(RequestGroupedAudioFocus(id_2, &media_session_2,
+                                       mojom::AudioFocusType::kGain, group_id));
+
+  const auto non_top_unducked =
+      IsGroupingEnabled() ? mojom::MediaSessionInfo::SessionState::kActive
+                          : mojom::MediaSessionInfo::SessionState::kSuspended;
+
+  mojo::Remote<mojom::AudioFocusManager> remote_1 =
+      CreateAudioFocusManagerRemote();
+  mojo::Remote<mojom::AudioFocusManager> remote_2 =
+      CreateAudioFocusManagerRemote();
+  mojo::Remote<mojom::AudioFocusManager> remote_3 =
+      CreateAudioFocusManagerRemote();
+
+  // Union of exemptions: both exempted sessions stay unducked while unexempted
+  // sessions are ducked, even with a third unexempted hold active.
+  remote_1->StartDuckingAllAudio(id_1);
+  remote_1.FlushForTesting();
+  remote_2->StartDuckingAllAudio(id_2);
+  remote_2.FlushForTesting();
+  remote_3->StartDuckingAllAudio(std::nullopt);
+  remote_3.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_bg));
+  EXPECT_EQ(non_top_unducked, GetState(&media_session_1));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session_2));
+
+  // Stopping remote_1 removes id_1's exemption so media_session_1 becomes
+  // ducked, while id_2 stays exempt.
+  remote_1->StopDuckingAllAudio();
+  remote_1.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_bg));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_1));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
+            GetState(&media_session_2));
+
+  // Stopping remote_2 leaves only remote_3's unexempted hold, ducking all.
+  remote_2->StopDuckingAllAudio();
+  remote_2.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_bg));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_1));
+  EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kDucking,
+            GetState(&media_session_2));
+
+  // Stopping the last hold restores all sessions to their unducked states.
+  remote_3->StopDuckingAllAudio();
+  remote_3.FlushForTesting();
+  FlushAudioFocusStack();
+  EXPECT_EQ(non_top_unducked, GetState(&media_session_bg));
+  EXPECT_EQ(non_top_unducked, GetState(&media_session_1));
   EXPECT_EQ(mojom::MediaSessionInfo::SessionState::kActive,
             GetState(&media_session_2));
 }

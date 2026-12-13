@@ -170,13 +170,18 @@ interface AudioFocusManager {
 
   // Begins ducking all audio focus sessions, except the one associated with the
   // optionally provided request ID. This ignores the audio focus enforcement
-  // mode to enforce ducking regardless. If there is already an audio ducking
-  // request, this request will supersede the previous one.
+  // mode to enforce ducking regardless. Ducking requests are tracked per
+  // connection: calling this again on the same connection supersedes only that
+  // connection's previous request, and disconnecting automatically releases
+  // that connection's request. A session is ducked while any connection holds
+  // a ducking request unless at least one active request exempts it.
   [MinVersion=10] StartDuckingAllAudio@10(
       mojo_base.mojom.UnguessableToken? exempted_request_id);
 
-  // Stops ducking that was started via `StartDuckingAllAudio()`. Does nothing
-  // if audio is not currently being ducked.
+  // Releases the calling connection's ducking request that was started via
+  // `StartDuckingAllAudio()`. Does nothing if this connection does not hold a
+  // ducking request. Ducking continues while other connections still hold
+  // active requests.
   [MinVersion=10] StopDuckingAllAudio@11();
 
   // Flushes messages to observers and the audio focus stack. Calls the given

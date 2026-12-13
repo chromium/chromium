@@ -26,7 +26,10 @@ source_set("lib") {
     "//skia",
   ]
 
-  public_deps = [ "//base" ]
+  public_deps = [
+    "//base",
+    "//third_party/abseil-cpp:absl",
+  ]
 }
 
 source_set("tests") {

@@ -6,21 +6,20 @@
 #define SERVICES_MEDIA_SESSION_AUDIO_FOCUS_MANAGER_H_
 
 #include <list>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/memory/weak_ptr.h"
 #include "base/threading/thread_checker.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote_set.h"
 #include "services/media_session/media_controller.h"
 #include "services/media_session/public/mojom/audio_focus.mojom.h"
 #include "services/media_session/public/mojom/media_controller.mojom.h"
-
-namespace base {
-class UnguessableToken;
-}  // namespace base
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace media_session {
 
@@ -161,6 +160,9 @@ class AudioFocusManager : public mojom::AudioFocusManager,
   // Removes unbound or faulty source observers.
   void CleanupSourceObservers();
 
+  // Releases any active ducking hold owned by the disconnecting receiver.
+  void OnReceiverDisconnect();
+
   // This |MediaController| acts as a proxy for controlling the active
   // |MediaSession| over mojo.
   MediaController active_media_controller_;
@@ -191,9 +193,11 @@ class AudioFocusManager : public mojom::AudioFocusManager,
 
   mojom::EnforcementMode enforcement_mode_;
 
-  bool ducking_all_audio_ = false;
-
-  std::optional<base::UnguessableToken> ducking_exempted_request_id_;
+  // Active ducking holds keyed by AudioFocusManager Mojo receiver ID, mapped to
+  // each receiver's optional exempted request ID. Erased on
+  // StopDuckingAllAudio() or receiver disconnect.
+  absl::flat_hash_map<mojo::ReceiverId, std::optional<base::UnguessableToken>>
+      ducking_holds_;
 
   // Adding observers should happen on the same thread that the service is
   // running on.

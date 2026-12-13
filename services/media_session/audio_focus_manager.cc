@@ -4,6 +4,7 @@
 
 #include "services/media_session/audio_focus_manager.h"
 
+#include <algorithm>
 #include <iterator>
 #include <ranges>
 #include <utility>
@@ -285,14 +286,16 @@ void AudioFocusManager::RequestIdReleased(
 
 void AudioFocusManager::StartDuckingAllAudio(
     const std::optional<base::UnguessableToken>& exempted_request_id) {
-  ducking_all_audio_ = true;
-  ducking_exempted_request_id_ = exempted_request_id;
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  ducking_holds_[receivers_.current_receiver()] = exempted_request_id;
   EnforceAudioFocus();
 }
 
 void AudioFocusManager::StopDuckingAllAudio() {
-  ducking_all_audio_ = false;
-  EnforceAudioFocus();
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (ducking_holds_.erase(receivers_.current_receiver()) > 0) {
+    EnforceAudioFocus();
+  }
 }
 
 void AudioFocusManager::FlushForTesting(FlushForTestingCallback callback) {
@@ -424,6 +427,8 @@ AudioFocusManager::AudioFocusManager()
     : enforcement_mode_(GetDefaultEnforcementMode()) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
+  receivers_.set_disconnect_handler(base::BindRepeating(
+      &AudioFocusManager::OnReceiverDisconnect, base::Unretained(this)));
   power_delegate_ =
       std::make_unique<MediaPowerDelegate>(weak_ptr_factory_.GetWeakPtr());
 }
@@ -495,9 +500,14 @@ bool AudioFocusManager::ShouldSessionBeSuspended(
 bool AudioFocusManager::ShouldSessionBeDucked(
     const AudioFocusRequest* session,
     const EnforcementState& state) const {
-  if (ducking_all_audio_ && (!ducking_exempted_request_id_.has_value() ||
-                             *ducking_exempted_request_id_ != session->id())) {
-    return true;
+  if (!ducking_holds_.empty()) {
+    const bool is_exempted = std::ranges::any_of(
+        ducking_holds_, [id = session->id()](const auto& entry) {
+          return entry.second.has_value() && *entry.second == id;
+        });
+    if (!is_exempted) {
+      return true;
+    }
   }
 
   switch (enforcement_mode_) {
@@ -536,6 +546,13 @@ void AudioFocusManager::EnforceSingleSession(AudioFocusRequest* session,
 void AudioFocusManager::CleanupSourceObservers() {
   std::erase_if(source_observers_,
                 [](const auto& holder) { return !holder->is_valid(); });
+}
+
+void AudioFocusManager::OnReceiverDisconnect() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  if (ducking_holds_.erase(receivers_.current_receiver()) > 0) {
+    EnforceAudioFocus();
+  }
 }
 
 }  // namespace media_session
