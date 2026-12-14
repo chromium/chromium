@@ -408,7 +408,7 @@ Node* MouseEvent::toElement() const {
       type() == event_type_names::kMouseleave)
     return relatedTarget() ? relatedTarget()->ToNode() : nullptr;
 
-  EventTarget* event_target = target();
+  EventTarget* event_target = targetForBindings();
   return event_target ? event_target->ToNode() : nullptr;
 }
 
@@ -419,7 +419,7 @@ Node* MouseEvent::fromElement() const {
       type() != event_type_names::kMouseleave)
     return relatedTarget() ? relatedTarget()->ToNode() : nullptr;
 
-  EventTarget* event_target = target();
+  EventTarget* event_target = targetForBindings();
   return event_target ? event_target->ToNode() : nullptr;
 }
 

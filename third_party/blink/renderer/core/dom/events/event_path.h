@@ -97,6 +97,9 @@ class CORE_EXPORT EventPath final : public GarbageCollected<EventPath> {
     return *window_event_context_;
   }
   void EnsureWindowEventContext();
+  bool HasWindowEventContext() const {
+    return static_cast<bool>(window_event_context_);
+  }
 
   bool IsEmpty() const { return node_event_contexts_.empty(); }
   wtf_size_t size() const { return node_event_contexts_.size(); }

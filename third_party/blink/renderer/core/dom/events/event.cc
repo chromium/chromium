@@ -110,7 +110,8 @@ Event::Event(const AtomicString& event_type,
       legacy_did_listeners_throw_flag_(false),
       fire_only_capture_listeners_at_target_(false),
       fire_only_non_capture_listeners_at_target_(false),
-      copy_event_path_from_underlying_event_(false) {}
+      copy_event_path_from_underlying_event_(false),
+      is_in_dispatch_post_process_(false) {}
 
 Event::Event(const AtomicString& event_type,
              const EventInit* initializer,
@@ -309,6 +310,32 @@ void Event::CheckNotPseudoElement(EventTarget* target) {
 
 EventTarget* Event::target() const {
   return ResolvePseudoElementTarget(target_.Get());
+}
+
+EventTarget* Event::targetForBindings() const {
+  // While default event handlers and activation behavior run, `target_` is the
+  // raw dispatch node so that they can recognize it, and it is only retargeted
+  // at the end of EventDispatcher::DispatchEventPostProcess(). Script can run
+  // in between (e.g. a DOMActivate listener reading the target of a click
+  // event it kept), so expose what that final step will set (the target
+  // retargeted against the top of the event path, or null if that is in a
+  // shadow tree), to never expose nodes in shadow trees, including user-agent
+  // ones. A non-Node target means script dispatched this event to one from
+  // there, and its listeners see it unchanged.
+  if (is_in_dispatch_post_process_ && target_ && target_->ToNode()) {
+    CHECK(RuntimeEnabledFeatures::
+              RetargetEventTargetInDefaultEventHandlersEnabled());
+    CHECK(HasEventPath());
+    // The window event context can be missing only if a nested dispatch of
+    // this event from there returned early before EnsureWindowEventContext()
+    // (e.g. with an empty event path or an empty PointerEvent type).
+    if (!event_path_->HasWindowEventContext()) {
+      return nullptr;
+    }
+    return ResolvePseudoElementTarget(
+        event_path_->GetWindowEventContext().Target());
+  }
+  return target();
 }
 
 void Event::SetTarget(EventTarget* target) {

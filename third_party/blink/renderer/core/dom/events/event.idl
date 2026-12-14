@@ -25,7 +25,7 @@
 ] interface Event {
     constructor(DOMString type, optional EventInit eventInitDict = {});
     readonly attribute DOMString type;
-    readonly attribute EventTarget? target;
+    [ImplementedAs=targetForBindings] readonly attribute EventTarget? target;
     readonly attribute EventTarget? currentTarget;
     [MeasureAs=EventComposedPath, CallWith=ScriptState] sequence<EventTarget> composedPath();
 
