@@ -78,9 +78,8 @@ void DistantSession::InitWithSyncedSession(
   modified_time = synced_session->GetModifiedTime();
   form_factor = synced_session->GetDeviceFormFactor();
 
-  std::vector<const sessions::SessionTab*> open_tabs;
-  open_tabs_delegate->GetForeignSessionTabs(tag, &open_tabs);
-  for (const sessions::SessionTab* session_tab : open_tabs) {
+  for (const sessions::SessionTab* session_tab :
+       open_tabs_delegate->GetForeignSessionTabs(tag)) {
     AddTabToDistantSession(*session_tab, tag, this);
   }
 }

@@ -73,15 +73,14 @@ class OpenTabsUIDelegate {
   virtual std::vector<const sessions::SessionWindow*> GetForeignSession(
       const std::string& tag) = 0;
 
-  // Loads all tabs for a foreign session, ignoring window grouping, and
-  // ordering by recency (most recent to least recent). Excludes the local
-  // session (including recent local cache GUIDs). Will automatically prune
-  // those tabs that are not syncable or are the NTP. Caller does NOT own
-  // SessionTab objects. Returns true if the foreign session was found, false
-  // otherwise.
-  virtual bool GetForeignSessionTabs(
-      const std::string& tag,
-      std::vector<const sessions::SessionTab*>* tabs) = 0;
+  // Returns all syncable tabs for a foreign session, ignoring window grouping,
+  // ordered by recency (most recent to least recent). Excludes the local
+  // session (including recent local cache GUIDs) and automatically prunes tabs
+  // that are not syncable or are the NTP. Returns an empty vector if the
+  // foreign session was not found or has no syncable tabs. Caller does NOT own
+  // SessionTab objects.
+  virtual std::vector<const sessions::SessionTab*> GetForeignSessionTabs(
+      const std::string& tag) = 0;
 
   // Sets |*local| to point to the sessions sync representation of the
   // local machine.

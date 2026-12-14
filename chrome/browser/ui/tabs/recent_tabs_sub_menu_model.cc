@@ -571,9 +571,9 @@ void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {
     const std::string& session_tag = session->GetSessionTag();
 
     // Collect tabs from all windows of the session, ordered by recency.
-    std::vector<const sessions::SessionTab*> tabs_in_session;
-    if (!open_tabs->GetForeignSessionTabs(session_tag, &tabs_in_session) ||
-        tabs_in_session.empty()) {
+    std::vector<const sessions::SessionTab*> tabs_in_session =
+        open_tabs->GetForeignSessionTabs(session_tag);
+    if (tabs_in_session.empty()) {
       continue;
     }
 

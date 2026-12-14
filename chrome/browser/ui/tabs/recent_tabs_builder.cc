@@ -524,9 +524,9 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildRemoteEntries(
     const sync_sessions::SyncedSession* session = sessions[i];
     const std::string& session_tag = session->GetSessionTag();
 
-    std::vector<const sessions::SessionTab*> tabs_in_session;
-    if (!open_tabs->GetForeignSessionTabs(session_tag, &tabs_in_session) ||
-        tabs_in_session.empty()) {
+    std::vector<const sessions::SessionTab*> tabs_in_session =
+        open_tabs->GetForeignSessionTabs(session_tag);
+    if (tabs_in_session.empty()) {
       continue;
     }
 
@@ -591,8 +591,9 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
     if (!items.empty()) {
       items.emplace_back(RecentTabItem::Type::kDivider, u"");
     }
-    std::vector<const sessions::SessionTab*> tabs;
-    if (!open_tabs->GetForeignSessionTabs(session_tag, &tabs) || tabs.empty()) {
+    std::vector<const sessions::SessionTab*> tabs =
+        open_tabs->GetForeignSessionTabs(session_tag);
+    if (tabs.empty()) {
       items.emplace_back(RecentTabItem::Type::kHeader,
                          l10n_util::GetStringFUTF16(
                              IDS_OTHER_DEVICE_TABS_NO_OPEN_TABS,

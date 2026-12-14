@@ -149,9 +149,9 @@ void ForeignTabsPageHandler::GetForeignTabs(GetForeignTabsCallback callback) {
   std::vector<TabData> all_tabs;
   for (const sync_sessions::SyncedSession* session : sessions) {
     const std::string& session_tag = session->GetSessionTag();
-    std::vector<const sessions::SessionTab*> tabs_in_session;
-    if (!open_tabs->GetForeignSessionTabs(session_tag, &tabs_in_session) ||
-        tabs_in_session.empty()) {
+    std::vector<const sessions::SessionTab*> tabs_in_session =
+        open_tabs->GetForeignSessionTabs(session_tag);
+    if (tabs_in_session.empty()) {
       continue;
     }
 

@@ -102,18 +102,14 @@ void BirchRecentTabsProvider::RequestBirchDataFetch() {
 
   for (const sync_sessions::SyncedSession* session : remote_sessions) {
     const std::string& session_tag = session->GetSessionTag();
-    std::vector<const sessions::SessionTab*> tabs_in_session;
-    if (open_tabs->GetForeignSessionTabs(session_tag, &tabs_in_session) &&
-        !tabs_in_session.empty()) {
-      for (auto* tab : tabs_in_session) {
-        const sessions::SerializedNavigationEntry& current_navigation =
-            tab->navigations.at(tab->normalized_navigation_index());
-        items.emplace_back(
-            current_navigation.title(), current_navigation.virtual_url(),
-            current_navigation.timestamp(), current_navigation.favicon_url(),
-            session->GetSessionName(),
-            GetTabItemFormFactor(session->GetDeviceFormFactor()));
-      }
+    for (const auto* tab : open_tabs->GetForeignSessionTabs(session_tag)) {
+      const sessions::SerializedNavigationEntry& current_navigation =
+          tab->navigations.at(tab->normalized_navigation_index());
+      items.emplace_back(
+          current_navigation.title(), current_navigation.virtual_url(),
+          current_navigation.timestamp(), current_navigation.favicon_url(),
+          session->GetSessionName(),
+          GetTabItemFormFactor(session->GetDeviceFormFactor()));
     }
   }
 

@@ -169,10 +169,8 @@ TEST_F(OpenTabsUIDelegateImplTest, ShouldSortTabs) {
       sessions::SerializedNavigationEntryTestHelper::CreateNavigationForTest());
   tab3->timestamp = kTime0 + base::Seconds(2);
 
-  std::vector<const SessionTab*> tabs;
-  EXPECT_TRUE(delegate_.GetForeignSessionTabs(kSessionTag1, &tabs));
   EXPECT_THAT(
-      tabs,
+      delegate_.GetForeignSessionTabs(kSessionTag1),
       ElementsAre(Pointee(Field(&SessionTab::tab_id,
                                 Property(&SessionID::id, kTabId1.id()))),
                   Pointee(Field(&SessionTab::tab_id,
@@ -427,21 +425,17 @@ TEST_F(OpenTabsUIDelegateImplTest,
   // Active local session is excluded from all per-tag foreign lookups.
   EXPECT_THAT(delegate_.GetForeignSession(kLocalTag), IsEmpty());
   EXPECT_THAT(delegate_.GetForeignTab(kLocalTag, kTabId1), IsNull());
-  std::vector<const SessionTab*> tabs;
-  EXPECT_FALSE(delegate_.GetForeignSessionTabs(kLocalTag, &tabs));
-  EXPECT_THAT(tabs, IsEmpty());
+  EXPECT_THAT(delegate_.GetForeignSessionTabs(kLocalTag), IsEmpty());
 
   // Recent local cache GUIDs are likewise excluded from all foreign lookups.
   EXPECT_THAT(delegate_.GetForeignSession(kRecentLocalTag), IsEmpty());
   EXPECT_THAT(delegate_.GetForeignTab(kRecentLocalTag, kTabId2), IsNull());
-  EXPECT_FALSE(delegate_.GetForeignSessionTabs(kRecentLocalTag, &tabs));
-  EXPECT_THAT(tabs, IsEmpty());
+  EXPECT_THAT(delegate_.GetForeignSessionTabs(kRecentLocalTag), IsEmpty());
 
   // Empty tags return empty/null without matching any session.
   EXPECT_THAT(delegate_.GetForeignSession(""), IsEmpty());
   EXPECT_THAT(delegate_.GetForeignTab("", kTabId1), IsNull());
-  EXPECT_FALSE(delegate_.GetForeignSessionTabs("", &tabs));
-  EXPECT_THAT(tabs, IsEmpty());
+  EXPECT_THAT(delegate_.GetForeignSessionTabs(""), IsEmpty());
 
   // `GetLocalSession()` remains unaffected.
   const SyncedSession* local_session = nullptr;
@@ -452,8 +446,8 @@ TEST_F(OpenTabsUIDelegateImplTest,
   // Genuine foreign sessions remain accessible via all foreign lookups.
   EXPECT_EQ(delegate_.GetForeignSession(kSessionTag1).size(), 1u);
   EXPECT_EQ(delegate_.GetForeignTab(kSessionTag1, kTabId3), foreign_tab);
-  EXPECT_TRUE(delegate_.GetForeignSessionTabs(kSessionTag1, &tabs));
-  EXPECT_THAT(tabs, ElementsAre(foreign_tab));
+  EXPECT_THAT(delegate_.GetForeignSessionTabs(kSessionTag1),
+              ElementsAre(foreign_tab));
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

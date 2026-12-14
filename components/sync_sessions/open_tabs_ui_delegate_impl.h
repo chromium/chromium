@@ -46,9 +46,8 @@ class OpenTabsUIDelegateImpl : public OpenTabsUIDelegate {
       const std::string& tag) override;
   const sessions::SessionTab* GetForeignTab(const std::string& tag,
                                             SessionID tab_id) override;
-  bool GetForeignSessionTabs(
-      const std::string& tag,
-      std::vector<const sessions::SessionTab*>* tabs) override;
+  std::vector<const sessions::SessionTab*> GetForeignSessionTabs(
+      const std::string& tag) override;
   void DeleteForeignSession(const std::string& tag) override;
   bool GetLocalSession(const SyncedSession** local_session) override;
 

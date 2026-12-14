@@ -91,19 +91,15 @@ FakeOpenTabsUIDelegate::GetForeignSession(const std::string& tag) {
   return {};
 }
 
-bool FakeOpenTabsUIDelegate::GetForeignSessionTabs(
-    const std::string& tag,
-    std::vector<const sessions::SessionTab*>* tabs) {
-  std::vector<const sessions::SessionWindow*> windows = GetForeignSession(tag);
-  if (windows.empty()) {
-    return false;
-  }
-  for (const sessions::SessionWindow* window : windows) {
+std::vector<const sessions::SessionTab*>
+FakeOpenTabsUIDelegate::GetForeignSessionTabs(const std::string& tag) {
+  std::vector<const sessions::SessionTab*> tabs;
+  for (const sessions::SessionWindow* window : GetForeignSession(tag)) {
     for (const std::unique_ptr<sessions::SessionTab>& tab : window->tabs) {
-      tabs->push_back(tab.get());
+      tabs.push_back(tab.get());
     }
   }
-  return true;
+  return tabs;
 }
 
 bool FakeOpenTabsUIDelegate::GetLocalSession(const SyncedSession** local) {
