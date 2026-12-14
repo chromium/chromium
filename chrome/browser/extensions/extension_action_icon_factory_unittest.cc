@@ -4,6 +4,7 @@
 
 #include "extensions/browser/extension_action_icon_factory.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
@@ -21,6 +22,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
+#include "extensions/browser/extension_icon_placeholder.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
@@ -29,8 +31,12 @@
 #include "skia/ext/image_operations.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/resource/resource_bundle.h"
+#include "ui/base/resource/resource_scale_factor.h"
 #include "ui/gfx/codec/png_codec.h"
+#include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/skia_util.h"
@@ -334,7 +340,54 @@ TEST_F(ExtensionActionIconFactoryTest, DefaultIcon) {
   EXPECT_TRUE(ImageRepsAreEqual(
       default_icon.ToImageSkia()->GetRepresentation(1.0f),
       icon.ToImageSkia()->GetRepresentation(1.0f)));
+}
 
+// Regression test for crbug.com/595844196: the placeholder background asset
+// must have consistent DIP dimensions across all supported resource scale
+// factors, and rasterizing the action placeholder at HiDPI scales must fill
+// all four quadrants (including bottom-right) rather than clamping transparent
+// corner pixels.
+TEST_F(ExtensionActionIconFactoryTest,
+       PlaceholderIconCoversAllQuadrantsAtHiDpi) {
+  const gfx::ImageSkia* background =
+      ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
+          IDR_EXTENSION_ACTION_PLAIN_BACKGROUND);
+  ASSERT_TRUE(background);
+  for (ui::ResourceScaleFactor scale_factor :
+       ui::GetSupportedResourceScaleFactors()) {
+    const float scale = ui::GetScaleForResourceScaleFactor(scale_factor);
+    const gfx::ImageSkiaRep& rep = background->GetRepresentation(scale);
+    EXPECT_EQ(background->width(), rep.GetWidth()) << "scale=" << scale;
+    EXPECT_EQ(background->height(), rep.GetHeight()) << "scale=" << scale;
+  }
+
+  gfx::Image placeholder = ExtensionIconPlaceholder::CreateImage(
+      ExtensionAction::ActionIconSize(), "Side panel");
+  const gfx::ImageSkia* skia = placeholder.ToImageSkia();
+  ASSERT_TRUE(skia);
+
+  for (float scale : {1.0f, 1.25f, 1.5f, 2.0f, 2.5f}) {
+    const SkBitmap& bitmap = skia->GetRepresentation(scale).GetBitmap();
+    ASSERT_FALSE(bitmap.empty()) << "scale=" << scale;
+    const int w = bitmap.width();
+    const int h = bitmap.height();
+
+    // Sample interior points in all four quadrants (away from the rounded
+    // corners) and verify the background fills the entire icon.
+    const int inset_x = std::max(2, w / 5);
+    const int inset_y = std::max(2, h / 5);
+    EXPECT_EQ(SK_AlphaOPAQUE, SkColorGetA(bitmap.getColor(inset_x, inset_y)))
+        << "Top-left quadrant transparent at scale " << scale;
+    EXPECT_EQ(SK_AlphaOPAQUE,
+              SkColorGetA(bitmap.getColor(w - 1 - inset_x, inset_y)))
+        << "Top-right quadrant transparent at scale " << scale;
+    EXPECT_EQ(SK_AlphaOPAQUE,
+              SkColorGetA(bitmap.getColor(inset_x, h - 1 - inset_y)))
+        << "Bottom-left quadrant transparent at scale " << scale;
+    EXPECT_EQ(SK_AlphaOPAQUE,
+              SkColorGetA(bitmap.getColor(w - 1 - inset_x, h - 1 - inset_y)))
+        << "Bottom-right quadrant transparent at scale " << scale;
+  }
 }
 
 }  // namespace
