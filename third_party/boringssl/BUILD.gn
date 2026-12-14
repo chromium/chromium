@@ -85,7 +85,7 @@ if (enable_rust) {
     crate_type = "rlib"
     crate_root = "src/rust/bssl-sys/src/lib.rs"
     sources = rebase_path(rust_bssl_sys_sources, ".", "src")
-    edition = "2021"
+    edition = "2024"
     deps = [
       ":boringssl",
       ":bssl_macros",
@@ -108,7 +108,7 @@ if (enable_rust) {
     crate_type = "rlib"
     crate_root = "src/rust/bssl-crypto/src/lib.rs"
     sources = rebase_path(rust_bssl_crypto_sources, ".", "src")
-    edition = "2021"
+    edition = "2024"
     deps = [ ":bssl_sys" ]
   }
 }
