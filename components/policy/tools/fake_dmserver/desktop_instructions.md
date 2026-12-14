@@ -1,8 +1,8 @@
 # Local Policy Testing on the Desktop
 
 This workflow is for users who want to run `fake_dmserver` for desktop Chrome on
-Linux or macOS. You start `fake_dmserver`, and then edit the policies while the
-server runs.
+Linux, macOS, or Windows. You start `fake_dmserver`, and then edit the policies
+while the server runs.
 
 ### Step 1: Start `fake_dmserver`
 
@@ -10,15 +10,16 @@ server runs.
 # Build the server binary first.
 autoninja -C out/Default fake_dmserver
 
-# Start the server.
+# Start the server (on Windows, use out\Default\fake_dmserver.exe).
 out/Default/fake_dmserver
 ```
 
-On macOS, the `fake_dmserver` target exists only when `target_cpu` is the same
-as the CPU of the build machine.
+On macOS and Windows, the `fake_dmserver` target exists only when not
+cross-compiling (`host_toolchain == default_toolchain`, e.g. x64 or x86 on a
+Windows x64 host).
 
 `fake_dmserver` keeps its files in its data directory, which is
-`$HOME/.fake-dmserver` by default:
+`$HOME/.fake-dmserver` (`%USERPROFILE%\.fake-dmserver` on Windows) by default:
 
 - `policy.json`: the policies that the server sends to Chrome.
 - `state.json`: the internal state of the server.
@@ -45,8 +46,9 @@ Optional arguments:
 
 ### Step 2: Define Your Policies
 
-Edit `$HOME/.fake-dmserver/policy.json`, or use the web dashboard (see Step 5).
-You do not need to restart the server.
+Edit `$HOME/.fake-dmserver/policy.json` (`%USERPROFILE%\.fake-dmserver\policy.json`
+on Windows), or use the web dashboard (see Step 5). You do not need to restart
+the server.
 
 > **Important**: Desktop Chrome and Chromium validate cloud policy signatures
 > against Google's production verification key compiled into the browser binary.
@@ -92,12 +94,13 @@ FCM push endpoints, and automatically enable cloud management:
 
 On macOS, the browser binary is in the app bundle. Use
 `./out/Default/Chromium.app/Contents/MacOS/Chromium` instead of
-`./out/Default/chrome` in each command of this step.
+`./out/Default/chrome` in each command of this step. On Windows, use
+`out\Default\chrome.exe`.
 
 The `--use-fake-dmserver` switch is available only when the
 `allow_fake_dmserver` GN arg is true. The arg is true by default in Chromium
-builds on Linux and macOS, and false in Google Chrome builds. To use the switch
-in a local Google Chrome build, add this line to `args.gn`:
+builds on Linux, macOS, and Windows, and false in Google Chrome builds. To use
+the switch in a local Google Chrome build, add this line to `args.gn`:
 
 ```
 allow_fake_dmserver = true
@@ -126,6 +129,17 @@ operating system, allowing machine-level enrollment to proceed immediately.
 >   and Chromium browsers of the same OS user share this directory. The browser
 >   sends the DM token of the installed browser to `fake_dmserver`, and it can
 >   overwrite that token.
+
+> **Warning (Windows)**: With `--use-fake-dmserver`, the browser keeps the DM
+> token in `Policy\Enrollment\` in the user data directory, as on Linux, so
+> `--user-data-dir` isolates it. `--user-data-dir` does not isolate these items:
+> - The enrollment token. It comes from `HKEY_LOCAL_MACHINE` (under
+>   `SOFTWARE\Policies\...\CloudManagement` or the browser policies key). On a
+>   machine that has one of these, the browser sends the real enrollment token
+>   to `fake_dmserver`.
+> - The DM token, if you use the manual parameters below instead of
+>   `--use-fake-dmserver`. The DM token is then read from and (in Google Chrome
+>   builds) written to `HKEY_LOCAL_MACHINE`.
 
 Alternatively, or for builds where `allow_fake_dmserver` is false, specify the
 parameters manually:

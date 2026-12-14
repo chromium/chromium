@@ -4,16 +4,27 @@
 
 #include "chrome/browser/policy/browser_dm_token_storage_win.h"
 
+#include <string>
 #include <tuple>
 
+#include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
+#include "base/functional/callback.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_command_line.h"
+#include "base/test/scoped_path_override.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
 #include "base/win/win_util.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/installer/util/install_util.h"
+#include "components/policy/buildflags/buildflags.h"
+#include "components/policy/core/common/policy_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -177,5 +188,54 @@ TEST_F(BrowserDMTokenStorageWinTest, CollectMetricsCBCMOnly) {
       "EnterpriseCheck.IsManagedOrEnterpriseDeviceAndCBCM2",
       DeviceManagementAndCBCMState::kCBCMOnly, 1);
 }
+
+#if BUILDFLAG(ALLOW_FAKE_DMSERVER)
+TEST_F(BrowserDMTokenStorageWinTest, DMTokenInUserDataDirWithFakeDmserver) {
+  base::ScopedTempDir user_data_dir;
+  ASSERT_TRUE(user_data_dir.CreateUniqueTempDir());
+  base::ScopedPathOverride user_data_dir_override(chrome::DIR_USER_DATA,
+                                                  user_data_dir.GetPath());
+
+  // Registry token must be ignored when --use-fake-dmserver is passed.
+  ASSERT_TRUE(SetDMToken(kDMToken1, InstallUtil::BrowserLocation(false)));
+
+  const base::FilePath token_path = user_data_dir.GetPath()
+                                        .AppendASCII("Policy")
+                                        .AppendASCII("Enrollment")
+                                        .AppendASCII("dmtoken");
+  BrowserDMTokenStorageWin storage;
+
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        switches::kUseFakeDmserver);
+
+    EXPECT_THAT(storage.InitDMToken(), IsEmpty());
+
+    EXPECT_TRUE(storage.SaveDMTokenTask(kDMToken2, "client-id").Run());
+    std::string file_contents;
+    EXPECT_TRUE(base::ReadFileToString(token_path, &file_contents));
+    EXPECT_EQ(file_contents, std::string(kDMToken2));
+    EXPECT_EQ(storage.InitDMToken(), std::string(kDMToken2));
+  }
+
+  // Normal mode must still read from the registry and ignore the user-data-dir
+  // token while it exists on disk.
+  EXPECT_EQ(storage.InitDMToken(), std::string(kDMToken1));
+
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        switches::kUseFakeDmserver);
+
+    EXPECT_TRUE(storage.DeleteDMTokenTask("client-id").Run());
+    EXPECT_FALSE(base::PathExists(token_path));
+    EXPECT_THAT(storage.InitDMToken(), IsEmpty());
+  }
+
+  // Registry token must remain intact after save and delete.
+  EXPECT_EQ(storage.InitDMToken(), std::string(kDMToken1));
+}
+#endif  // BUILDFLAG(ALLOW_FAKE_DMSERVER)
 
 }  // namespace policy
