@@ -511,7 +511,8 @@ void URLRequestJob::NotifyFinalHeadersReceived() {
     source_stream_ = SetUpSourceStream();
 
     if (!source_stream_) {
-      OnDone(ERR_CONTENT_DECODING_INIT_FAILED, true /* notify_done */);
+      request_->NotifyResponseStarted(ERR_CONTENT_DECODING_INIT_FAILED);
+      // `this` may be destroyed at this point.
       return;
     }
     if (source_stream_->type() == SourceStreamType::kNone) {

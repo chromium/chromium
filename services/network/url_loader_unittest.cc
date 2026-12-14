@@ -1484,6 +1484,16 @@ TEST_F(URLLoaderTest, Empty) {
   LoadAndCompareFile("empty.html");
 }
 
+// Regression test for https://crbug.com/595522895: a response with too many
+// nested content encodings to decode used to make the URLLoader crash.
+TEST_F(URLLoaderTest, TooManyContentEncodings) {
+  EXPECT_EQ(net::ERR_CONTENT_DECODING_INIT_FAILED,
+            Load(test_server()->GetURL(
+                "/set-header?Content-Encoding: "
+                "gzip,gzip,gzip,gzip,gzip,gzip,gzip,gzip,gzip,gzip,gzip")));
+  EXPECT_FALSE(client()->has_received_response());
+}
+
 TEST_F(URLLoaderTest, BasicSSL) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.ServeFilesFromSourceDirectory(

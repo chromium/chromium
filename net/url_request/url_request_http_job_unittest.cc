@@ -220,6 +220,10 @@ TEST_F(URLRequestHttpJobSetUpSourceTest, SetUpSourceFails) {
 
   delegate_.RunUntilComplete();
   EXPECT_EQ(ERR_CONTENT_DECODING_INIT_FAILED, delegate_.request_status());
+  // The error should be reported through OnResponseStarted(), not through
+  // OnReadCompleted().
+  EXPECT_EQ(1, delegate_.response_started_count());
+  EXPECT_FALSE(delegate_.received_data_before_response());
 }
 
 // Tests that if there is an unknown content-encoding type, the raw response
@@ -313,6 +317,10 @@ TEST_F(URLRequestHttpJobSetUpSourceTest, NestedStreamsDepth11) {
 
   delegate_.RunUntilComplete();
   EXPECT_EQ(ERR_CONTENT_DECODING_INIT_FAILED, delegate_.request_status());
+  // The error should be reported through OnResponseStarted(), not through
+  // OnReadCompleted().
+  EXPECT_EQ(1, delegate_.response_started_count());
+  EXPECT_FALSE(delegate_.received_data_before_response());
 }
 
 // TaskEnvironment is required to instantiate a
