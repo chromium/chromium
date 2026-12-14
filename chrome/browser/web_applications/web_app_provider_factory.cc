@@ -93,7 +93,6 @@ void WebAppProviderFactory::RegisterProfilePrefs(
 #if BUILDFLAG(IS_CHROMEOS)
   registry->RegisterIntegerPref(prefs::kLastNavigationCapturingMigrationState,
                                 static_cast<int>(MigrationState::kDefaultOff));
-  registry->RegisterListPref(prefs::kWebAppsPreviouslyAppSupportedLinks);
 #endif
 }
 

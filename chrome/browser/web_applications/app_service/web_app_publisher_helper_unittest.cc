@@ -27,7 +27,6 @@
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/app_service_test.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_feature_test_support.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/model/isolation_data.h"
@@ -460,11 +459,6 @@ class WebAppPublisherHelperNavigationCapturingTest
  public:
   WebAppPublisherHelperNavigationCapturingTest() = default;
 
-  void SetUpFeature(apps::test::LinkCapturingFeatureVersion version) {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(version), {});
-  }
-
   // Enables default-on navigation capturing, and enables or disables the
   // `kRespectUserLinkCapturingChoiceOnChromeOS` kill switch. If
   // `forced_off_app_id` is not empty, it is put in the server-side
@@ -511,7 +505,6 @@ class WebAppPublisherHelperNavigationCapturingTest
 
 TEST_F(WebAppPublisherHelperNavigationCapturingTest,
        LinkCapturingDefaultOn_WebAppIsPreferred) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
 
   const GURL start_url("https://example.com/start");
   auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
@@ -523,57 +516,10 @@ TEST_F(WebAppPublisherHelperNavigationCapturingTest,
   auto* proxy = apps::AppServiceProxyFactory::GetForProfile(profile());
   EXPECT_TRUE(
       proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(app_id));
-}
-
-TEST_F(WebAppPublisherHelperNavigationCapturingTest,
-       LinkCapturingDefaultOff_WebAppIsNotPreferred) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOff);
-
-  const GURL start_url("https://example.com/start");
-  auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
-  info->title = u"PWA Test App";
-  info->scope = start_url.GetWithoutFilename();
-
-  webapps::AppId app_id = test::InstallWebApp(profile(), std::move(info));
-
-  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(profile());
-  EXPECT_FALSE(
-      proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(app_id));
-}
-
-TEST_F(WebAppPublisherHelperNavigationCapturingTest, LinkCapturingClientMode) {
-  SetUpFeature(
-      apps::test::LinkCapturingFeatureVersion::kV2DefaultOnViaClientMode);
-
-  // App 1: Client mode NOT specified in launch handler.
-  const GURL start_url1("https://example1.com/start");
-  auto info1 = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url1);
-  info1->title = u"PWA Test App 1";
-  info1->scope = start_url1.GetWithoutFilename();
-
-  webapps::AppId app_id1 = test::InstallWebApp(profile(), std::move(info1));
-
-  auto* proxy = apps::AppServiceProxyFactory::GetForProfile(profile());
-  EXPECT_FALSE(
-      proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(app_id1));
-
-  // App 2: Client mode specified in launch handler.
-  const GURL start_url2("https://example2.com/start");
-  auto info2 = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url2);
-  info2->title = u"PWA Test App 2";
-  info2->scope = start_url2.GetWithoutFilename();
-  info2->launch_handler = LaunchHandler{LaunchHandler::ClientMode::kAuto};
-
-  webapps::AppId app_id2 = test::InstallWebApp(profile(), std::move(info2));
-
-  EXPECT_TRUE(
-      proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(app_id2));
 }
 
 TEST_F(WebAppPublisherHelperNavigationCapturingTest,
        LinkCapturingDefaultOn_ArcPrecedence) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
-
   const GURL start_url("https://example.com/start");
 
   // Set non-web ARC/Android app as preferred first.
@@ -612,8 +558,6 @@ TEST_F(WebAppPublisherHelperNavigationCapturingTest,
 
 TEST_F(WebAppPublisherHelperNavigationCapturingTest,
        EffectiveScopeChanged_UpdateScopeExtensions) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
-
   const GURL start_url_a("https://example.com/start");
   auto info_a = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url_a);
   info_a->title = u"App A";
@@ -654,8 +598,6 @@ TEST_F(WebAppPublisherHelperNavigationCapturingTest,
 TEST_F(
     WebAppPublisherHelperNavigationCapturingTest,
     EffectiveScopeChanged_UpdateScopeExtensionsPreservesExistingPreferredApp) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
-
   const GURL start_url_a("https://example.org/start");
   auto info_a = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url_a);
   info_a->title = u"App A";
@@ -713,8 +655,6 @@ TEST_F(
 
 TEST_F(WebAppPublisherHelperNavigationCapturingTest,
        AppReinstallShowsLinkCapturingPreference) {
-  SetUpFeature(apps::test::LinkCapturingFeatureVersion::kV2DefaultOn);
-
   const GURL start_url("https://example.com/start");
   auto info = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
   info->title = u"Reinstall Test App";

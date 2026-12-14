@@ -454,9 +454,8 @@ class WebAppPublisherHelper : public WebAppRegistrarObserver,
                        std::optional<ComputedAppSizeWithOrigin> size);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  // Triggers one-time migration or rollback of web app link capturing
-  // preferences with respect to other types of apps on ChromeOS startup when
-  // the navigation capturing feature flag state changes.
+  // Triggers a one-time migration of web app link capturing preferences to
+  // default-on with respect to other types of apps on ChromeOS startup.
   void MaybeMigrateLinkCapturingPreferences();
 #endif
 

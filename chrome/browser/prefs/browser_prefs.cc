@@ -1315,6 +1315,12 @@ inline constexpr char kPerformanceTracingEnabled[] =
     "feedback.performance_tracing_enabled";
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+#if BUILDFLAG(IS_CHROMEOS)
+// Deprecated 12/2026.
+constexpr char kWebAppsPreviouslyAppSupportedLinks[] =
+    "web_apps.previously_app_supported_links";
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1932,6 +1938,11 @@ void RegisterProfilePrefsForMigration(
 #if BUILDFLAG(IS_CHROMEOS)
   // Deprecated 12/2026.
   registry->RegisterBooleanPref(kPerformanceTracingEnabled, false);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Deprecated 12/2026.
+  registry->RegisterListPref(kWebAppsPreviouslyAppSupportedLinks);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
@@ -3531,6 +3542,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 #if BUILDFLAG(IS_CHROMEOS)
   // Added 12/2026.
   profile_prefs->ClearPref(kPerformanceTracingEnabled);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kWebAppsPreviouslyAppSupportedLinks);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.

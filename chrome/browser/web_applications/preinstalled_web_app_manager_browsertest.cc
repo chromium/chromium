@@ -1597,28 +1597,13 @@ IN_PROC_BROWSER_TEST_F(PreinstalledWebAppManagerBrowserTest,
 class PreinstalledWebAppManagerPreferredAppForSupportedLinksBrowserTest
     : public PreinstalledWebAppManagerBrowserTest,
       public ::testing::WithParamInterface<
-          std::tuple</*is_preferred_app_for_supported_links=*/bool,
-                     apps::test::LinkCapturingFeatureVersion>> {
+          /*is_preferred_app_for_supported_links=*/bool> {
  public:
-  PreinstalledWebAppManagerPreferredAppForSupportedLinksBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        apps::test::GetFeaturesToEnableLinkCapturingUX(
-            std::get<apps::test::LinkCapturingFeatureVersion>(GetParam())),
-        {});
-  }
-
-  bool IsPreferredAppPerInstallOption() const {
-    return std::get<0>(GetParam());
-  }
-
-  bool AppsCapturingByDefault() const {
-    return std::get<apps::test::LinkCapturingFeatureVersion>(GetParam()) ==
-           apps::test::LinkCapturingFeatureVersion::kV2DefaultOn;
-  }
+  bool IsPreferredAppPerInstallOption() const { return GetParam(); }
 
   bool GetExpectedPreferredAppForSupportedLinks() const {
 #if BUILDFLAG(IS_CHROMEOS)
-    return IsPreferredAppPerInstallOption() || AppsCapturingByDefault();
+    return true;
 #else
     return IsPreferredAppPerInstallOption();
 #endif
@@ -1636,9 +1621,6 @@ class PreinstalledWebAppManagerPreferredAppForSupportedLinksBrowserTest
         app_id, is_preferred_app)
         .Wait();
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_P(
@@ -1673,7 +1655,7 @@ IN_PROC_BROWSER_TEST_P(
   );
 
   // Verify that the app is the preferred app if requested in the install
-  // options, or if v2DefaultOn is enabled.
+  // options, or on ChromeOS where navigation capturing is on by default.
   WaitForSupportedLinksPreference(app_id,
                                   GetExpectedPreferredAppForSupportedLinks());
 
@@ -1699,11 +1681,7 @@ IN_PROC_BROWSER_TEST_P(
 INSTANTIATE_TEST_SUITE_P(
     All,
     PreinstalledWebAppManagerPreferredAppForSupportedLinksBrowserTest,
-    testing::Combine(
-        /*is_preferred_app_for_supported_links=*/testing::Bool(),
-        testing::Values(
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOff,
-            apps::test::LinkCapturingFeatureVersion::kV2DefaultOn)));
+    /*is_preferred_app_for_supported_links=*/testing::Bool());
 
 #if !BUILDFLAG(IS_CHROMEOS)
 

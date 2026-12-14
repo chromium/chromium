@@ -36,7 +36,6 @@
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/notreached.h"
 #include "base/one_shot_event.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -44,7 +43,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/apps/app_service/app_icon/app_icon_factory.h"
@@ -537,27 +535,12 @@ bool AreOtherAppsPreferredForLinks(
               .empty();
 }
 
-MigrationState GetTargetMigrationState() {
-  if (!base::FeatureList::IsEnabled(::features::kPwaNavigationCapturing)) {
-    return MigrationState::kDefaultOff;
-  }
-  switch (apps::features::GetNavigationCapturingDefaultState()) {
-    case ::features::CapturingState::kReimplDefaultOn:
-      return MigrationState::kDefaultOn;
-    case ::features::CapturingState::kReimplOnViaClientMode:
-      return MigrationState::kOnViaClientMode;
-    case ::features::CapturingState::kReimplDefaultOff:
-      return MigrationState::kDefaultOff;
-  }
-  NOTREACHED();
-}
-
 // On ChromeOS, App Service keeps the effective link capturing state in
 // `PreferredAppsList`. The last explicit user choice is recorded on the
 // `WebApp` by `apps::SetSupportedLinksPreferenceByUser()` (through
 // `WebAppCommandScheduler::SetUserLinkCapturingChoiceOnChromeOs()`), which the
 // App Management "Opening supported links" setting and the Intent Picker call.
-// These helpers only read that record and do not check `PreferredAppsList`.
+// This helper only reads that record and does not check `PreferredAppsList`.
 // Callers must use the record only when it agrees with the current App Service
 // state, because the state can change later without a new record (for
 // example, when an ARC app takes over the links). See b/578641259.
@@ -565,12 +548,6 @@ bool UserChoseToNotCaptureLinks(const WebApp& web_app) {
   return apps::features::ShouldRespectRecordedLinkCapturingChoice() &&
          web_app.user_link_capturing_preference() ==
              proto::NAVIGATION_CAPTURING_PREFERENCE_DO_NOT_CAPTURE;
-}
-
-bool UserChoseToCaptureLinks(const WebApp& web_app) {
-  return apps::features::ShouldRespectRecordedLinkCapturingChoice() &&
-         web_app.user_link_capturing_preference() ==
-             proto::NAVIGATION_CAPTURING_PREFERENCE_CAPTURE;
 }
 
 #endif  //  BUILDFLAG(IS_CHROMEOS)
@@ -1490,34 +1467,15 @@ void WebAppPublisherHelper::MaybeSetSupportedLinksPreference(
     return;
   }
 
-  bool should_capture_links = false;
-  switch (apps::features::GetNavigationCapturingDefaultState()) {
-    case features::CapturingState::kReimplDefaultOn:
-      should_capture_links = true;
-      break;
-    case features::CapturingState::kReimplOnViaClientMode:
-      should_capture_links = web_app->launch_handler()
-                                 .value_or(LaunchHandler())
-                                 .client_mode_valid_and_specified();
-      break;
-    default:
-      break;
-  }
-
-  if (!should_capture_links) {
-    return;
-  }
-
   if (AreOtherAppsPreferredForLinks(proxy, app_id, intent_filters)) {
     return;
   }
   // Keep the filters of a preferred app up to date. Only apply the default to
   // an app that did not have supported links before, and only if the app can
   // capture links. Like in the migration, an app cannot capture links if it is
-  // not installed in Chrome (for example, a `SUGGESTED_FROM_MIGRATION` app) or
-  // if it is in the server-side `user_settings_forced_off_apps` list of
-  // `kPwaNavigationCapturing`. A suggested app does not get the default after
-  // the user installs it either, because it already had supported links.
+  // not installed in Chrome (for example, a `SUGGESTED_FROM_MIGRATION` app). A
+  // suggested app does not get the default after the user installs it either,
+  // because it already had supported links.
   const bool cannot_capture_links =
       apps::features::ShouldRespectRecordedLinkCapturingChoice() &&
       !registrar().CanCaptureLinksInScope(app_id);
@@ -2293,79 +2251,14 @@ void WebAppPublisherHelper::MaybeMigrateLinkCapturingPreferences() {
   PrefService* prefs = profile_->GetPrefs();
   MigrationState last_state = static_cast<MigrationState>(
       prefs->GetInteger(prefs::kLastNavigationCapturingMigrationState));
-  MigrationState target_state = GetTargetMigrationState();
 
-  if (last_state == target_state) {
+  if (last_state == MigrationState::kDefaultOn) {
     return;
   }
 
-  if (target_state == MigrationState::kDefaultOff) {
-    // Rollback: Restore original preferred app status.
-    const base::ListValue& backup =
-        prefs->GetList(prefs::kWebAppsPreviouslyAppSupportedLinks);
-    base::flat_set<std::string> backup_apps;
-    for (const auto& value : backup) {
-      if (const std::string* app = value.GetIfString()) {
-        backup_apps.insert(*app);
-      }
-    }
-
-    // If the kill switch is on, the rollback uses the App Service state from
-    // before the rollback. Take a snapshot before the loop, because the loop
-    // changes `PreferredAppsList`. Every app that the loop restores is already
-    // preferred, so `SetSupportedLinksPreference()` changes the list only if
-    // the filters of the app are out of date. With default-off every overlap
-    // is a conflict, so such a call can remove apps that the loop did not read
-    // yet.
-    base::flat_set<std::string> preferred_before_rollback;
-    if (apps::features::ShouldRespectRecordedLinkCapturingChoice()) {
-      for (const WebApp& web_app : registrar().GetApps()) {
-        if (!web_app.IsSystemApp() &&
-            proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(
-                web_app.app_id())) {
-          preferred_before_rollback.insert(web_app.app_id());
-        }
-      }
-    }
-
-    for (const WebApp& web_app : registrar().GetApps()) {
-      if (web_app.IsSystemApp()) {
-        continue;
-      }
-      const std::string& app_id = web_app.app_id();
-      // Restore if this app was previously set as preferred for handling
-      // supported links, but only if it is still preferred. The forward
-      // migration keeps the apps that were preferred. So a backed up app that
-      // is not preferred now was turned off, or another app took over its
-      // links later (for example, an ARC app from Android settings). Not all
-      // of these changes write a "do not capture" record, so the App Service
-      // state wins. Also keep an app that the user set to "Open in app" after
-      // the migration. If the kill switch is off, use only the backup.
-      // Two nested apps that are both preferred before the rollback (default-on
-      // allows this) both stay preferred, because
-      // `SetSupportedLinksPreference()` does not change an existing entry.
-      const bool was_preferred = preferred_before_rollback.contains(app_id);
-      const bool restore_as_preferred =
-          apps::features::ShouldRespectRecordedLinkCapturingChoice()
-              ? (was_preferred && (backup_apps.contains(app_id) ||
-                                   UserChoseToCaptureLinks(web_app)))
-              : backup_apps.contains(app_id);
-      if (restore_as_preferred) {
-        proxy->SetSupportedLinksPreference(app_id);
-      } else {
-        proxy->RemoveSupportedLinksPreference(app_id);
-      }
-    }
-
-    prefs->ClearPref(prefs::kWebAppsPreviouslyAppSupportedLinks);
-    prefs->SetInteger(prefs::kLastNavigationCapturingMigrationState,
-                      static_cast<int>(target_state));
+  if (!apps::features::IsNavigationCapturingOnByDefault()) {
     return;
   }
-
-  // Migration: Backup current preferences if migrating from default-off.
-  base::ListValue backup;
-  const bool should_backup = (last_state == MigrationState::kDefaultOff);
 
   for (const WebApp& web_app : registrar().GetApps()) {
     if (web_app.IsSystemApp()) {
@@ -2374,7 +2267,6 @@ void WebAppPublisherHelper::MaybeMigrateLinkCapturingPreferences() {
     const std::string& app_id = web_app.app_id();
 
     if (proxy->PreferredAppsList().IsPreferredAppForSupportedLinks(app_id)) {
-      backup.Append(app_id);
       // The app is already capturing links, keep it as it is.
       continue;
     }
@@ -2385,23 +2277,9 @@ void WebAppPublisherHelper::MaybeMigrateLinkCapturingPreferences() {
     }
 
     // Do not migrate apps that cannot capture links (for example, apps that
-    // are not installed in Chrome, or apps in the server-side
-    // `user_settings_forced_off_apps` list of `kPwaNavigationCapturing`).
+    // are not installed in Chrome).
     if (apps::features::ShouldRespectRecordedLinkCapturingChoice() &&
         !registrar().CanCaptureLinksInScope(app_id)) {
-      continue;
-    }
-
-    bool should_migrate = false;
-    if (target_state == MigrationState::kDefaultOn) {
-      should_migrate = true;
-    } else if (target_state == MigrationState::kOnViaClientMode) {
-      should_migrate = web_app.launch_handler()
-                           .value_or(LaunchHandler())
-                           .client_mode_valid_and_specified();
-    }
-
-    if (!should_migrate) {
       continue;
     }
 
@@ -2462,13 +2340,8 @@ void WebAppPublisherHelper::MaybeMigrateLinkCapturingPreferences() {
     proxy->SetSupportedLinksPreference(app_id);
   }
 
-  if (should_backup) {
-    prefs->SetList(prefs::kWebAppsPreviouslyAppSupportedLinks,
-                   std::move(backup));
-  }
-
   prefs->SetInteger(prefs::kLastNavigationCapturingMigrationState,
-                    static_cast<int>(target_state));
+                    static_cast<int>(MigrationState::kDefaultOn));
 }
 
 void WebAppPublisherHelper::OnPreferredAppsListInitialized() {

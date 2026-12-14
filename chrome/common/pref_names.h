@@ -1832,17 +1832,10 @@ inline constexpr char kWebAppsPreferences[] = "web_apps.web_app_ids";
 
 #if BUILDFLAG(IS_CHROMEOS)
 // The current migration state for PWA navigation capturing on ChromeOS, stored
-// as an integer matching values in `web_app::MigrationState`. Default
-// initialized to match that on-by-default is not enabled on ChromeOS.
+// as an integer matching values in `web_app::MigrationState`. Defaults to
+// kDefaultOff, which means that the default-on migration did not run yet.
 inline constexpr char kLastNavigationCapturingMigrationState[] =
     "web_apps.last_navigation_capturing_migration_state";
-
-// A list of web app IDs that were set as the preferred app for capturing
-// supported links before migration was executed to start capturing by default.
-// Used as a backup to revert changes if the user turns off capturing by default
-// on ChromeOS.
-inline constexpr char kWebAppsPreviouslyAppSupportedLinks[] =
-    "web_apps.previously_app_supported_links";
 #endif
 
 // The default audio capture device used by the Media content setting.
