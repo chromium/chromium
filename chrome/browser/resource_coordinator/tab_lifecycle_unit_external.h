@@ -37,7 +37,11 @@ class TabLifecycleUnitExternal {
   // Allows/disallows this tab to be automatically discarded.
   virtual void SetAutoDiscardable(bool auto_discardable) = 0;
 
-  // Discards the tab.
+  // Discards the tab. Returns true if the tab was successfully discarded and
+  // this TabLifecycleUnitExternal remains alive, or false if the discard could
+  // not complete (including if the tab was detached before the discard
+  // committed, or destroyed or replaced during the operation, in which case
+  // `this` may no longer be valid).
   virtual bool DiscardTab(mojom::LifecycleUnitDiscardReason reason,
                           uint64_t memory_footprint_estimate = 0) = 0;
 

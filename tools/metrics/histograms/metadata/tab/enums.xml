@@ -143,6 +143,7 @@ chromium-metrics-reviews@google.com.
   <int value="0" label="Success"/>
   <int value="1" label="NotInTabStripModel"/>
   <int value="2" label="AlreadyDiscarded"/>
+  <int value="3" label="DestroyedOrDetached"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/resource_coordinator/tab_lifecycle_unit.cc:DiscardTabOutcome) -->

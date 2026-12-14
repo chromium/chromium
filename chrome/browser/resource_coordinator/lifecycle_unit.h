@@ -88,7 +88,11 @@ class LifecycleUnit {
   // successful.
   virtual bool Load() = 0;
 
-  // Discards this LifecycleUnit.
+  // Discards this LifecycleUnit. Returns true if the unit was successfully
+  // discarded and remains alive, or false if the discard could not complete
+  // (including if the unit was detached before the discard committed, or
+  // destroyed or replaced during the operation, in which case `this` may no
+  // longer be valid).
   //
   // TODO(fdoray): Consider handling urgent discard with groups of
   // LifecycleUnits. On urgent discard, we want to minimize memory accesses. It

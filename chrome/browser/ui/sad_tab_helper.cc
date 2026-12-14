@@ -113,8 +113,10 @@ void SadTabHelper::PrimaryMainFrameRenderProcessGone(
         return;
       }
       CHECK(tab_lifecycle_unit_external);
+      base::WeakPtr<SadTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
       if (tab_lifecycle_unit_external->DiscardTab(
-              ::mojom::LifecycleUnitDiscardReason::URGENT)) {
+              ::mojom::LifecycleUnitDiscardReason::URGENT) ||
+          !weak_this || !web_contents()) {
         return;
       }
     }
