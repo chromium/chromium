@@ -1601,15 +1601,6 @@
         }
       </message>
 
-      <!-- What's New page strings -->
-      <!-- TODO(crbug.com/390190615): Make the strings translateable. -->
-      <message name="IDS_WHATS_NEW_PAGE_TITLE" translateable="false" desc="Title of the what's new page.">
-        What&apos;s New
-      </message>
-      <message name="IDS_WHATS_NEW_PAGE_DESCRIPTION" translateable="false" desc="Description of the what's new page.">
-        What&apos;s New in Chrome
-      </message>
-
       <!-- Android Advanced Protection -->
       <message name="IDS_ADVANCED_PROTECTION_MESSAGE_ENABLED_TITLE" desc="Title of message to notify user that the Android-OS Advanced-Protection mode has been enabled">
         Advanced Protection is on                                                                  </message>

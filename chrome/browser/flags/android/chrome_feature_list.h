@@ -169,7 +169,6 @@ BASE_DECLARE_FEATURE(kClankGlicContextMenu);
 BASE_DECLARE_FEATURE(kClankOmniboxMinimization);
 BASE_DECLARE_FEATURE(kClankStartupLatencyInjection);
 BASE_DECLARE_FEATURE(kClankStartupTabOptimizations);
-BASE_DECLARE_FEATURE(kClankWhatsNew);
 BASE_DECLARE_FEATURE(kClearIntentWhenRecreated);
 BASE_DECLARE_FEATURE(kCommandLineOnNonRooted);
 BASE_DECLARE_FEATURE(kCompositorViewRemeasureFix);
