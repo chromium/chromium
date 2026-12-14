@@ -108,21 +108,30 @@ const auto& GetScoreDataTypeThresholds() {
   return kScoreDataTypeThresholds;
 }
 
+constexpr auto kPreferredDataTypePriorityOrder =
+    std::to_array<syncer::DataType>({
+        syncer::PASSWORDS,
+        syncer::BOOKMARKS,
+        syncer::AUTOFILL,
+        syncer::AUTOFILL_WALLET_METADATA,
+        syncer::READING_LIST,
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+        syncer::EXTENSIONS,
+#endif
+    });
+
 // Returns the list of all relevant sync data types and their respective
 // thresholds for quartile classification when determining preferred data
 // types for string personalization.
 const auto& GetPreferredDataTypeThresholds() {
-  static const auto kPreferredDataTypeThresholds =
-      std::to_array<std::pair<syncer::DataType, SyncDataTypeThresholds>>({
-          GetDataTypeThresholdEntry(syncer::PASSWORDS),
-          GetDataTypeThresholdEntry(syncer::BOOKMARKS),
-          GetDataTypeThresholdEntry(syncer::AUTOFILL),
-          GetDataTypeThresholdEntry(syncer::AUTOFILL_WALLET_METADATA),
-          GetDataTypeThresholdEntry(syncer::READING_LIST),
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-          GetDataTypeThresholdEntry(syncer::EXTENSIONS),
-#endif
-      });
+  static const auto kPreferredDataTypeThresholds = [] {
+    std::array<std::pair<syncer::DataType, SyncDataTypeThresholds>,
+               kPreferredDataTypePriorityOrder.size()>
+        thresholds;
+    std::ranges::transform(kPreferredDataTypePriorityOrder, thresholds.begin(),
+                           &GetDataTypeThresholdEntry);
+    return thresholds;
+  }();
   return kPreferredDataTypeThresholds;
 }
 
@@ -490,6 +499,10 @@ SwitchingCandidateSelection SelectPreferredCandidateForSwitching(
 }
 
 }  // namespace
+
+base::span<const syncer::DataType> GetPreferredDataTypePriorityOrder() {
+  return kPreferredDataTypePriorityOrder;
+}
 
 std::optional<AccountPreviewDataService::AccountPreviewPreference>
 ComputeAccountPreviewPreference(const GaiaId& gaia_id,

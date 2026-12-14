@@ -6,6 +6,7 @@
 
 #include "base/feature.h"
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/prefs/pref_service.h"
@@ -434,6 +435,15 @@ BASE_FEATURE_ENUM_PARAM(
     &kEnableAccountPreviewSwitchingAccount,
     AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch,
     &kAccountPreviewSwitchingAccountDesktopArmOptions);
+bool IsAccountPreviewSwitchingAccountNewProfileArm() {
+  switch (kAccountPreviewSwitchingAccountDesktopArm.Get()) {
+    case AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch:
+      return false;
+    case AccountPreviewSwitchingAccountDesktopArm::kNewProfile:
+      return true;
+  }
+  NOTREACHED();
+}
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kAccountPreviewSwitchingAccountStartupDelay,
                    &kEnableAccountPreviewSwitchingAccount,

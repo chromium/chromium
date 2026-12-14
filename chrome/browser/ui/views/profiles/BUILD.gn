@@ -715,9 +715,6 @@ if (enable_dice_support) {
     ]
     deps = [
       "//base",
-      "//base:i18n",
-      "//cc/paint",
-      "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
       "//chrome/app/vector_icons",
       "//chrome/browser:browser_process",
@@ -731,10 +728,9 @@ if (enable_dice_support) {
       "//components/signin/public/base",
       "//components/signin/public/base:signin_switches",
       "//components/signin/public/identity_manager",
-      "//components/sync/protocol",
+      "//components/sync/base",
       "//google_apis",
-      "//skia",
-      "//ui/accessibility",
+      "//third_party/abseil-cpp:absl",
       "//ui/base",
       "//ui/base:features",
       "//ui/base:types",
@@ -744,7 +740,6 @@ if (enable_dice_support) {
       "//ui/color:color_headers",
       "//ui/gfx",
       "//ui/gfx/geometry",
-      "//ui/native_theme",
       "//ui/views",
     ]
   }

@@ -11,13 +11,17 @@
 
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_switches.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace signin {
@@ -1353,31 +1357,278 @@ TEST(AccountPreviewUtilsTest,
             std::nullopt);
 }
 
-TEST(AccountPreviewUtilsTest, AccountSwitchingDeviceLabel) {
+TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleTitle) {
   AccountPreviewDataService::AccountPreviewPreference pref;
-  EXPECT_EQ(GetAccountPreviewAccountSwitchingDeviceLabel(pref), std::nullopt);
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
 
-  pref.other_device_info.form_factor =
-      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
-  EXPECT_EQ(GetAccountPreviewAccountSwitchingDeviceLabel(pref),
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_OTHER_DEVICE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_PHONE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_TABLET));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_COMPUTER));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "new_profile"}});
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_OTHER_DEVICE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_PHONE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_TABLET));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleTitle(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_COMPUTER));
+  }
+}
+
+TEST(AccountPreviewUtilsTest, AccountSwitchingBubbleBody) {
+  AccountPreviewDataService::AccountPreviewPreference pref;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
+
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_OTHER_DEVICE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_PHONE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_TABLET));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_COMPUTER));
+  }
+
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "new_profile"}});
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_OTHER_DEVICE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_PHONE));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_TABLET));
+
+    pref.other_device_info.form_factor =
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
+    EXPECT_EQ(GetAccountPreviewAccountSwitchingBubbleBody(pref),
+              l10n_util::GetStringUTF16(
+                  IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_COMPUTER));
+  }
+}
+
+TEST(AccountPreviewUtilsTest, AccountSwitchingCountsSummary) {
+  AccountPreviewDataService::AccountPreviewPreference empty_pref;
+
+  // Empty counts or all-zero counts return std::nullopt.
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(empty_pref, {}),
+            std::nullopt);
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::PASSWORDS, 0}, {syncer::BOOKMARKS, 0}}),
+            std::nullopt);
+
+  // Single supported data types (singular and plural) via fallback priority
+  // order when `preferred_data_types` is empty.
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::PASSWORDS, 1}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::PASSWORDS, 36}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT, 36));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::BOOKMARKS, 1}}),
+            l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::BOOKMARKS, 124}}),
+            l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT, 124));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::AUTOFILL, 1}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::AUTOFILL, 15}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT, 15));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::AUTOFILL_WALLET_METADATA, 1}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_DEL_AUTOFILL_COUNTER_PAYMENT_METHODS, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::AUTOFILL_WALLET_METADATA, 4}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_DEL_AUTOFILL_COUNTER_PAYMENT_METHODS, 4));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::READING_LIST, 1}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::READING_LIST, 8}}),
+            l10n_util::GetPluralStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT, 8));
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::EXTENSIONS, 1}}),
+            l10n_util::GetPluralStringFUTF16(IDS_EXTENSIONS_COUNT, 1));
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::EXTENSIONS, 5}}),
+            l10n_util::GetPluralStringFUTF16(IDS_EXTENSIONS_COUNT, 5));
+#endif
+
+  // Unsupported data types are ignored.
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::PREFERENCES, 10}, {syncer::SESSIONS, 3}}),
+            std::nullopt);
+
+  // Fallback priority order picks at most 2 items in heuristic default order
+  // (PASSWORDS > BOOKMARKS > AUTOFILL > AUTOFILL_WALLET_METADATA >
+  // READING_LIST > EXTENSIONS).
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                empty_pref, {{syncer::PASSWORDS, 36},
+                             {syncer::BOOKMARKS, 124},
+                             {syncer::AUTOFILL, 15},
+                             {syncer::READING_LIST, 8}}),
             l10n_util::GetStringFUTF16(
-                IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
-                l10n_util::GetStringUTF16(IDS_ACCOUNT_PREVIEW_DEVICE_PHONE)));
+                IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT, 36),
+                l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT, 124)));
 
-  pref.other_device_info.form_factor =
-      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET;
-  EXPECT_EQ(GetAccountPreviewAccountSwitchingDeviceLabel(pref),
+  // When `preferred_data_types` is populated, follows its exact priority order
+  // and picks at most 2 non-zero supported types.
+  AccountPreviewDataService::AccountPreviewPreference prioritized_pref;
+  prioritized_pref.preferred_data_types = {
+      {.data_type = syncer::READING_LIST,
+       .quartile = SyncDataQuartile::kAboveQ3},
+      {.data_type = syncer::AUTOFILL,
+       .quartile = SyncDataQuartile::kMedianToQ3},
+      {.data_type = syncer::PASSWORDS, .quartile = SyncDataQuartile::kBelowQ1},
+  };
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                prioritized_pref, {{syncer::PASSWORDS, 36},
+                                   {syncer::BOOKMARKS, 124},
+                                   {syncer::AUTOFILL, 15},
+                                   {syncer::READING_LIST, 8}}),
             l10n_util::GetStringFUTF16(
-                IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
-                l10n_util::GetStringUTF16(IDS_ACCOUNT_PREVIEW_DEVICE_TABLET)));
+                IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT, 8),
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT, 15)));
 
-  pref.other_device_info.form_factor =
-      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP;
-  EXPECT_EQ(
-      GetAccountPreviewAccountSwitchingDeviceLabel(pref),
-      l10n_util::GetStringFUTF16(
-          IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
-          l10n_util::GetStringUTF16(IDS_ACCOUNT_PREVIEW_DEVICE_COMPUTER)));
+  // Zero-count, unsupported, and duplicate entries in `preferred_data_types`
+  // are skipped while continuing to the next eligible preferred data type.
+  AccountPreviewDataService::AccountPreviewPreference skip_pref;
+  skip_pref.preferred_data_types = {
+      {.data_type = syncer::PREFERENCES,
+       .quartile = SyncDataQuartile::kAboveQ3},
+      {.data_type = syncer::PASSWORDS, .quartile = SyncDataQuartile::kAboveQ3},
+      {.data_type = syncer::BOOKMARKS,
+       .quartile = SyncDataQuartile::kMedianToQ3},
+      {.data_type = syncer::BOOKMARKS,
+       .quartile = SyncDataQuartile::kMedianToQ3},
+      {.data_type = syncer::AUTOFILL_WALLET_METADATA,
+       .quartile = SyncDataQuartile::kQ1ToMedian},
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+      {.data_type = syncer::EXTENSIONS, .quartile = SyncDataQuartile::kBelowQ1},
+#endif
+  };
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                skip_pref, {{syncer::PREFERENCES, 99},
+                            {syncer::PASSWORDS, 0},
+                            {syncer::BOOKMARKS, 12},
+                            {syncer::AUTOFILL_WALLET_METADATA, 2},
+                            {syncer::EXTENSIONS, 5}}),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
+                l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT, 12),
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_DEL_AUTOFILL_COUNTER_PAYMENT_METHODS, 2)));
+
+  // If `preferred_data_types` provides only 1 non-zero type, the second slot
+  // falls back to the default priority order without duplicating the first.
+  AccountPreviewDataService::AccountPreviewPreference partial_pref;
+  partial_pref.preferred_data_types = {
+      {.data_type = syncer::READING_LIST,
+       .quartile = SyncDataQuartile::kAboveQ3},
+  };
+  EXPECT_EQ(GetAccountPreviewAccountSwitchingCountsSummary(
+                partial_pref, {{syncer::READING_LIST, 8},
+                               {syncer::BOOKMARKS, 124},
+                               {syncer::PASSWORDS, 36}}),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT, 8),
+                l10n_util::GetPluralStringFUTF16(
+                    IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT, 36)));
 }
 
 TEST(AccountPreviewUtilsTest, AccountSwitchingProfileMenuButtonLabel) {

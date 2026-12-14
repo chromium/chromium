@@ -274,9 +274,7 @@ void AccountSwitchingManager::Shutdown() {
 std::optional<AccountInfo>
 AccountSwitchingManager::GetSwitchBackTargetAccount() {
   if (!IsFeatureEnabled() ||
-      switches::kAccountPreviewSwitchingAccountDesktopArm.Get() !=
-          switches::AccountPreviewSwitchingAccountDesktopArm::
-              kInProfileSwitch ||
+      switches::IsAccountPreviewSwitchingAccountNewProfileArm() ||
       active_switch_.has_value() || is_switching_back_ ||
       !identity_manager_->AreRefreshTokensLoaded()) {
     return std::nullopt;
@@ -639,8 +637,7 @@ bool AccountSwitchingManager::IsProfileEligibleForSwitching() const {
       !signin_client_->AreSigninCookiesAllowed()) {
     return false;
   }
-  if (switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
-          switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile &&
+  if (switches::IsAccountPreviewSwitchingAccountNewProfileArm() &&
       (!local_state_ ||
        !local_state_->GetBoolean(prefs::kBrowserAddPersonEnabled))) {
     return false;

@@ -14075,41 +14075,8 @@ This can include information about installed software, files, your browser, the 
         </message>
 
         <!-- Smart Account Switching Startup Prompt & Confirmation Bubble Strings -->
-        <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_DESC" desc="Second body paragraph of the Smart Account Switching startup prompt bubble (in-profile switch) informing the user they will switch to the recommended account in the current window.">
-          Switch to <ph name="USER_EMAIL_ADDRESS">$1<ex>camille.c.walsh2@gmail.com</ex></ph> in this window. Your current tabs stay open.
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_DESC" desc="Second body paragraph of the Smart Account Switching startup prompt bubble (new profile) informing the user they will use the recommended account in a new profile window.">
-          Use <ph name="USER_EMAIL_ADDRESS">$1<ex>camille.c.walsh2@gmail.com</ex></ph> in a new profile window. Your current tabs stay open.
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_EXISTING_ACCOUNT_HEADER" desc="Header label above the current primary account card in the Smart Account Switching startup prompt bubble.">
-          Existing
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_ACCOUNT_HEADER" desc="Header label above the recommended account card in the Smart Account Switching startup prompt bubble.">
-          Recommended
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_RECOMMENDED_TOOLTIP" desc="Tooltip shown when hovering over the info icon next to the Recommended header in the Smart Account Switching startup prompt bubble.">
-          You're signed in to other Google apps on this computer as <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph>
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ON_THIS_COMPUTER" desc="Label for the local device row inside the existing account card of the Smart Account Switching startup prompt bubble.">
-          On this computer
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE" desc="Label for the remote device row inside the recommended account card of the Smart Account Switching startup prompt bubble, indicating the device where the user uses the recommended account (e.g. 'On your phone', 'On your tablet', or 'On your computer').">
-          On <ph name="DEVICE">$1<ex>your phone</ex></ph>
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_LABEL" desc="Label for the saved passwords count row inside the account cards of the Smart Account Switching startup prompt bubble.">
-          Passwords
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_BOOKMARKS_LABEL" desc="Label for the bookmarks count row inside the account cards of the Smart Account Switching startup prompt bubble.">
-          Bookmarks
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_LABEL" desc="Label for the autofill form data count row inside the account cards of the Smart Account Switching startup prompt bubble.">
-          Autofill form data
-        </message>
         <if expr="use_titlecase">
           <then>
-            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
-              Use Recommended
-            </message>
             <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" desc="In Title Case: Label of the confirm button in the Smart Account Switching in-profile startup prompt bubble.">
               Change Account
             </message>
@@ -14121,9 +14088,6 @@ This can include information about installed software, files, your browser, the 
             </message>
           </then>
           <else>
-            <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching startup prompt bubble.">
-              Use recommended
-            </message>
             <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching in-profile startup prompt bubble.">
               Change account
             </message>

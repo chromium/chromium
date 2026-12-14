@@ -106,9 +106,7 @@ class AccountSwitchingConfirmationBubbleBrowserTest
   }
 
   int GetExpectedPillMessageId() const {
-    return switches::kAccountPreviewSwitchingAccountDesktopArm.Get() ==
-                   switches::AccountPreviewSwitchingAccountDesktopArm::
-                       kNewProfile
+    return switches::IsAccountPreviewSwitchingAccountNewProfileArm()
                ? IDS_AVATAR_BUTTON_PROFILE_CREATED
                : IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED;
   }

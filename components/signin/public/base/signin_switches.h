@@ -426,6 +426,10 @@ enum class AccountPreviewSwitchingAccountDesktopArm {
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(AccountPreviewSwitchingAccountDesktopArm,
                            kAccountPreviewSwitchingAccountDesktopArm);
+// Returns whether the Desktop Smart Account Switching experiment is configured
+// to create a new profile (Arm 2) rather than switch in place (Arm 1).
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+bool IsAccountPreviewSwitchingAccountNewProfileArm();
 // Delay after refresh tokens finish loading for an eligible profile before
 // `AccountSwitchingManager` attempts to show the cold-startup account switching
 // promo.

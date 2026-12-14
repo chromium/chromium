@@ -1397,13 +1397,7 @@ Chromium is unable to recover your settings.
         <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_EXTENSIONS" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access extensions on all their devices.">
           <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your extensions and more on all your devices.
         </message>
-        <!-- Smart Account Switching Startup Prompt & Confirmation Bubble Branded Strings -->
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_TITLE" desc="Title of the Smart Account Switching startup prompt bubble inviting the user to use their recommended Google Account.">
-          Get more of your saved Chromium info
-        </message>
-        <message name="IDS_ACCOUNT_SWITCHING_BUBBLE_INTRO_DESC" desc="Introductory body paragraph of the Smart Account Switching startup prompt bubble explaining the benefit of using the same account across devices.">
-          When you use the same account in Chromium on all your devices, you can get more of your data and pick up where you left off.
-        </message>
+        <!-- Smart Account Switching Confirmation Bubble Branded Strings -->
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Primary body paragraph of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
           You can always manage your account in Chromium from this menu.
         </message>

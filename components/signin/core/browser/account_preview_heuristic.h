@@ -13,6 +13,7 @@
 #include "base/memory/raw_ptr.h"
 #include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
+#include "components/sync/base/data_type.h"
 #include "google_apis/gaia/gaia_id.h"
 
 #if DCHECK_IS_ON()
@@ -20,6 +21,11 @@
 #endif
 
 namespace signin {
+
+// Returns the supported sync data types in default priority order (used for
+// tie-breaking in preferred data type computation and fallback ordering in UI
+// count summaries).
+base::span<const syncer::DataType> GetPreferredDataTypePriorityOrder();
 
 // Computes the preview preference (preferred data types and device form factor)
 // for a single account preview data.

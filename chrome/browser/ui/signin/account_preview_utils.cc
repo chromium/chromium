@@ -4,13 +4,21 @@
 
 #include "chrome/browser/ui/signin/account_preview_utils.h"
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/signin/core/browser/account_preview_heuristic.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_switches.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -340,6 +348,40 @@ std::optional<std::string> GetProfileSeparationSubtitleForDataType(
   }
 }
 
+std::optional<std::u16string> FormatAccountSwitchingDataTypeCount(
+    syncer::DataType data_type,
+    size_t count) {
+  if (count == 0) {
+    return std::nullopt;
+  }
+
+  const int clamped_count = base::saturated_cast<int>(count);
+  switch (data_type) {
+    case syncer::PASSWORDS:
+      return l10n_util::GetPluralStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_BUBBLE_PASSWORDS_COUNT, clamped_count);
+    case syncer::BOOKMARKS:
+      return l10n_util::GetPluralStringFUTF16(IDS_BOOKMARKS_COUNT,
+                                              clamped_count);
+    case syncer::AUTOFILL:
+      return l10n_util::GetPluralStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_BUBBLE_AUTOFILL_COUNT, clamped_count);
+    case syncer::AUTOFILL_WALLET_METADATA:
+      return l10n_util::GetPluralStringFUTF16(
+          IDS_DEL_AUTOFILL_COUNTER_PAYMENT_METHODS, clamped_count);
+    case syncer::READING_LIST:
+      return l10n_util::GetPluralStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_BUBBLE_READING_LIST_COUNT, clamped_count);
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+    case syncer::EXTENSIONS:
+      return l10n_util::GetPluralStringFUTF16(IDS_EXTENSIONS_COUNT,
+                                              clamped_count);
+#endif
+    default:
+      return std::nullopt;
+  }
+}
+
 }  // namespace
 
 std::optional<std::string> GetAccountPreviewPromoSubtitle(
@@ -479,16 +521,118 @@ std::u16string GetAccountPreviewPasswordManagerPromoTitle(
                    IDS_PASSWORD_MANAGER_UI_SIGNIN_PROMO_CARD_TITLE);
 }
 
-std::optional<std::u16string> GetAccountPreviewAccountSwitchingDeviceLabel(
+std::u16string GetAccountPreviewAccountSwitchingBubbleTitle(
     const AccountPreviewDataService::AccountPreviewPreference& preference) {
-  std::optional<int> device_string_id =
-      GetDeviceStringId(preference.other_device_info.form_factor);
-  if (!device_string_id.has_value()) {
+  const bool is_new_profile_arm =
+      switches::IsAccountPreviewSwitchingAccountNewProfileArm();
+  int message_id = 0;
+  switch (preference.other_device_info.form_factor) {
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_PHONE
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_PHONE;
+      break;
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_TABLET
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_TABLET;
+      break;
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_COMPUTER
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_COMPUTER;
+      break;
+    default:
+      message_id =
+          is_new_profile_arm
+              ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_OTHER_DEVICE
+              : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_OTHER_DEVICE;
+      break;
+  }
+  return l10n_util::GetStringUTF16(message_id);
+}
+
+std::u16string GetAccountPreviewAccountSwitchingBubbleBody(
+    const AccountPreviewDataService::AccountPreviewPreference& preference) {
+  const bool is_new_profile_arm =
+      switches::IsAccountPreviewSwitchingAccountNewProfileArm();
+  int message_id = 0;
+  switch (preference.other_device_info.form_factor) {
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_PHONE
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_PHONE;
+      break;
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_TABLET
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_TABLET;
+      break;
+    case sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP:
+      message_id = is_new_profile_arm
+                       ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_COMPUTER
+                       : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_COMPUTER;
+      break;
+    default:
+      message_id =
+          is_new_profile_arm
+              ? IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_OTHER_DEVICE
+              : IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_OTHER_DEVICE;
+      break;
+  }
+  return l10n_util::GetStringUTF16(message_id);
+}
+
+std::optional<std::u16string> GetAccountPreviewAccountSwitchingCountsSummary(
+    const AccountPreviewDataService::AccountPreviewPreference& preference,
+    const absl::flat_hash_map<syncer::DataType, size_t>& counts) {
+  constexpr size_t kMaxDisplayedCountItems = 2;
+  std::vector<std::u16string> items;
+  items.reserve(kMaxDisplayedCountItems);
+  syncer::DataTypeSet seen_types;
+
+  auto try_add_type = [&](syncer::DataType data_type) {
+    if (items.size() >= kMaxDisplayedCountItems || seen_types.Has(data_type)) {
+      return;
+    }
+    auto it = counts.find(data_type);
+    if (it == counts.end() || it->second == 0) {
+      return;
+    }
+    if (std::optional<std::u16string> formatted =
+            FormatAccountSwitchingDataTypeCount(data_type, it->second);
+        formatted.has_value()) {
+      seen_types.Put(data_type);
+      items.push_back(std::move(*formatted));
+    }
+  };
+
+  for (const auto& preferred_data_type : preference.preferred_data_types) {
+    try_add_type(preferred_data_type.data_type);
+    if (items.size() >= kMaxDisplayedCountItems) {
+      break;
+    }
+  }
+
+  // Fill any remaining slots reusing the heuristic's exact default data type
+  // priority order.
+  if (items.size() < kMaxDisplayedCountItems) {
+    for (syncer::DataType data_type : GetPreferredDataTypePriorityOrder()) {
+      try_add_type(data_type);
+      if (items.size() >= kMaxDisplayedCountItems) {
+        break;
+      }
+    }
+  }
+
+  if (items.empty()) {
     return std::nullopt;
   }
-  return l10n_util::GetStringFUTF16(
-      IDS_ACCOUNT_SWITCHING_BUBBLE_ON_DEVICE,
-      l10n_util::GetStringUTF16(*device_string_id));
+  if (items.size() == 1) {
+    return std::move(items[0]);
+  }
+  return l10n_util::GetStringFUTF16(IDS_ACCOUNT_SWITCHING_BUBBLE_COUNTS_SUMMARY,
+                                    items[0], items[1]);
 }
 
 std::u16string GetAccountSwitchingProfileMenuButtonLabel(
