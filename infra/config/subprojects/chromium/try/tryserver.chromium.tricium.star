@@ -158,7 +158,7 @@ try_.builder(
 )
 
 try_.builder(
-    name = "win10-clang-tidy-rel",
+    name = "win-clang-tidy-rel",
     description_html = "Runs clang-tidy on Windows x64 release builds for the tricium-clang-tidy orchestrator.",
     executable = "recipe:tricium_clang_tidy_wrapper",
     gn_args = gn_args.config(
@@ -171,4 +171,5 @@ try_.builder(
     ),
     os = os.WINDOWS_DEFAULT,
     ssd = None,
+    contact_team_email = "chrome-build-team@google.com",
 )

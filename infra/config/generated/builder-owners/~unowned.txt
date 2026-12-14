@@ -132,7 +132,6 @@ try/tricium-oilpan-analysis
 try/win-fieldtrial-rel
 try/win-perfetto-rel
 try/win-presubmit
-try/win10-clang-tidy-rel
 try/win10-code-coverage
 try/win_upload_clang
 try/win_upload_rust

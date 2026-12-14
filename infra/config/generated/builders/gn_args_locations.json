@@ -957,7 +957,7 @@
     "linux-chromeos-clang-tidy-rel": "try/linux-chromeos-clang-tidy-rel/gn-args.json",
     "linux-clang-tidy-rel": "try/linux-clang-tidy-rel/gn-args.json",
     "mac-clang-tidy-rel": "try/mac-clang-tidy-rel/gn-args.json",
-    "win10-clang-tidy-rel": "try/win10-clang-tidy-rel/gn-args.json"
+    "win-clang-tidy-rel": "try/win-clang-tidy-rel/gn-args.json"
   },
   "tryserver.chromium.updater": {
     "linux-updater-try-builder-dbg": "try/linux-updater-try-builder-dbg/gn-args.json",

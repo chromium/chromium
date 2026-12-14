@@ -28,3 +28,4 @@ try/ios-simulator-exp
 try/linux-full-remote-rel
 try/linux-no-modules-compile-rel
 try/linux-win-cross-rel
+try/win-clang-tidy-rel

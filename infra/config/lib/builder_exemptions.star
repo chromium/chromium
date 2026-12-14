@@ -167,7 +167,6 @@ exempted_from_contact_builders = {
         "win-fieldtrial-rel",
         "win-perfetto-rel",
         "win-presubmit",
-        "win10-clang-tidy-rel",
         "win10-code-coverage",
         "win_upload_clang",
         "win_upload_rust",
