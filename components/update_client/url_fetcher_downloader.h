@@ -19,6 +19,8 @@
 #include "components/update_client/cancellation.h"
 #include "components/update_client/crx_downloader.h"
 
+class GURL;
+
 namespace update_client {
 
 class NetworkFetcher;
@@ -39,13 +41,17 @@ class UrlFetcherDownloader : public CrxDownloader {
                            CancelBeforeDownloadDirCreated);
   FRIEND_TEST_ALL_PREFIXES(UrlFetcherDownloaderTest, CancelTwice);
   FRIEND_TEST_ALL_PREFIXES(UrlFetcherDownloaderTest, NoNetworkFetcher);
+  FRIEND_TEST_ALL_PREFIXES(
+      UrlFetcherDownloaderTest,
+      SynchronousFetcherCompletionDefersDeletionAndIgnoresCancel);
 
   // Overrides for CrxDownloader.
   ~UrlFetcherDownloader() override;
   CancelCallback DoStartDownload(const GURL& url) override;
 
-  void CreateDownloadDir();
-  void StartURLFetch(const GURL& url);
+  // Starts fetching `url` into `download_dir`, or completes with an error if
+  // cancelled or `download_dir` is empty.
+  void StartUrlFetch(const GURL& url, base::FilePath download_dir);
   void OnNetworkFetcherComplete(int net_error, int64_t content_size);
   void OnResponseStarted(int response_code, int64_t content_length);
   void OnDownloadProgress(int64_t content_length);

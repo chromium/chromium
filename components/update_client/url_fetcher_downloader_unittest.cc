@@ -13,7 +13,9 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -110,6 +112,73 @@ class NullNetworkFetcherFactory : public NetworkFetcherFactory {
 
  private:
   ~NullNetworkFetcherFactory() override = default;
+};
+
+// A network fetcher that completes synchronously inside DownloadToFile() and
+// returns a non-null cancel closure that fails the test if invoked.
+class SynchronousCompletingNetworkFetcher : public NetworkFetcher {
+ public:
+  // `destroyed` and `survived_sync_callback` must be non-null and outlive this
+  // instance.
+  SynchronousCompletingNetworkFetcher(bool* destroyed,
+                                      bool* survived_sync_callback)
+      : destroyed_(raw_ref<bool>::from_ptr(destroyed)),
+        survived_sync_callback_(
+            raw_ref<bool>::from_ptr(survived_sync_callback)) {}
+  ~SynchronousCompletingNetworkFetcher() override { *destroyed_ = true; }
+
+  void PostRequest(
+      const GURL& url,
+      const std::string& post_data,
+      const std::string& content_type,
+      const base::flat_map<std::string, std::string>& post_additional_headers,
+      ResponseStartedCallback response_started_callback,
+      ProgressCallback progress_callback,
+      PostRequestCompleteCallback post_request_complete_callback) override {
+    NOTREACHED();
+  }
+
+  base::OnceClosure DownloadToFile(
+      const GURL& url,
+      const base::FilePath& file_path,
+      ResponseStartedCallback response_started_callback,
+      ProgressCallback progress_callback,
+      DownloadToFileCompleteCallback download_to_file_complete_callback)
+      override {
+    bool& destroyed = destroyed_.get();
+    bool& survived_sync_callback = survived_sync_callback_.get();
+    std::move(download_to_file_complete_callback)
+        .Run(net::ERR_FAILED, /*content_size=*/-1);
+    survived_sync_callback = !destroyed;
+    return base::BindOnce([] { ADD_FAILURE() << "stale cancel invoked"; });
+  }
+
+ private:
+  const raw_ref<bool> destroyed_;
+  const raw_ref<bool> survived_sync_callback_;
+};
+
+class SynchronousCompletingNetworkFetcherFactory
+    : public NetworkFetcherFactory {
+ public:
+  // `destroyed` and `survived_sync_callback` must be non-null and outlive this
+  // instance and any created fetchers.
+  SynchronousCompletingNetworkFetcherFactory(bool* destroyed,
+                                             bool* survived_sync_callback)
+      : destroyed_(raw_ref<bool>::from_ptr(destroyed)),
+        survived_sync_callback_(
+            raw_ref<bool>::from_ptr(survived_sync_callback)) {}
+
+  std::unique_ptr<NetworkFetcher> Create() const override {
+    return std::make_unique<SynchronousCompletingNetworkFetcher>(
+        &destroyed_.get(), &survived_sync_callback_.get());
+  }
+
+ private:
+  ~SynchronousCompletingNetworkFetcherFactory() override = default;
+
+  const raw_ref<bool> destroyed_;
+  const raw_ref<bool> survived_sync_callback_;
 };
 
 }  // namespace
@@ -308,6 +377,42 @@ TEST_F(UrlFetcherDownloaderTest, NoNetworkFetcher) {
   // `download_dir_` holds the directory of the last attempt.
   ASSERT_FALSE(downloader->download_dir_.empty());
   EXPECT_FALSE(base::DirectoryExists(downloader->download_dir_));
+}
+
+// Synchronous fetcher completion defers fetcher destruction across stack
+// unwinding and does not arm the returned cancel closure.
+TEST_F(UrlFetcherDownloaderTest,
+       SynchronousFetcherCompletionDefersDeletionAndIgnoresCancel) {
+  bool destroyed = false;
+  bool destroyed_before_complete = false;
+  bool survived_sync_callback = false;
+  auto downloader = base::MakeRefCounted<UrlFetcherDownloader>(
+      /*successor=*/nullptr,
+      base::MakeRefCounted<SynchronousCompletingNetworkFetcherFactory>(
+          &destroyed, &survived_sync_callback),
+      "UrlFetcherDownloaderTest");
+
+  base::RunLoop run_loop;
+  CancelCallback cancel = downloader->StartDownloadFromUrl(
+      GURL(kUrl), kHash, base::DoNothing(),
+      base::BindLambdaForTesting([&](const CrxDownloader::Result& result) {
+        destroyed_before_complete = destroyed;
+        ++num_complete_calls_;
+        result_ = result;
+        run_loop.Quit();
+      }));
+  run_loop.Run();
+
+  EXPECT_TRUE(survived_sync_callback);
+  EXPECT_TRUE(destroyed_before_complete);
+  EXPECT_TRUE(destroyed);
+  EXPECT_FALSE(downloader->cancel_callback_);
+  EXPECT_EQ(1, num_complete_calls_);
+  EXPECT_EQ(net::ERR_FAILED, result_.error);
+
+  downloader->Cancel(CancelMode::kDeletePartialDownload);
+  std::move(cancel).Run(CancelMode::kDeletePartialDownload);
+  ExpectNoFurtherCompletion();
 }
 
 }  // namespace update_client

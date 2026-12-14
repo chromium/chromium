@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -29,12 +30,16 @@
 #include "components/update_client/url_fetcher_downloader.h"
 #include "components/update_client/utils.h"
 #include "net/base/net_errors.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 using base::ContentsEqual;
 using ::testing::ElementsAre;
@@ -535,6 +540,46 @@ TEST_F(CrxDownloaderTest, TwoUrls_BothInvalid) {
   EXPECT_EQ(expected_crx_url, download_metrics[1].url);
   EXPECT_EQ(net::ERR_FILE_NOT_FOUND, download_metrics[1].error);
   EXPECT_EQ(-1, download_metrics[1].downloaded_bytes);
+  EXPECT_EQ(-1, download_metrics[1].total_bytes);
+}
+
+// Tests that per-attempt state resets when falling back from an HTTP error on
+// the first URL to a network error without a response on the second URL.
+TEST_F(CrxDownloaderTest, TwoUrlsHttpErrorThenNetError) {
+  const GURL first_url(
+      "http://localhost/download/jebgalgnebhfojomionfpkfelancnnkf.crx");
+  const GURL second_url(
+      "http://localhost/download/ihfokbkgjpifnbbojhneepfflplebdkc.crx");
+
+  const std::string not_found_body = "not found";
+  auto head = network::CreateURLResponseHead(net::HTTP_NOT_FOUND);
+  head->content_length = not_found_body.size();
+  test_url_loader_factory_.AddResponse(first_url, std::move(head),
+                                       not_found_body,
+                                       network::URLLoaderCompletionStatus());
+  AddResponse(second_url, base::FilePath(), net::ERR_CONNECTION_RESET);
+
+  crx_downloader_->StartDownload({first_url, second_url},
+                                 std::string(hash_jebg), progress_callback_,
+                                 std::move(callback_));
+  RunThreads();
+
+  EXPECT_EQ(2, GetInterceptorCount());
+  EXPECT_EQ(1, num_download_complete_calls_);
+  EXPECT_EQ(net::ERR_CONNECTION_RESET, download_complete_result_.error);
+  EXPECT_EQ(0, download_complete_result_.extra_code1);
+  EXPECT_TRUE(download_complete_result_.response.empty());
+
+  const std::vector<CrxDownloader::DownloadMetrics> download_metrics =
+      crx_downloader_->download_metrics();
+  ASSERT_EQ(2u, download_metrics.size());
+  EXPECT_EQ(first_url, download_metrics[0].url);
+  EXPECT_EQ(net::HTTP_NOT_FOUND, download_metrics[0].error);
+  EXPECT_EQ(static_cast<int64_t>(not_found_body.size()),
+            download_metrics[0].total_bytes);
+  EXPECT_EQ(second_url, download_metrics[1].url);
+  EXPECT_EQ(net::ERR_CONNECTION_RESET, download_metrics[1].error);
+  EXPECT_EQ(0, download_metrics[1].extra_code1);
   EXPECT_EQ(-1, download_metrics[1].total_bytes);
 }
 

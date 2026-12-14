@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -16,6 +17,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -23,6 +26,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/update_client/cancellation.h"
+#include "components/update_client/crx_downloader.h"
 #include "components/update_client/network.h"
 #include "components/update_client/task_traits.h"
 #include "components/update_client/update_client_errors.h"
@@ -31,34 +35,52 @@
 
 namespace update_client {
 
+namespace {
+
+// Creates a temporary download directory prefixed with `prod_id`. Blocks on
+// disk I/O and returns an empty path on failure.
+base::FilePath CreateDownloadDir(const base::FilePath::StringType& prod_id) {
+  base::FilePath download_dir;
+  return CreateTempDirectory(
+             base::StrCat({prod_id, FILE_PATH_LITERAL("_chrome_url_fetcher_")}),
+             &download_dir)
+             ? download_dir
+             : base::FilePath();
+}
+
+}  // namespace
+
 UrlFetcherDownloader::UrlFetcherDownloader(
     scoped_refptr<CrxDownloader> successor,
     scoped_refptr<NetworkFetcherFactory> network_fetcher_factory,
     const std::string& prod_id)
     : CrxDownloader(std::move(successor)),
-      network_fetcher_factory_(network_fetcher_factory),
+      network_fetcher_factory_(std::move(network_fetcher_factory)),
       prod_id_(update_client::UTF8ToStringType(prod_id)) {}
 
 UrlFetcherDownloader::~UrlFetcherDownloader() = default;
 
 CancelCallback UrlFetcherDownloader::DoStartDownload(const GURL& url) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  base::ThreadPool::PostTaskAndReply(
-      FROM_HERE, kTaskTraits,
-      base::BindOnce(&UrlFetcherDownloader::CreateDownloadDir, this),
-      base::BindOnce(&UrlFetcherDownloader::StartURLFetch, this, url));
+  cancel_callback_.Reset();
+  cancelled_ = false;
+  response_code_ = -1;
+  total_bytes_ = -1;
+  downloaded_bytes_ = -1;
+  download_dir_.clear();
+  file_path_.clear();
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, kTaskTraits, base::BindOnce(&CreateDownloadDir, prod_id_),
+      base::BindOnce(&UrlFetcherDownloader::StartUrlFetch, this, url));
   return base::BindOnce(&UrlFetcherDownloader::Cancel, this);
 }
 
-void UrlFetcherDownloader::CreateDownloadDir() {
-  CreateTempDirectory(
-      base::StrCat({prod_id_, FILE_PATH_LITERAL("_chrome_url_fetcher_")}),
-      &download_dir_);
-}
-
-void UrlFetcherDownloader::StartURLFetch(const GURL& url) {
+void UrlFetcherDownloader::StartUrlFetch(const GURL& url,
+                                         base::FilePath download_dir) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   download_start_time_ = base::TimeTicks::Now();
+  download_dir_ = std::move(download_dir);
 
   if (cancelled_ || download_dir_.empty()) {
     // Nothing to fetch: report through the single completion path, which
@@ -74,11 +96,14 @@ void UrlFetcherDownloader::StartURLFetch(const GURL& url) {
     OnNetworkFetcherComplete(/*net_error=*/-1, /*content_size=*/-1);
     return;
   }
-  cancel_callback_ = network_fetcher_->DownloadToFile(
+  base::OnceClosure cancel_callback = network_fetcher_->DownloadToFile(
       url, file_path_,
       base::BindRepeating(&UrlFetcherDownloader::OnResponseStarted, this),
       base::BindRepeating(&UrlFetcherDownloader::OnDownloadProgress, this),
       base::BindOnce(&UrlFetcherDownloader::OnNetworkFetcherComplete, this));
+  if (network_fetcher_) {
+    cancel_callback_ = std::move(cancel_callback);
+  }
 }
 
 void UrlFetcherDownloader::Cancel(CancelMode /*mode*/) {
@@ -91,7 +116,7 @@ void UrlFetcherDownloader::Cancel(CancelMode /*mode*/) {
   cancelled_ = true;
   // If the fetch is in flight, the network fetcher reports its completion,
   // and OnNetworkFetcherComplete() reports the cancellation. If it has not
-  // started yet, StartURLFetch() does.
+  // started yet, StartUrlFetch() does.
   if (cancel_callback_) {
     std::move(cancel_callback_).Run();
   }
@@ -109,7 +134,6 @@ void UrlFetcherDownloader::OnNetworkFetcherComplete(int net_error,
 
   // Consider a 5xx response from the server as an indication to terminate
   // the request and avoid overloading the server in this case.
-  // is not accepting requests for the moment.
   int error = -1;
   int extra_code1 = 0;
   if (cancelled_) {
@@ -161,10 +185,13 @@ void UrlFetcherDownloader::OnNetworkFetcherComplete(int net_error,
             download_dir_));
   }
 
+  cancel_callback_.Reset();
+  if (network_fetcher_) {
+    main_task_runner()->DeleteSoon(FROM_HERE, std::move(network_fetcher_));
+  }
   main_task_runner()->PostTask(
       FROM_HERE, base::BindOnce(&UrlFetcherDownloader::OnDownloadComplete, this,
                                 is_handled, result, download_metrics));
-  network_fetcher_ = nullptr;
 }
 
 // This callback is used to indicate that a download has been started.
