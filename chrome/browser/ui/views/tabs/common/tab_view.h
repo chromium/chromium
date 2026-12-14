@@ -227,7 +227,6 @@ class TabView : public views::View,
   void UpdateZOrder();
   void UpdateAgentActivityEffect();
   void OnAgentActivityFadeOutComplete();
-  void SchedulePaintForAgentActivity();
   void PaintAgentActivityEffect(gfx::Canvas* canvas) const;
 
   TabView::LayoutManager* layout_manager();

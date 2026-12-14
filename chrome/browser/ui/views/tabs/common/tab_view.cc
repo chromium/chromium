@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/check_deref.h"
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "base/metrics/histogram_functions.h"
@@ -60,6 +61,7 @@
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "chrome/common/buildflags.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/contextual_tasks/public/features.h"
@@ -1114,15 +1116,14 @@ void TabView::ResetCollectionNode() {
   collapsed_state_changed_subscription_ = base::CallbackListSubscription();
   node_destroyed_subscription_ = base::CallbackListSubscription();
 
-  // Stop any running agent activity effect before clearing `collection_node_`
-  // so adjacent horizontal separators repaint across container boundaries.
-  // Keep `tab_data_.agent_activity_state` intact so close-button visibility
-  // does not flash back during the close shrink animation.
+  // Stop any running agent activity effect on close, keeping
+  // `tab_data_.agent_activity_state` intact so close-button visibility does not
+  // flash back during the close shrink animation.
   if (agent_activity_painter_) {
     const bool was_showing = agent_activity_painter_->IsShowing();
     agent_activity_painter_->StopImmediately();
     if (was_showing) {
-      SchedulePaintForAgentActivity();
+      SchedulePaint();
     }
   }
 
@@ -1278,13 +1279,15 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
                       tab_data_.needs_attention);
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
   alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
-  if (!active_ && !pinned_ &&
-      (old_data.agent_activity_state == tabs::AgentActivityState::kWorking) !=
-          (tab_data_.agent_activity_state ==
-           tabs::AgentActivityState::kWorking)) {
-    InvalidateLayout();
+  if (base::FeatureList::IsEnabled(features::kAgents)) {
+    if (!active_ && !pinned_ &&
+        (old_data.agent_activity_state == tabs::AgentActivityState::kWorking) !=
+            (tab_data_.agent_activity_state ==
+             tabs::AgentActivityState::kWorking)) {
+      InvalidateLayout();
+    }
+    UpdateAgentActivityEffect();
   }
-  UpdateAgentActivityEffect();
   SetHoverCardDataFrom(tab_data_);
   if (old_data != tab_data_) {
     UpdateHoverCardForTabDataChanged();
@@ -1554,43 +1557,12 @@ void TabView::UpdateAgentActivityEffect() {
   }
   agent_activity_painter_->SetState(effective_state);
   UpdateZOrder();
-  SchedulePaintForAgentActivity();
+  SchedulePaint();
 }
 
 void TabView::OnAgentActivityFadeOutComplete() {
   UpdateZOrder();
-  SchedulePaintForAgentActivity();
-}
-
-void TabView::SchedulePaintForAgentActivity() {
   SchedulePaint();
-  if (orientation_ != TabStripOrientation::kHorizontal) {
-    return;
-  }
-  // Repaint the leading adjacent tab across container boundaries (e.g., when
-  // this tab starts a SplitTabView or TabGroupView) so its trailing separator
-  // updates immediately alongside `HasVisibleBackground()`.
-  if (collection_node_ && collection_node_->GetController()) {
-    if (const tabs::TabInterface* tab = GetTabInterface()) {
-      if (const TabCollectionNode* leading_node =
-              collection_node_->GetController()->GetAdjacentTab(
-                  tab, /*leading=*/true)) {
-        if (views::View* leading_view = leading_node->view()) {
-          leading_view->SchedulePaint();
-          for (views::View* ancestor = leading_view->parent(); ancestor;
-               ancestor = ancestor->parent()) {
-            if (auto* group_view = views::AsViewClass<TabGroupView>(ancestor)) {
-              group_view->SchedulePaintSeparators();
-              break;
-            }
-          }
-        }
-      }
-    }
-  }
-  if (parent()) {
-    parent()->SchedulePaint();
-  }
 }
 
 void TabView::PaintAgentActivityEffect(gfx::Canvas* canvas) const {
