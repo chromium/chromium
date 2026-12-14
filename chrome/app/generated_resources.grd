@@ -14037,9 +14037,8 @@ This can include information about installed software, files, your browser, the 
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_TABLET" desc="Title of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's tablet.">
           Change to the account on your tablet
         </message>
-        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "your computer" vs "another computer" is preferred for the computer-to-computer copy. -->
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_COMPUTER" desc="Title of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on another computer.">
-          Change to the account on your computer
+          Change to the account on your other computer
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_TITLE_OTHER_DEVICE" desc="Title of the Smart Account Switching in-profile startup prompt bubble when no specific other device form factor is available.">
           Change to the account on another device
@@ -14050,9 +14049,8 @@ This can include information about installed software, files, your browser, the 
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_TABLET" desc="Title of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's tablet.">
           Create a profile for the account on your tablet
         </message>
-        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "your computer" vs "another computer" is preferred for the computer-to-computer copy. -->
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_COMPUTER" desc="Title of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on another computer.">
-          Create a profile for the account on your computer
+          Create a profile for the account on your other computer
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_TITLE_OTHER_DEVICE" desc="Title of the Smart Account Switching new-profile startup prompt bubble when no specific other device form factor is available.">
           Create a profile for the account on another device
@@ -14063,9 +14061,8 @@ This can include information about installed software, files, your browser, the 
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_TABLET" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on the user's tablet.">
           Your tablet uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
         </message>
-        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "Your computer" vs "Another computer" is preferred for the computer-to-computer copy. -->
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_COMPUTER" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when the recommended account is active on another computer.">
-          Your computer uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
+          Your other computer uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_BODY_OTHER_DEVICE" desc="Body text of the Smart Account Switching in-profile startup prompt bubble when no specific other device form factor is available.">
           Another device uses a different account with more saved info. You can also use that account on this computer. Your current tabs stay open.
@@ -14076,9 +14073,8 @@ This can include information about installed software, files, your browser, the 
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_TABLET" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on the user's tablet.">
           Your tablet uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
         </message>
-        <!-- TODO(crbug.com/595896221): Confirm with UXW whether "Your computer" vs "Another computer" is preferred for the computer-to-computer copy. -->
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_COMPUTER" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when the recommended account is active on another computer.">
-          Your computer uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
+          Your other computer uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_BUBBLE_BODY_OTHER_DEVICE" desc="Body text of the Smart Account Switching new-profile startup prompt bubble when no specific other device form factor is available.">
           Another device uses a different account with more saved info. To bring that account to this computer, create a profile in a new window. Your current tabs stay open.
@@ -14114,7 +14110,7 @@ This can include information about installed software, files, your browser, the 
           Switch between profiles anytime
         </message>
         <message name="IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Body of the Smart Account Switching confirmation bubble shown in the newly created profile window.">
-          Profile created for <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>. You can get back to your other profile in this menu.
+          Profile created for <ph name="USER_EMAIL">$1<ex>elisa2@gmail.com</ex></ph>. You can switch profiles in this menu.
         </message>
 
         <message name="IDS_SIGNIN_DICE_WEB_INTERCEPT_ENTERPRISE_BUBBLE_DESC_MANAGED_BY_TOKEN" desc="Body of the web signin interception bubble when the new account is managed via a token">
