@@ -147,16 +147,17 @@ def tot_mac_builder(*, name, is_rust = False, **kwargs):
 def clang_tot_linux_builder(short_name, category = "ToT Linux", **kwargs):
     if "gn_args" in kwargs:
         kwargs["gn_args"].configs.append("linux")
+    if "notifies" not in kwargs:
+        kwargs["notifies"] = [luci.notifier(
+            name = "ToT Linux notifier",
+            notify_emails = ["thomasanderson@chromium.org"],
+            on_new_status = ["FAILURE"],
+        )]
     _clang_builder(
         console_view_entry = consoles.console_view_entry(
             category = category,
             short_name = short_name,
         ),
-        notifies = [luci.notifier(
-            name = "ToT Linux notifier",
-            notify_emails = ["thomasanderson@chromium.org"],
-            on_new_status = ["FAILURE"],
-        )],
         contact_team_email = "lexan@google.com",
         **kwargs
     )
@@ -1126,6 +1127,52 @@ clang_tot_linux_builder(
     # Requires a large disk, so has a machine specifically devoted to it
     builderless = False,
     short_name = "fuz",
+)
+
+clang_tot_linux_builder(
+    name = "ToTLinuxArm64",
+    description_html = "Builds Chromium with Tip-of-Tree Clang on Linux ARM64 release.",
+    triggered_by = ["clang-tot-gitiles-trigger-2"],
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(
+            config = "chromium",
+            apply_configs = [
+                "arm64",
+                "clang_tot",
+            ],
+        ),
+        chromium_config = builder_config.chromium_config(
+            config = "clang_tot_linux",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_arch = builder_config.target_arch.ARM,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.LINUX,
+        ),
+    ),
+    gn_args = gn_args.config(
+        # Enable debug info, as on official builders, to catch issues with
+        # optimized debug info.
+        configs = [
+            "clang_tot_gn",
+            "no_treat_warnings_as_errors",
+            "full_symbols",
+            "shared",
+            "release",
+            "arm64",
+            "remoteexec",
+        ],
+    ),
+    targets = targets.bundle(
+        # TODO: Add tests (e.g. clang_tot_gtests with "linux-jammy", "arm64",
+        # and "gce" mixins) once ready to run on Linux ARM64 test hardware.
+        additional_compile_targets = [
+            "all",
+        ],
+    ),
+    gardener_rotations = args.ignore_default(None),
+    notifies = [],
+    short_name = "arm",
 )
 
 clang_tot_linux_builder(

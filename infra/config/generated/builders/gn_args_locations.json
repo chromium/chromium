@@ -167,6 +167,7 @@
     "ToTLinux (dbg)": "ci/ToTLinux (dbg)/gn-args.json",
     "ToTLinuxASan": "ci/ToTLinuxASan/gn-args.json",
     "ToTLinuxASanLibfuzzer": "ci/ToTLinuxASanLibfuzzer/gn-args.json",
+    "ToTLinuxArm64": "ci/ToTLinuxArm64/gn-args.json",
     "ToTLinuxCoverage": "ci/ToTLinuxCoverage/gn-args.json",
     "ToTLinuxMSan": "ci/ToTLinuxMSan/gn-args.json",
     "ToTLinuxPGO": "ci/ToTLinuxPGO/gn-args.json",

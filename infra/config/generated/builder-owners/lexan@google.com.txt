@@ -17,6 +17,7 @@ ci/ToTLinux
 ci/ToTLinux (dbg)
 ci/ToTLinuxASan
 ci/ToTLinuxASanLibfuzzer
+ci/ToTLinuxArm64
 ci/ToTLinuxCoverage
 ci/ToTLinuxMSan
 ci/ToTLinuxPGO
