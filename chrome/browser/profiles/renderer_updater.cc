@@ -225,9 +225,7 @@ RendererUpdater::GetRendererConfigurations() {
            content::RenderProcessHost::AllHostsIterator());
        !it.IsAtEnd(); it.Advance()) {
     content::RenderProcessHost* render_process_host = it.GetCurrentValue();
-    Profile* renderer_profile =
-        Profile::FromBrowserContext(render_process_host->GetBrowserContext());
-    if (renderer_profile == profile_) {
+    if (render_process_host->GetBrowserContext() == profile_) {
       auto renderer_configuration =
           GetRendererConfiguration(render_process_host);
       if (renderer_configuration)
