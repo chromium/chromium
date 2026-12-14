@@ -78,7 +78,6 @@ struct CONTENT_EXPORT BtmRedirect {
  public:
   static std::unique_ptr<BtmRedirect> CreateForServer(
       const GURL& redirector_url,
-      ukm::SourceId redirector_source_id,
       BtmDataAccessType access_type,
       base::Time time,
       bool was_response_cached,
@@ -104,6 +103,10 @@ struct CONTENT_EXPORT BtmRedirect {
   // the case of a client redirect, the URL of the page that initiated the
   // navigation e.g. called `window.location.href = "https://foo.example";`
   const GURL redirector_url;
+  // The UKM source of the page that initiated the redirect. Only valid for
+  // client redirects: server redirects have no page, so server redirects have
+  // this field set to `kInvalidSourceId` and their BTM.Redirect entries get a
+  // REDIRECT_ID source when they're recorded.
   const ukm::SourceId redirector_source_id;
   const std::string site;  // The cached result of GetSiteForBtm(url).
   const BtmRedirectType redirect_type;

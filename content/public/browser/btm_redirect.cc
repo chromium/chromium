@@ -38,14 +38,13 @@ BtmRedirectChain::~BtmRedirectChain() = default;
 /* static */
 std::unique_ptr<BtmRedirect> BtmRedirect::CreateForServer(
     const GURL& redirector_url,
-    ukm::SourceId redirector_source_id,
     BtmDataAccessType access_type,
     base::Time time,
     bool was_response_cached,
     int response_code,
     base::TimeDelta server_bounce_delay) {
   return base::WrapUnique<BtmRedirect>(new BtmRedirect(
-      redirector_url, redirector_source_id,
+      redirector_url, /*redirector_source_id=*/ukm::kInvalidSourceId,
       /*redirect_type=*/BtmRedirectType::kServer, access_type, time,
       /*client_bounce_delay=*/base::TimeDelta(),
       /*has_sticky_activation=*/false,

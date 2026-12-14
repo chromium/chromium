@@ -37,7 +37,6 @@ class UkmRecorderInterface;
 }  // namespace metrics
 
 namespace content {
-class BtmNavigationHandle;
 class BtmServiceImpl;
 namespace webid {
 class Metrics;
@@ -137,10 +136,10 @@ class METRICS_EXPORT UkmRecorder {
       const GURL& provider_url);
 
   // Gets a new SourceId of REDIRECT_ID type and updates the source URL
-  // from the redirect chain. This method should only be called in the
-  // BtmNavigationHandle class.
+  // from the redirect chain. This method should only be called by approved
+  // cases, indicated by the PassKeys.
   static SourceId GetSourceIdForRedirectUrl(
-      base::PassKey<content::BtmNavigationHandle>,
+      base::PassKey<content::BtmServiceImpl>,
       const GURL& redirect_url);
 
   static SourceId GetSourceIdForRedirectUrl(

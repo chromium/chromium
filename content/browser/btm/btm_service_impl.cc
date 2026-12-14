@@ -4,6 +4,7 @@
 
 #include "content/browser/btm/btm_service_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <set>
@@ -106,8 +107,11 @@ inline void UmaHistogramDeletion(BtmCookieMode mode, BtmDeletionAction action) {
       action);
 }
 
-void RecordRedirectMetrics(const BtmRedirect& redirect,
-                           const BtmRedirectChain& chain) {
+void RecordRedirectMetrics(
+    base::PassKey<BtmServiceImpl> pass_key,
+    const BtmRedirect& redirect,
+    const BtmRedirectChain& chain,
+    std::optional<base::Time> last_history_removal_time) {
   CHECK(redirect.site_had_user_activation.has_value(),
         base::NotFatalUntil::M158);
   CHECK(redirect.site_had_webauthn_assertion.has_value(),
@@ -120,8 +124,25 @@ void RecordRedirectMetrics(const BtmRedirect& redirect,
   bool initial_site_same = (redirect.site == chain.initial_site);
   bool final_site_same = (redirect.site == chain.final_site);
 
-  if (!chain.are_3pcs_generally_enabled) {
-    ukm::builders::BTM_Redirect(redirect.redirector_source_id)
+  // Skip UKM for off-the-record chains (the OTR profile outlives the last
+  // window closing, after UKM re-enables) and for pending redirects from
+  // before a history deletion (which already purged UKM).
+  const bool is_off_the_record =
+      chain.cookie_mode == BtmCookieMode::kOffTheRecord_Block3PC;
+  const bool was_history_removed = last_history_removal_time.has_value() &&
+                                   redirect.time <= *last_history_removal_time;
+  if (!chain.are_3pcs_generally_enabled && !is_off_the_record &&
+      !was_history_removed) {
+    // A server redirect has no page of its own, so it is reported under a
+    // REDIRECT_ID source. Create the source here, right before the entry,
+    // because UKM drops REDIRECT_ID sources after one report and an entry
+    // recorded in a later report would have no URL.
+    const ukm::SourceId source_id =
+        redirect.redirect_type == BtmRedirectType::kServer
+            ? ukm::UkmRecorder::GetSourceIdForRedirectUrl(
+                  pass_key, redirect.redirector_url)
+            : redirect.redirector_source_id;
+    ukm::builders::BTM_Redirect(source_id)
         .SetSiteHadUserActivation(redirect.site_had_user_activation.value())
         .SetSiteHadWebAuthnAssertion(
             redirect.site_had_webauthn_assertion.value())
@@ -390,6 +411,14 @@ void BtmServiceImpl::RemoveEvents(const base::Time& delete_begin,
                                   const base::Time& delete_end,
                                   network::mojom::ClearDataFilterPtr filter,
                                   BtmEventRemovalType type) {
+  if ((type & BtmEventRemovalType::kHistory) == BtmEventRemovalType::kHistory) {
+    const base::Time now = base::Time::Now();
+    // Like BtmStorage::RemoveEvents(), treat a null `delete_end` as unbounded.
+    const base::Time removal_end =
+        delete_end.is_null() ? now : std::min(delete_end, now);
+    last_history_removal_time_ =
+        std::max(last_history_removal_time_.value_or(removal_end), removal_end);
+  }
   // Storage init should be finished by now, so no need to delay until then.
   storage_.AsyncCall(&BtmStorage::RemoveEvents)
       .WithArgs(delete_begin, delete_end, std::move(filter), type);
@@ -467,7 +496,8 @@ void BtmServiceImpl::HandleRedirects(
     CHECK(!redirect.chain_index.has_value(), base::NotFatalUntil::M158);
     redirect.chain_index = chain->length - redirects.size() + index;
 
-    RecordRedirectMetrics(redirect, *chain);
+    RecordRedirectMetrics(base::PassKey<BtmServiceImpl>(), redirect, *chain,
+                          last_history_removal_time_);
 
     bool initial_site_same = (redirect.site == chain->initial_site);
     bool final_site_same = (redirect.site == chain->final_site);
@@ -551,7 +581,8 @@ void BtmServiceImpl::RecordBounce(
 void BtmServiceImpl::RecordRedirectMetricsForTesting(
     const BtmRedirect& redirect,
     const BtmRedirectChain& chain) {
-  RecordRedirectMetrics(redirect, chain);
+  RecordRedirectMetrics(base::PassKey<BtmServiceImpl>(), redirect, chain,
+                        /*last_history_removal_time=*/std::nullopt);
 }
 
 void BtmServiceImpl::OnTimerFired() {

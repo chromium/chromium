@@ -4,9 +4,11 @@
 
 #include "content/browser/btm/btm_bounce_detector.h"
 
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -32,6 +34,7 @@
 #include "content/public/browser/navigation_handle_timing.h"
 #include "content/public/common/content_features.h"
 #include "net/http/http_status_code.h"
+#include "services/metrics/public/cpp/ukm_source.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -83,6 +86,22 @@ std::string URLForRedirectSourceId(ukm::TestUkmRecorder* ukm_recorder,
                                    ukm::SourceId source_id) {
   return FormatURL(ukm_recorder->GetSourceForSourceId(source_id)->url());
 }
+
+namespace {
+
+// Returns the URLs of all REDIRECT_ID sources known to `ukm_recorder`.
+std::vector<std::string> RedirectSourceURLs(
+    const ukm::TestUkmRecorder& ukm_recorder) {
+  std::vector<std::string> urls;
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    if (ukm::GetSourceIdType(source_id) == ukm::SourceIdType::REDIRECT_ID) {
+      urls.push_back(FormatURL(source->url()));
+    }
+  }
+  return urls;
+}
+
+}  // namespace
 
 class FakeNavigation;
 
@@ -1018,6 +1037,32 @@ TEST_F(BtmBounceDetectorTest, Histograms_UKM) {
                   Pair("WebAuthnAssertionRequestSucceeded", false)));
 }
 
+TEST_F(BtmBounceDetectorTest, RedirectSourceCreatedWithUkmEntry) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+
+  NavigateTo("http://a.test", kWithUserGesture);
+  StartNavigation("http://b.test", kWithUserGesture)
+      .RedirectTo("http://c.test")
+      .Finish(/*commit=*/true);
+
+  // The navigation has finished but its redirect chain is still pending, so
+  // BTM.Redirect isn't recorded yet. b.test must not get a UKM source before
+  // then: UKM drops REDIRECT_ID sources after a single report, so a report
+  // built in the meantime would drop the source before BTM.Redirect is
+  // recorded and leave the entry without a URL.
+  EXPECT_THAT(ukm_recorder.GetEntriesByName("BTM.Redirect"), IsEmpty());
+  EXPECT_THAT(RedirectSourceURLs(ukm_recorder), IsEmpty());
+
+  EndPendingRedirectChain();
+
+  std::vector<ukm::TestUkmRecorder::HumanReadableUkmEntry> ukm_entries =
+      ukm_recorder.GetEntries("BTM.Redirect", {});
+  ASSERT_EQ(1u, ukm_entries.size());
+  EXPECT_THAT(URLForRedirectSourceId(&ukm_recorder, ukm_entries[0].source_id),
+              Eq("b.test/"));
+  EXPECT_THAT(RedirectSourceURLs(ukm_recorder), ElementsAre("b.test/"));
+}
+
 TEST_F(BtmBounceDetectorTest, ClientCookieAccessDuringNavigation) {
   NavigateTo("http://a.test", kWithUserGesture);
   NavigateTo("http://b.test", kWithUserGesture);
@@ -1054,7 +1099,6 @@ std::vector<BtmRedirectPtr> MakeServerRedirects(
   for (const auto& url : urls) {
     redirects.push_back(BtmRedirect::CreateForServer(
         /*redirector_url=*/GURL(url),
-        /*redirector_source_id=*/ukm::AssignNewSourceId(),
         /*access_type=*/access_type,
         /*time=*/base::Time::Now(),
         /*was_response_cached=*/false,

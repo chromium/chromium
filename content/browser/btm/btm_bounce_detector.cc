@@ -46,7 +46,6 @@
 #include "net/cookies/cookie_setting_override.h"
 #include "net/http/http_response_headers.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
-#include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom.h"
@@ -212,21 +211,6 @@ BtmBounceDetector::~BtmBounceDetector() = default;
 BtmBounceDetectorDelegate::~BtmBounceDetectorDelegate() = default;
 
 BtmNavigationHandle::~BtmNavigationHandle() = default;
-
-ukm::SourceId BtmNavigationHandle::GetRedirectSourceId(size_t index) {
-  CHECK_LT(index, GetRedirectChain().size());
-  ServerBounceDetectionState* server_state = GetServerState();
-  while (index >= server_state->server_redirect_source_ids.size()) {
-    server_state->server_redirect_source_ids.push_back(MakeRedirectSourceId(
-        GetRedirectChain()[server_state->server_redirect_source_ids.size()]));
-  }
-  return server_state->server_redirect_source_ids[index];
-}
-
-ukm::SourceId BtmNavigationHandle::MakeRedirectSourceId(const GURL& url) const {
-  return ukm::UkmRecorder::GetSourceIdForRedirectUrl(
-      base::PassKey<BtmNavigationHandle>(), url);
-}
 
 BtmRedirectContext::BtmRedirectContext(
     BtmRedirectChainHandler handler,
@@ -944,8 +928,6 @@ void BtmBounceDetector::DidFinishNavigation(
     // crrev.com/c/5912983 after investigating why the checks fail on Windows.
     redirects.push_back(BtmRedirect::CreateForServer(
         /*redirector_url=*/navigation_handle->GetRedirectChain()[i + offset],
-        /*redirector_source_id=*/
-        navigation_handle->GetRedirectSourceId(i + offset),
         /*access_type=*/access_types[i + offset],
         /*time=*/clock_->Now(),
         /*was_response_cached=*/
@@ -967,8 +949,6 @@ void BtmBounceDetector::DidFinishNavigation(
     const GURL& last_url = navigation_handle->GetRedirectChain()[i];
     redirects.push_back(BtmRedirect::CreateForServer(
         /*redirector_url=*/last_url,
-        /*redirector_source_id=*/
-        navigation_handle->MakeRedirectSourceId(last_url),
         /*access_type=*/access_types[i],
         /*time=*/clock_->Now(),
         /*was_response_cached=*/navigation_handle->WasResponseCached(),
@@ -1083,16 +1063,6 @@ void BtmBounceDetector::OnClientBounceDetectionTimeout() {
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(RedirectChainDetector);
 WEB_CONTENTS_USER_DATA_KEY_IMPL(BtmWebContentsObserver);
-
-namespace btm {
-
-ukm::SourceId GetRedirectSourceId(NavigationHandle* navigation_handle,
-                                  size_t index) {
-  BtmNavigationHandleImpl handle(navigation_handle);
-  return handle.GetRedirectSourceId(index);
-}
-
-}  // namespace btm
 
 void RedirectChainDetector::AddObserver(Observer* observer) {
   observers_.AddObserver(observer);

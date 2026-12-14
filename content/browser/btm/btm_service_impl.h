@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_BTM_BTM_SERVICE_IMPL_H_
 #define CONTENT_BROWSER_BTM_BTM_SERVICE_IMPL_H_
 
+#include <optional>
+
 #include "base/functional/bind.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
@@ -14,6 +16,7 @@
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/sequence_bound.h"
+#include "base/time/time.h"
 #include "base/types/pass_key.h"
 #include "content/browser/btm/btm_storage.h"
 #include "content/browser/btm/btm_utils.h"
@@ -151,6 +154,14 @@ class CONTENT_EXPORT BtmServiceImpl : public BtmService {
   // A map from site (eTLD+1) to the number of tabs that have that site open.
   // Used to avoid clearing state for sites that are currently in use.
   std::map<std::string, int> open_sites_;
+
+  // Upper bound of the most recent history deletion via BrowsingDataRemover
+  // (RemoveEvents()), clamped to the time of deletion. Pending redirects at or
+  // before this time skip BTM.Redirect UKM so deleted URLs are not re-recorded
+  // after UKM purges.
+  // TODO(crbug.com/592274916): Also handle history deletions that bypass
+  // BrowsingDataRemover (e.g., chrome://history and chrome.history API).
+  std::optional<base::Time> last_history_removal_time_;
 
 #if BUILDFLAG(IS_FUCHSIA) && defined(IS_WEB_ENGINE)
   // If running on WebEngine on Fuchsia, any existing BTM database file is

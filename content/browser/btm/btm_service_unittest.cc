@@ -4,8 +4,11 @@
 
 #include "content/public/browser/btm_service.h"
 
+#include <memory>
 #include <optional>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
@@ -41,7 +44,9 @@
 #include "net/base/schemeful_site.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/http/http_status_code.h"
+#include "services/metrics/public/cpp/ukm_source.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "services/network/public/mojom/clear_data_filter.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -75,7 +80,7 @@ class BtmServiceTest : public testing::Test {
         btm::Are3PcsGenerallyEnabled(browser_context, nullptr));
 
     BtmRedirectPtr redirect = BtmRedirect::CreateForServer(
-        GURL(url), ukm::AssignNewSourceId(),
+        GURL(url),
         stateful ? BtmDataAccessType::kWrite : BtmDataAccessType::kRead, time,
         /*was_response_cached=*/false,
         /*response_code=*/net::HTTP_FOUND,
@@ -404,7 +409,7 @@ class BtmServiceStateRemovalTest : public testing::Test {
                            Are3PcsGenerallyEnabled());
 
     BtmRedirectPtr redirect = BtmRedirect::CreateForServer(
-        GURL(url), ukm::AssignNewSourceId(),
+        GURL(url),
         stateful ? BtmDataAccessType::kWrite : BtmDataAccessType::kRead, time,
         /*was_response_cached=*/false,
         /*response_code=*/net::HTTP_FOUND,
@@ -457,7 +462,6 @@ TEST_F(BtmServiceStateRemovalTest,
   std::vector<BtmRedirectPtr> complete_redirects;
   complete_redirects.push_back(BtmRedirect::CreateForServer(
       /*redirector_url=*/GURL("http://b.test/"),
-      /*redirector_source_id=*/ukm::AssignNewSourceId(),
       /*access_type=*/BtmDataAccessType::kNone,
       /*time=*/Now(),
       /*was_response_cached=*/false,
@@ -489,7 +493,6 @@ TEST_F(BtmServiceStateRemovalTest,
   std::vector<BtmRedirectPtr> partial_redirects;
   partial_redirects.push_back(BtmRedirect::CreateForServer(
       /*redirector_url=*/GURL("http://b.test/"),
-      /*redirector_source_id=*/ukm::AssignNewSourceId(),
       /*access_type=*/BtmDataAccessType::kNone,
       /*time=*/Now(),
       /*was_response_cached=*/false,
@@ -1072,6 +1075,15 @@ MATCHER_P(HasSourceId, id, "") {
   return arg.source_id == id;
 }
 
+// Matches a UKM entry whose source is a REDIRECT_ID source for `url`.
+MATCHER_P2(HasRedirectSource, ukm_recorder, url, "") {
+  const ukm::UkmSource* source =
+      ukm_recorder->GetSourceForSourceId(arg.source_id);
+  return ukm::GetSourceIdType(arg.source_id) ==
+             ukm::SourceIdType::REDIRECT_ID &&
+         source && source->url() == url;
+}
+
 MATCHER_P(HasMetrics, matcher, "") {
   return ExplainMatchResult(matcher, arg.metrics, result_listener);
 }
@@ -1086,23 +1098,21 @@ TEST_F(BtmServiceUkmTest, BothChainBeginAndChainEnd) {
   GURL initial_url = GURL("http://a.test/");
   ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
   GURL redirect_url1 = GURL("http://b.test/");
-  ukm::SourceId redirect_source_id1 = ukm::AssignNewSourceId();
   GURL redirect_url2 = GURL("http://c.test/first");
-  ukm::SourceId redirect_source_id2 = ukm::AssignNewSourceId();
   GURL final_url = GURL("http://c.test/second");
   ukm::SourceId final_source_id = ukm::AssignNewSourceId();
 
   BtmRedirectChainObserver observer(service, final_url);
   std::vector<BtmRedirectPtr> redirects;
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url1, redirect_source_id1,
+      BtmRedirect::CreateForServer(redirect_url1,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
                                    /*response_code=*/net::HTTP_FOUND,
                                    /*server_bounce_delay=*/base::TimeDelta()));
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url2, redirect_source_id2,
+      BtmRedirect::CreateForServer(redirect_url2,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
@@ -1130,10 +1140,10 @@ TEST_F(BtmServiceUkmTest, BothChainBeginAndChainEnd) {
       ukm_recorder.GetEntries("BTM.Redirect",
                               {"ChainId", "InitialAndFinalSitesSame"}),
       ElementsAre(
-          AllOf(HasSourceId(redirect_source_id1),
+          AllOf(HasRedirectSource(&ukm_recorder, redirect_url1),
                 HasMetrics(ElementsAre(Pair("ChainId", chain_id),
                                        Pair("InitialAndFinalSitesSame", 0)))),
-          AllOf(HasSourceId(redirect_source_id2),
+          AllOf(HasRedirectSource(&ukm_recorder, redirect_url2),
                 HasMetrics(ElementsAre(Pair("ChainId", chain_id),
                                        Pair("InitialAndFinalSitesSame", 0))))));
 
@@ -1153,14 +1163,13 @@ TEST_F(BtmServiceUkmTest, InitialAndFinalSitesSame_True) {
   GURL initial_url = GURL("http://a.test/");
   ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
   GURL redirect_url = GURL("http://b.test/");
-  ukm::SourceId redirect_source_id = ukm::AssignNewSourceId();
   GURL final_url = GURL("http://a.test/different-path");
   ukm::SourceId final_source_id = ukm::AssignNewSourceId();
 
   BtmRedirectChainObserver observer(service, final_url);
   std::vector<BtmRedirectPtr> redirects;
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url, redirect_source_id,
+      BtmRedirect::CreateForServer(redirect_url,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
@@ -1185,7 +1194,7 @@ TEST_F(BtmServiceUkmTest, InitialAndFinalSitesSame_True) {
   EXPECT_THAT(
       ukm_recorder.GetEntries("BTM.Redirect", {"InitialAndFinalSitesSame"}),
       ElementsAre(
-          AllOf(HasSourceId(redirect_source_id),
+          AllOf(HasRedirectSource(&ukm_recorder, redirect_url),
                 HasMetrics(ElementsAre(Pair("InitialAndFinalSitesSame", 1))))));
 
   EXPECT_THAT(
@@ -1225,14 +1234,13 @@ TEST_F(BtmServiceUkmTest, DontReportChainBeginIfInvalidSourceId) {
   BtmServiceImpl* service = BtmServiceImpl::Get(&profile);
 
   GURL redirect_url = GURL("http://b.test/");
-  ukm::SourceId redirect_source_id = ukm::AssignNewSourceId();
   GURL final_url = GURL("http://c.test/");
   ukm::SourceId final_source_id = ukm::AssignNewSourceId();
 
   BtmRedirectChainObserver observer(service, final_url);
   std::vector<BtmRedirectPtr> redirects;
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url, redirect_source_id,
+      BtmRedirect::CreateForServer(redirect_url,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
@@ -1251,7 +1259,7 @@ TEST_F(BtmServiceUkmTest, DontReportChainBeginIfInvalidSourceId) {
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.ChainBegin", {}), IsEmpty());
 
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.Redirect", {}),
-              ElementsAre(AllOf(HasSourceId(redirect_source_id))));
+              ElementsAre(HasRedirectSource(&ukm_recorder, redirect_url)));
 
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.ChainEnd", {}),
               ElementsAre(AllOf(HasSourceId(final_source_id))));
@@ -1265,12 +1273,11 @@ TEST_F(BtmServiceUkmTest, DontReportChainEndIfInvalidSourceId) {
   GURL initial_url = GURL("http://a.test/");
   ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
   GURL redirect_url = GURL("http://b.test/");
-  ukm::SourceId redirect_source_id = ukm::AssignNewSourceId();
 
   BtmRedirectChainObserver observer(service, GURL());
   std::vector<BtmRedirectPtr> redirects;
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url, redirect_source_id,
+      BtmRedirect::CreateForServer(redirect_url,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
@@ -1290,7 +1297,7 @@ TEST_F(BtmServiceUkmTest, DontReportChainEndIfInvalidSourceId) {
               ElementsAre(AllOf(HasSourceId(initial_source_id))));
 
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.Redirect", {}),
-              ElementsAre(AllOf(HasSourceId(redirect_source_id))));
+              ElementsAre(HasRedirectSource(&ukm_recorder, redirect_url)));
 
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.ChainEnd", {}), IsEmpty());
 }
@@ -1303,14 +1310,13 @@ TEST_F(BtmServiceUkmTest, DontReportChainIfTpcsEnabled) {
   GURL initial_url = GURL("http://a.test/");
   ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
   GURL redirect_url = GURL("http://b.test/");
-  ukm::SourceId redirect_source_id = ukm::AssignNewSourceId();
   GURL final_url = GURL("http://c.test/");
   ukm::SourceId final_source_id = ukm::AssignNewSourceId();
 
   BtmRedirectChainObserver observer(service, final_url);
   std::vector<BtmRedirectPtr> redirects;
   redirects.push_back(
-      BtmRedirect::CreateForServer(redirect_url, redirect_source_id,
+      BtmRedirect::CreateForServer(redirect_url,
                                    /*access_type=*/BtmDataAccessType::kNone,
                                    /*time=*/base::Time::Now(),
                                    /*was_response_cached=*/false,
@@ -1332,6 +1338,150 @@ TEST_F(BtmServiceUkmTest, DontReportChainIfTpcsEnabled) {
               IsEmpty());
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.Redirect", {"ChainId"}), IsEmpty());
   EXPECT_THAT(ukm_recorder.GetEntries("BTM.ChainEnd", {"ChainId"}), IsEmpty());
+
+  // Nor is a REDIRECT_ID source created for the unreported redirect.
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    EXPECT_NE(ukm::GetSourceIdType(source_id), ukm::SourceIdType::REDIRECT_ID)
+        << source->url();
+  }
+}
+
+TEST_F(BtmServiceUkmTest, DontReportRedirectIfOffTheRecord) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  TestBrowserContext profile;
+  profile.set_is_off_the_record(true);
+  BtmServiceImpl* service = BtmServiceImpl::Get(&profile);
+
+  GURL initial_url = GURL("http://a.test/");
+  ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
+  GURL redirect_url = GURL("http://b.test/");
+  GURL final_url = GURL("http://c.test/");
+  ukm::SourceId final_source_id = ukm::AssignNewSourceId();
+
+  BtmRedirectChainObserver observer(service, final_url);
+  std::vector<BtmRedirectPtr> redirects;
+  redirects.push_back(
+      BtmRedirect::CreateForServer(redirect_url,
+                                   /*access_type=*/BtmDataAccessType::kNone,
+                                   /*time=*/base::Time::Now(),
+                                   /*was_response_cached=*/false,
+                                   /*response_code=*/net::HTTP_FOUND,
+                                   /*server_bounce_delay=*/base::TimeDelta()));
+  auto chain = std::make_unique<BtmRedirectChain>(
+      initial_url, initial_source_id, final_url, final_source_id,
+      redirects.size(), /*is_partial_chain=*/false,
+      /*are_3pcs_generally_enabled=*/false);
+  btm::Populate3PcExceptions(&profile, /*web_contents=*/nullptr, initial_url,
+                             final_url, redirects);
+  service->HandleRedirectChain(std::move(redirects), std::move(chain),
+                               base::DoNothing());
+  observer.Wait();
+
+  EXPECT_THAT(ukm_recorder.GetEntries("BTM.Redirect", {}), IsEmpty());
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    EXPECT_NE(ukm::GetSourceIdType(source_id), ukm::SourceIdType::REDIRECT_ID)
+        << source->url();
+  }
+}
+
+TEST_F(BtmServiceUkmTest, DontReportRedirectIfHistoryCleared) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  TestBrowserContext profile;
+  BtmServiceImpl* service = BtmServiceImpl::Get(&profile);
+
+  GURL initial_url = GURL("http://a.test/");
+  ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
+  GURL final_url = GURL("http://c.test/");
+  ukm::SourceId final_source_id = ukm::AssignNewSourceId();
+
+  auto handle_server_redirect = [&](const GURL& redirect_url,
+                                    base::Time redirect_time) {
+    BtmRedirectChainObserver observer(service, final_url);
+    std::vector<BtmRedirectPtr> redirects;
+    redirects.push_back(BtmRedirect::CreateForServer(
+        redirect_url,
+        /*access_type=*/BtmDataAccessType::kNone, redirect_time,
+        /*was_response_cached=*/false,
+        /*response_code=*/net::HTTP_FOUND,
+        /*server_bounce_delay=*/base::TimeDelta()));
+    auto chain = std::make_unique<BtmRedirectChain>(
+        initial_url, initial_source_id, final_url, final_source_id,
+        redirects.size(), /*is_partial_chain=*/false,
+        /*are_3pcs_generally_enabled=*/false);
+    btm::Populate3PcExceptions(&profile, /*web_contents=*/nullptr, initial_url,
+                               final_url, redirects);
+    service->HandleRedirectChain(std::move(redirects), std::move(chain),
+                                 base::DoNothing());
+    observer.Wait();
+  };
+
+  // Clearing only storage does not suppress BTM.Redirect UKM.
+  const GURL storage_cleared_url("http://storage-cleared.test/");
+  service->RemoveEvents(base::Time(), base::Time::Max(), /*filter=*/nullptr,
+                        BtmEventRemovalType::kStorage);
+  handle_server_redirect(storage_cleared_url,
+                         base::Time::Now() - base::Seconds(10));
+
+  // Clearing history with base::Time::Max() suppresses pending redirects from
+  // before the deletion, without suppressing later redirects.
+  const GURL before_history_clear_url("http://before-clear.test/");
+  const GURL after_history_clear_url("http://after-clear.test/");
+  const base::Time before_clear_time = base::Time::Now() - base::Seconds(5);
+  service->RemoveEvents(base::Time(), base::Time::Max(), /*filter=*/nullptr,
+                        BtmEventRemovalType::kHistory);
+  const base::Time after_clear_time = base::Time::Now() + base::Seconds(5);
+  handle_server_redirect(before_history_clear_url, before_clear_time);
+  handle_server_redirect(after_history_clear_url, after_clear_time);
+
+  EXPECT_THAT(
+      ukm_recorder.GetEntries("BTM.Redirect", {}),
+      ElementsAre(HasRedirectSource(&ukm_recorder, storage_cleared_url),
+                  HasRedirectSource(&ukm_recorder, after_history_clear_url)));
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    if (ukm::GetSourceIdType(source_id) == ukm::SourceIdType::REDIRECT_ID) {
+      EXPECT_NE(source->url(), before_history_clear_url);
+    }
+  }
+}
+
+TEST_F(BtmServiceUkmTest, DontReportRedirectIfHistoryClearedWithNullEnd) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  TestBrowserContext profile;
+  BtmServiceImpl* service = BtmServiceImpl::Get(&profile);
+
+  GURL initial_url = GURL("http://a.test/");
+  ukm::SourceId initial_source_id = ukm::AssignNewSourceId();
+  GURL redirect_url = GURL("http://b.test/");
+  GURL final_url = GURL("http://c.test/");
+  ukm::SourceId final_source_id = ukm::AssignNewSourceId();
+
+  const base::Time before_clear_time = base::Time::Now() - base::Seconds(5);
+  service->RemoveEvents(base::Time(), /*delete_end=*/base::Time(),
+                        /*filter=*/nullptr, BtmEventRemovalType::kHistory);
+
+  BtmRedirectChainObserver observer(service, final_url);
+  std::vector<BtmRedirectPtr> redirects;
+  redirects.push_back(BtmRedirect::CreateForServer(
+      redirect_url,
+      /*access_type=*/BtmDataAccessType::kNone, before_clear_time,
+      /*was_response_cached=*/false,
+      /*response_code=*/net::HTTP_FOUND,
+      /*server_bounce_delay=*/base::TimeDelta()));
+  auto chain = std::make_unique<BtmRedirectChain>(
+      initial_url, initial_source_id, final_url, final_source_id,
+      redirects.size(), /*is_partial_chain=*/false,
+      /*are_3pcs_generally_enabled=*/false);
+  btm::Populate3PcExceptions(&profile, /*web_contents=*/nullptr, initial_url,
+                             final_url, redirects);
+  service->HandleRedirectChain(std::move(redirects), std::move(chain),
+                               base::DoNothing());
+  observer.Wait();
+
+  EXPECT_THAT(ukm_recorder.GetEntries("BTM.Redirect", {}), IsEmpty());
+  for (const auto& [source_id, source] : ukm_recorder.GetSources()) {
+    EXPECT_NE(ukm::GetSourceIdType(source_id), ukm::SourceIdType::REDIRECT_ID)
+        << source->url();
+  }
 }
 
 }  // namespace content

@@ -69,10 +69,11 @@ TEST_F(SourceUrlRecorderWebContentsObserverTest, InitialUrl) {
 
   const auto& sources = test_ukm_recorder_.GetSources();
 
-  // Expect three sources, one each for navigation, redirect, and document.
-  EXPECT_EQ(3ul, sources.size());
+  // Expect two sources, one each for navigation and document (redirect URLs
+  // are recorded on the navigation source rather than a separate REDIRECT_ID
+  // source).
+  EXPECT_EQ(2ul, sources.size());
   size_t navigation_type_source_count = 0;
-  size_t redirect_type_source_count = 0;
   size_t document_type_source_count = 0;
   for (const auto& kv : sources) {
     if (ukm::GetSourceIdType(kv.first) ==
@@ -82,11 +83,6 @@ TEST_F(SourceUrlRecorderWebContentsObserverTest, InitialUrl) {
                   testing::ElementsAre(initial_url, final_url));
       navigation_type_source_count++;
     }
-    if (ukm::GetSourceIdType(kv.first) == ukm::SourceIdObj::Type::REDIRECT_ID) {
-      // The redirect source has the initial URL which the navigation requested.
-      EXPECT_THAT(kv.second->urls(), testing::ElementsAre(initial_url));
-      redirect_type_source_count++;
-    }
     if (ukm::GetSourceIdType(kv.first) == ukm::SourceIdObj::Type::DEFAULT) {
       // The document source has the final URL which is one set on the
       // committed document.
@@ -95,7 +91,6 @@ TEST_F(SourceUrlRecorderWebContentsObserverTest, InitialUrl) {
     }
   }
   EXPECT_EQ(1u, navigation_type_source_count);
-  EXPECT_EQ(1u, redirect_type_source_count);
   EXPECT_EQ(1u, document_type_source_count);
 }
 
