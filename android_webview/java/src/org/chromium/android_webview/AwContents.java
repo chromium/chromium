@@ -4754,7 +4754,8 @@ public class AwContents implements SmartClipProvider {
 
     @CalledByNative
     private void postInvalidate(boolean insideVSync) {
-        if (mInvalidateListener != null) {
+        // While fullscreen, the FullScreenView draws the page rather than the AwWebSurface.
+        if (mInvalidateListener != null && !isFullScreen()) {
             mInvalidateListener.onInvalidate(insideVSync);
             return;
         }

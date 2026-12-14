@@ -33,6 +33,7 @@ import org.chromium.android_webview.AwWebContent;
 import org.chromium.android_webview.AwWebSurface;
 import org.chromium.android_webview.StartupController;
 import org.chromium.android_webview.test.util.AwTestTouchUtils;
+import org.chromium.android_webview.test.util.JSUtils;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
@@ -379,6 +380,44 @@ public class AwWebSurfaceTest extends AwParameterizedTest {
                 "true",
                 mActivityTestRule.executeJavaScriptAndWaitForResult(
                         mAwContents, mContentsClient, "document.fullscreenEnabled"));
+    }
+
+    // The FullScreenView draws a fullscreen page, so its redraws mustn't go to an AwWebSurface the
+    // page is still bound to underneath.
+    @Test
+    @SmallTest
+    @Feature({"AndroidWebView"})
+    public void testFullscreenRedrawsSkipWebSurface() throws Throwable {
+        FullScreenVideoTestAwContentsClient client =
+                new FullScreenVideoTestAwContentsClient(
+                        mActivityTestRule.getActivity(),
+                        mActivityTestRule.isHardwareAcceleratedTest());
+        AwContents awContents =
+                mActivityTestRule.createAwTestContainerViewOnMainSync(client).getAwContents();
+        AwActivityTestRule.enableJavaScriptOnUiThread(awContents);
+        awContents.getSettings().setFullscreenSupported(true);
+        TestEventListener listener = new TestEventListener();
+        AwWebSurface surface = new AwWebSurface(listener);
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    surface.setAwContents(awContents);
+                    // AwWebSurface disables fullscreen unless its embedder shows the custom view.
+                    awContents.getSettings().setForceFullscreenUnsupported(false);
+                });
+        mActivityTestRule.loadHtmlSync(
+                awContents,
+                client.getOnPageFinishedHelper(),
+                "<html><body><button id='enter' onclick='document.body.requestFullscreen()'>"
+                        + "Enter</button></body></html>");
+        JSUtils.clickNodeWithUserGesture(awContents.getWebContents(), "enter");
+        client.waitForCustomViewShown();
+        mActivityTestRule.waitForVisualStateCallback(awContents);
+
+        int invalidateCount = listener.mInvalidateHelper.getCallCount();
+        mActivityTestRule.executeJavaScriptAndWaitForResult(
+                awContents, client, "document.body.style.background = 'red'");
+        mActivityTestRule.waitForVisualStateCallback(awContents);
+        assertEquals(invalidateCount, listener.mInvalidateHelper.getCallCount());
     }
 
     @Test
