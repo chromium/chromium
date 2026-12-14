@@ -105,6 +105,7 @@ std::optional<DeletionReason> SessionError::GetDeletionReason() const {
     case kFederatedRegistrationRedirected:
     case kPreProvisionedKeyInUse:
     case kPreProvisionedKeyDeletedDuringRegistration:
+    case kCrossSiteRegistrationSessionConfig:
       NOTREACHED();
   }
 }
@@ -193,6 +194,7 @@ bool SessionError::IsServerError() const {
     case kFederatedRegistrationRedirected:
     case kPreProvisionedKeyInUse:
     case kPreProvisionedKeyDeletedDuringRegistration:
+    case kCrossSiteRegistrationSessionConfig:
       NOTREACHED();
   }
 }
@@ -293,6 +295,7 @@ std::optional<RefreshResult> SessionError::GetRefreshResult() const {
     case kFederatedRegistrationRedirected:
     case kPreProvisionedKeyInUse:
     case kPreProvisionedKeyDeletedDuringRegistration:
+    case kCrossSiteRegistrationSessionConfig:
       NOTREACHED();
   }
 }

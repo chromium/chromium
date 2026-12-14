@@ -2107,6 +2107,10 @@ String BuildProtocolDeviceBoundSessionFetchResult(
         kPreProvisionedKeyDeletedDuringRegistration:
       return protocol::Network::DeviceBoundSessionFetchResultEnum::
           PreProvisionedKeyDeletedDuringRegistration;
+    case net::device_bound_sessions::SessionError::ErrorType::
+        kCrossSiteRegistrationSessionConfig:
+      return protocol::Network::DeviceBoundSessionFetchResultEnum::
+          CrossSiteRegistrationSessionConfig;
   }
 }
 // LINT.ThenChange(//third_party/blink/public/devtools_protocol/domains/Network.pdl:DeviceBoundSessionFetchResult)

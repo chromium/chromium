@@ -195,6 +195,20 @@ constexpr char kSiteWideningRefreshConfigJson[] = R"json({
   }]
 })json";
 
+// An origin-scoped session config whose bound cookie can be set even if the
+// registration request is cross-site.
+constexpr char kSameSiteNoneConfigJson[] = R"json({
+  "session_identifier": "SessionId",
+  "scope": {
+    "include_site": false
+  },
+  "credentials": [{
+    "type": "cookie",
+    "name": "test_cookie",
+    "attributes": "Secure; SameSite=None"
+  }]
+})json";
+
 proto::Session CreateSessionProto(std::string_view session_id,
                                   std::string_view url_string) {
   base::Time expiry_time = base::Time::Now() + base::Days(1);
@@ -2847,7 +2861,8 @@ TEST_F(SessionServiceImplTestWithFederatedSessions,
   auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
       "RelyingSession", "https://rp.com/refresh", "https://rp.com");
   auto fetch_param = RegistrationFetcherParam::CreateInstanceForTesting(
-      kTestUrl, {crypto::sign::ECDSA_SHA256}, "challenge",
+      GURL("https://rp.com/register"), {crypto::sign::ECDSA_SHA256},
+      "challenge",
       /*authorization=*/std::nullopt,
       ProviderRegistrationParams{
           .provider_key = key_thumbprint,
@@ -2895,7 +2910,8 @@ TEST_F(SessionServiceImplTestWithFederatedSessions,
   auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
       "RelyingSession", "https://rp.com/refresh", "https://rp.com");
   auto fetch_param = RegistrationFetcherParam::CreateInstanceForTesting(
-      kTestUrl, {crypto::sign::RSA_PKCS1_SHA256}, "challenge",
+      GURL("https://rp.com/register"), {crypto::sign::RSA_PKCS1_SHA256},
+      "challenge",
       /*authorization=*/std::nullopt,
       ProviderRegistrationParams{
           .provider_key = key_thumbprint,
@@ -3606,7 +3622,8 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
         .provider_session_key = std::move(provider_session_key),
         .provider_key = key,
         .fetch_param = RegistrationFetcherParam::CreateInstanceForTesting(
-            kTestUrl, {crypto::sign::ECDSA_SHA256}, "challenge",
+            GURL("https://rp.com/register"), {crypto::sign::ECDSA_SHA256},
+            "challenge",
             /*authorization=*/std::nullopt,
             ProviderRegistrationParams{
                 .provider_key = std::move(key_thumbprint),
@@ -5818,7 +5835,8 @@ TEST_F(SessionServiceImplProactiveKeyRestoreTest,
 TEST_F(SessionServiceImplTest, GoogleRegistrationLog) {
   base::HistogramTester histogram_tester;
   auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
-      kSessionId, kRefreshUrlString, kOrigin);
+      kSessionId, "https://accounts.google.com/refresh",
+      "https://accounts.google.com", /*include_site=*/false);
   auto fetch_param = RegistrationFetcherParam::CreateInstanceForTesting(
       GURL("https://accounts.google.com/"), {crypto::sign::ECDSA_SHA256},
       "challenge", /*authorization=*/std::nullopt);
@@ -5842,7 +5860,7 @@ TEST_F(SessionServiceImplTest, GoogleRegistrationLog) {
 TEST_F(SessionServiceImplTest, NoGoogleRegistrationLog) {
   base::HistogramTester histogram_tester;
   auto scoped_test_fetcher = ScopedTestRegistrationFetcher::CreateWithSuccess(
-      kSessionId, kRefreshUrlString, kOrigin);
+      kSessionId, "https://notgoogle.com/refresh", "https://notgoogle.com");
   auto fetch_param = RegistrationFetcherParam::CreateInstanceForTesting(
       GURL("https://notgoogle.com/"), {crypto::sign::ECDSA_SHA256}, "challenge",
       /*authorization=*/std::nullopt);
@@ -8291,6 +8309,86 @@ TEST_F(SessionServiceImplTest,
 
   ExpectContext(intercept_future.Take(), expected_site_for_cookies,
                 expected_isolation_info, expected_origin);
+}
+
+// A registration redirected to another site doesn't create a session for that
+// site. The failure is reported for the registering site.
+TEST_F(SessionServiceImplTest,
+       RegistrationRedirectedCrossSiteCreatesNoSession) {
+  const GURL config_url("https://example2.com/config");
+  AddHttpResponse(kTestRegisterUrl,
+                  {.headers = base::StrCat({"HTTP/1.1 302 Found\nLocation: ",
+                                            config_url.spec(), "\n\n"})});
+  bool config_requested = false;
+  AddHttpResponseHandler(
+      config_url, base::BindLambdaForTesting([&](const URLRequest&) {
+        config_requested = true;
+        return TestHttpResponse{.body = kSameSiteNoneConfigJson};
+      }));
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<SessionEvent> event_future;
+  base::CallbackListSubscription subscription = service().AddEventObserver(
+      event_future.GetRepeatingCallback<const SessionEvent&>());
+  service().RegisterBoundSession(
+      base::DoNothing(),
+      RegistrationFetcherParam::CreateInstanceForTesting(
+          kTestRegisterUrl, {crypto::sign::ECDSA_SHA256}, kChallenge,
+          /*authorization=*/std::nullopt),
+      IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), SiteForCookies(),
+      NetLogWithSource(), /*original_request_initiator=*/std::nullopt);
+
+  const SessionEvent event = event_future.Take();
+  EXPECT_FALSE(event.succeeded);
+  EXPECT_EQ(event.site, SchemefulSite(kTestUrl));
+  ASSERT_TRUE(
+      std::holds_alternative<CreationEventDetails>(event.event_type_details));
+  const auto& details =
+      std::get<CreationEventDetails>(event.event_type_details);
+  EXPECT_EQ(details.fetch_error,
+            SessionError::kCrossSiteRegistrationSessionConfig);
+  EXPECT_TRUE(config_requested);
+  EXPECT_EQ(service().GetSession(
+                {SchemefulSite(config_url), Session::Id(kSessionId)}),
+            nullptr);
+  histograms.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.RegistrationResult",
+      SessionError::kCrossSiteRegistrationSessionConfig, 1);
+}
+
+// With `kDeviceBoundSessionsRequireSameSiteRegistration` disabled, a
+// registration redirected to another site creates the session for that site,
+// which the `CHECK` in `OnRegistrationCompleteInternal()` allows.
+TEST_F(SessionServiceImplTest,
+       RegistrationRedirectedCrossSiteCreatesSessionWhenKillSwitchDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      kDeviceBoundSessionsRequireSameSiteRegistration);
+  const GURL config_url("https://example2.com/config");
+  AddHttpResponse(kTestRegisterUrl,
+                  {.headers = base::StrCat({"HTTP/1.1 302 Found\nLocation: ",
+                                            config_url.spec(), "\n\n"})});
+  AddHttpResponse(config_url, {.body = kSameSiteNoneConfigJson});
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<SessionEvent> event_future;
+  base::CallbackListSubscription subscription = service().AddEventObserver(
+      event_future.GetRepeatingCallback<const SessionEvent&>());
+  service().RegisterBoundSession(
+      base::DoNothing(),
+      RegistrationFetcherParam::CreateInstanceForTesting(
+          kTestRegisterUrl, {crypto::sign::ECDSA_SHA256}, kChallenge,
+          /*authorization=*/std::nullopt),
+      IsolationInfo::CreateTransient(/*nonce=*/std::nullopt), SiteForCookies(),
+      NetLogWithSource(), /*original_request_initiator=*/std::nullopt);
+
+  const SessionEvent event = event_future.Take();
+  EXPECT_TRUE(event.succeeded);
+  EXPECT_EQ(event.site, SchemefulSite(config_url));
+  EXPECT_NE(service().GetSession(
+                {SchemefulSite(config_url), Session::Id(kSessionId)}),
+            nullptr);
+  histograms.ExpectUniqueSample("Net.DeviceBoundSessions.RegistrationResult",
+                                SessionError::kSuccess, 1);
 }
 
 TEST_F(SessionServiceImplTest,

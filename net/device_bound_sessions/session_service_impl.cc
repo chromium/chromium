@@ -1640,6 +1640,13 @@ SessionError::ErrorType SessionServiceImpl::OnRegistrationCompleteInternal(
           [&](std::unique_ptr<Session> session) {
             CHECK(session);
             const SchemefulSite site(session->origin());
+            // `RegistrationFetcher` rejects registration configs served by a
+            // site other than its endpoint's, and `Session::CreateIfValid()`
+            // keeps the session on the site that served its config. So a
+            // registration only creates sessions for the registering site.
+            CHECK(site == session_site ||
+                  !base::FeatureList::IsEnabled(
+                      kDeviceBoundSessionsRequireSameSiteRegistration));
             AddSessionAndNotify(site, std::move(session), on_access_callback);
             return SessionError::kSuccess;
           },

@@ -47,6 +47,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsRequireSameSiteRefresh);
 // TODO(crbug.com/589696009): Remove once this has shipped to stable.
 NET_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionsCheckSubdomainOnRefresh);
 
+// Kill switch for rejecting DBSC session registration configurations served by
+// a site different from the registration endpoint's.
+// TODO(crbug.com/594765967): Remove once this has shipped to stable.
+NET_EXPORT BASE_DECLARE_FEATURE(
+    kDeviceBoundSessionsRequireSameSiteRegistration);
+
 class SessionService;
 class RegistrationRequestParam;
 

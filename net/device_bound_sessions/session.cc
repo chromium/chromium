@@ -659,6 +659,7 @@ void Session::InformOfRefreshResult(bool was_proactive,
     case kFederatedRegistrationRedirected:
     case kPreProvisionedKeyInUse:
     case kPreProvisionedKeyDeletedDuringRegistration:
+    case kCrossSiteRegistrationSessionConfig:
       NOTREACHED();
   }
 

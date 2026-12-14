@@ -68,6 +68,9 @@ BASE_FEATURE(kDeviceBoundSessionsRequireSameSiteRefresh,
 BASE_FEATURE(kDeviceBoundSessionsCheckSubdomainOnRefresh,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kDeviceBoundSessionsRequireSameSiteRegistration,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
 constexpr char kSessionIdHeaderName[] = "Sec-Secure-Session-Id";
@@ -1134,6 +1137,25 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
             kDeviceBoundSessionsRequireSameSiteRefresh)) {
       RunCallback(CreateErrorRegistrationResult(
           SessionError(SessionError::kCrossSiteRefreshSessionConfig)));
+      // `this` may be deleted.
+      return;
+    }
+
+    // Likewise, a registration may not create a session for another site: a
+    // site that wants a session serves the registration header itself, and
+    // sharing a session's key across sites uses federated registration.
+    // `fetcher_endpoint_` is same-site with the response that carried the
+    // registration header, so the session config must come from that site.
+    // Redirects that bounce back to that site are still allowed.
+    // TODO(crbug.com/594765967): Propose this restriction to the DBSC spec
+    // (https://w3c.github.io/webappsec-dbsc/#algo-create-session).
+    if (!IsForRefreshRequest() &&
+        !SchemefulSite(fetcher_endpoint_)
+             .IsSameSiteWith(final_registration_url) &&
+        base::FeatureList::IsEnabled(
+            kDeviceBoundSessionsRequireSameSiteRegistration)) {
+      RunCallback(CreateErrorRegistrationResult(
+          SessionError(SessionError::kCrossSiteRegistrationSessionConfig)));
       // `this` may be deleted.
       return;
     }

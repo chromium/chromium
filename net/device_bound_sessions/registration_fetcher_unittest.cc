@@ -2283,6 +2283,165 @@ TEST_F(RegistrationTest, Registration_RedirectToCrossOrigin_Fails) {
             SessionError::kCrossOriginRegistrationSiteNotIncluded);
 }
 
+// A valid config that any host on b.test can serve. The session is for the
+// serving origin only (no scope origin, `include_site: false`), so no
+// .well-known check runs.
+constexpr char kCrossSiteOriginScopedJson[] = R"json({
+  "session_identifier": "session_id",
+  "scope": {"include_site": false},
+  "credentials": [{
+    "type": "cookie",
+    "name": "auth_cookie",
+    "attributes": "Domain=b.test; Path=/; Secure; SameSite=None"
+  }]
+})json";
+
+// Registers a session at https://a.test/redirect, where each test decides
+// where the redirect leads. b.test is a different site from a.test.
+class RegistrationRedirectTest : public RegistrationTest {
+ protected:
+  // A valid config for a session that includes all of b.test. Served by
+  // b.test itself, it skips the .well-known check because the serving host is
+  // the scope origin's host.
+  static constexpr char kCrossSiteSiteScopedJson[] = R"json({
+    "session_identifier": "session_id",
+    "refresh_url": "/refresh",
+    "scope": {"origin": "https://b.test", "include_site": true},
+    "credentials": [{
+      "type": "cookie",
+      "name": "auth_cookie",
+      "attributes": "Domain=b.test; Path=/; Secure; SameSite=None"
+    }]
+  })json";
+
+  GURL RegistrationUrl() { return server_.GetURL("a.test", "/redirect"); }
+
+  void AddRedirect(std::string_view from_host,
+                   std::string_view from_path,
+                   std::string_view to_host,
+                   std::string_view to_path) {
+    server_.RegisterRequestHandler(base::BindRepeating(
+        &ReturnForHostAndPath, from_host, from_path,
+        base::BindRepeating(&ReturnRedirect, to_host, to_path)));
+  }
+
+  // Serves `body` at `host` + `path` and counts requests in `hits`.
+  void AddTarget(std::string_view host,
+                 std::string_view path,
+                 std::string body,
+                 std::atomic<int>* hits) {
+    server_.RegisterRequestHandler(base::BindRepeating(
+        &ReturnForHostAndPath, host, path,
+        base::BindRepeating(
+            &CountRequest, hits,
+            base::BindRepeating(&ReturnResponse, HTTP_OK, std::move(body)))));
+  }
+
+  RegistrationResult Fetch() {
+    base::test::TestFuture<RegistrationFetcher*, RegistrationResult> future;
+    RegistrationRequestParam param = GetBasicParam(RegistrationUrl());
+    std::unique_ptr<RegistrationFetcher> fetcher =
+        RegistrationFetcher::CreateFetcher(
+            param, session_service(), unexportable_key_service(),
+            context_.get(),
+            IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+            SiteForCookies(),
+            /*net_log_source=*/std::nullopt,
+            /*original_request_initiator=*/std::nullopt,
+            unexportable_keys::BackgroundTaskPriority::kBestEffort);
+    fetcher->StartCreateTokenAndFetch(param, CreateAlgArray(),
+                                      future.GetCallback());
+    return std::get<1>(future.Take());
+  }
+
+  // Expects `result` to reject the session config that another site served.
+  void ExpectCrossSiteConfigRejected(const RegistrationResult& result) {
+    const SessionError* error = result.SessionErrorForTesting();
+    ASSERT_NE(error, nullptr);
+    EXPECT_EQ(error->type, SessionError::kCrossSiteRegistrationSessionConfig);
+  }
+
+  base::HistogramTester histogram_tester_;
+};
+
+// A registration may not create a session for another site, so a session
+// config that another site serves after a redirect is rejected.
+TEST_F(RegistrationRedirectTest, CrossSiteConfigRejected) {
+  std::atomic<int> target_hits = 0;
+  AddRedirect("a.test", "/redirect", "b.test", "/reg");
+  AddTarget("b.test", "/reg", kCrossSiteSiteScopedJson, &target_hits);
+  ASSERT_TRUE(server_.Start());
+
+  ExpectCrossSiteConfigRejected(Fetch());
+  EXPECT_EQ(target_hits.load(), 1);
+}
+
+// The same holds for a session scoped to the origin that serves its config.
+TEST_F(RegistrationRedirectTest, CrossSiteOriginScopedConfigRejected) {
+  std::atomic<int> target_hits = 0;
+  AddRedirect("a.test", "/redirect", "b.test", "/reg");
+  AddTarget("b.test", "/reg", kCrossSiteOriginScopedJson, &target_hits);
+  ASSERT_TRUE(server_.Start());
+
+  ExpectCrossSiteConfigRejected(Fetch());
+  EXPECT_EQ(target_hits.load(), 1);
+}
+
+// Like a refresh, a registration may bounce through another site as long as
+// the registering site serves the session config.
+TEST_F(RegistrationRedirectTest, CrossSiteBounceBackAllowed) {
+  std::atomic<int> bounce_hits = 0;
+  std::atomic<int> target_hits = 0;
+  AddRedirect("a.test", "/redirect", "b.test", "/bounce");
+  server_.RegisterRequestHandler(base::BindRepeating(
+      &ReturnForHostAndPath, "b.test", "/bounce",
+      base::BindRepeating(
+          &CountRequest, &bounce_hits,
+          base::BindRepeating(&ReturnRedirect, "a.test", "/reg"))));
+  AddTarget("a.test", "/reg", kSiteScopedValidJson, &target_hits);
+  ASSERT_TRUE(server_.Start());
+
+  RegistrationResult result = Fetch();
+  ASSERT_EQ(result.SessionErrorForTesting(), nullptr);
+  EXPECT_EQ(SchemefulSite(result.SessionForTesting().origin()),
+            SchemefulSite(RegistrationUrl()));
+  EXPECT_EQ(bounce_hits.load(), 1);
+  EXPECT_EQ(target_hits.load(), 1);
+}
+
+// Redirects to another origin on the same site are still followed, and the
+// session config is validated against the URL that served it.
+TEST_F(RegistrationRedirectTest, SameSiteCrossOriginFollowed) {
+  std::atomic<int> target_hits = 0;
+  AddRedirect("a.test", "/redirect", "sub.a.test", "/reg");
+  AddTarget("sub.a.test", "/reg", kOriginScopedValidJson, &target_hits);
+  ASSERT_TRUE(server_.Start());
+
+  RegistrationResult result = Fetch();
+  ASSERT_EQ(result.SessionErrorForTesting(), nullptr);
+  EXPECT_EQ(result.SessionForTesting().origin(),
+            url::Origin::Create(server_.GetURL("sub.a.test", "/")));
+  EXPECT_EQ(target_hits.load(), 1);
+  histogram_tester_.ExpectUniqueSample(
+      "Net.DeviceBoundSessions.Registration.Network.Result", HTTP_OK, 1);
+}
+
+// The kill switch restores accepting session configs that other sites serve.
+TEST_F(RegistrationRedirectTest, CrossSiteAllowedWhenKillSwitchDisabled) {
+  AddScopedFeatureList().InitAndDisableFeature(
+      kDeviceBoundSessionsRequireSameSiteRegistration);
+  std::atomic<int> target_hits = 0;
+  AddRedirect("a.test", "/redirect", "b.test", "/reg");
+  AddTarget("b.test", "/reg", kCrossSiteOriginScopedJson, &target_hits);
+  ASSERT_TRUE(server_.Start());
+
+  RegistrationResult result = Fetch();
+  ASSERT_EQ(result.SessionErrorForTesting(), nullptr);
+  EXPECT_EQ(result.SessionForTesting().origin(),
+            url::Origin::Create(server_.GetURL("b.test", "/")));
+  EXPECT_EQ(target_hits.load(), 1);
+}
+
 TEST_F(RegistrationTest, FailOnSslErrorExpired) {
   server_.RegisterRequestHandler(
       base::BindRepeating(&ReturnResponse, HTTP_OK, kSiteScopedValidJson));
@@ -4771,6 +4930,33 @@ TEST_F(RegistrationFederatedRedirectTest,
   EXPECT_EQ(target_hits.load(), 1);
   histogram_tester_.ExpectUniqueSample(kFederatedRedirectHistogram,
                                        kSameOriginBucket, 1);
+}
+
+// The provider only lets rp.a.test use its key. With
+// `kDeviceBoundSessionsFederatedRegistrationBlockRedirects` disabled, a
+// federated registration at rp.a.test follows a redirect to rp.b.test, which
+// serves a config valid for rp.b.test. The same-site registration check must
+// still reject it, or rp.b.test would get a session bound to the provider's
+// key.
+TEST_F(RegistrationFederatedRedirectTest,
+       CrossSiteConfigRejectedWithoutBlockRedirects) {
+  DisableBlockRedirects();
+  std::atomic<int> target_hits = 0;
+  AddRedirect("rp.a.test", "/redirect", "rp.b.test", "/reg");
+  server_.RegisterRequestHandler(base::BindRepeating(
+      &ReturnForHostAndPath, "rp.b.test", "/reg",
+      base::BindRepeating(&CountRequest, &target_hits,
+                          base::BindRepeating(&ReturnResponse, HTTP_OK,
+                                              kCrossSiteOriginScopedJson))));
+  ASSERT_TRUE(server_.Start());
+
+  RegistrationResult result = Fetch();
+  ASSERT_NE(result.SessionErrorForTesting(), nullptr);
+  EXPECT_EQ(result.SessionErrorForTesting()->type,
+            SessionError::kCrossSiteRegistrationSessionConfig);
+  EXPECT_EQ(target_hits.load(), 1);
+  histogram_tester_.ExpectUniqueSample(kFederatedRedirectHistogram,
+                                       kCrossOriginBucket, 1);
 }
 
 // The registration endpoint answers directly, so the request is recorded as

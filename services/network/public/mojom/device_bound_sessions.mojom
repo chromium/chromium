@@ -217,6 +217,7 @@ enum DeviceBoundSessionError {
   kCrossSiteRefreshSessionConfig = 91,
   kPreProvisionedKeyInUse = 92,
   kPreProvisionedKeyDeletedDuringRegistration = 93,
+  kCrossSiteRegistrationSessionConfig = 94,
 };
 
 // LINT.ThenChange(//net/device_bound_sessions/session_error.h:DeviceBoundSessionError)

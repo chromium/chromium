@@ -427,6 +427,9 @@ struct EnumTraits<network::mojom::DeviceBoundSessionError,
       case kPreProvisionedKeyDeletedDuringRegistration:
         return network::mojom::DeviceBoundSessionError::
             kPreProvisionedKeyDeletedDuringRegistration;
+      case kCrossSiteRegistrationSessionConfig:
+        return network::mojom::DeviceBoundSessionError::
+            kCrossSiteRegistrationSessionConfig;
     }
   }
 
@@ -632,6 +635,9 @@ struct EnumTraits<network::mojom::DeviceBoundSessionError,
       case network::mojom::DeviceBoundSessionError::
           kPreProvisionedKeyDeletedDuringRegistration:
         return kPreProvisionedKeyDeletedDuringRegistration;
+      case network::mojom::DeviceBoundSessionError::
+          kCrossSiteRegistrationSessionConfig:
+        return kCrossSiteRegistrationSessionConfig;
     }
     NOTREACHED();
   }

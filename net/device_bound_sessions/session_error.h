@@ -115,7 +115,8 @@ struct NET_EXPORT SessionError {
     kCrossSiteRefreshSessionConfig = 91,
     kPreProvisionedKeyInUse = 92,
     kPreProvisionedKeyDeletedDuringRegistration = 93,
-    kMaxValue = kPreProvisionedKeyDeletedDuringRegistration,
+    kCrossSiteRegistrationSessionConfig = 94,
+    kMaxValue = kCrossSiteRegistrationSessionConfig,
   };
   // LINT.ThenChange(//tools/metrics/histograms/enums.xml:DeviceBoundSessionError,//services/network/public/mojom/device_bound_sessions.mojom:DeviceBoundSessionError)
 
