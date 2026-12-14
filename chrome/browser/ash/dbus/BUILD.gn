@@ -156,6 +156,7 @@ static_library("dbus") {
     "//chromeos/ash/components/install_attributes",
     "//chromeos/ash/components/language_packs",
     "//chromeos/ash/components/settings",
+    "//chromeos/ash/experiences/arc:arc_base_utils",
     "//chromeos/ash/experiences/arc:arc_features",
     "//chromeos/ash/experiences/arc/session",
     "//chromeos/ash/experiences/arc/video",
@@ -253,6 +254,7 @@ source_set("unit_tests") {
     "chrome_features_service_provider_unittest.cc",
     "dlp_files_policy_service_provider_unittest.cc",
     "encrypted_reporting_service_provider_unittest.cc",
+    "libvda_service_provider_unittest.cc",
     "proxy_resolution_service_provider_unittest.cc",
   ]
 
