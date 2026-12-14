@@ -11,6 +11,7 @@
 #include "base/check_is_test.h"
 #include "base/containers/flat_set.h"
 #include "base/strings/string_util.h"
+#include "chrome/browser/apps/app_service/app_icon/app_icon_factory.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_base.h"
 #include "chrome/browser/apps/app_service/intent_util.h"

@@ -21,6 +21,7 @@
 #include "base/test/scoped_command_line.h"
 #include "base/test/test_future.h"
 #include "base/values.h"
+#include "chrome/browser/apps/app_service/app_icon/app_icon_factory.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/apps/app_service/app_service_test.h"
