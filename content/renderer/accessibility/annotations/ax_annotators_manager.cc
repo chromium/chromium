@@ -52,8 +52,7 @@ void AXAnnotatorsManager::AccessibilityModeChanged(ui::AXMode old_mode,
   if (!did_create_canvas_annotator_ &&
       new_mode.has_mode(AXCanvasAnnotator::kEnableAXMode) &&
       features::IsScreenAIOCREnabled() &&
-      features::GetCanvasAccessibilityMode() ==
-          features::CanvasAccessibilityMode::kAdvanced) {
+      features::IsAccessibilityCanvasEnabled()) {
     did_create_canvas_annotator_ = true;
     ax_annotators_.emplace_back(
         std::make_unique<AXCanvasAnnotator>(render_accessibility_));

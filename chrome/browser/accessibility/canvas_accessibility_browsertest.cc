@@ -32,7 +32,7 @@
 namespace {
 
 using CanvasAccessibilityTestParams =
-    std::tuple<bool /*is_ocr_available*/, features::CanvasAccessibilityMode>;
+    std::tuple<bool /*is_ocr_available*/, bool /*is_feature_enabled*/>;
 
 const ui::AXNodeData* FindFirstNodeWithRole(const ui::AXTreeUpdate& tree_update,
                                             ax::mojom::Role role) {
@@ -94,35 +94,22 @@ class CanvasAccessibilityBrowserTest
       public ::testing::WithParamInterface<CanvasAccessibilityTestParams> {
  public:
   CanvasAccessibilityBrowserTest() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
+    std::vector<base::test::FeatureRef> enabled_features = {
+        features::kScreenAITestMode, ax::mojom::features::kScreenAIOCREnabled};
     std::vector<base::test::FeatureRef> disabled_features;
 
-    enabled_features.push_back({features::kScreenAITestMode, {}});
-    enabled_features.push_back({ax::mojom::features::kScreenAIOCREnabled, {}});
-
-    switch (GetCanvasAccessibilityMode()) {
-      case features::CanvasAccessibilityMode::kDisabled:
-        disabled_features.push_back(features::kAccessibilityCanvas);
-        break;
-      case features::CanvasAccessibilityMode::kBasic:
-        enabled_features.push_back({features::kAccessibilityCanvas,
-                                    {{"CanvasAccessibilityMode", "Basic"}}});
-        break;
-      case features::CanvasAccessibilityMode::kAdvanced:
-        enabled_features.push_back({features::kAccessibilityCanvas,
-                                    {{"CanvasAccessibilityMode", "Advanced"}}});
-        break;
+    if (IsFeatureEnabled()) {
+      enabled_features.push_back(features::kAccessibilityCanvas);
+    } else {
+      disabled_features.push_back(features::kAccessibilityCanvas);
     }
 
-    scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                       disabled_features);
+    scoped_feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
   ~CanvasAccessibilityBrowserTest() override = default;
 
   bool IsOcrLibraryAvailable() const { return std::get<0>(GetParam()); }
-  features::CanvasAccessibilityMode GetCanvasAccessibilityMode() const {
-    return std::get<1>(GetParam());
-  }
+  bool IsFeatureEnabled() const { return std::get<1>(GetParam()); }
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
@@ -161,9 +148,7 @@ class CanvasAccessibilityBrowserTest
   }
 
   bool ShouldExpectOcrAnnotation() const {
-    return GetCanvasAccessibilityMode() ==
-               features::CanvasAccessibilityMode::kAdvanced &&
-           IsOcrLibraryAvailable();
+    return IsFeatureEnabled() && IsOcrLibraryAvailable();
   }
 
   void NavigateAndWaitForLoaded(const GURL& url) {
@@ -183,8 +168,7 @@ IN_PROC_BROWSER_TEST_P(CanvasAccessibilityBrowserTest,
       browser(),
       embedded_test_server()->GetURL("/accessibility/canvas_filltext.html")));
 
-  if (GetCanvasAccessibilityMode() !=
-      features::CanvasAccessibilityMode::kDisabled) {
+  if (IsFeatureEnabled()) {
     content::WaitForAccessibilityTreeToContainNodeWithName(web_contents(),
                                                            "Hello Canvas");
   } else {
@@ -285,7 +269,7 @@ IN_PROC_BROWSER_TEST_P(CanvasAccessibilityBrowserTest,
     }));
 
     // Same-origin text drawn via fillText() onto the tainted canvas is still
-    // surfaced via Basic Mode without reviving stale OCR text.
+    // surfaced from rendered text without reviving stale OCR text.
     ASSERT_TRUE(
         content::ExecJs(web_contents(), "drawBasicTextOnTaintedCanvas();"));
     ASSERT_TRUE(base::test::RunUntil([&]() {
@@ -320,23 +304,11 @@ INSTANTIATE_TEST_SUITE_P(
 #else
         ::testing::Values(false),
 #endif
-        ::testing::Values(features::CanvasAccessibilityMode::kDisabled,
-                          features::CanvasAccessibilityMode::kBasic,
-                          features::CanvasAccessibilityMode::kAdvanced)),
+        ::testing::Bool()),
     [](const ::testing::TestParamInfo<CanvasAccessibilityTestParams>& info) {
       std::string name;
       name += std::get<0>(info.param) ? "OcrAvailable_" : "OcrUnavailable_";
-      switch (std::get<1>(info.param)) {
-        case features::CanvasAccessibilityMode::kDisabled:
-          name += "Disabled";
-          break;
-        case features::CanvasAccessibilityMode::kBasic:
-          name += "Basic";
-          break;
-        case features::CanvasAccessibilityMode::kAdvanced:
-          name += "Advanced";
-          break;
-      }
+      name += std::get<1>(info.param) ? "Enabled" : "Disabled";
       return name;
     });
 

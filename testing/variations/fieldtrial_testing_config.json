@@ -4663,10 +4663,7 @@
             ],
             "experiments": [
                 {
-                    "name": "Enabled_Basic",
-                    "params": {
-                        "CanvasAccessibilityMode": "Basic"
-                    },
+                    "name": "Enabled",
                     "enable_features": [
                         "AccessibilityCanvas"
                     ]

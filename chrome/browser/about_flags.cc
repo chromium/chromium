@@ -4838,15 +4838,6 @@ const FeatureEntry::Choice kChildProcessSecurityPolicyRustChoices[] = {
      "ChildProcessSecurityPolicyRustProcessState"},
 };
 
-const FeatureEntry::FeatureParam kCanvasAccessibilityBasic[] = {
-    {"CanvasAccessibilityMode", "Basic"}};
-const FeatureEntry::FeatureParam kCanvasAccessibilityAdvanced[] = {
-    {"CanvasAccessibilityMode", "Advanced"}};
-
-const FeatureEntry::FeatureVariation kCanvasAccessibilityChoices[] = {
-    {"Basic (Rendered Text)", kCanvasAccessibilityBasic, nullptr},
-    {"Advanced (Rendered Text + OCR)", kCanvasAccessibilityAdvanced, nullptr}};
-
 const FeatureEntry::FeatureParam kTabStripDeclutter80WithActiveCloseHide[] = {
     {"TabStripDeclutterMaxTabWidthForCloseHide", "80"},
     {"TabStripDeclutterActiveTabCloseHideEnabled", "true"}};
@@ -12840,9 +12831,7 @@ const FeatureEntry kFeatureEntries[] = {
     {"canvas-accessibility", flag_descriptions::kCanvasAccessibilityName,
      flag_descriptions::kCanvasAccessibilityDescription,
      kOsDesktop | kOsAndroid,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(::features::kAccessibilityCanvas,
-                                    kCanvasAccessibilityChoices,
-                                    "CanvasAccessibility")},
+     FEATURE_VALUE_TYPE(::features::kAccessibilityCanvas)},
 
     {"collect-accessibility-heuristic-in-canvas-ukm",
      flag_descriptions::kCollectAccessibilityHeuristicInCanvasUkmName,

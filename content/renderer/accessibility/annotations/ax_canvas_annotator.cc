@@ -256,8 +256,7 @@ void AXCanvasAnnotator::RefreshCanvasAnnotation(const blink::WebAXObject& src,
   CHECK(!src.IsIgnored());
 
   // Discard cached or in-flight OCR state when the canvas is no longer
-  // origin-clean, while leaving Basic Mode 2D text annotations on `dst`
-  // intact.
+  // origin-clean, while leaving captured 2D text annotations on `dst` intact.
   if (!src.GetNode().DynamicTo<blink::WebElement>().IsCanvasOriginClean()) {
     EvictCanvasAnnotation(src, ax_id);
     return;

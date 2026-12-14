@@ -143,10 +143,9 @@ const ui::AXNodeData* FindCanvasNode(const ui::AXTreeUpdate& update) {
 class AXCanvasAnnotatorTest : public RenderAccessibilityImplTest {
  public:
   AXCanvasAnnotatorTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{ax::mojom::features::kScreenAIOCREnabled, {}},
-         {features::kAccessibilityCanvas,
-          {{"CanvasAccessibilityMode", "Advanced"}}}},
+    scoped_feature_list_.InitWithFeatures(
+        {ax::mojom::features::kScreenAIOCREnabled,
+         features::kAccessibilityCanvas},
         {});
   }
   AXCanvasAnnotatorTest(const AXCanvasAnnotatorTest&) = delete;

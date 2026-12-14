@@ -149,27 +149,8 @@ bool IsAccessibilityOnScreenAXModeEnabled() {
 }
 
 BASE_FEATURE(kAccessibilityCanvas, base::FEATURE_DISABLED_BY_DEFAULT);
-
-namespace {
-
-constexpr base::FeatureParam<CanvasAccessibilityMode>::Option
-    kAccessibilityCanvasParamOptions[2] = {
-        {CanvasAccessibilityMode::kBasic, "Basic"},
-        {CanvasAccessibilityMode::kAdvanced, "Advanced"}};
-
-BASE_FEATURE_ENUM_PARAM(CanvasAccessibilityMode,
-                        kCanvasAccessibilityMode,
-                        &kAccessibilityCanvas,
-                        CanvasAccessibilityMode::kBasic,
-                        &kAccessibilityCanvasParamOptions);
-
-}  // namespace
-
-CanvasAccessibilityMode GetCanvasAccessibilityMode() {
-  if (!base::FeatureList::IsEnabled(::features::kAccessibilityCanvas)) {
-    return CanvasAccessibilityMode::kDisabled;
-  }
-  return kCanvasAccessibilityMode.Get();
+bool IsAccessibilityCanvasEnabled() {
+  return base::FeatureList::IsEnabled(::features::kAccessibilityCanvas);
 }
 
 BASE_FEATURE(kEnableCollectAccessibilityHeuristicInCanvasUkm,

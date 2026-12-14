@@ -490,9 +490,7 @@ class HTMLCanvasAccessibilityManagerAnnotationTest
  public:
   void SetUp() override {
     HTMLCanvasAccessibilityManagerTest::SetUp();
-    feature_list_.InitAndEnableFeatureWithParameters(
-        ::features::kAccessibilityCanvas,
-        {{"CanvasAccessibilityMode", "Advanced"}});
+    feature_list_.InitAndEnableFeature(::features::kAccessibilityCanvas);
     ax_context_ =
         std::make_unique<AXContext>(GetDocument(), ui::kAXModeComplete);
     SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
@@ -880,9 +878,7 @@ TEST_F(HTMLCanvasAccessibilityManagerAnnotationTest,
 TEST_F(HTMLCanvasAccessibilityManagerTest,
        AnnotationTriggeredOnAccessibilityEnabledLater) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      ::features::kAccessibilityCanvas,
-      {{"CanvasAccessibilityMode", "Advanced"}});
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
 
   // Set up canvas without accessibility active initially.
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
@@ -909,9 +905,7 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 TEST_F(HTMLCanvasAccessibilityManagerTest,
        PreCreatedManagerForUkmStillInitializesWhenAXEnabled) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      ::features::kAccessibilityCanvas,
-      {{"CanvasAccessibilityMode", "Advanced"}});
+  feature_list.InitAndEnableFeature(::features::kAccessibilityCanvas);
   base::HistogramTester histogram_tester;
 
   SetUpCanvas("<body><canvas id='c' width=300 height=200></canvas></body>");
@@ -1151,16 +1145,6 @@ TEST_F(HTMLCanvasAccessibilityManagerTest,
 
   canvas_element_->PostFinalizeFrame(FlushReason::kOther);
   EXPECT_FALSE(cache->IsDirty());
-}
-
-TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,
-       TaintedCanvasDoesNotMarkDirtyInBasicMode) {
-  AXContext ax_context(GetDocument(), ui::kAXModeComplete);
-  AXObjectCache& cache = FlushAXObjectCache();
-
-  canvas_element_->SetOriginTainted();
-  EXPECT_FALSE(manager_->IsAnnotationTimerActiveForTesting());
-  EXPECT_FALSE(cache.IsDirty());
 }
 
 TEST_F(HTMLCanvasAccessibilityManagerCaptureTest,

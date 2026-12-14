@@ -148,16 +148,9 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityOnScreenMode);
 // Returns true if the on screen AXMode is enabled.
 AX_BASE_EXPORT bool IsAccessibilityOnScreenAXModeEnabled();
 
-// Controls canvas accessibility mode.
+// Enables canvas accessibility.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityCanvas);
-
-enum class CanvasAccessibilityMode {
-  kDisabled,
-  kBasic,     // Only rendered text.
-  kAdvanced,  // Rendered text + OCR.
-};
-
-AX_BASE_EXPORT CanvasAccessibilityMode GetCanvasAccessibilityMode();
+AX_BASE_EXPORT bool IsAccessibilityCanvasEnabled();
 
 // Controls whether canvas accessibility heuristic results are collected via
 // UKM.

@@ -205,13 +205,12 @@ void HTMLCanvasAccessibilityManager::OnOriginTainted() {
   annotation_timer_.Stop();
   ClearAnnotationDeadline();
   has_requested_annotation_ = false;
-  // In advanced mode, mark the canvas element dirty so AXCanvasAnnotator drops
-  // cached or in-flight annotation state even if ARIA attributes or fallback
-  // content caused the canvas to exit kNeedsA11ySupport after an earlier
-  // annotation, or if a posted NotifyCanvasIgnoredStateChanged(false) task has
-  // not yet updated `is_ignored_`.
-  if (features::GetCanvasAccessibilityMode() ==
-      features::CanvasAccessibilityMode::kAdvanced) {
+  // Mark the canvas element dirty so AXCanvasAnnotator drops cached or
+  // in-flight annotation state even if ARIA attributes or fallback content
+  // caused the canvas to exit kNeedsA11ySupport after an earlier annotation, or
+  // if a posted NotifyCanvasIgnoredStateChanged(false) task has not yet updated
+  // `is_ignored_`.
+  if (features::IsAccessibilityCanvasEnabled()) {
     if (AXObjectCache* cache =
             canvas_element_->GetDocument().ExistingAXObjectCache()) {
       cache->MarkElementDirty(canvas_element_);
@@ -391,8 +390,7 @@ void HTMLCanvasAccessibilityManager::SetAnnotationDeadline() {
 }
 
 bool HTMLCanvasAccessibilityManager::ShouldRequestAnnotation() const {
-  if (features::GetCanvasAccessibilityMode() !=
-      features::CanvasAccessibilityMode::kAdvanced) {
+  if (!features::IsAccessibilityCanvasEnabled()) {
     return false;
   }
   // Never request annotation on canvases that are tainted by cross-origin data

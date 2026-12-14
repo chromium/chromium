@@ -4556,8 +4556,8 @@ inline constexpr char kAccessibilityOnScreenModeDescription[] =
 
 inline constexpr char kCanvasAccessibilityName[] = "Canvas Accessibility";
 inline constexpr char kCanvasAccessibilityDescription[] =
-    "Enables canvas accessibility and allows selecting the algorithm to add "
-    "text for inaccessible canvas content.";
+    "Enables canvas accessibility by adding text for inaccessible canvas "
+    "content.";
 
 inline constexpr char kCollectAccessibilityHeuristicInCanvasUkmName[] =
     "Collect accessibility heuristic result in Canvas UKM";

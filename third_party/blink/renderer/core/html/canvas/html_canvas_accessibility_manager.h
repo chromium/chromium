@@ -113,8 +113,8 @@ class CORE_EXPORT HTMLCanvasAccessibilityManager
   void OnUpdate();
 
   // Called when the canvas transitions from origin-clean to tainted. Cancels
-  // any pending annotation request and, in advanced mode, marks the canvas
-  // element dirty in AXObjectCache.
+  // any pending annotation request and, when canvas accessibility is enabled,
+  // marks the canvas element dirty in AXObjectCache.
   void OnOriginTainted();
 
   bool ShouldCaptureRenderedText() const;
