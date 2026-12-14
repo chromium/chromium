@@ -145,10 +145,6 @@ update_client::CrxInstaller::Result
 CrOSComponentInstallerPolicy::OnCustomInstall(
     const base::DictValue& manifest,
     const base::FilePath& install_dir) {
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&CrOSComponentInstaller::EmitInstalledSignal,
-                                cros_component_installer_, GetName()));
-
   return update_client::CrxInstaller::Result(update_client::InstallError::NONE);
 }
 
@@ -297,11 +293,6 @@ CrOSComponentInstaller::~CrOSComponentInstaller() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 }
 
-void CrOSComponentInstaller::SetDelegate(Delegate* delegate) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  delegate_ = delegate;
-}
-
 void CrOSComponentInstaller::Load(const std::string& name,
                                   MountPolicy mount_policy,
                                   UpdatePolicy update_policy,
@@ -393,13 +384,6 @@ base::FilePath CrOSComponentInstaller::GetCompatiblePath(
   const auto it = compatible_components_.find(name);
   return it == compatible_components_.end() ? base::FilePath()
                                             : it->second.path;
-}
-
-void CrOSComponentInstaller::EmitInstalledSignal(const std::string& component) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  if (delegate_) {
-    delegate_->EmitInstalledSignal(component);
-  }
 }
 
 std::map<std::string, CrOSComponentInstaller::LoadInfo>&

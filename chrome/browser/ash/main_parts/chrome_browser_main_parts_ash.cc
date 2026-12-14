@@ -95,7 +95,6 @@
 #include "chrome/browser/ash/dbus/arc_tracing_service_provider.h"
 #include "chrome/browser/ash/dbus/ash_dbus_helper.h"
 #include "chrome/browser/ash/dbus/chrome_features_service_provider.h"
-#include "chrome/browser/ash/dbus/component_updater_service_provider.h"
 #include "chrome/browser/ash/dbus/cryptohome_key_delegate_service_provider.h"
 #include "chrome/browser/ash/dbus/dlp_files_policy_service_provider.h"
 #include "chrome/browser/ash/dbus/drive_file_stream_service_provider.h"
@@ -446,15 +445,6 @@ class DBusServices {
         CrosDBusService::CreateServiceProviderList(
             std::make_unique<VirtualFileRequestServiceProvider>()));
 
-    component_updater_service_ = CrosDBusService::Create(
-        system_bus, chromeos::kComponentUpdaterServiceName,
-        dbus::ObjectPath(chromeos::kComponentUpdaterServicePath),
-        CrosDBusService::CreateServiceProviderList(
-            std::make_unique<ComponentUpdaterServiceProvider>(
-                g_browser_process->platform_part()
-                    ->component_manager_ash()
-                    .get())));
-
     chrome_features_service_ = CrosDBusService::Create(
         system_bus, chromeos::kChromeFeaturesServiceName,
         dbus::ObjectPath(chromeos::kChromeFeaturesServicePath),
@@ -637,7 +627,6 @@ class DBusServices {
     kiosk_info_service_.reset();
     printers_service_.reset();
     virtual_file_request_service_.reset();
-    component_updater_service_.reset();
     chrome_features_service_.reset();
     vm_applications_service_.reset();
     vm_management_service_.reset();
@@ -671,7 +660,6 @@ class DBusServices {
   std::unique_ptr<CrosDBusService> printers_service_;
   std::unique_ptr<CrosDBusService> screen_lock_service_;
   std::unique_ptr<CrosDBusService> virtual_file_request_service_;
-  std::unique_ptr<CrosDBusService> component_updater_service_;
   std::unique_ptr<CrosDBusService> chrome_features_service_;
   std::unique_ptr<CrosDBusService> vm_applications_service_;
   std::unique_ptr<CrosDBusService> vm_management_service_;
@@ -817,8 +805,6 @@ void ChromeBrowserMainPartsAsh::PostCreateMainMessageLoop() {
   // device_event_log must be initialized after the message loop.
   device_event_log::Initialize(0 /* default max entries */);
 
-  // This has to be initialized before DBusServices
-  // (ComponentUpdaterServiceProvider).
   g_browser_process->platform_part()->InitializeComponentManager();
 
   dbus_services_ = std::make_unique<internal::DBusServices>(
@@ -2073,8 +2059,6 @@ void ChromeBrowserMainPartsAsh::PostDestroyThreads() {
   // Destroy DBus services immediately after threads are stopped.
   dbus_services_.reset();
 
-  // This has to be destroyed after DBusServices
-  // (ComponentUpdaterServiceProvider).
   g_browser_process->platform_part()->ShutdownComponentManager();
 
   // BrowserController depends on GlobalFeatures and must be destroyed before

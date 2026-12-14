@@ -113,10 +113,6 @@ bool FakeComponentManagerAsh::UpdateRequested(const std::string& name) const {
          it->second.front().needs_update;
 }
 
-void FakeComponentManagerAsh::SetDelegate(Delegate* delegate) {
-  // No-op, not used by the fake.
-}
-
 void FakeComponentManagerAsh::Load(const std::string& name,
                                     MountPolicy mount_policy,
                                     UpdatePolicy update_policy,

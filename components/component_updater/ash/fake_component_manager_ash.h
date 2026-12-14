@@ -88,7 +88,6 @@ class FakeComponentManagerAsh : public ComponentManagerAsh {
   bool UpdateRequested(const std::string& name) const;
 
   // ComponentManagerAsh:
-  void SetDelegate(Delegate* delegate) override;
   void Load(const std::string& name,
             MountPolicy mount_policy,
             UpdatePolicy update_policy,

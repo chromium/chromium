@@ -106,15 +106,6 @@ class COMPONENT_EXPORT(COMPONENT_UPDATER_ASH) ComponentManagerAsh
   using LoadCallback =
       base::OnceCallback<void(Error error, const base::FilePath& path)>;
 
-  class Delegate {
-   public:
-    virtual ~Delegate() = default;
-    // Broadcasts a D-Bus signal for a successful component installation.
-    virtual void EmitInstalledSignal(const std::string& component) = 0;
-  };
-
-  virtual void SetDelegate(Delegate* delegate) = 0;
-
   // Installs a component and keeps it up-to-date.
   // The |load_callback| is run on the calling thread.
   virtual void Load(const std::string& name,

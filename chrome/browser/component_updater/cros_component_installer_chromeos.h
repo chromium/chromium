@@ -168,7 +168,6 @@ class CrOSComponentInstaller : public ComponentManagerAsh {
   CrOSComponentInstaller& operator=(const CrOSComponentInstaller&) = delete;
 
   // ComponentManagerAsh:
-  void SetDelegate(Delegate* delegate) override;
   void Load(const std::string& name,
             MountPolicy mount_policy,
             UpdatePolicy update_policy,
@@ -184,10 +183,6 @@ class CrOSComponentInstaller : public ComponentManagerAsh {
   void UnregisterCompatiblePath(const std::string& name) override;
   base::FilePath GetCompatiblePath(const std::string& name) const override;
   bool IsRegisteredMayBlock(const std::string& name) override;
-
-  // Called when a component is installed/updated.
-  // Broadcasts a D-Bus signal for a successful component installation.
-  void EmitInstalledSignal(const std::string& component);
 
   // The load cache contains three pieces of information:
   //   (1) For a given component, whether the load request was successful, a
@@ -284,9 +279,6 @@ class CrOSComponentInstaller : public ComponentManagerAsh {
   // Maps from a compatible component name to its info.
   base::flat_map<std::string, CompatibleComponentInfo> compatible_components_
       GUARDED_BY_CONTEXT(thread_checker_);
-
-  // A weak pointer to a Delegate for emitting D-Bus signal.
-  raw_ptr<Delegate> delegate_ GUARDED_BY_CONTEXT(thread_checker_) = nullptr;
 
   // Table storing metadata (installs, usage, etc.).
   std::unique_ptr<MetadataTable> metadata_table_
