@@ -4,6 +4,8 @@
 
 #include "components/gwp_asan/client/extreme_lightweight_detector_malloc_shims.h"
 
+#include <cstdint>
+
 #include "base/test/multiprocess_test.h"
 #include "base/test/test_timeouts.h"
 #include "build/build_config.h"
@@ -191,6 +193,27 @@ MULTIPROCESS_TEST_MAIN_WITH_SETUP(
 TEST_F(ExtremeLightweightDetectorMallocShimsTest, Basic) {
   RunTest("Basic");
 }
+
+#if defined(ARCH_CPU_64_BITS)
+MULTIPROCESS_TEST_MAIN_WITH_SETUP(
+    TaggedNonPartitionAllocPointer,
+    ExtremeLightweightDetectorMallocShimsTest::MultiprocessTestSetup) {
+  // Simulate a pointer allocated by an MTE-enabled system allocator (carrying a
+  // non-zero tag in bits [59:56]) when PartitionAlloc itself does not own the
+  // address. `Quarantine()` must return false without tripping `PA_DCHECK` in
+  // `UntaggedAddr::FromUntaggedValue()`.
+  alignas(16) char stack_object[32] = {};
+  void* tagged_non_pa_ptr = reinterpret_cast<void*>(
+      reinterpret_cast<uintptr_t>(stack_object) | (uint64_t{0x5} << 56));
+  EXPECT_FALSE(QuarantineObjectForTesting(tagged_non_pa_ptr));
+  return ::testing::Test::HasFailure() ? kFailure : kSuccess;
+}
+
+TEST_F(ExtremeLightweightDetectorMallocShimsTest,
+       TaggedNonPartitionAllocPointer) {
+  RunTest("TaggedNonPartitionAllocPointer");
+}
+#endif  // defined(ARCH_CPU_64_BITS)
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 // Returns the exit code of the forked child `pid`, or `kFailure` if the child

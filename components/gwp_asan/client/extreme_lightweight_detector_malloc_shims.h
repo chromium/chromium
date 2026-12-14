@@ -29,6 +29,7 @@ GetEludQuarantineBranchForSmallObjectsForTesting();
 GWP_ASAN_EXPORT
 ExtremeLightweightDetectorQuarantineBranch&
 GetEludQuarantineBranchForLargeObjectsForTesting();
+GWP_ASAN_EXPORT bool QuarantineObjectForTesting(void* object);
 
 }  // namespace gwp_asan::internal
 

@@ -5,6 +5,7 @@
 #include "components/gwp_asan/client/extreme_lightweight_detector_malloc_shims.h"
 
 #include <atomic>
+#include <cstdint>
 
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
@@ -177,16 +178,23 @@ inline bool Quarantine(void* object, size_t object_size, size_t alignment) {
     return false;
   }
 
+  // Check PartitionAlloc ownership before `SlotStart::StripTag()`. When
+  // PartitionAlloc is built without MTE (`HAS_MEMORY_TAGGING == 0`) in a
+  // process where the system allocator tags pointers (such as iOS with MTE
+  // entitlements enabled), non-PartitionAlloc pointers can still carry tag
+  // bits in the top byte, which would trip `PA_DCHECK` in
+  // `UntaggedAddr::FromUntaggedValue()`.
+  if (!partition_alloc::IsManagedByPartitionAlloc(
+          reinterpret_cast<uintptr_t>(object))) [[unlikely]] {
+    return false;
+  }
+
   // This function is going to zap the memory region allocated for `object`,
   // but it can be cold in cache. So, prefetches it to avoid stall.
   PA_PREFETCH_FOR_WRITE(object);
 
   partition_alloc::UntaggedSlotStart slot_start =
       partition_alloc::SlotStart::Unchecked(object).StripTag();
-  if (!partition_alloc::IsManagedByPartitionAlloc(slot_start.value()))
-      [[unlikely]] {
-    return false;
-  }
 
   // TODO(yukishiino): It may and may not be more performative to get the root
   // via `FromAddrInFirstSuperpage(internal::ObjectPtr2Addr(object))`.
@@ -440,6 +448,12 @@ GetEludQuarantineBranchForLargeObjectsForTesting() {
   CHECK(TryInit());
 
   return *lightweight_quarantine_branch_for_large_objects;
+}
+
+bool QuarantineObjectForTesting(void* object) {
+  CHECK(TryInit());
+
+  return Quarantine(object, /*object_size=*/0, /*alignment=*/0);
 }
 
 }  // namespace gwp_asan::internal
