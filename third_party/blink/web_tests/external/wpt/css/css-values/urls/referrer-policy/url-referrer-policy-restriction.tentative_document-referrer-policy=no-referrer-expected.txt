@@ -1,0 +1,11 @@
+This is a testharness.js-based test.
+[FAIL] cross-origin font in a <style> element with cross-origin(anonymous) referrer-policy(unsafe-url) in a document with no-referrer referrer policy sends no referrer
+  assert_equals: expected "no referrer" but got "the full URL"
+[FAIL] cross-origin image in a style attribute with referrer-policy(unsafe-url) in a document with no-referrer referrer policy sends no referrer
+  assert_equals: expected "no referrer" but got "the full URL"
+[FAIL] cross-origin import in a <style> element with referrer-policy(unsafe-url) in a document with no-referrer referrer policy sends no referrer
+  assert_equals: expected "no referrer" but got "the full URL"
+[FAIL] cross-origin SVG filter in a <style> element with cross-origin(anonymous) referrer-policy(unsafe-url) in a document with no-referrer referrer policy sends no referrer
+  assert_equals: expected "no referrer" but got "the full URL"
+Harness: the test ran to completion.
+

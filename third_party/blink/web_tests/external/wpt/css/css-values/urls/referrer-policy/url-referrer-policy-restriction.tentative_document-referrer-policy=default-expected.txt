@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] cross-origin image in an external style sheet with Referrer-Policy: no-referrer with referrer-policy(unsafe-url) in a document with the default referrer policy sends no referrer
+  assert_equals: expected "no referrer" but got "the full URL"
+[FAIL] cross-origin image in a style attribute with referrer-policy(unsafe-url) in a document with the default referrer policy sends the origin
+  assert_equals: expected "the origin" but got "the full URL"
+Harness: the test ran to completion.
+
