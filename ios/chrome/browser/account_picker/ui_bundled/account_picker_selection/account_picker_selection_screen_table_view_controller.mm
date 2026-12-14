@@ -15,6 +15,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_utils.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_image_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_link_header_footer_item.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -68,6 +69,20 @@ constexpr CGFloat kSectionFooterHeight = 8.;
   [self loadAddAccountSection];
 }
 
+#pragma mark - UITableViewDataSource
+
+- (UITableViewCell*)tableView:(UITableView*)tableView
+        cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+  UITableViewCell* cell = [super tableView:tableView
+                     cellForRowAtIndexPath:indexPath];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    cell.backgroundColor = [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  }
+  return cell;
+}
+
+#pragma mark - UITableViewDelegate
+
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
   [self.tableView deselectRowAtIndexPath:indexPath animated:YES];
@@ -102,6 +117,23 @@ constexpr CGFloat kSectionFooterHeight = 8.;
     return UITableViewAutomaticDimension;
   }
   return kSectionFooterHeight;
+}
+
+- (UIView*)tableView:(UITableView*)tableView
+    viewForFooterInSection:(NSInteger)section {
+  UIView* view = [super tableView:tableView viewForFooterInSection:section];
+  NSInteger sectionIdentifier =
+      [self.tableViewModel sectionIdentifierForSectionIndex:section];
+  switch (sectionIdentifier) {
+    case IdentitySectionIdentifier: {
+      TableViewLinkHeaderFooterView* linkView =
+          base::apple::ObjCCast<TableViewLinkHeaderFooterView>(view);
+      linkView.delegate = self;
+    } break;
+    case AddAccountSectionIdentifier:
+      break;
+  }
+  return view;
 }
 
 #pragma mark - Model Items
@@ -153,25 +185,6 @@ constexpr CGFloat kSectionFooterHeight = 8.;
   item.isAccessibilityElement = YES;
   item.accessibilityTraits |= UIAccessibilityTraitButton;
   [model addItem:item toSectionWithIdentifier:AddAccountSectionIdentifier];
-}
-
-#pragma mark - UITableViewDataSource
-
-- (UIView*)tableView:(UITableView*)tableView
-    viewForFooterInSection:(NSInteger)section {
-  UIView* view = [super tableView:tableView viewForFooterInSection:section];
-  NSInteger sectionIdentifier =
-      [self.tableViewModel sectionIdentifierForSectionIndex:section];
-  switch (sectionIdentifier) {
-    case IdentitySectionIdentifier: {
-      TableViewLinkHeaderFooterView* linkView =
-          base::apple::ObjCCast<TableViewLinkHeaderFooterView>(view);
-      linkView.delegate = self;
-    } break;
-    case AddAccountSectionIdentifier:
-      break;
-  }
-  return view;
 }
 
 #pragma mark - TableViewLinkHeaderFooterItemDelegate

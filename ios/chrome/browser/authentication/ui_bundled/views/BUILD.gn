@@ -37,7 +37,10 @@ source_set("unit_tests") {
   deps = [
     ":views",
     "//base",
+    "//base/test:test_support",
     "//ios/chrome/app/strings",
+    "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/common/ui/colors",
     "//testing/gtest",
     "//ui/base",
   ]

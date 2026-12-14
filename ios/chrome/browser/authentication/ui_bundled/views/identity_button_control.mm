@@ -9,6 +9,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/authentication/ui_bundled/views/identity_view.h"
 #import "ios/chrome/browser/authentication/ui_bundled/views/views_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 #import "ios/chrome/common/ui/util/pointer_interaction_util.h"
@@ -212,9 +213,14 @@ const CGFloat kArrowDownMargin = 12.;
       break;
     case IdentityViewStyleConsistency:
     case IdentityViewStyleConsistencyContained:
-    case IdentityViewStyleConsistencyDefaultIdentity:
       self.backgroundColor =
           [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
+      break;
+    case IdentityViewStyleConsistencyDefaultIdentity:
+      self.backgroundColor =
+          [UIColor colorNamed:IsConsistencySigninFormSheetEnabled()
+                                  ? kGroupedPrimaryBackgroundColor
+                                  : kGroupedSecondaryBackgroundColor];
       break;
   }
 }

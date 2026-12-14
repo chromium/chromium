@@ -6,6 +6,7 @@
 
 #import "base/check.h"
 #import "ios/chrome/browser/shared/ui/brick_configurations/title_brick_configuration.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
 
@@ -59,14 +60,8 @@ UILabel* ConfiguredLabelWithText(NSString* text) {
     if (_config.title.length > 0) {
       UILabel* titleView = ConfiguredLabelWithText(_config.title);
       titleView.accessibilityTraits = UIAccessibilityTraitHeader;
-
-      UIFontDescriptor* descriptor = [UIFontDescriptor
-          preferredFontDescriptorWithTextStyle:_config.titleStyle];
-      UIFont* baseFont = [UIFont systemFontOfSize:descriptor.pointSize
-                                           weight:UIFontWeightBold];
-      UIFontMetrics* fontMetrics =
-          [UIFontMetrics metricsForTextStyle:_config.titleStyle];
-      titleView.font = [fontMetrics scaledFontForFont:baseFont];
+      titleView.font =
+          PreferredFontForTextStyle(_config.titleStyle, UIFontWeightBold);
 
       [stackView addArrangedSubview:titleView];
     }

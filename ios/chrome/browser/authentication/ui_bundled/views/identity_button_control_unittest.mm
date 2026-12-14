@@ -8,6 +8,9 @@
 #import <UIKit/UIKit.h>
 
 #import "base/strings/sys_string_conversions.h"
+#import "base/test/scoped_feature_list.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -129,6 +132,38 @@ TEST_F(IdentityButtonControlTest, InteractiveUpdated) {
   for (UIView* subview in control.subviews) {
     EXPECT_FALSE(subview.hasAmbiguousLayout);
   }
+}
+
+// Tests that `IdentityViewStyleConsistencyDefaultIdentity` uses
+// `kGroupedSecondaryBackgroundColor` when `kConsistencySigninFormSheet` is
+// disabled.
+TEST_F(IdentityButtonControlTest, LegacyConsistencyDefaultIdentityBackground) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kConsistencySigninFormSheet);
+  IdentityButtonControl* control =
+      [[IdentityButtonControl alloc] initWithFrame:CGRectZero];
+  control.identityViewStyle = IdentityViewStyleConsistencyDefaultIdentity;
+  EXPECT_NSEQ(control.backgroundColor,
+              [UIColor colorNamed:kGroupedSecondaryBackgroundColor]);
+}
+
+// Tests that `IdentityViewStyleConsistencyDefaultIdentity` uses
+// `kGroupedPrimaryBackgroundColor` when `kConsistencySigninFormSheet` is
+// enabled and restores it after highlight transitions.
+TEST_F(IdentityButtonControlTest,
+       FormSheetConsistencyDefaultIdentityBackground) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kConsistencySigninFormSheet);
+  IdentityButtonControl* control =
+      [[IdentityButtonControl alloc] initWithFrame:CGRectZero];
+  control.identityViewStyle = IdentityViewStyleConsistencyDefaultIdentity;
+  UIColor* expected_color = [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  EXPECT_NSEQ(control.backgroundColor, expected_color);
+
+  control.highlighted = YES;
+  EXPECT_NSNE(control.backgroundColor, expected_color);
+  control.highlighted = NO;
+  EXPECT_NSEQ(control.backgroundColor, expected_color);
 }
 
 }  // namespace

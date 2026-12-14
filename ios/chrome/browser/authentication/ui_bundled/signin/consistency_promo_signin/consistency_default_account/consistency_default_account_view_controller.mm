@@ -14,6 +14,9 @@
 #import "ios/chrome/browser/authentication/ui_bundled/views/identity_view.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/brick_configurations/title_brick_configuration.h"
+#import "ios/chrome/browser/shared/ui/bricks/title_brick.h"
+#import "ios/chrome/browser/shared/ui/buildflags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
@@ -27,10 +30,21 @@ namespace {
 
 // Margins for `self.contentView` (top, bottom, leading and trailing).
 constexpr CGFloat kContentMargin = 16.;
+// Top margin for `self.contentView` when `kConsistencySigninFormSheet` is
+// enabled (between the navigation bar logo and `TitleBrick`).
+constexpr CGFloat kFormSheetTopContentMargin = 8.;
+// Additional horizontal inset on each side of `TitleBrick` relative to
+// `self.contentView` (16pt + 8pt = 24pt total inset from sheet edges).
+constexpr CGFloat kTitleBrickHorizontalInset = 8.;
 // Space between elements in `self.contentView`.
 constexpr CGFloat kContentSpacing = 16.;
 // Corner radius for the identity button.
 constexpr CGFloat kIdentityButtonControlCornerRadius = 24.;
+// Corner radius for the identity button when `kConsistencySigninFormSheet` is
+// enabled.
+constexpr CGFloat kFormSheetIdentityButtonCornerRadius = 26.;
+// Point size for the Chrome logo centered in the navigation bar.
+constexpr CGFloat kChromeLogoSize = 37.;
 
 // Returns font to use for the navigation bar title.
 UIFont* GetNavigationBarTitleFont() {
@@ -114,18 +128,14 @@ UIFont* GetNavigationBarTitleFont() {
 
 #pragma mark - UIViewController
 
-- (void)viewWillAppear:(BOOL)animated {
-  self.identityButtonControl.backgroundColor =
-      [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
-}
-
 - (void)viewDidLoad {
   [super viewDidLoad];
-  if (IsConsistencySigninFormSheetEnabled()) {
+  const BOOL isFormSheetEnabled = IsConsistencySigninFormSheetEnabled();
+  if (isFormSheetEnabled) {
     self.view.backgroundColor =
-        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
-  }
-  if (@available(iOS 26, *)) {
+        [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
+    [self configureNavigationBarLogo];
+  } else if (@available(iOS 26, *)) {
     self.navigationItem.title =
         l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_DEFAULT_ACCOUNT_TITLE);
   } else {
@@ -184,33 +194,52 @@ UIFont* GetNavigationBarTitleFont() {
   ]];
 
   // Create content view.
-  self.contentView = [[UIStackView alloc] init];
-  self.contentView.axis = UILayoutConstraintAxisVertical;
-  self.contentView.distribution = UIStackViewDistributionEqualSpacing;
-  self.contentView.alignment = UIStackViewAlignmentCenter;
-  self.contentView.spacing = kContentSpacing;
-  self.contentView.translatesAutoresizingMaskIntoConstraints = NO;
-  [scrollView addSubview:self.contentView];
+  UIStackView* contentView = [[UIStackView alloc] init];
+  self.contentView = contentView;
+  contentView.axis = UILayoutConstraintAxisVertical;
+  contentView.distribution = UIStackViewDistributionEqualSpacing;
+  contentView.alignment = UIStackViewAlignmentCenter;
+  contentView.spacing = kContentSpacing;
+  contentView.translatesAutoresizingMaskIntoConstraints = NO;
+  [scrollView addSubview:contentView];
   UILayoutGuide* contentLayoutGuide = scrollView.contentLayoutGuide;
   UILayoutGuide* frameLayoutGuide = scrollView.safeAreaLayoutGuide;
+  const CGFloat topContentMargin =
+      isFormSheetEnabled ? kFormSheetTopContentMargin : kContentMargin;
   AddSameConstraintsToSidesWithInsets(
-      self.contentView, contentLayoutGuide, LayoutSides::kVertical,
-      NSDirectionalEdgeInsets{kContentMargin, 0, kContentMargin, 0});
+      contentView, contentLayoutGuide, LayoutSides::kVertical,
+      NSDirectionalEdgeInsets{topContentMargin, 0, kContentMargin, 0});
   AddSameConstraintsToSidesWithInsets(
-      self.contentView, frameLayoutGuide, LayoutSides::kHorizontal,
+      contentView, frameLayoutGuide, LayoutSides::kHorizontal,
       NSDirectionalEdgeInsets{0, kContentMargin, 0, kContentMargin});
 
-  // Add the label.
-  if (self.labelText) {
+  // Add the title/subtitle brick or legacy subtitle label.
+  if (isFormSheetEnabled) {
+    TitleBrickConfiguration* titleBrickConfiguration =
+        [[TitleBrickConfiguration alloc] init];
+    titleBrickConfiguration.title =
+        l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_DEFAULT_ACCOUNT_TITLE);
+    titleBrickConfiguration.subtitle = self.labelText;
+    titleBrickConfiguration.titleStyle = UIFontTextStyleTitle2;
+    titleBrickConfiguration.subtitleStyle = UIFontTextStyleSubheadline;
+    TitleBrick* titleBrick =
+        [[TitleBrick alloc] initWithConfiguration:titleBrickConfiguration];
+    titleBrick.translatesAutoresizingMaskIntoConstraints = NO;
+    [contentView addArrangedSubview:titleBrick];
+    [titleBrick.widthAnchor
+        constraintEqualToAnchor:contentView.widthAnchor
+                       constant:-kTitleBrickHorizontalInset * 2]
+        .active = YES;
+  } else if (self.labelText) {
     UILabel* label = [[UILabel alloc] init];
     label.adjustsFontForContentSizeCategory = YES;
     label.text = self.labelText;
     label.textColor = [UIColor colorNamed:kGrey700Color];
     label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
     label.numberOfLines = 0;
-    [self.contentView addArrangedSubview:label];
-    [label.widthAnchor constraintEqualToAnchor:self.contentView.widthAnchor]
-        .active = YES;
+    [contentView addArrangedSubview:label];
+    [label.widthAnchor constraintEqualToAnchor:contentView.widthAnchor].active =
+        YES;
   }
 
   // Add IdentityButtonControl for the default identity.
@@ -223,10 +252,10 @@ UIFont* GetNavigationBarTitleFont() {
                                  action:@selector(identityButtonControlAction:
                                                                      forEvent:)
                        forControlEvents:UIControlEventTouchUpInside];
-  [self.contentView addArrangedSubview:self.identityButtonControl];
+  [contentView addArrangedSubview:self.identityButtonControl];
   [NSLayoutConstraint activateConstraints:@[
     [self.identityButtonControl.widthAnchor
-        constraintEqualToAnchor:self.contentView.widthAnchor]
+        constraintEqualToAnchor:contentView.widthAnchor]
   ]];
   // Add the primary button (the "Continue as"/"Sign in" button).
   self.primaryButton =
@@ -239,18 +268,18 @@ UIFont* GetNavigationBarTitleFont() {
                          action:@selector(primaryButtonAction:)
                forControlEvents:UIControlEventTouchUpInside];
 
-  [self.contentView addArrangedSubview:self.primaryButton];
+  [contentView addArrangedSubview:self.primaryButton];
 
   [NSLayoutConstraint activateConstraints:@[
     [self.primaryButton.widthAnchor
-        constraintEqualToAnchor:self.contentView.widthAnchor]
+        constraintEqualToAnchor:contentView.widthAnchor]
   ]];
 
-  // Adjust the identity button control rounded corners to the same value than
-  // the "continue as" button.
+  // Adjust the identity button control rounded corners to match the design.
   if (@available(iOS 26, *)) {
     self.identityButtonControl.layer.cornerRadius =
-        kIdentityButtonControlCornerRadius;
+        isFormSheetEnabled ? kFormSheetIdentityButtonCornerRadius
+                           : kIdentityButtonControlCornerRadius;
   } else {
     self.identityButtonControl.layer.cornerRadius =
         self.primaryButton.configuration.background.cornerRadius;
@@ -306,7 +335,7 @@ UIFont* GetNavigationBarTitleFont() {
       withHorizontalFittingPriority:UILayoutPriorityRequired
             verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
   if (IsConsistencySigninFormSheetEnabled()) {
-    return kContentMargin + size.height + kContentMargin;
+    return kFormSheetTopContentMargin + size.height + kContentMargin;
   }
   CGFloat safeAreaInsetsHeight = 0;
   switch (self.layoutDelegate.displayStyle) {
@@ -399,6 +428,20 @@ UIFont* GetNavigationBarTitleFont() {
 }
 
 #pragma mark - Private
+
+// Configures the centered Chrome logo in the navigation bar.
+- (void)configureNavigationBarLogo {
+#if BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+  UIImage* logo = MakeSymbolMulticolor(
+      SymbolWithPointSize(SymbolMulticolorChromeball, kChromeLogoSize));
+#else
+  UIImage* logo = SymbolWithPointSize(SymbolChromeProduct, kChromeLogoSize);
+#endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
+  UIImageView* logoImageView = [[UIImageView alloc] initWithImage:logo];
+  logoImageView.contentMode = UIViewContentModeCenter;
+  logoImageView.isAccessibilityElement = NO;
+  self.navigationItem.titleView = logoImageView;
+}
 
 // Invalidates the form sheet's detents when content visibility changes while
 // presented.

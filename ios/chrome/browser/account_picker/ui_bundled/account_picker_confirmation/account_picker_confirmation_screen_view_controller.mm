@@ -37,6 +37,9 @@ constexpr CGFloat kContentMargin = 16.;
 constexpr CGFloat kContentSpacing = 16.;
 // Corner radius for the identity button.
 constexpr CGFloat kIdentityButtonControlCornerRadius = 24.;
+// Corner radius for the identity button when `kConsistencySigninFormSheet` is
+// enabled.
+constexpr CGFloat kFormSheetIdentityButtonCornerRadius = 26.;
 
 // The coefficient to multiply the title view font with to get the logo size.
 constexpr CGFloat kLogoTitleFontMultiplier = 1.75;
@@ -204,16 +207,12 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
 
 #pragma mark - UIViewController
 
-- (void)viewWillAppear:(BOOL)animated {
-  _identityButtonControl.backgroundColor =
-      [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
-}
-
 - (void)viewDidLoad {
   [super viewDidLoad];
-  if (IsConsistencySigninFormSheetEnabled()) {
+  const BOOL isFormSheetEnabled = IsConsistencySigninFormSheetEnabled();
+  if (isFormSheetEnabled) {
     self.view.backgroundColor =
-        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+        [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
   }
   // Set the navigation title in the left bar button item to have left
   // alignment.
@@ -430,7 +429,8 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
   // the "continue as" button.
   if (@available(iOS 26, *)) {
     _groupedIdentityButtonSection.layer.cornerRadius =
-        kIdentityButtonControlCornerRadius;
+        isFormSheetEnabled ? kFormSheetIdentityButtonCornerRadius
+                           : kIdentityButtonControlCornerRadius;
   } else {
     _groupedIdentityButtonSection.layer.cornerRadius =
         _primaryButton.configuration.background.cornerRadius;

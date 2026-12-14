@@ -38,7 +38,7 @@ constexpr CGFloat kContentMargin = 16.;
   [super viewDidLoad];
   if (IsConsistencySigninFormSheetEnabled()) {
     self.view.backgroundColor =
-        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+        [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
   }
   self.title = l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_CHOOSE_ACCOUNT);
   [self addChildViewController:self.tableViewController];

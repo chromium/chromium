@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/authentication/ui_bundled/signin/signin_constants.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/legacy_table_view_cell.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_image_item.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_link_header_footer_item.h"
@@ -46,6 +47,14 @@ typedef NS_ENUM(NSInteger, ItemType) {
 constexpr CGFloat kSectionHeaderHeight = 8.;
 constexpr CGFloat kSectionFooterHeight = 8.;
 
+// Updates the cell background color when `kConsistencySigninFormSheet` is
+// enabled.
+void UpdateCellBackgroundColor(UITableViewCell* cell) {
+  if (IsConsistencySigninFormSheetEnabled()) {
+    cell.backgroundColor = [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  }
+}
+
 }  // namespace
 
 @interface ConsistencyAccountChooserTableViewController () <
@@ -71,6 +80,18 @@ constexpr CGFloat kSectionFooterHeight = 8.;
   [self loadIdentitySection];
   [self loadAddAccountSection];
 }
+
+#pragma mark - UITableViewDataSource
+
+- (UITableViewCell*)tableView:(UITableView*)tableView
+        cellForRowAtIndexPath:(NSIndexPath*)indexPath {
+  UITableViewCell* cell = [super tableView:tableView
+                     cellForRowAtIndexPath:indexPath];
+  UpdateCellBackgroundColor(cell);
+  return cell;
+}
+
+#pragma mark - UITableViewDelegate
 
 - (void)tableView:(UITableView*)tableView
     didSelectRowAtIndexPath:(NSIndexPath*)indexPath {
@@ -110,6 +131,7 @@ constexpr CGFloat kSectionFooterHeight = 8.;
             [self.tableView cellForRowAtIndexPath:previousIndexPath];
         if (oldCell) {
           [previousIdentityItem configureCell:oldCell];
+          UpdateCellBackgroundColor(oldCell);
         }
       }
 
@@ -126,6 +148,7 @@ constexpr CGFloat kSectionFooterHeight = 8.;
       };
       if (newCell) {
         [identityItem configureCell:newCell withCompletion:completionBlock];
+        UpdateCellBackgroundColor(newCell);
       } else {
         // The cell is not visible, so the animation will not be seen.
         // The completion can be called immediately.
@@ -155,6 +178,23 @@ constexpr CGFloat kSectionFooterHeight = 8.;
     return UITableViewAutomaticDimension;
   }
   return kSectionFooterHeight;
+}
+
+- (UIView*)tableView:(UITableView*)tableView
+    viewForFooterInSection:(NSInteger)section {
+  UIView* view = [super tableView:tableView viewForFooterInSection:section];
+  NSInteger sectionIdentifier =
+      [self.tableViewModel sectionIdentifierForSectionIndex:section];
+  switch (sectionIdentifier) {
+    case IdentitySectionIdentifier: {
+      TableViewLinkHeaderFooterView* linkView =
+          base::apple::ObjCCast<TableViewLinkHeaderFooterView>(view);
+      linkView.delegate = self;
+    } break;
+    case AddAccountSectionIdentifier:
+      break;
+  }
+  return view;
 }
 
 #pragma mark - Model Items
@@ -208,25 +248,6 @@ constexpr CGFloat kSectionFooterHeight = 8.;
   item.isAccessibilityElement = YES;
   item.accessibilityTraits |= UIAccessibilityTraitButton;
   [model addItem:item toSectionWithIdentifier:AddAccountSectionIdentifier];
-}
-
-#pragma mark - UITableViewDataSource
-
-- (UIView*)tableView:(UITableView*)tableView
-    viewForFooterInSection:(NSInteger)section {
-  UIView* view = [super tableView:tableView viewForFooterInSection:section];
-  NSInteger sectionIdentifier =
-      [self.tableViewModel sectionIdentifierForSectionIndex:section];
-  switch (sectionIdentifier) {
-    case IdentitySectionIdentifier: {
-      TableViewLinkHeaderFooterView* linkView =
-          base::apple::ObjCCast<TableViewLinkHeaderFooterView>(view);
-      linkView.delegate = self;
-    } break;
-    case AddAccountSectionIdentifier:
-      break;
-  }
-  return view;
 }
 
 #pragma mark - TableViewLinkHeaderFooterItemDelegate

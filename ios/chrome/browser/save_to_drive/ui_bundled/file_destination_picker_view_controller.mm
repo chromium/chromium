@@ -7,6 +7,7 @@
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/save_to_drive/ui_bundled/file_destination_picker_action_delegate.h"
 #import "ios/chrome/browser/save_to_drive/ui_bundled/file_destination_picker_constants.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_cell.h"
 #import "ios/chrome/browser/shared/ui/table_view/cells/table_view_image_item.h"
@@ -84,7 +85,10 @@ void SetHighlightedBackgroundColorForCell(UITableViewCell* cell) {
 
 // Sets the background color of `cell` for the unhighlighted state.
 void SetUnhighlightedBackgroundColorForCell(UITableViewCell* cell) {
-  cell.backgroundColor = [UIColor colorNamed:kGroupedSecondaryBackgroundColor];
+  cell.backgroundColor =
+      [UIColor colorNamed:IsConsistencySigninFormSheetEnabled()
+                              ? kGroupedPrimaryBackgroundColor
+                              : kGroupedSecondaryBackgroundColor];
 }
 
 }  // namespace
