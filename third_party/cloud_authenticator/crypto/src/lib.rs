@@ -16,9 +16,7 @@
 //!
 //! The ring implementation is the default and is used in production. The
 //! BoringSSL implementation avoids needing to build ring in Chromium when
-//! the enclave code is used with unit tests. The rustcrypto implementation
-//! isn't fully complete, but can be used to compile to wasm, which we might
-//! use in the future.
+//! the enclave code is used with unit tests.
 
 #![no_std]
 #![allow(clippy::result_unit_err)]
@@ -33,11 +31,27 @@ pub const NONCE_LEN: usize = 12;
 pub const SHA1_OUTPUT_LEN: usize = 20;
 pub const SHA256_OUTPUT_LEN: usize = 32;
 
+/// The length of a P-256 coordinate (field element) in bytes.
+const P256_COORD_LENGTH: usize = 32;
+
 /// The length of an uncompressed, X9.62 encoding of a P-256 point.
-pub const P256_X962_LENGTH: usize = 65;
+pub const P256_X962_LENGTH: usize = 1 + 2 * P256_COORD_LENGTH;
 
 /// The length of a P-256 scalar value.
 pub const P256_SCALAR_LENGTH: usize = 32;
+
+/// The length of a P-384 coordinate (field element) in bytes.
+const P384_COORD_LENGTH: usize = 48;
+
+/// The length of an uncompressed, X9.62 encoding of a P-384 point.
+pub const P384_X962_LENGTH: usize = 1 + 2 * P384_COORD_LENGTH;
+
+/// Supported ECDSA curves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EcdsaCurve {
+    P256,
+    P384,
+}
 
 // COSE Key Common Parameters (RFC 8152).
 const COSE_KEY_PARAMETER_KTY: i64 = 1;
@@ -48,6 +62,7 @@ const COSE_KEY_TYPE_EC2: i64 = 2;
 
 // COSE Algorithm Values.
 const COSE_ALGORITHM_ES256: i64 = -7;
+const COSE_ALGORITHM_ES384: i64 = -35;
 
 // COSE Elliptic Curve Parameters (RFC 8152).
 const COSE_EC_PARAMETER_CRV: i64 = -1;
@@ -56,15 +71,10 @@ const COSE_EC_PARAMETER_Y: i64 = -3;
 
 // COSE Elliptic Curve Values.
 const COSE_ELLIPTIC_CURVE_P256: i64 = 1;
+const COSE_ELLIPTIC_CURVE_P384: i64 = 2;
 
 // X9.62 Uncompressed Point Format Prefix.
 const X962_UNCOMPRESSED_PREFIX: u8 = 0x04;
-
-#[cfg(feature = "rustcrypto")]
-pub use crate::rustcrypto::{
-    aes_256_gcm_open_in_place, aes_256_gcm_seal_in_place, ecdsa_verify, hkdf_sha256,
-    p256_scalar_mult, rand_bytes, sha256, sha256_two_part, EcdsaKeyPair, P256Scalar,
-};
 
 #[cfg(feature = "ring")]
 pub use crate::ringimpl::{
@@ -82,208 +92,36 @@ pub use crate::bsslimpl::{
     RsaKeyPair,
 };
 
-/// Encodes an X9.62 uncompressed ECDSA P-256 public key (65 bytes) as a COSE ES256 public key.
-pub fn cose_encode_ecdsa_public_key(public_key_bytes: &[u8]) -> Result<Vec<u8>, ()> {
-    if public_key_bytes.len() != P256_X962_LENGTH || public_key_bytes[0] != X962_UNCOMPRESSED_PREFIX
-    {
+/// Encode an X9.62 uncompressed ECDSA public key as a COSE public key.
+pub fn cose_encode_ecdsa_public_key(
+    curve: EcdsaCurve,
+    public_key_bytes: &[u8],
+) -> Result<Vec<u8>, ()> {
+    let (expected_len, alg, crv, coord_len) = match curve {
+        EcdsaCurve::P256 => (
+            P256_X962_LENGTH,
+            COSE_ALGORITHM_ES256,
+            COSE_ELLIPTIC_CURVE_P256,
+            P256_COORD_LENGTH,
+        ),
+        EcdsaCurve::P384 => (
+            P384_X962_LENGTH,
+            COSE_ALGORITHM_ES384,
+            COSE_ELLIPTIC_CURVE_P384,
+            P384_COORD_LENGTH,
+        ),
+    };
+    if public_key_bytes.len() != expected_len || public_key_bytes[0] != X962_UNCOMPRESSED_PREFIX {
         return Err(());
     }
     Ok(cbor!({
         COSE_KEY_PARAMETER_KTY: COSE_KEY_TYPE_EC2,
-        COSE_KEY_PARAMETER_ALG: COSE_ALGORITHM_ES256,
-        COSE_EC_PARAMETER_CRV: COSE_ELLIPTIC_CURVE_P256,
-        COSE_EC_PARAMETER_X: (&public_key_bytes[1..33]),
-        COSE_EC_PARAMETER_Y: (&public_key_bytes[33..65]),
+        COSE_KEY_PARAMETER_ALG: alg,
+        COSE_EC_PARAMETER_CRV: crv,
+        COSE_EC_PARAMETER_X: (&public_key_bytes[1..coord_len + 1]),
+        COSE_EC_PARAMETER_Y: (&public_key_bytes[coord_len + 1..expected_len]),
     })
     .to_bytes())
-}
-
-#[cfg(feature = "rustcrypto")]
-mod rustcrypto {
-    use crate::rustcrypto::ecdsa::signature::Verifier;
-    extern crate aes_gcm;
-    extern crate ecdsa;
-    extern crate hkdf;
-    extern crate pkcs8;
-    extern crate primeorder;
-    extern crate sha2;
-
-    use aes_gcm::{AeadInPlace, KeyInit};
-    use p256::ecdsa::signature::Signer;
-    use pkcs8::{DecodePrivateKey, EncodePrivateKey};
-    use primeorder::PrimeField;
-    use sha2::Digest;
-
-    use crate::{
-        NONCE_LEN, P256_SCALAR_LENGTH, P256_X962_LENGTH, SHA1_OUTPUT_LEN, SHA256_OUTPUT_LEN,
-    };
-    use primeorder::elliptic_curve::ops::{Mul, MulByGenerator};
-    use primeorder::elliptic_curve::sec1::{FromEncodedPoint, ToEncodedPoint};
-    use primeorder::Field;
-
-    use alloc::vec::Vec;
-
-    pub fn rand_bytes(output: &mut [u8]) {
-        panic!("unimplemented");
-    }
-
-    /// Perform the HKDF operation from https://datatracker.ietf.org/doc/html/rfc5869
-    pub fn hkdf_sha256(ikm: &[u8], salt: &[u8], info: &[u8], output: &mut [u8]) -> Result<(), ()> {
-        hkdf::Hkdf::<sha2::Sha256>::new(Some(salt), ikm)
-            .expand(info, output)
-            .map_err(|_| ())
-    }
-
-    pub fn aes_256_gcm_seal_in_place(
-        key: &[u8; 32],
-        nonce: &[u8; NONCE_LEN],
-        aad: &[u8],
-        plaintext: &mut Vec<u8>,
-    ) {
-        aes_gcm::Aes256Gcm::new_from_slice(key.as_slice())
-            .unwrap()
-            .encrypt_in_place(nonce.into(), aad, plaintext)
-            .unwrap();
-    }
-
-    pub fn aes_256_gcm_open_in_place(
-        key: &[u8; 32],
-        nonce: &[u8; NONCE_LEN],
-        aad: &[u8],
-        mut ciphertext: Vec<u8>,
-    ) -> Result<Vec<u8>, ()> {
-        aes_gcm::Aes256Gcm::new_from_slice(key.as_slice())
-            .unwrap()
-            .decrypt_in_place(nonce.into(), aad, &mut ciphertext)
-            .map_err(|_| ())?;
-        Ok(ciphertext)
-    }
-
-    pub fn sha256(input: &[u8]) -> [u8; SHA256_OUTPUT_LEN] {
-        let mut ctx = sha2::Sha256::new();
-        ctx.update(input);
-        ctx.finalize().into()
-    }
-
-    /// Compute the SHA-256 hash of the concatenation of two inputs.
-    pub fn sha256_two_part(input1: &[u8], input2: &[u8]) -> [u8; SHA256_OUTPUT_LEN] {
-        let mut ctx = sha2::Sha256::new();
-        ctx.update(input1);
-        ctx.update(input2);
-        ctx.finalize().into()
-    }
-
-    pub struct P256Scalar {
-        v: p256::Scalar,
-    }
-
-    impl P256Scalar {
-        pub fn generate() -> P256Scalar {
-            let mut ret = [0u8; P256_SCALAR_LENGTH];
-            // Warning: not very random.
-            ret[0] = 1;
-            P256Scalar {
-                v: p256::Scalar::from_repr(ret.into()).unwrap(),
-            }
-        }
-
-        pub fn compute_public_key(&self) -> [u8; P256_X962_LENGTH] {
-            p256::ProjectivePoint::mul_by_generator(&self.v)
-                .to_encoded_point(false)
-                .as_bytes()
-                .try_into()
-                .unwrap()
-        }
-
-        pub fn bytes(&self) -> [u8; P256_SCALAR_LENGTH] {
-            self.v.to_repr().as_slice().try_into().unwrap()
-        }
-    }
-
-    impl TryFrom<&[u8]> for P256Scalar {
-        type Error = ();
-
-        fn try_from(bytes: &[u8]) -> Result<Self, ()> {
-            let array: [u8; P256_SCALAR_LENGTH] = bytes.try_into().map_err(|_| ())?;
-            (&array).try_into()
-        }
-    }
-
-    impl TryFrom<&[u8; P256_SCALAR_LENGTH]> for P256Scalar {
-        type Error = ();
-
-        fn try_from(bytes: &[u8; P256_SCALAR_LENGTH]) -> Result<Self, ()> {
-            let scalar = p256::Scalar::from_repr((*bytes).into());
-            if !bool::from(scalar.is_some()) {
-                return Err(());
-            }
-            let scalar = scalar.unwrap();
-            if scalar.is_zero_vartime() {
-                return Err(());
-            }
-            Ok(P256Scalar { v: scalar })
-        }
-    }
-
-    pub fn p256_scalar_mult(
-        scalar: &P256Scalar,
-        point: &[u8; P256_X962_LENGTH],
-    ) -> Result<[u8; 32], ()> {
-        let point = p256::EncodedPoint::from_bytes(point).map_err(|_| ())?;
-        let affine_point = p256::AffinePoint::from_encoded_point(&point);
-        if !bool::from(affine_point.is_some()) {
-            // The peer's point is considered public input and so we don't need to work in
-            // constant time.
-            return Err(());
-        }
-        // unwrap: `is_some` checked just above.
-        let result = affine_point.unwrap().mul(scalar.v).to_encoded_point(false);
-        let x = result.x().ok_or(())?;
-        // unwrap: the length of a P256 field-element had better be 32 bytes.
-        Ok(x.as_slice().try_into().unwrap())
-    }
-
-    pub struct EcdsaKeyPair {
-        key_pair: p256::ecdsa::SigningKey,
-    }
-
-    impl EcdsaKeyPair {
-        pub fn from_pkcs8(pkcs8: &[u8]) -> Result<EcdsaKeyPair, ()> {
-            let key_pair: p256::ecdsa::SigningKey =
-                p256::ecdsa::SigningKey::from_pkcs8_der(pkcs8).map_err(|_| ())?;
-            Ok(EcdsaKeyPair { key_pair })
-        }
-
-        pub fn generate_pkcs8() -> Result<impl AsRef<[u8]>, ()> {
-            // WARNING: not actually a random scalar
-            let mut scalar = [0u8; P256_SCALAR_LENGTH];
-            scalar[0] = 42;
-            let non_zero_scalar = p256::NonZeroScalar::from_repr(scalar.into()).unwrap();
-            let key = p256::ecdsa::SigningKey::from(non_zero_scalar);
-            Ok(key.to_pkcs8_der().map_err(|_| ())?.to_bytes())
-        }
-
-        pub fn public_key(&self) -> impl AsRef<[u8]> + '_ {
-            p256::ecdsa::VerifyingKey::from(&self.key_pair).to_sec1_bytes()
-        }
-
-        pub fn sign(&self, signed_data: &[u8]) -> Result<impl AsRef<[u8]>, ()> {
-            let sig: ecdsa::Signature<p256::NistP256> = self.key_pair.sign(signed_data);
-            Ok(sig.to_der())
-        }
-    }
-
-    pub fn ecdsa_verify(pub_key: &[u8], signed_data: &[u8], signature: &[u8]) -> bool {
-        let signature = match ecdsa::der::Signature::from_bytes(signature) {
-            Ok(signature) => signature,
-            Err(_) => return false,
-        };
-        let key = match p256::ecdsa::VerifyingKey::from_sec1_bytes(pub_key) {
-            Ok(key) => key,
-            Err(_) => return false,
-        };
-        key.verify(signed_data, &signature).is_ok()
-    }
 }
 
 #[cfg(feature = "ring")]
@@ -294,7 +132,8 @@ mod ringimpl {
     extern crate untrusted;
 
     use crate::{
-        NONCE_LEN, P256_SCALAR_LENGTH, P256_X962_LENGTH, SHA1_OUTPUT_LEN, SHA256_OUTPUT_LEN,
+        EcdsaCurve, NONCE_LEN, P256_SCALAR_LENGTH, P256_X962_LENGTH, SHA1_OUTPUT_LEN,
+        SHA256_OUTPUT_LEN,
     };
     use alloc::vec;
     use alloc::vec::Vec;
@@ -488,26 +327,41 @@ mod ringimpl {
     }
 
     pub struct EcdsaKeyPair {
+        curve: EcdsaCurve,
         key_pair: ring::signature::EcdsaKeyPair,
     }
 
     impl EcdsaKeyPair {
         pub fn from_pkcs8(pkcs8: &[u8]) -> Result<EcdsaKeyPair, ()> {
-            let key_pair = ring::signature::EcdsaKeyPair::from_pkcs8(
-                &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
-                pkcs8,
-                &PRNG,
-            )
-            .map_err(|_| ())?;
-            Ok(EcdsaKeyPair { key_pair })
+            [
+                (
+                    EcdsaCurve::P256,
+                    &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
+                ),
+                (
+                    EcdsaCurve::P384,
+                    &ring::signature::ECDSA_P384_SHA384_ASN1_SIGNING,
+                ),
+            ]
+            .into_iter()
+            .find_map(|(curve, alg)| {
+                ring::signature::EcdsaKeyPair::from_pkcs8(alg, pkcs8, &PRNG)
+                    .ok()
+                    .map(|key_pair| EcdsaKeyPair { curve, key_pair })
+            })
+            .ok_or(())
         }
 
-        pub fn generate_pkcs8() -> impl AsRef<[u8]> {
-            ring::signature::EcdsaKeyPair::generate_pkcs8(
-                &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
-                &PRNG,
-            )
-            .unwrap()
+        pub fn generate_pkcs8(curve: EcdsaCurve) -> impl AsRef<[u8]> {
+            let alg = match curve {
+                EcdsaCurve::P256 => &ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING,
+                EcdsaCurve::P384 => &ring::signature::ECDSA_P384_SHA384_ASN1_SIGNING,
+            };
+            ring::signature::EcdsaKeyPair::generate_pkcs8(alg, &PRNG).unwrap()
+        }
+
+        pub fn curve(&self) -> EcdsaCurve {
+            self.curve
         }
 
         pub fn public_key(&self) -> impl AsRef<[u8]> + '_ {
@@ -519,14 +373,22 @@ mod ringimpl {
         }
     }
 
-    pub fn ecdsa_verify(pub_key: &[u8], signed_data: &[u8], signature: &[u8]) -> bool {
-        ring::signature::ECDSA_P256_SHA256_ASN1
-            .verify(
-                untrusted::Input::from(pub_key),
-                untrusted::Input::from(signed_data),
-                untrusted::Input::from(signature),
-            )
-            .is_ok()
+    pub fn ecdsa_verify(
+        curve: EcdsaCurve,
+        pub_key: &[u8],
+        signed_data: &[u8],
+        signature: &[u8],
+    ) -> bool {
+        let alg = match curve {
+            EcdsaCurve::P256 => &ring::signature::ECDSA_P256_SHA256_ASN1,
+            EcdsaCurve::P384 => &ring::signature::ECDSA_P384_SHA384_ASN1,
+        };
+        alg.verify(
+            untrusted::Input::from(pub_key),
+            untrusted::Input::from(signed_data),
+            untrusted::Input::from(signature),
+        )
+        .is_ok()
     }
 
     pub struct RsaKeyPair {
@@ -571,14 +433,15 @@ mod bsslimpl {
     #![allow(clippy::upper_case_acronyms)]
 
     use crate::{
-        NONCE_LEN, P256_SCALAR_LENGTH, P256_X962_LENGTH, SHA1_OUTPUT_LEN, SHA256_OUTPUT_LEN,
+        EcdsaCurve, NONCE_LEN, P256_SCALAR_LENGTH, P256_X962_LENGTH, SHA1_OUTPUT_LEN,
+        SHA256_OUTPUT_LEN,
     };
     use alloc::vec::Vec;
     use bssl_crypto::aead::{Aead, Aes128Gcm, Aes256Gcm};
-    use bssl_crypto::ec::P256;
+    use bssl_crypto::ec::{P256, P384};
     use bssl_crypto::hkdf::HkdfSha256;
     use bssl_crypto::hmac::HmacSha256;
-    use bssl_crypto::{digest, ecdh, ecdsa, hkdf, rsa};
+    use bssl_crypto::{digest, ecdh, ecdsa, hkdf, pkcs8, rsa};
 
     const GCM_TAG_LEN: usize = 16;
 
@@ -712,33 +575,71 @@ mod bsslimpl {
         Ok(scalar.0.compute_shared_key(&pub_key).try_into().unwrap())
     }
 
-    pub struct EcdsaKeyPair(ecdsa::PrivateKey<P256>);
+    enum EcdsaKeyPairInner {
+        P256(ecdsa::PrivateKey<P256>),
+        P384(ecdsa::PrivateKey<P384>),
+    }
+
+    pub struct EcdsaKeyPair(EcdsaKeyPairInner);
 
     impl EcdsaKeyPair {
         pub fn from_pkcs8(pkcs8: &[u8]) -> Result<EcdsaKeyPair, ()> {
-            Ok(Self(
-                ecdsa::PrivateKey::from_der_private_key_info(pkcs8).ok_or(())?,
-            ))
+            match pkcs8::SigningKey::from_der_private_key_info(pkcs8) {
+                Some(pkcs8::SigningKey::EcP256(key)) => Ok(Self(EcdsaKeyPairInner::P256(key))),
+                Some(pkcs8::SigningKey::EcP384(key)) => Ok(Self(EcdsaKeyPairInner::P384(key))),
+                _ => Err(()),
+            }
         }
 
-        pub fn generate_pkcs8() -> impl AsRef<[u8]> {
-            ecdsa::PrivateKey::<P256>::generate().to_der_private_key_info()
+        pub fn generate_pkcs8(curve: EcdsaCurve) -> impl AsRef<[u8]> {
+            match curve {
+                EcdsaCurve::P256 => ecdsa::PrivateKey::<P256>::generate().to_der_private_key_info(),
+                EcdsaCurve::P384 => ecdsa::PrivateKey::<P384>::generate().to_der_private_key_info(),
+            }
+        }
+
+        pub fn curve(&self) -> EcdsaCurve {
+            match &self.0 {
+                EcdsaKeyPairInner::P256(_) => EcdsaCurve::P256,
+                EcdsaKeyPairInner::P384(_) => EcdsaCurve::P384,
+            }
         }
 
         pub fn public_key(&self) -> impl AsRef<[u8]> + '_ {
-            self.0.to_x962_uncompressed()
+            match &self.0 {
+                EcdsaKeyPairInner::P256(key) => key.to_x962_uncompressed(),
+                EcdsaKeyPairInner::P384(key) => key.to_x962_uncompressed(),
+            }
         }
 
         pub fn sign(&self, signed_data: &[u8]) -> Result<impl AsRef<[u8]>, ()> {
-            Ok(self.0.sign(signed_data))
+            match &self.0 {
+                EcdsaKeyPairInner::P256(key) => Ok(key.sign(signed_data)),
+                EcdsaKeyPairInner::P384(key) => Ok(key.sign(signed_data)),
+            }
         }
     }
 
-    pub fn ecdsa_verify(pub_key: &[u8], signed_data: &[u8], signature: &[u8]) -> bool {
-        let Some(pub_key) = ecdsa::PublicKey::<P256>::from_x962_uncompressed(pub_key) else {
-            return false;
-        };
-        pub_key.verify(signed_data, signature).is_ok()
+    pub fn ecdsa_verify(
+        curve: EcdsaCurve,
+        pub_key: &[u8],
+        signed_data: &[u8],
+        signature: &[u8],
+    ) -> bool {
+        match curve {
+            EcdsaCurve::P256 => {
+                let Some(pub_key) = ecdsa::PublicKey::<P256>::from_x962_uncompressed(pub_key) else {
+                    return false;
+                };
+                pub_key.verify(signed_data, signature).is_ok()
+            }
+            EcdsaCurve::P384 => {
+                let Some(pub_key) = ecdsa::PublicKey::<P384>::from_x962_uncompressed(pub_key) else {
+                    return false;
+                };
+                pub_key.verify(signed_data, signature).is_ok()
+            }
+        }
     }
 
     pub struct RsaKeyPair(rsa::PrivateKey);
@@ -805,16 +706,140 @@ mod bsslimpl {
 
         #[test]
         fn test_ecdsa() {
-            let pkcs8 = EcdsaKeyPair::generate_pkcs8();
+            let pkcs8 = EcdsaKeyPair::generate_pkcs8(EcdsaCurve::P256);
             let priv_key = EcdsaKeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
             let pub_key = priv_key.public_key();
             let signed_message = [42u8; 20];
             let signature = priv_key.sign(&signed_message).unwrap();
             assert!(ecdsa_verify(
+                EcdsaCurve::P256,
                 pub_key.as_ref(),
                 &signed_message,
                 signature.as_ref()
             ));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cbor::{MapKey, Value};
+
+    // Generating, parsing, signing, and verifying an ECDSA key pair should work for both P-256 and P-384.
+    #[test]
+    fn test_ecdsa_p256_and_p384() {
+        let signed_message = [42u8; 20];
+
+        for (curve, other_curve, expected_pub_len) in [
+            (EcdsaCurve::P256, EcdsaCurve::P384, P256_X962_LENGTH),
+            (EcdsaCurve::P384, EcdsaCurve::P256, P384_X962_LENGTH),
+        ] {
+            let pkcs8 = EcdsaKeyPair::generate_pkcs8(curve);
+            let priv_key = EcdsaKeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
+            assert_eq!(priv_key.curve(), curve);
+            let pub_key = priv_key.public_key();
+            assert_eq!(pub_key.as_ref().len(), expected_pub_len);
+            let signature = priv_key.sign(&signed_message).unwrap();
+            assert!(ecdsa_verify(
+                curve,
+                pub_key.as_ref(),
+                &signed_message,
+                signature.as_ref()
+            ));
+            assert!(!ecdsa_verify(
+                other_curve,
+                pub_key.as_ref(),
+                &signed_message,
+                signature.as_ref()
+            ));
+            let mut tampered_message = signed_message;
+            tampered_message[0] ^= 1;
+            assert!(!ecdsa_verify(
+                curve,
+                pub_key.as_ref(),
+                &tampered_message,
+                signature.as_ref()
+            ));
+            let mut tampered_signature = signature.as_ref().to_vec();
+            let last = tampered_signature.len() - 1;
+            tampered_signature[last] ^= 1;
+            assert!(!ecdsa_verify(
+                curve,
+                pub_key.as_ref(),
+                &signed_message,
+                &tampered_signature
+            ));
+        }
+        assert!(EcdsaKeyPair::from_pkcs8(b"").is_err());
+        assert!(EcdsaKeyPair::from_pkcs8(b"not valid pkcs8").is_err());
+    }
+
+    // Encoding P-256 and P-384 public keys as COSE should populate the expected EC2 fields and reject mismatched lengths.
+    #[test]
+    fn test_cose_encode_ecdsa_public_key() {
+        let p256_pkcs8 = EcdsaKeyPair::generate_pkcs8(EcdsaCurve::P256);
+        let p256_key = EcdsaKeyPair::from_pkcs8(p256_pkcs8.as_ref()).unwrap();
+        let p256_pub = p256_key.public_key();
+        let p256_cose = cose_encode_ecdsa_public_key(EcdsaCurve::P256, p256_pub.as_ref()).unwrap();
+        let Value::Map(p256_map) = cbor::parse(p256_cose).unwrap() else {
+            panic!("expected COSE map");
+        };
+        assert_eq!(
+            p256_map.get(&MapKey::from(COSE_KEY_PARAMETER_KTY)),
+            Some(&Value::Int(COSE_KEY_TYPE_EC2))
+        );
+        assert_eq!(
+            p256_map.get(&MapKey::from(COSE_KEY_PARAMETER_ALG)),
+            Some(&Value::Int(COSE_ALGORITHM_ES256))
+        );
+        assert_eq!(
+            p256_map.get(&MapKey::from(COSE_EC_PARAMETER_CRV)),
+            Some(&Value::Int(COSE_ELLIPTIC_CURVE_P256))
+        );
+        assert_eq!(
+            p256_map.get(&MapKey::from(COSE_EC_PARAMETER_X)),
+            Some(&Value::from(&p256_pub.as_ref()[1..33]))
+        );
+        assert_eq!(
+            p256_map.get(&MapKey::from(COSE_EC_PARAMETER_Y)),
+            Some(&Value::from(&p256_pub.as_ref()[33..65]))
+        );
+        assert!(cose_encode_ecdsa_public_key(EcdsaCurve::P384, p256_pub.as_ref()).is_err());
+
+        let p384_pkcs8 = EcdsaKeyPair::generate_pkcs8(EcdsaCurve::P384);
+        let p384_key = EcdsaKeyPair::from_pkcs8(p384_pkcs8.as_ref()).unwrap();
+        let p384_pub = p384_key.public_key();
+        let p384_cose = cose_encode_ecdsa_public_key(EcdsaCurve::P384, p384_pub.as_ref()).unwrap();
+        let Value::Map(p384_map) = cbor::parse(p384_cose).unwrap() else {
+            panic!("expected COSE map");
+        };
+        assert_eq!(
+            p384_map.get(&MapKey::from(COSE_KEY_PARAMETER_KTY)),
+            Some(&Value::Int(COSE_KEY_TYPE_EC2))
+        );
+        assert_eq!(
+            p384_map.get(&MapKey::from(COSE_KEY_PARAMETER_ALG)),
+            Some(&Value::Int(COSE_ALGORITHM_ES384))
+        );
+        assert_eq!(
+            p384_map.get(&MapKey::from(COSE_EC_PARAMETER_CRV)),
+            Some(&Value::Int(COSE_ELLIPTIC_CURVE_P384))
+        );
+        assert_eq!(
+            p384_map.get(&MapKey::from(COSE_EC_PARAMETER_X)),
+            Some(&Value::from(&p384_pub.as_ref()[1..49]))
+        );
+        assert_eq!(
+            p384_map.get(&MapKey::from(COSE_EC_PARAMETER_Y)),
+            Some(&Value::from(&p384_pub.as_ref()[49..97]))
+        );
+        assert!(cose_encode_ecdsa_public_key(EcdsaCurve::P256, p384_pub.as_ref()).is_err());
+
+        let mut bad_prefix = p384_pub.as_ref().to_vec();
+        bad_prefix[0] = 0x02;
+        assert!(cose_encode_ecdsa_public_key(EcdsaCurve::P384, &bad_prefix).is_err());
+        assert!(cose_encode_ecdsa_public_key(EcdsaCurve::P256, &[]).is_err());
+        assert!(cose_encode_ecdsa_public_key(EcdsaCurve::P384, &[]).is_err());
     }
 }

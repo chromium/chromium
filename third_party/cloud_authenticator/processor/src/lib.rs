@@ -737,7 +737,9 @@ pub fn process_client_msg(
         let encoded_requests_hash = crypto::sha256(encoded_requests);
         let signed_message = [handshake_hash, encoded_requests_hash.as_ref()].concat();
         if !match pub_key_type {
-            spki::PublicKeyType::P256 => crypto::ecdsa_verify(pub_key, &signed_message, sig),
+            spki::PublicKeyType::P256 => {
+                crypto::ecdsa_verify(crypto::EcdsaCurve::P256, pub_key, &signed_message, sig)
+            }
             spki::PublicKeyType::RSA => crypto::rsa_verify(pub_key, &signed_message, sig),
         } {
             metrics.signature_verification_failed += 1;
@@ -1290,7 +1292,7 @@ mod tests {
     use alloc::boxed::Box;
     use alloc::{format, vec};
     use cbor::cbor;
-    use crypto::EcdsaKeyPair;
+    use crypto::{EcdsaCurve, EcdsaKeyPair};
     use passkeys::{
         CLAIMED_PIN, CLIENT_DATA_JSON, CLIENT_DATA_JSON_HASH, COSE_ALGORITHM, PIN_CLAIM_KEY,
         PIN_HASH, PROTOBUF, PUB_KEY_CRED_PARAMS, RP_ID, WEBAUTHN_REQUEST,
@@ -1346,7 +1348,7 @@ mod tests {
         static ref TEST_DEVICE_ID2: Vec<u8> = hex::decode("01020305").unwrap();
         static ref TEST_HANDSHAKE_HASH: [u8; 32] = [42u8; 32];
         static ref KEYPAIR: EcdsaKeyPair = {
-            let pkcs8_bytes = EcdsaKeyPair::generate_pkcs8();
+            let pkcs8_bytes = EcdsaKeyPair::generate_pkcs8(EcdsaCurve::P256);
             EcdsaKeyPair::from_pkcs8(pkcs8_bytes.as_ref()).unwrap()
         };
         static ref SPKI: Vec<u8> = x962_to_spki(KEYPAIR.public_key().as_ref());
