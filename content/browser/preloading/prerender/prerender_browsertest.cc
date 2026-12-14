@@ -15782,37 +15782,6 @@ IN_PROC_BROWSER_TEST_F(PrerenderSpecificRequestHeadersBrowserTest,
   EXPECT_FALSE(HasSecSpeculationTagsHeader(prerender_url));
 }
 
-// Tests that a redirected request for the initial prerender navigation has the
-// Purpose, Sec-Purpose, and Sec-Speculation-Tags headers.
-//
-// TODO(nhiroki/domenic): Move this test to WPT.
-// speculation-rules/prerender/headers.https.html is a good starting point.
-IN_PROC_BROWSER_TEST_F(PrerenderSpecificRequestHeadersBrowserTest,
-                       RedirectionOnInitialNavigation) {
-  // Navigate to an initial page.
-  ASSERT_TRUE(NavigateToURL(shell(), GetUrl("/empty.html")));
-
-  // Start prerendering a URL that causes same-origin redirection.
-  const GURL redirected_url = GetUrl("/empty.html?prerender");
-  const GURL prerendering_url =
-      GetUrl("/server-redirect?" + redirected_url.spec());
-  RedirectChainObserver redirect_chain_observer(*shell()->web_contents(),
-                                                redirected_url);
-  AddPrerender(prerendering_url);
-  ASSERT_EQ(2u, redirect_chain_observer.redirect_chain().size());
-  EXPECT_EQ(prerendering_url, redirect_chain_observer.redirect_chain()[0]);
-  EXPECT_EQ(redirected_url, redirect_chain_observer.redirect_chain()[1]);
-
-  // Both the initial request and the redirected request should have the
-  // headers.
-  EXPECT_TRUE(TestSecPurposePrefetchHeader(prerendering_url));
-  EXPECT_TRUE(HasSecSpeculationTagsHeader(prerendering_url));
-  EXPECT_EQ(GetSecSpeculationTagsHeader(prerendering_url), "null");
-  EXPECT_TRUE(TestSecPurposePrefetchHeader(redirected_url));
-  EXPECT_TRUE(HasSecSpeculationTagsHeader(redirected_url));
-  EXPECT_EQ(GetSecSpeculationTagsHeader(redirected_url), "null");
-}
-
 IN_PROC_BROWSER_TEST_F(PrerenderSpecificRequestHeadersBrowserTest,
                        SpeculationRulesTagsMergingForImmediateCandidates) {
   const GURL initial_url =
