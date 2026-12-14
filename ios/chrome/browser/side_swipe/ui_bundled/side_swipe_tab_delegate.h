@@ -21,8 +21,8 @@
 // Notifies the delegate that a tab switch with a swipe is completed.
 - (void)didCompleteTabSwitchWithSwipe;
 
-// Updates the current active tab snapshot for the tab switcher with `callback`
-// to run after the snapshotting is complete.
+// Updates the current active tab snapshot for the tab switcher with an
+// optional `callback` to run after the snapshotting is complete.
 - (void)updateActiveTabSnapshot:(ProceduralBlock)callback;
 
 // Returns the current active tab index.

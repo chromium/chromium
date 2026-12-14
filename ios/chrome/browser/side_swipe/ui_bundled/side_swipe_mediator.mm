@@ -249,6 +249,12 @@ constexpr base::TimeDelta kUpdateSnapshotTimeout = base::Milliseconds(100);
     [self runSnapshotCallback:callback];
     return;
   }
+  if (!callback) {
+    // Without a completion callback, trigger the snapshot directly without
+    // starting `_snapshotTimer`.
+    snapshotTabHelper->UpdateSnapshotWithCallback(nil);
+    return;
+  }
   __weak __typeof(self) weakSelf = self;
   _snapshotTimer.Start(FROM_HERE, kUpdateSnapshotTimeout, base::BindOnce(^{
                          [weakSelf runSnapshotCallback:callback];

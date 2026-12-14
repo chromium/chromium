@@ -20,6 +20,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_consumer.h"
 #import "ios/chrome/browser/side_swipe/ui_bundled/side_swipe_mediator+Testing.h"
+#import "ios/chrome/browser/snapshots/model/fake_snapshot_generator_delegate.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_source_tab_helper.h"
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -60,6 +61,26 @@
 
 namespace {
 
+// Fake WebState that defers `TakeSnapshot` completion so tests can observe
+// pending timer state while a snapshot is in flight.
+class DeferredSnapshotFakeWebState : public web::FakeWebState {
+ public:
+  void TakeSnapshot(const CGRect rect, SnapshotCallback callback) override {
+    ++take_snapshot_calls_;
+    pending_snapshot_callback_ = std::move(callback);
+  }
+
+  int take_snapshot_calls() const { return take_snapshot_calls_; }
+  bool has_pending_snapshot() const {
+    return !pending_snapshot_callback_.is_null();
+  }
+  void RunPendingSnapshot() { std::move(pending_snapshot_callback_).Run(nil); }
+
+ private:
+  int take_snapshot_calls_ = 0;
+  SnapshotCallback pending_snapshot_callback_;
+};
+
 class SideSwipeMediatorTest : public ReaderModeTest {
  public:
   void SetUp() override {
@@ -95,6 +116,7 @@ class SideSwipeMediatorTest : public ReaderModeTest {
   std::unique_ptr<Browser> browser_;
   SideSwipeMediator* side_swipe_mediator_;
   FakeSideSwipeUIController* fake_swipe_ui_controller_;
+  FakeSnapshotGeneratorDelegate* snapshot_delegate_;
 };
 
 TEST_F(SideSwipeMediatorTest, TestConstructor) {
@@ -264,6 +286,41 @@ TEST_F(SideSwipeMediatorTest, SnapshotUpdatedOnceOnCallback) {
   task_environment()->FastForwardBy(base::Seconds(1));
   run_loop.Run();
   EXPECT_EQ(1, snapshot_updated);
+}
+
+// Tests that updating the active tab snapshot with a nil callback triggers the
+// snapshot update without scheduling the callback timeout timer.
+TEST_F(SideSwipeMediatorTest, SnapshotUpdatedWithNilCallback) {
+  auto owned_web_state = std::make_unique<DeferredSnapshotFakeWebState>();
+  DeferredSnapshotFakeWebState* deferred_web_state = owned_web_state.get();
+  deferred_web_state->SetBrowserState(profile());
+  deferred_web_state->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  deferred_web_state->SetCurrentURL(GURL("https://example.test/"));
+  deferred_web_state->SetCanTakeSnapshot(true);
+  browser_->GetWebStateList()->InsertWebState(
+      std::move(owned_web_state),
+      WebStateList::InsertionParams::Automatic().Activate());
+
+  SnapshotTabHelper::CreateForWebState(deferred_web_state);
+  SnapshotSourceTabHelper::CreateForWebState(deferred_web_state);
+  snapshot_delegate_ = [[FakeSnapshotGeneratorDelegate alloc] init];
+  snapshot_delegate_.view =
+      [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  SnapshotTabHelper::FromWebState(deferred_web_state)
+      ->SetDelegate(snapshot_delegate_);
+
+  const size_t pending_tasks_before =
+      task_environment()->GetPendingMainThreadTaskCount();
+
+  [side_swipe_mediator_ updateActiveTabSnapshot:nil];
+  EXPECT_EQ(1, deferred_web_state->take_snapshot_calls());
+  EXPECT_TRUE(deferred_web_state->has_pending_snapshot());
+  EXPECT_EQ(pending_tasks_before,
+            task_environment()->GetPendingMainThreadTaskCount());
+
+  deferred_web_state->RunPendingSnapshot();
+  task_environment()->FastForwardBy(base::Seconds(1));
 }
 
 // Tests that custom Chromium edge swipes record the expected user actions.
