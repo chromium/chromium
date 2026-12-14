@@ -42,7 +42,7 @@ public class SigninFirstRunFragmentUnitTest {
         assertEquals(
                 R.string.signin_fre_personalized_title, SigninFirstRunFragment.getTitleStringId());
         assertEquals(
-                R.string.signin_fre_personalized_subtitle,
+                R.string.signin_fre_experiment_subtitle,
                 SigninFirstRunFragment.getSubtitleStringId());
     }
 
@@ -55,7 +55,8 @@ public class SigninFirstRunFragmentUnitTest {
     public void testFreStrings_safetyArm() {
         assertEquals(R.string.signin_fre_safety_title, SigninFirstRunFragment.getTitleStringId());
         assertEquals(
-                R.string.signin_fre_safety_subtitle, SigninFirstRunFragment.getSubtitleStringId());
+                R.string.signin_fre_experiment_subtitle,
+                SigninFirstRunFragment.getSubtitleStringId());
     }
 
     @Test
@@ -68,7 +69,7 @@ public class SigninFirstRunFragmentUnitTest {
         assertEquals(
                 R.string.signin_fre_seamlessness_title, SigninFirstRunFragment.getTitleStringId());
         assertEquals(
-                R.string.signin_fre_seamlessness_subtitle,
+                R.string.signin_fre_experiment_subtitle,
                 SigninFirstRunFragment.getSubtitleStringId());
     }
 }

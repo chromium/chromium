@@ -3845,22 +3845,16 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
         Sign in to get your bookmarks, passwords, and more on all your devices
       </message>
       <message name="IDS_SIGNIN_FRE_PERSONALIZED_TITLE" desc="This string is the title of a promotion about signing in to Chrome with the user's Google Account, emphasizing personalization and taking Chrome across devices. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
-        Take Chrome with you
-      </message>
-      <message name="IDS_SIGNIN_FRE_PERSONALIZED_SUBTITLE" desc="This string is the body of a promotion about signing in to Chrome with the user's Google Account, explaining that signing in provides access to bookmarks, passwords, and more on all devices. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
-        Sign in to get your bookmarks, passwords, and more on all your devices.
+        Make Chrome yours and take it with you
       </message>
       <message name="IDS_SIGNIN_FRE_SAFETY_TITLE" desc="This string is the title of a promotion about signing in to Chrome with the user's Google Account, highlighting Chrome's safety so users can browse confidently. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
         Built for safety so you can browse confidently
       </message>
-      <message name="IDS_SIGNIN_FRE_SAFETY_SUBTITLE" desc="This string is the body of a promotion about signing in to Chrome with the user's Google Account, explaining that signing in provides access to data across devices and personalizes the experience. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
-        Sign in to get your data across your devices and personalize your experience.
-      </message>
       <message name="IDS_SIGNIN_FRE_SEAMLESSNESS_TITLE" desc="This string is the title of a promotion about signing in to Chrome with the user's Google Account, emphasizing seamless continuity across devices. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
         Pick up where you left off
       </message>
-      <message name="IDS_SIGNIN_FRE_SEAMLESSNESS_SUBTITLE" desc="This string is the body of a promotion about signing in to Chrome with the user's Google Account, explaining that signing in provides access to bookmarks, passwords, Autofill information, and more across all devices. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
-        Sign in to get your bookmarks, passwords, Autofill information, and more across all your devices.
+      <message name="IDS_SIGNIN_FRE_EXPERIMENT_SUBTITLE" desc="This string is the body of a promotion about signing in to Chrome with the user's Google Account. It is shown on the very first screen of Chrome below one of several possible titles, and explains that signing in to Chrome provides access to bookmarks, passwords, and more on all devices. We want users to understand why signing in is beneficial, and click 'Continue as name' to sign in to their Google Account. The tone should be informative and lightweight.">
+        Sign in to Chrome to get your bookmarks, passwords, and more on all your devices
       </message>
       <message name="IDS_SIGNED_IN_FRE_TITLE" desc="Title welcoming signed-in user to Chrome.">
         Welcome back, <ph name="USER_NAME">%s<ex>Alice</ex></ph>!

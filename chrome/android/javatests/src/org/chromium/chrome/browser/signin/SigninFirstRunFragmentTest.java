@@ -1654,7 +1654,7 @@ public class SigninFirstRunFragmentTest {
 
         onView(allOf(withId(R.id.title), withText(R.string.signin_fre_personalized_title)))
                 .check(matches(isDisplayed()));
-        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_personalized_subtitle)))
+        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_experiment_subtitle)))
                 .check(matches(isDisplayed()));
     }
 
@@ -1676,7 +1676,7 @@ public class SigninFirstRunFragmentTest {
 
         onView(allOf(withId(R.id.title), withText(R.string.signin_fre_safety_title)))
                 .check(matches(isDisplayed()));
-        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_safety_subtitle)))
+        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_experiment_subtitle)))
                 .check(matches(isDisplayed()));
     }
 
@@ -1698,7 +1698,7 @@ public class SigninFirstRunFragmentTest {
 
         onView(allOf(withId(R.id.title), withText(R.string.signin_fre_seamlessness_title)))
                 .check(matches(isDisplayed()));
-        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_seamlessness_subtitle)))
+        onView(allOf(withId(R.id.subtitle), withText(R.string.signin_fre_experiment_subtitle)))
                 .check(matches(isDisplayed()));
     }
 

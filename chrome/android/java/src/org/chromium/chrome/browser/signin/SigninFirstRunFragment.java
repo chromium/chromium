@@ -152,16 +152,12 @@ public class SigninFirstRunFragment extends Fragment
 
     @VisibleForTesting
     static @StringRes int getSubtitleStringId() {
-        if (ChromeFeatureList.sFREStringChanges.isEnabled()) {
-            if (ChromeFeatureList.sFREStringChangesPersonalized.getValue()) {
-                return R.string.signin_fre_personalized_subtitle;
-            }
-            if (ChromeFeatureList.sFREStringChangesSafety.getValue()) {
-                return R.string.signin_fre_safety_subtitle;
-            }
-            if (ChromeFeatureList.sFREStringChangesSeamlessness.getValue()) {
-                return R.string.signin_fre_seamlessness_subtitle;
-            }
+        // All FREStringChanges arms share the same subtitle.
+        if (ChromeFeatureList.sFREStringChanges.isEnabled()
+                && (ChromeFeatureList.sFREStringChangesPersonalized.getValue()
+                        || ChromeFeatureList.sFREStringChangesSafety.getValue()
+                        || ChromeFeatureList.sFREStringChangesSeamlessness.getValue())) {
+            return R.string.signin_fre_experiment_subtitle;
         }
         return R.string.signin_fre_subtitle;
     }
