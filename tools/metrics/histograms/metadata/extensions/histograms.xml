@@ -4738,6 +4738,19 @@ This is emitted for two scenarios when a worker may be unregistered:
   </summary>
 </histogram>
 
+<histogram name="Extensions.Storage.GetHasBinaryDefault" enum="Boolean"
+    expires_after="2027-06-06">
+  <owner>fdoray@chromium.org</owner>
+  <owner>catan-team@chromium.org</owner>
+  <summary>
+    Records whether a chrome.storage.get() call on a ValueStore-backed area
+    (local, sync, or managed) supplies a default containing a binary value (e.g.
+    ArrayBuffer or TypedArray), which cannot be serialized to JSON. Recorded on
+    each such call when kExtensionStorageGetOffThread is enabled and
+    kEnforceStorageGetSizeLimit is disabled.
+  </summary>
+</histogram>
+
 <histogram name="Extensions.Storage.OnSettingsChangedTime" units="ms"
     expires_after="2027-06-06">
   <owner>nafisabedin@google.com</owner>

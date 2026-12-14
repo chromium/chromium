@@ -6,12 +6,14 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/metrics/histogram_functions.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/trace_event/memory_usage_estimator.h"
@@ -25,6 +27,7 @@
 #include "extensions/browser/api/storage/storage_utils.h"
 #include "extensions/browser/quota_service.h"
 #include "extensions/common/api/storage.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/features/feature.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/mojom/context_type.mojom.h"
@@ -39,6 +42,34 @@ namespace extensions {
 namespace {
 
 BASE_FEATURE(kEnforceStorageGetSizeLimit, base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool ContainsBinary(const base::Value& value);
+
+// Returns whether a value in `dict` is or contains a binary value, which JSON
+// can't represent.
+bool ContainsBinary(const base::DictValue& dict) {
+  for (const auto [key, value] : dict) {
+    if (ContainsBinary(value)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool ContainsBinary(const base::Value& value) {
+  if (const base::DictValue* dict = value.GetIfDict()) {
+    return ContainsBinary(*dict);
+  }
+  if (const base::ListValue* list = value.GetIfList()) {
+    for (const base::Value& item : *list) {
+      if (ContainsBinary(item)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return value.is_blob();
+}
 
 // Returns a vector of any strings within the given list.
 std::vector<std::string> GetKeysFromList(const base::ListValue& list) {
@@ -232,10 +263,41 @@ ExtensionFunction::ResponseAction StorageStorageAreaGetFunction::Run() {
   }
 
   StorageFrontend* frontend = StorageFrontend::Get(browser_context());
-  frontend->GetValues(
-      extension(), storage_area(), std::move(keys),
-      base::BindOnce(&StorageStorageAreaGetFunction::OnGetOperationFinished,
-                     this, std::move(defaults)));
+  // The response is sent in one of two forms:
+  // - As a `base::Value`, which Mojo serializes on the UI thread
+  //   (`GetValues()`). This form is used if any of these is true:
+  //   - The area is `kSession`, whose values live in memory on the UI thread.
+  //   - `kEnforceStorageGetSizeLimit` is enabled, since only this path
+  //     implements the size limit.
+  //   - `kExtensionStorageGetOffThread` is disabled.
+  //   - `defaults` contains binary values, which JSON can't represent.
+  // - Otherwise, as a JSON string built on the backend sequence, where the
+  //   values are read from the `ValueStore` (`GetValuesAsJson()`). This keeps
+  //   merging with `defaults` and serialization off the UI thread.
+  bool use_json_path = false;
+  if (storage_area() != StorageAreaNamespace::kSession &&
+      !base::FeatureList::IsEnabled(kEnforceStorageGetSizeLimit) &&
+      base::FeatureList::IsEnabled(
+          extensions_features::kExtensionStorageGetOffThread)) {
+    const bool has_binary_default = defaults && ContainsBinary(*defaults);
+    base::UmaHistogramBoolean("Extensions.Storage.GetHasBinaryDefault",
+                              has_binary_default);
+    use_json_path = !has_binary_default;
+  }
+
+  if (use_json_path) {
+    frontend->GetValuesAsJson(
+        extension(), storage_area(), std::move(keys), std::move(defaults),
+        base::BindOnce(
+            &StorageStorageAreaGetFunction::OnGetOperationFinishedWithJson,
+            this));
+  } else {
+    frontend->GetValues(
+        extension(), storage_area(), std::move(keys),
+        base::BindOnce(
+            &StorageStorageAreaGetFunction::OnGetOperationFinishedWithValues,
+            this, std::move(defaults)));
+  }
 
   return RespondLater();
 }
@@ -244,7 +306,7 @@ ExtensionFunction::ResponseAction StorageStorageAreaGetFunction::Run() {
 // which is 25 MB. See crbug.com/427600178 for more details.
 constexpr size_t kMaxSingleGetSizeBytes = 25 * 1024 * 1024;
 
-void StorageStorageAreaGetFunction::OnGetOperationFinished(
+void StorageStorageAreaGetFunction::OnGetOperationFinishedWithValues(
     std::optional<base::DictValue> defaults,
     StorageFrontend::GetResult result) {
   // Since the storage access happens asynchronously, the browser context can
@@ -283,6 +345,22 @@ void StorageStorageAreaGetFunction::OnGetOperationFinished(
   values.Merge(std::move(*result.data));
 
   Respond(WithArguments(std::move(values)));
+}
+
+void StorageStorageAreaGetFunction::OnGetOperationFinishedWithJson(
+    StorageFrontend::GetAsJsonResult result) {
+  // Since the storage access happens asynchronously, the browser context can
+  // be torn down in the interim. If this happens, early-out.
+  if (!browser_context()) {
+    return;
+  }
+
+  if (!result.has_value()) {
+    Respond(Error(std::move(result.error())));
+    return;
+  }
+
+  Respond(JsonArgument(std::move(result.value())));
 }
 
 ExtensionFunction::ResponseAction StorageStorageAreaGetKeysFunction::Run() {

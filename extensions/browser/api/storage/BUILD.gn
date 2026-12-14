@@ -48,6 +48,8 @@ source_set("storage") {
     "weak_unlimited_settings_storage.h",
   ]
 
+  public_deps = [ "//mojo/public/cpp/base" ]
+
   deps = [
     ":settings_namespace",
     ":settings_observer",

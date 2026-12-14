@@ -4,15 +4,24 @@
 
 #include "extensions/browser/api/storage/storage_frontend.h"
 
+#include <stddef.h>
+
 #include <memory>
+#include <optional>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/debug/alias.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/lazy_instance.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -21,6 +30,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "components/value_store/value_store_factory.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -36,6 +46,7 @@
 #include "extensions/common/event_args.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 #include "third_party/leveldatabase/env_chromium.h"
 
 using content::BrowserContext;
@@ -48,6 +59,8 @@ namespace {
 
 base::LazyInstance<BrowserContextKeyedAPIFactory<StorageFrontend>>::
     DestructorAtExit g_factory = LAZY_INSTANCE_INITIALIZER;
+
+constexpr char kCannotSerializeValues[] = "Cannot serialize value to JSON";
 
 // Logs a database error or a restore/repair attempt for a local storage
 // operation.
@@ -129,6 +142,55 @@ void GetWithValueStore(
       keys.has_value() ? store->Get(keys.value()) : store->Get();
   LogLocalErrorOrRestore(StorageFrontend::ExtensionsDatabaseOperation::kGet,
                          result.status(), storage_area);
+
+  content::GetUIThreadTaskRunner({})->PostTask(
+      FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
+}
+
+// Reads `keys` (or all entries if `std::nullopt`) from `store`, merges them
+// into `defaults` and serializes the result to JSON. Returns the JSON object,
+// or an error message.
+// TODO(crbug.com/568824848): Read the JSON directly from the store, which
+// keeps values as JSON, instead of parsing and re-serializing them.
+base::expected<std::string, std::string> GetAsJsonObject(
+    StorageAreaNamespace storage_area,
+    std::optional<std::vector<std::string>> keys,
+    std::optional<base::DictValue> defaults,
+    ValueStore* store) {
+  ValueStore::ReadResult read_result =
+      keys.has_value() ? store->Get(*keys) : store->Get();
+  LogLocalErrorOrRestore(StorageFrontend::ExtensionsDatabaseOperation::kGet,
+                         read_result.status(), storage_area);
+  if (!read_result.status().ok()) {
+    return base::unexpected(read_result.status().message);
+  }
+
+  // Merge the stored values into `defaults`, so that they replace default
+  // values rather than the reverse.
+  base::DictValue values = defaults ? std::move(*defaults) : base::DictValue();
+  values.Merge(read_result.PassSettings());
+  std::optional<std::string> json = base::WriteJson(values);
+  if (!json) {
+    // Not expected, since `defaults` has no binary value (see
+    // `StorageFrontend::GetValuesAsJson()`) and stored values come from JSON.
+    return base::unexpected(kCannotSerializeValues);
+  }
+  return base::ok(std::move(*json));
+}
+
+void GetAsJsonWithValueStore(
+    StorageAreaNamespace storage_area,
+    std::optional<std::vector<std::string>> keys,
+    std::optional<base::DictValue> defaults,
+    base::OnceCallback<void(StorageFrontend::GetAsJsonResult)> callback,
+    ValueStore* store) {
+  // The stored values and `defaults` are freed before the JSON object is copied
+  // to a `BigBuffer`, and the JSON object before replying to the UI thread.
+  StorageFrontend::GetAsJsonResult result =
+      GetAsJsonObject(storage_area, std::move(keys), std::move(defaults), store)
+          .transform([](std::string json) {
+            return mojo_base::BigBuffer(base::as_byte_span(json));
+          });
 
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
@@ -283,6 +345,12 @@ void StorageFrontend::OnReadFinished(
   std::move(callback).Run(std::move(get_result));
 }
 
+void StorageFrontend::OnReadAsJsonFinished(
+    base::OnceCallback<void(GetAsJsonResult)> callback,
+    GetAsJsonResult result) {
+  std::move(callback).Run(std::move(result));
+}
+
 void StorageFrontend::OnReadKeysFinished(
     base::OnceCallback<void(GetKeysResult)> callback,
     ValueStore::ReadResult result) {
@@ -362,6 +430,28 @@ void StorageFrontend::GetValues(scoped_refptr<const Extension> extension,
                      base::BindOnce(&StorageFrontend::OnReadFinished,
                                     weak_factory_.GetWeakPtr(), extension->id(),
                                     storage_area, std::move(callback))));
+}
+
+void StorageFrontend::GetValuesAsJson(
+    scoped_refptr<const Extension> extension,
+    StorageAreaNamespace storage_area,
+    std::optional<std::vector<std::string>> keys,
+    std::optional<base::DictValue> defaults,
+    base::OnceCallback<void(GetAsJsonResult)> callback) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK_NE(storage_area, StorageAreaNamespace::kSession);
+
+  settings_namespace::Namespace settings_namespace =
+      StorageAreaToSettingsNamespace(storage_area);
+  CHECK(StorageFrontend::IsStorageEnabled(settings_namespace));
+
+  RunWithStorage(
+      extension, settings_namespace,
+      base::BindOnce(
+          &GetAsJsonWithValueStore, storage_area, std::move(keys),
+          std::move(defaults),
+          base::BindOnce(&StorageFrontend::OnReadAsJsonFinished,
+                         weak_factory_.GetWeakPtr(), std::move(callback))));
 }
 
 void StorageFrontend::GetKeys(

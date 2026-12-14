@@ -55,11 +55,16 @@ class StorageStorageAreaGetFunction : public SettingsFunction {
   // SettingsFunction:
   ResponseAction Run() override;
 
-  // Called after getting data from storage. If `defaults` is provided, merges
-  // the data from `result` into the dictionary. This allows developers to
-  // provide a fallback for data not present in storage.
-  void OnGetOperationFinished(std::optional<base::DictValue> defaults,
-                              StorageFrontend::GetResult result);
+  // Respond to `storage.get()` on the UI thread after reading from storage:
+  // - `OnGetOperationFinishedWithValues()` receives the stored values, merges
+  //   them into `defaults` (if provided), and responds with the resulting
+  //   dictionary, which is serialized on the UI thread.
+  // - `OnGetOperationFinishedWithJson()` receives that dictionary already
+  //   merged with `defaults` and serialized to JSON on the backend sequence,
+  //   or an error message.
+  void OnGetOperationFinishedWithValues(std::optional<base::DictValue> defaults,
+                                        StorageFrontend::GetResult result);
+  void OnGetOperationFinishedWithJson(StorageFrontend::GetAsJsonResult result);
 };
 
 class StorageStorageAreaGetKeysFunction : public SettingsFunction {

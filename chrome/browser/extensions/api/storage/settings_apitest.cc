@@ -11,6 +11,7 @@
 #include "base/memory/ref_counted.h"
 #include "base/one_shot_event.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/values.h"
 #include "build/build_config.h"
@@ -41,6 +42,7 @@
 #include "extensions/browser/api/storage/storage_frontend.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/buildflags/buildflags.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
@@ -251,6 +253,21 @@ class ExtensionSettingsApiTest : public ExtensionApiTest {
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
+// Tests `storage.get` end-to-end with and without
+// `kExtensionStorageGetOffThread`.
+class ExtensionSettingsGetOffThreadApiTest
+    : public ExtensionSettingsApiTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ExtensionSettingsGetOffThreadApiTest() {
+    feature_list_.InitWithFeatureState(
+        extensions_features::kExtensionStorageGetOffThread, GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 IN_PROC_BROWSER_TEST_F(ExtensionSettingsApiTest,
                        SessionInUnsupportedExtension) {
   constexpr char kManifest[] =
@@ -282,7 +299,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSettingsApiTest,
   ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionSettingsApiTest, SimpleTest) {
+IN_PROC_BROWSER_TEST_P(ExtensionSettingsGetOffThreadApiTest, SimpleTest) {
   ASSERT_TRUE(RunExtensionTest("settings/simple_test")) << message_;
 }
 
@@ -688,7 +705,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSettingsManagedStorageApiTest,
 
 // TODO(crbug.com/40789870): This test should be rewritten. See the bug for more
 // details.
-IN_PROC_BROWSER_TEST_F(ExtensionSettingsManagedStorageApiTest, ManagedStorage) {
+IN_PROC_BROWSER_TEST_P(ExtensionSettingsGetOffThreadApiTest, ManagedStorage) {
   // Set policies for the test extension.
   base::DictValue policy =
       base::DictValue()
@@ -1317,5 +1334,105 @@ IN_PROC_BROWSER_TEST_F(ExtensionCorruptLocalSettingsApiTest, PhysicalBlockRot) {
   EXPECT_EQ(get_good_listener.message(), "get_good_key_success: {}");
   get_good_listener.Reply("");  // Release JS execution thread
 }
+
+IN_PROC_BROWSER_TEST_P(ExtensionSettingsGetOffThreadApiTest,
+                       StorageGetOffThread) {
+  constexpr char kManifest[] = R"({
+    "name": "Storage get off-thread test",
+    "manifest_version": 3,
+    "version": "1.0",
+    "background": {"service_worker": "sw.js"},
+    "permissions": ["storage", "unlimitedStorage"]
+  })";
+  constexpr char kServiceWorker[] = R"(
+    chrome.test.runTests([
+      async function largePayloadSharedMemory() {
+        const initial = {};
+        const pad = 'x'.repeat(512);
+        for (let i = 0; i < 200; ++i) {
+          initial[`item_${i}`] = {
+            index: i,
+            text: `${i}_${pad}`,
+            tags: ['a', 'b'],
+            nullable: null,
+          };
+        }
+        await chrome.storage.local.set(initial);
+
+        const all = await chrome.storage.local.get(null);
+        chrome.test.assertEq(200, Object.keys(all).length);
+        chrome.test.assertEq(initial.item_0, all.item_0);
+        chrome.test.assertEq(initial.item_199, all.item_199);
+
+        const subset = await chrome.storage.local.get(
+            ['item_0', 'item_199', 'missing']);
+        chrome.test.assertEq(
+            {item_0: initial.item_0, item_199: initial.item_199}, subset);
+        chrome.test.succeed();
+      },
+
+      async function defaultsAndArrayBufferFallback() {
+        const withDefaults = await chrome.storage.local.get({
+          item_0: 'overwritten_default',
+          missing_key: {nested: true},
+        });
+        chrome.test.assertEq(0, withDefaults.item_0.index);
+        chrome.test.assertEq({nested: true}, withDefaults.missing_key);
+
+        // A stored dictionary is merged into a default dictionary.
+        const withDictDefault = await chrome.storage.local.get({
+          item_0: {index: -1, extra: 'kept'},
+        });
+        chrome.test.assertEq(0, withDictDefault.item_0.index);
+        chrome.test.assertEq('kept', withDictDefault.item_0.extra);
+
+        const fallbackBuffer = new Uint8Array([1, 2, 3, 4]).buffer;
+        const withBinaryDefault = await chrome.storage.local.get({
+          item_0: new Uint8Array([9, 9]).buffer,
+          missing_binary: fallbackBuffer,
+        });
+        chrome.test.assertEq(0, withBinaryDefault.item_0.index);
+        chrome.test.assertTrue(
+            withBinaryDefault.missing_binary instanceof ArrayBuffer);
+        chrome.test.assertEq(
+            [1, 2, 3, 4],
+            Array.from(new Uint8Array(withBinaryDefault.missing_binary)));
+        chrome.test.succeed();
+      },
+
+      async function fifoOrdering() {
+        await chrome.storage.local.clear();
+        const pSet1 = chrome.storage.local.set({fifo: 'v1'});
+        const pGet1 = chrome.storage.local.get('fifo');
+        const pSet2 = chrome.storage.local.set({fifo: 'v2'});
+        const pGet2 = chrome.storage.local.get('fifo');
+        const pRem = chrome.storage.local.remove('fifo');
+        const pGet3 = chrome.storage.local.get({fifo: 'absent'});
+        const [, r1, , r2, , r3] =
+            await Promise.all([pSet1, pGet1, pSet2, pGet2, pRem, pGet3]);
+        chrome.test.assertEq({fifo: 'v1'}, r1);
+        chrome.test.assertEq({fifo: 'v2'}, r2);
+        chrome.test.assertEq({fifo: 'absent'}, r3);
+        chrome.test.succeed();
+      },
+    ]);
+  )";
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(kManifest);
+  test_dir.WriteFile(FILE_PATH_LITERAL("sw.js"), kServiceWorker);
+
+  ResultCatcher catcher;
+  const Extension* extension = LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ExtensionSettingsGetOffThreadApiTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "OffThread" : "UIThread";
+                         });
 
 }  // namespace extensions

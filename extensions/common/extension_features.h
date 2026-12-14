@@ -282,6 +282,11 @@ BASE_DECLARE_FEATURE(kExtensionOpenTabSetInitiatorOrigin);
 // section of the HTML specification.
 BASE_DECLARE_FEATURE(kExtensionProtocolHandlers);
 
+// If enabled, the response to a storage.get() call on an area backed by a
+// ValueStore is built and serialized to JSON on the backend task runner,
+// instead of being built and serialized as a base::Value on the UI thread.
+BASE_DECLARE_FEATURE(kExtensionStorageGetOffThread);
+
 // Enables extension support for the "tab" context menu, allowing extensions
 // to add custom items when right-clicking a tab.
 BASE_DECLARE_FEATURE(kExtensionTabContextMenu);

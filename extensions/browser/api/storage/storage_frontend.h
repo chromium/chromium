@@ -5,13 +5,18 @@
 #ifndef EXTENSIONS_BROWSER_API_STORAGE_STORAGE_FRONTEND_H_
 #define EXTENSIONS_BROWSER_API_STORAGE_STORAGE_FRONTEND_H_
 
+#include <stddef.h>
+
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "components/value_store/value_store.h"
 #include "extensions/browser/api/storage/session_storage_manager.h"
@@ -21,6 +26,7 @@
 #include "extensions/browser/browser_context_keyed_api_factory.h"
 #include "extensions/common/api/storage.h"
 #include "extensions/common/extension_id.h"
+#include "mojo/public/cpp/base/big_buffer.h"
 
 namespace content {
 class BrowserContext;
@@ -63,6 +69,9 @@ class StorageFrontend : public BrowserContextKeyedAPI {
     ResultStatus status;
     std::optional<base::DictValue> data;
   };
+
+  // Result of `GetValuesAsJson()`: a UTF-8 JSON object, or an error message.
+  using GetAsJsonResult = base::expected<mojo_base::BigBuffer, std::string>;
 
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
@@ -115,6 +124,16 @@ class StorageFrontend : public BrowserContextKeyedAPI {
                  StorageAreaNamespace storage_area,
                  std::optional<std::vector<std::string>> keys,
                  base::OnceCallback<void(GetResult)> callback);
+
+  // Same as `GetValues()` for a `storage_area` backed by a `ValueStore` (i.e.
+  // not `kSession`), except that the values are merged into `defaults` (if
+  // provided) and serialized to JSON on the backend sequence. `defaults` must
+  // not contain binary values, which JSON can't represent.
+  void GetValuesAsJson(scoped_refptr<const Extension> extension,
+                       StorageAreaNamespace storage_area,
+                       std::optional<std::vector<std::string>> keys,
+                       std::optional<base::DictValue> defaults,
+                       base::OnceCallback<void(GetAsJsonResult)> callback);
 
   // For a given `extension` and `storage_area`, retrieves a list of keys and
   // fires `callback` with the result.
@@ -190,6 +209,11 @@ class StorageFrontend : public BrowserContextKeyedAPI {
                       StorageAreaNamespace storage_area,
                       base::OnceCallback<void(GetResult)> callback,
                       value_store::ValueStore::ReadResult result);
+
+  // Should be called on the UI thread after a read has been performed for
+  // `GetValuesAsJson()`. Fires `callback` with the `result`.
+  void OnReadAsJsonFinished(base::OnceCallback<void(GetAsJsonResult)> callback,
+                            GetAsJsonResult result);
 
   // Should be called on the UI thread after a write has been performed in
   // `storage_area`. Fires events if any values were changed and then runs
