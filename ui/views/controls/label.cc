@@ -33,6 +33,7 @@
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/render_text.h"
 #include "ui/gfx/text_elider.h"
 #include "ui/gfx/text_utils.h"
 #include "ui/strings/grit/ui_strings.h"
@@ -137,7 +138,12 @@ void Label::UpdateText() {
     }
   }
 
-  std::u16string current_text(GetText());
+  const std::u16string current_text(GetText());
+  const std::u16string obscured_previous_text =
+      GetObscured() ? GetAccessibleText() : std::u16string();
+  const std::u16string_view previous_accessible_text =
+      GetObscured() ? std::u16string_view(obscured_previous_text)
+                    : std::u16string_view(current_text);
   full_text_->SetText(new_text);
   ClearDisplayText();
 
@@ -149,15 +155,7 @@ void Label::UpdateText() {
   // `stored_selection_range_` to be reapplied. Ensure that we cleared it before
   // running the accessibility updates.
   stored_selection_range_ = gfx::Range::InvalidRange();
-  if (GetViewAccessibility().GetCachedName().empty() ||
-      GetViewAccessibility().GetCachedName() == current_text) {
-    if (new_text.empty()) {
-      GetViewAccessibility().SetName(
-          std::u16string(), ax::mojom::NameFrom::kAttributeExplicitlyEmpty);
-    } else {
-      GetViewAccessibility().SetName(new_text);
-    }
-  }
+  UpdateAccessibleName(previous_accessible_text);
 
   // If we were previously using the label's text as the tooltip text,
   // we must make sure to update it. The existing behavior is to call
@@ -173,10 +171,32 @@ void Label::UpdateText() {
   OnDisplayTextTruncation();
 }
 
+std::u16string Label::GetAccessibleText() const {
+  if (GetObscured()) {
+    return std::u16string(GetText().size(),
+                          gfx::RenderText::kPasswordReplacementChar);
+  }
+  return std::u16string(GetText());
+}
+
+void Label::UpdateAccessibleName(std::u16string_view previous_accessible_text) {
+  const std::u16string cached_name = GetViewAccessibility().GetCachedName();
+  if (!cached_name.empty() && cached_name != previous_accessible_text) {
+    return;
+  }
+  std::u16string accessible_text = GetAccessibleText();
+  if (accessible_text.empty()) {
+    GetViewAccessibility().SetName(
+        std::u16string(), ax::mojom::NameFrom::kAttributeExplicitlyEmpty);
+  } else {
+    GetViewAccessibility().SetName(std::move(accessible_text));
+  }
+}
+
 void Label::AdjustAccessibleName(std::u16string& new_name,
                                  ax::mojom::NameFrom& name_from) {
   if (new_name.empty()) {
-    new_name = std::u16string(GetText());
+    new_name = GetAccessibleText();
   }
 }
 
@@ -495,6 +515,7 @@ void Label::SetObscured(bool obscured) {
   if (this->GetObscured() == obscured) {
     return;
   }
+  const std::u16string previous_accessible_text = GetAccessibleText();
   full_text_->SetObscured(obscured);
   ClearDisplayText();
   if (obscured) {
@@ -502,6 +523,9 @@ void Label::SetObscured(bool obscured) {
   }
 
   UpdateTooltipText();
+
+  GetViewAccessibility().SetIsProtected(obscured);
+  UpdateAccessibleName(previous_accessible_text);
 
   OnPropertyChanged(
       ui::metadata::MakeUniquePropertyKey(&full_text_, kLabelObscured),
@@ -1193,11 +1217,13 @@ void Label::OnAccessibilityInitializing(ui::AXNodeData* data) {
     data->AddIntListAttribute(ax::mojom::IntListAttribute::kCharacterOffsets,
                               ComputeTextOffsets(display_text_.get()));
 
-    WordBoundaries boundaries = ComputeWordBoundaries(GetText());
-    data->AddIntListAttribute(ax::mojom::IntListAttribute::kWordStarts,
-                              boundaries.starts);
-    data->AddIntListAttribute(ax::mojom::IntListAttribute::kWordEnds,
-                              boundaries.ends);
+    if (!GetObscured()) {
+      WordBoundaries boundaries = ComputeWordBoundaries(GetText());
+      data->AddIntListAttribute(ax::mojom::IntListAttribute::kWordStarts,
+                                boundaries.starts);
+      data->AddIntListAttribute(ax::mojom::IntListAttribute::kWordEnds,
+                                boundaries.ends);
+    }
   }
 }
 
@@ -1228,9 +1254,11 @@ bool Label::RefreshAccessibleTextOffsetsIfNeeded() const {
   GetViewAccessibility().SetCharacterOffsets(
       ComputeTextOffsets(display_text_.get()));
 
-  WordBoundaries boundaries = ComputeWordBoundaries(GetText());
-  GetViewAccessibility().SetWordStarts(boundaries.starts);
-  GetViewAccessibility().SetWordEnds(boundaries.ends);
+  if (!GetObscured()) {
+    WordBoundaries boundaries = ComputeWordBoundaries(GetText());
+    GetViewAccessibility().SetWordStarts(boundaries.starts);
+    GetViewAccessibility().SetWordEnds(boundaries.ends);
+  }
 
   return true;
 }

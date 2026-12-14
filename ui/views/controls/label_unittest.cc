@@ -5,9 +5,11 @@
 #include "ui/views/controls/label.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -49,6 +51,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/border.h"
+#include "ui/views/buildflags.h"
 #include "ui/views/controls/base_control_test_widget.h"
 #include "ui/views/controls/link.h"
 #include "ui/views/layout/layout_types.h"
@@ -128,6 +131,39 @@ std::u16string ToRTL(const std::string& ascii) {
   }
   return rtl;
 }
+
+ui::AXNodeData GetAccessibleNodeData(const Label& label) {
+  ui::AXNodeData node_data;
+  label.GetViewAccessibility().GetAccessibleNodeData(&node_data);
+  return node_data;
+}
+
+std::u16string ObscuredText(size_t length) {
+  return std::u16string(length, gfx::RenderText::kPasswordReplacementChar);
+}
+
+void ExpectAccessibleState(const Label& label,
+                           bool is_protected,
+                           std::u16string_view expected_name) {
+  const ui::AXNodeData node_data = GetAccessibleNodeData(label);
+  EXPECT_EQ(is_protected, node_data.HasState(ax::mojom::State::kProtected));
+  EXPECT_EQ(expected_name,
+            node_data.GetString16Attribute(ax::mojom::StringAttribute::kName));
+}
+
+#if BUILDFLAG(SUPPORTS_AX_TEXT_OFFSETS)
+void ExpectObscuredWordOffsetsEmpty(const Label& label) {
+  const ui::AXNodeData node_data = GetAccessibleNodeData(label);
+  EXPECT_FALSE(
+      node_data
+          .GetIntListAttribute(ax::mojom::IntListAttribute::kCharacterOffsets)
+          .empty());
+  EXPECT_FALSE(
+      node_data.HasIntListAttribute(ax::mojom::IntListAttribute::kWordStarts));
+  EXPECT_FALSE(
+      node_data.HasIntListAttribute(ax::mojom::IntListAttribute::kWordEnds));
+}
+#endif  // BUILDFLAG(SUPPORTS_AX_TEXT_OFFSETS)
 
 }  // namespace
 
@@ -984,6 +1020,107 @@ TEST_F(LabelTest, Accessibility) {
             node_data.GetString16Attribute(ax::mojom::StringAttribute::kName));
 }
 
+TEST_F(LabelTest, AccessibleObscured) {
+  // Obscuring an empty label preserves an empty name and sets `kProtected`.
+  label()->SetObscured(true);
+  ExpectAccessibleState(*label(), /*is_protected=*/true, u"");
+  EXPECT_EQ(ax::mojom::NameFrom::kAttributeExplicitlyEmpty,
+            GetAccessibleNodeData(*label()).GetNameFrom());
+
+  // `SetText()` while obscured updates `kName` to bullets, never plaintext.
+  label()->SetText(u"secret");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(6));
+
+  // Unobscuring restores plaintext `kName` and clears `kProtected`.
+  label()->SetObscured(false);
+  ExpectAccessibleState(*label(), /*is_protected=*/false, u"secret");
+
+  // Re-obscuring masks cached `kName` and sets `kProtected`.
+  label()->SetObscured(true);
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(6));
+
+  // Updating and clearing text while obscured updates `kName` accordingly.
+  label()->SetText(u"longerpass");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(10));
+
+  label()->SetText(u"");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, u"");
+  EXPECT_EQ(ax::mojom::NameFrom::kAttributeExplicitlyEmpty,
+            GetAccessibleNodeData(*label()).GetNameFrom());
+
+  // Setting non-empty text after clearing restores bullets and a non-empty
+  // `NameFrom`.
+  label()->SetText(u"abc");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(3));
+  EXPECT_NE(ax::mojom::NameFrom::kAttributeExplicitlyEmpty,
+            GetAccessibleNodeData(*label()).GetNameFrom());
+
+  // Constructing a label with text and then obscuring it masks `kName`.
+  auto password_label = std::make_unique<Label>(u"secret");
+  password_label->SetObscured(true);
+  ExpectAccessibleState(*password_label, /*is_protected=*/true,
+                        ObscuredText(6));
+}
+
+TEST_F(LabelTest, AccessibleObscuredCustomName) {
+  static constexpr char16_t kCustomName[] = u"Password";
+  label()->SetText(u"secret");
+  label()->GetViewAccessibility().SetName(kCustomName);
+
+  // Custom accessible name is preserved across `SetObscured()` and `SetText()`.
+  label()->SetObscured(true);
+  ExpectAccessibleState(*label(), /*is_protected=*/true, kCustomName);
+
+  label()->SetText(u"newsecret");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, kCustomName);
+
+  label()->SetObscured(false);
+  ExpectAccessibleState(*label(), /*is_protected=*/false, kCustomName);
+
+  // Clearing the custom accessible name while obscured falls back to bullets.
+  label()->SetObscured(true);
+  label()->GetViewAccessibility().SetName(u"");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(9));
+
+  // Passing `kAttributeExplicitlyEmpty` while obscured also falls back to
+  // bullets rather than plaintext.
+  label()->GetViewAccessibility().SetName(kCustomName);
+  label()->GetViewAccessibility().SetName(
+      u"", ax::mojom::NameFrom::kAttributeExplicitlyEmpty);
+  ExpectAccessibleState(*label(), /*is_protected=*/true, ObscuredText(9));
+}
+
+TEST_F(LabelTest, AccessibleObscuredElided) {
+  static constexpr std::u16string_view kLongSecret =
+      u"a-very-long-password-that-exceeds-single-line-width";
+  label()->SetMaximumWidthSingleLine(40);
+  label()->SetText(kLongSecret);
+  label()->SizeToPreferredSize();
+  label()->SetObscured(true);
+
+  const std::u16string display_text(label()->GetDisplayTextForTesting());
+  EXPECT_FALSE(display_text.empty());
+  EXPECT_LT(display_text.size(), kLongSecret.size());
+  ExpectAccessibleState(*label(), /*is_protected=*/true,
+                        ObscuredText(kLongSecret.size()));
+  EXPECT_FALSE(GetAccessibleNodeData(*label()).HasStringAttribute(
+      ax::mojom::StringAttribute::kDescription));
+
+  // Subsequent `SetText()` still recognizes the previous un-elided default name
+  // and updates to the new full bullet count.
+  static constexpr std::u16string_view kOtherLongSecret =
+      u"another-very-long-password-with-different-length-1234";
+  label()->SetText(kOtherLongSecret);
+  const std::u16string other_obscured = ObscuredText(kOtherLongSecret.size());
+  ExpectAccessibleState(*label(), /*is_protected=*/true, other_obscured);
+
+  // Clearing a custom accessible name while elided and obscured restores the
+  // full un-elided bullet string.
+  label()->GetViewAccessibility().SetName(u"Custom");
+  label()->GetViewAccessibility().SetName(u"");
+  ExpectAccessibleState(*label(), /*is_protected=*/true, other_obscured);
+}
+
 TEST_F(LabelTest, SetTextNotifiesAccessibilityEvent) {
   test::AXEventCounter counter(views::AXUpdateNotifier::Get());
 
@@ -1752,6 +1889,57 @@ TEST_F(LabelTest, AccessibleGraphemeOffsetsObscured) {
   EXPECT_EQ(node_data.GetIntListAttribute(
                 ax::mojom::IntListAttribute::kCharacterOffsets),
             expected_offsets);
+}
+
+TEST_F(LabelTest, WordOffsetsObscured) {
+  const ::ui::ScopedAXModeSetter ax_mode_setter(ui::AXMode::kNativeAPIs);
+  MockAXModeAdded();
+  ASSERT_TRUE(label()->GetViewAccessibility().is_initialized());
+  label()->SetText(u"two words");
+  label()->SizeToPreferredSize();
+  const ui::AXNodeData initial_data = GetAccessibleNodeData(*label());
+  const std::vector<int32_t> initial_starts = {0, 4};
+  const std::vector<int32_t> initial_ends = {3, 9};
+  EXPECT_EQ(initial_data.GetIntListAttribute(
+                ax::mojom::IntListAttribute::kWordStarts),
+            initial_starts);
+  EXPECT_EQ(
+      initial_data.GetIntListAttribute(ax::mojom::IntListAttribute::kWordEnds),
+      initial_ends);
+
+  label()->SetObscured(true);
+  ExpectObscuredWordOffsetsEmpty(*label());
+
+  // Updating to another multi-word string while obscured keeps word boundaries
+  // empty.
+  label()->SetText(u"three more words");
+  label()->SizeToPreferredSize();
+  ExpectObscuredWordOffsetsEmpty(*label());
+
+  label()->SetObscured(false);
+  const ui::AXNodeData node_data = GetAccessibleNodeData(*label());
+  const std::vector<int32_t> expected_starts = {0, 6, 11};
+  const std::vector<int32_t> expected_ends = {5, 10, 16};
+  EXPECT_EQ(
+      node_data.GetIntListAttribute(ax::mojom::IntListAttribute::kWordStarts),
+      expected_starts);
+  EXPECT_EQ(
+      node_data.GetIntListAttribute(ax::mojom::IntListAttribute::kWordEnds),
+      expected_ends);
+}
+
+TEST_F(LabelTest, WordOffsetsObscuredOnInit) {
+  const ::ui::ScopedAXModeSetter ax_mode_setter(ui::AXMode::kNativeAPIs);
+  ASSERT_FALSE(label()->GetViewAccessibility().is_initialized());
+  label()->SetText(u"two words");
+  label()->SetObscured(true);
+  label()->SizeToPreferredSize();
+  // Build `display_text_` so `OnAccessibilityInitializing()` computes offsets.
+  EXPECT_EQ(ObscuredText(9), label()->GetDisplayTextForTesting());
+
+  MockAXModeAdded();
+  ASSERT_TRUE(label()->GetViewAccessibility().is_initialized());
+  ExpectObscuredWordOffsetsEmpty(*label());
 }
 
 TEST_F(LabelTest, AccessibleGraphemeOffsetsElided) {

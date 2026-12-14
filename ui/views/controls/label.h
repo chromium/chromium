@@ -507,6 +507,14 @@ class VIEWS_EXPORT Label : public View,
   // mnemonic mode.
   void UpdateText();
 
+  // Returns the default accessible text, masked with password replacement
+  // characters when the label is obscured.
+  std::u16string GetAccessibleText() const;
+
+  // Updates the cached accessible name to `GetAccessibleText()` when the
+  // current cached name is empty or matches `previous_accessible_text`.
+  void UpdateAccessibleName(std::u16string_view previous_accessible_text);
+
   // Returns the currently selected text.
   std::u16string_view GetSelectedText() const;
 
