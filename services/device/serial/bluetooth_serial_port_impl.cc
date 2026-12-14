@@ -9,7 +9,6 @@
 #include <algorithm>
 
 #include "base/command_line.h"
-#include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
@@ -181,7 +180,12 @@ void BluetoothSerialPortImpl::ReadFromSocketAndWriteOut(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   switch (result) {
     case MOJO_RESULT_OK:
-      DCHECK(!read_pending_);
+      if (read_pending_) {
+        // Ignore duplicate ready notifications while a socket receive is
+        // already in flight (e.g., if the watcher was cancelled while armed
+        // and then re-watched on a new pipe).
+        return;
+      }
       ReadMore();
       break;
     case MOJO_RESULT_SHOULD_WAIT:
@@ -197,10 +201,6 @@ void BluetoothSerialPortImpl::ReadFromSocketAndWriteOut(
     default:
       NOTREACHED() << "Unexpected Mojo result: " << result;
   }
-}
-
-void BluetoothSerialPortImpl::ResetPendingWriteBuffer() {
-  pending_write_buffer_ = base::span<char>();
 }
 
 void BluetoothSerialPortImpl::ResetReceiveBuffer() {
@@ -226,6 +226,7 @@ void BluetoothSerialPortImpl::ReadMore() {
   if (result != MOJO_RESULT_OK) {
     out_stream_watcher_.Cancel();
     out_stream_.reset();
+    ResetReceiveBuffer();
     return;
   }
 
@@ -249,10 +250,16 @@ void BluetoothSerialPortImpl::ReadMore() {
     out_stream_watcher_.ArmOrNotify();
     return;
   }
+
+  // End the two-phase write before starting an asynchronous socket receive so
+  // we never hold a pointer into |out_stream_|'s shared memory across an async
+  // boundary.
+  const size_t buffer_size = buffer.size();
+  out_stream_->EndWriteData(0);
+
   read_pending_ = true;
-  pending_write_buffer_ = base::as_writable_chars(buffer);
   bluetooth_socket_->Receive(
-      base::checked_cast<int>(buffer.size()),
+      base::checked_cast<int>(buffer_size),
       base::BindOnce(&BluetoothSerialPortImpl::OnBluetoothSocketReceive,
                      weak_ptr_factory_.GetWeakPtr()),
       base::BindOnce(&BluetoothSerialPortImpl::OnBluetoothSocketReceiveError,
@@ -266,40 +273,20 @@ void BluetoothSerialPortImpl::OnBluetoothSocketReceive(
   DCHECK_GT(num_bytes_received, 0);
   DCHECK(receive_buffer->data());
 
-  const bool receive_completed_after_flush = pending_write_buffer_.empty();
   read_pending_ = false;
-
-  if (receive_completed_after_flush) {
-    if (out_stream_) {
-      // The prior pipe was flushed while a read was in-flight. Now that
-      // StartReading() has been called, put this received data in the receive
-      // buffer which will prepend to the next read output and call ReadMore()
-      // to start consuming receive_buffer_.
-      receive_buffer_size_ = num_bytes_received;
-      receive_buffer_next_byte_pos_ = 0;
-      receive_buffer_ = std::move(receive_buffer);
-      ReadMore();
-    }
+  if (!out_stream_) {
     return;
   }
 
+  // Buffer the received data and let ReadMore() write it to |out_stream_|.
   // Note: Some platform implementations of BluetoothSocket::Receive ignore the
-  // buffer size parameter. This means that |num_bytes_received| could be
-  // larger than |pending_write_buffer_|. Check to avoid buffer overflow.
-  DCHECK(out_stream_);
-  size_t bytes_to_copy = std::min(pending_write_buffer_.size(),
-                                  static_cast<size_t>(num_bytes_received));
-  std::copy(receive_buffer->data(),
-            UNSAFE_TODO(receive_buffer->data() + bytes_to_copy),
-            pending_write_buffer_.data());
-  out_stream_->EndWriteData(bytes_to_copy);
-  if (pending_write_buffer_.size() < static_cast<size_t>(num_bytes_received)) {
-    receive_buffer_size_ = num_bytes_received;
-    receive_buffer_next_byte_pos_ = pending_write_buffer_.size();
-    receive_buffer_ = std::move(receive_buffer);
-  }
-  ResetPendingWriteBuffer();
-
+  // buffer size parameter, so |num_bytes_received| could be larger than the
+  // pipe capacity. ReadMore() will write as much as fits and keep the
+  // remainder in |receive_buffer_|.
+  DCHECK(!receive_buffer_);
+  receive_buffer_size_ = base::checked_cast<size_t>(num_bytes_received);
+  receive_buffer_next_byte_pos_ = 0;
+  receive_buffer_ = std::move(receive_buffer);
   ReadMore();
 }
 
@@ -311,7 +298,6 @@ void BluetoothSerialPortImpl::OnBluetoothSocketReceiveError(
                     << ", message: " << error_message;
 
   read_pending_ = false;
-  ResetPendingWriteBuffer();
 
   if (out_stream_) {
     if (client_) {
@@ -328,7 +314,6 @@ void BluetoothSerialPortImpl::OnBluetoothSocketReceiveError(
       }
     }
 
-    out_stream_->EndWriteData(0);
     out_stream_watcher_.Cancel();
     out_stream_.reset();
     ResetReceiveBuffer();
@@ -341,7 +326,12 @@ void BluetoothSerialPortImpl::WriteToSocket(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   switch (result) {
     case MOJO_RESULT_OK:
-      DCHECK(!write_pending_);
+      if (write_pending_) {
+        // Ignore duplicate ready notifications while a socket send is already
+        // in flight (e.g., if the watcher was cancelled while armed and then
+        // re-watched on a new pipe).
+        return;
+      }
       WriteMore();
       break;
     case MOJO_RESULT_SHOULD_WAIT:
@@ -461,12 +451,9 @@ void BluetoothSerialPortImpl::Flush(mojom::SerialPortFlushMode mode,
       // method and is not used by the Web Serial API.
       break;
     case mojom::SerialPortFlushMode::kReceive:
-      if (read_pending_)
-        out_stream_->EndWriteData(0);
       out_stream_watcher_.Cancel();
       out_stream_.reset();
       ResetReceiveBuffer();
-      ResetPendingWriteBuffer();
       break;
     case mojom::SerialPortFlushMode::kTransmit:
       if (write_pending_) {

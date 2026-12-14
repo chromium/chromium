@@ -5,8 +5,6 @@
 #ifndef SERVICES_DEVICE_SERIAL_BLUETOOTH_SERIAL_PORT_IMPL_H_
 #define SERVICES_DEVICE_SERIAL_BLUETOOTH_SERIAL_PORT_IMPL_H_
 
-#include "base/containers/span.h"
-#include "base/memory/raw_span.h"
 #include "base/sequence_checker.h"
 #include "base/task/single_thread_task_runner.h"
 #include "device/bluetooth/bluetooth_adapter.h"
@@ -70,7 +68,6 @@ class BluetoothSerialPortImpl : public mojom::SerialPort {
   void ReadFromSocketAndWriteOut(MojoResult result,
                                  const mojo::HandleSignalsState& state);
 
-  void ResetPendingWriteBuffer();
   void ResetReceiveBuffer();
 
   void ReadMore();
@@ -98,10 +95,6 @@ class BluetoothSerialPortImpl : public mojom::SerialPort {
   mojo::ScopedDataPipeProducerHandle out_stream_;
   mojo::SimpleWatcher out_stream_watcher_;
 
-  // Used for pending writes to |out_stream_|. When empty this indicates that
-  // |out_stream_| has been closed (and possibly replaced).
-  base::raw_span<char> pending_write_buffer_;
-
   // Holds the callback for a drain until pending operations have been
   // completed.
   DrainCallback drain_callback_;
@@ -116,9 +109,8 @@ class BluetoothSerialPortImpl : public mojom::SerialPort {
   // Field to track whether the a write had a Flush call.
   bool flush_next_write_ = false;
 
-  // |receive_buffer_| is used to temporarily hold larger than expected
-  // BluetoothSocket::Receive() responses, or responses received on a replaced
-  // |out_stream_|.
+  // |receive_buffer_| temporarily holds BluetoothSocket::Receive() responses
+  // until ReadMore() copies them into |out_stream_|.
   size_t receive_buffer_size_ = 0;
   size_t receive_buffer_next_byte_pos_ = 0;
   scoped_refptr<net::IOBuffer> receive_buffer_;
