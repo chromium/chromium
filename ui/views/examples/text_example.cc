@@ -49,7 +49,9 @@ class TextExample::TextExampleView : public View {
   METADATA_HEADER(TextExampleView, View)
 
  public:
-  TextExampleView() = default;
+  TextExampleView() {
+    SetBorder(CreateSolidBorder(1, ui::kColorFocusableBorderUnfocused));
+  }
   TextExampleView(const TextExampleView&) = delete;
   TextExampleView& operator=(const TextExampleView&) = delete;
   ~TextExampleView() override = default;
@@ -89,13 +91,6 @@ class TextExample::TextExampleView : public View {
   void SetWeight(gfx::Font::Weight weight) {
     font_list_ = base_font_.DeriveWithWeight(weight);
     SchedulePaint();
-  }
-
- protected:
-  void OnThemeChanged() override {
-    View::OnThemeChanged();
-    SetBorder(CreateSolidBorder(
-        1, GetColorProvider()->GetColor(ui::kColorFocusableBorderUnfocused)));
   }
 
  private:
