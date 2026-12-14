@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
@@ -26,10 +27,6 @@
 #include "url/gurl.h"
 
 class PrefService;
-
-namespace base {
-class FilePath;
-}  // namespace base
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -139,6 +136,7 @@ class TestConfigurator : public Configurator {
   void SetIsVisiblePageLoading(bool is_visible_page_loading);
   void SetUpdaterStateProvider(UpdaterStateProvider update_state_provider);
   void SetProdId(const std::string& prod_id);
+  void SetDownloadCacheRoot(std::optional<base::FilePath> download_cache_root);
   network::TestURLLoaderFactory* test_url_loader_factory() {
     return &test_url_loader_factory_;
   }
@@ -171,6 +169,7 @@ class TestConfigurator : public Configurator {
   bool is_visible_page_loading_ = false;
   base::ScopedTempDir crx_cache_root_temp_dir_;
   scoped_refptr<CrxCache> crx_cache_;
+  std::optional<base::FilePath> download_cache_root_;
   std::string prod_id_ = "fake_prodid";
 };
 

@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "components/update_client/update_client.h"
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -21,7 +23,9 @@
 #include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -6772,6 +6776,239 @@ TEST_F(UpdateClientCleanupTest, CleansStaleDirectoriesOnConstruction) {
 #endif  // BUILDFLAG(IS_WIN)
 
   ASSERT_TRUE(RetryFileOperation(&base::DeletePathRecursively, other_prod_dir));
+}
+
+TEST_F(UpdateClientCleanupTest, CleansExpiredPartialDownloadsOnly) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath fresh_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app1")
+          .AppendUTF8("fresh")
+          .Append(kPartialPayloadFileName);
+  const base::FilePath expired_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app2")
+          .AppendUTF8("expired")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(fresh_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(expired_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(fresh_part, "fresh"));
+  ASSERT_TRUE(base::WriteFile(expired_part, "expired"));
+  const base::Time fresh_time = base::Time::Now() - base::Days(6);
+  ASSERT_TRUE(base::TouchFile(fresh_part, fresh_time, fresh_time));
+  const base::Time expired_time = base::Time::Now() - base::Days(8);
+  ASSERT_TRUE(base::TouchFile(expired_part, expired_time, expired_time));
+
+  base::RunLoop run_loop;
+  base::MakeRefCounted<UpdateClientImpl>(
+      config(), base::MakeRefCounted<MockPingManagerImpl>(config()),
+      MockUpdateCheckerFactory<
+          MockUpdateCheckerImpl<UpdateCheckerOptionsUnsupportedOperationType>>()
+          .GetFactory())
+      ->CleanupStaleDownloads(base::Time::Now(), run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_TRUE(base::PathExists(fresh_part));
+  EXPECT_FALSE(base::PathExists(expired_part));
+}
+
+TEST_F(UpdateClientCleanupTest, CleanupRespectsOlderThanBeyondPartialTtl) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath eight_day_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app1")
+          .AppendUTF8("recent")
+          .Append(kPartialPayloadFileName);
+  const base::FilePath fifteen_day_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app2")
+          .AppendUTF8("old")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(eight_day_part.DirName()));
+  ASSERT_TRUE(base::CreateDirectory(fifteen_day_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(eight_day_part, "recent"));
+  ASSERT_TRUE(base::WriteFile(fifteen_day_part, "old"));
+
+  const base::Time eight_days_ago = base::Time::Now() - base::Days(8);
+  const base::Time fifteen_days_ago = base::Time::Now() - base::Days(15);
+  ASSERT_TRUE(base::TouchFile(eight_day_part, eight_days_ago, eight_days_ago));
+  ASSERT_TRUE(
+      base::TouchFile(fifteen_day_part, fifteen_days_ago, fifteen_days_ago));
+
+  base::RunLoop run_loop;
+  base::MakeRefCounted<UpdateClientImpl>(
+      config(), base::MakeRefCounted<MockPingManagerImpl>(config()),
+      MockUpdateCheckerFactory<
+          MockUpdateCheckerImpl<UpdateCheckerOptionsUnsupportedOperationType>>()
+          .GetFactory())
+      ->CleanupStaleDownloads(base::Time::Now() - base::Days(14),
+                              run_loop.QuitClosure());
+  run_loop.Run();
+
+  EXPECT_TRUE(base::PathExists(eight_day_part));
+  EXPECT_FALSE(base::PathExists(fifteen_day_part));
+}
+
+TEST_F(UpdateClientCleanupTest,
+       CleanupSkippedWhileUpdateInProgressPreservesPartials) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath expired_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app1")
+          .AppendUTF8("expired")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(expired_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(expired_part, "expired"));
+  const base::Time expired_time = base::Time::Now() - base::Days(8);
+  ASSERT_TRUE(base::TouchFile(expired_part, expired_time, expired_time));
+
+  scoped_refptr<UpdateClient> client = UpdateClientFactory(config());
+  base::RunLoop check_loop;
+  client->CheckForUpdate(
+      "jebgalgnebhfojomionfpkfelancnnkf",
+      base::BindOnce(
+          [](const std::vector<std::string>&,
+             base::OnceCallback<void(
+                 const std::vector<std::optional<CrxComponent>>&)> callback) {
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(), /*is_foreground=*/false,
+      base::IgnoreArgs<Error>(check_loop.QuitClosure()));
+
+  base::RunLoop cleanup_loop;
+  client->CleanupStaleDownloads(base::Time::Now(), cleanup_loop.QuitClosure());
+  cleanup_loop.Run();
+  check_loop.Run();
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  client->Stop();
+
+  EXPECT_TRUE(base::PathExists(expired_part));
+}
+
+TEST_F(UpdateClientCleanupTest, DefersInstallAndUpdateWhileCleanupInProgress) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  const base::FilePath expired_part =
+      GetPartialDownloadAppDir(cache_dir.GetPath(), "app1")
+          .AppendUTF8("expired")
+          .Append(kPartialPayloadFileName);
+  ASSERT_TRUE(base::CreateDirectory(expired_part.DirName()));
+  ASSERT_TRUE(base::WriteFile(expired_part, "expired"));
+  const base::Time expired_time = base::Time::Now() - base::Days(8);
+  ASSERT_TRUE(base::TouchFile(expired_part, expired_time, expired_time));
+
+  scoped_refptr<UpdateClient> client = UpdateClientFactory(config());
+  bool cleanup_done = false;
+  bool install_saw_cleanup_done = false;
+  bool update_saw_cleanup_done = false;
+  bool overlapping_cleanup_done = false;
+
+  base::RunLoop cleanup_loop;
+  client->CleanupStaleDownloads(
+      base::Time::Now(),
+      base::BindLambdaForTesting([&cleanup_done, &cleanup_loop]() {
+        cleanup_done = true;
+        cleanup_loop.Quit();
+      }));
+
+  // Overlapping cleanup calls should skip cleanly while cleanup is in flight.
+  client->CleanupStaleDownloads(
+      base::Time::Now(),
+      base::BindLambdaForTesting(
+          [&overlapping_cleanup_done]() { overlapping_cleanup_done = true; }));
+
+  base::RunLoop install_loop;
+  client->Install(
+      "jebgalgnebhfojomionfpkfelancnnkf",
+      base::BindLambdaForTesting(
+          [&cleanup_done, &install_saw_cleanup_done, &expired_part](
+              const std::vector<std::string>&,
+              base::OnceCallback<void(
+                  const std::vector<std::optional<CrxComponent>>&)> callback) {
+            install_saw_cleanup_done =
+                cleanup_done && !base::PathExists(expired_part);
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(), base::IgnoreArgs<Error>(install_loop.QuitClosure()));
+  EXPECT_TRUE(client->IsUpdating("jebgalgnebhfojomionfpkfelancnnkf"));
+
+  base::RunLoop update_loop;
+  client->Update(
+      {"ihfokbkgjpifnbbojhneepfflplebdkc"},
+      base::BindLambdaForTesting(
+          [&cleanup_done, &update_saw_cleanup_done, &expired_part](
+              const std::vector<std::string>&,
+              base::OnceCallback<void(
+                  const std::vector<std::optional<CrxComponent>>&)> callback) {
+            update_saw_cleanup_done =
+                cleanup_done && !base::PathExists(expired_part);
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(), /*is_foreground=*/false,
+      base::IgnoreArgs<Error>(update_loop.QuitClosure()));
+  EXPECT_TRUE(client->IsUpdating("ihfokbkgjpifnbbojhneepfflplebdkc"));
+
+  cleanup_loop.Run();
+  install_loop.Run();
+  update_loop.Run();
+  client->Stop();
+
+  EXPECT_TRUE(overlapping_cleanup_done);
+  EXPECT_TRUE(install_saw_cleanup_done);
+  EXPECT_TRUE(update_saw_cleanup_done);
+  EXPECT_FALSE(base::PathExists(expired_part));
+}
+
+TEST_F(UpdateClientCleanupTest, IgnoresEmptyDownloadCacheRoot) {
+  config()->SetDownloadCacheRoot(base::FilePath());
+  base::RunLoop run_loop;
+  base::MakeRefCounted<UpdateClientImpl>(
+      config(), base::MakeRefCounted<MockPingManagerImpl>(config()),
+      MockUpdateCheckerFactory<
+          MockUpdateCheckerImpl<UpdateCheckerOptionsUnsupportedOperationType>>()
+          .GetFactory())
+      ->CleanupStaleDownloads(base::Time::Now(), run_loop.QuitClosure());
+  run_loop.Run();
+}
+
+TEST_F(UpdateClientCleanupTest,
+       StopDuringCleanupCompletesDeferredInstallWithCanceled) {
+  base::ScopedTempDir cache_dir;
+  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
+  config()->SetDownloadCacheRoot(cache_dir.GetPath());
+
+  scoped_refptr<UpdateClient> client = UpdateClientFactory(config());
+  base::RunLoop cleanup_loop;
+  client->CleanupStaleDownloads(base::Time::Now(), cleanup_loop.QuitClosure());
+
+  base::RunLoop install_loop;
+  Error install_error = Error::NONE;
+  client->Install(
+      "jebgalgnebhfojomionfpkfelancnnkf",
+      base::BindOnce(
+          [](const std::vector<std::string>&,
+             base::OnceCallback<void(
+                 const std::vector<std::optional<CrxComponent>>&)> callback) {
+            std::move(callback).Run({std::nullopt});
+          }),
+      base::DoNothing(),
+      base::BindLambdaForTesting([&install_error, &install_loop](Error error) {
+        install_error = error;
+        install_loop.Quit();
+      }));
+  client->Cancel("jebgalgnebhfojomionfpkfelancnnkf",
+                 CancelMode::kDeletePartialDownload);
+  client->Stop();
+
+  cleanup_loop.Run();
+  install_loop.Run();
+  EXPECT_EQ(install_error, Error::UPDATE_CANCELED);
 }
 
 TEST_F(UpdateClientTest,

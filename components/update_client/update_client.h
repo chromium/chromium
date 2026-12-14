@@ -424,8 +424,8 @@ class UpdateClient : public base::RefCountedThreadSafe<UpdateClient> {
   // components are parallelized.
   // The `Install` function is intended to be used for foreground installs of
   // one CRX. These cases are usually associated with on-demand install
-  // scenarios, which are triggered by user actions. Installs are never
-  // queued up.
+  // scenarios, which are triggered by user actions. Installs are not queued
+  // behind other tasks, but wait for a running `CleanupStaleDownloads()`.
   // Returns a closure that can be called to cancel the installation (deleting
   // partial downloads).
   virtual base::RepeatingClosure Install(
@@ -492,8 +492,13 @@ class UpdateClient : public base::RefCountedThreadSafe<UpdateClient> {
   // `mode` applies.
   virtual bool Cancel(const std::string& id, CancelMode mode) = 0;
 
-  // Perform a best-effort cleanup up of temporary download directories older
-  // than the given time.
+  // Performs a best-effort cleanup of temporary download directories created
+  // before `older_than`, and of resumable partial downloads last modified
+  // before `std::min(older_than, base::Time::Now() - kPartialDownloadTtl)`
+  // (see `components/update_client/utils.h`).
+  // Posts `callback` without cleaning up if a cleanup or any task is already
+  // running or queued. While the cleanup runs, `Install()`, `Update()`, and
+  // `CheckForUpdate()` wait for it to finish.
   virtual void CleanupStaleDownloads(base::Time older_than,
                                      base::OnceClosure callback) = 0;
 

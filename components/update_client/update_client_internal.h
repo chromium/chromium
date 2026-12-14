@@ -77,13 +77,21 @@ class UpdateClientImpl : public UpdateClient {
   void NotifyObservers(const CrxUpdateItem& item);
   void RunOrEnqueueTask(scoped_refptr<Task> task);
   void StartTask(scoped_refptr<Task> task);
+  void OnCleanupStaleDownloadsComplete();
 
   SEQUENCE_CHECKER(sequence_checker_);
 
   // True if `Stop()` has been called.
   bool is_stopped_ = false;
 
+  // True while an asynchronous `CleanupStaleDownloads()` sweep is in flight.
+  bool cleanup_in_progress_ = false;
+
   scoped_refptr<Configurator> config_;
+
+  // Contains `Install()` tasks deferred until an in-flight
+  // `CleanupStaleDownloads()` sweep completes.
+  base::circular_deque<scoped_refptr<Task>> deferred_install_tasks_;
 
   // Contains the tasks that are pending. In the current implementation,
   // only update tasks (background tasks) are queued up. These tasks are
