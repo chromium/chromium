@@ -33,6 +33,7 @@ TEST(AppMenuSearchItemTest, BasicProperties) {
                          .SetSecondaryText(u"Tools")
                          .SetIconOverride(icon)
                          .SetIsCheckable(true)
+                         .SetSupportsMiddleClick(true)
                          .Build();
 
   EXPECT_EQ(search_item->GetType(), AppMenuSearchItem::Type::kAction);
@@ -42,6 +43,7 @@ TEST(AppMenuSearchItemTest, BasicProperties) {
   EXPECT_EQ(search_item->GetActionItem(), action_item.get());
   EXPECT_EQ(search_item->GetIconOverride(), icon);
   EXPECT_TRUE(search_item->IsCheckable());
+  EXPECT_TRUE(search_item->SupportsMiddleClick());
 }
 
 TEST(AppMenuSearchItemTest, DefaultSecondaryTextAndSynonyms) {
@@ -64,6 +66,7 @@ TEST(AppMenuSearchItemTest, DefaultSecondaryTextAndSynonyms) {
   EXPECT_EQ(search_item->GetActionItem(), action_item.get());
   EXPECT_FALSE(search_item->GetIconOverride().has_value());
   EXPECT_FALSE(search_item->IsCheckable());
+  EXPECT_FALSE(search_item->SupportsMiddleClick());
 }
 
 TEST(AppMenuSearchItemTest, Types) {

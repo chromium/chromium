@@ -37,6 +37,7 @@
 #include "chrome/browser/ui/views/app_menu/app_menu_search_controller.h"
 #include "chrome/browser/ui/views/app_menu/app_menu_zoom_view.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/event_utils.h"
 #include "ui/actions/action_id.h"
 #include "ui/actions/actions.h"
 #include "ui/base/class_property.h"
@@ -45,12 +46,16 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/models/menu_separator_types.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/window_open_disposition_utils.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer_tree_owner.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/event.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/types/event_type.h"
 #include "ui/strings/grit/ax_strings.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
@@ -505,14 +510,50 @@ void ActionAppMenu::ExecuteCommand(int id, int mouse_event_flags) {
 
 bool ActionAppMenu::ShouldExecuteCommandWithoutClosingMenu(int id,
                                                            const ui::Event& e) {
-  // Zoom in/out are repeatable; keep the menu open so search result rows
-  // behave like the inline AppMenuZoomView buttons.
   auto action_iterator = command_to_action_map_.find(id);
   if (action_iterator == command_to_action_map_.end()) {
     return false;
   }
-  return IsRepeatableAction(
-      action_iterator->second->GetActionItem()->GetActionId());
+  actions::BaseAction* action = action_iterator->second;
+  if (action->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey)) {
+    if (!e.IsMouseEvent()) {
+      return false;
+    }
+    if (ui::DispositionFromEventFlags(e.flags()) ==
+        ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
+      // Close the menu before executing a submenu action, as it may open
+      // multiple items or display a dialog over the menu.
+      return !action->GetProperty(AppMenuActionItem::kIsSubmenuKey);
+    }
+    return false;
+  }
+  // Zoom in/out are repeatable; keep the menu open so search result rows
+  // behave like the inline AppMenuZoomView buttons.
+  return IsRepeatableAction(action->GetActionItem()->GetActionId());
+}
+
+bool ActionAppMenu::IsTriggerableEvent(views::MenuItemView* menu,
+                                       const ui::Event& e) {
+  actions::BaseAction* action = GetActionForMenuItem(menu);
+  if (!action ||
+      !action->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey)) {
+    return MenuDelegate::IsTriggerableEvent(menu, e);
+  }
+
+  const bool is_click = e.type() == ui::EventType::kGestureTap ||
+                        e.type() == ui::EventType::kGestureTapDown ||
+                        event_utils::IsPossibleDispositionEvent(e);
+
+  // Submenu rows open their submenu on normal click, so only trigger their
+  // action directly on middle-click or Cmd/Win+click.
+  if (menu->GetType() == views::MenuItemView::Type::kSubMenu) {
+    const bool is_command_click = is_click && (e.flags() & ui::EF_COMMAND_DOWN);
+    const bool is_middle_mouse =
+        e.IsMouseEvent() && (e.flags() & ui::EF_MIDDLE_MOUSE_BUTTON);
+    return is_command_click || is_middle_mouse;
+  }
+
+  return is_click;
 }
 
 void ActionAppMenu::OnMenuClosed(views::MenuItemView* menu) {

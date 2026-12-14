@@ -204,6 +204,10 @@ class AppMenuSearchController {
       // is rendered as one too, bound to the action's checked state.
       bool is_checkable = false;
 
+      // Whether the indexed menu row supports middle-clicking, preserved on the
+      // search result row.
+      bool supports_middle_click = false;
+
       // Sorted, non-overlapping character spans in `title` to render in bold.
       std::vector<gfx::Range> highlight_ranges;
 

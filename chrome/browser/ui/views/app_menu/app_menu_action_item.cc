@@ -47,6 +47,7 @@ DEFINE_UI_CLASS_PROPERTY_KEY(ui::MenuSeparatorType,
 
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kAppMenuIsCheckableInternal, false)
 DEFINE_UI_CLASS_PROPERTY_KEY(bool, kAppMenuIsSubmenuInternal, false)
+DEFINE_UI_CLASS_PROPERTY_KEY(bool, kAppMenuSupportsMiddleClickInternal, false)
 DEFINE_UI_CLASS_PROPERTY_KEY(AppMenuActionItem::ItemHeight,
                              kAppMenuItemHeightInternal,
                              AppMenuActionItem::ItemHeight::kCompact)
@@ -115,6 +116,10 @@ const ui::ClassProperty<bool>* const AppMenuActionItem::kIsCheckableKey =
 
 const ui::ClassProperty<bool>* const AppMenuActionItem::kIsSubmenuKey =
     kAppMenuIsSubmenuInternal;
+
+const ui::ClassProperty<bool>* const
+    AppMenuActionItem::kSupportsMiddleClickKey =
+        kAppMenuSupportsMiddleClickInternal;
 
 const ui::ClassProperty<AppMenuActionItem::ItemHeight>* const
     AppMenuActionItem::kItemHeightKey = kAppMenuItemHeightInternal;
