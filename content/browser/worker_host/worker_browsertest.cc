@@ -71,6 +71,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/features.h"
 #include "net/base/filename_util.h"
+#include "net/base/net_errors.h"
 #include "net/base/schemeful_site.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_result.h"
@@ -92,6 +93,7 @@
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/connection_change_observer_client.mojom.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
@@ -144,6 +146,41 @@ const char kNoCookie[] = "None";
 bool SupportsSharedWorker() {
   return base::FeatureList::IsEnabled(blink::features::kSharedWorker);
 }
+
+class BlockWorkerScriptThrottle final : public blink::URLLoaderThrottle {
+ public:
+  void WillStartRequest(network::ResourceRequest*, bool*) override {
+    delegate_->CancelWithError(net::ERR_BLOCKED_BY_CLIENT);
+  }
+};
+
+class BlockWorkerScriptBrowserClient final
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  explicit BlockWorkerScriptBrowserClient(const GURL& blocked_url)
+      : blocked_url_(blocked_url) {}
+
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
+  CreateURLLoaderThrottles(
+      const network::ResourceRequest& request,
+      BrowserContext* browser_context,
+      const base::RepeatingCallback<WebContents*()>& wc_getter,
+      NavigationUIData* navigation_ui_data,
+      FrameTreeNodeId frame_tree_node_id,
+      std::optional<int64_t> navigation_id) override {
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+    if ((request.destination == network::mojom::RequestDestination::kWorker ||
+         request.destination ==
+             network::mojom::RequestDestination::kSharedWorker) &&
+        request.url == blocked_url_) {
+      throttles.push_back(std::make_unique<BlockWorkerScriptThrottle>());
+    }
+    return throttles;
+  }
+
+ private:
+  const GURL blocked_url_;
+};
 
 // Writes a worker script response with the given `url_list` populated in the
 // service worker URL list of the response head.
@@ -658,6 +695,56 @@ class WorkerTest : public ContentBrowserTest {
 
   base::test::ScopedFeatureList feature_list_;
 };
+
+IN_PROC_BROWSER_TEST_F(WorkerTest, CanceledWorkerScriptAtStart) {
+  const GURL blocked_script = GetTestURL("post_ready.js", "blocked");
+  const GURL allowed_script = GetTestURL("post_ready.js", "allowed");
+  BlockWorkerScriptBrowserClient browser_client(blocked_script);
+  URLLoaderMonitor monitor;
+  ASSERT_TRUE(NavigateToURL(shell(), GetTestURL("empty.html", "")));
+
+  constexpr char kStartWorker[] = R"JS(
+    new Promise(resolve => {
+      const worker = new Worker($1);
+      worker.onmessage = event => resolve(event.data);
+      worker.onerror = event => {
+        event.preventDefault();
+        resolve('error');
+      };
+    })
+  )JS";
+  EXPECT_EQ("error", EvalJs(shell(), JsReplace(kStartWorker, blocked_script)));
+  EXPECT_FALSE(monitor.GetRequestInfo(blocked_script).has_value());
+  EXPECT_EQ("ready", EvalJs(shell(), JsReplace(kStartWorker, allowed_script)));
+  EXPECT_TRUE(monitor.GetRequestInfo(allowed_script).has_value());
+}
+
+// Regression test: a throttle that synchronously cancels a shared worker's
+// script fetch inside Start() must not destroy SharedWorkerHost re-entrantly
+// inside SharedWorkerServiceImpl::CreateWorker().
+IN_PROC_BROWSER_TEST_F(WorkerTest, CanceledSharedWorkerScriptAtStart) {
+  if (!SupportsSharedWorker()) {
+    return;
+  }
+  const GURL blocked_script = GetTestURL("shared_post_ready.js", "blocked");
+  const GURL allowed_script = GetTestURL("shared_post_ready.js", "allowed");
+  BlockWorkerScriptBrowserClient browser_client(blocked_script);
+  URLLoaderMonitor monitor;
+  ASSERT_TRUE(NavigateToURL(shell(), GetTestURL("empty.html", "")));
+
+  constexpr char kStartWorker[] = R"JS(
+    new Promise(resolve => {
+      const worker = new SharedWorker($1);
+      worker.port.onmessage = event => resolve(event.data);
+      worker.onerror = () => resolve('error');
+    })
+  )JS";
+  EXPECT_EQ("error", EvalJs(shell(), JsReplace(kStartWorker, blocked_script)));
+  EXPECT_FALSE(monitor.GetRequestInfo(blocked_script).has_value());
+  EXPECT_FALSE(GetSharedWorkerHost(blocked_script));
+  EXPECT_EQ("ready", EvalJs(shell(), JsReplace(kStartWorker, allowed_script)));
+  EXPECT_TRUE(monitor.GetRequestInfo(allowed_script).has_value());
+}
 
 IN_PROC_BROWSER_TEST_F(WorkerTest, SingleWorker) {
   RunTest(GetTestURL("single_worker.html", std::string()));

@@ -273,6 +273,9 @@ class WorkerScriptFetcher : public network::mojom::URLLoaderClient {
   std::vector<net::RedirectInfo> redirect_infos_;
   std::vector<network::mojom::URLResponseHeadPtr> redirect_response_heads_;
 
+  // True while `url_loader_` runs its throttles inside Start().
+  bool is_starting_ = false;
+
   base::WeakPtrFactory<WorkerScriptFetcher> weak_factory_{this};
 };
 

@@ -6,8 +6,10 @@
 
 #include <variant>
 
+#include "base/auto_reset.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/browser/connection_allowlist_utils.h"
 #include "content/browser/data_url_loader_factory.h"
@@ -778,11 +780,20 @@ void WorkerScriptFetcher::Start(
       base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
           script_loader_factory_.get());
 
-  url_loader_ = blink::ThrottlingURLLoader::CreateLoaderAndStart(
-      std::move(shared_url_loader_factory), std::move(throttles), request_id_,
-      network::mojom::kURLLoadOptionNone, resource_request_.get(), this,
-      kWorkerScriptLoadTrafficAnnotation,
-      base::SingleThreadTaskRunner::GetCurrentDefault());
+  url_loader_ = blink::ThrottlingURLLoader::CreateLoader(
+      std::move(throttles), this, kWorkerScriptLoadTrafficAnnotation,
+      /*client_receiver_delegate=*/nullptr);
+  // A throttle can cancel the request synchronously inside Start(), which
+  // invokes OnComplete() before Start() returns. Defer completion while
+  // `is_starting_` is set so this fetcher outlives Start() and callers of
+  // CreateAndStart() (such as SharedWorkerServiceImpl::CreateWorker()) never
+  // see their callback run re-entrantly.
+  base::AutoReset<bool> is_starting(&is_starting_, true);
+  url_loader_->Start(std::move(shared_url_loader_factory), request_id_,
+                     network::mojom::kURLLoadOptionNone,
+                     resource_request_.get(),
+                     base::SingleThreadTaskRunner::GetCurrentDefault(),
+                     /*cors_exempt_header_list=*/std::nullopt);
 }
 
 void WorkerScriptFetcher::OnReceiveEarlyHints(
@@ -796,6 +807,8 @@ void WorkerScriptFetcher::OnReceiveResponse(
     std::optional<mojo_base::BigBuffer> cached_metadata) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
   CHECK(!cached_metadata, base::NotFatalUntil::M160);
+  // Responses arrive over mojo, never synchronously inside Start().
+  CHECK(!is_starting_);
   if (!body) {
     return;
   }
@@ -835,6 +848,8 @@ void WorkerScriptFetcher::OnReceiveRedirect(
     const net::RedirectInfo& redirect_info,
     network::mojom::URLResponseHeadPtr response_head) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M160);
+  // Redirects arrive asynchronously, never synchronously inside Start().
+  CHECK(!is_starting_);
 
   const GURL& current_url = redirect_infos_.empty()
                                 ? resource_request_->url
@@ -878,6 +893,16 @@ void WorkerScriptFetcher::OnComplete(
   // subsequent URLLoaderClient mojo calls shouldn't reach to
   // `WorkerScriptFetcher`.
   CHECK_NE(status.error_code, net::OK);
+
+  if (is_starting_) {
+    // A throttle canceled the request synchronously inside Start(). Report it
+    // from a separate task so `this` is not deleted mid-Start() and callers of
+    // CreateAndStart() are not re-entered while still on the stack.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&WorkerScriptFetcher::OnComplete,
+                                  weak_factory_.GetWeakPtr(), status));
+    return;
+  }
 
   std::move(callback_).Run(/*main_script_load_params=*/nullptr, &status);
   if (base::WeakPtr<WorkerScriptLoader> script_loader =
