@@ -21,6 +21,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.lifetime.Destroyable;
@@ -48,7 +49,8 @@ import org.chromium.ui.test.util.modaldialog.FakeModalDialogManager;
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
 public class QuickDeleteDelegateImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfileMock;
     @Mock private Profile mIncognitoProfileMock;
@@ -72,10 +74,7 @@ public class QuickDeleteDelegateImplUnitTest {
         mModalDialogManager = new FakeModalDialogManager(ModalDialogManager.ModalDialogType.APP);
 
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
-        when(mProfileMock.isNativeInitialized()).thenReturn(true);
         when(mProfileMock.isOffTheRecord()).thenReturn(false);
-        when(mProfileMock.shutdownStarted()).thenReturn(false);
-        when(mIncognitoProfileMock.isOffTheRecord()).thenReturn(true);
 
         UserPrefsJni.setInstanceForTesting(mUserPrefsNativesMock);
         when(mUserPrefsNativesMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
@@ -116,6 +115,8 @@ public class QuickDeleteDelegateImplUnitTest {
 
         // mActivityOrchestratorMock.getTabContentManager() returns null so acquireLease() enters
         // the resurrection path without triggering native TabModelJniBridge initialization.
+        when(mProfileMock.isNativeInitialized()).thenReturn(true);
+        when(mProfileMock.shutdownStarted()).thenReturn(false);
         ArchivedTabModelOrchestrator.setInstanceForTesting(null);
         TabArchiveSettings.getInstance().resetSettingsForTesting();
         assertFalse(TabArchiveSettings.getInstance().hasArchivedTabCountBeenSet());
