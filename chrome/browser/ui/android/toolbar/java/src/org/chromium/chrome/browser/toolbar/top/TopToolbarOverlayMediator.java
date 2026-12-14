@@ -240,6 +240,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                                 updateThemeColor(tab);
                                 updateAnonymize(tab);
                                 updateOffsetTag(mBrowserControlsOffsetTagsInfo);
+                                updateProgress();
                             }
 
                             @Override
@@ -297,6 +298,12 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                     }
 
                     @Override
+                    public void onTopControlsHeightChanged(
+                            int topControlsHeight, int topControlsMinHeight) {
+                        updateProgress();
+                    }
+
+                    @Override
                     public void onAndroidControlsVisibilityChanged(int visibility) {
                         mIsBrowserControlsAndroidViewVisible = visibility == View.VISIBLE;
                         updateShadowState();
@@ -326,10 +333,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
                         if (tab != null) {
                             updateThemeColor(tab);
                         }
-                        if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
-                                && ChromeFeatureList.sAndroidApb144Patch8.isEnabled()) {
-                            updateProgress();
-                        }
+                        updateProgress();
                     }
 
                     @Override
@@ -643,7 +647,11 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
      * @param yOffset The Y offset of the toolbar.
      */
     void setYOffset(float yOffset) {
+        boolean changed = mModel.get(TopToolbarOverlayProperties.Y_OFFSET) != yOffset;
         mModel.set(TopToolbarOverlayProperties.Y_OFFSET, yOffset);
+        if (changed) {
+            updateProgress();
+        }
     }
 
     /**
@@ -752,6 +760,7 @@ public class TopToolbarOverlayMediator implements ThemeColorObserver {
 
     private void onCaptureResourceIdSupplierChange(Long captureResourceId) {
         mModel.set(TopToolbarOverlayProperties.CAPTURE_RESOURCE_ID, captureResourceId);
+        updateProgress();
     }
 
     static void setIsTabletForTesting(Boolean isTablet) {

@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.toolbar;
 
 import android.os.Handler;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -138,27 +139,14 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
     public void onProgressBarInfoUpdate(DrawingInfo drawingInfo) {
         mControlContainer.getProgressBarDrawingInfo(drawingInfo);
 
-        // Control container / progress bar container can have a non-zero translation
-        // when sitting at the bottom / during animation.
-        // TODO(crbug.com/466162772): This calculation is based on the fact that the progress bar
-        // lives with toolbar in the scene layer. As a result, the yOffset for the progress bar
-        // needs to be based on the control container's position.
-        final float controlContainerY = mControlContainer.getView().getY();
-        final float progressBarContainerY = mProgressBarContainer.getY();
-        int yOffset =
-                (int)
-                        MathUtils.clamp(
-                                progressBarContainerY - controlContainerY,
-                                0,
-                                mControlContainer.getView().getHeight());
-
+        int toolbarPosition = mControlsPositionSupplier.get();
+        int yOffset;
         if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()) {
             // TODO(peilinwang) update these calculations and move them to the stackers
             // when the progress bar gets decoupled from the toolbar and when top
             // stacker is complete. Note: the hairline is a TopControlsLayer, but is not
             // integrated with the TopControlsStacker yet, which is why we have to
             // explicitly account for its height after calling getHeightFromLayerToX.
-            int toolbarPosition = mControlsPositionSupplier.get();
             int hairlineHeight =
                     ChromeFeatureList.sAndroidApb144Patch4.isEnabled()
                             ? mToolbarHairline.getHeight()
@@ -177,10 +165,7 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
                                     - mControlContainer.getToolbarHeight()
                                     - mControlContainer.getToolbarHairlineHeight();
                     yOffset += captureHeightDiff;
-                } else if (ChromeFeatureList.sAndroidTabstripStartupCaptureBugFix.isEnabled()
-                        && !ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()
-                        && DeviceFormFactor.isNonMultiDisplayContextOnTablet(
-                                mToolbarLayout.getContext())) {
+                } else if (shouldAdjustForTabletTabStripStartupCapture()) {
                     // TODO(peilinwang): This is a temporary fix for https://crbug.com/504438014.
                     // See TopToolbarCoordinator.updateSceneLayerYOffset for more details. Remove
                     // when ToolbarSnapshotRefactor launches.
@@ -191,7 +176,8 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
                     // correct place.
                     yOffset += mTopControlsStacker.getHeightFromLayerToTop(TopControlType.TOOLBAR);
                 }
-            } else if (toolbarPosition == ControlsPosition.BOTTOM) {
+            } else {
+                assert toolbarPosition == ControlsPosition.BOTTOM;
                 yOffset =
                         -(mBottomControlsStacker.getHeightFromLayerToBottom(LayerType.PROGRESS_BAR)
                                         - mBottomControlsStacker.getHeightFromLayerToBottom(
@@ -199,10 +185,66 @@ public class ToolbarProgressBarLayer implements TopControlLayer {
                                 - mProgressBarContainer.getHeight()
                                 - hairlineHeight;
             }
+        } else if (toolbarPosition == ControlsPosition.TOP) {
+            yOffset = computeTopProgressBarYOffset(drawingInfo);
+        } else {
+            // Control container / progress bar container can have a non-zero translation
+            // when sitting at the bottom / during animation.
+            // TODO(crbug.com/466162772): This calculation is based on the fact that the progress
+            // bar lives with toolbar in the scene layer. As a result, the yOffset for the progress
+            // bar needs to be based on the control container's position.
+            final float controlContainerY = mControlContainer.getView().getY();
+            final float progressBarContainerY = mProgressBarContainer.getY();
+            yOffset =
+                    (int)
+                            MathUtils.clamp(
+                                    progressBarContainerY - controlContainerY,
+                                    0,
+                                    mControlContainer.getView().getHeight());
         }
         drawingInfo.progressBarRect.offset(0, yOffset);
         drawingInfo.progressBarBackgroundRect.offset(0, yOffset);
         drawingInfo.progressBarStaticBackgroundRect.offset(0, yOffset);
+    }
+
+    /**
+     * Returns the {@link Gravity} used to align the top-anchored progress bar relative to the
+     * bottom of its anchor view.
+     */
+    public static int getTopAnchoredProgressBarGravity() {
+        return ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
+                        && ChromeFeatureList.sAndroidApb144Patch4.isEnabled()
+                ? Gravity.BOTTOM
+                : Gravity.CENTER;
+    }
+
+    private int computeTopProgressBarYOffset(DrawingInfo drawingInfo) {
+        int hairlineHeight =
+                mToolbarHairline.getVisibility() == View.VISIBLE ? mToolbarHairline.getHeight() : 0;
+        int gravityOffset =
+                getTopAnchoredProgressBarGravity() == Gravity.CENTER
+                        ? -drawingInfo.progressBarRect.height() / 2
+                        : 0;
+        int toolbarTop = mTopControlsStacker.getHeightFromLayerToTop(TopControlType.TOOLBAR);
+        int toolbarSceneLayerY;
+        if (mControlContainer.getToolbarCaptureHeight() > 0) {
+            toolbarSceneLayerY = toolbarTop - mControlContainer.getToolbarTopOffsetInCapture();
+        } else if (shouldAdjustForTabletTabStripStartupCapture()) {
+            // Before the first tablet capture, the toolbar scene layer is shifted upward to y = 0.
+            toolbarSceneLayerY = 0;
+        } else {
+            toolbarSceneLayerY = toolbarTop;
+        }
+        return mTopControlsStacker.getHeightFromLayerToTop(TopControlType.PROGRESS_BAR)
+                + hairlineHeight
+                + gravityOffset
+                - toolbarSceneLayerY;
+    }
+
+    private boolean shouldAdjustForTabletTabStripStartupCapture() {
+        return ChromeFeatureList.sAndroidTabstripStartupCaptureBugFix.isEnabled()
+                && !ChromeFeatureList.sToolbarSnapshotRefactor.isEnabled()
+                && DeviceFormFactor.isNonMultiDisplayContextOnTablet(mToolbarLayout.getContext());
     }
 
     /**

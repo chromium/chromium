@@ -5,9 +5,11 @@
 package org.chromium.chrome.browser.toolbar;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.content.res.Resources;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -24,14 +26,28 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.browser_controls.BottomControlsStacker;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider.ControlsPosition;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker;
+import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlType;
 import org.chromium.chrome.browser.browser_controls.TopControlsStacker.TopControlVisibility;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.omnibox.UrlBarData;
+import org.chromium.chrome.browser.toolbar.top.CaptureReadinessResult;
+import org.chromium.chrome.browser.toolbar.top.ResourceFactory;
+import org.chromium.chrome.browser.toolbar.top.ResourceFactoryJni;
+import org.chromium.chrome.browser.toolbar.top.Toolbar;
 import org.chromium.chrome.browser.toolbar.top.ToolbarControlContainer;
+import org.chromium.chrome.browser.toolbar.top.ToolbarLayout;
+import org.chromium.chrome.browser.toolbar.top.ToolbarPhone;
+import org.chromium.chrome.browser.toolbar.top.ToolbarSnapshotDifference;
+import org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo;
 import org.chromium.ui.base.TestActivity;
 
 /** Unit tests for {@link ToolbarProgressBarLayer}. */
@@ -45,12 +61,16 @@ public class ToolbarProgressBarLayerTest {
 
     @Mock private TopControlsStacker mTopControlsStacker;
     @Mock private BottomControlsStacker mBottomControlsStacker;
+    @Mock private ResourceFactory.Natives mResourceFactoryJni;
+    @Mock private Toolbar mMockToolbar;
+    @Mock private ToolbarDataProvider mToolbarDataProvider;
 
     private Activity mActivity;
     private ToolbarControlContainer mControlContainer;
     private ToolbarProgressBar mProgressBarView;
     private View mProgressBarContainer;
     private View mToolbarHairline;
+    private ToolbarLayout mToolbarLayout;
 
     private ToolbarProgressBarLayer mLayer;
     private @ControlsPosition int mTestControlPosition = ControlsPosition.BOTTOM;
@@ -59,12 +79,16 @@ public class ToolbarProgressBarLayerTest {
     @Before
     public void setUp() {
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
+        mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
+        ResourceFactoryJni.setInstanceForTesting(mResourceFactoryJni);
         mControlContainer = new ToolbarControlContainer(mActivity, /* attrs= */ null);
         mProgressBarView = new ToolbarProgressBar(mActivity, /* attrs= */ null);
         mProgressBarContainer = new View(mActivity);
         CoordinatorLayout contentView = new CoordinatorLayout(mActivity);
         contentView.addView(mProgressBarContainer);
         mToolbarHairline = new View(mActivity);
+        mToolbarLayout = new ToolbarPhone(mActivity, /* attrs= */ null);
+        mToolbarLayout.setLayoutParams(new ViewGroup.LayoutParams(400, 80));
 
         mTopAnchorViewIdSupplier = ObservableSuppliers.createMonotonic(Resources.ID_NULL);
 
@@ -79,8 +103,7 @@ public class ToolbarProgressBarLayerTest {
                         mTopControlsStacker,
                         mBottomControlsStacker,
                         /* isToolbarPositionCustomizationEnabled= */ false,
-                        // Only used for its Context in a path not exercised by these tests.
-                        /* toolbarLayout= */ null);
+                        mToolbarLayout);
     }
 
     @Test
@@ -149,8 +172,7 @@ public class ToolbarProgressBarLayerTest {
                         mTopControlsStacker,
                         mBottomControlsStacker,
                         /* isToolbarPositionCustomizationEnabled= */ true,
-                        // Only used for its Context in a path not exercised by these tests.
-                        /* toolbarLayout= */ null);
+                        mToolbarLayout);
 
         mTestControlPosition = ControlsPosition.TOP;
         mControlContainer.setId(123);
@@ -173,8 +195,7 @@ public class ToolbarProgressBarLayerTest {
 
     @Test
     public void testOnProgressBarInfoUpdate_withXOffset() {
-        org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo drawingInfo =
-                new org.chromium.components.browser_ui.widget.ClipDrawableProgressBar.DrawingInfo();
+        DrawingInfo drawingInfo = new DrawingInfo();
         drawingInfo.progressBarRect.set(0, 0, 100, 10);
         drawingInfo.progressBarBackgroundRect.set(100, 0, 500, 10);
         drawingInfo.progressBarStaticBackgroundRect.set(0, 0, 500, 10);
@@ -193,5 +214,136 @@ public class ToolbarProgressBarLayerTest {
         assertEquals(500, drawingInfo.progressBarBackgroundRect.right);
         assertEquals(0, drawingInfo.progressBarStaticBackgroundRect.left);
         assertEquals(500, drawingInfo.progressBarStaticBackgroundRect.right);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    public void testOnProgressBarInfoUpdate_topPosition_ntpToTopScalpTransition() {
+        ToolbarControlContainer controlContainer = createInflatedControlContainer();
+        View hairline = controlContainer.findViewById(R.id.toolbar_hairline);
+        hairline.layout(0, 0, 1080, 3);
+        ToolbarProgressBarLayer layer = createTopLayer(controlContainer, hairline);
+
+        // 1. Navigating away from a Custom NTP while still holding the stale Custom-NTP capture
+        // (captureHeight = 323, topOffsetInCapture = 173) with TOP_SCALP = 173: ToolbarLayer sits
+        // at y = 173 - 173 = 0, so yOffset adds +173 -> 147 + 3 - (5 / 2) + 173 = 321 (screen y =
+        // 0 + 321 = 321).
+        captureToolbar(controlContainer, /* edgeToEdgeTopPadding= */ 173, /* height= */ 323);
+        assertEquals(323, controlContainer.getToolbarCaptureHeight());
+        assertEquals(173, controlContainer.getToolbarTopOffsetInCapture());
+
+        when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.TOOLBAR)).thenReturn(173);
+        when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.PROGRESS_BAR))
+                .thenReturn(173 + 147);
+
+        DrawingInfo drawingInfo = new DrawingInfo();
+        drawingInfo.progressBarRect.set(0, 0, 500, 5);
+        layer.onProgressBarInfoUpdate(drawingInfo);
+        assertEquals(321, drawingInfo.progressBarRect.top);
+
+        // 2. Once the fresh web-page capture arrives (captureHeight = 150, topOffsetInCapture = 0),
+        // ToolbarLayer moves to y = 173, and yOffset drops to 148 so screen y stays 173 + 148 =
+        // 321 (instead of floating at 173 + 321 = 494).
+        captureToolbar(controlContainer, /* edgeToEdgeTopPadding= */ 0, /* height= */ 150);
+        assertEquals(150, controlContainer.getToolbarCaptureHeight());
+        assertEquals(0, controlContainer.getToolbarTopOffsetInCapture());
+
+        drawingInfo = new DrawingInfo();
+        drawingInfo.progressBarRect.set(0, 0, 500, 5);
+        layer.onProgressBarInfoUpdate(drawingInfo);
+        assertEquals(148, drawingInfo.progressBarRect.top);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    public void testOnProgressBarInfoUpdate_topPosition_hiddenHairline() {
+        View hairline = new View(mActivity);
+        hairline.layout(0, 0, 1080, 3);
+        hairline.setVisibility(View.INVISIBLE);
+        ToolbarControlContainer controlContainer = createInflatedControlContainer();
+        captureToolbar(controlContainer, /* edgeToEdgeTopPadding= */ 0, /* height= */ 150);
+        ToolbarProgressBarLayer layer = createTopLayer(controlContainer, hairline);
+
+        when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.TOOLBAR)).thenReturn(173);
+        when(mTopControlsStacker.getHeightFromLayerToTop(TopControlType.PROGRESS_BAR))
+                .thenReturn(173 + 147);
+
+        DrawingInfo drawingInfo = new DrawingInfo();
+        drawingInfo.progressBarRect.set(0, 0, 500, 5);
+        layer.onProgressBarInfoUpdate(drawingInfo);
+        // hairlineHeight == 0 when hairline is invisible: 147 + 0 - (5 / 2) = 145.
+        assertEquals(145, drawingInfo.progressBarRect.top);
+
+        hairline.setVisibility(View.VISIBLE);
+        drawingInfo = new DrawingInfo();
+        drawingInfo.progressBarRect.set(0, 0, 500, 5);
+        layer.onProgressBarInfoUpdate(drawingInfo);
+        assertEquals(148, drawingInfo.progressBarRect.top);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER)
+    public void testGetTopAnchoredProgressBarGravity_default() {
+        assertEquals(Gravity.CENTER, ToolbarProgressBarLayer.getTopAnchoredProgressBarGravity());
+    }
+
+    @Test
+    @EnableFeatures({
+        ChromeFeatureList.ANDROID_ANIMATED_PROGRESS_BAR_IN_BROWSER,
+        ChromeFeatureList.APB144_PATCH4
+    })
+    public void testGetTopAnchoredProgressBarGravity_animatedProgressBar() {
+        assertEquals(Gravity.BOTTOM, ToolbarProgressBarLayer.getTopAnchoredProgressBarGravity());
+    }
+
+    private ToolbarControlContainer createInflatedControlContainer() {
+        ToolbarControlContainer controlContainer =
+                (ToolbarControlContainer)
+                        mActivity.getLayoutInflater().inflate(R.layout.control_container, null);
+        controlContainer.initWithToolbar(R.layout.toolbar_tablet, R.dimen.toolbar_height_no_shadow);
+        ViewGroup toolbarView = controlContainer.findViewById(R.id.toolbar);
+        when(mToolbarDataProvider.getUrlBarData()).thenReturn(UrlBarData.EMPTY);
+        when(mMockToolbar.isReadyForTextureCapture())
+                .thenReturn(
+                        CaptureReadinessResult.readyWithSnapshotDifference(
+                                ToolbarSnapshotDifference.URL_TEXT));
+        controlContainer.setPostInitializationDependencies(
+                mMockToolbar,
+                toolbarView,
+                /* isIncognito= */ false,
+                /* constraintsSupplier= */ ObservableSuppliers.createNullable(),
+                /* tabSupplier= */ () -> null,
+                /* compositorInMotionSupplier= */ ObservableSuppliers.alwaysFalse(),
+                /* browserStateBrowserControlsVisibilityDelegate= */ null,
+                /* layoutStateProviderSupplier= */ new OneshotSupplierImpl<>(),
+                /* fullscreenManager= */ null,
+                mToolbarDataProvider,
+                /* desktopWindowStateManager= */ null,
+                mTopControlsStacker);
+        return controlContainer;
+    }
+
+    private void captureToolbar(
+            ToolbarControlContainer controlContainer, int edgeToEdgeTopPadding, int height) {
+        when(mMockToolbar.getEdgeToEdgeTopPadding()).thenReturn(edgeToEdgeTopPadding);
+        controlContainer.findViewById(R.id.toolbar_container).layout(0, 0, 1080, height);
+        controlContainer.getToolbarResourceAdapter().onResourceRequested();
+        controlContainer.getToolbarResourceAdapter().triggerBitmapCapture();
+    }
+
+    private ToolbarProgressBarLayer createTopLayer(
+            ToolbarControlContainer controlContainer, View hairline) {
+        mTestControlPosition = ControlsPosition.TOP;
+        return new ToolbarProgressBarLayer(
+                controlContainer,
+                mProgressBarContainer,
+                mProgressBarView,
+                hairline,
+                () -> mTestControlPosition,
+                mTopAnchorViewIdSupplier,
+                mTopControlsStacker,
+                mBottomControlsStacker,
+                /* isToolbarPositionCustomizationEnabled= */ true,
+                mToolbarLayout);
     }
 }

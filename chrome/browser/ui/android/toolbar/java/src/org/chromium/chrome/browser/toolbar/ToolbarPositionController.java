@@ -1058,12 +1058,8 @@ public class ToolbarPositionController implements OnSharedPreferenceChangeListen
                     progressBarLayoutParams.setAnchorId(mTopAnchorViewIdSupplier.get());
 
                     progressBarLayoutParams.anchorGravity = Gravity.BOTTOM;
-                    if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
-                            && ChromeFeatureList.sAndroidApb144Patch4.isEnabled()) {
-                        progressBarLayoutParams.gravity = Gravity.BOTTOM;
-                    } else {
-                        progressBarLayoutParams.gravity = Gravity.CENTER;
-                    }
+                    progressBarLayoutParams.gravity =
+                            ToolbarProgressBarLayer.getTopAnchoredProgressBarGravity();
                     mToolbarProgressBarContainer.setLayoutParams(progressBarLayoutParams);
                 };
 

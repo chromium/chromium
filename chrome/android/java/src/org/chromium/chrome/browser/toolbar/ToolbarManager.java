@@ -1245,11 +1245,11 @@ public class ToolbarManager
             progressBarStub.setLayoutParams(progressBarParams);
         }
 
-        if (ChromeFeatureList.sAndroidAnimatedProgressBarInBrowser.isEnabled()
-                && ChromeFeatureList.sAndroidApb144Patch4.isEnabled()) {
+        int topProgressBarGravity = ToolbarProgressBarLayer.getTopAnchoredProgressBarGravity();
+        if (topProgressBarGravity != Gravity.CENTER) {
             CoordinatorLayout.LayoutParams progressBarParams =
                     (CoordinatorLayout.LayoutParams) progressBarStub.getLayoutParams();
-            progressBarParams.gravity = Gravity.BOTTOM;
+            progressBarParams.gravity = topProgressBarGravity;
             progressBarStub.setLayoutParams(progressBarParams);
         }
 

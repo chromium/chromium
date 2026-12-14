@@ -151,7 +151,7 @@ public class TopToolbarSceneLayerTest {
         // Trigger a toolbar-only property change; both layers push because mProgressBarDirty
         // was preserved from frame 1.
         resourceManagerRef.set(mResourceManager);
-        coordinator.setYOffset(6.0f);
+        coordinator.setXOffset(6.0f);
         mFrameRequestSupplier.set(2L);
         verifyUpdateToolbarLayerCount(1);
         verifyUpdateProgressBarCount(1);
@@ -165,7 +165,7 @@ public class TopToolbarSceneLayerTest {
 
         // Frame 4 updating only a toolbar-layer property pushes only updateToolbarLayer.
         clearInvocations(mTopToolbarSceneLayerNatives);
-        mCaptureResourceIdSupplier.set(42L);
+        coordinator.setXOffset(12.0f);
         mFrameRequestSupplier.set(4L);
         verifyUpdateToolbarLayerCount(1);
         verifyUpdateProgressBarCount(0);
@@ -173,7 +173,7 @@ public class TopToolbarSceneLayerTest {
         // Frame 5 updating both pushes both.
         clearInvocations(mTopToolbarSceneLayerNatives);
         mProgressBar.setAlpha(0.0f);
-        coordinator.setYOffset(12.0f);
+        coordinator.setXOffset(18.0f);
         mFrameRequestSupplier.set(5L);
         verifyUpdateToolbarLayerCount(1);
         verifyUpdateProgressBarCount(1);
