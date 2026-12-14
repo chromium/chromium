@@ -5,14 +5,19 @@
 #include "chromeos/ash/experiences/arc/compat_mode/resize_confirmation_dialog_view.h"
 
 #include <memory>
+#include <utility>
+
 #include "base/functional/bind.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "chromeos/ash/experiences/arc/compat_mode/test/compat_mode_test_base.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/test/test_widget_observer.h"
+#include "ui/views/view_tracker.h"
+#include "ui/views/view_utils.h"
 
 namespace arc {
 namespace {
@@ -22,27 +27,37 @@ class ResizeConfirmationDialogViewTest : public CompatModeTestBase {
   // CompatModeTestBase:
   void SetUp() override {
     CompatModeTestBase::SetUp();
-    widget_ =
-        CreateTestWidget(views::Widget::InitParams::WIDGET_OWNS_NATIVE_WIDGET);
-    widget_->SetBounds(gfx::Rect(800, 800));
     parent_widget_ = CreateArcWidget(/*app_id=*/"123");
-    dialog_view_ =
-        widget_->SetContentsView(std::make_unique<ResizeConfirmationDialogView>(
-            parent_widget_.get(),
-            base::BindOnce(&ResizeConfirmationDialogViewTest::OnClicked,
-                           base::Unretained(this))));
+    parent_widget_->SetBounds(gfx::Rect(800, 800));
+    auto dialog_view = std::make_unique<ResizeConfirmationDialogView>(
+        parent_widget_.get(),
+        base::BindOnce(&ResizeConfirmationDialogViewTest::OnClicked,
+                       base::Unretained(this)));
+    dialog_view_tracker_.SetView(dialog_view.get());
+    widget_ =
+        views::BubbleDialogDelegateView::CreateBubble(std::move(dialog_view))
+            ->GetWeakPtr();
     widget_->Show();
   }
 
   void TearDown() override {
-    widget_->Close();
-    widget_.reset();
+    if (widget_) {
+      widget_->CloseNow();
+    }
+
+    if (parent_widget_) {
+      parent_widget_->CloseNow();
+      parent_widget_.reset();
+    }
+
     CompatModeTestBase::TearDown();
   }
 
  protected:
   void ClickDialogButton(bool accept, bool with_checkbox) {
-    ResizeConfirmationDialogView::TestApi dialog_view_test(dialog_view_);
+    auto* dialog_view = views::AsViewClass<ResizeConfirmationDialogView>(
+        dialog_view_tracker_.view());
+    ResizeConfirmationDialogView::TestApi dialog_view_test(dialog_view);
     if (with_checkbox) {
       dialog_view_test.SelectDoNotAskCheckbox();
     }
@@ -54,6 +69,7 @@ class ResizeConfirmationDialogViewTest : public CompatModeTestBase {
   }
 
   views::Widget* widget() { return widget_.get(); }
+  views::Widget* parent_widget() { return parent_widget_.get(); }
   bool callback_called() { return callback_called_; }
   bool callback_accepted() { return callback_accepted_; }
   bool callback_do_not_ask_again() { return callback_do_not_ask_again_; }
@@ -73,8 +89,8 @@ class ResizeConfirmationDialogViewTest : public CompatModeTestBase {
   // A LayoutProvider must exist in scope in order to set up views.
   views::LayoutProvider layout_provider;
 
-  raw_ptr<ResizeConfirmationDialogView, DanglingUntriaged> dialog_view_;
-  std::unique_ptr<views::Widget> widget_;
+  views::ViewTracker dialog_view_tracker_;
+  base::WeakPtr<views::Widget> widget_;
   std::unique_ptr<views::Widget> parent_widget_;
 };
 
@@ -109,6 +125,14 @@ TEST_F(ResizeConfirmationDialogViewTest, ClickCancelWithoutCheckbox) {
 TEST_F(ResizeConfirmationDialogViewTest, CloseWidget) {
   EXPECT_FALSE(callback_called());
   widget()->CloseNow();
+  EXPECT_TRUE(callback_called());
+  EXPECT_FALSE(callback_accepted());
+  EXPECT_FALSE(callback_do_not_ask_again());
+}
+
+TEST_F(ResizeConfirmationDialogViewTest, CloseParentWidget) {
+  EXPECT_FALSE(callback_called());
+  parent_widget()->CloseNow();
   EXPECT_TRUE(callback_called());
   EXPECT_FALSE(callback_accepted());
   EXPECT_FALSE(callback_do_not_ask_again());
