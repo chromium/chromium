@@ -4763,7 +4763,10 @@ const FeatureEntry::Choice kOnDeviceWebSpeechSmallExpertModelChoices[] = {
     {flags_ui::kGenericExperimentChoiceDefault, "", ""},
     {flags_ui::kGenericExperimentChoiceEnabled, switches::kEnableFeatures,
      "OnDeviceWebSpeech,OnDeviceWebSpeechSmallExpertModel,"
-     "OptimizationGuideManifestBroker"}};
+     "OptimizationGuideManifestBroker"},
+    {"Enabled with polisher", switches::kEnableFeatures,
+     "OnDeviceWebSpeech,OnDeviceWebSpeechSmallExpertModel,"
+     "OnDeviceWebSpeechPolisherModel,OptimizationGuideManifestBroker"}};
 
 const FeatureEntry::FeatureParam kWalletApiPrivatePassesUrl[] = {
     {"wallet_pass_save_url", "https://wallet1ppasses.pa.googleapis.com"}};
@@ -4928,6 +4931,9 @@ const FeatureEntry::FeatureVariation kDictationVariations[] = {
 const FeatureEntry::Choice kDictationOnDeviceChoices[] = {
     {flags_ui::kGenericExperimentChoiceDefault, "", ""},
     {flags_ui::kGenericExperimentChoiceEnabled, switches::kEnableFeatures,
+     "DictationOnDeviceSetting,OnDeviceWebSpeechSmallExpertModel,"
+     "OnDeviceAiDefaultEnabled"},
+    {"Enabled with polisher", switches::kEnableFeatures,
      "DictationOnDeviceSetting,OnDeviceWebSpeechSmallExpertModel,"
      "OnDeviceWebSpeechPolisherModel,OnDeviceAiDefaultEnabled"}};
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
