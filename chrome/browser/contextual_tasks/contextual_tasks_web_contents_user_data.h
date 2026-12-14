@@ -262,6 +262,7 @@ class ContextualTasksWebContentsUserData
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
                               content::RenderFrameHost* new_host) override;
   void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
+  void WebContentsDestroyed() override;
 
   void HandleOnSubmitQueryRequest(std::string_view query_text = {});
   void HandleOpenLinkInSidePanelMode(std::string_view url);
@@ -462,6 +463,10 @@ class ContextualTasksWebContentsUserData
   // Returns the delayed tabs in `session_handle` to upload on submit.
   std::vector<int32_t> GetPendingDelayedTabs(
       contextual_search::ContextualSearchSessionHandle& session_handle);
+  // Returns true once the `WebContents` begins teardown (`IsBeingDestroyed()`)
+  // or after `WebContentsObserver::ResetWebContents()` clears `web_contents()`
+  // ahead of `SupportsUserData::~SupportsUserData()`.
+  bool IsWebContentsBeingDestroyed() const;
   // Marks `pending_submit_` as contextualized once `query_contextualizer_`
   // finishes and attempts to complete the submission.
   void OnSubmitQueryContextualized();
