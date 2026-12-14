@@ -8,8 +8,10 @@
 #include <optional>
 
 #include "base/memory/scoped_refptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/web/web_range.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
@@ -35,6 +37,7 @@
 #include "third_party/blink/renderer/core/paint/paint_info.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
+#include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -1834,6 +1837,38 @@ TEST_F(FrameSelectionBidiTest, ModifyOverridesAffinityAtBidiBoundary) {
   }
   EXPECT_TRUE(found_same_level_move || found_level_transition)
       << "Should have observed at least one bidi-aware affinity override";
+}
+
+// A user selection of the range that script selected is not a script
+// selection, even though the selection doesn't change.
+TEST_F(FrameSelectionTest, UserSelectionOfScriptSelectedRange) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyContent("<div id=d contenteditable>hello</div>");
+  ClassicScript::CreateUnspecifiedScript(
+      "d.focus(); getSelection().selectAllChildren(d);")
+      ->RunScript(GetDocument().domWindow());
+  EXPECT_TRUE(Selection().IsSetByScript());
+  const SelectionInDomTree script_selection =
+      Selection().GetSelectionInDomTree();
+
+  // Outside script, e.g. `WebLocalFrameImpl::SelectRange()`.
+  Selection().SetSelection(script_selection,
+                           SetSelectionOptions::Builder()
+                               .SetIsDirectional(Selection().IsDirectional())
+                               .Build());
+  EXPECT_EQ(script_selection, Selection().GetSelectionInDomTree());
+  EXPECT_FALSE(Selection().IsSetByScript());
+}
+
+TEST_F(FrameSelectionTest, ScriptSelectionWithKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kPrimarySelectionIgnoresScript);
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  SetBodyContent("<div id=d contenteditable>hello</div>");
+  ClassicScript::CreateUnspecifiedScript(
+      "d.focus(); getSelection().selectAllChildren(d);")
+      ->RunScript(GetDocument().domWindow());
+  EXPECT_FALSE(Selection().IsSetByScript());
 }
 
 }  // namespace blink

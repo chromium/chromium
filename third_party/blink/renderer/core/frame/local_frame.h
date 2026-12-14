@@ -496,7 +496,8 @@ class CORE_EXPORT LocalFrame final
   void TextSelectionChanged(const String& selection_text,
                             uint32_t offset,
                             const gfx::Range& range,
-                            bool has_selection) const;
+                            bool has_selection,
+                            bool set_by_script) const;
 
   PositionWithAffinityTemplate<EditingAlgorithm<NodeTraversal>>
   PositionForPoint(const PhysicalOffset& frame_point);

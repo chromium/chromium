@@ -916,7 +916,8 @@ TEST_F(RenderWidgetHostViewMacTest, MouseExitAfterMouseDownWithoutMouseUp) {
 TEST_F(RenderWidgetHostViewMacTest, NSTextInputClientConformance) {
   EXPECT_NSEQ(NSMakeRange(0, 0), rwhv_cocoa_.selectedRange);
 
-  rwhv_mac_->SelectionChanged(u"llo, world!", 2, gfx::Range(5, 10));
+  rwhv_mac_->SelectionChanged(u"llo, world!", 2, gfx::Range(5, 10),
+                              /*set_by_script=*/false);
   EXPECT_NSEQ(NSMakeRange(5, 5), rwhv_cocoa_.selectedRange);
 
   NSRange actualRange = NSMakeRange(1u, 2u);
@@ -1127,7 +1128,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,
   gfx::Rect caret_rect(10, 11, 0, 10);
   gfx::Range caret_range(0, 0);
 
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -1147,7 +1149,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,
   // Caret moved.
   caret_rect = gfx::Rect(20, 11, 0, 10);
   caret_range = gfx::Range(1, 1);
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -1162,7 +1165,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,
 
   // Caret outside selection bounds.
   caret_range = gfx::Range(1, 2);
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(
       caret_rect, base::i18n::LEFT_TO_RIGHT, gfx::Rect(30, 11, 0, 10),
       base::i18n::LEFT_TO_RIGHT, gfx::Rect(), false);
@@ -1200,7 +1204,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest, UpdateCompositionNotSent) {
   gfx::Rect focus_rect(10, 11, 20, 10);
   gfx::Range caret_range(1, 2);
 
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     focus_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -1239,7 +1244,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,
   gfx::Rect focus_rect(10, 11, 50, 10);
   gfx::Range caret_range(2, 5);
 
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     focus_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -1286,7 +1292,8 @@ TEST_P(RenderWidgetHostViewMacCachedFirstRectTest,
   gfx::Rect focus_rect(10, 11, 50, 10);
   gfx::Range caret_range(1, 2);
 
-  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range);
+  rwhv_mac_->SelectionChanged(kDummyString, kDummyOffset, caret_range,
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     focus_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -2451,17 +2458,17 @@ TEST_F(RenderWidgetHostViewMacTest, SelectedText) {
   gfx::Range range(6, 11);
 
   // Send a valid selection for the word 'World'.
-  rwhv_mac_->SelectionChanged(sample_text, 0U, range);
+  rwhv_mac_->SelectionChanged(sample_text, 0U, range, /*set_by_script=*/false);
   EXPECT_EQ("world", selected_text());
 
   // Make the range cover some of the text and extend more.
   range.set_end(100);
-  rwhv_mac_->SelectionChanged(sample_text, 0U, range);
+  rwhv_mac_->SelectionChanged(sample_text, 0U, range, /*set_by_script=*/false);
   EXPECT_EQ("world!", selected_text());
 
   // Finally, send an empty range. This should clear the selected text.
   range.set_start(100);
-  rwhv_mac_->SelectionChanged(sample_text, 0U, range);
+  rwhv_mac_->SelectionChanged(sample_text, 0U, range, /*set_by_script=*/false);
   EXPECT_EQ("", selected_text());
 }
 
@@ -2900,7 +2907,8 @@ TEST_F(InputMethodMacTest, MaskedPasswordSelectionNotExposedToCocoa) {
 
   // Positive control: normal selection is exposed to Cocoa and Services.
   SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_TEXT);
-  tab_view()->SelectionChanged(u"public", 0, gfx::Range(0, 6));
+  tab_view()->SelectionChanged(u"public", 0, gfx::Range(0, 6),
+                               /*set_by_script=*/false);
   EXPECT_EQ(u"public", [cocoa_view selectedText]);
   EXPECT_NSEQ(cocoa_view,
               [cocoa_view validRequestorForSendType:NSPasteboardTypeString
@@ -2909,7 +2917,8 @@ TEST_F(InputMethodMacTest, MaskedPasswordSelectionNotExposedToCocoa) {
 
   // Focused password field: range is preserved, text and Services are blocked.
   SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_PASSWORD);
-  tab_view()->SelectionChanged(u"secret", 0, gfx::Range(0, 6));
+  tab_view()->SelectionChanged(u"secret", 0, gfx::Range(0, 6),
+                               /*set_by_script=*/false);
   EXPECT_TRUE([cocoa_view selectedText].empty());
   EXPECT_NSEQ(NSMakeRange(0, 6), cocoa_view.selectedRange);
   EXPECT_NSEQ(nil, [cocoa_view validRequestorForSendType:NSPasteboardTypeString
@@ -2928,7 +2937,8 @@ TEST_F(InputMethodMacTest, MaskedPasswordSelectionNotExposedToCocoa) {
   SetTextInputType(child_view_, ui::TEXT_INPUT_TYPE_PASSWORD);
   SetTextInputType(tab_view(), ui::TEXT_INPUT_TYPE_TEXT);
   delegate_.set_focused_widget(child_widget_.get());
-  child_view_->SelectionChanged(u"secret", 0, gfx::Range(0, 6));
+  child_view_->SelectionChanged(u"secret", 0, gfx::Range(0, 6),
+                                /*set_by_script=*/false);
   EXPECT_EQ(ui::TEXT_INPUT_TYPE_TEXT, cocoa_view.textInputType);
   EXPECT_TRUE([cocoa_view selectedText].empty());
   EXPECT_NSEQ(NSMakeRange(0, 6), cocoa_view.selectedRange);
@@ -3193,7 +3203,8 @@ TEST_F(InputMethodMacTest, TouchBarTextSuggestionsReplacement) {
   const std::u16string kOriginalString = u"abcxxxghi";
 
   // Change the selection once; requests completions from the spell checker.
-  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(3, 3));
+  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(3, 3),
+                               /*set_by_script=*/false);
 
   NSInteger firstSequenceNumber = spellChecker.lastAssignedSequenceNumber;
   SpellCheckerCompletionHandlerType firstCompletionHandler =
@@ -3203,7 +3214,8 @@ TEST_F(InputMethodMacTest, TouchBarTextSuggestionsReplacement) {
   EXPECT_EQ(0U, candidate_list_item().candidates.count);
 
   // Instead of replying right away, change the selection again!
-  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(5, 5));
+  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(5, 5),
+                               /*set_by_script=*/false);
 
   NSInteger secondSequenceNumber = spellChecker.lastAssignedSequenceNumber;
   SpellCheckerCompletionHandlerType secondCompletionHandler =
@@ -3249,7 +3261,8 @@ TEST_F(InputMethodMacTest, TouchBarTextSuggestionsNotRequestedForPasswords) {
   const std::u16string kOriginalString = u"abcxxxghi";
 
   // Change the selection once; completions should *not* be requested.
-  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(3, 3));
+  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range(3, 3),
+                               /*set_by_script=*/false);
 
   EXPECT_EQ(0U, spellChecker.lastAssignedSequenceNumber);
 }
@@ -3276,7 +3289,8 @@ TEST_F(InputMethodMacTest, TouchBarTextSuggestionsInvalidSelection) {
 
   const std::u16string kOriginalString = u"abcxxxghi";
 
-  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range::InvalidRange());
+  tab_view()->SelectionChanged(kOriginalString, 3, gfx::Range::InvalidRange(),
+                               /*set_by_script=*/false);
 
   NSInteger secondSequenceNumber = spellChecker.lastAssignedSequenceNumber;
   // If the selection changed to a bogus value, expect the machinery to have
@@ -3514,7 +3528,8 @@ TEST_F(RenderWidgetHostViewMacTest, GetFirstRectForRangeAsksRenderer) {
 
   // With the caret after "omw", the cached bounds for "omw" are the caret's.
   const gfx::Rect caret_rect(40, 10, 1, 20);
-  rwhv_mac_->SelectionChanged(u"omw", 0, gfx::Range(3, 3));
+  rwhv_mac_->SelectionChanged(u"omw", 0, gfx::Range(3, 3),
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);
@@ -3551,7 +3566,8 @@ TEST_F(RenderWidgetHostViewMacTest, GetFirstRectForRangeFallsBackToCachedRect) {
   rwhv_mac_->SetBounds(gfx::Rect(0, 0, 800, 600));
 
   const gfx::Rect caret_rect(40, 10, 1, 20);
-  rwhv_mac_->SelectionChanged(u"omw", 0, gfx::Range(3, 3));
+  rwhv_mac_->SelectionChanged(u"omw", 0, gfx::Range(3, 3),
+                              /*set_by_script=*/false);
   rwhv_mac_->SelectionBoundsChanged(caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     caret_rect, base::i18n::LEFT_TO_RIGHT,
                                     gfx::Rect(), false);

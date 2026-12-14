@@ -64,6 +64,7 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/page_visibility_state.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/widget/record_content_to_visible_time_request.mojom.h"
 #include "ui/accessibility/aura/aura_window_properties.h"
@@ -256,8 +257,13 @@ void WriteSelectionClipboard(TextInputManager* text_input_manager,
   }
   const TextInputManager::TextSelection* selection =
       text_input_manager->GetTextSelection(view);
-  // Don't publish the text of a password-like selection.
+  // Don't publish the text of a password-like selection. Like
+  // views::Textfield, only publish selections made by the user, not by script
+  // (e.g. inline autocompletion).
   if (selection && !selection->is_masked() &&
+      (!selection->set_by_script() ||
+       !base::FeatureList::IsEnabled(
+           blink::features::kPrimarySelectionIgnoresScript)) &&
       selection->selected_text().length()) {
     ui::ScopedClipboardWriter clipboard_writer(ui::ClipboardBuffer::kSelection);
     clipboard_writer.WriteText(selection->selected_text());
@@ -4329,7 +4335,8 @@ void RenderWidgetHostViewAura::OnTextSelectionChanged(
   // Focus may have changed, or `updated_view` may have been destroyed, inside
   // the IME callout. Only publish the focused view's own selection.
   focused_view = GetFocusedViewForTextSelection();
-  if (!weak_updated_view || weak_updated_view.get() != focused_view) {
+  if (!weak_updated_view || weak_updated_view.get() != focused_view ||
+      !IsShowing()) {
     return;
   }
 
@@ -4348,7 +4355,7 @@ void RenderWidgetHostViewAura::FlushPendingSelectionClipboard() {
   base::WeakPtr<RenderWidgetHostViewBase> view =
       std::exchange(pending_selection_clipboard_view_, nullptr);
   // Skip the write if focus moved to another frame during the drag.
-  if (view && view.get() == GetFocusedViewForTextSelection()) {
+  if (view && view.get() == GetFocusedViewForTextSelection() && IsShowing()) {
     WriteSelectionClipboard(GetTextInputManager(), view.get());
   }
 }

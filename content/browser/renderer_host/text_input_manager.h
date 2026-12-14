@@ -117,7 +117,8 @@ class CONTENT_EXPORT TextInputManager {
 
     void SetSelection(const std::u16string& text,
                       size_t offset,
-                      const gfx::Range& range);
+                      const gfx::Range& range,
+                      bool set_by_script);
 
     // Replaces every UTF-16 unit of the text with a mask character, keeping
     // the offset and range. Used for password-like fields.
@@ -127,6 +128,7 @@ class CONTENT_EXPORT TextInputManager {
     // placeholders of the original length (for range/IME bookkeeping). Callers
     // that should not export placeholders must check is_masked().
     const std::u16string& selected_text() const { return selected_text_; }
+    bool set_by_script() const { return set_by_script_; }
     size_t offset() const { return offset_; }
     const gfx::Range& range() const { return range_; }
     const std::u16string& text() const { return text_; }
@@ -152,6 +154,9 @@ class CONTENT_EXPORT TextInputManager {
     // Part of the text on the page which includes the highlighted text plus
     // possibly several characters before and after it.
     std::u16string text_;
+
+    // Whether script made the selection.
+    bool set_by_script_ = false;
   };
 
   TextInputManager();
@@ -283,7 +288,8 @@ class CONTENT_EXPORT TextInputManager {
   void SelectionChanged(RenderWidgetHostViewBase* view,
                         const std::u16string& text,
                         size_t offset,
-                        const gfx::Range& range);
+                        const gfx::Range& range,
+                        bool set_by_script);
 
   // Registers the given |view| for tracking its TextInputState. This is called
   // by any view which has updates in its TextInputState (whether tab's RWHV or

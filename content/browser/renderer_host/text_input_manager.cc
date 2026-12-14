@@ -555,10 +555,11 @@ void TextInputManager::ImeCompositionRangeChanged(
 void TextInputManager::SelectionChanged(RenderWidgetHostViewBase* view,
                                         const std::u16string& text,
                                         size_t offset,
-                                        const gfx::Range& range) {
+                                        const gfx::Range& range,
+                                        bool set_by_script) {
   CHECK(IsRegistered(view), base::NotFatalUntil::M153);
   ViewState& view_state = view_map_.at(view);
-  view_state.text_selection.SetSelection(text, offset, range);
+  view_state.text_selection.SetSelection(text, offset, range, set_by_script);
   if (view_state.is_password_like) {
     view_state.text_selection.MaskText();
   }
@@ -794,9 +795,11 @@ TextInputManager::TextSelection::~TextSelection() = default;
 
 void TextInputManager::TextSelection::SetSelection(const std::u16string& text,
                                                    size_t offset,
-                                                   const gfx::Range& range) {
+                                                   const gfx::Range& range,
+                                                   bool set_by_script) {
   is_masked_ = false;
   text_ = text;
+  set_by_script_ = set_by_script;
   range_.set_start(range.start());
   range_.set_end(range.end());
   offset_ = offset;

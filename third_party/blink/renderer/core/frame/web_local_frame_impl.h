@@ -748,6 +748,9 @@ class CORE_EXPORT WebLocalFrameImpl final
   // Returns whether we should perform compositor warm-up.
   bool ShouldWarmUpCompositor();
 
+  // Whether the current selection was made by script rather than by the user.
+  bool IsSelectionSetByScript();
+
   raw_ptr<WebLocalFrameClient, UnprotectedInRelease | DanglingUntriaged>
       client_;
 
@@ -828,6 +831,7 @@ class CORE_EXPORT WebLocalFrameImpl final
   // could correspond to a substring of `selection_text_`; see above).
   gfx::Range selection_range_ = gfx::Range::InvalidRange();
   bool has_selection_ = false;
+  bool selection_set_by_script_ = false;
 
   // All the registered observers. Reentrancy is allowed because an observer
   // callback (e.g. WillSendSubmitEvent) can trigger Blink operations that log

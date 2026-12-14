@@ -597,10 +597,14 @@ interface LocalFrameHost {
   // `<img>` without `alt` text) can produce an empty `text` and `range` while
   // `has_selection` is true, whereas a collapsed caret in a non-empty editable
   // element sends non-empty surrounding `text` while `has_selection` is false.
+  // `set_by_script` is true when script made the selection (e.g. `select()`),
+  // in which case it shouldn't be written to the platform's selection
+  // clipboard.
   TextSelectionChanged(mojo_base.mojom.BigString16 text,
                        uint32 offset,
                        gfx.mojom.Range range,
-                       bool has_selection);
+                       bool has_selection,
+                       bool set_by_script);
 
   // Show a popup menu using native controls on Mac or Android.
   // The popup menu is hidden when the mojo channel is closed.

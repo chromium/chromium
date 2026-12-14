@@ -1077,6 +1077,7 @@ void SelectionController::SetNonDirectionalSelectionIfNeeded(
 
   // If selection has not changed we do not clear editing style.
   if (selection_remains_the_same) {
+    Selection().UpdateIsSetByScript(/*selection_unchanged=*/true);
     return;
   }
   Selection().SetSelection(
@@ -1149,6 +1150,7 @@ bool SelectionController::HandleDoubleClick(
     // began_selecting_text_ to prevent HandleMouseReleaseEvent
     // from setting caret selection.
     selection_state_ = SelectionState::kExtendedSelection;
+    Selection().UpdateIsSetByScript(/*selection_unchanged=*/true);
     return true;
   }
   if (!SelectClosestWordFromMouseEvent(&event.Event(),

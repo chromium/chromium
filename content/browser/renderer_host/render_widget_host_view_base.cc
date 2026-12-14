@@ -173,9 +173,11 @@ bool RenderWidgetHostViewBase::EvictIfInBackForwardCache(uint64_t reason) {
 
 void RenderWidgetHostViewBase::SelectionChanged(const std::u16string& text,
                                                 size_t offset,
-                                                const gfx::Range& range) {
+                                                const gfx::Range& range,
+                                                bool set_by_script) {
   if (GetTextInputManager())
-    GetTextInputManager()->SelectionChanged(this, text, offset, range);
+    GetTextInputManager()->SelectionChanged(this, text, offset, range,
+                                            set_by_script);
 }
 
 gfx::Size RenderWidgetHostViewBase::GetRequestedRendererSize() {

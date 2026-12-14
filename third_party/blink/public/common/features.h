@@ -1444,6 +1444,11 @@ BLINK_COMMON_EXPORT extern const char
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
     kPrerender2EarlyDocumentLifecycleUpdate);
 
+// When enabled, selections made by script (e.g. `select()`) aren't written to
+// the PRIMARY selection clipboard on Linux. Kill switch for
+// https://crbug.com/591676472.
+BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kPrimarySelectionIgnoresScript);
+
 // If set, HTMLDocumentParser processes data immediately rather than after a
 // delay. This is further controlled by the feature params starting with the
 // same name. Also note that this only applies to uses that are normally

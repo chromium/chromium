@@ -9118,7 +9118,8 @@ TEST_F(InputMethodStateAuraTest, GetSelectedText) {
   for (auto index : active_view_sequence_) {
     render_widget_host_delegate()->set_focused_widget(
         RenderWidgetHostImpl::From(views_[index]->GetRenderWidgetHost()));
-    views_[index]->SelectionChanged(text, offset, selection_range);
+    views_[index]->SelectionChanged(text, offset, selection_range,
+                                    /*set_by_script=*/false);
     std::u16string expected_text = text.substr(
         selection_range.GetMin() - offset, selection_range.length());
 
@@ -9273,7 +9274,8 @@ TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboard) {
     // Change the selection of the currently focused widget. It suffices to just
     // call the method on the view.
     std::u16string expected_text = base::ASCIIToUTF16(texts[index]);
-    views_[index]->SelectionChanged(expected_text, 0U, gfx::Range(0, 5));
+    views_[index]->SelectionChanged(expected_text, 0U, gfx::Range(0, 5),
+                                    /*set_by_script=*/false);
 
     // Retrieve the selected text from clipboard and verify it is as expected.
     std::u16string result_text = ui::clipboard_test_util::ReadText(
@@ -9301,7 +9303,8 @@ TEST_F(InputMethodStateAuraTest, PasswordSelectionNotCopiedToClipboard) {
   ui::mojom::TextInputState password_state;
   password_state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
   views_[0]->TextInputStateChanged(password_state);
-  views_[0]->SelectionChanged(u"secret", 0U, gfx::Range(0, 6));
+  views_[0]->SelectionChanged(u"secret", 0U, gfx::Range(0, 6),
+                              /*set_by_script=*/false);
   EXPECT_TRUE(ui::clipboard_test_util::ReadText(clipboard,
                                                 ui::ClipboardBuffer::kSelection,
                                                 /*data_dst=*/nullptr)
@@ -9330,7 +9333,8 @@ TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboardOnMouseRelease) {
   aura::Env::GetInstance()->set_mouse_button_flags(ui::EF_LEFT_MOUSE_BUTTON);
 
   // Without capture, the selection is written immediately.
-  views_[0]->SelectionChanged(u"t", 0U, gfx::Range(0, 1));
+  views_[0]->SelectionChanged(u"t", 0U, gfx::Range(0, 1),
+                              /*set_by_script=*/false);
   EXPECT_EQ(u"t", read_selection());
 
   clipboard->Clear(ui::ClipboardBuffer::kSelection);
@@ -9338,8 +9342,10 @@ TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboardOnMouseRelease) {
       tab_view()->GetNativeView(), aura_test_helper_->GetContext(), gfx::Rect(),
       display::kInvalidDisplayId);
   tab_view()->GetNativeView()->SetCapture();
-  views_[0]->SelectionChanged(u"te", 0U, gfx::Range(0, 2));
-  views_[0]->SelectionChanged(u"text", 0U, gfx::Range(0, 4));
+  views_[0]->SelectionChanged(u"te", 0U, gfx::Range(0, 2),
+                              /*set_by_script=*/false);
+  views_[0]->SelectionChanged(u"text", 0U, gfx::Range(0, 4),
+                              /*set_by_script=*/false);
   EXPECT_TRUE(read_selection().empty());
 
   ui::MouseEvent release(ui::EventType::kMouseReleased, gfx::Point(),
@@ -9350,27 +9356,77 @@ TEST_F(InputMethodStateAuraTest, SelectedTextCopiedToClipboardOnMouseRelease) {
 
   // Losing capture mid-drag also flushes the deferred selection.
   tab_view()->GetNativeView()->SetCapture();
-  views_[0]->SelectionChanged(u"tex", 0U, gfx::Range(0, 3));
+  views_[0]->SelectionChanged(u"tex", 0U, gfx::Range(0, 3),
+                              /*set_by_script=*/false);
   EXPECT_EQ(u"text", read_selection());
   tab_view()->GetNativeView()->ReleaseCapture();
   EXPECT_EQ(u"tex", read_selection());
 
   // A selection change in an unfocused frame is not written.
-  views_[1]->SelectionChanged(u"stale", 0U, gfx::Range(0, 5));
+  views_[1]->SelectionChanged(u"stale", 0U, gfx::Range(0, 5),
+                              /*set_by_script=*/false);
   EXPECT_EQ(u"tex", read_selection());
 
   // The deferred selection is dropped if focus moves to another frame
   // mid-drag, and the newly focused frame's stale selection is not written.
   clipboard->Clear(ui::ClipboardBuffer::kSelection);
   tab_view()->GetNativeView()->SetCapture();
-  views_[0]->SelectionChanged(u"next", 0U, gfx::Range(0, 4));
+  views_[0]->SelectionChanged(u"next", 0U, gfx::Range(0, 4),
+                              /*set_by_script=*/false);
   render_widget_host_delegate()->set_focused_widget(
       RenderWidgetHostImpl::From(views_[1]->GetRenderWidgetHost()));
-  views_[0]->SelectionChanged(u"nexts", 0U, gfx::Range(0, 5));
+  views_[0]->SelectionChanged(u"nexts", 0U, gfx::Range(0, 5),
+                              /*set_by_script=*/false);
   tab_view()->OnMouseEvent(&release);
   EXPECT_TRUE(read_selection().empty());
   tab_view()->GetNativeView()->ReleaseCapture();
   aura::Env::GetInstance()->set_mouse_button_flags(0);
+}
+
+// Verifies that selections made by script are not written to the selection
+// clipboard, including after a mouse drag, unless the kill switch is disabled.
+TEST_F(InputMethodStateAuraTest, ScriptSelectionNotCopiedToClipboard) {
+  if (!ui::Clipboard::IsSupportedClipboardBuffer(
+          ui::ClipboardBuffer::kSelection)) {
+    return;
+  }
+
+  ui::Clipboard* clipboard = ui::TestClipboard::CreateForCurrentThread();
+  absl::Cleanup destroy_clipboard = [] {
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+  };
+  auto read_selection = [clipboard]() {
+    return ui::clipboard_test_util::ReadText(
+        clipboard, ui::ClipboardBuffer::kSelection, /*data_dst=*/nullptr);
+  };
+  for (auto index : active_view_sequence_) {
+    render_widget_host_delegate()->set_focused_widget(
+        RenderWidgetHostImpl::From(views_[index]->GetRenderWidgetHost()));
+    views_[index]->SelectionChanged(u"script", 0U, gfx::Range(0, 6),
+                                    /*set_by_script=*/true);
+    EXPECT_EQ(u"script", views_[index]->GetSelectedText());
+    EXPECT_TRUE(read_selection().empty());
+  }
+
+  render_widget_host_delegate()->set_focused_widget(
+      RenderWidgetHostImpl::From(views_[0]->GetRenderWidgetHost()));
+  aura::Env::GetInstance()->set_mouse_button_flags(ui::EF_LEFT_MOUSE_BUTTON);
+  aura::client::ParentWindowWithContext(
+      tab_view()->GetNativeView(), aura_test_helper_->GetContext(), gfx::Rect(),
+      display::kInvalidDisplayId);
+  tab_view()->GetNativeView()->SetCapture();
+  views_[0]->SelectionChanged(u"drag", 0U, gfx::Range(0, 4),
+                              /*set_by_script=*/true);
+  tab_view()->GetNativeView()->ReleaseCapture();
+  EXPECT_TRUE(read_selection().empty());
+  aura::Env::GetInstance()->set_mouse_button_flags(0);
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      blink::features::kPrimarySelectionIgnoresScript);
+  views_[0]->SelectionChanged(u"script", 0U, gfx::Range(0, 6),
+                              /*set_by_script=*/true);
+  EXPECT_EQ(u"script", read_selection());
 }
 
 // This test verifies that when any view on the page cancels an ongoing
@@ -9580,7 +9636,8 @@ TEST_F(RenderWidgetHostViewAuraInputMethodTest, OnCaretBoundsChanged) {
   GetInputMethod()->SetFocusedTextInputClient(parent_view_);
   GetInputMethod()->AddObserver(this);
 
-  parent_view_->SelectionChanged(std::u16string(), 0, gfx::Range());
+  parent_view_->SelectionChanged(std::u16string(), 0, gfx::Range(),
+                                 /*set_by_script=*/false);
   EXPECT_EQ(parent_view_, text_input_client_);
 
   text_input_client_ = nullptr;

@@ -10377,9 +10377,16 @@ void RenderFrameHostImpl::FocusedElementChanged(
 void RenderFrameHostImpl::TextSelectionChanged(const std::u16string& text,
                                                uint32_t offset,
                                                const gfx::Range& range,
-                                               bool has_selection) {
+                                               bool has_selection,
+                                               bool set_by_script) {
+  // `has_selection_` is updated even when inactive because the renderer
+  // doesn't resend the selection on activation. Selections in prerendered or
+  // bfcached pages aren't visible to the user though, so don't forward them.
   has_selection_ = has_selection;
-  GetRenderWidgetHost()->SelectionChanged(text, offset, range);
+  if (!IsActive()) {
+    return;
+  }
+  GetRenderWidgetHost()->SelectionChanged(text, offset, range, set_by_script);
 
   // The `text` parameter contains the surrounding text of the selection, and
   // `offset` is the offset of the surrounding text in the full text.

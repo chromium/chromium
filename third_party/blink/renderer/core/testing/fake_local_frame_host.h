@@ -124,7 +124,8 @@ class FakeLocalFrameHost : public mojom::blink::LocalFrameHost {
   void TextSelectionChanged(const String& text,
                             uint32_t offset,
                             const gfx::Range& range,
-                            bool has_selection) override;
+                            bool has_selection,
+                            bool set_by_script) override;
   void ShowPopupMenu(
       mojo::PendingRemote<mojom::blink::PopupMenuClient> popup_client,
       const gfx::Rect& bounds,

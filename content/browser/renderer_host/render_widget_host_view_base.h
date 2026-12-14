@@ -302,9 +302,11 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
   // The following methods can be overridden by derived classes.
 
   // Notifies the View that the renderer text selection has changed.
+  // `set_by_script` is true when script made the selection.
   virtual void SelectionChanged(const std::u16string& text,
                                 size_t offset,
-                                const gfx::Range& range);
+                                const gfx::Range& range,
+                                bool set_by_script);
 
   // Called on the outermost root view when the focused widget changes so that
   // touch selection state belonging to an unfocused widget can be cleared.

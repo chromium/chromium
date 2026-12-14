@@ -17395,13 +17395,16 @@ class TestTextSelectionChangedLocalFrameHost : public FakeLocalFrameHost {
     uint32_t offset;
     gfx::Range range;
     bool has_selection;
+    bool set_by_script;
   };
 
   void TextSelectionChanged(const String& text,
                             uint32_t offset,
                             const gfx::Range& range,
-                            bool has_selection) override {
-    updates_.push_back(SelectionUpdate{text, offset, range, has_selection});
+                            bool has_selection,
+                            bool set_by_script) override {
+    updates_.push_back(
+        SelectionUpdate{text, offset, range, has_selection, set_by_script});
   }
 
   const Vector<SelectionUpdate>& updates() const { return updates_; }
@@ -17464,6 +17467,7 @@ TEST_F(WebFrameSelectionSyncTest, DidChangeSelectionSyncsAndDeduplicates) {
   EXPECT_EQ(frame_host().updates()[0].offset, 0u);
   EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(6, 11));
   EXPECT_TRUE(frame_host().updates()[0].has_selection);
+  EXPECT_TRUE(frame_host().updates()[0].set_by_script);
 
   // Repeated non-forced sync with identical selection is deduplicated.
   frame_host().ClearUpdates();
@@ -17510,6 +17514,54 @@ TEST_F(WebFrameSelectionSyncTest,
   EXPECT_EQ(last.offset, 0u);
   EXPECT_EQ(last.range, gfx::Range(0, 5));
   EXPECT_TRUE(last.has_selection);
+  EXPECT_TRUE(last.set_by_script);
+}
+
+TEST_F(WebFrameSelectionSyncTest,
+       SetByScriptResyncsUnchangedUserSelectionAndEditContext) {
+  InitializeWithHtml(
+      "<input id='target' value='hello'><div id='editor' tabindex='0'></div>");
+  main_frame()->ExecuteScript(
+      WebScriptSource(WebString("document.getElementById('target').focus();")));
+  RunPendingTasks();
+  frame_host().ClearUpdates();
+
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("document.getElementById('target').setSelectionRange(0, 5);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(0, 5));
+  EXPECT_TRUE(frame_host().updates()[0].set_by_script);
+
+  // User selecting the exact same range resyncs with set_by_script = false.
+  frame_host().ClearUpdates();
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteCommand(WebString("SelectAll"));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_EQ(frame_host().updates().size(), 1u);
+  EXPECT_EQ(frame_host().updates()[0].range, gfx::Range(0, 5));
+  EXPECT_FALSE(frame_host().updates()[0].set_by_script);
+
+  // EditContext updateSelection() while handling input is not set_by_script.
+  frame_host().ClearUpdates();
+  widget()->SetHandlingInputEvent(true);
+  main_frame()->ExecuteScript(WebScriptSource(
+      WebString("const el = document.getElementById('editor');"
+                "const ec = new EditContext({text: 'hello world'});"
+                "el.editContext = ec;"
+                "el.focus();"
+                "ec.updateSelection(0, 5);")));
+  widget()->SetHandlingInputEvent(false);
+  RunPendingTasks();
+
+  ASSERT_FALSE(frame_host().updates().empty());
+  EXPECT_EQ(frame_host().updates().back().range, gfx::Range(0, 5));
+  EXPECT_FALSE(frame_host().updates().back().set_by_script);
 }
 
 TEST_F(WebFrameSelectionSyncTest,

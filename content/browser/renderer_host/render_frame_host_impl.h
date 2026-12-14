@@ -2467,7 +2467,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void TextSelectionChanged(const std::u16string& text,
                             uint32_t offset,
                             const gfx::Range& range,
-                            bool has_selection) override;
+                            bool has_selection,
+                            bool set_by_script) override;
   void ShowPopupMenu(
       mojo::PendingRemote<blink::mojom::PopupMenuClient> popup_client,
       const gfx::Rect& bounds,

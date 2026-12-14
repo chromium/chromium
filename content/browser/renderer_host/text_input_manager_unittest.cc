@@ -967,7 +967,8 @@ TEST_F(TextInputManagerTest, PasswordSelectionIsMasked) {
   state.type = ui::TEXT_INPUT_TYPE_PASSWORD;
   manager->UpdateTextInputState(view, state);
   EXPECT_FALSE(manager->IsViewSelectionMasked(view));
-  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6));
+  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6),
+                            /*set_by_script=*/false);
 
   EXPECT_TRUE(manager->IsViewSelectionMasked(view));
   EXPECT_EQ(manager->GetTextSelection(view)->selected_text(),
@@ -998,7 +999,8 @@ TEST_F(TextInputManagerTest, SelectionBeforePasswordStateIsMasked) {
       observation(&observer);
   observation.Observe(manager);
 
-  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6));
+  manager->SelectionChanged(view, u"secret", 0u, gfx::Range(0, 6),
+                            /*set_by_script=*/false);
   EXPECT_EQ(view->GetSelectedText(), u"secret");
 
   ui::mojom::TextInputState state;
@@ -1055,7 +1057,8 @@ TEST_F(TextInputManagerTest, OtherActiveViewDoesNotUnmaskSelection) {
   } observer(web_contents());
 
   static_cast<blink::mojom::LocalFrameHost*>(child_rfh)->TextSelectionChanged(
-      u"secret", 0u, gfx::Range(0, 6), /*has_selection=*/true);
+      u"secret", 0u, gfx::Range(0, 6), /*has_selection=*/true,
+      /*set_by_script=*/false);
   EXPECT_TRUE(child_view->GetSelectedText().empty());
   EXPECT_TRUE(observer.last_selected_text.empty());
 }

@@ -70,8 +70,10 @@
 #include "third_party/blink/renderer/core/editing/visible_selection.h"
 #include "third_party/blink/renderer/core/editing/visible_units.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -343,9 +345,13 @@ bool FrameSelection::SetSelectionDeprecated(
       selection_editor_->GetSelectionInDomTree();
   const bool is_changed = old_selection_in_dom_tree != new_selection;
   const bool should_show_handle = options.ShouldShowHandle();
-  if (!is_changed && is_handle_visible_ == should_show_handle &&
-      is_directional_ == options.IsDirectional())
+  const bool is_unchanged = !is_changed &&
+                            is_handle_visible_ == should_show_handle &&
+                            is_directional_ == options.IsDirectional();
+  UpdateIsSetByScript(is_unchanged);
+  if (is_unchanged) {
     return false;
+  }
   Document& current_document = GetDocument();
   if (is_changed) {
     AssertUserSelection(new_selection, options);
@@ -360,6 +366,20 @@ bool FrameSelection::SetSelectionDeprecated(
 
   DCHECK_EQ(current_document, GetDocument());
   return true;
+}
+
+void FrameSelection::UpdateIsSetByScript(bool selection_unchanged) {
+  if (!IsAvailable() ||
+      !base::FeatureList::IsEnabled(features::kPrimarySelectionIgnoresScript)) {
+    return;
+  }
+  const bool was_set_by_script = is_set_by_script_;
+  // Assume that script is running if the isolate is in a context.
+  is_set_by_script_ = GetDocument().GetAgent().isolate()->InContext();
+  // A changed selection is synced by `Editor::RespondToChangedSelection()`.
+  if (selection_unchanged && was_set_by_script && !is_set_by_script_) {
+    frame_->GetEditor().SyncSelection(SyncCondition::kNotForced);
+  }
 }
 
 void FrameSelection::DidSetSelectionDeprecated(
@@ -627,6 +647,9 @@ bool FrameSelection::Modify(SelectionModifyAlteration alter,
   }
 
   if (!modified) {
+    if (alter == SelectionModifyAlteration::kExtend) {
+      UpdateIsSetByScript(/*selection_unchanged=*/true);
+    }
     if (set_selection_by == SetSelectionBy::kSystem)
       return false;
     // If spatial navigation enabled, focus navigator will move focus to
@@ -859,6 +882,7 @@ void FrameSelection::DidAttachDocument(Document* document) {
 
 void FrameSelection::ContextDestroyed() {
   granularity_ = TextGranularity::kCharacter;
+  is_set_by_script_ = false;
 
   layout_selection_->ContextDestroyed();
   selection_editor_->ContextDestroyed();

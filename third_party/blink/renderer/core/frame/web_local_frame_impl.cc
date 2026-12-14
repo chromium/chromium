@@ -832,6 +832,7 @@ void WebLocalFrameImpl::Close(DetachReason detach_reason) {
   selection_text_offset_ = 0;
   selection_range_ = gfx::Range::InvalidRange();
   has_selection_ = false;
+  selection_set_by_script_ = false;
 
   if (dev_tools_agent_) {
     dev_tools_agent_.Clear();
@@ -1609,6 +1610,23 @@ bool WebLocalFrameImpl::HasSelection() const {
   return GetFrame()->Selection().ComputeVisibleSelectionInDomTree().IsRange();
 }
 
+bool WebLocalFrameImpl::IsSelectionSetByScript() {
+  // Plugins keep their own selection.
+  if (GetFrame()->GetWebPluginContainer()) {
+    return false;
+  }
+  // `EditContext` editors apply user selections from script too
+  // (`updateSelection()`), so treat their selections as user selections only
+  // while handling user input.
+  if (GetFrame()->GetInputMethodController().GetActiveEditContext()) {
+    WebFrameWidgetImpl* widget = LocalRootFrameWidget();
+    return (!widget || (!widget->HandlingInputEvent() &&
+                        !widget->HandlingSelectRange())) &&
+           !LocalFrame::HasTransientUserActivation(GetFrame());
+  }
+  return GetFrame()->Selection().IsSetByScript();
+}
+
 WebRange WebLocalFrameImpl::SelectionRange() const {
   // TODO(editing-dev): The use of UpdateStyleAndLayout
   // needs to be audited.  See http://crbug.com/590369 for more details.
@@ -1672,8 +1690,13 @@ WebString WebLocalFrameImpl::SelectionAsMarkup() const {
 void WebLocalFrameImpl::TextSelectionChanged(const WebString& selection_text,
                                              uint32_t offset,
                                              const gfx::Range& range) {
-  GetFrame()->TextSelectionChanged(selection_text, offset, range,
-                                   HasSelection());
+  const bool has_selection = HasSelection();
+  if (!GetFrame()) {
+    return;
+  }
+  // Called by embedders/plugins (e.g. PDF), not page script.
+  GetFrame()->TextSelectionChanged(selection_text, offset, range, has_selection,
+                                   /*set_by_script=*/false);
 }
 
 void WebLocalFrameImpl::DidChangeSelection(bool is_selection_empty,
@@ -1768,18 +1791,22 @@ void WebLocalFrameImpl::SyncSelectionIfRequired(SyncCondition force_sync) {
     return;
   }
 
+  const bool set_by_script = IsSelectionSetByScript();
+
   // Sometimes we get repeated DidChangeSelection calls when the selection
   // hasn't actually changed. We don't want to report these because it will
   // cause us to continually claim the X clipboard.
   if (force_sync == SyncCondition::kForced ||
       selection_text_offset_ != offset || selection_range_ != range ||
-      selection_text_ != text || has_selection_ != has_selection) {
+      selection_text_ != text || has_selection_ != has_selection ||
+      selection_set_by_script_ != set_by_script) {
     selection_text_ = text;
     selection_text_offset_ = offset;
     selection_range_ = range;
     has_selection_ = has_selection;
+    selection_set_by_script_ = set_by_script;
     GetFrame()->TextSelectionChanged(text, base::checked_cast<uint32_t>(offset),
-                                     range, has_selection);
+                                     range, has_selection, set_by_script);
   }
   if (WebFrameWidgetImpl* widget = LocalRootFrameWidget()) {
     widget->UpdateSelectionBounds();

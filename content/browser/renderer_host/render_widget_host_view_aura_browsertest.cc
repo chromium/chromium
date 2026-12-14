@@ -37,15 +37,22 @@
 #include "content/shell/common/shell_switches.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/switches.h"
 #include "ui/aura/client/focus_change_observer.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
 #include "ui/aura/window_tree_host.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/test/clipboard_test_util.h"
+#include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/display/screen.h"
 #include "ui/events/event_handler.h"
 #include "ui/events/event_utils.h"
+#include "ui/events/keycodes/dom/dom_code.h"
+#include "ui/events/keycodes/dom/dom_key.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -55,7 +62,6 @@
 #include "content/browser/renderer_host/legacy_render_widget_host_win.h"
 #include "ui/aura/client/cursor_client.h"
 #include "ui/base/ui_base_features.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/wm/core/cursor_manager.h"
 #endif
 
@@ -1185,6 +1191,64 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewAuraTeardownEventTest,
 
   aura_view->Shutdown();
   EXPECT_TRUE(focus_observer_cleared);
+}
+
+// Verifies that a selection made by script while handling a key event (e.g.
+// inline autocompletion) is not written to the selection clipboard, while a
+// selection made by the user is, even if it selects the same range.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewAuraBrowserTest,
+                       ScriptSelectionNotWrittenToSelectionClipboard) {
+  if (!ui::Clipboard::IsSupportedClipboardBuffer(
+          ui::ClipboardBuffer::kSelection)) {
+    GTEST_SKIP();
+  }
+  ui::Clipboard::DestroyClipboardForCurrentThread();
+  ui::Clipboard* clipboard = ui::TestClipboard::CreateForCurrentThread();
+  absl::Cleanup destroy_clipboard = [] {
+    ui::Clipboard::DestroyClipboardForCurrentThread();
+  };
+  auto read_selection = [clipboard] {
+    return ui::clipboard_test_util::ReadText(
+        clipboard, ui::ClipboardBuffer::kSelection, /*data_dst=*/nullptr);
+  };
+
+  WebContents* web_contents = shell()->web_contents();
+  ASSERT_TRUE(NavigateToURL(
+      shell(), GURL("data:text/html,<input id=i value='hello world'><script>"
+                    "i.onkeydown = e => {"
+                    "  if (e.key == 'a') {"
+                    "    i.setSelectionRange(6, 11);"
+                    "    e.preventDefault();"
+                    "  }"
+                    "};</script>")));
+  // The renderer drops input until the first frame is painted.
+  WaitForHitTestData(web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(ExecJs(web_contents, "i.focus(); i.setSelectionRange(0, 0);"));
+
+  SimulateKeyPress(web_contents, ui::DomKey::FromCharacter('a'),
+                   ui::DomCode::US_A, ui::VKEY_A, /*control=*/false,
+                   /*shift=*/false, /*alt=*/false, /*command=*/false);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return GetRenderWidgetHostView()->GetSelectedText() == u"world";
+  }));
+  EXPECT_TRUE(read_selection().empty());
+
+  // The user selecting the same range again doesn't change the selection, but
+  // still makes it a user selection.
+  SimulateKeyPress(web_contents, ui::DomKey::END, ui::DomCode::END,
+                   ui::VKEY_END, /*control=*/false, /*shift=*/true,
+                   /*alt=*/false, /*command=*/false);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return read_selection() == u"world"; }));
+
+  SimulateKeyPress(web_contents, ui::DomKey::HOME, ui::DomCode::HOME,
+                   ui::VKEY_HOME, /*control=*/false, /*shift=*/true,
+                   /*alt=*/false, /*command=*/false);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return GetRenderWidgetHostView()->GetSelectedText() != u"world";
+  }));
+  EXPECT_EQ(GetRenderWidgetHostView()->GetSelectedText(), read_selection());
+  EXPECT_FALSE(read_selection().empty());
 }
 
 }  // namespace content

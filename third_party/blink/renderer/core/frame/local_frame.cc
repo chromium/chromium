@@ -2103,9 +2103,10 @@ String LocalFrame::SelectedTextForClipboard() const {
 void LocalFrame::TextSelectionChanged(const String& selection_text,
                                       uint32_t offset,
                                       const gfx::Range& range,
-                                      bool has_selection) const {
+                                      bool has_selection,
+                                      bool set_by_script) const {
   GetLocalFrameHostRemote().TextSelectionChanged(selection_text, offset, range,
-                                                 has_selection);
+                                                 has_selection, set_by_script);
 }
 
 PositionWithAffinity LocalFrame::PositionForPoint(
