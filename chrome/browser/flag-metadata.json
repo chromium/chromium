@@ -1139,7 +1139,7 @@
   },
   { "name": "autofill-disable-bnpl-country-check-for-testing",
     "owners": [ "vinnypersky@google.com", "payments-autofill-team@google.com"],
-    "expiry_milestone": 155
+    "expiry_milestone": 166
   },
   {
     "name": "autofill-disable-wallet-direct-offers-locale-country-check-for-testing",
@@ -1196,7 +1196,7 @@
   {
     "name": "autofill-enable-bnpl-klarna-internationalization",
     "owners": [ "yishuil@google.com", "vinnypersky@google.com", "payments-autofill-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "autofill-enable-bottom-sheet-scan-card-and-fill",
@@ -1288,7 +1288,7 @@
   {
     "name": "autofill-enable-pay-now-pay-later-tabs",
     "owners": [ "wilsonlow@google.com", "payments-autofill-team@google.com" ],
-    "expiry_milestone": 160
+    "expiry_milestone": 166
   },
   {
     "name": "autofill-enable-resurrecting-payments-users",
