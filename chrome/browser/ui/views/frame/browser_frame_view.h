@@ -263,7 +263,7 @@ class BrowserFrameView : public views::FrameView {
 #endif  // BUILDFLAG(IS_WIN)
 
   // The BrowserWidget that owns this view.
-  const raw_ptr<BrowserWidget, DanglingUntriaged> browser_widget_;
+  const raw_ptr<BrowserWidget> browser_widget_;
 
   // The BrowserView hosted within `frame_`. Have to watch to reset this so it
   // doesn't dangle.
