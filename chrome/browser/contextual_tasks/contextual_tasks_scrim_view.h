@@ -8,6 +8,12 @@
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/views/controls/webview/webview.h"
 
+#if defined(USE_AURA)
+#include <memory>
+
+#include "ui/aura/window_occlusion_tracker.h"
+#endif
+
 namespace content {
 class BrowserContext;
 class WebContents;
@@ -41,6 +47,13 @@ class ContextualTasksScrimView : public views::WebView {
 
  private:
   bool is_showing_error_page_ = false;
+#if defined(USE_AURA)
+  // Excludes the scrim's native Aura window from `aura::WindowOcclusionTracker`
+  // so its opaque WebUI surface does not mark the underlying side-panel content
+  // `WebView` as `OCCLUDED` and suppress `DidFirstVisuallyNonEmptyPaint()`.
+  std::unique_ptr<aura::WindowOcclusionTracker::ScopedExclude>
+      occlusion_tracker_exclude_;
+#endif
 };
 
 }  // namespace contextual_tasks

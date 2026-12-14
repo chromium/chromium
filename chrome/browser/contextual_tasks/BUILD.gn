@@ -380,6 +380,9 @@ source_set("ui") {
       "//chrome/browser/ui/views/side_panel",
       "//components/infobars/core",
     ]
+    if (use_aura) {
+      public_deps += [ "//ui/aura" ]
+    }
   }
 
   if (enable_guest_view && !enable_extensions_core) {
@@ -613,6 +616,9 @@ source_set("ui_impl") {
       "//ui/views/controls/webview",
       "//url",
     ]
+    if (use_aura) {
+      deps += [ "//ui/aura" ]
+    }
   }
 
   if (enable_dice_support) {
@@ -824,6 +830,14 @@ if (!is_android) {
       "//ui/base/interaction:test_support",
       "//ui/webui/tracked_element",
     ]
+
+    if (use_aura) {
+      deps += [
+        "//chrome/browser/ui/views/interaction",
+        "//ui/aura",
+        "//ui/views/controls/webview",
+      ]
+    }
 
     if (enable_dice_support) {
       sources += [ "search_ai_mode_promo_tab_helper_browsertest.cc" ]

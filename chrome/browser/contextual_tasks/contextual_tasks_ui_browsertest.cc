@@ -100,6 +100,40 @@
 #include "ui/base/ui_base_switches.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 
+#if defined(USE_AURA)
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "base/callback_list.h"
+#include "base/command_line.h"
+#include "build/build_config.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_scrim_view.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/views/interaction/browser_elements_views.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/keyed_service.h"
+#include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/common/referrer.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
+#include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
+#include "ui/aura/window.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/widget/widget.h"
+#include "url/gurl.h"
+#if BUILDFLAG(IS_WIN)
+#include "ui/base/ui_base_features.h"
+#endif
+#endif
+
 namespace {
 
 const char kTestEmail[] = "test@example.com";
@@ -1972,4 +2006,273 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksToolbarPostRearchitectureBrowserTest,
   EXPECT_EQ(zoom::ZoomController::ZoomMode::ZOOM_MODE_DEFAULT,
             standalone_zoom_controller->zoom_mode());
 }
+
+#if defined(USE_AURA)
+class ContextualTasksScrimOcclusionBrowserTest : public InProcessBrowserTest {
+ public:
+  ContextualTasksScrimOcclusionBrowserTest() {
+    std::vector<base::test::FeatureRef> disabled_features;
+#if BUILDFLAG(IS_WIN)
+    // Disable Win32 top-level HWND occlusion tracking so unrelated windows
+    // from parallel `browser_tests` workers cannot mark this test's root
+    // window occluded, while keeping in-window Aura sibling occlusion active.
+    disabled_features.push_back(features::kCalculateNativeWinOcclusion);
+#endif
+    feature_list_.InitWithFeaturesAndParameters(
+        {{contextual_tasks::kContextualTasks, {}},
+         {contextual_tasks::kContextualTasksForceEntryPointEligibility, {}},
+         {contextual_tasks::kContextualTasksSidePanelRearchitecture, {}},
+         // Explicitly opt into task preservation on close so `Close()`/`Show()`
+         // reuses the cached task WebContents regardless of fieldtrial config.
+         {contextual_tasks::kContextualTasksEphemeralBrandedEntryPoint,
+          {{"ContextualTasksEntryPoint", "toolbar-ephemeral-branded"}}}},
+        disabled_features);
+  }
+
+  void SetUpInProcessBrowserTestFixture() override {
+    // Enable Aura occlusion backgrounding so occluded WebContents transition to
+    // `content::Visibility::OCCLUDED` and suspend painting, matching
+    // production. Mutate the command line here while still single-threaded,
+    // after `BrowserTestBase::SetUp()` adds the switch and before
+    // `ContentMain()` launches background threads.
+    base::CommandLine::ForCurrentProcess()->RemoveSwitch(
+        switches::kDisableBackgroundingOccludedWindowsForTesting);
+    create_services_subscription_ =
+        BrowserContextDependencyManager::GetInstance()
+            ->RegisterCreateServicesCallbackForTesting(
+                base::BindRepeating([](content::BrowserContext* context) {
+                  AimEligibilityServiceFactory::GetInstance()
+                      ->SetTestingFactory(
+                          context,
+                          base::BindRepeating([](content::BrowserContext* ctx)
+                                                  -> std::unique_ptr<
+                                                      KeyedService> {
+                            Profile* profile = Profile::FromBrowserContext(ctx);
+                            auto service = std::make_unique<
+                                testing::NiceMock<MockAimEligibilityService>>(
+                                *profile->GetPrefs(),
+                                TemplateURLServiceFactory::GetForProfile(
+                                    profile),
+                                profile->GetDefaultStoragePartition()
+                                    ->GetURLLoaderFactoryForBrowserProcess(),
+                                IdentityManagerFactory::GetForProfile(profile));
+                            // Treat test `/search` URLs as non-AI search
+                            // results pages on an allowed host so they commit
+                            // in the side panel and trigger the ghost loader.
+                            ON_CALL(*service, IsAimUrl(_, _))
+                                .WillByDefault(testing::Return(false));
+                            return service;
+                          }));
+                }));
+  }
+
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("www.google.com", "127.0.0.1");
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  base::CallbackListSubscription create_services_subscription_;
+  gfx::ScopedAnimationDurationScaleMode zero_duration_mode_{
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION};
+};
+
+IN_PROC_BROWSER_TEST_F(ContextualTasksScrimOcclusionBrowserTest,
+                       GhostLoaderScrimDoesNotOccludeContentWebView) {
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  net::EmbeddedTestServer::ServerCertificateConfig cert_config;
+  cert_config.dns_names = {"www.google.com"};
+  https_server.SetSSLConfig(cert_config);
+
+  // Hold `/hung-image` open so the navigation paints its document body without
+  // reaching `DidStopLoading()`, verifying that `DidFirstVisuallyNonEmptyPaint`
+  // dismisses the ghost loader while the page is still loading.
+  auto hung_image =
+      std::make_unique<net::test_server::ControllableHttpResponse>(
+          &https_server, "/hung-image");
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (!request.relative_url.starts_with("/search")) {
+          return nullptr;
+        }
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content_type("text/html");
+        if (request.relative_url.find("q=initial") != std::string::npos) {
+          response->set_content(
+              "<!DOCTYPE html><html><body>Initial</body></html>");
+          return response;
+        }
+        // Emit >200 visible characters so Blink exceeds
+        // `kVisualCharacterThreshold` and fires
+        // `DidFirstVisuallyNonEmptyPaint()` while `/hung-image` is still open.
+        response->set_content(
+            "<!DOCTYPE html><html><body style='background:#ffffff'>"
+            "<h1>Side panel results</h1><p>" +
+            std::string(300, 'a') +
+            "</p><img src='/hung-image'></body></html>");
+        return response;
+      }));
+  ASSERT_TRUE(https_server.Start());
+
+  browser()->GetWindow()->SetBounds(gfx::Rect(0, 0, 1200, 800));
+
+  auto* service =
+      contextual_tasks::ContextualTasksUiServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  auto* tab = TabListInterface::From(browser())->GetActiveTab();
+  service->InitSidePanelWithGhostLoader(browser(), tab, nullptr);
+
+  auto* panel_controller =
+      contextual_tasks::ContextualTasksPanelController::From(browser());
+  ASSERT_TRUE(panel_controller);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return panel_controller->IsPanelOpenForContextualTask(); }));
+
+  auto* web_view = BrowserElementsViews::From(browser())
+                       ->GetViewAs<contextual_tasks::ContextualTasksWebView>(
+                           kContextualTasksSidePanelWebViewElementId);
+  ASSERT_TRUE(web_view);
+  ASSERT_TRUE(web_view->scrim_view());
+  ASSERT_TRUE(web_view->content_web_view());
+
+  content::WebContents* scrim_contents = web_view->scrim_view()->web_contents();
+  content::WebContents* content_contents = web_view->web_contents();
+  ASSERT_TRUE(scrim_contents);
+  ASSERT_TRUE(content_contents);
+
+  // First navigate `content_contents` to an initial page while the ghost loader
+  // is hidden so `content_contents` has a live `RenderWidgetHostViewAura` and
+  // is actively visible and laid out in the side panel.
+  web_view->SetGhostLoaderVisible(false);
+  const GURL initial_url =
+      https_server.GetURL("www.google.com", "/search?q=initial");
+  content_contents->GetController().LoadURL(initial_url, content::Referrer(),
+                                            ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                                            std::string());
+  // Wait for `initial_url` to finish both loading and its first visually
+  // non-empty paint so its async paint IPC settles before showing the scrim.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content_contents->GetLastCommittedURL().GetQuery().find(
+               "q=initial") != std::string::npos &&
+           !content_contents->IsLoading() &&
+           content_contents->CompletedFirstVisuallyNonEmptyPaint() &&
+           content_contents->GetNativeView()->GetOcclusionState() ==
+               aura::Window::OcclusionState::VISIBLE &&
+           content_contents->GetVisibility() == content::Visibility::VISIBLE &&
+           content_contents->GetRenderWidgetHostView() &&
+           content_contents->GetRenderWidgetHostView()->IsShowing();
+  })) << "committed="
+      << content_contents->GetLastCommittedURL()
+      << " visible=" << content_contents->GetVisibleURL()
+      << " loading=" << content_contents->IsLoading()
+      << " painted=" << content_contents->CompletedFirstVisuallyNonEmptyPaint()
+      << " content_bounds=" << web_view->content_web_view()->bounds().ToString()
+      << " content_visible=" << content_contents->GetNativeView()->IsVisible()
+      << " content_occ="
+      << static_cast<int>(
+             content_contents->GetNativeView()->GetOcclusionState())
+      << " content_vis=" << static_cast<int>(content_contents->GetVisibility())
+      << " rwhv=" << content_contents->GetRenderWidgetHostView();
+
+  // Now show the ghost loader and wait until `ghost_loader.html` has committed
+  // an opaque compositor frame (`SetTransparent(false)` on its Aura window).
+  web_view->SetGhostLoaderVisible(true);
+  web_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(web_view->IsGhostLoaderVisible());
+  ASSERT_TRUE(content::WaitForLoadStop(scrim_contents));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    aura::Window* scrim_rwhv_window = scrim_contents->GetContentNativeView();
+    return scrim_rwhv_window && !scrim_rwhv_window->GetTransparent();
+  }));
+  web_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(web_view->IsGhostLoaderVisible());
+
+  // Even while the visually opaque ghost loader scrim covers
+  // `content_web_view_`, Aura's `WindowOcclusionTracker` must keep the
+  // underlying content window and `WebContents` visible so it can paint.
+  EXPECT_EQ(content_contents->GetNativeView()->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+  EXPECT_EQ(content_contents->GetVisibility(), content::Visibility::VISIBLE);
+  ASSERT_TRUE(content_contents->GetRenderWidgetHostView());
+  EXPECT_TRUE(content_contents->GetRenderWidgetHostView()->IsShowing());
+
+  // Navigate the side panel content to a search results URL whose subresource
+  // stays hung so `DidStopLoading()` cannot fire.
+  const GURL search_url = https_server.GetURL("www.google.com", "/search?q=a");
+  content_contents->GetController().LoadURL(search_url, content::Referrer(),
+                                            ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
+                                            std::string());
+  hung_image->WaitForRequest();
+
+  // Because `content_web_view_` stays unoccluded, Blink paints the document
+  // body and `DidFirstVisuallyNonEmptyPaint()` dismisses the ghost loader
+  // before `DidStopLoading()` fires.
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return !web_view->IsGhostLoaderVisible();
+  })) << "committed="
+      << content_contents->GetLastCommittedURL()
+      << " visible=" << content_contents->GetVisibleURL()
+      << " loading=" << content_contents->IsLoading()
+      << " painted=" << content_contents->CompletedFirstVisuallyNonEmptyPaint()
+      << " content_occ="
+      << static_cast<int>(
+             content_contents->GetNativeView()->GetOcclusionState())
+      << " content_vis=" << static_cast<int>(content_contents->GetVisibility());
+  EXPECT_NE(content_contents->GetLastCommittedURL().GetQuery().find("q=a"),
+            std::string::npos);
+  EXPECT_TRUE(content_contents->CompletedFirstVisuallyNonEmptyPaint());
+  EXPECT_TRUE(content_contents->IsLoading());
+  EXPECT_EQ(content_contents->GetNativeView()->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+  EXPECT_EQ(content_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Once the ghost loader is dismissed, the scrim window itself transitions to
+  // `HIDDEN` so its animations do not keep running offscreen.
+  EXPECT_EQ(scrim_contents->GetNativeView()->GetOcclusionState(),
+            aura::Window::OcclusionState::HIDDEN);
+
+  hung_image->Done();
+  ASSERT_TRUE(content::WaitForLoadStop(content_contents));
+
+  // Close and reopen the side panel so `ContextualTasksPanelHostDesktop`
+  // destroys the first `ContextualTasksScrimView` and reattaches the same
+  // cached scrim `WebContents` to a new view, verifying clean un-exclusion and
+  // re-exclusion.
+  panel_controller->Close();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !panel_controller->IsPanelOpenForContextualTask(); }));
+
+  panel_controller->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT,
+      /*use_no_animation=*/true);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    if (!panel_controller->IsPanelOpenForContextualTask()) {
+      return false;
+    }
+    auto* view = BrowserElementsViews::From(browser())
+                     ->GetViewAs<contextual_tasks::ContextualTasksWebView>(
+                         kContextualTasksSidePanelWebViewElementId);
+    return view && view->web_contents() == content_contents &&
+           content_contents->GetNativeView()->IsVisible();
+  }));
+  auto* reopened_web_view =
+      BrowserElementsViews::From(browser())
+          ->GetViewAs<contextual_tasks::ContextualTasksWebView>(
+              kContextualTasksSidePanelWebViewElementId);
+  ASSERT_TRUE(reopened_web_view);
+  ASSERT_TRUE(reopened_web_view->scrim_view());
+  EXPECT_EQ(reopened_web_view->scrim_view()->web_contents(), scrim_contents);
+
+  reopened_web_view->SetGhostLoaderVisible(true);
+  reopened_web_view->GetWidget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(reopened_web_view->IsGhostLoaderVisible());
+  EXPECT_EQ(content_contents->GetNativeView()->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+  EXPECT_EQ(content_contents->GetVisibility(), content::Visibility::VISIBLE);
+}
+#endif  // defined(USE_AURA)
 #endif  // !BUILDFLAG(IS_ANDROID)
