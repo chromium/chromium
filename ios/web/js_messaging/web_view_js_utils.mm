@@ -187,18 +187,7 @@ id NSObjectFromValueResult(const base::Value* value_result) {
 
 NSDictionary<NSString*, id>* NSDictionaryFromValue(
     const base::DictValue& dict) {
-  NSMutableDictionary<NSString*, id>* dictionary =
-      [[NSMutableDictionary alloc] init];
-
-  for (const auto pair : dict) {
-    NSString* key = base::SysUTF8ToNSString(pair.first);
-    id wk_result =
-        ::NSObjectFromValueResult(&pair.second, kMaximumParsingRecursionDepth);
-    if (wk_result) {
-      [dictionary setValue:wk_result forKey:key];
-    }
-  }
-  return dictionary;
+  return ::NSDictionaryFromValue(dict, kMaximumParsingRecursionDepth);
 }
 
 void ExecuteJavaScript(WKWebView* web_view,

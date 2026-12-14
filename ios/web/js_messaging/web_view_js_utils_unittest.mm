@@ -376,6 +376,29 @@ TEST_F(WebViewJsUtilsTest, NSDictionaryFromEmptyValue) {
   EXPECT_NSEQ(@{}, result);
 }
 
+// Tests that `NSDictionaryFromValue` stops converting nested dictionaries at
+// `kMaximumParsingRecursionDepth`.
+TEST_F(WebViewJsUtilsTest, NSDictionaryFromValueWithDepthCheck) {
+  // Build a dictionary nested deeper than `kMaximumParsingRecursionDepth`.
+  base::DictValue test_dict;
+  test_dict.Set("leaf", "value");
+  for (int i = 0; i < kMaximumParsingRecursionDepth + 2; ++i) {
+    base::DictValue wrapper;
+    wrapper.Set("key", std::move(test_dict));
+    test_dict = std::move(wrapper);
+  }
+
+  NSDictionary<NSString*, id>* result = web::NSDictionaryFromValue(test_dict);
+  NSDictionary* current_dictionary = result;
+  for (int current_depth = 0; current_depth <= kMaximumParsingRecursionDepth;
+       ++current_depth) {
+    ASSERT_TRUE(current_dictionary) << "Failed at depth " << current_depth;
+    current_dictionary =
+        base::apple::ObjCCast<NSDictionary>(current_dictionary[@"key"]);
+  }
+  EXPECT_FALSE(current_dictionary);
+}
+
 // Tests that NSObjectFromValueResult converts Value::Type::LIST to NSArray.
 TEST_F(WebViewJsUtilsTest, NSObjectFromListValueResult) {
   base::ListValue test_list;
