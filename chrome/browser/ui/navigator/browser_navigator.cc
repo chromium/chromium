@@ -82,6 +82,7 @@
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/base/scoped_time.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "url/url_constants.h"
@@ -211,7 +212,8 @@ BrowserWindowInterface* CreateNormalBrowserForNavigation(
   BrowserWindowCreateParams params(profile, user_gesture);
   params.should_trigger_session_restore = should_trigger_session_restore;
   return waap::CreateBrowserWindowAndRecordCreationSource(
-      std::move(params), waap::NewWindowCreationSource::kNavigation);
+      std::move(params), waap::NewWindowCreationSource::kNavigation,
+      ui::ScopedTime::GetCurrent(ui::kInputEventTime));
 }
 
 // Finds an existing Browser compatible with |profile|, making a new one if no

@@ -24,6 +24,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/metrics/statistics_recorder.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -38,6 +39,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "base/version_info/version_info.h"
 #include "build/build_config.h"
@@ -96,6 +98,9 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
+#include "chrome/browser/ui/waap/waap_ui_metrics_service.h"
+#include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-features.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
@@ -197,6 +202,7 @@
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/base/scoped_time.h"
 #include "ui/base/ui_base_types.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -3205,6 +3211,48 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenIncognitoNoneReferrer) {
 
   // Verify that the referrer on the page is "".
   ASSERT_EQ("", content::EvalJs(tab, "window.document.referrer;"));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest,
+                       OpenLinkInNewWindowRecordsFromTriggerMetric) {
+  constexpr char kFromTrigger[] =
+      "InitialWebUI.NewWindow.Navigation.WithExistingWindow."
+      "BrowserWindow.FirstPaint.FromTrigger3";
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL target_url = embedded_test_server()->GetURL("/title1.html");
+  GURL page("data:text/html,<a href='" + target_url.spec() + "'>link</a>");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page));
+
+  base::HistogramTester histogram_tester;
+  base::StatisticsRecorder::HistogramWaiter waiter(kFromTrigger);
+  WaapUIMetricsService::SkipStartupForTesting();
+
+  content::ContextMenuParams params;
+  params.page_url = page;
+  params.link_url = target_url;
+  auto menu = CreateContextMenuFromParams(params);
+
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
+  const base::TimeTicks trigger_time =
+      base::TimeTicks::Now() - base::Milliseconds(25);
+  {
+    ui::ScopedTime scoped_event_time(ui::kInputEventTime, trigger_time);
+    menu->ExecuteCommand(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW, 0);
+  }
+
+  BrowserWindowInterface* new_browser = browser_created_observer.Wait();
+  ASSERT_TRUE(new_browser);
+  auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
+  ASSERT_TRUE(manager);
+  EXPECT_EQ(waap::NewWindowCreationSource::kNavigation,
+            manager->GetCreationSourceForTesting());
+  EXPECT_EQ(trigger_time, manager->GetTriggerTimeForTesting());
+
+  waiter.Wait();
+  const auto samples = histogram_tester.GetAllSamples(kFromTrigger);
+  ASSERT_EQ(1u, samples.size());
+  EXPECT_EQ(1, samples[0].count);
+  EXPECT_GE(samples[0].min, 25);
 }
 
 // Check filename on clicking "Save Link As" via a "real" context menu.
