@@ -5,6 +5,8 @@
 #include "third_party/blink/renderer/modules/indexeddb/shared_idb_database_connection.h"
 
 #include "base/byte_size.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -26,6 +28,7 @@ SharedIDBDatabaseConnection::SharedIDBDatabaseConnection(
       callbacks_receiver_(this, context),
       metadata_(metadata),
       open_request_transaction_id_(open_request_transaction_id) {
+  CHECK(IDBDatabase::IsValidTransactionId(open_request_transaction_id_));
   if (base::FeatureList::IsEnabled(
           features::kIDBDatabaseExternalMemoryAccounting)) {
     if (v8::Isolate* isolate = v8::Isolate::TryGetCurrent()) {
@@ -81,14 +84,16 @@ void SharedIDBDatabaseConnection::UnregisterFrontend(IDBDatabase* frontend) {
 void SharedIDBDatabaseConnection::RegisterTransaction(int64_t transaction_id,
                                                       IDBDatabase* frontend) {
   DCHECK(frontend);
-  DCHECK(!transaction_map_.Contains(transaction_id));
-  transaction_map_.insert(transaction_id, frontend);
+  CHECK(IDBDatabase::IsValidTransactionId(transaction_id));
+  CHECK(transaction_map_.insert(transaction_id, frontend).is_new_entry);
 }
 
 void SharedIDBDatabaseConnection::UnregisterTransaction(
     int64_t transaction_id) {
-  DCHECK(transaction_map_.Contains(transaction_id));
-  transaction_map_.erase(transaction_id);
+  CHECK(IDBDatabase::IsValidTransactionId(transaction_id));
+  auto it = transaction_map_.find(transaction_id);
+  CHECK(it != transaction_map_.end());
+  transaction_map_.erase(it);
 }
 
 void SharedIDBDatabaseConnection::DecrementPendingSharingCount() {
@@ -134,6 +139,7 @@ void SharedIDBDatabaseConnection::VersionChange(int64_t old_version,
 void SharedIDBDatabaseConnection::Abort(int64_t transaction_id,
                                         mojom::blink::IDBException code,
                                         const String& message) {
+  CHECK(IDBDatabase::IsValidTransactionId(transaction_id));
   auto it = transaction_map_.find(transaction_id);
   if (it != transaction_map_.end()) {
     IDBDatabase* frontend = it->value;
@@ -142,6 +148,7 @@ void SharedIDBDatabaseConnection::Abort(int64_t transaction_id,
 }
 
 void SharedIDBDatabaseConnection::Complete(int64_t transaction_id) {
+  CHECK(IDBDatabase::IsValidTransactionId(transaction_id));
   auto it = transaction_map_.find(transaction_id);
   if (it != transaction_map_.end()) {
     IDBDatabase* frontend = it->value;
