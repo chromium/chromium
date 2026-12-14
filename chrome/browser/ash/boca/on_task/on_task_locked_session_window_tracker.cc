@@ -23,7 +23,6 @@
 #include "chrome/browser/ash/boca/on_task/on_task_pod_controller_impl.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
-#include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/common/chrome_features.h"
 #include "chromeos/ash/components/boca/boca_metrics_util.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"

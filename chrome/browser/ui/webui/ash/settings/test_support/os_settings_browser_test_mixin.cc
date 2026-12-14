@@ -12,7 +12,6 @@
 #include "base/path_service.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/webui/ash/settings/os_settings_ui.h"
 #include "chrome/test/base/web_ui_test_data_source.h"

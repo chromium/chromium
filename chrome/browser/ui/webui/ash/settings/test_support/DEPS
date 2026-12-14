@@ -21,7 +21,7 @@ specific_include_rules = {
   'os_settings_browser_test_mixin\\.cc': [
     '+chrome/browser/browser_process.h',
     '+chrome/browser/chrome_content_browser_client.h',
-    '+chrome/browser/ui/browser_window/public',
+    '+chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h',
   ],
   'os_settings_browser_test_mixin\\.h': [
     '+chrome/browser/chrome_content_browser_client.h',
