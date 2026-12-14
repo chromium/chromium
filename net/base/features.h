@@ -409,6 +409,12 @@ NET_EXPORT BASE_DECLARE_FEATURE(kTcpPortRandomizationWin);
 NET_EXPORT BASE_DECLARE_FEATURE_PARAM(int,
                                       kTcpPortRandomizationWinVersionMinimum);
 
+// Retry Winsock connect() on WSAENOBUFS when SO_RANDOMIZE_PORT is enabled
+// (crbug.com/572515601).
+NET_EXPORT BASE_DECLARE_FEATURE(kRetryRandomPortConnectWin);
+NET_EXPORT BASE_DECLARE_FEATURE_PARAM(size_t,
+                                      kRetryRandomPortConnectWinMaxAttempts);
+
 // Whether or not TCP port reuse timing metrics are recorded.
 // See crbug.com/40744069 for more details.
 NET_EXPORT BASE_DECLARE_FEATURE(kTcpPortReuseMetricsWin);

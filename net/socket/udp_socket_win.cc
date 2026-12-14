@@ -560,16 +560,18 @@ int UDPSocketWin::InternalConnect(const IPEndPoint& address) {
   // Always do a random bind.
   // Ignore failures, which may happen if the socket was already bound.
   DWORD randomize_port_value = 1;
-  setsockopt(socket_, SOL_SOCKET, SO_RANDOMIZE_PORT,
-             reinterpret_cast<const char*>(&randomize_port_value),
-             sizeof(randomize_port_value));
+  bool randomized_port =
+      setsockopt(socket_, SOL_SOCKET, SO_RANDOMIZE_PORT,
+                 reinterpret_cast<const char*>(&randomize_port_value),
+                 sizeof(randomize_port_value)) == 0;
 
   SockaddrStorage storage;
   if (!address.ToSockAddr(storage.addr(), &storage.addr_len)) {
     return ERR_ADDRESS_INVALID;
   }
 
-  int rv = connect(socket_, storage.addr(), storage.addr_len);
+  int rv = ConnectWithRandomPortRetry(socket_, storage.addr(), storage.addr_len,
+                                      /*retry_on_nobufs=*/randomized_port);
   if (rv < 0)
     return MapSystemError(WSAGetLastError());
 

@@ -14,6 +14,8 @@
 #include <type_traits>
 
 #include "base/containers/span.h"
+#include "base/functional/function_ref.h"
+#include "net/base/net_export.h"
 
 namespace net {
 
@@ -29,6 +31,22 @@ static const size_t kBluetoothAddressSize = 6;
 // to avoid a context switch in common cases.  This is just a performance
 // optimization.  The code still works if this function simply returns false.
 bool ResetEventIfSignaled(WSAEVENT hEvent);
+
+// Calls Winsock `connect()`, retrying on `WSAENOBUFS` when `retry_on_nobufs` is
+// true to work around a Win11 SO_RANDOMIZE_PORT port-65535 bug
+// (crbug.com/572515601). Returns the Winsock `connect()` result (`0` on
+// success, or `SOCKET_ERROR` on failure with the Winsock error available via
+// `WSAGetLastError()`), rather than a `net::Error`.
+int ConnectWithRandomPortRetry(SOCKET socket,
+                               const sockaddr* addr,
+                               int addr_len,
+                               bool retry_on_nobufs);
+
+// Same as above, with injectable `connect()` and `WSAGetLastError()` functions.
+NET_EXPORT_PRIVATE int ConnectWithRandomPortRetryForTesting(
+    bool retry_on_nobufs,
+    base::FunctionRef<int()> connect_fn,
+    base::FunctionRef<int()> get_last_error);
 
 // OVERLAPPED structs contain unions, and thus should not be initialized by `=
 // {}` lest there still be uninitialized bytes in union members larger than the

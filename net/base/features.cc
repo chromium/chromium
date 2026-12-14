@@ -4,6 +4,8 @@
 
 #include "net/base/features.h"
 
+#include <stddef.h>
+
 #include <string>
 #include <vector>
 
@@ -383,6 +385,12 @@ BASE_FEATURE_PARAM(int,
                    &kTcpPortRandomizationWin,
                    "TcpPortRandomizationWinVersionMinimum",
                    static_cast<int>(base::win::Version::WIN11_22H2));
+
+BASE_FEATURE(kRetryRandomPortConnectWin, base::FEATURE_ENABLED_BY_DEFAULT);
+BASE_FEATURE_PARAM(size_t,
+                   kRetryRandomPortConnectWinMaxAttempts,
+                   &kRetryRandomPortConnectWin,
+                   3);
 
 BASE_FEATURE(kTcpPortReuseMetricsWin, base::FEATURE_ENABLED_BY_DEFAULT);
 

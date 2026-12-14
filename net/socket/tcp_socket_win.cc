@@ -1098,11 +1098,12 @@ int TCPSocketWin::DoConnect() {
 
   // Set option to choose a random port, if the socket is not already bound.
   // Ignore failures, which may happen if the socket was already bound.
+  bool randomized_port = false;
   if (UseTcpPortRandomization()) {
     BOOL randomize_port = TRUE;
-    setsockopt(socket_, SOL_SOCKET, SO_RANDOMIZE_PORT,
-               reinterpret_cast<const char*>(&randomize_port),
-               sizeof(randomize_port));
+    randomized_port = setsockopt(socket_, SOL_SOCKET, SO_RANDOMIZE_PORT,
+                                 reinterpret_cast<const char*>(&randomize_port),
+                                 sizeof(randomize_port)) == 0;
   }
 
   // Disable SYN retransmissions for loopback connections.
@@ -1124,7 +1125,8 @@ int TCPSocketWin::DoConnect() {
              nullptr);
   }
 
-  if (!connect(socket_, storage.addr(), storage.addr_len)) {
+  if (!ConnectWithRandomPortRetry(socket_, storage.addr(), storage.addr_len,
+                                  /*retry_on_nobufs=*/randomized_port)) {
     // Connected without waiting!
     //
     // The MSDN page for connect says:
