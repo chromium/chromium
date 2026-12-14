@@ -34,6 +34,6 @@
     readonly attribute DOMString pseudoElement;
     [RuntimeEnabled=EventPseudoTargetProperty, Exposed=Window]
     readonly attribute CSSPseudoElement? pseudoTarget;
-    [RuntimeEnabled=AnimationEventAnimation]
+    [RuntimeEnabled=AnimationEventAnimation, MeasureAs="WebDXFeature::kAnimationsCssAnimationAccessors"]
     readonly attribute Animation? animation;
 };

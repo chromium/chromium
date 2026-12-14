@@ -542,6 +542,7 @@ enum WebDXFeature {
   kSwitchControl = 478,
   kIteratorConcat = 479,
   kMathSumPrecise = 480,
+  kAnimationsCssAnimationAccessors = 481,
 
   // Add new features immediately above this line. Don't change assigned
   // numbers of any item, and don't reuse removed slots.
