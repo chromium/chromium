@@ -93,13 +93,9 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForSaveCardholderNameFailure() {
-  // Note: `should_display_wallet_logo` is only honored for success
-  // confirmations. For failure confirmations, the title logo visibility is
-  // determined by `features::kAutofillEnableWalletBranding` in
-  // `SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews`.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/true,
+      /*should_display_wallet_logo=*/false,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_SAVE_CARDHOLDER_NAME_CONFIRMATION_FAILURE_TITLE_TEXT),
@@ -159,9 +155,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForSaveCardFailure(bool is_for_save_and_fill) {
+  // A failed card upload falls back to saving the card locally on the device,
+  // so the Google Wallet logo is not shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/!is_for_save_and_fill,
+      /*should_display_wallet_logo=*/false,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_FAILURE_TITLE_TEXT),
@@ -174,9 +172,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForVirtualCardFailure(const std::u16string card_label) {
+  // The Google Wallet logo is not shown, consistent with the virtual card
+  // enrollment success bubble.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/true,
+      /*should_display_wallet_logo=*/false,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_VIRTUAL_CARD_ENROLL_CONFIRMATION_FAILURE_TITLE_TEXT),
@@ -205,9 +205,11 @@ SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams
 SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams::
     CreateForSaveIbanFailure(bool hit_max_strikes) {
+  // A failed IBAN upload falls back to saving the IBAN locally on the device,
+  // so the Google Wallet logo is not shown.
   return SavePaymentMethodAndVirtualCardEnrollConfirmationUiParams(
       /*is_success=*/false,
-      /*should_display_wallet_logo=*/true,
+      /*should_display_wallet_logo=*/false,
       /*title_text=*/
       l10n_util::GetStringUTF16(
           IDS_AUTOFILL_SAVE_IBAN_CONFIRMATION_FAILURE_TITLE_TEXT),

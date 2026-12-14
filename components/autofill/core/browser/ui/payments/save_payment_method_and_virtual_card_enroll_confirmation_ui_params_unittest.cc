@@ -140,7 +140,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForSaveCardholderNameFailure();
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_TRUE(ui_params.should_display_wallet_logo);
+  EXPECT_FALSE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(
       ui_params.title_text,
       l10n_util::GetStringUTF16(
@@ -205,7 +205,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForSaveCardFailure(/*is_for_save_and_fill=*/false);
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_TRUE(ui_params.should_display_wallet_logo);
+  EXPECT_FALSE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(ui_params.title_text,
             l10n_util::GetStringUTF16(
                 IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_FAILURE_TITLE_TEXT));
@@ -252,7 +252,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForVirtualCardFailure(card_label);
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_TRUE(ui_params.should_display_wallet_logo);
+  EXPECT_FALSE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(
       ui_params.title_text,
       l10n_util::GetStringUTF16(
@@ -278,7 +278,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForSaveIbanFailure(/*hit_max_strikes=*/false);
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_TRUE(ui_params.should_display_wallet_logo);
+  EXPECT_FALSE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(ui_params.title_text,
             l10n_util::GetStringUTF16(
                 IDS_AUTOFILL_SAVE_IBAN_CONFIRMATION_FAILURE_TITLE_TEXT));
@@ -302,7 +302,7 @@ TEST(SavePaymentMethodAndVirtualCardEnrollConfirmationUiParamsTest,
           CreateForSaveIbanFailure(/*hit_max_strikes=*/true);
 
   EXPECT_FALSE(ui_params.is_success);
-  EXPECT_TRUE(ui_params.should_display_wallet_logo);
+  EXPECT_FALSE(ui_params.should_display_wallet_logo);
   EXPECT_EQ(ui_params.title_text,
             l10n_util::GetStringUTF16(
                 IDS_AUTOFILL_SAVE_IBAN_CONFIRMATION_FAILURE_TITLE_TEXT));

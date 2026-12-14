@@ -66,16 +66,13 @@ void SavePaymentMethodAndVirtualCardEnrollConfirmationBubbleViews::
     GetBubbleFrameView()->SetHeaderView(std::move(image));
   }
 
-  bool should_show_logo =
-      ui_params_.is_success && ui_params_.should_display_wallet_logo;
-  if (should_show_logo) {
+  if (ui_params_.should_display_wallet_logo) {
     GetBubbleFrameView()->SetTitleView(
         std::make_unique<TitleWithIconAfterLabelView>(
             GetWindowTitle(),
             TitleWithIconAfterLabelView::Icon::GOOGLE_WALLET));
   } else {
-    // The Google Wallet logo should not be shown for failed upload saves or for
-    // successful upload saves specifically made via the Save and Fill feature.
+    // Logo visibility is decided by the UI params factories.
     auto title_view = std::make_unique<views::Label>(
         GetWindowTitle(), views::style::CONTEXT_DIALOG_TITLE);
     title_view->SetHorizontalAlignment(gfx::ALIGN_TO_HEAD);
