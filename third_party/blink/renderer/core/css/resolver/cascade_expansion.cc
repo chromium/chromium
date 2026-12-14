@@ -33,6 +33,11 @@ CascadeFilter AddValidPropertiesFilter(
       return RuntimeEnabledFeatures::CSSCustomHighlightExtensionsEnabled()
                  ? filter.Add(CSSProperty::kValidForHighlightWithExtensions)
                  : filter.Add(CSSProperty::kValidForHighlight);
+    case ValidPropertyFilter::kHighlightWithoutAnimations:
+      return RuntimeEnabledFeatures::CSSCustomHighlightExtensionsEnabled()
+                 ? filter.Add(CSSProperty::kValidForHighlightWithExtensions)
+                       .Add(CSSProperty::kNotAnimation)
+                 : filter.Add(CSSProperty::kValidForHighlight);
     case ValidPropertyFilter::kPositionTry:
       return filter.Add(CSSProperty::kValidForPositionTry);
     case ValidPropertyFilter::kPageContext:

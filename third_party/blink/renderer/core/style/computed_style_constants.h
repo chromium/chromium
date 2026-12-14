@@ -204,6 +204,19 @@ inline bool IsHighlightPseudoElement(PseudoId pseudo_id) {
   }
 }
 
+// Only certain highlight pseudos are allowed to have animations, to avoid
+// exposing active match state through animation timing or script-visible APIs.
+inline bool IsAnimatableHighlightPseudoElement(PseudoId pseudo_id) {
+  switch (pseudo_id) {
+    case kPseudoIdSelection:
+    case kPseudoIdTargetText:
+    case kPseudoIdHighlight:
+      return true;
+    default:
+      return false;
+  }
+}
+
 inline bool IsTransitionPseudoElement(PseudoId pseudo_id) {
   switch (pseudo_id) {
     case kPseudoIdViewTransition:

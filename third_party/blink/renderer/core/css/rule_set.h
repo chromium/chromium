@@ -151,24 +151,29 @@ class CORE_EXPORT RuleData {
   static constexpr size_t kPositionBits = 18;
 
  private:
+  static constexpr size_t kValidPropertyFilterBits = 4;
+  static_assert(static_cast<unsigned>(ValidPropertyFilter::kLast) <
+                (1u << kValidPropertyFilterBits));
+
   Member<StyleRule> rule_;
   unsigned selector_index_ : kSelectorIndexBits;
   unsigned position_ : kPositionBits;
-  unsigned unused_bit_ : 1;
-  // 31 bits above (1 free bit).
+  unsigned is_starting_style_ : 1;  // Inside @starting-style {}.
+  // 32 bits above.
   unsigned specificity_ : 24;
   unsigned link_match_type_ : 2;
-  unsigned valid_property_filter_ : 3;
-  unsigned is_entirely_covered_by_bucketing_ : 1;
-  unsigned is_easy_ : 1;            // See EasySelectorChecker.
-  unsigned is_starting_style_ : 1;  // Inside @starting-style {}.
-  // 32 bits above
+  unsigned valid_property_filter_ : kValidPropertyFilterBits;
+  // is_entirely_covered_by_bucketing_ and is_easy_ are computed in
+  // ComputeEntirelyCoveredByBucketing().
+  unsigned is_entirely_covered_by_bucketing_ : 1 = false;
+  unsigned is_easy_ : 1 = false;  // See EasySelectorChecker.
+  // 32 bits above.
 
   // Reference into a slice of bloom_hash_backing_ in the parent RuleSet.
   // We can probably steal a couple of bits here if needed, but if you do,
   // remember to adjust the clamping in ComputeBloomFilterHashes() too.
-  unsigned bloom_hash_size_ : 8;
-  unsigned bloom_hash_pos_ : 24;
+  unsigned bloom_hash_size_ : 8 = 0;
+  unsigned bloom_hash_pos_ : 24 = 0;
 
   // A Bloom filter that this selector needs the element to match;
   // in other words, similar to bloom_hash_{pos_size} but for the element

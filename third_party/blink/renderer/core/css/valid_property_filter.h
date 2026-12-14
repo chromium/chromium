@@ -8,9 +8,10 @@
 namespace blink {
 
 // Some CSS properties do not apply to certain pseudo-elements, and need to be
-// ignored when resolving styles. Be aware that these values are used in a
-// bitfield. Make sure that it's large enough to hold new values.
-// See MatchedProperties::Data::valid_property_filter.
+// ignored when resolving styles. Be aware that these values are used in
+// bitfields. Make sure that they are large enough to hold new values.
+// See RuleData::valid_property_filter_ and
+// MatchedProperties::Data::valid_property_filter.
 enum class ValidPropertyFilter : unsigned {
   // All properties are valid. This is the common case.
   kNoFilter,
@@ -33,16 +34,26 @@ enum class ValidPropertyFilter : unsigned {
   // highlight inheritance we allow a different set of rules for
   // compatibility reasons.
   kHighlightLegacy,
-  // Defined in a highlight pseudo-element scope like ::selection and
-  // ::target-text. Only properties listed in
-  // https://drafts.csswg.org/css-pseudo-4/#highlight-styling are valid.
+  // Defined in a highlight pseudo-element scope like ::selection,
+  // ::target-text, and ::highlight(). Only properties listed in
+  // https://drafts.csswg.org/css-pseudo-4/#highlight-styling (plus highlight
+  // extensions when enabled) are valid.
   kHighlight,
+  // Defined in a highlight pseudo-element scope that excludes animation and
+  // transition properties for privacy/security reasons (::search-text,
+  // ::spelling-error, and ::grammar-error).
+  kHighlightWithoutAnimations,
   // Defined in a @position-try rule. Only properties listed in
   // https://drafts.csswg.org/css-anchor-position-1/#fallback-rule are valid.
   kPositionTry,
   // Defined in an @page rule.
   // See https://drafts.csswg.org/css-page-3/#page-property-list
   kPageContext,
+
+  // This is used to assert that bitfields are large enough to hold the enum
+  // values.
+  // Make sure it stays in sync with the last actual value above.
+  kLast = kPageContext,
 };
 
 }  // namespace blink

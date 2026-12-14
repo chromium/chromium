@@ -126,7 +126,7 @@ class MatchedRule {
   // alignment/padding.
   uint8_t link_match_type_ : 2;
   uint8_t precompute_hover_ : 1;
-  uint8_t valid_property_filter_;  // ValidPropertyFilter, 3 bits needed.
+  uint8_t valid_property_filter_;  // ValidPropertyFilter, 4 bits needed.
   uint16_t selector_index_;  // RuleData::kSelectorIndexBits (13) bits needed.
 
   friend class ElementRuleCollector;

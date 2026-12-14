@@ -105,12 +105,15 @@ static inline ValidPropertyFilter DetermineValidPropertyFilter(
       case CSSSelector::kPseudoMarker:
         return ValidPropertyFilter::kMarker;
       case CSSSelector::kPseudoSelection:
-      case CSSSelector::kPseudoTargetText:
-      case CSSSelector::kPseudoGrammarError:
-      case CSSSelector::kPseudoSpellingError:
-      case CSSSelector::kPseudoHighlight:
       case CSSSelector::kPseudoSearchText:
-        return ValidPropertyFilter::kHighlight;
+      case CSSSelector::kPseudoTargetText:
+      case CSSSelector::kPseudoHighlight:
+      case CSSSelector::kPseudoSpellingError:
+      case CSSSelector::kPseudoGrammarError:
+        return IsAnimatableHighlightPseudoElement(
+                   CSSSelector::GetPseudoId(component->GetPseudoType()))
+                   ? ValidPropertyFilter::kHighlight
+                   : ValidPropertyFilter::kHighlightWithoutAnimations;
       default:
         break;
     }
@@ -153,18 +156,13 @@ RuleData::RuleData(StyleRule* rule,
     : rule_(rule),
       selector_index_(selector_index),
       position_(position),
+      is_starting_style_((add_rule_flags & kRuleIsStartingStyle) != 0),
       specificity_(Selector().Specificity()),
       link_match_type_(
           DetermineLinkMatchType(add_rule_flags, Selector(), style_scope)),
       valid_property_filter_(
           static_cast<std::underlying_type_t<ValidPropertyFilter>>(
-              DetermineValidPropertyFilter(Selector()))),
-      is_entirely_covered_by_bucketing_(
-          false),  // Will be computed in ComputeEntirelyCoveredByBucketing().
-      is_easy_(false),  // Ditto.
-      is_starting_style_((add_rule_flags & kRuleIsStartingStyle) != 0),
-      bloom_hash_size_(0),
-      bloom_hash_pos_(0) {
+              DetermineValidPropertyFilter(Selector()))) {
   ComputeBloomFilterHashes(style_scope, bloom_hash_backing);
 }
 

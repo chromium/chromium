@@ -61,7 +61,10 @@ struct CORE_EXPORT MatchedProperties {
     // https://drafts.csswg.org/css-shadow/#shadow-cascading
     uint16_t tree_order = 0;
     uint8_t link_match_type : 2 = CSSSelector::kMatchAll;
-    uint8_t valid_property_filter : 4 =
+    static constexpr size_t kValidPropertyFilterBits = 4;
+    static_assert(static_cast<unsigned>(ValidPropertyFilter::kLast) <
+                  (1u << kValidPropertyFilterBits));
+    uint8_t valid_property_filter : kValidPropertyFilterBits =
         static_cast<std::underlying_type_t<ValidPropertyFilter>>(
             ValidPropertyFilter::kNoFilter);
     uint8_t is_inline_style : 1 = false;
