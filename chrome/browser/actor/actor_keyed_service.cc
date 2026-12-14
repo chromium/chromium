@@ -35,6 +35,7 @@
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_tab_data.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tools/file_picker_interceptor.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/sessions/core/session_id.h"
 #include "ui/base/page_transition_types.h"
@@ -227,6 +228,9 @@ ActorKeyedService::ActorKeyedService(Profile* profile) : profile_(profile) {
       headless_web_contents_manager_.get());
   profile_observation_.Observe(profile_);
   actor::InitActionBlocklist(profile_);
+  if (profile_) {
+    FilePickerInterceptor::CleanupOrphanedScanDirs(profile_->GetPath());
+  }
 
   base::FilePath trace_path =
       base::CommandLine::ForCurrentProcess()->GetSwitchValuePath(

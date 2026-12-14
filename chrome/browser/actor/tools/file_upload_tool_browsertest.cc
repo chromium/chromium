@@ -2,14 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
@@ -18,6 +23,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -38,6 +45,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "crypto/hash.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -51,6 +59,8 @@
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"  // nogncheck
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"  // nogncheck
 #include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"  // nogncheck
+#include "components/enterprise/obfuscation/core/download_obfuscator.h"  // nogncheck
+#include "components/enterprise/obfuscation/core/utils.h"  // nogncheck
 #endif
 
 namespace actor {
@@ -875,17 +885,6 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolDlpBrowserTest,
     "block_until_verdict": 1
   })";
 
-  constexpr char kReportOnlyFileAttachedPolicy[] = R"({
-    "service_provider": "google",
-    "enable": [
-      {
-        "url_list": ["*"],
-        "tags": ["dlp"]
-      }
-    ],
-    "block_until_verdict": 0
-  })";
-
   enterprise_connectors::test::SetProfileDMToken(GetProfile(), "dm_token");
   enterprise_connectors::test::SetAnalysisConnector(
       GetProfile()->GetPrefs(), enterprise_connectors::FILE_ATTACHED,
@@ -910,6 +909,22 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolDlpBrowserTest,
                   enterprise_connectors::ContentAnalysisDelegate> {
             EXPECT_EQ(access_point,
                       enterprise_connectors::DeepScanAccessPoint::ACTOR);
+            EXPECT_EQ(data.obfuscated_files.size(), data.paths.size());
+            for (const base::FilePath& path : data.paths) {
+              auto it = data.obfuscated_files.find(path);
+              EXPECT_NE(it, data.obfuscated_files.end());
+              if (it == data.obfuscated_files.end()) {
+                continue;
+              }
+              EXPECT_EQ(it->second.mime_type, "text/plain");
+              const std::string expected_plaintext =
+                  path.BaseName().AsUTF8Unsafe() == "blocked.txt"
+                      ? "blocked_secret_payload"
+                      : "approved_payload";
+              EXPECT_EQ(it->second.sha256_hex,
+                        base::HexEncode(crypto::hash::Sha256(
+                            base::as_byte_span(expected_plaintext))));
+            }
             if (!data.paths.empty()) {
               scanned_temp_dirs->push_back(data.paths[0].DirName().DirName());
             }
@@ -917,10 +932,32 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolDlpBrowserTest,
                 [](base::RepeatingCallback<void(std::string)>* audit_cb_inner,
                    const std::string& /*contents*/,
                    const base::FilePath& path) {
-                  std::string file_contents;
+                  std::string raw_contents;
                   {
                     base::ScopedAllowBlockingForTesting allow_blocking;
-                    EXPECT_TRUE(base::ReadFileToString(path, &file_contents));
+                    EXPECT_TRUE(base::ReadFileToString(path, &raw_contents));
+                  }
+                  // Cloud-scan temp files must be encrypted on disk.
+                  EXPECT_EQ(raw_contents.find("blocked_secret"),
+                            std::string::npos);
+                  EXPECT_EQ(raw_contents.find("approved_payload"),
+                            std::string::npos);
+
+                  enterprise_obfuscation::DownloadObfuscator obfuscator;
+                  size_t offset = 0;
+                  std::string file_contents;
+                  while (offset < raw_contents.size()) {
+                    base::expected<std::vector<uint8_t>,
+                                   enterprise_obfuscation::Error>
+                        chunk = obfuscator.DeobfuscateChunk(
+                            base::as_byte_span(raw_contents), offset);
+                    EXPECT_TRUE(chunk.has_value());
+                    if (!chunk.has_value()) {
+                      break;
+                    }
+                    file_contents.append(
+                        reinterpret_cast<const char*>(chunk->data()),
+                        chunk->size());
                   }
                   if (audit_cb_inner && *audit_cb_inner) {
                     audit_cb_inner->Run(file_contents);
@@ -1018,6 +1055,17 @@ IN_PROC_BROWSER_TEST_F(ActorFileUploadToolDlpBrowserTest,
   // immediately while retaining the temporary scan file long enough for the
   // background scan worker to read its contents, then cleans it up on delegate
   // destruction.
+  constexpr char kReportOnlyFileAttachedPolicy[] = R"({
+    "service_provider": "google",
+    "enable": [
+      {
+        "url_list": ["*"],
+        "tags": ["dlp"]
+      }
+    ],
+    "block_until_verdict": 0
+  })";
+
   blocking_scanned_temp_dirs.clear();
   enterprise_connectors::test::SetAnalysisConnector(
       GetProfile()->GetPrefs(), enterprise_connectors::FILE_ATTACHED,

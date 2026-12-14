@@ -4,19 +4,33 @@
 
 #include "chrome/browser/actor/tools/file_picker_interceptor.h"
 
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <string>
 #include <string_view>
 #include <utility>
 
+#include "base/check_op.h"
 #include "base/containers/extend.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/files/file.h"
+#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
+#include "base/no_destructor.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/task/thread_pool.h"
+#include "base/types/expected.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
@@ -37,6 +51,8 @@
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "net/base/filename_util.h"
+#include "net/base/mime_sniffer.h"
+#include "net/base/mime_util.h"
 #include "storage/browser/file_system/file_system_context.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/common/file_system/file_system_types.h"
@@ -47,8 +63,12 @@
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
+#include "chrome/browser/enterprise/connectors/common.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/common.h"
+#include "components/enterprise/obfuscation/core/download_obfuscator.h"
+#include "components/enterprise/obfuscation/core/utils.h"
+#include "crypto/hash.h"
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -175,6 +195,39 @@ bool MaybeBlockFileChooser(content::WebContents& web_contents,
   return true;
 }
 
+constexpr base::FilePath::CharType kActorScanTempDirBasePrefix[] =
+    FILE_PATH_LITERAL("chrome_actor_scan_");
+
+// Returns a per-process prefix `chrome_actor_scan_<token>_` so startup orphan
+// cleanup only deletes leftover directories from prior browser sessions.
+const base::FilePath::StringType& GetCurrentProcessActorScanTempDirPrefix() {
+  static const base::NoDestructor<base::FilePath::StringType> kPrefix([]() {
+    std::string token = base::UnguessableToken::Create().ToString();
+    base::FilePath::StringType prefix(kActorScanTempDirBasePrefix);
+    prefix.append(base::FilePath::FromASCII(token).value());
+    prefix.append(FILE_PATH_LITERAL("_"));
+    return prefix;
+  }());
+  return *kPrefix;
+}
+
+void DeleteOrphanedScanDirsOnBackgroundThread(
+    base::FilePath profile_path,
+    base::FilePath::StringType current_process_prefix) {
+  base::FileEnumerator enumerator(
+      profile_path, /*recursive=*/false, base::FileEnumerator::DIRECTORIES,
+      base::FilePath::StringType(kActorScanTempDirBasePrefix) +
+          FILE_PATH_LITERAL("*"));
+  for (base::FilePath dir = enumerator.Next(); !dir.empty();
+       dir = enumerator.Next()) {
+    const base::FilePath::StringType name = dir.BaseName().value();
+    if (base::StartsWith(name, current_process_prefix)) {
+      continue;
+    }
+    base::DeletePathRecursively(dir);
+  }
+}
+
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 bool IsFileAttachedScanningEnabled() {
 #if BUILDFLAG(IS_ANDROID)
@@ -190,16 +243,6 @@ struct ScanFileInput {
   scoped_refptr<storage::InMemoryFileRegistry::File> file;
 };
 
-struct MaterializedScanFiles {
-  MaterializedScanFiles() = default;
-  MaterializedScanFiles(MaterializedScanFiles&&) = default;
-  MaterializedScanFiles& operator=(MaterializedScanFiles&&) = default;
-  ~MaterializedScanFiles() = default;
-
-  base::FilePath temp_dir;
-  std::vector<base::FilePath> paths;
-};
-
 void DeleteScanTempDirAsync(base::FilePath temp_dir) {
   if (temp_dir.empty()) {
     return;
@@ -212,45 +255,140 @@ void DeleteScanTempDirAsync(base::FilePath temp_dir) {
                      std::move(temp_dir)));
 }
 
-std::optional<MaterializedScanFiles> MaterializeScanFiles(
-    base::FilePath parent_dir,
-    std::vector<ScanFileInput> scan_inputs) {
-  MaterializedScanFiles out;
-  const base::FilePath::StringType prefix =
-      FILE_PATH_LITERAL("chrome_actor_scan_");
-  const bool created =
-      !parent_dir.empty()
-          ? base::CreateTemporaryDirInDir(parent_dir, prefix, &out.temp_dir)
-          : base::CreateNewTempDirectory(prefix, &out.temp_dir);
-  if (!created) {
+// Detects the MIME type from in-memory plaintext `contents` and `path`,
+// matching `FileAnalysisRequestBase::GetFileMimeType()` so obfuscated temp
+// files still report accurate plaintext MIME metadata.
+std::string DetectInMemoryMimeType(const base::FilePath& path,
+                                   std::string_view contents) {
+  std::string sniffed_mime_type;
+  constexpr size_t kMaxSniffBytes = 5120;
+  bool sniff_found = net::SniffMimeTypeFromLocalData(
+      contents.substr(0, std::min(contents.size(), kMaxSniffBytes)),
+      &sniffed_mime_type);
+  if (sniff_found && !sniffed_mime_type.empty() &&
+      sniffed_mime_type != "text/*" &&
+      sniffed_mime_type != "application/octet-stream") {
+    return sniffed_mime_type;
+  }
+
+  base::FilePath::StringType ext = path.FinalExtension();
+  if (ext.empty()) {
+    return sniffed_mime_type;
+  }
+  if (ext[0] == FILE_PATH_LITERAL('.')) {
+    ext = ext.substr(1);
+  }
+  std::string ext_mime_type;
+  if (net::GetMimeTypeFromExtension(ext, &ext_mime_type) &&
+      !ext_mime_type.empty()) {
+    return ext_mime_type;
+  }
+  return sniffed_mime_type;
+}
+
+// Writes `contents` encrypted with `DownloadObfuscator` and returns the
+// uppercase hex SHA-256 digest of the plaintext contents, or `std::nullopt` on
+// failure.
+std::optional<std::string> WriteObfuscatedFile(
+    const base::FilePath& file_path,
+    base::span<const uint8_t> contents) {
+  base::File file(file_path,
+                  base::File::FLAG_CREATE_ALWAYS | base::File::FLAG_WRITE);
+  if (!file.IsValid()) {
     return std::nullopt;
   }
-
-  base::ScopedClosureRunner cleanup_on_failure(base::BindOnce(
-      base::IgnoreResult(&base::DeletePathRecursively), out.temp_dir));
-
-  out.paths.reserve(scan_inputs.size());
-  for (size_t i = 0; i < scan_inputs.size(); ++i) {
-    base::FilePath subdir = out.temp_dir.AppendASCII(base::NumberToString(i));
-    if (!base::CreateDirectory(subdir)) {
+  enterprise_obfuscation::DownloadObfuscator obfuscator;
+  constexpr size_t kPlaintextChunkSize = enterprise_obfuscation::kMaxChunkSize -
+                                         enterprise_obfuscation::kAuthTagSize;
+  size_t offset = 0;
+  do {
+    const size_t chunk_len =
+        std::min(kPlaintextChunkSize, contents.size() - offset);
+    const bool is_last = (offset + chunk_len == contents.size());
+    base::expected<std::vector<uint8_t>, enterprise_obfuscation::Error>
+        encrypted = obfuscator.ObfuscateChunk(
+            contents.subspan(offset, chunk_len), is_last);
+    if (!encrypted.has_value() || !file.WriteAtCurrentPosAndCheck(*encrypted)) {
       return std::nullopt;
     }
-    base::FilePath safe_name = net::GenerateFileName(
-        GURL(), std::string(), std::string(), scan_inputs[i].register_name,
-        std::string(), "upload");
-    base::FilePath file_path = subdir.Append(safe_name.BaseName());
-    if (!base::WriteFile(file_path, scan_inputs[i].file->contents())) {
-      return std::nullopt;
-    }
-    out.paths.push_back(std::move(file_path));
+    offset += chunk_len;
+  } while (offset < contents.size());
+
+  std::optional<crypto::hash::Hasher> hasher = obfuscator.GetUnobfuscatedHash();
+  if (!hasher.has_value()) {
+    return std::nullopt;
   }
-
-  cleanup_on_failure.ReplaceClosure(base::DoNothing());
-  return out;
+  std::array<uint8_t, crypto::hash::kSha256Size> digest;
+  hasher->Finish(digest);
+  return base::HexEncode(digest);
 }
 #endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 }  // namespace
+
+struct FilePickerInterceptor::MaterializedScanFiles {
+  MaterializedScanFiles() = default;
+  ~MaterializedScanFiles() = default;
+
+  std::vector<base::FilePath> paths;
+  base::ScopedClosureRunner cleanup_temp_dir;
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+  base::flat_map<base::FilePath, enterprise_connectors::ObfuscatedFileMetadata>
+      obfuscated_files;
+
+  static std::unique_ptr<MaterializedScanFiles> Create(
+      base::FilePath parent_dir,
+      std::vector<ScanFileInput> scan_inputs,
+      bool obfuscate) {
+    auto out = std::make_unique<MaterializedScanFiles>();
+    base::FilePath temp_dir;
+    const base::FilePath::StringType& prefix =
+        GetCurrentProcessActorScanTempDirPrefix();
+    const bool created =
+        !parent_dir.empty()
+            ? base::CreateTemporaryDirInDir(parent_dir, prefix, &temp_dir)
+            : base::CreateNewTempDirectory(prefix, &temp_dir);
+    if (!created) {
+      return nullptr;
+    }
+
+    base::ScopedClosureRunner cleanup_on_failure(base::BindOnce(
+        base::IgnoreResult(&base::DeletePathRecursively), temp_dir));
+
+    out->paths.reserve(scan_inputs.size());
+    for (size_t i = 0; i < scan_inputs.size(); ++i) {
+      base::FilePath subdir = temp_dir.AppendASCII(base::NumberToString(i));
+      if (!base::CreateDirectory(subdir)) {
+        return nullptr;
+      }
+      base::FilePath safe_name = net::GenerateFileName(
+          GURL(), std::string(), std::string(), scan_inputs[i].register_name,
+          std::string(), "upload");
+      base::FilePath file_path = subdir.Append(safe_name.BaseName());
+      if (obfuscate) {
+        std::optional<std::string> sha256 = WriteObfuscatedFile(
+            file_path, base::as_byte_span(scan_inputs[i].file->contents()));
+        if (!sha256.has_value()) {
+          return nullptr;
+        }
+        out->obfuscated_files.emplace(
+            file_path, enterprise_connectors::ObfuscatedFileMetadata{
+                           DetectInMemoryMimeType(
+                               file_path, scan_inputs[i].file->contents()),
+                           std::move(*sha256)});
+      } else if (!base::WriteFile(file_path, scan_inputs[i].file->contents())) {
+        return nullptr;
+      }
+      out->paths.push_back(std::move(file_path));
+    }
+
+    cleanup_on_failure.ReplaceClosure(base::DoNothing());
+    out->cleanup_temp_dir = base::ScopedClosureRunner(
+        base::BindOnce(&DeleteScanTempDirAsync, std::move(temp_dir)));
+    return out;
+  }
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+};
 
 struct FilePickerInterceptor::PendingContentScan {
   PendingContentScan() = default;
@@ -327,6 +465,20 @@ void FilePickerInterceptor::Install(
 // static
 void FilePickerInterceptor::Remove(content::WebContents& web_contents) {
   web_contents.RemoveUserData(UserDataKey());
+}
+
+// static
+void FilePickerInterceptor::CleanupOrphanedScanDirs(
+    const base::FilePath& profile_path) {
+  if (profile_path.empty()) {
+    return;
+  }
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+       base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+      base::BindOnce(&DeleteOrphanedScanDirsOnBackgroundThread, profile_path,
+                     GetCurrentProcessActorScanTempDirPrefix()));
 }
 
 bool FilePickerInterceptor::IsStagedForDocument(
@@ -416,113 +568,10 @@ bool FilePickerInterceptor::HandleFileChooser(
     return false;
   }
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-  Profile* profile = Profile::FromBrowserContext(
-      render_frame_host.GetProcess()->GetBrowserContext());
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  if (IsFileAttachedScanningEnabled() &&
-      enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile, GetWebContents().GetLastCommittedURL(), &data,
-          enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
-    data.initiating_frame_id = render_frame_host.GetGlobalId();
-    data.reason =
-        enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
-
-    std::vector<ScanFileInput> inputs;
-    inputs.reserve(handed_out_files.size());
-    for (const auto& staged : handed_out_files) {
-      scoped_refptr<storage::InMemoryFileRegistry::File> mem_file =
-          storage::InMemoryFileRegistry::GetInstance()->Find(
-              staged.filesystem_id());
-      if (!mem_file) {
-        listener->FileSelectionCanceled();
-        listener.reset();
-        DeferredCompletionCallback completion_cb =
-            begin_deferred_completion_ ? begin_deferred_completion_.Run()
-                                       : DeferredCompletionCallback();
-        log_result(true, "missing_in_memory_file");
-        Remove(GetWebContents());
-        if (completion_cb) {
-          std::move(completion_cb)
-              .Run(mojom::ActionResultCode::
-                       kActionBlockedByEnterpriseContentScan);
-        }
-        return true;
-      }
-      inputs.push_back({staged.register_name(), std::move(mem_file)});
-    }
-
-    // Stop staging timers so an in-flight content scan is not aborted by the
-    // click grace period.
-    staging_timer_.Stop();
-    sequence_ended_subscription_ = {};
-    files_.clear();
-
-    pending_scan_ = std::make_unique<PendingContentScan>();
-    pending_scan_->listener = std::move(listener);
-    pending_scan_->mode = params.mode;
-    pending_scan_->chooser_files = std::move(chooser_files);
-    pending_scan_->staged_files = std::move(handed_out_files);
-    pending_scan_->completion_callback = begin_deferred_completion_
-                                             ? begin_deferred_completion_.Run()
-                                             : DeferredCompletionCallback();
-    pending_scan_->data = std::move(data);
-
-    base::FilePath parent_dir = profile ? profile->GetPath() : base::FilePath();
-    base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
-        base::BindOnce(&MaterializeScanFiles, std::move(parent_dir),
-                       std::move(inputs)),
-        base::BindOnce(
-            [](base::WeakPtr<FilePickerInterceptor> self,
-               std::optional<MaterializedScanFiles> materialized) {
-              if (!materialized) {
-                if (self) {
-                  self->FailPendingScan(
-                      mojom::ActionResultCode::
-                          kActionBlockedByEnterpriseContentScan);
-                }
-                return;
-              }
-              base::FilePath temp_dir = std::move(materialized->temp_dir);
-              if (!self || !self->pending_scan_) {
-                DeleteScanTempDirAsync(std::move(temp_dir));
-                return;
-              }
-              enterprise_connectors::ContentAnalysisDelegate::Data scan_data =
-                  std::move(self->pending_scan_->data);
-              scan_data.paths = std::move(materialized->paths);
-              scan_data.cleanup_closure = base::ScopedClosureRunner(
-                  base::BindOnce(&DeleteScanTempDirAsync, std::move(temp_dir)));
-              enterprise_connectors::ContentAnalysisDelegate::
-                  CreateForWebContents(
-                      &self->GetWebContents(), std::move(scan_data),
-                      mojo::WrapCallbackWithDropHandler(
-                          base::BindOnce(
-                              [](base::WeakPtr<FilePickerInterceptor> inner,
-                                 const enterprise_connectors::
-                                     ContentAnalysisDelegate::Data& /*data*/,
-                                 enterprise_connectors::
-                                     ContentAnalysisDelegate::Result& result) {
-                                if (inner) {
-                                  inner->CompletePendingScan(
-                                      result.paths_results);
-                                }
-                              },
-                              self),
-                          base::BindOnce(
-                              [](base::WeakPtr<FilePickerInterceptor> inner) {
-                                if (inner) {
-                                  Remove(inner->GetWebContents());
-                                }
-                              },
-                              self)),
-                      enterprise_connectors::DeepScanAccessPoint::ACTOR);
-            },
-            weak_ptr_factory_.GetWeakPtr()));
+  if (MaybeStartEnterpriseContentScan(render_frame_host, listener, params,
+                                      chooser_files, handed_out_files)) {
     return true;
   }
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
   const size_t handed_out_count = chooser_files.size();
   // The renderer reads the files lazily, e.g. when the form is submitted, so
@@ -544,6 +593,131 @@ bool FilePickerInterceptor::HandleFileChooser(
   return true;
 }
 
+bool FilePickerInterceptor::MaybeStartEnterpriseContentScan(
+    content::RenderFrameHost& render_frame_host,
+    scoped_refptr<content::FileSelectListener>& listener,
+    const FileChooserParams& params,
+    std::vector<FileChooserFileInfoPtr>& chooser_files,
+    std::vector<StagedFile>& handed_out_files) {
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+  Profile* profile = Profile::FromBrowserContext(
+      render_frame_host.GetProcess()->GetBrowserContext());
+  enterprise_connectors::ContentAnalysisDelegate::Data data;
+  if (!IsFileAttachedScanningEnabled() ||
+      !enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
+          profile, GetWebContents().GetLastCommittedURL(), &data,
+          enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
+    return false;
+  }
+
+  data.initiating_frame_id = render_frame_host.GetGlobalId();
+  data.reason =
+      enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
+
+  std::vector<ScanFileInput> inputs;
+  inputs.reserve(handed_out_files.size());
+  for (const auto& staged : handed_out_files) {
+    scoped_refptr<storage::InMemoryFileRegistry::File> mem_file =
+        storage::InMemoryFileRegistry::GetInstance()->Find(
+            staged.filesystem_id());
+    if (!mem_file) {
+      listener->FileSelectionCanceled();
+      listener.reset();
+      DeferredCompletionCallback completion_cb =
+          begin_deferred_completion_ ? begin_deferred_completion_.Run()
+                                     : DeferredCompletionCallback();
+      if (journal_) {
+        journal_->Log(GetWebContents().GetLastCommittedURL(), task_id_,
+                      "FilePickerInterceptor::HandleFileChooser",
+                      JournalDetailsBuilder()
+                          .Add("handled", true)
+                          .Add("reason", "missing_in_memory_file")
+                          .Build());
+      }
+      Remove(GetWebContents());
+      if (completion_cb) {
+        std::move(completion_cb)
+            .Run(
+                mojom::ActionResultCode::kActionBlockedByEnterpriseContentScan);
+      }
+      return true;
+    }
+    inputs.push_back({staged.register_name(), std::move(mem_file)});
+  }
+
+  // Stop the staging timer so an in-flight content scan is not aborted by the
+  // click grace period, while keeping `sequence_ended_subscription_` active so
+  // task cancellation aborts the scan.
+  staging_timer_.Stop();
+  files_.clear();
+
+  pending_scan_ = std::make_unique<PendingContentScan>();
+  pending_scan_->listener = std::move(listener);
+  pending_scan_->mode = params.mode;
+  pending_scan_->chooser_files = std::move(chooser_files);
+  pending_scan_->staged_files = std::move(handed_out_files);
+  pending_scan_->completion_callback = begin_deferred_completion_
+                                           ? begin_deferred_completion_.Run()
+                                           : DeferredCompletionCallback();
+  pending_scan_->data = std::move(data);
+
+  base::FilePath parent_dir = profile ? profile->GetPath() : base::FilePath();
+  const bool obfuscate = pending_scan_->data.settings.cloud_or_local_settings
+                             .is_cloud_analysis() &&
+                         enterprise_obfuscation::IsFileObfuscationEnabled();
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
+      base::BindOnce(&MaterializedScanFiles::Create, std::move(parent_dir),
+                     std::move(inputs), obfuscate),
+      base::BindOnce(&FilePickerInterceptor::OnScanFilesMaterialized,
+                     weak_ptr_factory_.GetWeakPtr()));
+  return true;
+#else
+  return false;
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+}
+
+void FilePickerInterceptor::OnScanFilesMaterialized(
+    std::unique_ptr<MaterializedScanFiles> materialized) {
+#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+  if (!materialized) {
+    FailPendingScan(
+        mojom::ActionResultCode::kActionBlockedByEnterpriseContentScan);
+    return;
+  }
+  if (!pending_scan_) {
+    return;
+  }
+  enterprise_connectors::ContentAnalysisDelegate::Data scan_data =
+      std::move(pending_scan_->data);
+  scan_data.paths = std::move(materialized->paths);
+  scan_data.obfuscated_files = std::move(materialized->obfuscated_files);
+  scan_data.cleanup_closure = std::move(materialized->cleanup_temp_dir);
+  base::WeakPtr<FilePickerInterceptor> self = weak_ptr_factory_.GetWeakPtr();
+  enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
+      &GetWebContents(), std::move(scan_data),
+      mojo::WrapCallbackWithDropHandler(
+          base::BindOnce(
+              [](base::WeakPtr<FilePickerInterceptor> inner,
+                 const enterprise_connectors::ContentAnalysisDelegate::Data&,
+                 enterprise_connectors::ContentAnalysisDelegate::Result&
+                     result) {
+                if (inner) {
+                  inner->CompletePendingScan(result.paths_results);
+                }
+              },
+              self),
+          base::BindOnce(
+              [](base::WeakPtr<FilePickerInterceptor> inner) {
+                if (inner) {
+                  Remove(inner->GetWebContents());
+                }
+              },
+              self)),
+      enterprise_connectors::DeepScanAccessPoint::ACTOR);
+#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+}
+
 void FilePickerInterceptor::CompletePendingScan(
     std::vector<bool> paths_results) {
   if (!pending_scan_) {
@@ -560,6 +734,12 @@ void FilePickerInterceptor::CompletePendingScan(
            base::NotFatalUntil::M162);
   CHECK_EQ(pending_scan_->staged_files.size(), paths_results.size(),
            base::NotFatalUntil::M162);
+  if (pending_scan_->chooser_files.size() != paths_results.size() ||
+      pending_scan_->staged_files.size() != paths_results.size()) {
+    FailPendingScan(
+        mojom::ActionResultCode::kActionBlockedByEnterpriseContentScan);
+    return;
+  }
 
   std::vector<FileChooserFileInfoPtr> approved_chooser_files;
   std::vector<StagedFile> approved_staged_files;

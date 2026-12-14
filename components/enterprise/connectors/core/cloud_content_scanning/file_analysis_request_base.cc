@@ -413,7 +413,7 @@ void FileAnalysisRequestBase::OpenFile(const std::atomic<bool>* is_cancelled) {
   std::pair<enterprise_connectors::ScanRequestUploadResult, Data> file_data =
       GetFileDataBlocking(path_, std::move(scoped_file_access_),
                           cached_data_.mime_type.empty(), is_obfuscated_,
-                          force_sync_hash_computation_, std::string(),
+                          force_sync_hash_computation_, precomputed_hash_,
                           is_cancelled, compute_hash_callback);
 
   if (compute_hash_callback) {
@@ -561,8 +561,9 @@ void FileAnalysisRequestBase::GetData(
       base::BindOnce(&GetFileDataBlocking, path_,
                      std::move(scoped_file_access_),
                      cached_data_.mime_type.empty(), is_obfuscated_,
-                     force_sync_hash_computation_, digest(), nullptr,
-                     base::OwnedRef(std::move(unused_hash_callback))),
+                     force_sync_hash_computation_,
+                     !precomputed_hash_.empty() ? precomputed_hash_ : digest(),
+                     nullptr, base::OwnedRef(std::move(unused_hash_callback))),
       base::BindOnce(&FileAnalysisRequestBase::OnGotFileData,
                      weakptr_factory_.GetWeakPtr()));
 }

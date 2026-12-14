@@ -27,6 +27,10 @@ namespace actor_login {
 class ActionSequenceDelegate;
 }  // namespace actor_login
 
+namespace base {
+class FilePath;
+}  // namespace base
+
 namespace content {
 class FileSelectListener;
 class NavigationHandle;
@@ -97,6 +101,12 @@ class FilePickerInterceptor
   // handed to a page are not affected.
   static void Remove(content::WebContents& web_contents);
 
+  // Schedules a best-effort background sweep to delete any leftover
+  // `chrome_actor_scan_*` temporary directories under `profile_path` from
+  // previous browser sessions (e.g. after a crash). Directories created by the
+  // current browser process are preserved.
+  static void CleanupOrphanedScanDirs(const base::FilePath& profile_path);
+
   // Returns whether files are staged for `render_frame_host`'s current
   // document.
   bool IsStagedForDocument(content::RenderFrameHost& render_frame_host) const;
@@ -112,6 +122,7 @@ class FilePickerInterceptor
  private:
   friend class content::WebContentsUserData<FilePickerInterceptor>;
 
+  struct MaterializedScanFiles;
   struct PendingContentScan;
 
   FilePickerInterceptor(
@@ -126,6 +137,14 @@ class FilePickerInterceptor
 
   void OnStagingTimeout();
   void OnActionSequenceEnded(bool success);
+  bool MaybeStartEnterpriseContentScan(
+      content::RenderFrameHost& render_frame_host,
+      scoped_refptr<content::FileSelectListener>& listener,
+      const blink::mojom::FileChooserParams& params,
+      std::vector<blink::mojom::FileChooserFileInfoPtr>& chooser_files,
+      std::vector<StagedFile>& handed_out_files);
+  void OnScanFilesMaterialized(
+      std::unique_ptr<MaterializedScanFiles> materialized);
   void CompletePendingScan(std::vector<bool> paths_results);
   void FailPendingScan(mojom::ActionResultCode reason);
 
