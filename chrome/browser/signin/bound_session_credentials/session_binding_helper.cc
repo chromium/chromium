@@ -11,12 +11,14 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/types/expected.h"
+#include "base/types/optional_util.h"
 #include "components/signin/public/base/session_binding_utils.h"
 #include "components/unexportable_keys/service_error.h"
 #include "components/unexportable_keys/unexportable_key_id.h"
 #include "components/unexportable_keys/unexportable_key_loader.h"
 #include "components/unexportable_keys/unexportable_key_service.h"
 #include "crypto/sign.h"
+#include "net/device_bound_sessions/session_binding_utils.h"
 #include "url/gurl.h"
 
 namespace {
@@ -48,14 +50,10 @@ base::expected<std::string, SessionBindingHelper::Error> CreateAssertionToken(
     return base::unexpected(kSignAssertionFailure);
   }
 
-  std::optional<std::string> assertion_token =
-      signin::AppendSignatureToHeaderAndPayload(header_and_payload, algorithm,
-                                                public_key, *signature);
-  if (!assertion_token) {
-    return base::unexpected(kAppendSignatureFailure);
-  }
-
-  return *assertion_token;
+  return base::OptionalToExpected(
+      net::device_bound_sessions::AppendSignatureToHeaderAndPayload(
+          header_and_payload, algorithm, public_key, *signature),
+      kAppendSignatureFailure);
 }
 }  // namespace
 

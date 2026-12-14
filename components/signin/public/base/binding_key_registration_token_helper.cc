@@ -15,12 +15,14 @@
 #include "base/notreached.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "base/types/optional_util.h"
 #include "components/signin/public/base/session_binding_utils.h"
 #include "components/unexportable_keys/background_task_priority.h"
 #include "components/unexportable_keys/unexportable_key_loader.h"
 #include "components/unexportable_keys/unexportable_key_service.h"
 #include "crypto/sign.h"
+#include "net/device_bound_sessions/session_binding_utils.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
 namespace signin {
@@ -165,18 +167,18 @@ void BindingKeyRegistrationTokenHelper::CreateRegistrationToken(
       *unexportable_key_service_->GetAlgorithm(binding_key);
   std::vector<uint8_t> pubkey =
       *unexportable_key_service_->GetSubjectPublicKeyInfo(binding_key);
-  std::optional<std::string> registration_token =
-      signin::AppendSignatureToHeaderAndPayload(header_and_payload, algorithm,
-                                                pubkey, *signature);
-  if (!registration_token.has_value()) {
-    std::move(callback).Run(base::unexpected(Error::kAppendSignatureFailure));
-    return;
-  }
+  ASSIGN_OR_RETURN(
+      std::string registration_token,
+      net::device_bound_sessions::AppendSignatureToHeaderAndPayload(
+          header_and_payload, algorithm, pubkey, *signature),
+      [&] {
+        std::move(callback).Run(
+            base::unexpected(Error::kAppendSignatureFailure));
+      });
 
-  std::vector<uint8_t> wrapped_key =
-      *unexportable_key_service_->GetWrappedKey(binding_key);
-  std::move(callback).Run(Result(binding_key, std::move(wrapped_key),
-                                 std::move(registration_token).value()));
+  std::move(callback).Run(Result(
+      binding_key, *unexportable_key_service_->GetWrappedKey(binding_key),
+      std::move(registration_token)));
 }
 
 void BindingKeyRegistrationTokenHelper::RecordResultAndInvokeCallback(

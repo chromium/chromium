@@ -20,9 +20,7 @@
 #include "base/types/expected_macros.h"
 #include "base/values.h"
 #include "components/signin/public/base/hybrid_encryption_key.h"
-#include "crypto/ecdsa_utils.h"
 #include "crypto/hash.h"
-#include "crypto/keypair.h"
 #include "crypto/sign.h"
 #include "net/device_bound_sessions/session_binding_utils.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -98,9 +96,7 @@ std::optional<crypto::sign::SignatureKind> ParseSignatureAlgorithm(
     std::string_view algorithm) {
   const std::optional<crypto::sign::SignatureKind> parsed =
       net::device_bound_sessions::FromJoseAlgorithm(algorithm);
-  // TODO(crbug.com/595160219): Add support for ES384 in signin's token and
-  // session binding signing code (see `AppendSignatureToHeaderAndPayload()`),
-  // which currently only handles ES256 and RS256.
+  // TODO(crbug.com/595160219): Support ES384 in signin behind a flag.
   if (parsed == crypto::sign::ECDSA_SHA256 ||
       parsed == crypto::sign::RSA_PKCS1_SHA256) {
     return parsed;
@@ -198,32 +194,6 @@ std::optional<std::string> CreateKeyAssertionHeaderAndPayload(
   }
   return CreateHeaderAndPayloadWithCustomPayload(
       algorithm, "DEVICE_BOUND_SESSION_CREDENTIALS_ASSERTION", payload);
-}
-
-std::optional<std::string> AppendSignatureToHeaderAndPayload(
-    std::string_view header_and_payload,
-    crypto::sign::SignatureKind algorithm,
-    base::span<const uint8_t> pubkey_spki,
-    base::span<const uint8_t> signature) {
-  std::optional<std::vector<uint8_t>> signature_holder;
-  if (algorithm == crypto::sign::ECDSA_SHA256) {
-    std::optional<crypto::keypair::PublicKey> public_key =
-        crypto::keypair::PublicKey::FromSubjectPublicKeyInfo(pubkey_spki);
-    if (!public_key.has_value()) {
-      return std::nullopt;
-    }
-    signature_holder =
-        crypto::ConvertEcdsaDerSignatureToRaw(*public_key, signature);
-    if (!signature_holder.has_value()) {
-      return std::nullopt;
-    }
-    signature = base::span(*signature_holder);
-  }
-
-  return base::StrCat(
-      {header_and_payload, ".",
-       base::Base64UrlEncode(signature,
-                             base::Base64UrlEncodePolicy::OMIT_PADDING)});
 }
 
 std::string DecryptValueWithEphemeralKey(

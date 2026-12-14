@@ -26,6 +26,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "base/types/expected_macros.h"
+#include "base/types/optional_util.h"
 #include "components/signin/internal/identity_manager/oauth2_upgrade_token_flow.h"
 #include "components/signin/public/base/binding_key_registration_token_helper.h"
 #include "components/signin/public/base/binding_key_registration_token_result.h"
@@ -40,6 +41,7 @@
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "net/device_bound_sessions/session_binding_utils.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "url/gurl.h"
 
@@ -63,14 +65,10 @@ base::expected<std::string, TokenBindingHelper::Error> CreateAssertionToken(
     return base::unexpected(TokenBindingHelper::Error::kSignAssertionFailure);
   }
 
-  std::optional<std::string> signed_assertion =
-      signin::AppendSignatureToHeaderAndPayload(header_and_payload, algorithm,
-                                                pubkey, *signature);
-  if (!signed_assertion.has_value()) {
-    return base::unexpected(TokenBindingHelper::Error::kAppendSignatureFailure);
-  }
-
-  return *signed_assertion;
+  return base::OptionalToExpected(
+      net::device_bound_sessions::AppendSignatureToHeaderAndPayload(
+          header_and_payload, algorithm, pubkey, *signature),
+      TokenBindingHelper::Error::kAppendSignatureFailure);
 }
 
 // A helper to record a histogram value before running `callback`.
