@@ -4401,6 +4401,7 @@ public class LocationBarMediatorUnitTest {
     }
 
     @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON)
     public void testDesktopDeleteButton() {
         AutocompleteInput input = setupDesktopSuggestionsSession();
         input.setUserText("modified text").setInitialUserText("initial text");

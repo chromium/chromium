@@ -8419,6 +8419,37 @@
             ]
         }
     ],
+    "DynamicAimFulfillmentAndroid": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DynamicAimFulfillment",
+                        "DynamicAimFulfillmentAndroidOmnibox"
+                    ]
+                }
+            ]
+        },
+        {
+            "platforms": [
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DynamicAimFulfillment",
+                        "DynamicAimFulfillmentAndroidOmnibox",
+                        "DynamicAimFulfillmentRealbox"
+                    ]
+                }
+            ]
+        }
+    ],
     "DynamicPatching": [
         {
             "platforms": [
@@ -15420,6 +15451,22 @@
                     "name": "Enabled",
                     "enable_features": [
                         "StarterPackIPH"
+                    ]
+                }
+            ]
+        }
+    ],
+    "OmniboxStatefulAiModeButton": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "OmniboxStatefulAiModeButton"
                     ]
                 }
             ]

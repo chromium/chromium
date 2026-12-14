@@ -295,7 +295,7 @@ public class OmniboxFeatures {
     public static final CachedFlag sOmniboxStatefulAiModeButton =
             newFlag(
                     OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON,
-                    FeatureState.DISABLED_IN_PROD);
+                    FeatureState.ENABLED_IN_TEST);
 
     public static final BooleanCachedFeatureParam sOmniboxStatefulAiModeButtonShowExitIcon =
             newBooleanParam(sOmniboxStatefulAiModeButton, "show_exit_icon", false);
