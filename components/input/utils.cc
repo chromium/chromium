@@ -16,6 +16,7 @@
 #include "base/android/jni_android.h"
 #include "components/input/android/jni_headers/InputUtils_jni.h"
 #include "components/input/features.h"
+#include "gpu/config/gpu_finch_features.h"
 #include "ui/base/ui_base_features.h"
 #endif
 
@@ -42,14 +43,19 @@ bool InputUtils::IsTransferInputToVizSupported() {
   }
 
   if (base::android::android_info::sdk_int() ==
-      base::android::android_info::SdkVersion::SDK_VERSION_V) {
+          base::android::android_info::SdkVersion::SDK_VERSION_V &&
+      !base::android::android_info::is_debug_android()) {
     // Allow enabling on userdebug builds to have test coverage on older Android
     // 15 bots.
-    return base::android::android_info::is_debug_android() &&
-           base::FeatureList::IsEnabled(input::features::kInputOnViz);
+    return false;
   }
 
-  // Android 16+.
+  if (::features::IsAndroidSandboxedGpuProcessEnabled()) {
+    // InputOnViz is not supported when the GPU process is sandboxed.
+    return false;
+  }
+
+  // Android 16+ (or userdebug Android 15).
   return base::FeatureList::IsEnabled(input::features::kInputOnViz);
 #else
   return false;

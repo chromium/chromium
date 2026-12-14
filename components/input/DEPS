@@ -3,6 +3,7 @@ include_rules = [
   "+cc/trees",
   '+components/crash/core/common/crash_key.h',
   "+components/viz/common",
+  "+gpu/config/gpu_finch_features.h",
   "+mojo/public/cpp",
   "+services/tracing/public/cpp",
   "+services/viz/public/mojom/hit_test/input_target_client.mojom.h",

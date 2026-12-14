@@ -17,7 +17,7 @@ namespace input {
 class COMPONENT_EXPORT(INPUT) InputUtils {
  public:
   // Check whether input handling on Viz is supported. Currently it's supported
-  // only on Android 16+.
+  // only on Android 16+ and when the GPU process is not sandboxed.
   static bool IsTransferInputToVizSupported();
 #if BUILDFLAG(IS_ANDROID)
   // Whether the desktop or mobile fling curve should be used.
