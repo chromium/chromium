@@ -1,31 +1,51 @@
 <div id="files">
   <div id="filesList">
-    ${this.widgetPlatformEnabled_ && this.files.length > 0 ? html`
-      <div class="section-list">
-        ${this.files.map((item, index) => html`
-          <a class="file-row widget-file"
-              href="${item.itemUrl}"
-              data-index="${index}"
-              title="${item.title}"
-              @click="${this.onFileClick_}">
-            <div class="hover-layer" aria-hidden="true"></div>
-            <div class="row-mark">
-              <img is="cr-auto-img"
-                  class="file-icon"
-                  draggable="false"
-                  alt=""
-                  .autoSrc="${item.iconUrl}">
+    ${this.widgetPlatformEnabled_ ? html`
+      ${this.files.length === 0 ? html`
+        <div id="zeroState">
+          <div class="hero-mark">
+            <img is="cr-auto-img"
+                class="file-icon"
+                draggable="false"
+                alt=""
+                .autoSrc="${this.zeroStateIconUrl}">
+          </div>
+          <div class="hero-info">
+            <div class="empty-title">
+              ${this.i18n('modulesFilesZeroStateTitle')}
             </div>
-            <div class="widget-file-info">
-              <div class="widget-file-title">${item.title}</div>
-              <div class="widget-file-description ${item.hasMention ?
-                  'mention' : ''}">
-                ${item.justificationText}
+            <div class="empty-description">
+              ${this.i18n('modulesFilesZeroStateText')}
+            </div>
+          </div>
+        </div>
+      ` : html`
+        <div class="section-list">
+          ${this.files.map((item, index) => html`
+            <a class="file-row widget-file"
+                href="${item.itemUrl}"
+                data-index="${index}"
+                title="${item.title}"
+                @click="${this.onFileClick_}">
+              <div class="hover-layer" aria-hidden="true"></div>
+              <div class="row-mark">
+                <img is="cr-auto-img"
+                    class="file-icon"
+                    draggable="false"
+                    alt=""
+                    .autoSrc="${item.iconUrl}">
               </div>
-            </div>
-          </a>
-        `)}
-      </div>
+              <div class="widget-file-info">
+                <div class="widget-file-title">${item.title}</div>
+                <div class="widget-file-description ${item.hasMention ?
+                    'mention' : ''}">
+                  ${item.justificationText}
+                </div>
+              </div>
+            </a>
+          `)}
+        </div>
+      `}
     ` : html`
       ${this.files.map((item, index) => html`
         <a class="file" href="${item.itemUrl}" data-index="${index}"
@@ -43,25 +63,6 @@
           </div>
         </a>
       `)}
-      ${this.widgetPlatformEnabled_ && this.files.length === 0 ? html`
-        <div id="zeroState" class="file">
-          <div class="icon-container">
-            <img is="cr-auto-img"
-                class="file-icon"
-                draggable="false"
-                alt=""
-                .autoSrc="${this.zeroStateIconUrl}">
-          </div>
-          <div class="file-info">
-            <div class="file-title">
-              ${this.i18n('modulesFilesZeroStateTitle')}
-            </div>
-            <div class="file-description">
-              ${this.i18n('modulesFilesZeroStateText')}
-            </div>
-          </div>
-        </div>
-      ` : ''}
     `}
   </div>
   ${this.seeMoreUrl ? html`

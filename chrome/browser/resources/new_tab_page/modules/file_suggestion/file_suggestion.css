@@ -8,7 +8,8 @@
 
 @media (forced-colors: active) {
   /* Set outline since background isn't visible in hcm */
-  a {
+  a,
+  #zeroState {
     outline: var(--cr-border-hcm);
   }
 
@@ -201,9 +202,72 @@ a:focus-visible {
   position: absolute;
 }
 
-:host([widget-platform-enabled]) #zeroState {
+.hero-mark {
+  align-items: center;
   background-color: var(--color-new-tab-page-module-item-background);
-  border-radius: var(--ntp-module-item-border-radius);
+  border-radius: 10px;
+  display: flex;
+  flex-shrink: 0;
+  height: 36px;
+  justify-content: center;
+  position: relative;
+  width: 36px;
+}
+
+.hero-mark .file-icon {
+  height: 22px;
+  object-fit: contain;
+  width: 22px;
+}
+
+.hero-info {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  position: relative;
+}
+
+#zeroState {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: var(--ntp-module-item-border-radius, 16px);
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 60px;
+  overflow: hidden;
+  padding: 12px;
+  width: 100%;
+}
+
+#zeroState .hero-mark {
+  background-color: var(--color-new-tab-page-module-icon-background);
+}
+
+#zeroState .file-icon {
+  opacity: 0.6;
+}
+
+.empty-title {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-description {
+  color: var(--color-new-tab-page-secondary-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-list {

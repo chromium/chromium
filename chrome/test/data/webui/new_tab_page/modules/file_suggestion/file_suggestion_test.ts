@@ -159,16 +159,15 @@ suite('FileSuggestion', () => {
         document.body.appendChild(fileSuggestion);
         await microtasksFinished();
 
-        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file'));
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file-row'));
 
         const row =
             fileSuggestion.shadowRoot.querySelector<HTMLElement>('#zeroState');
         assertTrue(!!row);
         assertTrue(isVisible(row));
         assertEquals('DIV', row.tagName);
-        assertTrue(row.classList.contains('file'));
         assertFalse(!!row.querySelector('a'));
-        assertFalse(!!row.querySelector('#hover-layer'));
+        assertFalse(!!row.querySelector('.hover-layer'));
 
         const img = row.querySelector<CrAutoImgElement>('.file-icon');
         assertTrue(!!img);
@@ -176,11 +175,12 @@ suite('FileSuggestion', () => {
             'https://example.com/application/vnd.google-apps.document',
             img.autoSrc);
 
-        const title = row.querySelector<HTMLElement>('.file-title');
+        const title = row.querySelector<HTMLElement>('.empty-title');
         assertTrue(!!title);
         assertEquals('No files yet', title.textContent.trim());
 
-        const description = row.querySelector<HTMLElement>('.file-description');
+        const description =
+            row.querySelector<HTMLElement>('.empty-description');
         assertTrue(!!description);
         assertEquals(
             'Files you open or that are shared with you show up here',

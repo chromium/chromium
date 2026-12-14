@@ -280,9 +280,17 @@ suite('DriveModuleV2', () => {
             'https://drive-thirdparty.googleusercontent.com/32/type/' +
                 'application/vnd.google-apps.document',
             fileSuggestion.zeroStateIconUrl);
-        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file'));
+        assertFalse(!!fileSuggestion.shadowRoot.querySelector('a.file-row'));
         assertTrue(
             isVisible(fileSuggestion.shadowRoot.querySelector('#zeroState')));
+
+        const openDrive =
+            fileSuggestion.shadowRoot.querySelector<HTMLAnchorElement>(
+                '#seeMoreButtonContainer a');
+        assertTrue(isVisible(openDrive));
+        assertEquals(
+            'https://drive.google.com', openDrive!.getAttribute('href'));
+        assertEquals('Open Drive', openDrive!.textContent.trim());
       });
 
   test(
