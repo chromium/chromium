@@ -97,10 +97,12 @@ class OffscreenCanvasRegistry
       : Supplement<ExecutionContext>(*context) {}
   void Register(DOMNodeId id, OffscreenCanvas* canvas) {
     if (id != kInvalidDOMNodeId) {
+      CHECK(map_.IsValidKey(id));
       map_.Set(id, canvas);
     }
   }
   OffscreenCanvas* Get(DOMNodeId id) {
+    CHECK(map_.IsValidKey(id));
     auto it = map_.find(id);
     return it != map_.end() ? it->value.Get() : nullptr;
   }
