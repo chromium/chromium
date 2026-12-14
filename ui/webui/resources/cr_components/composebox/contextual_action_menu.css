@@ -160,11 +160,11 @@
 #automaticallyAddTabsHeader,
 #manuallyAddTabsHeader {
   color: var(--cr-primary-text-color);
-  font-size: 11px;
-  font-weight: 500;
+  font-size: var(--cr-composebox-context-menu-header-font-size, 11px);
+  font-weight: var(--cr-composebox-context-menu-header-font-weight, 500);
   line-height: 16px;
   margin: 0;
-  padding: 8px 14px 4px 14px;
+  padding: var(--cr-composebox-context-menu-header-padding, 8px 14px 4px 14px);
 }
 
 .dropdown-item {
@@ -179,11 +179,12 @@
   font-family: var(--cr-composebox-context-menu-font-family, inherit);
   font-size: 13px;
   font-weight: 400;
-  gap: 8px;
-  height: 32px;
+  gap: var(--cr-composebox-context-menu-item-gap, 8px);
   justify-content: flex-start;
   max-width: 320px;
-  padding: 6px 14px;
+  min-height: var(--cr-composebox-context-menu-item-height, 32px);
+  padding: var(--cr-composebox-context-menu-item-padding-block, 6px)
+      var(--cr-composebox-context-menu-item-padding-inline, 14px);
   text-align: left;
   width: 100%;
 }
