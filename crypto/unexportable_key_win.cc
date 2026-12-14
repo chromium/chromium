@@ -376,6 +376,67 @@ SecurityStatusOr<std::vector<uint8_t>> ExportKey(NCRYPT_KEY_HANDLE key,
   return output;
 }
 
+SecurityStatusOr<std::vector<uint8_t>> SignMldsa(
+    NCRYPT_KEY_HANDLE key,
+    base::span<const uint8_t> message) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::WILL_BLOCK);
+  // ML-DSA signs the message itself, so `NCryptSignHash()` takes it in place of
+  // a hash. Null padding info selects pure ML-DSA with an empty context.
+  DWORD signature_size = 0;
+  SCOPED_MAY_LOAD_LIBRARY_AT_BACKGROUND_PRIORITY();
+  SECURITY_STATUS status = NCryptSignHash(
+      key, /*pPaddingInfo=*/nullptr, const_cast<BYTE*>(message.data()),
+      base::checked_cast<DWORD>(message.size()), /*pbSignature=*/nullptr,
+      /*cbSignature=*/0, &signature_size, NCRYPT_SILENT_FLAG);
+  if (FAILED(status)) {
+    return base::unexpected(status);
+  }
+  std::vector<uint8_t> signature(signature_size);
+  status = NCryptSignHash(
+      key, /*pPaddingInfo=*/nullptr, const_cast<BYTE*>(message.data()),
+      base::checked_cast<DWORD>(message.size()), signature.data(),
+      signature.size(), &signature_size, NCRYPT_SILENT_FLAG);
+  if (FAILED(status)) {
+    return base::unexpected(status);
+  }
+  signature.resize(signature_size);
+  return signature;
+}
+
+SecurityStatusOr<keypair::PublicKey> ExportMldsaPublicKey(
+    NCRYPT_KEY_HANDLE key,
+    sign::SignatureKind signature_kind) {
+  // The blob is a `BCRYPT_PQDSA_KEY_BLOB` header, followed by the parameter set
+  // name and the raw public key.
+  // https://learn.microsoft.com/en-us/windows/win32/seccng/bcrypt/ns-bcrypt-bcrypt_pqdsa_key_blob
+  ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
+                   ExportKey(key, BCRYPT_PQDSA_PUBLIC_BLOB));
+  base::SpanReader reader(base::span{blob});
+  const auto header = reader.ReadNativeEndian<BCRYPT_PQDSA_KEY_BLOB>();
+  if (!header || !reader.Skip(header->cbParameterSet)) {
+    return base::unexpected(NTE_FAIL);
+  }
+  std::optional<keypair::PublicKey> public_key;
+  switch (signature_kind) {
+    case sign::MLDSA_44:
+      public_key =
+          keypair::PublicKey::FromMldsa44PublicKey(reader.remaining_span());
+      break;
+    case sign::MLDSA_65:
+      public_key =
+          keypair::PublicKey::FromMldsa65PublicKey(reader.remaining_span());
+      break;
+    case sign::MLDSA_87:
+      public_key =
+          keypair::PublicKey::FromMldsa87PublicKey(reader.remaining_span());
+      break;
+    default:
+      NOTREACHED();
+  }
+  return base::OptionalToExpected(std::move(public_key), NTE_FAIL);
+}
+
 // Returns whether the provider of `provider_type` can create an ML-DSA-65 key
 // with `creation_flags` and sign with it, or the first step that failed.
 internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
@@ -412,48 +473,23 @@ internal::WinMldsaSupport ProbeMldsaSupport(ProviderType provider_type,
     return WinMldsaSupport::kKeyCreationFailed;
   }
 
-  // ML-DSA signs the message itself, so `NCryptSignHash()` takes it in place of
-  // a hash. Null padding info selects pure ML-DSA with an empty context.
   std::array<uint8_t, 4> message = {1, 2, 3, 4};
-  DWORD signature_size = 0;
-  if (FAILED(NCryptSignHash(key.get(), /*pPaddingInfo=*/nullptr, message.data(),
-                            message.size(), /*pbSignature=*/nullptr,
-                            /*cbSignature=*/0, &signature_size,
-                            NCRYPT_SILENT_FLAG))) {
-    return WinMldsaSupport::kSigningFailed;
-  }
-  std::vector<uint8_t> signature(signature_size);
-  if (FAILED(NCryptSignHash(key.get(), /*pPaddingInfo=*/nullptr, message.data(),
-                            message.size(), signature.data(), signature.size(),
-                            &signature_size, NCRYPT_SILENT_FLAG))) {
-    return WinMldsaSupport::kSigningFailed;
-  }
-  signature.resize(signature_size);
-
-  // The blob is a `BCRYPT_PQDSA_KEY_BLOB` header, followed by the parameter set
-  // name and the raw public key.
-  // https://learn.microsoft.com/en-us/windows/win32/seccng/bcrypt/ns-bcrypt-bcrypt_pqdsa_key_blob
-  ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
-                   ExportKey(key.get(), BCRYPT_PQDSA_PUBLIC_BLOB),
-                   WinMldsaSupport::kPublicKeyExportFailed);
-  base::SpanReader reader(base::span{blob});
-  const auto header = reader.ReadNativeEndian<BCRYPT_PQDSA_KEY_BLOB>();
-  if (!header || !reader.Skip(header->cbParameterSet)) {
-    return WinMldsaSupport::kPublicKeyExportFailed;
-  }
+  ASSIGN_OR_RETURN(
+      const std::vector<uint8_t> signature, SignMldsa(key.get(), message),
+      [](SECURITY_STATUS) { return WinMldsaSupport::kSigningFailed; });
   ASSIGN_OR_RETURN(
       const keypair::PublicKey public_key,
-      keypair::PublicKey::FromMldsa65PublicKey(reader.remaining_span()),
-      WinMldsaSupport::kPublicKeyExportFailed);
+      ExportMldsaPublicKey(key.get(), sign::MLDSA_65),
+      [](SECURITY_STATUS) { return WinMldsaSupport::kPublicKeyExportFailed; });
 
   return sign::Verify(sign::MLDSA_65, public_key, message, signature)
              ? WinMldsaSupport::kSupported
              : WinMldsaSupport::kVerificationFailed;
 }
 
-// Returns the SPKI of the public key in `blob`, the `BCRYPT_ECCPUBLIC_BLOB`
-// exported from `key`, or nullopt if it is not on the curve of `algo`.
-std::optional<std::vector<uint8_t>> EcdsaSpkiFromBlob(
+// Parses the public key in `blob`, the `BCRYPT_ECCPUBLIC_BLOB` exported from
+// `key`, or returns nullopt if it is not on the curve of `algo`.
+std::optional<keypair::PublicKey> EcdsaPublicKeyFromBlob(
     NCRYPT_KEY_HANDLE key,
     base::span<const uint8_t> blob,
     sign::SignatureKind algo) {
@@ -488,43 +524,69 @@ std::optional<std::vector<uint8_t>> EcdsaSpkiFromBlob(
   std::vector<uint8_t> x962 = {POINT_CONVERSION_UNCOMPRESSED};
   x962.append_range(key_bytes);
 
-  return curve.from_x962_point(x962).transform(
-      [](const auto& key) { return key.ToSubjectPublicKeyInfo(); });
+  return curve.from_x962_point(x962);
+}
+
+// Returns the SPKI of the public key in `blob`, the `BCRYPT_ECCPUBLIC_BLOB`
+// exported from `key`, or nullopt if it is not on the curve of `algo`.
+std::optional<std::vector<uint8_t>> EcdsaSpkiFromBlob(
+    NCRYPT_KEY_HANDLE key,
+    base::span<const uint8_t> blob,
+    sign::SignatureKind algo) {
+  return EcdsaPublicKeyFromBlob(key, blob, algo).transform([](const auto& key) {
+    return key.ToSubjectPublicKeyInfo();
+  });
+}
+
+SecurityStatusOr<keypair::PublicKey> ExportEcdsaPublicKey(
+    NCRYPT_KEY_HANDLE key,
+    sign::SignatureKind algo) {
+  ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
+                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB));
+  return base::OptionalToExpected(EcdsaPublicKeyFromBlob(key, blob, algo),
+                                  NTE_FAIL);
 }
 
 // Returns the SPKI of `key`, or nullopt if it is not an ECDSA key on the curve
 // of `algo`.
 std::optional<std::vector<uint8_t>> GetECDSASPKI(NCRYPT_KEY_HANDLE key,
                                                  sign::SignatureKind algo) {
-  ASSIGN_OR_RETURN(const std::vector<uint8_t> blob,
-                   ExportKey(key, BCRYPT_ECCPUBLIC_BLOB), std::nullopt);
-  return EcdsaSpkiFromBlob(key, blob, algo);
+  return base::OptionalFromExpected(ExportEcdsaPublicKey(key, algo))
+      .transform([](const auto& key) { return key.ToSubjectPublicKeyInfo(); });
 }
 
-std::optional<std::vector<uint8_t>> GetRSASPKI(NCRYPT_KEY_HANDLE key) {
+SecurityStatusOr<keypair::PublicKey> ExportRsaPublicKey(NCRYPT_KEY_HANDLE key) {
   ASSIGN_OR_RETURN(const std::vector<uint8_t> pub_key,
-                   ExportKey(key, BCRYPT_RSAPUBLIC_BLOB), std::nullopt);
+                   ExportKey(key, BCRYPT_RSAPUBLIC_BLOB));
 
   // The exported key is a `BCRYPT_RSAKEY_BLOB` followed by the bytes of the
   // key itself.
   // https://docs.microsoft.com/en-us/windows/win32/api/bcrypt/ns-bcrypt-bcrypt_rsakey_blob
   base::SpanReader reader(base::span{pub_key});
-  ASSIGN_OR_RETURN(const auto header,
-                   reader.ReadNativeEndian<BCRYPT_RSAKEY_BLOB>());
+  const auto header = reader.ReadNativeEndian<BCRYPT_RSAKEY_BLOB>();
+  if (!header) {
+    return base::unexpected(NTE_FAIL);
+  }
   base::span key_bytes = reader.remaining_span();
-  if (header.Magic != static_cast<ULONG>(BCRYPT_RSAPUBLIC_MAGIC)) {
-    return std::nullopt;
+  if (header->Magic != static_cast<ULONG>(BCRYPT_RSAPUBLIC_MAGIC)) {
+    return base::unexpected(NTE_FAIL);
   }
 
   if (key_bytes.size() <
-      base::ClampedNumeric<size_t>(header.cbPublicExp) + header.cbModulus) {
-    return std::nullopt;
+      base::ClampedNumeric<size_t>(header->cbPublicExp) + header->cbModulus) {
+    return base::unexpected(NTE_FAIL);
   }
 
-  auto [e_bytes, rest_bytes] = key_bytes.split_at(header.cbPublicExp);
-  auto n_bytes = rest_bytes.first(header.cbModulus);
+  auto [e_bytes, rest_bytes] = key_bytes.split_at(header->cbPublicExp);
+  auto n_bytes = rest_bytes.first(header->cbModulus);
 
-  return keypair::PublicKey::FromRsaPublicKeyComponents(n_bytes, e_bytes)
+  return base::OptionalToExpected(
+      keypair::PublicKey::FromRsaPublicKeyComponents(n_bytes, e_bytes),
+      NTE_FAIL);
+}
+
+std::optional<std::vector<uint8_t>> GetRSASPKI(NCRYPT_KEY_HANDLE key) {
+  return base::OptionalFromExpected(ExportRsaPublicKey(key))
       .transform([](const auto& key) { return key.ToSubjectPublicKeyInfo(); });
 }
 
