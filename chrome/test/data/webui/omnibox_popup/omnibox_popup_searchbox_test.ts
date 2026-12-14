@@ -10432,75 +10432,53 @@ suite('OmniboxPopupSearchboxTest', function() {
       assertTrue(unbounded);
     });
 
-    function dispatchEscapeKeyup() {
-      searchbox.$.input.inputElement.dispatchEvent(new KeyboardEvent(
-          'keyup', {key: 'Escape', bubbles: true, composed: true}));
-    }
-
-    test('ConsumedEscapeIsReplayedOnKeyup', async () => {
+    test('EscapeKeydownIsConsumedAndClosesDropdown', async () => {
       searchbox.dropdownIsVisible = true;
       await microtasksFinished();
+      assertTrue(unbounded);
       handler.reset();
-      const replayed: KeyboardEvent[] = [];
-      wrapper.addEventListener('keydown', e => replayed.push(e));
 
-      // The unbounded window consumed the keydown and requested a dismissal.
-      wrapper.dispatchEvent(new ToggleEvent(
-          'beforetoggle',
-          {oldState: 'open', newState: 'closed', cancelable: true}));
-      dispatchEscapeKeyup();
+      // The browser forwards the Escape keydown to the page, and dismisses the
+      // unbounded window only if the page doesn't consume it.
+      const keydown = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        code: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      searchbox.$.input.inputElement.dispatchEvent(keydown);
       await microtasksFinished();
 
-      assertEquals(1, replayed.length);
-      assertEquals('Escape', replayed[0]!.key);
-      // The replayed keydown runs the staged Escape handling, which closes
-      // the dropdown when there's no temporary text to revert.
+      assertTrue(keydown.defaultPrevented);
+      // The staged Escape handling closes the dropdown when there's no
+      // temporary text to revert, which hides the unbounded window.
       assertFalse(searchbox.dropdownIsVisible);
+      assertFalse(unbounded);
       assertEquals(1, handler.getCallCount('logEscapeAction'));
       assertEquals(
           OmniboxEscapeAction.kClosePopup,
           handler.getArgs('logEscapeAction')[0]);
-
-      // A later Escape keyup without a dismissal request isn't replayed.
-      dispatchEscapeKeyup();
-      await microtasksFinished();
-      assertEquals(1, replayed.length);
     });
 
-    test('EscapeDuringCompositionIsNotReplayed', async () => {
+    test('EscapeKeyupDoesNotReplayKeydown', async () => {
       searchbox.dropdownIsVisible = true;
       await microtasksFinished();
-      const replayed: KeyboardEvent[] = [];
-      wrapper.addEventListener('keydown', e => replayed.push(e));
+      const keydowns: KeyboardEvent[] = [];
+      wrapper.addEventListener('keydown', e => keydowns.push(e));
 
-      searchbox.$.input.dispatchEvent(new CompositionEvent('compositionstart'));
+      // A canceled interactive dismissal followed by an Escape keyup doesn't
+      // synthesize an Escape keydown.
       wrapper.dispatchEvent(new ToggleEvent(
           'beforetoggle',
           {oldState: 'open', newState: 'closed', cancelable: true}));
-      dispatchEscapeKeyup();
+      searchbox.$.input.inputElement.dispatchEvent(new KeyboardEvent(
+          'keyup', {key: 'Escape', bubbles: true, composed: true}));
       await microtasksFinished();
 
-      assertEquals(0, replayed.length);
+      assertEquals(0, keydowns.length);
       assertTrue(searchbox.dropdownIsVisible);
-    });
-
-    test('EscapeAfterOutsidePressIsNotReplayed', async () => {
-      searchbox.dropdownIsVisible = true;
-      await microtasksFinished();
-      const replayed: KeyboardEvent[] = [];
-      wrapper.addEventListener('keydown', e => replayed.push(e));
-
-      // An outside press requests a dismissal and then reaches the page,
-      // which closes the dropdown.
-      wrapper.dispatchEvent(new ToggleEvent(
-          'beforetoggle',
-          {oldState: 'open', newState: 'closed', cancelable: true}));
-      document.dispatchEvent(new PointerEvent('pointerdown'));
-      dispatchEscapeKeyup();
-      await microtasksFinished();
-
-      assertEquals(0, replayed.length);
-      assertFalse(searchbox.dropdownIsVisible);
+      assertTrue(unbounded);
     });
 
     test('ClipsSelectionListboxWhenUnboundedSupported', () => {

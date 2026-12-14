@@ -39,7 +39,6 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/blink/blink_event_util.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/apple/owned_objc.h"
 #include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/size_conversions.h"
@@ -767,13 +766,6 @@ void UnboundedSurfaceWindowMac::DisplayCursor(const ui::Cursor& cursor) {
 void UnboundedSurfaceWindowMac::RouteKeyboardEvent(NSEvent* ns_event) {
   ui::OwnedNSEvent owned_event(ns_event);
   input::NativeWebKeyboardEvent web_event(owned_event);
-
-  if (web_event.GetType() == blink::WebInputEvent::Type::kKeyDown &&
-      web_event.windows_key_code == ui::VKEY_ESCAPE) {
-    Dismiss();
-    return;
-  }
-
   RenderWidgetHostViewBase* target_view = GetTargetView();
   if (target_view && target_view->host()) {
     target_view->host()->ForwardKeyboardEvent(web_event);

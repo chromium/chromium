@@ -305,6 +305,13 @@ class TestView : public TestRenderWidgetHostView {
     return std::move(copy_from_surface_callbacks_);
   }
 
+  void set_has_active_unbounded_surface(bool has_active_unbounded_surface) {
+    has_active_unbounded_surface_ = has_active_unbounded_surface;
+  }
+  bool HasActiveUnboundedSurface() const override {
+    return has_active_unbounded_surface_;
+  }
+
  protected:
   WebMouseWheelEvent unhandled_wheel_event_;
   int unhandled_wheel_event_count_;
@@ -320,6 +327,7 @@ class TestView : public TestRenderWidgetHostView {
   gfx::Insets insets_;
   std::vector<base::OnceCallback<void(const CopyFromSurfaceResult&)>>
       copy_from_surface_callbacks_;
+  bool has_active_unbounded_surface_ = false;
 };
 
 // MockRenderViewHostDelegateView ------------------------------------------
@@ -2229,6 +2237,8 @@ TEST_F(RenderWidgetHostTest, UnhandledKeyboardEventIgnoredWhenPageNotVisible) {
 
 TEST_F(RenderWidgetHostTest,
        DismissUnboundedSurfaceOnHandledKeyboardShortcuts) {
+  view_->set_has_active_unbounded_surface(true);
+
   // Pre-handled kRawKeyDown and kKeyDown dismiss; kKeyUp does not.
   delegate_->set_prehandle_keyboard_event(true);
   SimulateKeyboardEvent(WebInputEvent::Type::kKeyUp);
@@ -2341,6 +2351,140 @@ TEST_F(RenderWidgetHostTest,
         host_.reset();
       }));
   SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown);
+}
+
+// An Escape keydown goes to the renderer first, and dismisses the active
+// unbounded surface only if the renderer doesn't consume it, like a popover's
+// light dismiss. The dismissal replaces the delegate's handling of the key.
+TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnUnconsumedEscapeKeyDown) {
+  // Forwards a key event, checks that it reaches the renderer without
+  // dismissing the surface, and acks it with `ack_result`.
+  auto forward_and_ack =
+      [this](WebInputEvent::Type type, ui::KeyboardCode key_code,
+             blink::mojom::InputEventResultState ack_result) {
+        delegate_->reset_unhandled_keyboard_event_called();
+        SimulateKeyboardEvent(type, key_code);
+        EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+        MockWidgetInputHandler::MessageVector dispatched_events =
+            host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+        ASSERT_EQ(1u, dispatched_events.size());
+        ASSERT_TRUE(dispatched_events[0]->ToEvent());
+        dispatched_events[0]->ToEvent()->CallCallback(ack_result);
+      };
+  constexpr auto kNotConsumed =
+      blink::mojom::InputEventResultState::kNotConsumed;
+  constexpr auto kConsumed = blink::mojom::InputEventResultState::kConsumed;
+
+  view_->set_has_active_unbounded_surface(true);
+
+  // An unconsumed Escape kRawKeyDown or kKeyDown dismisses the surface without
+  // reaching the delegate.
+  forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE,
+                  kNotConsumed);
+  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+
+  forward_and_ack(WebInputEvent::Type::kKeyDown, ui::VKEY_ESCAPE, kNotConsumed);
+  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+
+  // A consumed Escape keydown doesn't dismiss.
+  forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE, kConsumed);
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+
+  // An unconsumed Escape kKeyUp doesn't dismiss, and reaches the delegate.
+  forward_and_ack(WebInputEvent::Type::kKeyUp, ui::VKEY_ESCAPE, kNotConsumed);
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
+
+  // Neither does an unconsumed keydown of another key.
+  forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A, kNotConsumed);
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
+
+  // Without an active surface, an unconsumed Escape keydown reaches the
+  // delegate as usual.
+  view_->set_has_active_unbounded_surface(false);
+  forward_and_ack(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE,
+                  kNotConsumed);
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  EXPECT_TRUE(delegate_->unhandled_keyboard_event_called());
+}
+
+// An Escape keydown that isn't forwarded to the renderer, e.g. because its
+// process is blocked by a dialog in another frame, can't be consumed by the
+// page, so it dismisses the active unbounded surface right away.
+TEST_F(RenderWidgetHostTest,
+       DismissUnboundedSurfaceOnUnforwardedEscapeKeyDown) {
+  view_->set_has_active_unbounded_surface(true);
+  process_->SetBlocked(true);
+
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
+  EXPECT_TRUE(host_->mock_render_input_router()
+                  ->GetAndResetDispatchedMessages()
+                  .empty());
+  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+
+  // Other keys and Escape keyups don't.
+  SimulateKeyboardEvent(WebInputEvent::Type::kKeyUp, ui::VKEY_ESCAPE);
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A);
+  EXPECT_TRUE(host_->mock_render_input_router()
+                  ->GetAndResetDispatchedMessages()
+                  .empty());
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+
+  process_->SetBlocked(false);
+}
+
+// If the renderer becomes unresponsive before it acks an Escape keydown sent
+// with an active unbounded surface, the surface is dismissed then.
+TEST_F(RenderWidgetHostTest, DismissUnboundedSurfaceOnHangWithPendingEscape) {
+  view_->set_has_active_unbounded_surface(true);
+
+  // A pending keydown of another key doesn't dismiss on a hang.
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A);
+  WaitForHang();
+  ASSERT_TRUE(delegate_->unresponsive_timer_fired());
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  MockWidgetInputHandler::MessageVector dispatched_events =
+      host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  ASSERT_EQ(1u, dispatched_events.size());
+  dispatched_events[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultState::kConsumed);
+  delegate_->reset_unresponsive_timer_fired();
+
+  // A pending Escape keydown does, before its ack arrives.
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+  WaitForHang();
+  ASSERT_TRUE(delegate_->unresponsive_timer_fired());
+  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+
+  // While the renderer is unresponsive, another Escape keydown dismisses right
+  // away, without waiting for another hang monitor cycle.
+  ASSERT_TRUE(host_->IsCurrentlyUnresponsive());
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_ESCAPE);
+  EXPECT_TRUE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
+
+  // Late acks for them still don't reach the delegate.
+  delegate_->reset_unhandled_keyboard_event_called();
+  dispatched_events =
+      host_->mock_render_input_router()->GetAndResetDispatchedMessages();
+  ASSERT_EQ(2u, dispatched_events.size());
+  dispatched_events[0]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultState::kNotConsumed);
+  dispatched_events[1]->ToEvent()->CallCallback(
+      blink::mojom::InputEventResultState::kNotConsumed);
+  EXPECT_FALSE(delegate_->unhandled_keyboard_event_called());
+
+  // Once acked, the hang monitor doesn't dismiss again.
+  delegate_->reset_unresponsive_timer_fired();
+  view_->TakeDismissUnboundedSurfaceCalledForTesting();
+  SimulateKeyboardEvent(WebInputEvent::Type::kRawKeyDown, ui::VKEY_A);
+  WaitForHang();
+  ASSERT_TRUE(delegate_->unresponsive_timer_fired());
+  EXPECT_FALSE(view_->TakeDismissUnboundedSurfaceCalledForTesting());
 }
 
 TEST_F(RenderWidgetHostTest, RawKeyDownShortcutEvent) {

@@ -507,12 +507,24 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissEscKey) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
 
+  // Record the order in which the page sees the Escape keydown and the
+  // dismissal.
   std::string script = R"(
     document.body.innerHTML = `
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <div id="target" unbounded></div>
     `;
-    document.getElementById('target').showUnboundedElement();
+    window.events = [];
+    document.addEventListener('keydown', e => {
+      window.events.push(e.type + ':' + e.key);
+    });
+    const target = document.getElementById('target');
+    target.addEventListener('beforetoggle', e => {
+      if (e.newState === 'closed') {
+        window.events.push(e.type + ':' + e.newState);
+      }
+    });
+    target.showUnboundedElement();
   )";
   ASSERT_TRUE(ExecJs(primary_main_frame_host(), script));
   WaitForFrameReady();
@@ -529,8 +541,62 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissEscKey) {
                    ui::VKEY_ESCAPE, false, false, false, false);
   RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
 
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return EvalJs(primary_main_frame_host(), get_style) == "hidden";
+  }));
+  // The page sees the keydown before the dismissal it didn't prevent.
+  EXPECT_EQ("keydown:Escape,beforetoggle:closed",
+            EvalJs(primary_main_frame_host(), "window.events.join()"));
+
   WaitForDestruction(std::move(tracker));
   EXPECT_EQ("hidden", EvalJs(primary_main_frame_host(), get_style));
+}
+
+// Like a popover, an unbounded element stays open if the page consumes the
+// Escape keydown, without being asked to close.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       LightDismissEscKeyPreventedByKeydown) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <div id="target" unbounded></div>
+    `;
+    window.events = [];
+    document.addEventListener('keydown', e => {
+      window.events.push(e.type + ':' + e.key);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+      }
+    });
+    const target = document.getElementById('target');
+    target.addEventListener('beforetoggle', e => {
+      if (e.newState === 'closed') {
+        window.events.push(e.type + ':' + e.newState);
+      }
+    });
+    target.showUnboundedElement();
+  )";
+  ASSERT_TRUE(ExecJs(primary_main_frame_host(), script));
+  WaitForFrameReady();
+
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+
+  SimulateKeyPress(web_contents(), ui::DomKey::ESCAPE, ui::DomCode::ESCAPE,
+                   ui::VKEY_ESCAPE, false, false, false, false);
+  RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
+
+  // A dismissal would reach the page before the script below.
+  EXPECT_EQ("keydown:Escape",
+            EvalJs(primary_main_frame_host(), "window.events.join()"));
+  EXPECT_EQ(window, GetActiveWindow());
+  EXPECT_EQ("visible",
+            EvalJs(primary_main_frame_host(),
+                   "getComputedStyle(document.getElementById('target'))"
+                   ".visibility"));
 }
 
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, LightDismissClickOutside) {
@@ -4071,13 +4137,17 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
     EXPECT_FALSE(DispatchKeyPress(other_window, ui::VKEY_ESCAPE, ui::EF_NONE));
     EXPECT_EQ(1, recorder.TakeDismissCount());
 
-    // Escape in the surface's host window or on the surface window itself
-    // dismisses and consumes the event.
+    // Escape in the surface's host window dismisses and consumes the event.
     EXPECT_TRUE(
         DispatchKeyPress(shell()->window(), ui::VKEY_ESCAPE, ui::EF_NONE));
     EXPECT_EQ(1, recorder.TakeDismissCount());
+
+    // Escape on the surface window itself is consumed and forwarded to the
+    // page, and dismisses the surface once the page doesn't consume it.
     EXPECT_TRUE(DispatchKeyPress(window->GetNativeWindow(), ui::VKEY_ESCAPE,
                                  ui::EF_NONE));
+    EXPECT_EQ(0, recorder.TakeDismissCount());
+    RunUntilInputProcessed(primary_main_frame_host()->GetRenderWidgetHost());
     EXPECT_EQ(1, recorder.TakeDismissCount());
   }
 
@@ -4104,6 +4174,60 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_EQ(false, EvalJs(iframe,
                           "document.getElementById('target').matches("
                           "':unbounded')"));
+}
+
+// An Escape key press aimed at the owner view goes to the page first, and
+// dismisses the surface only if the page doesn't consume the keydown. One
+// aimed outside the owner view dismisses the surface right away.
+IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
+                       EscapeKeyPressGoesToPageInOwnerView) {
+  EXPECT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+  Shell* other_shell = CreateBrowser();
+  ASSERT_TRUE(other_shell);
+  aura::Window* other_window = other_shell->window();
+  ASSERT_TRUE(other_window);
+
+  ShowUnboundedElement(primary_main_frame_host());
+  WaitForFrameReady();
+  UnboundedSurfaceWindow* window = GetActiveWindow();
+  ASSERT_TRUE(window);
+  ScopedDismissRecorder recorder(window, GetActiveHost());
+
+  RenderWidgetHostImpl* render_widget_host =
+      primary_main_frame_host()->GetRenderWidgetHost();
+  aura::Window* owner_window =
+      web_contents()->GetRenderWidgetHostView()->GetNativeView();
+  ASSERT_TRUE(owner_window);
+
+  // The page ignores the keydown, so the surface is dismissed once the
+  // renderer acks it.
+  DispatchKeyPress(owner_window, ui::VKEY_ESCAPE, ui::EF_NONE);
+  EXPECT_EQ(0, recorder.TakeDismissCount());
+  RunUntilInputProcessed(render_widget_host);
+  EXPECT_EQ(1, recorder.TakeDismissCount());
+
+  // The page consumes the keydown, so the surface stays open.
+  ASSERT_TRUE(ExecJs(primary_main_frame_host(), R"(
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+      }
+    });
+  )"));
+  DispatchKeyPress(owner_window, ui::VKEY_ESCAPE, ui::EF_NONE);
+  RunUntilInputProcessed(render_widget_host);
+  EXPECT_EQ(0, recorder.TakeDismissCount());
+
+  // Escape aimed at the browser UI around the owner view (e.g. the omnibox)
+  // dismisses the surface right away, and is consumed.
+  EXPECT_TRUE(
+      DispatchKeyPress(shell()->window(), ui::VKEY_ESCAPE, ui::EF_NONE));
+  EXPECT_EQ(1, recorder.TakeDismissCount());
+
+  // So does Escape aimed at another window.
+  DispatchKeyPress(other_window, ui::VKEY_ESCAPE, ui::EF_NONE);
+  EXPECT_EQ(1, recorder.TakeDismissCount());
 }
 
 // Deactivating the window that hosts the owner view, or a cancel-mode event

@@ -413,14 +413,32 @@ bool ShouldProcessKeyEventForListeners(
   return false;
 }
 
-void DismissUnboundedSurfaceOnKeyDown(
+bool IsKeyDown(const input::NativeWebKeyboardEvent& key_event) {
+  return key_event.GetType() == WebInputEvent::Type::kRawKeyDown ||
+         key_event.GetType() == WebInputEvent::Type::kKeyDown;
+}
+
+bool IsEscapeKeyDown(const input::NativeWebKeyboardEvent& key_event) {
+  return key_event.windows_key_code == ui::VKEY_ESCAPE && IsKeyDown(key_event);
+}
+
+// Returns whether `host`'s root view has an active unbounded surface.
+bool HasActiveUnboundedSurface(RenderWidgetHostImpl& host) {
+  RenderWidgetHostViewBase* view = host.GetView();
+  RenderWidgetHostViewBase* root_view = view ? view->GetRootView() : nullptr;
+  return root_view && root_view->HasActiveUnboundedSurface();
+}
+
+// Dismisses the active unbounded surface of `host`'s root view, if any, for a
+// keydown. Returns true if a dismissal was requested.
+bool DismissUnboundedSurfaceOnKeyDown(
     base::WeakPtr<RenderWidgetHostImpl> host,
     const input::NativeWebKeyboardEvent& key_event) {
-  if (host && host->GetView() &&
-      (key_event.GetType() == WebInputEvent::Type::kRawKeyDown ||
-       key_event.GetType() == WebInputEvent::Type::kKeyDown)) {
-    host->GetView()->DismissUnboundedSurface();
+  if (!host || !IsKeyDown(key_event) || !HasActiveUnboundedSurface(*host)) {
+    return false;
   }
+  host->GetView()->GetRootView()->DismissUnboundedSurface();
+  return true;
 }
 
 gfx::Rect ClampPopupBounds(const gfx::Rect& bounds) {
@@ -2049,21 +2067,6 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
       key_event.GetType() == WebKeyboardEvent::Type::kKeyDown;
   const auto weak_this = weak_factory_.GetWeakPtr();
 
-  // Dismiss any active unbounded surface when the Escape key is pressed.
-  if (GetView() && is_key_down &&
-      key_event.windows_key_code == ui::VKEY_ESCAPE) {
-    if (auto* root_view = GetView()->GetRootView()) {
-      if (root_view->HasActiveUnboundedSurface()) {
-        root_view->DismissUnboundedSurface();
-        if (weak_this) {
-          weak_this->StopAutoscrollOnKeyDown(is_key_down,
-                                             /*cancel_unlocked_fallback=*/true);
-        }
-        return;
-      }
-    }
-  }
-
   // First, let keypress listeners take a shot at handling the event.  If a
   // listener handles the event, it should not be propagated to the renderer.
   if (!process_blocked && KeyPressListenersHandleEvent(key_event)) {
@@ -2152,13 +2155,21 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
   // PreHandleKeyboardEvent() so browser pre-handling still runs while the
   // renderer process is blocked). Do not forward events that entered while the
   // process was blocked even if PreHandleKeyboardEvent() unblocked it
-  // re-entrantly, since pre-forwarding gates above were bypassed.
+  // re-entrantly, since pre-forwarding gates above were bypassed. The page
+  // can't consume an Escape keydown that isn't forwarded, so it dismisses any
+  // active unbounded surface right away.
   if (owner_delegate_ &&
       !owner_delegate_->MayRenderWidgetForwardKeyboardEvent(key_event)) {
+    if (IsEscapeKeyDown(key_event)) {
+      DismissUnboundedSurfaceOnKeyDown(weak_this, key_event);
+    }
     return;
   }
 
   if (process_blocked || IsIgnoringWebInputEvents(key_event)) {
+    if (IsEscapeKeyDown(key_event)) {
+      DismissUnboundedSurfaceOnKeyDown(weak_this, key_event);
+    }
     return;
   }
 
@@ -2184,6 +2195,17 @@ void RenderWidgetHostImpl::ForwardKeyboardEventWithCommands(
   }
 
   {
+    // If the renderer hangs before it acks an Escape keydown,
+    // `RendererIsUnresponsive()` dismisses the active unbounded surface instead
+    // of `OnKeyboardEventAck()`. If it's already unresponsive, dismiss now
+    // rather than waiting for another hang monitor cycle.
+    if (IsEscapeKeyDown(key_event) && HasActiveUnboundedSurface(*this)) {
+      if (is_unresponsive_) {
+        GetView()->GetRootView()->DismissUnboundedSurface();
+      } else {
+        unbounded_surface_escape_ack_pending_ = true;
+      }
+    }
     input::ScopedDispatchToRendererCallback dispatch_callback(
         GetRenderInputRouter()->GetDispatchToRendererCallback());
     input_router()->SendKeyboardEvent(
@@ -3018,6 +3040,14 @@ void RenderWidgetHostImpl::RendererIsUnresponsive(
     base::RepeatingClosure restart_hang_monitor_timeout) {
   is_unresponsive_ = true;
 
+  // The renderer may never ack a pending Escape keydown, so dismiss the active
+  // unbounded surface now. `UnboundedSurfaceHostImpl` tears the surface down
+  // even if the renderer doesn't respond to the dismissal either.
+  if (std::exchange(unbounded_surface_escape_ack_pending_, false) &&
+      HasActiveUnboundedSurface(*this)) {
+    GetView()->GetRootView()->DismissUnboundedSurface();
+  }
+
   base::UmaHistogramEnumeration("Renderer.Unresponsive.Reason", reason);
   if (IsHidden()) {
     base::UmaHistogramEnumeration("Renderer.Unresponsive.Reason.NotVisible",
@@ -3089,6 +3119,17 @@ void RenderWidgetHostImpl::OnKeyboardEventAck(
 
   bool processed =
       (blink::mojom::InputEventResultState::kConsumed == ack_result);
+
+  // Like a popover's light dismiss, an Escape keydown that the page didn't
+  // consume (e.g. with `preventDefault()`) dismisses any active unbounded
+  // surface, instead of reaching the delegate.
+  if (IsEscapeKeyDown(event.event)) {
+    unbounded_surface_escape_ack_pending_ = false;
+    if (!processed &&
+        DismissUnboundedSurfaceOnKeyDown(weak_this, event.event)) {
+      return;
+    }
+  }
 
   // We only send unprocessed key event upwards if we are not hidden and the
   // page is visible, because the user has moved away from us and no longer

@@ -1655,6 +1655,10 @@ class CONTENT_EXPORT RenderWidgetHostImpl
   // This is true if the renderer is currently unresponsive.
   bool is_unresponsive_ = false;
 
+  // True while an Escape keydown sent with an active unbounded surface waits
+  // for its ack (see `OnKeyboardEventAck()` and `RendererIsUnresponsive()`).
+  bool unbounded_surface_escape_ack_pending_ = false;
+
   // Set when we update the text direction of the selected input element.
   bool text_direction_updated_ = false;
   base::i18n::TextDirection text_direction_ = base::i18n::LEFT_TO_RIGHT;

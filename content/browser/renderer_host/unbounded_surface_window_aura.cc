@@ -477,18 +477,20 @@ void UnboundedSurfaceWindowAura::GetCompositorFrameSink(
 
 void UnboundedSurfaceWindowAura::OnKeyEvent(ui::KeyEvent* event) {
   auto* target = static_cast<aura::Window*>(event->target());
+  // An Escape key press inside the owner view goes to the page first, like
+  // other keys: `RenderWidgetHostImpl` dismisses the surface only if the page
+  // doesn't consume the keydown, so that the page can handle Escape first.
   if (event->type() == ui::EventType::kKeyPressed &&
-      event->key_code() == ui::VKEY_ESCAPE) {
-    // Only consume Escape in the top-level window that hosts the surface (or
-    // in the surface's own window / transient descendants), so that Escape
-    // still reaches unrelated windows (including other browser windows sharing
-    // the same root window on ChromeOS).
+      event->key_code() == ui::VKEY_ESCAPE && !IsInOwnerView(target)) {
+    // Only consume Escape in the top-level window that hosts the surface, so
+    // that Escape still reaches unrelated windows (including other browser
+    // windows sharing the same root window on ChromeOS). Escape aimed at the
+    // owner view or the surface's own window isn't handled here (see above).
     aura::Window* parent_native_view =
         parent_view_ ? parent_view_->GetNativeView() : nullptr;
     aura::Window* host_window =
         parent_native_view ? parent_native_view->GetToplevelWindow() : nullptr;
-    bool in_host_or_surface =
-        (host_window && host_window->Contains(target)) || IsInOwnerView(target);
+    bool in_host_or_surface = host_window && host_window->Contains(target);
     Dismiss();
     if (in_host_or_surface) {
       event->SetHandled();
