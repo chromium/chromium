@@ -47,51 +47,51 @@ namespace webauthn {
 
 namespace {
 
-const char kNavigatorCredentialsCreateUrl[] = "/credentialsCreate";
-const char kNavigatorCredentialsGetUrl[] = "/credentialsGet";
-const char kNavigatorCredentialsConditionalGetUrl[] =
+constexpr char kNavigatorCredentialsCreateUrl[] = "/credentialsCreate";
+constexpr char kNavigatorCredentialsGetUrl[] = "/credentialsGet";
+constexpr char kNavigatorCredentialsConditionalGetUrl[] =
     "/credentialsConditionalGet";
-const char kNavigatorCredentialsCreateMissingRpIdUrl[] =
+constexpr char kNavigatorCredentialsCreateMissingRpIdUrl[] =
     "/credentialsCreateMissingRpId";
-const char kNavigatorCredentialsCreateUnsupportedAlgorithmUrl[] =
+constexpr char kNavigatorCredentialsCreateUnsupportedAlgorithmUrl[] =
     "/credentialsCreateUnsupportedAlgorithm";
-const char kNavigatorCredentialsCreateMultipleAlgorithmsUrl[] =
+constexpr char kNavigatorCredentialsCreateMultipleAlgorithmsUrl[] =
     "/credentialsCreateMultipleAlgorithms";
-const char kNavigatorCredentialsGetWithUserHandleUrl[] =
+constexpr char kNavigatorCredentialsGetWithUserHandleUrl[] =
     "/credentialsGetWithUserHandle";
-const char kNavigatorCredentialsCreateWithResultUrl[] =
+constexpr char kNavigatorCredentialsCreateWithResultUrl[] =
     "/credentialsCreateWithResult";
-const char kNavigatorCredentialsGetWithResultUrl[] =
+constexpr char kNavigatorCredentialsGetWithResultUrl[] =
     "/credentialsGetWithResult";
-const char kAnotherPageUrl[] = "/anotherPage";
+constexpr char kAnotherPageUrl[] = "/anotherPage";
 
-const char kNavigatorCredentialsCreatePageHtml[] =
+constexpr char kNavigatorCredentialsCreatePageHtml[] =
     "<html><body><script>"
     "navigator.credentials.create({ publicKey: { "
     "challenge: new ArrayBuffer(0), "
     "rp: { id: new ArrayBuffer(0), name: '' },"
     "user: { id: new ArrayBuffer(0), name: '', displayName: '' } } });"
     "</script></body></html>";
-const char kNavigatorCredentialsGetPageHtml[] =
+constexpr char kNavigatorCredentialsGetPageHtml[] =
     "<html><body><script>"
     "navigator.credentials.get({ publicKey: { "
     "challenge: new ArrayBuffer(0) } });"
     "</script></body></html>";
-const char kNavigatorCredentialsConditionalGetPageHtml[] =
+constexpr char kNavigatorCredentialsConditionalGetPageHtml[] =
     "<html><body><script>"
     "navigator.credentials.get({ "
     "mediation: 'conditional', "
     "publicKey: { challenge: new ArrayBuffer(0) } "
     "});"
     "</script></body></html>";
-const char kNavigatorCredentialsCreateMissingRpIdPageHtml[] =
+constexpr char kNavigatorCredentialsCreateMissingRpIdPageHtml[] =
     "<html><body><script>"
     "navigator.credentials.create({ publicKey: { "
     "challenge: new ArrayBuffer(0), "
     "rp: { name: 'My Website' },"
     "user: { id: new ArrayBuffer(0), name: '', displayName: '' } } });"
     "</script></body></html>";
-const char kNavigatorCredentialsCreateUnsupportedAlgorithmPageHtml[] =
+constexpr char kNavigatorCredentialsCreateUnsupportedAlgorithmPageHtml[] =
     "<html><body><script>"
     "navigator.credentials.create({ publicKey: { "
     "challenge: new ArrayBuffer(0), "
@@ -99,7 +99,7 @@ const char kNavigatorCredentialsCreateUnsupportedAlgorithmPageHtml[] =
     "user: { id: new ArrayBuffer(0), name: '', displayName: '' },"
     "pubKeyCredParams: [{ type: 'public-key', alg: -257 }] } });"
     "</script></body></html>";
-const char kNavigatorCredentialsCreateMultipleAlgorithmsPageHtml[] =
+constexpr char kNavigatorCredentialsCreateMultipleAlgorithmsPageHtml[] =
     "<html><body><script>"
     "navigator.credentials.create({ publicKey: { "
     "challenge: new ArrayBuffer(0), "
@@ -108,7 +108,7 @@ const char kNavigatorCredentialsCreateMultipleAlgorithmsPageHtml[] =
     "pubKeyCredParams: [{ type: 'public-key', alg: -257 }, "
     "{ type: 'public-key', alg: -7 }] } });"
     "</script></body></html>";
-const char kNavigatorCredentialsGetWithUserHandlePageHtml[] =
+constexpr char kNavigatorCredentialsGetWithUserHandlePageHtml[] =
     "<html><body><script>"
     "window.onload = () => {"
     "  window.getPromise = navigator.credentials.get({ "
@@ -121,7 +121,7 @@ const char kNavigatorCredentialsGetWithUserHandlePageHtml[] =
     "  });"
     "};"
     "</script></body></html>";
-const char kNavigatorCredentialsCreateWithResultPageHtml[] =
+constexpr char kNavigatorCredentialsCreateWithResultPageHtml[] =
     "<html><body><script>"
     "window.onload = () => {"
     "  navigator.credentials.create({ publicKey: { "
@@ -135,7 +135,7 @@ const char kNavigatorCredentialsCreateWithResultPageHtml[] =
     "  });"
     "};"
     "</script></body></html>";
-const char kNavigatorCredentialsGetWithResultPageHtml[] =
+constexpr char kNavigatorCredentialsGetWithResultPageHtml[] =
     "<html><body><script>"
     "window.onload = () => {"
     "  navigator.credentials.get({ "
@@ -147,7 +147,7 @@ const char kNavigatorCredentialsGetWithResultPageHtml[] =
     "  });"
     "};"
     "</script></body></html>";
-const char kAnotherPageHtml[] = "<html><body>Another Page</body></html>";
+constexpr char kAnotherPageHtml[] = "<html><body>Another Page</body></html>";
 
 NSString* const kDisableNativeCapabilitiesJs =
     @"if (typeof PublicKeyCredential !== 'undefined') {"
@@ -283,11 +283,11 @@ NSString* const kCheckResultReceivedJs = @"window.resultReceived";
 NSString* const kGetPromiseResultJs = @"window.promiseResult";
 NSString* const kGetPromiseErrorJs = @"window.promiseError";
 
-const char kModalTestNameSubstring[] = "Modal";
-const char kConditionalTestNameSubstring[] = "Conditional";
-const char kUnsupportedResolvesWithNullTestNameSubstring[] =
+constexpr char kModalTestNameSubstring[] = "Modal";
+constexpr char kConditionalTestNameSubstring[] = "Conditional";
+constexpr char kUnsupportedResolvesWithNullTestNameSubstring[] =
     "UnsupportedResolvesWithNull";
-const char kPassthroughNullAttachmentTestNameSubstring[] =
+constexpr char kPassthroughNullAttachmentTestNameSubstring[] =
     "PassthroughNullAttachment";
 
 NSString* const kMockCredentialWithNullAttachmentJs =
