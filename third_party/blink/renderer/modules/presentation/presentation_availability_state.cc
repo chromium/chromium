@@ -7,17 +7,23 @@
 #include <algorithm>
 
 #include "third_party/blink/renderer/modules/presentation/presentation_availability_observer.h"
+#include "third_party/blink/renderer/modules/presentation/presentation_controller.h"
 
 namespace blink {
 
 PresentationAvailabilityState::PresentationAvailabilityState(
-    mojom::blink::PresentationService* presentation_service)
-    : presentation_service_(presentation_service) {}
+    PresentationController& controller)
+    : controller_(&controller) {}
 
 PresentationAvailabilityState::~PresentationAvailabilityState() = default;
 
 void PresentationAvailabilityState::RequestAvailability(
     PresentationAvailability* availability) {
+  if (controller_->IsContextDestroyed()) {
+    ClearListeners();
+    return;
+  }
+
   const auto& urls = availability->Urls();
   auto* listener = GetAvailabilityListener(urls);
   if (!listener) {
@@ -34,6 +40,11 @@ void PresentationAvailabilityState::RequestAvailability(
 
 void PresentationAvailabilityState::AddObserver(
     PresentationAvailabilityObserver* observer) {
+  if (controller_->IsContextDestroyed()) {
+    ClearListeners();
+    return;
+  }
+
   const auto& urls = observer->Urls();
   auto* listener = GetAvailabilityListener(urls);
   if (!listener) {
@@ -53,6 +64,11 @@ void PresentationAvailabilityState::AddObserver(
 
 void PresentationAvailabilityState::RemoveObserver(
     PresentationAvailabilityObserver* observer) {
+  if (controller_->IsContextDestroyed()) {
+    ClearListeners();
+    return;
+  }
+
   const auto& urls = observer->Urls();
   auto* listener = GetAvailabilityListener(urls);
   if (!listener) {
@@ -74,6 +90,11 @@ void PresentationAvailabilityState::RemoveObserver(
 void PresentationAvailabilityState::UpdateAvailability(
     const KURL& url,
     mojom::blink::ScreenAvailability availability) {
+  if (controller_->IsContextDestroyed()) {
+    ClearListeners();
+    return;
+  }
+
   auto* listening_status = GetListeningStatus(url);
   if (!listening_status) {
     return;
@@ -91,16 +112,44 @@ void PresentationAvailabilityState::UpdateAvailability(
 
   HeapVector<Member<AvailabilityListener>> listeners = availability_listeners_;
   for (auto& listener : listeners) {
-    if (!listener->urls.Contains<KURL>(url)) {
+    // Event listeners or promise settlement in an earlier iteration may have
+    // removed `listener`.
+    if (!availability_listeners_.Contains(listener) ||
+        !listener->urls.Contains<KURL>(url)) {
+      continue;
+    }
+    if (listener->availabilities.empty() &&
+        listener->availability_observers.empty()) {
+      for (const auto& availability_url : listener->urls) {
+        if (GetListeningStatus(availability_url)) {
+          MaybeStopListeningToURL(availability_url);
+        }
+      }
+      TryRemoveAvailabilityListener(listener);
       continue;
     }
 
     auto screen_availability = GetScreenAvailability(listener->urls);
-    DCHECK(screen_availability != mojom::blink::ScreenAvailability::UNKNOWN);
+    if (screen_availability == mojom::blink::ScreenAvailability::UNKNOWN) {
+      continue;
+    }
     HeapVector<Member<PresentationAvailabilityObserver>> observers =
         listener->availability_observers;
     for (auto& observer : observers) {
+      // Earlier callbacks on the same listener may have removed `observer`.
+      if (!listener->availability_observers.Contains(observer)) {
+        continue;
+      }
       observer->AvailabilityChanged(screen_availability);
+      // Event listeners may synchronously detach the frame.
+      if (controller_->IsContextDestroyed()) {
+        ClearListeners();
+        return;
+      }
+    }
+
+    if (!availability_listeners_.Contains(listener)) {
+      continue;
     }
 
     HeapVector<Member<PresentationAvailability>> availabilities;
@@ -111,18 +160,27 @@ void PresentationAvailabilityState::UpdateAvailability(
     }
     listener->availabilities.clear();
 
-    if (screen_availability == mojom::blink::ScreenAvailability::DISABLED) {
-      for (auto& availability_ptr : availabilities) {
+    for (auto& availability_ptr : availabilities) {
+      if (screen_availability == mojom::blink::ScreenAvailability::DISABLED) {
         availability_ptr->RejectPendingPromises();
-      }
-    } else {
-      for (auto& availability_ptr : availabilities) {
+      } else {
         availability_ptr->ResolvePendingPromises();
+      }
+      // Promise settlement may synchronously run script and detach the frame.
+      if (controller_->IsContextDestroyed()) {
+        ClearListeners();
+        return;
       }
     }
 
+    if (!availability_listeners_.Contains(listener)) {
+      continue;
+    }
+
     for (const auto& availability_url : listener->urls) {
-      MaybeStopListeningToURL(availability_url);
+      if (GetListeningStatus(availability_url)) {
+        MaybeStopListeningToURL(availability_url);
+      }
     }
 
     TryRemoveAvailabilityListener(listener);
@@ -171,22 +229,30 @@ PresentationAvailabilityState::GetScreenAvailability(
 
 void PresentationAvailabilityState::Trace(Visitor* visitor) const {
   visitor->Trace(availability_listeners_);
+  visitor->Trace(controller_);
 }
 
 void PresentationAvailabilityState::StartListeningToURL(const KURL& url) {
   auto* listening_status = GetListeningStatus(url);
-  if (!listening_status) {
-    listening_status = new ListeningStatus(url);
-    availability_listening_status_.emplace_back(listening_status);
-  }
-
   // Already listening.
-  if (listening_status->listening_state != ListeningState::kInactive) {
+  if (listening_status &&
+      listening_status->listening_state != ListeningState::kInactive) {
     return;
   }
 
+  auto* service = controller_->GetPresentationServicePtr();
+  if (!service) {
+    return;
+  }
+
+  if (!listening_status) {
+    availability_listening_status_.push_back(
+        std::make_unique<ListeningStatus>(url));
+    listening_status = availability_listening_status_.back().get();
+  }
+
   listening_status->listening_state = ListeningState::kWaiting;
-  presentation_service_->ListenForScreenAvailability(url);
+  service->ListenForScreenAvailability(url);
 }
 
 void PresentationAvailabilityState::MaybeStopListeningToURL(const KURL& url) {
@@ -210,8 +276,17 @@ void PresentationAvailabilityState::MaybeStopListeningToURL(const KURL& url) {
     // Delete ListeningStatus object if there are no availability objects
     // associated with the URL.
     availability_listening_status_.erase(status_it);
-    presentation_service_->StopListeningForScreenAvailability(url);
+    // Event listeners or promise settlement may have synchronously detached the
+    // context and reset the Mojo remote.
+    if (auto* service = controller_->GetPresentationServicePtr()) {
+      service->StopListeningForScreenAvailability(url);
+    }
   }
+}
+
+void PresentationAvailabilityState::ClearListeners() {
+  availability_listening_status_.clear();
+  availability_listeners_.clear();
 }
 
 PresentationAvailabilityState::AvailabilityListener*

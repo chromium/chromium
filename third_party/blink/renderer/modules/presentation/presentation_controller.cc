@@ -66,8 +66,8 @@ void PresentationController::RegisterConnection(
 
 PresentationAvailabilityState* PresentationController::GetAvailabilityState() {
   if (!availability_state_) {
-    availability_state_ = MakeGarbageCollected<PresentationAvailabilityState>(
-        GetPresentationService().get());
+    availability_state_ =
+        MakeGarbageCollected<PresentationAvailabilityState>(*this);
   }
 
   return availability_state_.Get();
@@ -146,6 +146,10 @@ PresentationController::FindExistingConnection(
   return nullptr;
 }
 
+bool PresentationController::IsContextDestroyed() const {
+  return !GetSupplementable() || GetSupplementable()->IsContextDestroyed();
+}
+
 HeapMojoRemote<mojom::blink::PresentationService>&
 PresentationController::GetPresentationService() {
   if (!presentation_service_remote_ && GetSupplementable()) {
@@ -165,6 +169,15 @@ PresentationController::GetPresentationService() {
     }
   }
   return presentation_service_remote_;
+}
+
+mojom::blink::PresentationService*
+PresentationController::GetPresentationServicePtr() {
+  if (IsContextDestroyed()) {
+    return nullptr;
+  }
+  auto& service = GetPresentationService();
+  return service.is_bound() ? service.get() : nullptr;
 }
 
 ControllerPresentationConnection* PresentationController::FindConnection(

@@ -7,18 +7,19 @@
 
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
 #include "third_party/blink/public/mojom/presentation/presentation.mojom-blink.h"
 #include "third_party/blink/renderer/modules/modules_export.h"
 #include "third_party/blink/renderer/modules/presentation/presentation_availability.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_set.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
 class PresentationAvailabilityObserver;
+class PresentationController;
 
 // Maintains the states of PresentationAvailability objects in a frame. It is
 // also responsible for querying the availability values from
@@ -32,7 +33,7 @@ class PresentationAvailabilityObserver;
 class MODULES_EXPORT PresentationAvailabilityState final
     : public GarbageCollected<PresentationAvailabilityState> {
  public:
-  explicit PresentationAvailabilityState(mojom::blink::PresentationService*);
+  explicit PresentationAvailabilityState(PresentationController& controller);
 
   PresentationAvailabilityState(const PresentationAvailabilityState&) = delete;
   PresentationAvailabilityState& operator=(
@@ -112,6 +113,10 @@ class MODULES_EXPORT PresentationAvailabilityState final
   // PresentationService if needed.
   void MaybeStopListeningToURL(const KURL&);
 
+  // Drops all listening state. Called once the associated ExecutionContext has
+  // been destroyed, after which no further availability updates are expected.
+  void ClearListeners();
+
   // Returns nullptr if there is no AvailabilityListener for the given URLs.
   AvailabilityListener* GetAvailabilityListener(const Vector<KURL>&);
 
@@ -128,9 +133,8 @@ class MODULES_EXPORT PresentationAvailabilityState final
   // Set of AvailabilityListener for known PresentationRequests.
   HeapVector<Member<AvailabilityListener>> availability_listeners_;
 
-  // A pointer to PresentationService owned by PresentationController.
-  const raw_ptr<mojom::blink::PresentationService, DanglingUntriaged>
-      presentation_service_;
+  // Owning PresentationController in the same frame.
+  const Member<PresentationController> controller_;
 };
 
 }  // namespace blink
