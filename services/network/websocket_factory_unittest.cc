@@ -12,6 +12,7 @@
 
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -20,6 +21,7 @@
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/base/auth.h"
+#include "net/base/features.h"
 #include "net/base/isolation_info.h"
 #include "net/base/network_handle.h"
 #include "net/http/http_auth.h"
@@ -27,6 +29,7 @@
 #include "net/http/http_network_session.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_transaction_factory.h"
+#include "net/http/transport_security_state.h"
 #include "net/log/net_log.h"
 #include "net/log/net_log_entry.h"
 #include "net/log/net_log_event_type.h"
@@ -115,7 +118,10 @@ class StubWebSocketHandshakeClient : public mojom::WebSocketHandshakeClient,
   // Sends `message` and returns the echoed payload read back from the
   // connection, verifying the connection is genuinely live.
   std::string SendAndReceiveEcho(std::string_view message) {
-    websocket_->StartReceiving();
+    if (!started_receiving_) {
+      started_receiving_ = true;
+      websocket_->StartReceiving();
+    }
     size_t written = 0;
     if (writable_->WriteData(base::as_byte_span(message),
                              MOJO_WRITE_DATA_FLAG_NONE,
@@ -152,6 +158,7 @@ class StubWebSocketHandshakeClient : public mojom::WebSocketHandshakeClient,
   mojo::Receiver<mojom::WebSocketClient> client_receiver_{this};
   mojo::ScopedDataPipeConsumerHandle readable_;
   mojo::ScopedDataPipeProducerHandle writable_;
+  bool started_receiving_ = false;
   base::test::TestFuture<mojom::WebSocketHandshakeRequestPtr>
       handshake_request_future_;
   base::test::TestFuture<void> connection_established_future_;
@@ -417,6 +424,68 @@ TEST_F(WebSocketFactoryHandshakeTest, SocketLayerConditionsApplyToWebSockets) {
                       {}, OriginatingProcessId::browser(), profile_id);
   ASSERT_TRUE(client->WaitForConnectionEstablished());
   EXPECT_GE(base::TimeTicks::Now() - start, kRtt + kRtt / 2);
+}
+
+// Verifies that after an HSTS ws: -> wss: upgrade, the WebSocket's frame
+// interceptor matches URL-scoped network conditions against the upgraded wss:
+// URL rather than the initial ws: URL.
+TEST_F(WebSocketFactoryHandshakeTest,
+       FrameInterceptorMatchesUpgradedUrlAfterHstsUpgrade) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeatures({}, {net::features::kHstsTopLevelNavigationsOnly,
+                                 net::features::kIgnoreHSTSForLocalhost});
+
+  net::EmbeddedTestServer wss_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  net::test_server::RegisterWebSocketHandler<
+      net::test_server::WebSocketEchoHandler>(&wss_server, "/echo");
+  ASSERT_TRUE(wss_server.Start());
+
+  network_context_->url_request_context()->transport_security_state()->AddHSTS(
+      "localhost", base::Time::Now() + base::Days(1),
+      /*include_subdomains=*/false);
+
+  const base::UnguessableToken profile_id = base::UnguessableToken::Create();
+  GURL::Replacements ws_scheme;
+  ws_scheme.SetSchemeStr("ws");
+  const GURL ws_url =
+      net::test_server::GetWebSocketURL(wss_server, "localhost", "/echo")
+          .ReplaceComponents(ws_scheme);
+
+  StubWebSocketHandshakeClient* client =
+      CreateWebSocket(ws_url, {}, OriginatingProcessId::browser(), profile_id);
+  ASSERT_TRUE(client->WaitForConnectionEstablished());
+
+  // An offline rule matching only the pre-upgrade ws: URL must not suspend
+  // frames on the upgraded wss: connection.
+  {
+    std::vector<mojom::MatchedNetworkConditionsPtr> rules;
+    auto conditions = mojom::NetworkConditions::New();
+    conditions->offline = true;
+    rules.push_back(mojom::MatchedNetworkConditions::New(
+        "ws://localhost:*/*", std::move(conditions)));
+    network_context_->SetNetworkConditions(profile_id, ThrottlingClientId(),
+                                           std::move(rules),
+                                           /*block_p2p=*/false);
+    EXPECT_EQ(client->SendAndReceiveEcho("hello"), "hello");
+  }
+
+  // A throttling rule matching only the upgraded wss: URL must throttle frames.
+  // ThrottlingNetworkInterceptor uses 1500-byte packets, so a single frame at
+  // 2500 B/s takes 1 tick (~600ms).
+  {
+    std::vector<mojom::MatchedNetworkConditionsPtr> rules;
+    auto conditions = mojom::NetworkConditions::New();
+    conditions->upload_throughput = 2500.0;
+    rules.push_back(mojom::MatchedNetworkConditions::New(
+        "wss://localhost:*/*", std::move(conditions)));
+    network_context_->SetNetworkConditions(profile_id, ThrottlingClientId(),
+                                           std::move(rules),
+                                           /*block_p2p=*/false);
+
+    const base::TimeTicks start = base::TimeTicks::Now();
+    EXPECT_EQ(client->SendAndReceiveEcho("throttled"), "throttled");
+    EXPECT_GE(base::TimeTicks::Now() - start, base::Milliseconds(300));
+  }
 }
 
 // Verifies that the handshake request reported to a client with raw headers

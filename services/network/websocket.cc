@@ -765,6 +765,20 @@ int WebSocket::OnHeadersReceived(
   return net::OK;
 }
 
+void WebSocket::OnBeforeRedirect(const GURL& new_location) {
+  if (!throttling_profile_id_) {
+    return;
+  }
+  // Recreate the frame interceptor for the redirected URL (e.g. after an HSTS
+  // ws: -> wss: upgrade) so URL-scoped network conditions match against the
+  // upgraded URL. Destroy the old interceptor first so its
+  // ScopedThrottlingToken unregisters `net_log_source_id_` before the
+  // replacement registers it.
+  frame_interceptor_.reset();
+  frame_interceptor_ = std::make_unique<WebSocketInterceptor>(
+      net_log_source_id_, new_location, throttling_profile_id_);
+}
+
 // static
 WebSocket* WebSocket::ForRequest(const net::URLRequest& request) {
   auto* pointer =

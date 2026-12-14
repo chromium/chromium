@@ -115,6 +115,11 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) WebSocket : public mojom::WebSocket {
       std::optional<GURL>* preserve_fragment_on_redirect_url,
       const std::optional<net::SSLInfo>& ssl_info);
 
+  // Called by the network delegate before an internal redirect (such as an
+  // HSTS ws: -> wss: upgrade) so the frame interceptor matches conditions
+  // against the redirected URL.
+  void OnBeforeRedirect(const GURL& new_location);
+
   // Gets the WebSocket associated with this request.
   static WebSocket* ForRequest(const net::URLRequest& request);
 

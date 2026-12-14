@@ -174,6 +174,12 @@ int NetworkServiceNetworkDelegate::OnHeadersReceived(
 
 void NetworkServiceNetworkDelegate::OnBeforeRedirect(net::URLRequest* request,
                                                      const GURL& new_location) {
+#if BUILDFLAG(ENABLE_WEBSOCKETS)
+  if (WebSocket* web_socket = WebSocket::ForRequest(*request)) {
+    web_socket->OnBeforeRedirect(new_location);
+  }
+#endif  // BUILDFLAG(ENABLE_WEBSOCKETS)
+
   if (network_context_->domain_reliability_monitor())
     network_context_->domain_reliability_monitor()->OnBeforeRedirect(request);
 }
