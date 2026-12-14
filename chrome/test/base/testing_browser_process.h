@@ -23,6 +23,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/common/buildflags.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/media_buildflags.h"
@@ -161,7 +162,9 @@ class TestingBrowserProcess
       std::unique_ptr<BackgroundModeManager> manager) override;
 #endif
   StatusTray* status_tray() override;
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   safe_browsing::SafeBrowsingService* safe_browsing_service() override;
+#endif
   subresource_filter::RulesetService* subresource_filter_ruleset_service()
       override;
   BrowserProcessPlatformPart* platform_part() override;
@@ -234,7 +237,9 @@ class TestingBrowserProcess
 
   void SetMetricsService(metrics::MetricsService* metrics_service);
   void SetProfileManager(std::unique_ptr<ProfileManager> profile_manager);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   void SetSafeBrowsingService(safe_browsing::SafeBrowsingService* sb_service);
+#endif
   void SetVariationsService(variations::VariationsService* variations_service);
   // `startup_data` is not owned and must be reset with nullptr before it is
   // destroyed.
@@ -373,7 +378,9 @@ class TestingBrowserProcess
       device_parental_controls_;
 #endif
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   scoped_refptr<safe_browsing::SafeBrowsingService> sb_service_;
+#endif
   std::unique_ptr<subresource_filter::RulesetService>
       subresource_filter_ruleset_service_;
   std::unique_ptr<WebRtcLogUploader> webrtc_log_uploader_;

@@ -452,6 +452,7 @@ source_set("testing_browser_process") {
     "//chrome/browser:browser_process_platform_part",
     "//chrome/browser/upgrade_detector",
     "//chrome/common:buildflags",
+    "//components/safe_browsing:buildflags",
     "//components/signin/core/browser",
     "//extensions/buildflags",
     "//media:media_buildflags",
