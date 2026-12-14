@@ -182,14 +182,14 @@
 <translation id="1176471985365269981">不允許編輯裝置上的檔案或資料夾</translation>
 <translation id="1177548198167638471">不要再詢問</translation>
 <translation id="1177863135347784049">自訂</translation>
-<translation id="1177936198506050342">連線失敗 (<ph name="ERROR_CODE" />)。</translation>
+<translation id="1177936198506050342">無法連線 (<ph name="ERROR_CODE" />)。</translation>
 <translation id="1178093605842850860">已允許讀取及變更此網站</translation>
 <translation id="1178581264944972037">暫停</translation>
 <translation id="117916940443676133">您的安全密鑰並未受 PIN 保護。請先建立 PIN 以管理登入資料。</translation>
 <translation id="1179400851034021914">IBAN 無效</translation>
 <translation id="118057123461613219">節省極大量記憶體</translation>
 <translation id="1181037720776840403">移除</translation>
-<translation id="1182836053331840193">已設為隱藏。在「自訂 Chrome」中尋找小工具</translation>
+<translation id="1182836053331840193">已隱藏。在「自訂 Chrome」中尋找小工具</translation>
 <translation id="1184037892196730210">無法投放畫面</translation>
 <translation id="1187214683155615962">效能問題快訊</translation>
 <translation id="1187722533808055681">閒置喚醒</translation>
@@ -1949,7 +1949,7 @@
 <translation id="3109161228145689140">私密, 匿名, 隱身, 秘密, 安全, 追蹤保護, Cookie, 清除, 快取, 開啟無痕式視窗</translation>
 <translation id="3109206895301430738">儲存咗嘅分頁群組</translation>
 <translation id="3109724472072898302">已收合</translation>
-<translation id="3111160012329776038">打造專屬頁面</translation>
+<translation id="3111160012329776038">自訂此頁面</translation>
 <translation id="3112378005171663295">收合</translation>
 <translation id="3112532142993641404">如要取用其他裝置上的分頁，請登入並同步記錄。你也可在你的所有裝置上取用書籤及其他內容。你可在設定中隨時停止同步。Google 可能會根據你的記錄，提供個人化「搜尋」和其他服務。</translation>
 <translation id="311347022006935575">已加入此分頁</translation>
@@ -2488,7 +2488,7 @@
 <translation id="3666196264870170605">Intel Wi-Fi NIC 偵錯傾印</translation>
 <translation id="3666971425390608309">暫停咗下載 <ph name="FILE_NAME" />。</translation>
 <translation id="3667189852455120515">在 <ph name="DEVICE_TYPE" /> 上使用分頁群組</translation>
-<translation id="3668645023570871543">研究、計畫和筆記一目瞭然。</translation>
+<translation id="3668645023570871543">研究、計劃和筆記一目了然。</translation>
 <translation id="3668703890943804691">工作已停止</translation>
 <translation id="3670113805793654926">來自任何供應商的裝置</translation>
 <translation id="3670159164851218963">「AI 模式」記錄</translation>
@@ -2908,7 +2908,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">設定已儲存。已開始同步。</translation>
-<translation id="4091346685368677743">分享時包含系統音訊。這部裝置將設為靜音，以避免音訊回授。</translation>
+<translation id="4091346685368677743">連系統音訊分享。此裝置將設定為靜音，以避免音訊反饋。</translation>
 <translation id="4092709865241032354">請新增你在此網站的使用者名稱，「Google 密碼管理工具」才能儲存登入資料</translation>
 <translation id="4093955363990068916">本機檔案：</translation>
 <translation id="4095425503313512126">瀏覽及搜尋內容時，載入速度更快</translation>
@@ -4204,7 +4204,7 @@
 <translation id="5541091577812545428">密碼未變更</translation>
 <translation id="5542132724887566711">設定檔</translation>
 <translation id="5543983818738093899">正在檢查狀態…</translation>
-<translation id="5544910982070988770">以資訊卡顯示當日行程</translation>
+<translation id="5544910982070988770">以資訊卡顯示一天行程</translation>
 <translation id="554517701842997186">轉譯器</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{在群組中加入分頁}other{在群組中加入分頁}}</translation>
 <translation id="554535686826424776">尋找優惠券</translation>
@@ -5144,7 +5144,7 @@
 <translation id="6602937173026466876">存取打印機</translation>
 <translation id="6603185457265641428">選擇是否同步記錄</translation>
 <translation id="6605847144724004692">尚未有使用者評分。</translation>
-<translation id="6607616419565585433">憑證無效 (憑證遭伺服器拒絕)。</translation>
+<translation id="6607616419565585433">憑證無效 (憑證被伺服器拒絕)。</translation>
 <translation id="6607831829715835317">更多工具(&amp;L)</translation>
 <translation id="6608725880745776452">取用<ph name="DEVICE" />上的密碼及其他設定</translation>
 <translation id="6609478180749378879">離開無痕模式後，登入資料會儲存在此裝置中。您可在日後透過裝置再次登入此網站。</translation>
@@ -5501,7 +5501,7 @@
 <translation id="697312151395002334">已允許傳送彈出式視窗和使用重新導向</translation>
 <translation id="69739764870135975">如果 Google 亦是預設的搜尋引擎，您將能取得更實用、更符合需要的建議</translation>
 <translation id="6975703659587052829">重要安全更新</translation>
-<translation id="6977072448896632778">要求已取消。</translation>
+<translation id="6977072448896632778">已取消要求。</translation>
 <translation id="6978121630131642226">搜尋引擎</translation>
 <translation id="6979041727349121225">慳電模式</translation>
 <translation id="6979044105893951891">啟動及結束受管理的訪客工作階段</translation>

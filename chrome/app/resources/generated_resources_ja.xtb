@@ -881,6 +881,7 @@
 <translation id="1947136734041527201">ID サービスで使用しているアカウントでウェブサイトにログインできます</translation>
 <translation id="1949054568937504107">この地域で人気</translation>
 <translation id="1949332606889020901">クラッシュ ID</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" />（<ph name="MEMORY_LIVE" /> アクティブ）</translation>
 <translation id="1949980990364952348">アプリ名</translation>
 <translation id="1951823516285577843">代わりの拡張機能を探す</translation>
 <translation id="1953626242273481999">リモート デバッグを許可しますか？</translation>
@@ -2104,6 +2105,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" /> を折りたたむ</translation>
 <translation id="3275778913554317645">ウィンドウとして開く</translation>
 <translation id="3277325180914877290">テキストを拡大</translation>
+<translation id="3278775704893809168">縦方向のタブ表示に切り替えると、ページのタイトルが見やすくなり、タブグループを簡単に管理できます</translation>
 <translation id="3280237271814976245">名前を付けて保存(&amp;A)...</translation>
 <translation id="3280243678470289153">Chrome に留まる</translation>
 <translation id="3282210178675490297">タブを <ph name="APP_NAME" /> と共有します</translation>
@@ -2849,6 +2851,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> ページから戻る</translation>
 <translation id="4031179711345676612">マイクを使用できます</translation>
 <translation id="4031527940632463547">センサーがブロックされました</translation>
+<translation id="4032175885665689035">タブが多すぎてお困りですか？</translation>
 <translation id="4033471457476425443">新しいフォルダを追加</translation>
 <translation id="4033963223187371752">セキュリティで保護されたサイトに、セキュリティで保護されていない画像やウェブフレームなどのコンテンツが埋め込まれている場合があります</translation>
 <translation id="4034824040120875894">プリンタ</translation>
@@ -6452,6 +6455,7 @@
 <translation id="8018298733481692628">このプロフィールを削除しますか？</translation>
 <translation id="8018313076035239964">ウェブサイトに使用を許可する情報や、表示してもよいコンテンツを管理します</translation>
 <translation id="801927266093816478">サイトによる Cookie とデータの使用方法を管理します</translation>
+<translation id="8019287756929464919">これらの機能の一部は Google にデータを送信します。詳細については、関連する設定を確認してください</translation>
 <translation id="802154636333426148">ダウンロード エラー</translation>
 <translation id="8023133589013344428">ChromeOS Flex の設定で言語を管理する</translation>
 <translation id="8023801379949507775">拡張機能を今すぐ更新</translation>
@@ -6593,6 +6597,7 @@
 <translation id="8163152278172770963">サイトにピクチャー イン ピクチャーの自動開始を許可しない</translation>
 <translation id="8163708146810922598">古い順</translation>
 <translation id="8164842729077473463">このサイトによる識別子の使用と保護されたコンテンツの再生を引き続きブロックする</translation>
+<translation id="8165789580595874008">今すぐ試す</translation>
 <translation id="8168423969194642240">仕事用に構築された Gemini を使用してブラウジングできるようになりました。Gemini は組織のファイルやサービスに基づいて、情報を検索し、回答を提供します。</translation>
 <translation id="8168435359814927499">コンテンツ</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{タブをリーディング リストに追加}other{タブをリーディング リストに追加}}</translation>
@@ -6684,6 +6689,7 @@
 <translation id="8260177673299865994">ダウンロード保護を強化する</translation>
 <translation id="8261378640211443080">この拡張機能は <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />で提供されていません。知らないうちに追加された可能性があります。</translation>
 <translation id="8261506727792406068">削除</translation>
+<translation id="8262511836401011407">ページのタイトルを見やすく</translation>
 <translation id="8263149565724023141">関連アプリケーション</translation>
 <translation id="8263228331881858381">パスキーを保存しました</translation>
 <translation id="8264024885325823677">この設定は管理者によって管理されています。</translation>
@@ -6807,6 +6813,7 @@
 <translation id="8398877366907290961">このまま続行</translation>
 <translation id="8399282673057829204">パスワードを表示</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{ブックマーク}=1{ブックマーク（{SELECTED_ITEMS}）}other{ブックマーク（{SELECTED_ITEMS}）}}</translation>
+<translation id="8401381774125364040">タブを画面の横に移動してみませんか？</translation>
 <translation id="8403807918453631441">パスワードを保存すると、<ph name="BRAND" /> で確認できるようになります</translation>
 <translation id="8405118833120731611">{0,plural, =1{このプロフィールを閉じる}other{このプロフィールを閉じる（# 個のウィンドウ）}}</translation>
 <translation id="8407199357649073301">ログレベル:</translation>

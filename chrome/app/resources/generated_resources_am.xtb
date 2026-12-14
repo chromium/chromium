@@ -2964,6 +2964,7 @@
 <translation id="4172051516777682613">ሁልጊዜ አሳይ</translation>
 <translation id="4172944993779635350">የ«<ph name="URL" />» የይለፍ ቃልዎ በዚህ መሣሪያ ላይ ብቻ ተቀምጧል። በሌሎች መሣሪያዎችዎ ላይ እሱን ለመጠቀም በመለያዎ ውስጥ ያስቀምጡት።</translation>
 <translation id="4173129130568053653">Gemini ቀጠሮዎችን እንዲያስይዙ፣ የግዢ ጋሪዎችን እንዲፈጥሩ ሊያግዝዎት ወይም ሌሎች እርስዎ የሚሰጡትን ተግባራት ሊያከናውን ይችላል።</translation>
+<translation id="4174920474171386888">Gemini በChrome ውስጥ እንደገና መጠቀም ይፈልጋሉ? በመስኮቱ አናት ላይ ያለው የGemini አዝራር ሁልጊዜ በአንድ ጠቅታ ብቻ ይገኛል።</translation>
 <translation id="4175137578744761569">ፈካ ያለ ወይን ጠጅ እና ነጭ</translation>
 <translation id="4176463684765177261">ተሰናክሏል</translation>
 <translation id="4176864026061939326">ይህ መሣሪያ የሚተዳደር ነው። ለ<ph name="USER_EMAIL_ADDRESS" /> መለያ አዲስ መገለጫ በመሣሪያ አስተዳዳሪዎ ይፈለጋል</translation>
@@ -3944,6 +3945,7 @@
 <translation id="5235050375939235066">መተግበሪያ ይራገፍ?</translation>
 <translation id="5235750401727657667">አዲስ ትር በሚከፈትበት ጊዜ የሚመለከቱትን ገፅ ይተኩ</translation>
 <translation id="5235961530490811036">እየተየቡ ሳለ ለፊደል አጻጻፍ፣ ሰዋሰው እና ሥርዓተ ነጥብ ማስተካከያዎችን ይጠቁማል</translation>
+<translation id="5237529163603674330">በሚቀጥለው ጊዜ ስለ ገጽ መጠየቅ ሲፈልጉ እዚህ ጠቅ ያድርጉ</translation>
 <translation id="5238301240406177137">በመለያ ውስጥ አስቀምጥ</translation>
 <translation id="523862956770478816">የጣቢያ ፈቃዶች</translation>
 <translation id="5240247138804326767">የተከፈለ ዕይታን አዘጋጅ</translation>
@@ -3969,6 +3971,7 @@
 <translation id="526622169288322445">ለ<ph name="ADDRESS_SUMMARY" /> ተጨማሪ እርምጃዎች</translation>
 <translation id="5267544731219369573">ችሎታዎችን ለመጠቀም Gemini በChrome ውስጥ የነቃለት Google መለያ በመጠቀም ወደ Chrome ይግቡ</translation>
 <translation id="5267572070504076962">ከአደገኛ ጣቢያዎች ጥበቃ ለማግኘት ደህንነቱ የተጠበቀ አሰሳን ያብሩ</translation>
+<translation id="5269594127152097328">በቅርቡ የተዘጋ ነገር የለም</translation>
 <translation id="5269659747698455324">የይለፍ ቁልፎችዎን ይክፈቱ</translation>
 <translation id="5269977353971873915">ማተም አልተሳካም</translation>
 <translation id="5271124474068841290">ትሮችን ሲቀይሩ እንኳን የአሁኑን ትር ለGemini ያጋራል። ውሂብዎ ሰው ሠራሽ አስተውሎት አመንጪ ሞዴሎችን ለማሻሻል ጥቅም ላይ አይውልም።</translation>
@@ -4359,6 +4362,7 @@
 <translation id="5723508132121499792">ምንም የጀርባ መተግበሪያዎች እያሄዱ አይደሉም</translation>
 <translation id="5724723163580775373">ትልቅ ትኩረት</translation>
 <translation id="5725112283692663422">በሰው ሠራሽ አስተውሎት ለገጽታ ፍጠር ግብረ መልስ ይላኩ</translation>
+<translation id="5726517098373055214">በሚቀጥለው ጊዜ ስለ አንድ ገፅ መጠየቅ ሲፈልጉ እዚህ ጠቅ ያድርጉ ወይም <ph name="HOTKEY" />ን ይጫኑ</translation>
 <translation id="5727728807527375859">ቅጥያዎች፣ መተግበሪያዎች እና ገፅታዎች ኮምፒውተርዎን ሊጎዱ ይችላሉ። እርግጠኛ ነዎት መቀጠል ይፈልጋሉ?</translation>
 <translation id="5728072125198221967">የተገናኙ የGoogle አገልግሎቶች</translation>
 <translation id="5729712731028706266">&amp;እይታ</translation>
@@ -4848,6 +4852,7 @@
 <translation id="6273677812470008672">ጥራት</translation>
 <translation id="6276246115230302286">ከመላው መሣሪያዎችዎ ዕልባቶችን በመጠቀም በፍጥነት ወደ ተወዳጅ ጣቢያዎችዎ ለመድረስ እንደ <ph name="EMAIL" /> በመለያ ይግቡ</translation>
 <translation id="6277105963844135994">የአውታረ መረብ ጊዜ ማብቂያ</translation>
+<translation id="6278129681073705328">በሚቀጥለው ጊዜ ስለ አንድ ገፅ መጠየቅ ሲፈልጉ በመስኮቱ አናት ላይ ያለውን የGemini አዝራር ይምረጡ</translation>
 <translation id="6278428485366576908">ገጽታ</translation>
 <translation id="6280912520669706465">ኤአርሲ</translation>
 <translation id="6281218688313242284">የእርስዎን Google መለያ ያስተዳድሩ</translation>
@@ -5660,6 +5665,7 @@
 <translation id="7137771508221868414">ይህ በጣቢያዎች እና በተጫኑ መተግበሪያዎች የተከማቸ <ph name="TOTAL_USAGE" /> ውሂብን ይሰርዛል</translation>
 <translation id="7138678301420049075">ሌላ</translation>
 <translation id="7141844554192012199">ፍተሻ</translation>
+<translation id="7142647359534494366">Gemini በChrome ውስጥ እንደገና መጠቀም ይፈልጋሉ? ሁልጊዜም በአንድ ጠቅታ ርቀት ላይ ነው።</translation>
 <translation id="714301620504747562">አሰሳ እና ፍለጋ ከመደበኛ ቅድሚያ መጫን ይበልጥ ይፈጥናል</translation>
 <translation id="7144856456372460176"><ph name="APP" /> ይጫኑ...</translation>
 <translation id="7144878232160441200">እንደገና ሞክር</translation>
@@ -6490,6 +6496,7 @@ nil</translation>
 <translation id="803771048473350947">ፋይል</translation>
 <translation id="8037801708772278989">አሁን ተፈትሿል</translation>
 <translation id="8038111231936746805">(ነባሪ)</translation>
+<translation id="8040059848165158050">የሚዘጓቸው ትሮች እና መስኮቶች እዚህ ለአንድ ሰዓት ይታያሉ።</translation>
 <translation id="804060420274176929">iOS ላይ አስታውሰኝ</translation>
 <translation id="8041089156583427627">ግብረ መልስ ላክ</translation>
 <translation id="8041093619605951337">ደስተኛ</translation>
@@ -7420,6 +7427,7 @@ nil</translation>
 <translation id="9042893549633094279">ግላዊነት እና ደኅንነት</translation>
 <translation id="9043264199499366189">ለChromeOS Flex ስርዓት ክስተቶች ለደንበኝነት ይመዝገቡ</translation>
 <translation id="9046240419485318563">ማህደረ ትውስታን አስስ</translation>
+<translation id="9047064072195978514">በሚቀጥለው ጊዜ ስለ አንድ ገፅ መጠየቅ ሲፈልጉ በመስኮቱ አናት ላይ ያለውን የGemini አዝራር ይምረጡ ወይም <ph name="HOTKEY" />ን ይጫኑ</translation>
 <translation id="9050666287014529139">የይለፍ ሐረግ</translation>
 <translation id="905137631551495997">ቅጥያ(ዎች)</translation>
 <translation id="905145695813415387">«<ph name="LOCAL_FOLDER" />» በዚሀ መሣሪያ ላይ ብቻ ተቀምጧል። ይህን አቃፊ ወደ «<ph name="LOCAL_FOLDER" />» ካንቀሳቀሱት ከእንግዲህ በሌሎቹ መሣሪያዎችዎ ላይ አያገኙትም።</translation>

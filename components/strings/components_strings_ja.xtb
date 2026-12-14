@@ -413,6 +413,7 @@
 <translation id="1683083957814090281">車両情報を安全に更新</translation>
 <translation id="168693727862418163">このポリシーの値は、スキーマの検証でエラーとなったため無視されます。</translation>
 <translation id="168841957122794586">サーバー証明書に脆弱な暗号鍵が含まれています。</translation>
+<translation id="1688473540025662423"><ph name="ATTACHMENT_TITLE" /> を削除</translation>
 <translation id="1688718429648938412">ポイントカードをウォレットに保存</translation>
 <translation id="1689333818294560261">ニックネーム</translation>
 <translation id="1699651774646344471">Google アカウントに保存した住所を使用できるようになりました</translation>
@@ -901,6 +902,7 @@
 <translation id="2482878487686419369">通知</translation>
 <translation id="248348093745724435">マシンポリシー</translation>
 <translation id="248395913932153421">日</translation>
+<translation id="2484466472376869486">履歴がここに表示されます</translation>
 <translation id="2491120439723279231">サーバーの証明書にエラーがあります。</translation>
 <translation id="2491414235131909199">このページは拡張機能によってブロックされています</translation>
 <translation id="2493122313108999546">サイズを変更しました</translation>

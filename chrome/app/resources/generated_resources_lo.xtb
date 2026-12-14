@@ -2970,6 +2970,7 @@
 <translation id="4172051516777682613">ສະ​ແດງ​ຢູ່ສະ​ເຫມີ​</translation>
 <translation id="4172944993779635350">ລະບົບບັນທຶກລະຫັດຜ່ານຂອງທ່ານສຳລັບ "<ph name="URL" />" ໄວ້ໃນອຸປະກອນນີ້ເທົ່ານັ້ນ. ເພື່ອນຳໃຊ້ຢູ່ອຸປະກອນອື່ນໆຂອງທ່ານ, ໃຫ້ບັນທຶກໄວ້ໃນບັນຊີຂອງທ່ານ.</translation>
 <translation id="4173129130568053653">Gemini ສາມາດຊ່ວຍທ່ານຈອງການນັດໝາຍ, ສ້າງກະຕ່າຊື້ເຄື່ອງ ຫຼື ເຮັດໜ້າວຽກອື່ນໆທີ່ທ່ານກຳນົດໃຫ້ໄດ້.</translation>
+<translation id="4174920474171386888">ຕ້ອງການໃຊ້ Gemini ໃນ Chrome ອີກບໍ? ປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຈໍແມ່ນພຽງແຕ່ຄລິກດຽວ.</translation>
 <translation id="4175137578744761569">ສີມ່ວງອ່ອນ ແລະ ສີຂາວ</translation>
 <translation id="4176463684765177261">ປິດໃຊ້ງານແລ້ວ</translation>
 <translation id="4176864026061939326">ອຸປະກອນນີ້ຖືກຈັດການຢູ່. ຕ້ອງໃຊ້ໂປຣໄຟລ໌ໃໝ່ສຳລັບບັນຊີ <ph name="USER_EMAIL_ADDRESS" /> ໂດຍຜູ້ເບິ່ງແຍງລະບົບອຸປະກອນຂອງທ່ານ</translation>
@@ -3950,6 +3951,7 @@
 <translation id="5235050375939235066">ຖອນຕິດຕັ້ງແອັບບໍ?</translation>
 <translation id="5235750401727657667">ປ່ຽນແທນໜ້າເວັບທີ່ທ່ານເຫັນໃນເວລາທີ່ເປີດແຖບໃໝ່</translation>
 <translation id="5235961530490811036">ແນະນຳການແກ້ໄຂການສະກົດຄຳ, ໄວຍາກອນ ແລະ ເຄື່ອງໝາຍວັກຕອນໃນຂະນະທີ່ທ່ານພິມ</translation>
+<translation id="5237529163603674330">ເທື່ອຕໍ່ໄປທີ່ທ່ານຕ້ອງການຖາມກ່ຽວກັບໜ້າໃດໜຶ່ງ, ໃຫ້ຄລິກບ່ອນນີ້</translation>
 <translation id="5238301240406177137">ບັນທຶກໃນບັນຊີ</translation>
 <translation id="523862956770478816">ການອະນຸຍາດເວັບໄຊ</translation>
 <translation id="5240247138804326767">ຈັດຮຽງມຸມມອງແຍກ</translation>
@@ -3975,6 +3977,7 @@
 <translation id="526622169288322445">ຄຳສັ່ງເພີ່ມເຕີມສຳລັບ <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">ເພື່ອໃຊ້ທັກສະ, ໃຫ້ເຂົ້າສູ່ລະບົບ Chrome ດ້ວຍບັນຊີ Google ທີ່ເປີດການນຳໃຊ້ Gemini ໃນ Chrome</translation>
 <translation id="5267572070504076962">ເປີດ Safe Browsing ເພື່ອຮັບການປົກປ້ອງຈາກເວັບໄຊທີ່ເປັນອັນຕະລາຍ</translation>
+<translation id="5269594127152097328">ບໍ່ມີລາຍການທີ່ປິດໄປເມື່ອບໍ່ດົນມານີ້</translation>
 <translation id="5269659747698455324">ປົດລັອກກະແຈຜ່ານຂອງທ່ານ</translation>
 <translation id="5269977353971873915">ພິມບໍ່ສໍາເລັດ</translation>
 <translation id="5271124474068841290">ແບ່ງປັນແຖບປັດຈຸບັນກັບ Gemini, ເຖິງແມ່ນວ່າທ່ານຈະປ່ຽນແຖບ. ລະບົບບໍ່ໄດ້ໃຊ້ຂໍ້ມູນຂອງທ່ານໃນການປັບປຸງໂມເດວ AI ສ້າງເນື້ອຫາ.</translation>
@@ -4365,6 +4368,7 @@
 <translation id="5723508132121499792">ບໍ່ມີແອັບພື້ນຫຼັງແລ່ນຢູ່</translation>
 <translation id="5724723163580775373">ໂຟກັສຂະໜາດໃຫຍ່</translation>
 <translation id="5725112283692663422">ສົ່ງຄຳຕິຊົມກ່ຽວກັບການສ້າງຮູບແບບສີສັນດ້ວຍ AI</translation>
+<translation id="5726517098373055214">ເທື່ອຕໍ່ໄປທີ່ທ່ານຕ້ອງການຖາມກ່ຽວກັບໜ້າໃດໜຶ່ງ, ໃຫ້ຄລິກບ່ອນນີ້ ຫຼື ກົດ <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">ສ່ວນຂະຫຍາຍ, ແອັບ, ແລະເທມສາມາດທໍາລາຍຄອມພິວເຕີຂອງທ່ານໄດ້. ທ່ານແນ່ໃຈບໍວ່າ ທ່ານຕ້ອງການສືບຕໍ່?</translation>
 <translation id="5728072125198221967">ບໍລິການ Google ທີ່ລິ້ງໄວ້</translation>
 <translation id="5729712731028706266">ເບິ່ງ</translation>
@@ -4854,6 +4858,7 @@
 <translation id="6273677812470008672">ຄຸນນະພາບ</translation>
 <translation id="6276246115230302286">ເພື່ອເຂົ້າໄປເວັບໄຊທີ່ທ່ານມັກໄດ້ຢ່າງວ່ອງໄວໂດຍໃຊ້ບຸກມາກຈາກອຸປະກອນຕ່າງໆຂອງທ່ານ, ໃຫ້ເຂົ້າສູ່ລະບົບດ້ວຍ <ph name="EMAIL" /></translation>
 <translation id="6277105963844135994">ການໝົດເວລາເຄືອ​ຂ່າຍ</translation>
+<translation id="6278129681073705328">ເທື່ອຕໍ່ໄປທີ່ທ່ານຕ້ອງການຖາມກ່ຽວກັບໜ້າໃດໜຶ່ງ, ໃຫ້ເລືອກປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຈໍ</translation>
 <translation id="6278428485366576908">ສີສັນໜ້າຕາ</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">ຈັດການບັນຊີ &amp;Google ຂອງທ່ານ</translation>
@@ -5663,6 +5668,7 @@
 <translation id="7137771508221868414">ນີ້ຈະລຶບຂໍ້ມູນ <ph name="TOTAL_USAGE" /> ທີ່ເກັບໄວ້ໂດຍເວັບໄຊ ແລະ ແອັບທີ່ຕິດຕັ້ງໄວ້</translation>
 <translation id="7138678301420049075">ອື່ນໆ</translation>
 <translation id="7141844554192012199">ການກວດສອບ</translation>
+<translation id="7142647359534494366">ຕ້ອງການໃຊ້ Gemini ໃນ Chrome ອີກບໍ? ພຽງຄລິກດຽວເທົ່ານັ້ນ.</translation>
 <translation id="714301620504747562">ການເລືອກເບິ່ງ ແລະ ການຊອກຫາແມ່ນໄວກວ່າການໂຫຼດກ່ອນລ່ວງໜ້າແບບມາດຕະຖານ</translation>
 <translation id="7144856456372460176">&amp;ຕິດຕັ້ງ <ph name="APP" />...</translation>
 <translation id="7144878232160441200">ລອງໃໝ່ອີກ</translation>
@@ -6488,6 +6494,7 @@
 <translation id="803771048473350947">ໄຟລ໌</translation>
 <translation id="8037801708772278989">ຫາກໍກວດແລ້ວຕອນນີ້</translation>
 <translation id="8038111231936746805">(ມາດຕະຖານ)</translation>
+<translation id="8040059848165158050">ແຖບ ແລະ ໜ້າຈໍທີ່ທ່ານປິດຈະສະແດງຢູ່ບ່ອນນີ້ເປັນເວລາໜຶ່ງຊົ່ວໂມງ.</translation>
 <translation id="804060420274176929">ແຈ້ງເຕືອນຂ້ອຍຢູ່ iOS</translation>
 <translation id="8041089156583427627">ສົ່ງຄຳຕິຊົມ</translation>
 <translation id="8041093619605951337">ມີຄວາມສຸກ</translation>
@@ -7418,6 +7425,7 @@
 <translation id="9042893549633094279">ຄວາມເປັນສ່ວນຕົວ ແລະ ຄວາມປອດໄພ</translation>
 <translation id="9043264199499366189">ຕິດຕາມເຫດການໃນລະບົບ ChromeOS Flex</translation>
 <translation id="9046240419485318563">ເລືອກເບິ່ງໜ່ວຍຄວາມຈຳ</translation>
+<translation id="9047064072195978514">ເທື່ອຕໍ່ໄປທີ່ທ່ານຕ້ອງການຖາມກ່ຽວກັບໜ້າໃດໜຶ່ງ, ໃຫ້ເລືອກປຸ່ມ Gemini ຢູ່ເທິງສຸດຂອງໜ້າຈໍ ຫຼື ກົດ <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">ວະລີຜ່ານ</translation>
 <translation id="905137631551495997">ສ່ວນຂະຫຍາຍ</translation>
 <translation id="905145695813415387">“<ph name="LOCAL_FOLDER" />” ຈະບັນທຶກໄວ້ໃນອຸປະກອນນີ້ເທົ່ານັ້ນ. ຫາກທ່ານຍ້າຍໂຟນເດີນີ້ໄປໃສ່ “<ph name="LOCAL_FOLDER" />”, ທ່ານຈະບໍ່ເຫັນໂຟນເດີນີ້ຢູ່ອຸປະກອນອື່ນໆຂອງທ່ານອີກຕໍ່ໄປ.</translation>

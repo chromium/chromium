@@ -882,6 +882,7 @@
 <translation id="1947136734041527201">آپ کو اس اکاؤنٹ کا استعمال کرتے ہوئے ویب سائٹس میں سائن ان کرنے دیتا ہے جن کی شناختی سروس آپ کے پاس ہے</translation>
 <translation id="1949054568937504107">آپ کے علاقے میں مقبول</translation>
 <translation id="1949332606889020901">‏ناکام IDs</translation>
+<translation id="1949393936404125385">‫<ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> لائیو)</translation>
 <translation id="1949980990364952348">ایپ کا نام</translation>
 <translation id="1951823516285577843">متبادل تلاش کریں</translation>
 <translation id="1953626242273481999">ریموٹ ڈیبگنگ کی اجازت دیں؟</translation>
@@ -2105,6 +2106,7 @@
 <translation id="3275464924531706548">‫<ph name="HEADER" /> کو سکیڑیں</translation>
 <translation id="3275778913554317645">بطور ونڈو کھولیں</translation>
 <translation id="3277325180914877290">ٹیکسٹ کو اور بڑا بنائیں</translation>
+<translation id="3278775704893809168">صفحے کے عنوانات کو مرئی رکھیں اور عمودی ٹیبز پر سوئچ کر کے ٹیب گروپس کا آسانی سے نظم کریں</translation>
 <translation id="3280237271814976245">محفوظ کریں &amp;بطور…</translation>
 <translation id="3280243678470289153">‏Chrome میں رہیں</translation>
 <translation id="3282210178675490297"><ph name="APP_NAME" /> کے ساتھ ایک ٹیب کا اشتراک کیا جا رہا ہے</translation>
@@ -2850,6 +2852,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> صفحے سے واپس جائیں</translation>
 <translation id="4031179711345676612">مائیکروفون اجازت یافتہ ہے</translation>
 <translation id="4031527940632463547">سینسرز مسدود ہیں</translation>
+<translation id="4032175885665689035">ٹیبز پر کافی چیزیں ہیں؟</translation>
 <translation id="4033471457476425443">نیا فولڈر شامل کریں</translation>
 <translation id="4033963223187371752">محفوظ سائٹس غیر محفوظ تصاویر یا ویب فریمز جیسے مواد سرایت کر سکتی ہیں</translation>
 <translation id="4034824040120875894">پرنٹر</translation>
@@ -6447,6 +6450,7 @@
 <translation id="8018298733481692628">اس پروفائل کو حذف کریں؟</translation>
 <translation id="8018313076035239964">کنٹرول کریں کہ ویب سائٹس کس طرح کی معلومات استعمال کر سکتی ہیں اور آپ کو کس طرح کے مواد دکھا سکتی ہیں</translation>
 <translation id="801927266093816478">اس بات کا نظم کریں کہ سائٹس کوکیز اور آپ کا ڈیٹا کیسے استعمال کرتی ہیں</translation>
+<translation id="8019287756929464919">‏ان میں سے کچھ خصوصیات Google کو ڈیٹا بھیجتی ہیں۔ تفصیلات کیلئے متعلقہ ترتیبات کا جائزہ لیں</translation>
 <translation id="802154636333426148">ڈاؤن لوڈ ناکام ہوگیا</translation>
 <translation id="8023133589013344428">‏ChromeOS Flex کی ترتیبات میں زبانوں کا نظم کریں</translation>
 <translation id="8023801379949507775">ایکسٹینشنز کو ابھی اپ ڈیٹ کریں</translation>
@@ -6587,6 +6591,7 @@
 <translation id="8163152278172770963">سائٹس کو خودکار طور پر تصویر میں تصویر داخل کرنے کی اجازت نہ دیں</translation>
 <translation id="8163708146810922598">سب سے پرانا</translation>
 <translation id="8164842729077473463">اس سائٹ کو تحفظ یافتہ مواد چلانے کے لیے شناخت کنندگان کے استعمال سے بلاک کرنا جاری رکھیں</translation>
+<translation id="8165789580595874008">اسے ابھی آزمائیں</translation>
 <translation id="8168423969194642240">‏اب آپ Gemini کے ساتھ براؤز کر سکتے ہیں جو کام کے لیے بنایا گیا ہے۔ یہ معلومات تلاش کر سکتا ہے یا آپ کی تنظیم کی فائلز اور سروسز کی بنیاد پر جوابات فراہم کر سکتا ہے۔</translation>
 <translation id="8168435359814927499">مواد</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{پڑھنے کی فہرست میں ٹیب شامل کریں}other{پڑھنے کی فہرست میں ٹیبز شامل کریں}}</translation>
@@ -6678,6 +6683,7 @@
 <translation id="8260177673299865994">ڈاؤن لوڈ کے تحفظ کو بہتر بنائیں</translation>
 <translation id="8261378640211443080">یہ ایکسٹینشن <ph name="IDS_EXTENSION_WEB_STORE_TITLE" /> میں مندرج نہیں ہے اور ہو سکتا ہے اس کو آپ کے علم کے بغیر شامل کیا گیا ہو۔</translation>
 <translation id="8261506727792406068">حذف کریں</translation>
+<translation id="8262511836401011407">اپنے صفحے کے مزید عنوانات دیکھیں</translation>
 <translation id="8263149565724023141">متعلقہ ایپلیکیشنز</translation>
 <translation id="8263228331881858381">پاس کی کو محفوظ کر دیا گیا</translation>
 <translation id="8264024885325823677">یہ ترتیب آپ کے منتظم کے زیر انتظام ہے۔</translation>
@@ -6801,6 +6807,7 @@
 <translation id="8398877366907290961">بہر صورت آگے بڑھیں</translation>
 <translation id="8399282673057829204">پاس ورڈ دیکھیں</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{بُک مارکس}=1{بُک مارکس ({SELECTED_ITEMS})}other{بُک مارکس ({SELECTED_ITEMS})}}</translation>
+<translation id="8401381774125364040">اپنے ٹیبز کو سائیڈ پر منتقل کرنے کی کوشش کریں</translation>
 <translation id="8403807918453631441">جب آپ پاس ورڈز کو محفوظ کرتے ہیں تو <ph name="BRAND" /> انہیں چیک کر سکتا ہے</translation>
 <translation id="8405118833120731611">{0,plural, =1{اس پروفائل کو بند کریں}other{اس پروفائل کو بند کریں (# ونڈوز)}}</translation>
 <translation id="8407199357649073301">لاگ کی سطح:</translation>
