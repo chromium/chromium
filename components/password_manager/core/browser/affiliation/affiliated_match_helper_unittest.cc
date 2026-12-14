@@ -467,4 +467,30 @@ TEST_F(AffiliatedMatchHelperTest, GetPSLExtensionsCachesResult) {
   match_helper()->GetPSLExtensions(result_callback.Get());
 }
 
+TEST_F(AffiliatedMatchHelperTest, GetPSLExtensionsDoesNotCacheEmptyResult) {
+  EXPECT_CALL(*mock_affiliation_service(), GetPSLExtensions)
+      .WillOnce(RunOnceCallback<0>(std::vector<std::string>()));
+  base::MockCallback<AffiliatedMatchHelper::PSLExtensionCallback>
+      first_callback;
+  EXPECT_CALL(first_callback, Run(IsEmpty()));
+  match_helper()->GetPSLExtensions(first_callback.Get());
+
+  testing::Mock::VerifyAndClearExpectations(mock_affiliation_service());
+
+  EXPECT_CALL(*mock_affiliation_service(), GetPSLExtensions)
+      .WillOnce(RunOnceCallback<0>(std::vector<std::string>{"a.com", "b.com"}));
+  base::MockCallback<AffiliatedMatchHelper::PSLExtensionCallback>
+      second_callback;
+  EXPECT_CALL(second_callback, Run(UnorderedElementsAre("a.com", "b.com")));
+  match_helper()->GetPSLExtensions(second_callback.Get());
+
+  testing::Mock::VerifyAndClearExpectations(mock_affiliation_service());
+
+  EXPECT_CALL(*mock_affiliation_service(), GetPSLExtensions).Times(0);
+  base::MockCallback<AffiliatedMatchHelper::PSLExtensionCallback>
+      third_callback;
+  EXPECT_CALL(third_callback, Run(UnorderedElementsAre("a.com", "b.com")));
+  match_helper()->GetPSLExtensions(third_callback.Get());
+}
+
 }  // namespace password_manager

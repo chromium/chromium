@@ -185,8 +185,8 @@ void AffiliatedMatchHelper::InjectAffiliationAndBrandingInformation(
 
 void AffiliatedMatchHelper::GetPSLExtensions(
     base::OnceCallback<void(const base::flat_set<std::string>&)> callback) {
-  if (psl_extensions_.has_value()) {
-    std::move(callback).Run(psl_extensions_.value());
+  if (!psl_extensions_.empty()) {
+    std::move(callback).Run(psl_extensions_);
     return;
   }
 
@@ -249,12 +249,15 @@ void AffiliatedMatchHelper::CompleteInjectAffiliationAndBrandingInformation(
 
 void AffiliatedMatchHelper::OnPSLExtensionsReceived(
     std::vector<std::string> psl_extensions) {
-  psl_extensions_ = base::flat_set<std::string>(
+  base::flat_set<std::string> extensions(
       std::make_move_iterator(psl_extensions.begin()),
       std::make_move_iterator(psl_extensions.end()));
+  if (!extensions.empty()) {
+    psl_extensions_ = extensions;
+  }
 
   for (auto& callback : std::exchange(psl_extensions_callbacks_, {})) {
-    std::move(callback).Run(psl_extensions_.value());
+    std::move(callback).Run(extensions);
   }
 }
 
