@@ -100,7 +100,9 @@ void XDragContext::OnXdndPositionMessage(XDragDropClient* client,
                                          x11::Window source_window,
                                          x11::Time time_stamp,
                                          const gfx::Point& screen_point) {
-  CHECK_EQ(source_window_, source_window, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595859406): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(source_window_, source_window);
   suggested_action_ = suggested_action;
 
   if (waiting_to_handle_position_) {
