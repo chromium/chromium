@@ -45,9 +45,6 @@ class UI_CHROMEOS_EXPORT GrammarSuggestionWindow
   CompletionSuggestionView* GetSuggestionButtonForTesting();
   views::Button* GetIgnoreButtonForTesting();
 
- protected:
-  void OnThemeChanged() override;
-
  private:
   base::WeakPtr<AssistiveDelegate> delegate_;
   raw_ptr<CompletionSuggestionView> suggestion_button_;
