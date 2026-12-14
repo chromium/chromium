@@ -1,12 +1,12 @@
 ---
 name: ios/mediator-deterministic-cleanup-in-disconnect
-description: Perform deterministic mediator cleanup in -disconnect rather than -dealloc, stopping observations, callbacks, and timers before clearing unowned C++ pointers
+description: Perform deterministic mediator cleanup in -disconnect rather than -dealloc, and null-check cleared pointers in methods callable after -disconnect
 rubric: safety
 severity: should_fix
 citations:
   - path: ios/architecture/mediators.md
     heading: Teardown and `-disconnect`
-    quote: Inside `-disconnect`, the mediator unregisters all active observations, cancels pending callbacks, and clears its pointers to C++ services and model objects.
+    quote: Inside `-disconnect`, the mediator unregisters all active observations, cancels pending callbacks, and clears its pointers to C++ services and model objects. Any method that can be called after `-disconnect` must null-check those cleared pointers.
   - path: ios/best_practices.md
     heading: Deallocation and Deterministic Cleanup
     quote: Mediators reset C++ observer bridges and clear unowned C++ pointers in `-disconnect`
@@ -21,13 +21,17 @@ unowned C++ pointers. Inside `-disconnect`, unregister active observations,
 cancel pending callbacks, and stop timers before destroying observer bridges or
 owned C++ objects. Finally, clear all unowned C++ service and model pointers
 (`raw_ptr<T>`) to `nullptr`. Simple mediators holding none of these may omit
-`-disconnect`.
+`-disconnect`. Any method that can be called after `-disconnect` must null-check
+those cleared pointers. For example, asynchronous callbacks might invoke methods
+in this state, or a view controller holding a weak pointer in the form of a
+mutator may still call methods.
 
-**Why.** Objective-C `-dealloc` timing is indeterminate because UIKit, blocks,
-or autorelease pools may retain a mediator after its feature closes.
-Deterministic cleanup in `-disconnect` ends observations, callbacks, and timers
-before observer bridges, owned objects, and `raw_ptr<T>` dependencies are
-released, preventing dangling pointers. See
+**Why.** Objective-C `-dealloc` timing is indeterminate because other objects
+may retain a mediator after its feature closes. Callers may still message the
+mediator between `-disconnect` and deallocation, so reachable entry points must
+guard against cleared pointers. Deterministic cleanup in `-disconnect` ends
+observations, callbacks, and timers before observer bridges, owned objects, and
+`raw_ptr<T>` dependencies are released, preventing dangling pointers. See
 `ios/architecture/mediators.md#teardown-and-disconnect` and
 `ios/best_practices.md#deallocation-and-deterministic-cleanup`.
 
@@ -67,6 +71,11 @@ Bad:
   _prefService = nullptr;
 }
 
+- (void)didTapAction {
+  // BAD: Dereferences _prefService without guarding against teardown.
+  _prefService->SetBoolean(prefs::kFeatureUsed, true);
+}
+
 @end
 ```
 
@@ -97,6 +106,13 @@ Good:
   _observerBridge.reset();
   _webStateList = nullptr;
   _prefService = nullptr;
+}
+
+- (void)didTapAction {
+  if (!_prefService) {
+    return;
+  }
+  _prefService->SetBoolean(prefs::kFeatureUsed, true);
 }
 
 @end

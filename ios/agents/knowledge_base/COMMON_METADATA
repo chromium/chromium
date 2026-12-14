@@ -433,6 +433,7 @@ agentic_review {
     content_patterns: "\\b_?[a-zA-Z0-9_]*Subscription\\b"
     content_patterns: "\\b_?[a-zA-Z0-9_]*(?:Bridge|Observation|Registrar|Observer)\\.(?:reset|Reset|RemoveAll)\\s*\\("
     content_patterns: "\\b_[a-zA-Z0-9_]+\\s*=\\s*nullptr\\s*;"
+    content_patterns: "\\b_[a-zA-Z0-9_]+\\s*->"
     content_patterns: "-\\s*\\(\\s*void\\s*\\)\\s*dealloc\\b"
     rules: "ios/agents/knowledge_base/rules/chrome/mediator-deterministic-cleanup-in-disconnect.md"
   }

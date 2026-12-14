@@ -21,19 +21,23 @@ citations:
 **Rule.** Precede non-obvious class data members, Objective-C ivars, and
 `@property` declarations in `.h`, `.cc`, and `.mm` files with comments stating
 their role, scope, units, and cache invalidation invariants. Document ownership
-and lifecycle for non-owning pointers (`raw_ptr`, `raw_ref`, `__weak`) and
-service or observer members. On Objective-C properties, document default values,
-pre-presentation timing constraints, and `CHECK`-enforced non-`nil` invariants.
-Use concise noun phrases describing the stored state (`// Service used to...`,
-`// Whether...`) rather than getter phrasing (`Returns...`), caller
-meta-phrasing (`Enables the caller...`), or verbose auxiliary clauses.
+and non-obvious lifecycle contracts for non-owning pointers (`raw_ptr`,
+`raw_ref`, `__weak`) and service or observer members. On Objective-C properties,
+document default values, pre-presentation timing constraints, and
+`CHECK`-enforced non-`nil` invariants. Use concise noun phrases describing the
+stored state (`// Service used to...`, `// Whether...`) rather than getter
+phrasing (`Returns...`), caller meta-phrasing (`Enables the caller...`), or
+verbose auxiliary clauses. It is not necessary to add comments stating that
+private `.mm` ivars are cleared in `-stop` or `-disconnect`.
 
 **Why.** Member and property comments form the state contract for a class.
 Because `//ios/` disallows `nonnull` and `nullable` annotations, prose comments
 are how callers learn non-`nil` invariants, defaults, and pre-presentation
 timing constraints. Explicit ownership, identifier scope, and cache invalidation
-notes keep lifetime invariants clear across files, while concise noun phrases
-accurately describe stored data rather than method calls.
+notes keep lifetime invariants clear across files, without requiring boilerplate
+`-stop` or `-disconnect` notes when cleanup is already visible in the same `.mm`
+file. Concise noun phrases accurately describe stored data rather than method
+calls.
 
 ## Examples
 
@@ -85,5 +89,11 @@ struct FooExtractionContext {
 @property(nonatomic, strong) UIFont* badgeFont;
 // Recommended title to display to the user.
 @property(nonatomic, copy, readonly) NSString* dialogTitle;
+@end
+
+@implementation FooMediator {
+  // Service used to update user preferences.
+  raw_ptr<FooService> _fooService;
+}
 @end
 ```

@@ -205,7 +205,10 @@ observers, notification center observers, or timers), it should expose a
 in its [`-stop` method](coordinators.md#deterministic-teardown-in-stop) before
 releasing its reference to the mediator. Inside `-disconnect`, the mediator
 unregisters all active observations, cancels pending callbacks, and clears its
-pointers to C++ services and model objects.
+pointers to C++ services and model objects. Any method that can be called after
+`-disconnect` must null-check those cleared pointers. For example, asynchronous
+callbacks might invoke methods in this state, or a view controller holding a
+weak pointer in the form of a mutator may still call methods.
 
 If a simple mediator has no active observations or unowned references requiring
 deterministic cleanup, `-disconnect` may not be needed.
