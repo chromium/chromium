@@ -6,16 +6,20 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/i18n/test/scoped_icu_locale.h"
+#include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/ui_features.h"
+#include "chrome/browser/ui/views/app_menu/app_menu_focus_controller.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -27,6 +31,7 @@
 #include "ui/base/ime/text_input_client.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/event.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/test/event_generator.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
@@ -65,6 +70,38 @@ class AppMenuSearchBarViewTest : public ChromeViewsTestBase {
   views::Separator* GetSeparator(AppMenuSearchBarView* search_bar) {
     return views::AsViewClass<views::Separator>(search_bar->GetViewByElementId(
         AppMenuSearchBarView::kSeparatorElementId));
+  }
+
+  struct ShownSearchBar {
+    std::unique_ptr<views::Widget> widget;
+    raw_ptr<AppMenuSearchBarView> search_bar = nullptr;
+    raw_ptr<views::Textfield> search_field = nullptr;
+
+    void Close() {
+      search_field = nullptr;
+      search_bar = nullptr;
+      widget.reset();
+    }
+  };
+
+  ShownSearchBar ShowSearchBar() {
+    auto widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    auto* search_bar =
+        widget->SetContentsView(std::make_unique<AppMenuSearchBarView>());
+    widget->Show();
+    return {std::move(widget), search_bar, GetSearchField(search_bar)};
+  }
+
+  bool SendLeftMousePress(views::Textfield* search_field) {
+    return search_field->OnMousePressed(ui::MouseEvent(
+        ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+        base::TimeTicks(), ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON));
+  }
+
+  bool SendKeyPress(views::Textfield* search_field, ui::KeyboardCode key_code) {
+    ui::KeyEvent event(ui::EventType::kKeyPressed, key_code, ui::EF_NONE);
+    return static_cast<views::View*>(search_field)->OnKeyPressed(event);
   }
 };
 
@@ -308,6 +345,284 @@ TEST_F(AppMenuSearchBarViewTest, RtlLayoutMirrorsIcons) {
   EXPECT_GT(search_icon->GetMirroredBounds().x(), search_field->width() / 2);
   EXPECT_LT(clear_button->GetMirroredBounds().right(),
             search_field->width() / 2);
+}
+
+TEST_F(AppMenuSearchBarViewTest, FocusSourceLogsMouseOrTouchOnMousePress) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  ASSERT_FALSE(bar.search_field->HasFocus());
+
+  EXPECT_TRUE(SendLeftMousePress(bar.search_field));
+  EXPECT_TRUE(bar.search_field->HasFocus());
+
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.FocusSource",
+      WrenchMenuSearchFocusSource::kMouseOrTouch, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest, FocusSourceLogsMouseOrTouchOnGestureTap) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  ASSERT_FALSE(bar.search_field->HasFocus());
+
+  ui::GestureEvent tap_event(
+      0, 0, ui::EF_NONE, base::TimeTicks(),
+      ui::GestureEventDetails(ui::EventType::kGestureTap));
+  bar.search_field->OnGestureEvent(&tap_event);
+  EXPECT_TRUE(bar.search_field->HasFocus());
+
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.FocusSource",
+      WrenchMenuSearchFocusSource::kMouseOrTouch, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest, FocusSourceLogsKeyboardAndResetsFailedPress) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  ASSERT_FALSE(bar.search_field->HasFocus());
+
+  // A mouse press that does not focus must not leak pointer state into a
+  // subsequent keyboard focus.
+  bar.search_field->SetEnabled(false);
+  SendLeftMousePress(bar.search_field);
+  ASSERT_FALSE(bar.search_field->HasFocus());
+  bar.search_field->SetEnabled(true);
+
+  bar.widget->GetFocusManager()->AdvanceFocus(/*reverse=*/false);
+  ASSERT_TRUE(bar.search_field->HasFocus());
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.FocusSource",
+                                      WrenchMenuSearchFocusSource::kKeyboard,
+                                      1);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       FocusSourceNotDoubleLoggedOnPreserveSearchBarFocusRebuild) {
+  base::HistogramTester histogram_tester;
+  auto owner_widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  owner_widget->Show();
+  ShownSearchBar bar = ShowSearchBar();
+
+  AppMenuFocusController focus_controller(owner_widget.get(), bar.search_bar);
+
+  EXPECT_TRUE(SendLeftMousePress(bar.search_field));
+  ASSERT_TRUE(bar.search_field->HasFocus());
+
+  // Simulate two search result menu rebuilds preserving focus.
+  for (int i = 0; i < 2; ++i) {
+    base::ScopedClosureRunner preserve_focus =
+        focus_controller.PreserveSearchBarFocus();
+    bar.widget->GetFocusManager()->ClearFocus();
+    ASSERT_FALSE(bar.search_field->HasFocus());
+  }
+  EXPECT_TRUE(bar.search_field->HasFocus());
+
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.FocusSource",
+      WrenchMenuSearchFocusSource::kMouseOrTouch, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest, ClearMethodLogsClearButtonOnce) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  bar.search_field->InsertOrReplaceText(u"downloads");
+
+  views::Button* clear_button = GetClearButton(bar.search_bar);
+  ASSERT_TRUE(clear_button->GetVisible());
+  views::test::ButtonTestApi(clear_button).NotifyDefaultMouseClick();
+
+  EXPECT_TRUE(bar.search_bar->GetText().empty());
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.ClearMethod",
+                                      WrenchMenuSearchClearMethod::kClearButton,
+                                      1);
+}
+
+TEST_F(AppMenuSearchBarViewTest, ClearMethodLogsEscapeKeyOnce) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  bar.search_field->InsertOrReplaceText(u"downloads");
+
+  EXPECT_TRUE(SendKeyPress(bar.search_field, ui::VKEY_ESCAPE));
+  EXPECT_TRUE(bar.search_bar->GetText().empty());
+
+  // A second Escape on an already-empty query must not log another clear.
+  EXPECT_FALSE(SendKeyPress(bar.search_field, ui::VKEY_ESCAPE));
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.ClearMethod",
+                                      WrenchMenuSearchClearMethod::kEscapeKey,
+                                      1);
+}
+
+TEST_F(AppMenuSearchBarViewTest, ClearMethodLogsBackspaceOrEditWhenEmpty) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  bar.search_field->InsertOrReplaceText(u"ab");
+
+  EXPECT_TRUE(SendKeyPress(bar.search_field, ui::VKEY_BACK));
+  EXPECT_EQ(bar.search_bar->GetText(), u"a");
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.ClearMethod", 0);
+
+  EXPECT_TRUE(SendKeyPress(bar.search_field, ui::VKEY_BACK));
+  EXPECT_TRUE(bar.search_bar->GetText().empty());
+  histogram_tester.ExpectUniqueSample(
+      "WrenchMenu.Search.ClearMethod",
+      WrenchMenuSearchClearMethod::kBackspaceOrEdit, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       QueryRefinementCountNotEmittedWithoutMinLengthQuery) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  bar.search_field->InsertOrReplaceText(u"a");
+  bar.search_bar->SetText(u"   ");
+  bar.Close();
+
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.QueryRefinementCount",
+                                    0);
+}
+
+TEST_F(AppMenuSearchBarViewTest, QueryRefinementCountLogsZeroForPrefixTyping) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  for (const char16_t* ch : {u"b", u"o", u"o", u"k", u" "}) {
+    bar.search_field->InsertOrReplaceText(ch);
+  }
+  bar.Close();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      0, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       QueryRefinementCountCountsNonPrefixEditsAndIgnoresClear) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  for (std::u16string_view query : {u"b", u"bo", u"boo", u"book"}) {
+    bar.search_bar->SetText(query);
+  }
+
+  // Three non-prefix edits via backspace: "book"->"boo", "boo"->"bo",
+  // "bo"->"b".
+  for (int i = 0; i < 3; ++i) {
+    EXPECT_TRUE(SendKeyPress(bar.search_field, ui::VKEY_BACK));
+  }
+  ASSERT_EQ(bar.search_bar->GetText(), u"b");
+
+  // Re-typing from a 1-char query does not count as a refinement.
+  bar.search_bar->SetText(u"ba");
+  bar.search_bar->SetText(u"bar");
+
+  // Direct replacement of a >=2-char query with a non-prefix query counts (+1).
+  bar.search_bar->SetText(u"hist");
+
+  // Clearing to empty does not count as a refinement.
+  EXPECT_TRUE(SendKeyPress(bar.search_field, ui::VKEY_ESCAPE));
+  ASSERT_TRUE(bar.search_bar->GetText().empty());
+
+  // Subsequent pure prefix typing does not add refinements.
+  for (std::u16string_view query : {u"s", u"se", u"set"}) {
+    bar.search_bar->SetText(query);
+  }
+
+  bar.Close();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      4, 1);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       ImeCompositionIgnoredForRefinementsUntilCommitted) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+
+  ui::CompositionText composition;
+  composition.text = u"ni";
+  bar.search_field->SetCompositionText(composition);
+  composition.text = u"你和";
+  bar.search_field->SetCompositionText(composition);
+  composition.text = u"你好";
+  bar.search_field->SetCompositionText(composition);
+
+  // Committing the composition unchanged starts tracking without counting the
+  // intermediate candidate switches as refinements.
+  bar.search_field->InsertText(
+      u"你好",
+      ui::TextInputClient::InsertTextCursorBehavior::kMoveCursorAfterText);
+  ASSERT_FALSE(bar.search_field->HasCompositionText());
+  ASSERT_EQ(bar.search_bar->GetText(), u"你好");
+
+  // Replacing the committed query via a new IME composition counts as a single
+  // refinement once committed, regardless of intermediate candidates.
+  bar.search_field->SelectAll(/*reversed=*/false);
+  composition.text = u"li";
+  bar.search_field->SetCompositionText(composition);
+  composition.text = u"力时";
+  bar.search_field->SetCompositionText(composition);
+  composition.text = u"历史";
+  bar.search_field->SetCompositionText(composition);
+  bar.search_field->ConfirmCompositionText(/*keep_selection=*/false);
+  ASSERT_FALSE(bar.search_field->HasCompositionText());
+  ASSERT_EQ(bar.search_bar->GetText(), u"历史");
+
+  bar.Close();
+
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      1, 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.ClearMethod", 0);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       CanceledImeCompositionDoesNotLogClearOrRefinement) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+
+  ui::CompositionText composition;
+  composition.text = u"nih";
+  bar.search_field->SetCompositionText(composition);
+  ASSERT_TRUE(bar.search_field->HasCompositionText());
+
+  bar.search_field->ClearCompositionText();
+  ASSERT_FALSE(bar.search_field->HasCompositionText());
+  ASSERT_TRUE(bar.search_bar->GetText().empty());
+
+  bar.Close();
+
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.ClearMethod", 0);
+  histogram_tester.ExpectTotalCount("WrenchMenu.Search.QueryRefinementCount",
+                                    0);
+}
+
+TEST_F(AppMenuSearchBarViewTest,
+       TextChangeAfterRecordSessionMetricsDoesNotCrashOrDoubleLog) {
+  base::HistogramTester histogram_tester;
+  ShownSearchBar bar = ShowSearchBar();
+  bar.search_field->RequestFocus();
+  bar.search_bar->SetText(u"book");
+
+  // Simulate ActionAppMenu::OnMenuClosed() recording session metrics while the
+  // search bar remains alive in the detached submenu container.
+  bar.search_bar->RecordSessionMetrics();
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      0, 1);
+
+  // A subsequent text update to a 1-character query (e.g. via accessibility
+  // kSetValue) must not hit CHECK(query_refinement_count_.has_value()).
+  ui::AXActionData action_data;
+  action_data.action = ax::mojom::Action::kSetValue;
+  action_data.value = "a";
+  EXPECT_TRUE(bar.search_field->HandleAccessibleAction(action_data));
+
+  bar.Close();
+  histogram_tester.ExpectUniqueSample("WrenchMenu.Search.QueryRefinementCount",
+                                      0, 1);
 }
 
 }  // namespace

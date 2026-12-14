@@ -537,7 +537,10 @@ void ActionAppMenu::OnMenuClosed(views::MenuItemView* menu) {
     search_controller_->OnMenuClosed(search_focused_on_close_);
   }
   search_focused_on_close_ = false;
-  search_bar_ = nullptr;
+  if (search_bar_) {
+    search_bar_->RecordSessionMetrics();
+    search_bar_ = nullptr;
+  }
   owner_widget_.reset();
   menu_width_lock_.RunAndReset();
   has_notification_header_ = false;
