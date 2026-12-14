@@ -1174,17 +1174,26 @@ public class ImeAdapterImpl
     public void onWindowFocusChanged(boolean gainFocus) {
         if (DEBUG_LOGS) Log.i(TAG, "onWindowFocusChanged: gainFocus [%b]", gainFocus);
 
-        if (ContentFeatureMap.isEnabled(
-                ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS)) {
-            if (gainFocus) {
-                if (isValid()) {
-                    requestTextInputStateUpdate();
-                }
-            } else {
-                // Due to crbug.com/560321831, we should not hide keyboard when the window loses
-                // focus. This is to prevent issues that the keyboard dialog disappears when users
-                // switch languages.
-                reset();
+        // Preserve editable state on window focus loss so Android keeps the soft keyboard visible
+        // across transient overlays (crbug.com/592235213). On focus regain with a hardware
+        // keyboard, post showSoftKeyboard() to restore IME window visibility (for IME accessory
+        // UI such as Quick Insert / dictation) cleared on focus loss (crbug.com/558115274).
+        if (gainFocus
+                && isValid()
+                && focusedNodeEditable()
+                && isHardwareKeyboardAttached()
+                && ContentFeatureMap.isEnabled(
+                        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS)) {
+            View containerView = getContainerView();
+            if (containerView != null) {
+                containerView.post(
+                        () -> {
+                            if (focusedNodeEditable() && containerView.hasWindowFocus()) {
+                                // Despite the name, showSoftKeyboard() drives both virtual and
+                                // hardware-keyboard IME UI via InputMethodManager#showSoftInput().
+                                showSoftKeyboard();
+                            }
+                        });
             }
         }
 

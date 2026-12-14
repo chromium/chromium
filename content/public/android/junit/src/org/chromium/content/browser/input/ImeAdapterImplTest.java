@@ -24,6 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
@@ -81,6 +82,9 @@ import org.chromium.ui.mojom.VirtualKeyboardPolicy;
 import org.chromium.ui.mojom.VirtualKeyboardVisibilityRequest;
 import org.chromium.ui.test.util.TestViewAndroidDelegate;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Unit tests for {@link ImeAdapterImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 @DisableFeatures({
@@ -99,9 +103,30 @@ public class ImeAdapterImplTest {
         boolean mLastRequestRectangleOnScreenImmediate;
         int mLastRequestRectangleOnScreenSource;
         @Nullable Rect mWindowVisibleDisplayFrame;
+        boolean mHasWindowFocus = true;
+        final List<Runnable> mPostedRunnables = new ArrayList<>();
 
         TestContainerView() {
             super(ApplicationProvider.getApplicationContext());
+        }
+
+        @Override
+        public boolean hasWindowFocus() {
+            return mHasWindowFocus;
+        }
+
+        @Override
+        public boolean post(Runnable action) {
+            mPostedRunnables.add(action);
+            return true;
+        }
+
+        void runPostedRunnables() {
+            List<Runnable> runnables = new ArrayList<>(mPostedRunnables);
+            mPostedRunnables.clear();
+            for (Runnable runnable : runnables) {
+                runnable.run();
+            }
         }
 
         @Override
@@ -754,19 +779,6 @@ public class ImeAdapterImplTest {
         verify(mImeAdapterImplJni).requestTextInputStateUpdate(anyLong());
     }
 
-    @Test
-    @EnableFeatures({
-        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
-        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
-    })
-    public void testOnWindowFocusChangedGainedCallsRequestTextInputStateUpdate() {
-        ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
-        adapter.onConnectedToRenderProcess();
-
-        adapter.onWindowFocusChanged(/* gainFocus= */ true);
-        verify(mImeAdapterImplJni).requestTextInputStateUpdate(anyLong());
-    }
-
     private void updateTextInputState(
             ImeAdapterImpl adapter, @TextInputType int textInputType, int nodeId) {
         adapter.updateState(
@@ -793,21 +805,52 @@ public class ImeAdapterImplTest {
         ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
         ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
     })
-    public void testOnWindowFocusChangedLostResetsWithoutHidingKeyboard() {
+    public void testOnWindowFocusChangedLostPreservesEditableStateWithoutHidingKeyboard() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
+        adapter.addEventObserver(mImeEventObserver);
         adapter.onConnectedToRenderProcess();
 
         // Focus an editable text field.
         adapter.focusedNodeChanged(/* isEditable= */ true, 0, 0, 100, 100);
         updateTextInputState(adapter, TextInputType.TEXT, /* nodeId= */ 42);
         reset(mInputMethodManagerWrapper);
+        reset(mImeEventObserver);
 
-        // Window focus is lost (e.g. IME picker dialog, notification shade, power menu).
+        // Window focus is lost (e.g. IME picker dialog, notification shade, overlays).
         adapter.onWindowFocusChanged(/* gainFocus= */ false);
 
-        // Verify that the soft keyboard is NOT hidden and input is reset.
+        // Verify that editable state is preserved, the keyboard is NOT hidden, and observers are
+        // not notified of a spurious editable->non-editable transition.
+        Assert.assertTrue(adapter.focusedNodeEditable());
+        Assert.assertTrue(adapter.onCheckIsTextEditor());
         verify(mInputMethodManagerWrapper, never()).hideSoftInputFromWindow(any(), anyInt(), any());
+        verify(mInputMethodManagerWrapper, never()).restartInput(any());
+        verify(mImeEventObserver, never()).onNodeAttributeUpdated(anyBoolean(), anyBoolean());
+    }
+
+    @Test
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
+    public void testOnWindowFocusChangedGainedDoesNotShowKeyboardWithoutHardwareKeyboard() {
+        ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
+        adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
+        adapter.onConnectedToRenderProcess();
+
+        // Focus an editable text field on a touch-only device (KEYBOARD_NOKEYS).
+        adapter.focusedNodeChanged(/* isEditable= */ true, 0, 0, 100, 100);
+        updateTextInputState(adapter, TextInputType.TEXT, /* nodeId= */ 42);
+        reset(mInputMethodManagerWrapper);
+
+        adapter.onWindowFocusChanged(/* gainFocus= */ false);
+        adapter.onWindowFocusChanged(/* gainFocus= */ true);
+        Assert.assertTrue(mContainerView.mPostedRunnables.isEmpty());
+        mContainerView.runPostedRunnables();
+
+        verify(mImeAdapterImplJni, never()).requestTextInputStateUpdate(anyLong());
+        verify(mInputMethodManagerWrapper, never()).showSoftInput(any(), anyInt(), any());
         verify(mInputMethodManagerWrapper, never()).restartInput(any());
     }
 
@@ -816,27 +859,35 @@ public class ImeAdapterImplTest {
         ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
         ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
     })
-    public void testOnWindowFocusChangedGainedRestartsInputOnNextStateUpdateWhenTextInputActive() {
+    public void testOnWindowFocusChangedGainedPostsShowSoftKeyboardWhenHardwareKeyboardAttached() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
         adapter.onConnectedToRenderProcess();
+
+        Configuration config = new Configuration();
+        config.keyboard = Configuration.KEYBOARD_QWERTY;
+        adapter.onConfigurationChanged(config);
 
         // Initial focus on node 42.
         adapter.focusedNodeChanged(/* isEditable= */ true, 0, 0, 100, 100);
         updateTextInputState(adapter, TextInputType.TEXT, /* nodeId= */ 42);
-        verify(mInputMethodManagerWrapper, times(1)).restartInput(mContainerView);
         reset(mInputMethodManagerWrapper);
 
-        // Window loses focus then gains focus.
+        mContainerView.mHasWindowFocus = false;
         adapter.onWindowFocusChanged(/* gainFocus= */ false);
-        verify(mInputMethodManagerWrapper, never()).restartInput(any());
+        verify(mInputMethodManagerWrapper, never()).showSoftInput(any(), anyInt(), any());
 
+        mContainerView.mHasWindowFocus = true;
         adapter.onWindowFocusChanged(/* gainFocus= */ true);
-        verify(mImeAdapterImplJni).requestTextInputStateUpdate(anyLong());
+        // Deferred until after InputMethodManager.onPostWindowFocus() completes.
+        verify(mInputMethodManagerWrapper, never()).showSoftInput(any(), anyInt(), any());
+        Assert.assertEquals(1, mContainerView.mPostedRunnables.size());
 
-        // Subsequent updateState for the same node 42 should restart input.
-        updateTextInputState(adapter, TextInputType.TEXT, /* nodeId= */ 42);
-        verify(mInputMethodManagerWrapper, times(1)).restartInput(mContainerView);
+        mContainerView.runPostedRunnables();
+        verify(mInputMethodManagerWrapper, times(1))
+                .showSoftInput(eq(mContainerView), eq(0), any());
+        verify(mInputMethodManagerWrapper, never()).restartInput(any());
+        verify(mImeAdapterImplJni, never()).requestTextInputStateUpdate(anyLong());
     }
 
     @Test
@@ -844,17 +895,50 @@ public class ImeAdapterImplTest {
         ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
         ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
     })
-    public void testOnWindowFocusChangedGainedDoesNotRestartInputWhenNoActiveTextInput() {
+    public void testOnWindowFocusChangedGainedSkipsPostedShowIfWindowFocusLostAgain() {
         ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
         adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
         adapter.onConnectedToRenderProcess();
 
-        adapter.onWindowFocusChanged(/* gainFocus= */ true);
-        verify(mImeAdapterImplJni).requestTextInputStateUpdate(anyLong());
+        Configuration config = new Configuration();
+        config.keyboard = Configuration.KEYBOARD_QWERTY;
+        adapter.onConfigurationChanged(config);
 
-        // Subsequent updateState for TextInputType.NONE does not restart input.
-        updateTextInputState(adapter, TextInputType.NONE, /* nodeId= */ 0);
-        verify(mInputMethodManagerWrapper, never()).restartInput(any());
+        adapter.focusedNodeChanged(/* isEditable= */ true, 0, 0, 100, 100);
+        updateTextInputState(adapter, TextInputType.TEXT, /* nodeId= */ 42);
+        reset(mInputMethodManagerWrapper);
+
+        mContainerView.mHasWindowFocus = true;
+        adapter.onWindowFocusChanged(/* gainFocus= */ true);
+        Assert.assertEquals(1, mContainerView.mPostedRunnables.size());
+
+        // Window loses focus again before the posted runnable executes.
+        mContainerView.mHasWindowFocus = false;
+        adapter.onWindowFocusChanged(/* gainFocus= */ false);
+        mContainerView.runPostedRunnables();
+
+        verify(mInputMethodManagerWrapper, never()).showSoftInput(any(), anyInt(), any());
+    }
+
+    @Test
+    @EnableFeatures({
+        ContentFeatureList.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_FOCUS,
+        ContentFeatures.ANDROID_FORCE_TEXT_INPUT_STATE_UPDATE_UPON_WINDOW_FOCUS
+    })
+    public void testOnWindowFocusChangedGainedDoesNotPostShowWhenNoActiveTextInput() {
+        ImeAdapterImpl adapter = new ImeAdapterImpl(mWebContentsImpl);
+        adapter.setInputMethodManagerWrapper(mInputMethodManagerWrapper);
+        adapter.onConnectedToRenderProcess();
+
+        Configuration config = new Configuration();
+        config.keyboard = Configuration.KEYBOARD_QWERTY;
+        adapter.onConfigurationChanged(config);
+
+        adapter.onWindowFocusChanged(/* gainFocus= */ true);
+        Assert.assertTrue(mContainerView.mPostedRunnables.isEmpty());
+
+        verify(mImeAdapterImplJni, never()).requestTextInputStateUpdate(anyLong());
+        verify(mInputMethodManagerWrapper, never()).showSoftInput(any(), anyInt(), any());
     }
 
     private void updateTextInputStateWithVisibility(
