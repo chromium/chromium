@@ -1743,9 +1743,7 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, PrivacyGuideRow) {
   RunTest("settings/privacy_page_test.js", "runMochaSuite('PrivacyGuideRow')");
 }
 
-// TODO(crbug.com/40710522): flaky failure on multiple platforms
-IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest,
-                       DISABLED_HappinessTrackingSurveys) {
+IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, HappinessTrackingSurveys) {
   RunTest("settings/privacy_page_test.js",
           "runMochaSuite('HappinessTrackingSurveys')");
 }

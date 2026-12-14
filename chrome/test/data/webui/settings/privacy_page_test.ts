@@ -61,6 +61,11 @@ function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
       value: false,
     },
+    {
+      key: 'browser.clear_data.skills',
+      type: chrome.settingsPrivate.PrefType.BOOLEAN,
+      value: false,
+    },
   ];
 }
 
@@ -366,6 +371,10 @@ suite('HappinessTrackingSurveys', function() {
   let testHatsBrowserProxy: TestHatsBrowserProxy;
   let page: SettingsPrivacyPageElement;
 
+  suiteSetup(function() {
+    resetRouterForTesting();
+  });
+
   setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
 
@@ -374,6 +383,9 @@ suite('HappinessTrackingSurveys', function() {
     PrefService.resetInstanceForTesting();
     await PrefService.getInstance().whenInitialized();
 
+    ClearBrowsingDataBrowserProxyImpl.setInstance(
+        new TestClearBrowsingDataBrowserProxy());
+    MetricsBrowserProxyImpl.setInstance(new TestMetricsBrowserProxy());
     testHatsBrowserProxy = new TestHatsBrowserProxy();
     HatsBrowserProxyImpl.setInstance(testHatsBrowserProxy);
 
@@ -382,9 +394,11 @@ suite('HappinessTrackingSurveys', function() {
     return microtasksFinished();
   });
 
-  teardown(function() {
+  teardown(async function() {
     page.remove();
     Router.getInstance().navigateTo(routes.BASIC);
+    resetRouterForTesting();
+    await microtasksFinished();
   });
 
   test('ClearBrowsingDataTrigger', async function() {
@@ -392,6 +406,7 @@ suite('HappinessTrackingSurveys', function() {
     const interaction =
         await testHatsBrowserProxy.whenCalled('trustSafetyInteractionOccurred');
     assertEquals(TrustSafetyInteraction.USED_PRIVACY_CARD, interaction);
+    await microtasksFinished();
   });
 
   test('CookiesTrigger', async function() {
