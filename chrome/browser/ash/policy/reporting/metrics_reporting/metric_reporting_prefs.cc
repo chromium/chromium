@@ -24,6 +24,9 @@ void RegisterProfilePrefs(::user_prefs::PrefRegistrySyncable* registry) {
       ::reporting::metrics::kDefaultAppUsageTelemetryCollectionRate
           .InMilliseconds());
   registry->RegisterListPref(kAppsInstalled);
+  registry->RegisterBooleanPref(
+      kReportClassToolsSessions,
+      ::reporting::metrics::kReportClassToolsSessionsEnabledDefaultValue);
 }
 
 void RegisterLocalStatePrefs(PrefRegistrySimple* registry) {

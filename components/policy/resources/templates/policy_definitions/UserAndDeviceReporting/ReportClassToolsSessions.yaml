@@ -1,0 +1,28 @@
+caption: Report <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session events
+desc: |-
+  Reports <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session start and end events for affiliated users.
+
+  Setting the policy to True reports an event when a <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session the user takes part in as a student starts, and another when it ends. Each event includes the session ID, the session start time recorded by the <ph name="CLASS_TOOLS_NAME">Class Tools</ph> server and the scheduled session duration. An end event also includes the reason the session ended, such as the teacher ending it, its scheduled time running out or the user signing out before it ended.
+
+  Setting the policy to False or leaving it unset means <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session events aren't reported.
+
+  This policy only applies to users who have <ph name="CLASS_TOOLS_NAME">Class Tools</ph> enabled as students through the <ph name="CLASS_MANAGEMENT_ENABLED_POLICY_NAME">ClassManagementEnabled</ph> policy.
+default: false
+example_value: true
+features:
+  dynamic_refresh: true
+  per_profile: true
+future_on:
+- chrome_os
+items:
+- caption: Report <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session events
+  value: true
+- caption: Do not report <ph name="CLASS_TOOLS_NAME">Class Tools</ph> session events
+  value: false
+owners:
+- vshenvi@google.com
+- cros-reporting-eng@google.com
+schema:
+  type: boolean
+tags:
+- admin-sharing

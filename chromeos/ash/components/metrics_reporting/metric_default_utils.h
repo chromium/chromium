@@ -107,6 +107,9 @@ inline constexpr size_t kWebsiteEventsBucketCount = 10u;
 // disallowed by default.
 inline constexpr bool kReportAppInventoryEnabledDefaultValue = false;
 
+// Default value for reporting Class Tools session events.
+inline constexpr bool kReportClassToolsSessionsEnabledDefaultValue = false;
+
 // Default value for reporting device activity heartbeats.
 inline constexpr bool kDeviceActivityHeartbeatEnabledDefaultValue = false;
 

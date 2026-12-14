@@ -37,6 +37,10 @@ inline constexpr char kReportAppUsage[] = "reporting.report_app_usage";
 inline constexpr char kReportAppUsageCollectionRateMs[] =
     "reporting.report_app_usage_collection_rate_ms";
 
+// A boolean pref that controls Class Tools session event reporting.
+inline constexpr char kReportClassToolsSessions[] =
+    "reporting.report_class_tools_sessions";
+
 // A list pref used to track installed apps for a particular user.
 inline constexpr char kAppsInstalled[] = "reporting.apps_installed";
 

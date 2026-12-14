@@ -2774,6 +2774,7 @@ chromium-metrics-reviews@google.com.
   <int value="1501"
       label="DeviceSystemNetworkRequestsAutoSelectCertificateForUrls"/>
   <int value="1502" label="WebRtcRtpHeaderEncryptionEnabled"/>
+  <int value="1503" label="ReportClassToolsSessions"/>
 </enum>
 
 <enum name="EnterprisePoliciesSources">

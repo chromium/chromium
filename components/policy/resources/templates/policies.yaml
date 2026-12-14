@@ -1501,6 +1501,7 @@ policies:
   1500: IsolatedModeForceInstalledExtensionsSettings
   1501: DeviceSystemNetworkRequestsAutoSelectCertificateForUrls
   1502: WebRtcRtpHeaderEncryptionEnabled
+  1503: ReportClassToolsSessions
 
 atomic_groups:
   1: Homepage
