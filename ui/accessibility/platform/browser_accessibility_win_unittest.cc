@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <wrl/client.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <utility>
@@ -22,6 +23,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/accessibility/platform/ax_platform.h"
+#include "ui/accessibility/platform/ax_platform_for_test.h"
 #include "ui/accessibility/platform/ax_platform_node_win.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/accessibility/platform/browser_accessibility_manager_win.h"
@@ -4158,6 +4160,121 @@ TEST_F(BrowserAccessibilityWinTest, NativeAdaptedWebContentsAccValue) {
 
   // For kNativeAdaptedWebContents it should return an empty value.
   EXPECT_EQ(0u, value.Length());
+}
+
+TEST_F(BrowserAccessibilityWinTest,
+       NativeAdaptedWebContentsDoesNotEscalateAXMode) {
+  AXPlatformForTest& platform = AXPlatformForTest::GetInstance();
+
+  for (bool is_native_adapted : {false, true}) {
+    SCOPED_TRACE(is_native_adapted);
+    test_browser_accessibility_delegate_->AccessibilitySetAXMode(
+        is_native_adapted ? ui::AXMode::kNativeAdaptedWebContents
+                          : ui::AXMode());
+
+    AXNodeData root;
+    root.id = 1;
+    root.role = is_native_adapted ? ax::mojom::Role::kGenericContainer
+                                  : ax::mojom::Role::kRootWebArea;
+    root.child_ids = {2};
+
+    AXNodeData text_field;
+    text_field.id = 2;
+    text_field.role = ax::mojom::Role::kTextField;
+    text_field.AddState(ax::mojom::State::kEditable);
+    text_field.SetName("Input");
+    text_field.SetValue("Hello");
+    text_field.AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag,
+                                  "input");
+    text_field.AddStringAttribute(ax::mojom::StringAttribute::kInputType,
+                                  "text");
+
+    std::unique_ptr<BrowserAccessibilityManager> manager(
+        BrowserAccessibilityManager::Create(
+            MakeAXTreeUpdateForTesting(root, text_field), node_id_delegate_,
+            test_browser_accessibility_delegate_.get()));
+
+    BrowserAccessibilityWin* text_field_win =
+        ToBrowserAccessibilityWin(manager->GetFromID(text_field.id));
+    ASSERT_NE(nullptr, text_field_win);
+    EXPECT_TRUE(text_field_win->IsWebContent());
+    EXPECT_EQ(is_native_adapted, text_field_win->IsNativeAdaptedWebContents());
+
+    BrowserAccessibilityComWin* text_field_com = text_field_win->GetCOM();
+    ASSERT_NE(nullptr, text_field_com);
+
+    const int web_delta = is_native_adapted ? 0 : 1;
+    const int expected_browser_ui =
+        platform.properties_used_in_browser_ui_count() +
+        (is_native_adapted ? 1 : 0);
+    const int expected_web_props =
+        platform.properties_used_in_web_content_count() + web_delta;
+    int expected_extended =
+        platform.extended_properties_used_in_web_content_count();
+    int expected_inline =
+        platform.inline_text_boxes_used_in_web_content_count();
+    const int expected_html = platform.html_attributes_used_count() + web_delta;
+
+    // UIA property request: exercises OnPropertiesUsed(WinApiType::kUia) and
+    // OnExtendedPropertiesUsed(WinApiType::kUia).
+    base::win::ScopedVariant name_variant;
+    EXPECT_EQ(S_OK, text_field_com->GetPropertyValue(UIA_NamePropertyId,
+                                                     name_variant.Receive()));
+    EXPECT_EQ(VT_BSTR, name_variant.type());
+    EXPECT_STREQ(L"Input", V_BSTR(name_variant.ptr()));
+    expected_extended += web_delta;
+    EXPECT_EQ(expected_browser_ui,
+              platform.properties_used_in_browser_ui_count());
+    EXPECT_EQ(expected_web_props,
+              platform.properties_used_in_web_content_count());
+    EXPECT_EQ(expected_extended,
+              platform.extended_properties_used_in_web_content_count());
+
+    // UIA text pattern request: exercises
+    // OnInlineTextBoxesUsed(WinApiType::kUia).
+    Microsoft::WRL::ComPtr<IUnknown> text_pattern;
+    EXPECT_EQ(S_OK, text_field_com->GetPatternProvider(UIA_TextPatternId,
+                                                       &text_pattern));
+    EXPECT_NE(nullptr, text_pattern.Get());
+    expected_inline += web_delta;
+    EXPECT_EQ(expected_inline,
+              platform.inline_text_boxes_used_in_web_content_count());
+
+    // MSAA/IA2 text request: exercises
+    // OnInlineTextBoxesUsed(WinApiType::kMsaa).
+    LONG n_characters = 0;
+    EXPECT_EQ(S_OK, text_field_com->get_nCharacters(&n_characters));
+    EXPECT_EQ(5, n_characters);
+    expected_inline += web_delta;
+    EXPECT_EQ(expected_inline,
+              platform.inline_text_boxes_used_in_web_content_count());
+
+    // MSAA/IA2 extended property request.
+    base::win::ScopedBstr action_description;
+    EXPECT_EQ(S_FALSE,
+              text_field_com->get_description(0, action_description.Receive()));
+    EXPECT_EQ(nullptr, action_description.Get());
+    expected_extended += web_delta;
+    EXPECT_EQ(expected_extended,
+              platform.extended_properties_used_in_web_content_count());
+
+    // ISimpleDOMNode::get_attributes.
+    constexpr USHORT kMaxAttribs = 4;
+    std::array<BSTR, kMaxAttribs> attrib_names = {};
+    std::array<SHORT, kMaxAttribs> name_space_ids = {};
+    std::array<BSTR, kMaxAttribs> attrib_values = {};
+    USHORT num_attribs = 0;
+    EXPECT_EQ(S_OK, text_field_com->get_attributes(
+                        kMaxAttribs, attrib_names.data(), name_space_ids.data(),
+                        attrib_values.data(), &num_attribs));
+    EXPECT_GT(num_attribs, 0u);
+    ASSERT_LE(num_attribs, kMaxAttribs);
+    for (USHORT i = 0; i < num_attribs; ++i) {
+      ::SysFreeString(attrib_names[i]);
+      ::SysFreeString(attrib_values[i]);
+    }
+    EXPECT_EQ(expected_html, platform.html_attributes_used_count());
+  }
 }
 
 }  // namespace ui

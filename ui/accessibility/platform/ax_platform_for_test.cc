@@ -38,8 +38,24 @@ AXMode AXPlatformForTest::GetAccessibilityMode() {
   return mode_;
 }
 
+void AXPlatformForTest::OnPropertiesUsedInBrowserUI() {
+  ++properties_used_in_browser_ui_count_;
+}
+
+void AXPlatformForTest::OnPropertiesUsedInWebContent() {
+  ++properties_used_in_web_content_count_;
+}
+
 void AXPlatformForTest::OnInlineTextBoxesUsedInWebContent() {
   ++inline_text_boxes_used_in_web_content_count_;
+}
+
+void AXPlatformForTest::OnExtendedPropertiesUsedInWebContent() {
+  ++extended_properties_used_in_web_content_count_;
+}
+
+void AXPlatformForTest::OnHTMLAttributesUsed() {
+  ++html_attributes_used_count_;
 }
 
 #if BUILDFLAG(IS_WIN)

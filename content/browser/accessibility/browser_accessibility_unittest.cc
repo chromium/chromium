@@ -1635,31 +1635,47 @@ TEST_F(BrowserAccessibilityTest, NativeAdaptedWebContentsMode) {
   ui::AXNodeData root;
   root.id = 1;
   root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {2};
+
+  ui::AXNodeData child;
+  child.id = 2;
+  child.role = ax::mojom::Role::kButton;
 
   std::unique_ptr<ui::BrowserAccessibilityManager> manager(
       CreateBrowserAccessibilityManager(
-          MakeAXTreeUpdateForTesting(root), node_id_delegate_,
+          MakeAXTreeUpdateForTesting(root, child), node_id_delegate_,
           test_browser_accessibility_delegate_.get()));
 
   ui::BrowserAccessibility* root_obj = manager->GetBrowserAccessibilityRoot();
   ASSERT_NE(nullptr, root_obj);
+  ui::BrowserAccessibility* child_obj = root_obj->PlatformGetChild(0);
+  ASSERT_NE(nullptr, child_obj);
 
   // By default, no mode is set.
   EXPECT_EQ(ax::mojom::Role::kRootWebArea, root_obj->GetRole());
   EXPECT_TRUE(root_obj->IsPlatformDocument());
+  EXPECT_TRUE(root_obj->IsWebContent());
+  EXPECT_FALSE(root_obj->IsNativeAdaptedWebContents());
+  EXPECT_TRUE(child_obj->IsWebContent());
+  EXPECT_FALSE(child_obj->IsNativeAdaptedWebContents());
 
   // Simulate setting the kNativeAdaptedWebContents mode on the delegate.
   test_browser_accessibility_delegate_->AccessibilitySetAXMode(
       ui::AXMode::kNativeAdaptedWebContents);
   // Simulate Blink serializing the adapted role.
   root.role = ax::mojom::Role::kGenericContainer;
-  ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(root);
+  ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(root, child);
   update.has_tree_data = true;
   update.tree_data.tree_id = manager->GetTreeID();
   ASSERT_TRUE(manager->ax_tree()->Unserialize(update));
 
   EXPECT_EQ(ax::mojom::Role::kGenericContainer, root_obj->GetRole());
   EXPECT_TRUE(root_obj->IsPlatformDocument());
+  EXPECT_TRUE(root_obj->IsWebContent());
+  EXPECT_TRUE(root_obj->IsNativeAdaptedWebContents());
+  EXPECT_FALSE(child_obj->IsPlatformDocument());
+  EXPECT_TRUE(child_obj->IsWebContent());
+  EXPECT_TRUE(child_obj->IsNativeAdaptedWebContents());
 }
 
 TEST_F(BrowserAccessibilityTest, TestIsLeafIgnoredButtonWithChildren) {

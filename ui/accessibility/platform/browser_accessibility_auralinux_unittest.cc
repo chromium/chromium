@@ -1637,4 +1637,118 @@ TEST_F(BrowserAccessibilityAuraLinuxTest,
       ToBrowserAccessibilityAuraLinux(new_assertive)->GetNode()->GetParent());
 }
 
+TEST_F(BrowserAccessibilityAuraLinuxTest,
+       NativeAdaptedWebContentsDoesNotEscalateAXMode) {
+  AXPlatformForTest& platform = AXPlatformForTest::GetInstance();
+
+  for (bool is_native_adapted : {false, true}) {
+    SCOPED_TRACE(is_native_adapted);
+    test_browser_accessibility_delegate_->AccessibilitySetAXMode(
+        is_native_adapted ? ui::AXMode::kNativeAdaptedWebContents
+                          : ui::AXMode());
+
+    AXNodeData root;
+    root.id = 1;
+    root.role = is_native_adapted ? ax::mojom::Role::kGenericContainer
+                                  : ax::mojom::Role::kRootWebArea;
+    root.child_ids = {2, 3};
+
+    AXNodeData text_field;
+    text_field.id = 2;
+    text_field.role = ax::mojom::Role::kTextField;
+    text_field.AddState(ax::mojom::State::kEditable);
+    text_field.SetValue("Hello");
+    text_field.AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag,
+                                  "input");
+    text_field.AddStringAttribute(ax::mojom::StringAttribute::kInputType,
+                                  "text");
+    text_field.AddIntListAttribute(ax::mojom::IntListAttribute::kLabelledbyIds,
+                                   {3});
+
+    AXNodeData label;
+    label.id = 3;
+    label.role = ax::mojom::Role::kLabelText;
+    label.SetName("Label");
+
+    std::unique_ptr<BrowserAccessibilityManager> manager(
+        BrowserAccessibilityManager::Create(
+            MakeAXTreeUpdateForTesting(root, text_field, label),
+            node_id_delegate_, test_browser_accessibility_delegate_.get()));
+
+    BrowserAccessibility* text_field_acc = manager->GetFromID(text_field.id);
+    ASSERT_NE(nullptr, text_field_acc);
+    EXPECT_TRUE(text_field_acc->IsWebContent());
+    EXPECT_EQ(is_native_adapted, text_field_acc->IsNativeAdaptedWebContents());
+
+    AtkObject* atk_object = ToBrowserAccessibilityAuraLinux(text_field_acc)
+                                ->GetNode()
+                                ->GetNativeViewAccessible();
+    ASSERT_TRUE(ATK_IS_OBJECT(atk_object));
+    ASSERT_TRUE(ATK_IS_TEXT(atk_object));
+
+    const int web_delta = is_native_adapted ? 0 : 1;
+    int expected_extended =
+        platform.extended_properties_used_in_web_content_count();
+    int expected_inline =
+        platform.inline_text_boxes_used_in_web_content_count();
+
+    AtkAttributeSet* attributes = atk_object_get_attributes(atk_object);
+    EXPECT_NE(nullptr, attributes);
+    atk_attribute_set_free(attributes);
+    expected_extended += web_delta;
+    EXPECT_EQ(expected_extended,
+              platform.extended_properties_used_in_web_content_count());
+
+    AtkRelationSet* relations = atk_object_ref_relation_set(atk_object);
+    ASSERT_NE(nullptr, relations);
+    EXPECT_GT(atk_relation_set_get_n_relations(relations), 0);
+    g_object_unref(relations);
+    expected_extended += web_delta;
+    EXPECT_EQ(expected_extended,
+              platform.extended_properties_used_in_web_content_count());
+
+    int start_offset = -1;
+    int end_offset = -1;
+    gchar* text = atk_text_get_string_at_offset(ATK_TEXT(atk_object), 0,
+                                                ATK_TEXT_GRANULARITY_LINE,
+                                                &start_offset, &end_offset);
+    EXPECT_STREQ("Hello", text);
+    g_free(text);
+    expected_inline += web_delta;
+    EXPECT_EQ(expected_inline,
+              platform.inline_text_boxes_used_in_web_content_count());
+  }
+}
+
+TEST_F(BrowserAccessibilityAuraLinuxTest,
+       DetachedAtkObjectDoesNotEscalateAXMode) {
+  AXNodeData root;
+  root.id = 1;
+  root.role = ax::mojom::Role::kRootWebArea;
+
+  std::unique_ptr<BrowserAccessibilityManager> manager(
+      BrowserAccessibilityManager::Create(
+          MakeAXTreeUpdateForTesting(root), node_id_delegate_,
+          test_browser_accessibility_delegate_.get()));
+
+  AtkObject* atk_object =
+      ToBrowserAccessibilityAuraLinux(manager->GetBrowserAccessibilityRoot())
+          ->GetNode()
+          ->GetNativeViewAccessible();
+  ASSERT_TRUE(ATK_IS_OBJECT(atk_object));
+  g_object_ref(atk_object);
+
+  AXPlatformForTest& platform = AXPlatformForTest::GetInstance();
+  const int expected_extended =
+      platform.extended_properties_used_in_web_content_count();
+  manager.reset();
+  EXPECT_EQ(nullptr, atk_object_get_attributes(atk_object));
+  AtkRelationSet* relations = atk_object_ref_relation_set(atk_object);
+  ASSERT_NE(nullptr, relations);
+  g_object_unref(relations);
+  EXPECT_EQ(expected_extended,
+            platform.extended_properties_used_in_web_content_count());
+  g_object_unref(atk_object);
+}
+
 }  // namespace ui
