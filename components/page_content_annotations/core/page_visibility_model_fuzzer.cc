@@ -6,8 +6,10 @@
 
 #include <string>
 
+#include "base/command_line.h"
 #include "base/path_service.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_timeouts.h"
 #include "components/page_content_annotations/core/page_visibility_model_executor.h"
 
 class PageVisiblityExecutorFuzzer {
@@ -46,6 +48,14 @@ class PageVisiblityExecutorFuzzer {
   void RunUntilIdle() { task_environment_.RunUntilIdle(); }
 
  private:
+  // `TestTimeouts::Initialize()` must run before `task_environment_` is
+  // constructed because `TaskEnvironment` reads
+  // `TestTimeouts::action_timeout()`.
+  const bool initialized_ = [] {
+    base::CommandLine::Init(0, nullptr);
+    TestTimeouts::Initialize();
+    return true;
+  }();
   base::test::TaskEnvironment task_environment_;
   page_content_annotations::PageVisibilityModelExecutor model_executor_;
 };
