@@ -7,15 +7,14 @@
 
 #include <stddef.h>
 
+#include <utility>
 #include <vector>
+
+#include "ui/base/accelerators/accelerator.h"
 
 #if defined(__OBJC__)
 @class NSEvent;
 #endif  // __OBJC__
-
-namespace ui {
-class Accelerator;
-}
 
 constexpr int NO_COMMAND = -1;
 
@@ -79,6 +78,13 @@ bool EventUsesPerformKeyEquivalent(NSEvent* event);
 // defined for Views to use.
 bool GetDefaultMacAcceleratorForCommandId(int command_id,
                                           ui::Accelerator* accelerator);
+
+// Returns all macOS accelerators across the default MainMenu key equivalents
+// (AcceleratorsCocoa), hidden shortcuts not present in the main menu, and
+// delayed WebContents shortcuts. Each pair is `{command_id, accelerator}` in
+// priority order (MainMenu entries first, followed by hidden and delayed
+// shortcuts).
+std::vector<std::pair<int, ui::Accelerator>> GetAllMacAccelerators();
 
 // For testing purposes.
 const std::vector<KeyboardShortcutData>& GetShortcutsNotPresentInMainMenu();

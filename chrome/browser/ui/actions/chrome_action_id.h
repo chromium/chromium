@@ -239,6 +239,14 @@
     IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH) \
   E(kActionContentContextAskGoogleAboutThisPage, \
     IDC_CONTENT_CONTEXT_ASK_GOOGLE_ABOUT_THIS_PAGE) \
+  E(kActionContentContextUndo, IDC_CONTENT_CONTEXT_UNDO) \
+  E(kActionContentContextRedo, IDC_CONTENT_CONTEXT_REDO) \
+  E(kActionContentContextCut, IDC_CONTENT_CONTEXT_CUT) \
+  E(kActionContentContextCopy, IDC_CONTENT_CONTEXT_COPY) \
+  E(kActionContentContextPaste, IDC_CONTENT_CONTEXT_PASTE) \
+  E(kActionContentContextPasteAndMatchStyle, \
+    IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE) \
+  E(kActionContentContextSelectAll, IDC_CONTENT_CONTEXT_SELECTALL) \
   E(kActionAiMode) \
   E(kActionLensOverlayHomework) \
   /* Context menu items in the status tray */ \

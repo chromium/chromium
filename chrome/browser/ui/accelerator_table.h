@@ -9,11 +9,8 @@
 #include <vector>
 
 #include "ui/actions/action_id.h"
+#include "ui/base/accelerators/accelerator.h"
 #include "ui/events/keycodes/keyboard_codes.h"
-
-namespace ui {
-class Accelerator;
-}
 
 // This contains the list of accelerators for the Aura implementation.
 //
@@ -42,6 +39,25 @@ struct AcceleratorMapping {
 // On macOS (only), the result will only contain accelerators that do not use a
 // modifier key (e.g. escape).
 std::vector<AcceleratorMapping> GetAcceleratorList();
+
+// Returns the complete consolidated list of desktop accelerator mappings for
+// the current platform (including standard editing accelerators like
+// Cut/Copy/Paste on Aura, and MainMenu / hidden / delayed shortcuts on macOS).
+// Each entry has `action_id` populated when the command maps to a declarative
+// Action.
+//
+// Unlike GetAcceleratorList() — which returns only the subset registered on
+// Views FocusManager (modifier-free accelerators on macOS) — this function is
+// the single source of truth for inspecting all active platform accelerators
+// (for example, to hydrate ActionItems in BrowserActions or display in
+// chrome://shortcuts-internals).
+std::vector<AcceleratorMapping> GetAllAcceleratorsForCurrentPlatform();
+
+// Returns all accelerators associated with `action_id` on the current platform
+// in priority order (the first entry is the primary accelerator displayed in
+// menus).
+std::vector<ui::Accelerator> GetAcceleratorsForActionId(
+    actions::ActionId action_id);
 
 // This function should be used only for testing. Clears the accelerator list.
 void ClearAcceleratorListForTesting();

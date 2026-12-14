@@ -1052,13 +1052,15 @@ if (!is_android) {
 source_set("accelerator_table") {
   public = [ "accelerator_table.h" ]
   sources = [ "accelerator_table.cc" ]
-  public_deps = [ "//ui/actions:actions_headers" ]
+  public_deps = [
+    "//ui/actions:actions_headers",
+    "//ui/base",
+  ]
   deps = [
     "//build:branding_buildflags",
     "//chrome/app:command_ids",
     "//chrome/browser/ui/actions:command_id_to_action_id",
     "//printing/buildflags",
-    "//ui/base",
     "//ui/base:features",
     "//ui/events:event_constants",
     "//ui/events:events_base",

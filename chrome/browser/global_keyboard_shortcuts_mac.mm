@@ -7,6 +7,8 @@
 #import <AppKit/AppKit.h>
 #include <Carbon/Carbon.h>
 
+#include <algorithm>
+
 #include "base/apple/foundation_util.h"
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -272,4 +274,36 @@ bool GetDefaultMacAcceleratorForCommandId(int command_id,
   if (default_nsmenu_equivalent)
     *accelerator = *default_nsmenu_equivalent;
   return default_nsmenu_equivalent != nullptr;
+}
+
+std::vector<std::pair<int, ui::Accelerator>> GetAllMacAccelerators() {
+  std::vector<std::pair<int, ui::Accelerator>> results;
+  auto append_unique = [&results](int command_id,
+                                  const ui::Accelerator& accelerator) {
+    const std::pair<int, ui::Accelerator> entry(command_id, accelerator);
+    if (!std::ranges::contains(results, entry)) {
+      results.push_back(entry);
+    }
+  };
+
+  // Primary shortcuts are the MainMenu key equivalents (AcceleratorsCocoa),
+  // which already account for PWA mode and RTL Back/Forward reversal.
+  AcceleratorsCocoa* cocoa_accelerators = AcceleratorsCocoa::GetInstance();
+  for (auto it = cocoa_accelerators->begin(); it != cocoa_accelerators->end();
+       ++it) {
+    append_unique(it->first, it->second);
+  }
+
+  // Hidden shortcuts not present in the main menu.
+  for (const auto& shortcut : GetShortcutsNotPresentInMainMenu()) {
+    append_unique(shortcut.chrome_command, AcceleratorFromShortcut(shortcut));
+  }
+
+  // Delayed WebContents shortcuts (e.g., Cmd+Left / Cmd+Right for
+  // Back/Forward).
+  for (const auto& shortcut : GetDelayedShortcutsNotPresentInMainMenu()) {
+    append_unique(shortcut.chrome_command, AcceleratorFromShortcut(shortcut));
+  }
+
+  return results;
 }

@@ -437,6 +437,60 @@ std::vector<AcceleratorMapping> GetAcceleratorList() {
   return *accelerators;
 }
 
+std::vector<AcceleratorMapping> GetAllAcceleratorsForCurrentPlatform() {
+  std::vector<AcceleratorMapping> all_accelerators;
+  auto append_unique = [&all_accelerators](const AcceleratorMapping& mapping) {
+    const bool already_present = std::ranges::any_of(
+        all_accelerators, [&](const AcceleratorMapping& existing) {
+          return existing.command_id == mapping.command_id &&
+                 existing.keycode == mapping.keycode &&
+                 existing.modifiers == mapping.modifiers;
+        });
+    if (!already_present) {
+      all_accelerators.push_back(mapping);
+    }
+  };
+
+#if BUILDFLAG(IS_MAC)
+  for (const auto& [command_id, accel] : GetAllMacAccelerators()) {
+    append_unique({accel.key_code(), accel.modifiers(), command_id,
+                   chrome::GetActionIdForCommandId(command_id)});
+  }
+#else
+  constexpr int kStandardEditCommandIds[] = {IDC_CUT, IDC_COPY, IDC_PASTE};
+  for (int command_id : kStandardEditCommandIds) {
+    ui::Accelerator accel;
+    if (GetStandardAcceleratorForCommandId(command_id, &accel)) {
+      append_unique({accel.key_code(), accel.modifiers(), command_id,
+                     chrome::GetActionIdForCommandId(command_id)});
+    }
+  }
+#endif
+
+  // Append GetAcceleratorList() (on macOS, modifier-free shortcuts like Esc/F7;
+  // on non-macOS, all Aura/platform tables).
+  for (const auto& mapping : GetAcceleratorList()) {
+    append_unique(mapping);
+  }
+
+  return all_accelerators;
+}
+
+std::vector<ui::Accelerator> GetAcceleratorsForActionId(
+    actions::ActionId action_id) {
+  std::vector<ui::Accelerator> accelerators;
+  for (const auto& mapping : GetAllAcceleratorsForCurrentPlatform()) {
+    if (mapping.action_id != action_id) {
+      continue;
+    }
+    ui::Accelerator accelerator(mapping.keycode, mapping.modifiers);
+    if (!std::ranges::contains(accelerators, accelerator)) {
+      accelerators.push_back(accelerator);
+    }
+  }
+  return accelerators;
+}
+
 void ClearAcceleratorListForTesting() {
   std::vector<AcceleratorMapping>* accelerators = GetAcceleratorsPointer();
   accelerators->clear();

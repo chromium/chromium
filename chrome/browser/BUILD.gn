@@ -737,6 +737,7 @@ if (is_mac) {
 
   source_set("global_keyboard_shortcuts_mac") {
     public = [ "global_keyboard_shortcuts_mac.h" ]
+    public_deps = [ "//ui/base" ]
   }
 
   source_set("shutdown_watchdog_mac") {
