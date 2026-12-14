@@ -403,8 +403,10 @@ void OmniboxMetricsProvider::RecordMetrics(const OmniboxLog& log) {
       }
     }
 
-    std::string tool_str = GetToolModeString(log.input_state.active_tool);
-    std::string model_str = GetModelModeString(log.input_state.active_model);
+    std::string tool_str =
+        omnibox::GetToolModeString(log.input_state.active_tool);
+    std::string model_str =
+        omnibox::GetModelModeString(log.input_state.active_model);
 
     bool tool_specified =
         log.input_state.active_tool != omnibox::TOOL_MODE_UNSPECIFIED;

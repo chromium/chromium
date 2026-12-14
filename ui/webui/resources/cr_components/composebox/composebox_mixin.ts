@@ -1399,11 +1399,11 @@ export const ComposeboxEmbedderMixin =
           this.inputPlaceholder = this.getDefaultComposePlaceholder_();
         }
 
-        isTogglingOff(tool: ToolMode): boolean {
+        isTogglingOff(tool: number): boolean {
           return this.inputState?.activeTool === tool;
         }
 
-        onToolClick(e: CustomEvent<{toolMode: ToolMode}>) {
+        onToolClick(e: CustomEvent<{toolMode: number}>) {
           if (!this.isTogglingOff(e.detail.toolMode)) {
             recordToolModeSelection(
                 e.detail.toolMode, this.composeboxSource, 'AimPopup');
@@ -1411,7 +1411,7 @@ export const ComposeboxEmbedderMixin =
           this.handleToolClick(e.detail.toolMode);
         }
 
-        handleToolClick(tool: ToolMode, allowToggleOff: boolean = true) {
+        handleToolClick(tool: number, allowToggleOff: boolean = true) {
           const isTogglingOff = allowToggleOff && this.isTogglingOff(tool);
 
           const newToolMode = isTogglingOff ? ToolMode.kUnspecified : tool;
@@ -1433,7 +1433,7 @@ export const ComposeboxEmbedderMixin =
           }
           this.handleToolModeUpdate(newToolMode);
         }
-        handleToolModeUpdate(newTool: ToolMode, isSetByAim: boolean = false) {
+        handleToolModeUpdate(newTool: number, isSetByAim: boolean = false) {
           // If it is canvas added/removed, browser process will notify
           // AIM webpage (client side) so it can respond to these changes.
           // Server is not notified of these changes; side effects are local.
@@ -1442,20 +1442,20 @@ export const ComposeboxEmbedderMixin =
           this.updateInputPlaceholder();
         }
 
-        onModelClick(e: CustomEvent<{model: ModelMode}>) {
+        onModelClick(e: CustomEvent<{model: number}>) {
           recordModelModeSelection(
               e.detail.model, this.composeboxSource, 'AimPopup');
           this.selectModelMode(e.detail.model);
         }
 
         // Records and applies a tool the user selected.
-        selectToolMode(tool: ToolMode) {
+        selectToolMode(tool: number) {
           this.getSearchboxHandler().recordToolSelectionAction(tool);
           this.handleToolModeUpdate(tool);
         }
 
         // Records and applies a model the user selected.
-        selectModelMode(model: ModelMode) {
+        selectModelMode(model: number) {
           this.getSearchboxHandler().recordModelSelectionAction(model);
           this.getSearchboxHandler().setActiveModelMode(
               model, /*isSetByAim=*/ false);
@@ -1989,14 +1989,14 @@ export const ComposeboxEmbedderMixin =
             });
 
             const {allowedTools, disabledTools} = this.inputState;
-            allowedTools.forEach((tool: ToolMode) => {
+            allowedTools.forEach((tool: number) => {
               if (!disabledTools.includes(tool)) {
                 recordToolModeShown(tool, this.composeboxSource, 'AimPopup');
               }
             });
 
             const {allowedModels, disabledModels} = this.inputState;
-            allowedModels.forEach((model: ModelMode) => {
+            allowedModels.forEach((model: number) => {
               if (!disabledModels.includes(model)) {
                 recordModelModeShown(model, this.composeboxSource, 'AimPopup');
               }
@@ -2442,7 +2442,7 @@ export const ComposeboxEmbedderMixin =
         // Returns the default model if one should be selected: always without
         // dynamic AIM fulfillment, otherwise only to enter AI Mode (e.g. from
         // the AI Mode button).
-        private getDefaultModel_(enterAimMode: boolean = false): ModelMode {
+        private getDefaultModel_(enterAimMode: boolean = false): number {
           if (!this.dynamicAimFulfillmentEnabled || enterAimMode) {
             if (this.inputState && this.inputState.allowedModels.length > 0) {
               return this.inputState.allowedModels[0]!;
@@ -2462,9 +2462,9 @@ export const ComposeboxEmbedderMixin =
         // Re-applies the active model, or selects the default if one should be
         // auto-selected (not with dynamic AIM fulfillment).
         setDefaultModel() {
-          const model = (this.inputState?.activeModel &&
-                         (this.inputState.activeModel as ModelMode) !==
-                             ModelMode.kUnspecified) ?
+          const model =
+              (this.inputState?.activeModel &&
+               this.inputState.activeModel !== ModelMode.kUnspecified) ?
               this.inputState.activeModel :
               this.getDefaultModel_();
           if (model !== ModelMode.kUnspecified) {
@@ -3725,13 +3725,13 @@ export interface ComposeboxEmbedderMixinInterface extends I18nMixinLitInterface,
   onRecordingStopped(e: CustomEvent<string>): void;
   onKeydown(e: KeyboardEvent): void;
   handleEscapeKeyLogic(): void;
-  isTogglingOff(tool: ToolMode): boolean;
-  onToolClick(e: CustomEvent<{toolMode: ToolMode}>): void;
-  handleToolClick(tool: ToolMode, allowToggleOff?: boolean): void;
-  handleToolModeUpdate(newTool: ToolMode, isSetByAim?: boolean): void;
-  onModelClick(e: CustomEvent<{model: ModelMode}>): void;
-  selectToolMode(tool: ToolMode): void;
-  selectModelMode(model: ModelMode): void;
+  isTogglingOff(tool: number): boolean;
+  onToolClick(e: CustomEvent<{toolMode: number}>): void;
+  handleToolClick(tool: number, allowToggleOff?: boolean): void;
+  handleToolModeUpdate(newTool: number, isSetByAim?: boolean): void;
+  onModelClick(e: CustomEvent<{model: number}>): void;
+  selectToolMode(tool: number): void;
+  selectModelMode(model: number): void;
   onOpenImageUpload(): void;
   onOpenFileUpload(): void;
   onOpenDriveUpload(): void;

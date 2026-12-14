@@ -207,7 +207,7 @@ export class ContextualActionMenuElement extends
   private wasSmartTabSharingOptionShown_: boolean = false;
   private accessor isOpen_: boolean = false;
 
-  private get supportedTools_(): Map<ToolMode, {
+  private get supportedTools_(): Map<number, {
     icon: string,
   }> {
     return new Map([
@@ -680,25 +680,25 @@ export class ContextualActionMenuElement extends
     return disabledItems.includes(item);
   }
 
-  protected isToolDisabled_(tool: ToolMode): boolean {
+  protected isToolDisabled_(tool: number): boolean {
     if (this.isToolActive_(tool)) {
       return false;
     }
     return this.isItemDisabled_(tool, this.inputState?.disabledTools);
   }
 
-  protected isToolActive_(tool: ToolMode): boolean {
+  protected isToolActive_(tool: number): boolean {
     if (!this.inputState) {
       return false;
     }
     return this.inputState.activeTool === tool;
   }
 
-  protected isModelDisabled_(model: ModelMode): boolean {
+  protected isModelDisabled_(model: number): boolean {
     return this.isItemDisabled_(model, this.inputState?.disabledModels);
   }
 
-  protected isModelActive_(model: ModelMode): boolean {
+  protected isModelActive_(model: number): boolean {
     if (!this.inputState) {
       return false;
     }
@@ -760,7 +760,7 @@ export class ContextualActionMenuElement extends
     }
   }
 
-  protected getToolTooltip_(tool: ToolMode): string {
+  protected getToolTooltip_(tool: number): string {
     if (!this.contextMenuTooltipsEnabled) {
       return '';
     }
@@ -773,7 +773,7 @@ export class ContextualActionMenuElement extends
     return '';
   }
 
-  protected getModelTooltip_(model: ModelMode): string {
+  protected getModelTooltip_(model: number): string {
     if (!this.contextMenuTooltipsEnabled) {
       return '';
     }
@@ -1394,7 +1394,7 @@ export class ContextualActionMenuElement extends
 
   protected onModelClick_(e: Event) {
     const button = e.currentTarget as HTMLElement;
-    const model = Number(button.dataset['model']) as ModelMode;
+    const model = Number(button.dataset['model']);
     this.fire('model-click', {model});
     this.$.menu.close();
   }
@@ -1415,7 +1415,7 @@ export class ContextualActionMenuElement extends
     this.fire('close');
   }
 
-  protected getIconForToolMode_(mode: ToolMode): string|undefined {
+  protected getIconForToolMode_(mode: number): string|undefined {
     if (getLoadTimeBoolean('useSearchboxConfigIconIds', false)) {
       const config = this.inputState?.toolConfigs.find(c => c.tool === mode);
       return `searchbox_config:${config ? config.icon : 0}`;

@@ -276,11 +276,11 @@ class SearchboxHandler : public searchbox::mojom::PageHandler,
                    bool shift_key,
                    bool is_voice_search) override {}
   void OpenLensSearch() override {}
-  void SetActiveToolMode(omnibox::ToolMode tool, bool is_set_by_aim) override {}
-  void RecordToolSelectionAction(omnibox::ToolMode tool) override {}
-  void SetActiveModelMode(omnibox::ModelMode model,
+  void SetActiveToolMode(omnibox::ToolKey tool, bool is_set_by_aim) override {}
+  void RecordToolSelectionAction(omnibox::ToolKey tool) override {}
+  void SetActiveModelMode(omnibox::ModelKey model,
                           bool is_set_by_aim) override {}
-  void RecordModelSelectionAction(omnibox::ModelMode model) override {}
+  void RecordModelSelectionAction(omnibox::ModelKey model) override {}
   void ActivateMetricsFunnel(const std::string& funnel_name) override {}
   void GetDriveDisclaimerStatus(
       GetDriveDisclaimerStatusCallback callback) override;

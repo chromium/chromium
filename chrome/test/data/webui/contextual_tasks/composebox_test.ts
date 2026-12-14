@@ -866,6 +866,34 @@ suite('ContextualTasksComposeboxTest AutocompleteFocusAndOffline', () => {
     assertFalse(contextualComposebox.inToolModeForTesting);
   });
 
+  test('OnInputStateUpdateForwardsUnknownKeysAndIgnoresInvalid', async () => {
+    const contextualComposebox = contextualTasksApp.$.composebox;
+
+    mockSearchboxPageHandler.reset();
+
+    contextualComposebox.onInputStateUpdate(99, 99);
+    await microtasksFinished();
+
+    assertEquals(1, mockSearchboxPageHandler.getCallCount('setActiveToolMode'));
+    assertDeepEquals(
+        [99, true], mockSearchboxPageHandler.getArgs('setActiveToolMode')[0]);
+    assertEquals(
+        1, mockSearchboxPageHandler.getCallCount('setActiveModelMode'));
+    assertDeepEquals(
+        [99, true], mockSearchboxPageHandler.getArgs('setActiveModelMode')[0]);
+
+    mockSearchboxPageHandler.reset();
+
+    contextualComposebox.onInputStateUpdate(-1, -1);
+    contextualComposebox.onInputStateUpdate(1.5, 1.5);
+    contextualComposebox.onInputStateUpdate(2 ** 31, 2 ** 31);
+    await microtasksFinished();
+
+    assertEquals(0, mockSearchboxPageHandler.getCallCount('setActiveToolMode'));
+    assertEquals(
+        0, mockSearchboxPageHandler.getCallCount('setActiveModelMode'));
+  });
+
   test('OfflineStatusReconsideredOnReload', async () => {
     // 1. Initial state: Online.
     Object.defineProperty(window.navigator, 'onLine', {

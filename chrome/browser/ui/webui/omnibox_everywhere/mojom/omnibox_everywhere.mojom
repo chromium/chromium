@@ -5,7 +5,6 @@
 module omnibox_everywhere.mojom;
 
 import "components/omnibox/browser/searchbox.mojom";
-import "components/omnibox/composebox/composebox_query.mojom";
 import "mojo/public/mojom/base/unguessable_token.mojom";
 import "ui/base/mojom/menu_source_type.mojom";
 import "ui/gfx/geometry/mojom/geometry.mojom";
@@ -22,15 +21,22 @@ struct OtherEligibleProfileInfo {
 };
 
 // Initial state when transitioning into composebox mode (e.g. from context
-// menu actions).
+// menu actions). Only sent from the browser to WebUI (via Page.OpenComposebox).
 struct ComposeboxInitialState {
   // Pre-selected tool mode (e.g. Deep Search, Create Images) chosen from the
-  // context menu before opening the composebox.
-  composebox_query.mojom.ToolMode tool = kUnspecified;
+  // context menu before opening the composebox. Valid values are non-negative
+  // server-defined keys whose well-known values are in
+  // `composebox_query.mojom.ToolMode` (0 is unspecified). Unknown non-negative
+  // keys are treated as opaque keys (and fall back to default UI if absent from
+  // `InputState`); negative values are invalid (`CHECK`ed by the browser if
+  // sent back via `searchbox.mojom.PageHandler`).
+  int32 tool = 0;
 
   // Pre-selected model mode (e.g. Thinking, Pro) chosen from the context menu
-  // before opening the composebox.
-  composebox_query.mojom.ModelMode model = kUnspecified;
+  // before opening the composebox. Same non-negative key and invalid-value
+  // semantics as `tool`, with well-known values in
+  // `composebox_query.mojom.ModelMode` (0 is unspecified).
+  int32 model = 0;
 
   // Browser tab context selected from the context menu to be staged or
   // shared upon entering the composebox.

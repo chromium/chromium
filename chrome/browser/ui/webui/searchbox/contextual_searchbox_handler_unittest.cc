@@ -22,6 +22,7 @@
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/gtest_util.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
@@ -908,6 +909,15 @@ TEST_F(ContextualSearchboxHandlerTest, SetActiveModelModeSetByServerHistogram) {
       omnibox::MODEL_MODE_GEMINI_REGULAR, 1);
   histogram_tester.ExpectTotalCount(
       "ContextualSearch.Models.ChangedByAIM.NewTabPage", 3);
+}
+
+using ContextualSearchboxHandlerDeathTest = ContextualSearchboxHandlerTest;
+
+TEST_F(ContextualSearchboxHandlerDeathTest, NegativeKeyCheckFails) {
+  EXPECT_CHECK_DEATH(handler().SetActiveToolMode(-1, false));
+  EXPECT_CHECK_DEATH(handler().RecordToolSelectionAction(-1));
+  EXPECT_CHECK_DEATH(handler().SetActiveModelMode(-1, false));
+  EXPECT_CHECK_DEATH(handler().RecordModelSelectionAction(-1));
 }
 
 TEST_F(ContextualSearchboxHandlerTest, ClearFiles) {

@@ -21,6 +21,7 @@
 #include "components/lens/contextual_input.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -89,8 +90,7 @@ class ContextualTasksComposeboxHandler
                      AddTabContextCallback callback) override;
   void StartPlatformVoiceRecognition() override;
 
-  void SetActiveToolMode(omnibox::ToolMode tool,
-                         bool is_set_by_server) override;
+  void SetActiveToolMode(omnibox::ToolKey tool, bool is_set_by_server) override;
 
   // We override this method to inject an existing `InputStateModel` if one is
   // provided by the ContextualTasksUI via the `take_input_model_callback_`.

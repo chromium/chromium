@@ -7,7 +7,6 @@ import type {SuggestInventory} from 'chrome://resources/mojo/components/omnibox/
 import type {NavigationPredictor} from 'chrome://resources/mojo/components/omnibox/browser/omnibox.mojom-webui.js';
 import type {ActionModifiers, InputMethod, KeywordActivationMethod, OmniboxPopupSelection, PageHandlerInterface, PageRemote, PlaceholderConfig, SelectedFileInfo, SmartComposeStats} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import {DriveDisclaimerStatus, PageCallbackRouter} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import type {ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {BigBuffer} from 'chrome://resources/mojo/mojo/public/mojom/base/big_buffer.mojom-webui.js';
 import type {String16} from 'chrome://resources/mojo/mojo/public/mojom/base/string16.mojom-webui.js';
 import type {TimeTicks} from 'chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -287,19 +286,19 @@ class FakePageHandler extends TestBrowserProxy implements PageHandlerInterface {
     this.methodCalled('openProfilePicker');
   }
 
-  setActiveToolMode(tool: ToolMode, isSetByAim: boolean = false) {
+  setActiveToolMode(tool: number, isSetByAim: boolean = false) {
     this.methodCalled('setActiveToolMode', tool, isSetByAim);
   }
 
-  recordToolSelectionAction(tool: ToolMode) {
+  recordToolSelectionAction(tool: number) {
     this.methodCalled('recordToolSelectionAction', tool);
   }
 
-  setActiveModelMode(model: ModelMode, isSetByAim: boolean) {
+  setActiveModelMode(model: number, isSetByAim: boolean) {
     this.methodCalled('setActiveModelMode', model, isSetByAim);
   }
 
-  recordModelSelectionAction(model: ModelMode) {
+  recordModelSelectionAction(model: number) {
     this.methodCalled('recordModelSelectionAction', model);
   }
 

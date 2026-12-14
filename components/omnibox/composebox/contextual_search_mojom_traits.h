@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_OMNIBOX_COMPOSEBOX_CONTEXTUAL_SEARCH_MOJOM_TRAITS_H_
 #define COMPONENTS_OMNIBOX_COMPOSEBOX_CONTEXTUAL_SEARCH_MOJOM_TRAITS_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -26,18 +27,6 @@
 #include "third_party/omnibox_proto/url_param.pb.h"
 
 namespace mojo {
-
-template <>
-struct EnumTraits<composebox_query::mojom::ToolMode, omnibox::ToolMode> {
-  static composebox_query::mojom::ToolMode ToMojom(omnibox::ToolMode input);
-  static omnibox::ToolMode FromMojom(composebox_query::mojom::ToolMode input);
-};
-
-template <>
-struct EnumTraits<composebox_query::mojom::ModelMode, omnibox::ModelMode> {
-  static composebox_query::mojom::ModelMode ToMojom(omnibox::ModelMode input);
-  static omnibox::ModelMode FromMojom(composebox_query::mojom::ModelMode input);
-};
 
 template <>
 struct EnumTraits<composebox_query::mojom::InputType, omnibox::InputType> {
@@ -76,7 +65,7 @@ struct StructTraits<composebox_query::mojom::AimUrlParamDataView,
 template <>
 struct StructTraits<composebox_query::mojom::ToolConfigDataView,
                     omnibox::ToolConfig> {
-  static omnibox::ToolMode tool(const omnibox::ToolConfig& config);
+  static omnibox::ToolKey tool(const omnibox::ToolConfig& config);
   static bool disable_active_model_selection(const omnibox::ToolConfig& config);
   static const std::string& menu_label(const omnibox::ToolConfig& config);
   static const std::string& chip_label(const omnibox::ToolConfig& config);
@@ -95,7 +84,7 @@ struct StructTraits<composebox_query::mojom::ToolConfigDataView,
 template <>
 struct StructTraits<composebox_query::mojom::ModelConfigDataView,
                     omnibox::ModelConfig> {
-  static omnibox::ModelMode model(const omnibox::ModelConfig& config);
+  static omnibox::ModelKey model(const omnibox::ModelConfig& config);
   static const std::string& menu_label(const omnibox::ModelConfig& config);
   static const std::string& hint_text(const omnibox::ModelConfig& config);
   static std::vector<omnibox::UrlParam> aim_url_params(
@@ -130,17 +119,17 @@ struct StructTraits<composebox_query::mojom::InputTypeConfigDataView,
 template <>
 struct StructTraits<composebox_query::mojom::InputStateDataView,
                     omnibox::InputState> {
-  static const std::vector<omnibox::ModelMode>& allowed_models(
+  static const std::vector<omnibox::ModelKey>& allowed_models(
       const omnibox::InputState& input);
-  static const std::vector<omnibox::ToolMode>& allowed_tools(
+  static const std::vector<omnibox::ToolKey>& allowed_tools(
       const omnibox::InputState& input);
   static const std::vector<omnibox::InputType>& allowed_input_types(
       const omnibox::InputState& input);
-  static omnibox::ModelMode active_model(const omnibox::InputState& input);
-  static omnibox::ToolMode active_tool(const omnibox::InputState& input);
-  static const std::vector<omnibox::ModelMode>& disabled_models(
+  static omnibox::ModelKey active_model(const omnibox::InputState& input);
+  static omnibox::ToolKey active_tool(const omnibox::InputState& input);
+  static const std::vector<omnibox::ModelKey>& disabled_models(
       const omnibox::InputState& input);
-  static const std::vector<omnibox::ToolMode>& disabled_tools(
+  static const std::vector<omnibox::ToolKey>& disabled_tools(
       const omnibox::InputState& input);
   static const std::vector<omnibox::InputType>& disabled_input_types(
       const omnibox::InputState& input);

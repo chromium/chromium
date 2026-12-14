@@ -4,6 +4,7 @@
 
 #include "components/omnibox/composebox/contextual_search_mojom_traits.h"
 
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/composebox/composebox_query.mojom.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -16,27 +17,54 @@
 
 namespace composebox_query {
 
-TEST(ContextualSearchMojomTraitsTest, ModelModeUnknownValue) {
-  omnibox::ModelMode input = static_cast<omnibox::ModelMode>(999);
-  ASSERT_FALSE(omnibox::ModelMode_IsValid(static_cast<int>(input)));
+TEST(ContextualSearchMojomTraitsTest, UnknownToolAndModelKeysRoundTrip) {
+  ASSERT_FALSE(omnibox::ToolMode_IsValid(999));
+  ASSERT_FALSE(omnibox::ModelMode_IsValid(999));
 
-  omnibox::ModelMode output;
+  omnibox::ToolConfig tool_input;
+  tool_input.set_tool(static_cast<omnibox::ToolMode>(999));
+  tool_input.set_menu_label("Unknown Tool");
+
+  omnibox::ToolConfig tool_output;
+  ASSERT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ToolConfig>(
+      tool_input, tool_output));
+  EXPECT_EQ(tool_output.tool(), 999);
+  EXPECT_EQ(tool_output.menu_label(), "Unknown Tool");
+
+  omnibox::ModelConfig model_input;
+  model_input.set_model(static_cast<omnibox::ModelMode>(999));
+  model_input.set_menu_label("Unknown Model");
+
+  omnibox::ModelConfig model_output;
+  ASSERT_TRUE(mojo::test::SerializeAndDeserialize<mojom::ModelConfig>(
+      model_input, model_output));
+  EXPECT_EQ(model_output.model(), 999);
+  EXPECT_EQ(model_output.menu_label(), "Unknown Model");
+
+  omnibox::InputState input;
+  input.allowed_tools = {omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH, 999};
+  input.allowed_models = {omnibox::ModelMode::MODEL_MODE_GEMINI_PRO, 999};
+  input.active_tool = 999;
+  input.active_model = 999;
+  input.disabled_tools = {999};
+  input.disabled_models = {999};
+  input.tool_configs = {tool_input};
+  input.model_configs = {model_input};
+
+  omnibox::InputState output;
   ASSERT_TRUE(
-      mojo::test::SerializeAndDeserialize<mojom::ModelMode>(input, output));
+      mojo::test::SerializeAndDeserialize<mojom::InputState>(input, output));
 
-  // This should not crash and should return the default value.
-  EXPECT_EQ(output, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
-}
-
-TEST(ContextualSearchMojomTraitsTest, ToolModeUnknownValue) {
-  omnibox::ToolMode input = static_cast<omnibox::ToolMode>(999);
-  ASSERT_FALSE(omnibox::ToolMode_IsValid(static_cast<int>(input)));
-
-  omnibox::ToolMode output;
-  ASSERT_TRUE(
-      mojo::test::SerializeAndDeserialize<mojom::ToolMode>(input, output));
-
-  EXPECT_EQ(output, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(output.allowed_tools, input.allowed_tools);
+  EXPECT_EQ(output.allowed_models, input.allowed_models);
+  EXPECT_EQ(output.active_tool, 999);
+  EXPECT_EQ(output.active_model, 999);
+  EXPECT_EQ(output.disabled_tools, input.disabled_tools);
+  EXPECT_EQ(output.disabled_models, input.disabled_models);
+  ASSERT_EQ(output.tool_configs.size(), 1u);
+  EXPECT_EQ(output.tool_configs[0].tool(), 999);
+  ASSERT_EQ(output.model_configs.size(), 1u);
+  EXPECT_EQ(output.model_configs[0].model(), 999);
 }
 
 TEST(ContextualSearchMojomTraitsTest, InputTypeUnknownValue) {

@@ -20,6 +20,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 #include "chrome/browser/speech/speech_audio_level_observer.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/permissions/permission_prompt_observer.h"
 #include "content/public/browser/document_user_data.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -154,9 +155,8 @@ class ContextualTasksExtensionHandler
                    bool shift_key,
                    bool is_voice_search) override;
 
-  void SetActiveToolMode(omnibox::ToolMode tool, bool is_set_by_aim) override;
-  void SetActiveModelMode(omnibox::ModelMode model,
-                          bool is_set_by_aim) override;
+  void SetActiveToolMode(omnibox::ToolKey tool, bool is_set_by_aim) override;
+  void SetActiveModelMode(omnibox::ModelKey model, bool is_set_by_aim) override;
 
   // These are stubs required to implement searchbox::mojom::PageHandler
   // (which is shared with Realbox) but are not used by the extension
@@ -232,8 +232,8 @@ class ContextualTasksExtensionHandler
   void DeleteTabContext(int32_t tab_id) override;
   void ClearFiles(bool should_block_auto_suggested_tabs) override;
   void OpenLensSearch() override;
-  void RecordToolSelectionAction(omnibox::ToolMode tool) override;
-  void RecordModelSelectionAction(omnibox::ModelMode model) override;
+  void RecordToolSelectionAction(omnibox::ToolKey tool) override;
+  void RecordModelSelectionAction(omnibox::ModelKey model) override;
   void ActivateMetricsFunnel(const std::string& funnel_name) override;
   void GetDriveDisclaimerStatus(
       GetDriveDisclaimerStatusCallback callback) override;
@@ -322,9 +322,6 @@ class ContextualTasksExtensionHandler
   base::ScopedObservation<speech::SpeechAudioLevelObserver,
                           speech::SpeechAudioLevelObserver::Observer>
       speech_audio_level_observation_{this};
-
-  omnibox::ToolMode active_tool_ = omnibox::TOOL_MODE_UNSPECIFIED;
-  omnibox::ModelMode active_model_ = omnibox::MODEL_MODE_UNSPECIFIED;
 
   std::unique_ptr<ui::TrackedElementHandler> tracked_element_handler_;
 #if !BUILDFLAG(IS_ANDROID)

@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_helpers.h"
@@ -80,6 +81,7 @@
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/vector_icons.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/omnibox/composebox/contextual_search_mojom_traits.h"
 #include "components/prefs/pref_service.h"
@@ -1819,8 +1821,9 @@ void ContextualSearchboxHandler::UploadSnapshotTabContextIfPresent() {
   UploadTabContext(context_token, std::move(page_content_data));
 }
 
-void ContextualSearchboxHandler::SetActiveToolMode(omnibox::ToolMode tool,
+void ContextualSearchboxHandler::SetActiveToolMode(omnibox::ToolKey tool,
                                                    bool is_set_by_aim) {
+  CHECK_GE(tool, 0);
   if (auto* metrics_recorder = GetMetricsRecorder()) {
     if (is_set_by_aim) {
       metrics_recorder->RecordToolChangedByAIM(tool);
@@ -1833,21 +1836,24 @@ void ContextualSearchboxHandler::SetActiveToolMode(omnibox::ToolMode tool,
 }
 
 void ContextualSearchboxHandler::RecordToolSelectionAction(
-    omnibox::ToolMode tool) {
+    omnibox::ToolKey tool) {
+  CHECK_GE(tool, 0);
   if (auto* metrics_recorder = GetMetricsRecorder()) {
     metrics_recorder->RecordToolMode(tool);
   }
 }
 
 void ContextualSearchboxHandler::RecordModelSelectionAction(
-    omnibox::ModelMode model) {
+    omnibox::ModelKey model) {
+  CHECK_GE(model, 0);
   if (auto* metrics_recorder = GetMetricsRecorder()) {
     metrics_recorder->RecordModelMode(model);
   }
 }
 
-void ContextualSearchboxHandler::SetActiveModelMode(omnibox::ModelMode model,
+void ContextualSearchboxHandler::SetActiveModelMode(omnibox::ModelKey model,
                                                     bool is_set_by_aim) {
+  CHECK_GE(model, 0);
   if (auto* metrics_recorder = GetMetricsRecorder()) {
     if (is_set_by_aim) {
       metrics_recorder->RecordModelChangedByAIM(model);

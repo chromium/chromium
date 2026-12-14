@@ -1660,10 +1660,8 @@ OmniboxPopupUI* OmniboxContextMenuController::GetOmniboxPopupUI() const {
 void OmniboxContextMenuController::SetActiveToolMode(
     omnibox::ToolKey tool_mode) {
   if (auto* handler = GetContextualSearchboxHandler()) {
-    handler->SetActiveToolMode(static_cast<omnibox::ToolMode>(tool_mode),
-                               /*is_set_by_aim=*/false);
-    handler->RecordToolSelectionAction(
-        static_cast<omnibox::ToolMode>(tool_mode));
+    handler->SetActiveToolMode(tool_mode, /*is_set_by_aim=*/false);
+    handler->RecordToolSelectionAction(tool_mode);
   } else if (auto* context =
                  GetOrCreatePendingSearchboxContext(web_contents_.get())) {
     context->mode = tool_mode;
@@ -1673,10 +1671,8 @@ void OmniboxContextMenuController::SetActiveToolMode(
 void OmniboxContextMenuController::SetActiveModelMode(
     omnibox::ModelKey model_mode) {
   if (auto* handler = GetContextualSearchboxHandler()) {
-    handler->SetActiveModelMode(static_cast<omnibox::ModelMode>(model_mode),
-                                /*is_set_by_aim=*/false);
-    handler->RecordModelSelectionAction(
-        static_cast<omnibox::ModelMode>(model_mode));
+    handler->SetActiveModelMode(model_mode, /*is_set_by_aim=*/false);
+    handler->RecordModelSelectionAction(model_mode);
   } else if (auto* context =
                  GetOrCreatePendingSearchboxContext(web_contents_.get())) {
     context->model = model_mode;
@@ -1867,7 +1863,7 @@ void OmniboxContextMenuController::ExecuteCommand(int id, int event_flags) {
 
       auto initial_state =
           omnibox_everywhere::mojom::ComposeboxInitialState::New();
-      initial_state->tool = static_cast<omnibox::ToolMode>(tool_mode);
+      initial_state->tool = tool_mode;
       OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu,
                  std::move(initial_state));
       return;
@@ -1888,7 +1884,7 @@ void OmniboxContextMenuController::ExecuteCommand(int id, int event_flags) {
 
       auto initial_state =
           omnibox_everywhere::mojom::ComposeboxInitialState::New();
-      initial_state->model = static_cast<omnibox::ModelMode>(model_mode);
+      initial_state->model = model_mode;
       OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu,
                  std::move(initial_state));
       return;

@@ -198,8 +198,8 @@ export interface ComposeboxState {
   text: string;
   files: ContextualUpload[];
   error?: DriveUploadError;
-  mode: ToolMode;
-  model: ModelMode;
+  mode: number;
+  model: number;
   // Whether to open in AI Mode (e.g. from the AI Mode button), which selects
   // the default model. Only matters with dynamic AIM fulfillment.
   enterAimMode?: boolean;
@@ -247,7 +247,7 @@ export interface ComposeboxInputModelParams {
   input?: string;
   selectedMatchIndex?: number;
   hasResult?: boolean;
-  activeTool?: ToolMode;
+  activeTool?: number;
 }
 
 export class ComposeboxInputModel {
@@ -257,7 +257,7 @@ export class ComposeboxInputModel {
   readonly input: string;
   readonly selectedMatchIndex: number;
   readonly hasResult: boolean;
-  readonly activeTool?: ToolMode;
+  readonly activeTool?: number;
 
   get files(): Map<UnguessableToken, ComposeboxFile> {
     return this.attachedContext;

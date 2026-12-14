@@ -691,14 +691,14 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
       });
 
       const {allowedTools, disabledTools} = this.inputState_;
-      allowedTools.forEach((tool: ToolMode) => {
+      allowedTools.forEach((tool: number) => {
         if (!disabledTools.includes(tool)) {
           recordToolModeShown(tool, this.composeboxSource, 'ClassicPopup');
         }
       });
 
       const {allowedModels, disabledModels} = this.inputState_;
-      allowedModels.forEach((model: ModelMode) => {
+      allowedModels.forEach((model: number) => {
         if (!disabledModels.includes(model)) {
           recordModelModeShown(model, this.composeboxSource, 'ClassicPopup');
         }
@@ -745,7 +745,7 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
     this.refreshTabSuggestions_(/*forceRefresh=*/ true);
   }
 
-  protected onToolClick_(e: CustomEvent<{toolMode: ToolMode}>) {
+  protected onToolClick_(e: CustomEvent<{toolMode: number}>) {
     this.openComposebox_([], e.detail.toolMode);
   }
 
@@ -757,7 +757,7 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
     this.openComposebox_([], ToolMode.kImageGen);
   }
 
-  protected onModelClick_(e: CustomEvent<{model: ModelMode}>) {
+  protected onModelClick_(e: CustomEvent<{model: number}>) {
     this.openComposebox_([], ToolMode.kUnspecified, e.detail.model);
   }
 
@@ -814,8 +814,8 @@ export class NtpSearchboxElement extends NtpSearchboxElementBase implements
   }
 
   private openComposebox_(
-      uploads: ContextualUpload[] = [], mode: ToolMode = ToolMode.kUnspecified,
-      model: ModelMode = ModelMode.kUnspecified, error?: DriveUploadError,
+      uploads: ContextualUpload[] = [], mode: number = ToolMode.kUnspecified,
+      model: number = ModelMode.kUnspecified, error?: DriveUploadError,
       // Whether to force AI Mode. Ignored without dynamic AIM fulfillment
       // enabled.
       enterAimMode: boolean = false) {

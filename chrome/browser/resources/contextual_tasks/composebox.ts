@@ -17,7 +17,7 @@ import {assert} from '//resources/js/assert.js';
 import {EventTracker} from '//resources/js/event_tracker.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {AutocompleteMatch, AutocompleteResult, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import type {InputState, ModelMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import type {InputState} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {InputType, ToolMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -601,33 +601,34 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   }
 
   onInputStateUpdate(
-      toolMode?: ToolMode|number, modelMode?: ModelMode|number,
-      _data?: Record<string, unknown>) {
-    // If tool or model are defined, update them and update related states.
-    if (toolMode !== undefined && toolMode !== null) {
+      toolKey?: number, modelKey?: number, _data?: Record<string, unknown>) {
+    // Reject non-integers, negatives, and >= 2^31 because Mojo's JS int32
+    // encoder wraps values >= 2^31 to negative.
+    if (toolKey !== undefined && toolKey !== null &&
+        Number.isInteger(toolKey) && toolKey >= 0 && toolKey <= 0x7fffffff) {
       if (this.inputState_) {
         this.inputState_ = {
           ...this.inputState_,
-          activeTool: toolMode as ToolMode,
+          activeTool: toolKey,
         };
       }
 
       this.inToolMode_ =
-          (this.inputState_?.activeTool ?? toolMode) !== ToolMode.kUnspecified;
+          (this.inputState_?.activeTool ?? toolKey) !== ToolMode.kUnspecified;
 
-      this.searchboxHandler_.setActiveToolMode(
-          toolMode as ToolMode, /*isSetByAim=*/ true);
+      this.searchboxHandler_.setActiveToolMode(toolKey, /*isSetByAim=*/ true);
     }
 
-    if (modelMode !== undefined && modelMode !== null) {
+    if (modelKey !== undefined && modelKey !== null &&
+        Number.isInteger(modelKey) && modelKey >= 0 && modelKey <= 0x7fffffff) {
       if (this.inputState_) {
         this.inputState_ = {
           ...this.inputState_,
-          activeModel: modelMode as ModelMode,
+          activeModel: modelKey,
         };
       }
       this.searchboxHandler_.setActiveModelMode(
-          modelMode as ModelMode,
+          modelKey,
           /*isSetByAim=*/ true);
     }
   }

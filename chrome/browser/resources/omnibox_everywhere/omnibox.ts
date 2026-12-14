@@ -1074,8 +1074,8 @@ export class OmniboxEverywhereOmniboxElement extends
   }
 
   private openComposebox_(
-      uploads: ContextualUpload[] = [], mode: ToolMode = ToolMode.kUnspecified,
-      model: ModelMode = ModelMode.kUnspecified, error?: DriveUploadError) {
+      uploads: ContextualUpload[] = [], mode: number = ToolMode.kUnspecified,
+      model: number = ModelMode.kUnspecified, error?: DriveUploadError) {
     if (this.omniboxEverywhereUnboundedEnabled) {
       // Close the context and screenshot menus before hiding the searchbox,
       // otherwise an open menu remains in the DOM and intercepts clicks to the
@@ -1095,7 +1095,7 @@ export class OmniboxEverywhereOmniboxElement extends
     this.setInputText('');
   }
 
-  private async openComposeboxWithMode_(mode?: ToolMode, model?: ModelMode) {
+  private async openComposeboxWithMode_(mode?: number, model?: number) {
     this.animationState = GlowAnimationState.NONE;
     await this.updateComplete;
     this.animationState = GlowAnimationState.LISTENING;
@@ -1128,13 +1128,13 @@ export class OmniboxEverywhereOmniboxElement extends
     this.openComposebox_([attachment]);
   }
 
-  protected onToolClick_(e: CustomEvent<{toolMode: ToolMode}>) {
+  protected onToolClick_(e: CustomEvent<{toolMode: number}>) {
     const toolMode = e.detail.toolMode;
     recordToolModeSelection(toolMode, this.entrypointName, 'ClassicPopup');
     this.openComposeboxWithMode_(toolMode);
   }
 
-  protected onModelClick_(e: CustomEvent<{model: ModelMode}>) {
+  protected onModelClick_(e: CustomEvent<{model: number}>) {
     recordModelModeSelection(
         e.detail.model, this.entrypointName, 'ClassicPopup');
     this.openComposeboxWithMode_(ToolMode.kUnspecified, e.detail.model);

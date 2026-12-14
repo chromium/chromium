@@ -37,6 +37,7 @@
 #include "components/favicon_base/favicon_types.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_service_impl.h"
 #include "components/strings/grit/components_strings.h"
@@ -91,17 +92,16 @@ class FakeContextualSearchboxHandler : public ContextualSearchboxHandler {
   bool IsSmartTabSharingActive() const override { return active_; }
   void SetSmartTabSharingActive(bool active) override { active_ = active; }
 
-  void SetActiveToolMode(omnibox::ToolMode tool_mode,
+  void SetActiveToolMode(omnibox::ToolKey tool_mode,
                          bool is_set_by_aim) override {
     active_tool_mode_ = tool_mode;
   }
-  omnibox::ToolMode active_tool_mode() const { return active_tool_mode_; }
+  omnibox::ToolKey active_tool_mode() const { return active_tool_mode_; }
 
   void OnThumbnailRemoved() override {}
 
   bool active_ = false;
-  omnibox::ToolMode active_tool_mode_ =
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
+  omnibox::ToolKey active_tool_mode_ = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
 };
 
 class TestOmniboxContextMenuController : public OmniboxContextMenuController {

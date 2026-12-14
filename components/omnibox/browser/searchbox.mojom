@@ -245,16 +245,24 @@ union SearchContextAttachment {
   TabAttachment tab_attachment;
 };
 
-// Represents the context of a search query.
+// Represents the context of a search query. Only sent from the browser to
+// WebUI.
 struct SearchContext {
   // The input text of the search query.
   string input;
   // A list of attachments to the search context.
   array<SearchContextAttachment> attachments;
-  // The mode of the search query.
-  composebox_query.mojom.ToolMode tool_mode;
-  // The AIM model of the search query.
-  composebox_query.mojom.ModelMode model_mode;
+  // The tool key of the search query (0 is unspecified). Valid values are
+  // non-negative server-defined keys whose well-known values are in
+  // `composebox_query.mojom.ToolMode`. Unknown non-negative keys are treated as
+  // opaque keys (and fall back to default UI if absent from `InputState`);
+  // negative values are invalid (`CHECK`ed by the browser if sent back via
+  // `PageHandler`).
+  int32 tool_mode;
+  // The AIM model key of the search query (0 is unspecified). Same non-negative
+  // key and invalid-value semantics as `tool_mode`, with well-known values in
+  // `composebox_query.mojom.ModelMode`.
+  int32 model_mode;
 };
 
 // Stages of the Omnibox Everywhere First Run Experience (FRE).
@@ -624,22 +632,35 @@ interface PageHandler {
   OpenLensSearch();
 
   // Called when a tool is enabled (either manually or via AIM webpage
-  // auto tool add).
-  SetActiveToolMode(composebox_query.mojom.ToolMode tool,
+  // auto tool add). `tool` is a non-negative server-defined key whose
+  // well-known values are in `composebox_query.mojom.ToolMode` (0 is
+  // unspecified). Unknown non-negative keys are stored as opaque keys;
+  // negative values are invalid and `CHECK`ed by the browser.
+  SetActiveToolMode(int32 tool,
                     bool is_set_by_aim);
 
-  // Called when a user enables a model.
-  SetActiveModelMode(composebox_query.mojom.ModelMode model,
+  // Called when a user enables a model. `model` is a non-negative
+  // server-defined key whose well-known values are in
+  // `composebox_query.mojom.ModelMode` (0 is unspecified). Unknown
+  // non-negative keys are stored as opaque keys; negative values are invalid
+  // and `CHECK`ed by the browser.
+  SetActiveModelMode(int32 model,
                      bool is_set_by_aim);
 
   // Activates a metrics funnel for the session.
   ActivateMetricsFunnel(string funnel_name);
 
   // Called when a user interacts with a tool selection button explicitly.
-  RecordToolSelectionAction(composebox_query.mojom.ToolMode tool);
+  // `tool` is a non-negative server-defined key whose well-known values are in
+  // `composebox_query.mojom.ToolMode`. Unknown non-negative keys are recorded
+  // as-is; negative values are invalid and `CHECK`ed by the browser.
+  RecordToolSelectionAction(int32 tool);
 
   // Called when a user interacts with a model selection button explicitly.
-  RecordModelSelectionAction(composebox_query.mojom.ModelMode model);
+  // `model` is a non-negative server-defined key whose well-known values are in
+  // `composebox_query.mojom.ModelMode`. Unknown non-negative keys are recorded
+  // as-is; negative values are invalid and `CHECK`ed by the browser.
+  RecordModelSelectionAction(int32 model);
 
   // Gets the Google Drive disclaimer and consent status.
   GetDriveDisclaimerStatus() => (DriveDisclaimerStatus status);

@@ -69,7 +69,7 @@ enum ContextUploadErrorType {
 };
 // LINT.ThenChange(//components/contextual_search/contextual_search_types.h:ContextUploadErrorType)
 
-// The AIM model mode.
+// Well-known AIM model keys. The server may send keys outside this enum.
 // LINT.IfChange(ModelMode)
 enum ModelMode {
   // Model is unspecified.
@@ -111,7 +111,7 @@ enum ModelMode {
 };
 // LINT.ThenChange(//third_party/omnibox_proto/model_mode.proto:ModelMode)
 
-// The AIM tool mode.
+// Well-known AIM tool keys. The server may send keys outside this enum.
 // LINT.IfChange(ToolMode)
 enum ToolMode {
   // Tool is unspecified.
@@ -172,7 +172,8 @@ struct InputTypeConfig {
 // Configuration for a tool.
 // LINT.IfChange(ToolConfig)
 struct ToolConfig {
-  ToolMode tool;
+  // Server-defined key whose well-known values are in `ToolMode`.
+  int32 tool;
   bool disable_active_model_selection;
   string menu_label;
   string chip_label;
@@ -193,7 +194,8 @@ struct ToolConfig {
 // Configuration for a model.
 // LINT.IfChange(ModelConfig)
 struct ModelConfig {
-  ModelMode model;
+  // Server-defined key whose well-known values are in `ModelMode`.
+  int32 model;
   string menu_label;
   string hint_text;
   array<AimUrlParam> aim_url_params;
@@ -216,23 +218,24 @@ struct SectionConfig {
 // LINT.ThenChange(//third_party/omnibox_proto/section_config.proto:SectionConfig)
 
 // Represents the current state of inputs, models, and tools within AIM.
-// This struct is only ever sent from the browser to WebUI.
+// This struct is only ever sent from the browser to WebUI. Models and tools are
+// server-defined keys. `ModelMode` and `ToolMode` list the well-known ones.
 // LINT.IfChange(InputState)
 struct InputState {
   // The set of allowed models.
-  array<ModelMode> allowed_models;
+  array<int32> allowed_models;
   // The set of allowed tools.
-  array<ToolMode> allowed_tools;
+  array<int32> allowed_tools;
   // The set of allowed input types.
   array<InputType> allowed_input_types;
   // The currently active model.
-  ModelMode active_model;
+  int32 active_model;
   // The currently active tool.
-  ToolMode active_tool;
+  int32 active_tool;
   // The set of currently disabled models.
-  array<ModelMode> disabled_models;
+  array<int32> disabled_models;
   // The set of currently disabled tools.
-  array<ToolMode> disabled_tools;
+  array<int32> disabled_tools;
   // The set of currently disabled input types.
   array<InputType> disabled_input_types;
   // Configuration for available tools.

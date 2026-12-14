@@ -6,6 +6,7 @@
 #define COMPONENTS_OMNIBOX_COMMON_INPUT_STATE_H_
 
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <vector>
@@ -22,10 +23,8 @@ namespace omnibox {
 
 inline constexpr int kDefaultMaxTotalInputs = 10;
 
-// TODO(crbug.com/584321720): Make these int32_t once no code treats them as
-// enums.
-using ToolKey = ToolMode;
-using ModelKey = ModelMode;
+using ToolKey = int32_t;
+using ModelKey = int32_t;
 inline constexpr ToolKey kUnspecifiedToolKey = ToolMode::TOOL_MODE_UNSPECIFIED;
 inline constexpr ModelKey kUnspecifiedModelKey =
     ModelMode::MODEL_MODE_UNSPECIFIED;

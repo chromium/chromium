@@ -114,7 +114,7 @@ export class ComposeboxMatchElement extends CrLitElement {
 
   accessor matchIndex: number = -1;
   accessor resultSequenceId: number = 0;
-  accessor toolMode: ToolMode = ToolMode.kUnspecified;
+  accessor toolMode: number = ToolMode.kUnspecified;
   accessor richImageSuggestionsEnabled: boolean = false;
   accessor suggestStyle: string = 'default';
   accessor baseLayout: BaseLayout = BaseLayout.TEXT;

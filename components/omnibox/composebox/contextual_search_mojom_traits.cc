@@ -12,8 +12,6 @@ namespace mojo {
 
 namespace {
 
-using UsedToolMode = composebox_query::mojom::ToolMode;
-using UsedModelMode = composebox_query::mojom::ModelMode;
 using UsedInputType = composebox_query::mojom::InputType;
 using UsedToolConfigDataView = composebox_query::mojom::ToolConfigDataView;
 using UsedModelConfigDataView = composebox_query::mojom::ModelConfigDataView;
@@ -27,194 +25,6 @@ using UsedContextUploadErrorType =
     composebox_query::mojom::ContextUploadErrorType;
 
 }  // namespace
-
-// static
-UsedToolMode EnumTraits<UsedToolMode, omnibox::ToolMode>::ToMojom(
-    omnibox::ToolMode input) {
-  // Guard against new, unknown values from the server cleanly.
-  // This handles extensible enums securely while allowing us to omit a
-  // 'default' case, preserving the compiler's -Wswitch exhaustiveness check
-  // for known values.
-  if (!omnibox::ToolMode_IsValid(static_cast<int>(input))) {
-    return UsedToolMode::kUnspecified;
-  }
-  switch (input) {
-    case omnibox::ToolMode::TOOL_MODE_UNSPECIFIED:
-      return UsedToolMode::kUnspecified;
-    case omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH:
-      return UsedToolMode::kDeepSearch;
-    case omnibox::ToolMode::TOOL_MODE_CANVAS:
-      return UsedToolMode::kCanvas;
-    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN:
-      return UsedToolMode::kImageGen;
-    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD:
-      return UsedToolMode::kImageGenUpload;
-    case omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE:
-      return UsedToolMode::kDeepBrowse;
-    case omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_SELFIE:
-      return UsedToolMode::kImageGenSelfie;
-    case omnibox::ToolMode::TOOL_MODE_AIM:
-      return UsedToolMode::kAim;
-    case omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT:
-      return UsedToolMode::kAimGenPrompt;
-    case omnibox::ToolMode::TOOL_MODE_AGENT_TASK:
-      return UsedToolMode::kAgentTask;
-    case omnibox::ToolMode::TOOL_MODE_SEARCH_MORE:
-      return UsedToolMode::kSearchMore;
-    case omnibox::ToolMode::TOOL_MODE_FLAGSHIP:
-      return UsedToolMode::kFlagship;
-    case omnibox::ToolMode::TOOL_MODE_DISABLE_SUGGEST:
-      return UsedToolMode::kDisableSuggest;
-    case omnibox::ToolMode::TOOL_MODE_GEMINI_PRO:
-      return UsedToolMode::kGeminiPro;
-    // The proto compiler generates these sentinel values. We must handle them
-    // to satisfy the compiler's exhaustiveness check (since we don't have a
-    // default case), but they should never be encountered in practice.
-    case omnibox::ToolMode::ToolMode_INT_MIN_SENTINEL_DO_NOT_USE_:
-    case omnibox::ToolMode::ToolMode_INT_MAX_SENTINEL_DO_NOT_USE_:
-      break;
-  }
-  DUMP_WILL_BE_NOTREACHED();
-  return UsedToolMode::kUnspecified;
-}
-
-// static
-omnibox::ToolMode EnumTraits<UsedToolMode, omnibox::ToolMode>::FromMojom(
-    UsedToolMode input) {
-  switch (input) {
-    case UsedToolMode::kUnspecified:
-      return omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
-    case UsedToolMode::kDeepSearch:
-      return omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH;
-    case UsedToolMode::kCanvas:
-      return omnibox::ToolMode::TOOL_MODE_CANVAS;
-    case UsedToolMode::kImageGen:
-      return omnibox::ToolMode::TOOL_MODE_IMAGE_GEN;
-    case UsedToolMode::kDeepBrowse:
-      return omnibox::ToolMode::TOOL_MODE_DEEP_BROWSE;
-    case UsedToolMode::kAim:
-      return omnibox::ToolMode::TOOL_MODE_AIM;
-    case UsedToolMode::kAimGenPrompt:
-      return omnibox::ToolMode::TOOL_MODE_AIM_GEN_PROMPT;
-    case UsedToolMode::kAgentTask:
-      return omnibox::ToolMode::TOOL_MODE_AGENT_TASK;
-    case UsedToolMode::kSearchMore:
-      return omnibox::ToolMode::TOOL_MODE_SEARCH_MORE;
-    case UsedToolMode::kFlagship:
-      return omnibox::ToolMode::TOOL_MODE_FLAGSHIP;
-    case UsedToolMode::kDisableSuggest:
-      return omnibox::ToolMode::TOOL_MODE_DISABLE_SUGGEST;
-    case UsedToolMode::kGeminiPro:
-      return omnibox::ToolMode::TOOL_MODE_GEMINI_PRO;
-    case UsedToolMode::kImageGenUpload:
-      return omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD;
-    case UsedToolMode::kImageGenSelfie:
-      return omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_SELFIE;
-  }
-  NOTREACHED();
-}
-
-// static
-UsedModelMode EnumTraits<UsedModelMode, omnibox::ModelMode>::ToMojom(
-    omnibox::ModelMode input) {
-  // Guard against new, unknown values from the server cleanly.
-  // This handles extensible enums securely while allowing us to omit a
-  // 'default' case, preserving the compiler's -Wswitch exhaustiveness check
-  // for known values.
-  if (!omnibox::ModelMode_IsValid(static_cast<int>(input))) {
-    return UsedModelMode::kUnspecified;
-  }
-  switch (input) {
-    case omnibox::ModelMode::MODEL_MODE_UNSPECIFIED:
-      return UsedModelMode::kUnspecified;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR:
-      return UsedModelMode::kGeminiRegular;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_PRO:
-      return UsedModelMode::kGeminiPro;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_AUTOROUTE:
-      return UsedModelMode::kGeminiProAutoroute;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_NO_GEN_UI:
-      return UsedModelMode::kGeminiProNoGenUi;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_FLASH_LATEST:
-      return UsedModelMode::kGeminiFlashLatest;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_LATEST:
-      return UsedModelMode::kGeminiProLatest;
-    case omnibox::ModelMode::MODEL_MODE_GEMINI_PREVIEW:
-      return UsedModelMode::kGeminiPreview;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_ALFA:
-      return UsedModelMode::kAimModelAlfa;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_BRAVO:
-      return UsedModelMode::kAimModelBravo;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_CHARLIE:
-      return UsedModelMode::kAimModelCharlie;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_DELTA:
-      return UsedModelMode::kAimModelDelta;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_ECHO:
-      return UsedModelMode::kAimModelEcho;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_FOXTROT:
-      return UsedModelMode::kAimModelFoxtrot;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_GOLF:
-      return UsedModelMode::kAimModelGolf;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_HOTEL:
-      return UsedModelMode::kAimModelHotel;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_INDIA:
-      return UsedModelMode::kAimModelIndia;
-    case omnibox::ModelMode::MODEL_MODE_AIM_MODEL_JULIETT:
-      return UsedModelMode::kAimModelJuliett;
-    // The proto compiler generates these sentinel values. We must handle them
-    // to satisfy the compiler's exhaustiveness check (since we don't have a
-    // default case), but they should never be encountered in practice.
-    case omnibox::ModelMode::ModelMode_INT_MIN_SENTINEL_DO_NOT_USE_:
-    case omnibox::ModelMode::ModelMode_INT_MAX_SENTINEL_DO_NOT_USE_:
-      break;
-  }
-  DUMP_WILL_BE_NOTREACHED();
-  return UsedModelMode::kUnspecified;
-}
-
-// static
-omnibox::ModelMode EnumTraits<UsedModelMode, omnibox::ModelMode>::FromMojom(
-    UsedModelMode input) {
-  switch (input) {
-    case UsedModelMode::kUnspecified:
-      return omnibox::ModelMode::MODEL_MODE_UNSPECIFIED;
-    case UsedModelMode::kGeminiRegular:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR;
-    case UsedModelMode::kGeminiPro:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_PRO;
-    case UsedModelMode::kGeminiProAutoroute:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_AUTOROUTE;
-    case UsedModelMode::kGeminiProNoGenUi:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_NO_GEN_UI;
-    case UsedModelMode::kGeminiFlashLatest:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_FLASH_LATEST;
-    case UsedModelMode::kGeminiProLatest:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_LATEST;
-    case UsedModelMode::kGeminiPreview:
-      return omnibox::ModelMode::MODEL_MODE_GEMINI_PREVIEW;
-    case UsedModelMode::kAimModelAlfa:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_ALFA;
-    case UsedModelMode::kAimModelBravo:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_BRAVO;
-    case UsedModelMode::kAimModelCharlie:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_CHARLIE;
-    case UsedModelMode::kAimModelDelta:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_DELTA;
-    case UsedModelMode::kAimModelEcho:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_ECHO;
-    case UsedModelMode::kAimModelFoxtrot:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_FOXTROT;
-    case UsedModelMode::kAimModelGolf:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_GOLF;
-    case UsedModelMode::kAimModelHotel:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_HOTEL;
-    case UsedModelMode::kAimModelIndia:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_INDIA;
-    case UsedModelMode::kAimModelJuliett:
-      return omnibox::ModelMode::MODEL_MODE_AIM_MODEL_JULIETT;
-  }
-  NOTREACHED();
-}
 
 // static
 UsedInputType EnumTraits<UsedInputType, omnibox::InputType>::ToMojom(
@@ -448,7 +258,7 @@ bool StructTraits<
 }
 
 // static
-omnibox::ToolMode
+omnibox::ToolKey
 StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::tool(
     const omnibox::ToolConfig& config) {
   return config.tool();
@@ -519,12 +329,7 @@ int32_t StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::icon(
 bool StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::Read(
     UsedToolConfigDataView data,
     omnibox::ToolConfig* output) {
-  omnibox::ToolMode tool = omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
-  if (!data.ReadTool(&tool)) {
-    return false;
-  }
-
-  output->set_tool(tool);
+  output->set_tool(static_cast<omnibox::ToolMode>(data.tool()));
 
   output->set_disable_active_model_selection(
       data.disable_active_model_selection());
@@ -579,7 +384,7 @@ bool StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::Read(
 }
 
 // static
-omnibox::ModelMode
+omnibox::ModelKey
 StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::model(
     const omnibox::ModelConfig& config) {
   return config.model();
@@ -630,12 +435,7 @@ int32_t StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::icon(
 bool StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::Read(
     UsedModelConfigDataView data,
     omnibox::ModelConfig* output) {
-  omnibox::ModelMode model = omnibox::ModelMode::MODEL_MODE_UNSPECIFIED;
-  if (!data.ReadModel(&model)) {
-    return false;
-  }
-
-  output->set_model(model);
+  output->set_model(static_cast<omnibox::ModelMode>(data.model()));
 
   std::string menu_label;
   if (!data.ReadMenuLabel(&menu_label)) {
@@ -728,14 +528,14 @@ bool StructTraits<UsedInputTypeConfigDataView, omnibox::InputTypeConfig>::Read(
 }
 
 // static
-const std::vector<omnibox::ModelMode>&
+const std::vector<omnibox::ModelKey>&
 StructTraits<UsedInputStateDataView, omnibox::InputState>::allowed_models(
     const omnibox::InputState& input) {
   return input.allowed_models;
 }
 
 // static
-const std::vector<omnibox::ToolMode>&
+const std::vector<omnibox::ToolKey>&
 StructTraits<UsedInputStateDataView, omnibox::InputState>::allowed_tools(
     const omnibox::InputState& input) {
   return input.allowed_tools;
@@ -749,28 +549,28 @@ StructTraits<UsedInputStateDataView, omnibox::InputState>::allowed_input_types(
 }
 
 // static
-omnibox::ModelMode
+omnibox::ModelKey
 StructTraits<UsedInputStateDataView, omnibox::InputState>::active_model(
     const omnibox::InputState& input) {
   return input.active_model;
 }
 
 // static
-omnibox::ToolMode
+omnibox::ToolKey
 StructTraits<UsedInputStateDataView, omnibox::InputState>::active_tool(
     const omnibox::InputState& input) {
   return input.active_tool;
 }
 
 // static
-const std::vector<omnibox::ModelMode>&
+const std::vector<omnibox::ModelKey>&
 StructTraits<UsedInputStateDataView, omnibox::InputState>::disabled_models(
     const omnibox::InputState& input) {
   return input.disabled_models;
 }
 
 // static
-const std::vector<omnibox::ToolMode>&
+const std::vector<omnibox::ToolKey>&
 StructTraits<UsedInputStateDataView, omnibox::InputState>::disabled_tools(
     const omnibox::InputState& input) {
   return input.disabled_tools;
@@ -855,14 +655,14 @@ bool StructTraits<UsedInputStateDataView, omnibox::InputState>::
 bool StructTraits<UsedInputStateDataView, omnibox::InputState>::Read(
     UsedInputStateDataView data,
     omnibox::InputState* output) {
+  output->active_model = data.active_model();
+  output->active_tool = data.active_tool();
   output->max_total_inputs = data.max_total_inputs();
   output->is_canvas_query_submitted = data.is_canvas_query_submitted();
   output->will_fulfill_in_aim = data.will_fulfill_in_aim();
   return data.ReadAllowedModels(&output->allowed_models) &&
          data.ReadAllowedTools(&output->allowed_tools) &&
          data.ReadAllowedInputTypes(&output->allowed_input_types) &&
-         data.ReadActiveModel(&output->active_model) &&
-         data.ReadActiveTool(&output->active_tool) &&
          data.ReadDisabledModels(&output->disabled_models) &&
          data.ReadDisabledTools(&output->disabled_tools) &&
          data.ReadDisabledInputTypes(&output->disabled_input_types) &&

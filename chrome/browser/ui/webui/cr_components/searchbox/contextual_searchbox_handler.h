@@ -40,6 +40,7 @@
 #include "components/contextual_tasks/public/query_contextualizer.h"
 #include "components/lens/contextual_input.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/omnibox/composebox/composebox_query.mojom.h"
 #include "components/sessions/core/session_id.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -382,11 +383,10 @@ class ContextualSearchboxHandler
   void AttachToBrowserWindow();
 
   void OnAimEligibilityChanged();
-  void SetActiveToolMode(omnibox::ToolMode tool, bool is_set_by_aim) override;
-  void RecordToolSelectionAction(omnibox::ToolMode tool) override;
-  void SetActiveModelMode(omnibox::ModelMode model,
-                          bool is_set_by_aim) override;
-  void RecordModelSelectionAction(omnibox::ModelMode model) override;
+  void SetActiveToolMode(omnibox::ToolKey tool, bool is_set_by_aim) override;
+  void RecordToolSelectionAction(omnibox::ToolKey tool) override;
+  void SetActiveModelMode(omnibox::ModelKey model, bool is_set_by_aim) override;
+  void RecordModelSelectionAction(omnibox::ModelKey model) override;
   void ActivateMetricsFunnel(const std::string& funnel_name) override;
 
   void OnInputStateChangedForTesting(

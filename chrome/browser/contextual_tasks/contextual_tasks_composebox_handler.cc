@@ -391,7 +391,7 @@ void ContextualTasksComposeboxHandler::StartPlatformVoiceRecognition() {
 }
 
 void ContextualTasksComposeboxHandler::SetActiveToolMode(
-    omnibox::ToolMode tool,
+    omnibox::ToolKey tool,
     bool is_set_by_server) {
   omnibox::ToolKey previous_tool =
       input_state_model_ ? input_state_model_->GetInputState().active_tool

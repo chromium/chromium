@@ -475,10 +475,10 @@ TEST_F(ContextualSearchMetricsRecorderTest, ModelMode) {
 }
 
 TEST_F(ContextualSearchMetricsRecorderTest, RecordsKeysOutsideTheEnums) {
-  metrics().RecordToolMode(static_cast<omnibox::ToolKey>(1000));
-  metrics().RecordToolMode(static_cast<omnibox::ToolKey>(-1));
-  metrics().RecordModelMode(static_cast<omnibox::ModelKey>(1000));
-  metrics().RecordModelMode(static_cast<omnibox::ModelKey>(-1));
+  metrics().RecordToolMode(1000);
+  metrics().RecordToolMode(-1);
+  metrics().RecordModelMode(1000);
+  metrics().RecordModelMode(-1);
 
   histogram_tester().ExpectBucketCount(kContextualSearchKeyedTool, 1000, 1);
   histogram_tester().ExpectBucketCount(kContextualSearchKeyedTool, -1, 1);

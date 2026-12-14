@@ -718,19 +718,15 @@ void ContextualTasksExtensionHandler::SubmitQuery(const std::string& query_text,
       << "ContextualTasksExtensionHandler::SubmitQuery called unexpectedly";
 }
 void ContextualTasksExtensionHandler::OpenLensSearch() {}
-void ContextualTasksExtensionHandler::SetActiveToolMode(omnibox::ToolMode tool,
-                                                        bool is_set_by_aim) {
-  active_tool_ = tool;
-}
+void ContextualTasksExtensionHandler::SetActiveToolMode(omnibox::ToolKey tool,
+                                                        bool is_set_by_aim) {}
 void ContextualTasksExtensionHandler::RecordToolSelectionAction(
-    omnibox::ToolMode tool) {}
+    omnibox::ToolKey tool) {}
 void ContextualTasksExtensionHandler::SetActiveModelMode(
-    omnibox::ModelMode model,
-    bool is_set_by_aim) {
-  active_model_ = model;
-}
+    omnibox::ModelKey model,
+    bool is_set_by_aim) {}
 void ContextualTasksExtensionHandler::RecordModelSelectionAction(
-    omnibox::ModelMode model) {}
+    omnibox::ModelKey model) {}
 void ContextualTasksExtensionHandler::ActivateMetricsFunnel(
     const std::string& funnel_name) {}
 void ContextualTasksExtensionHandler::GetDriveDisclaimerStatus(
