@@ -219,6 +219,14 @@ class SigninViewController {
   void ShowAccountSwitchingConfirmationBubble(
       const AccountInfo& previous_account);
 
+  // Shows the Smart Account Switching browser-modal confirmation dialog before
+  // switching the profile's primary account back to `target_account`. Invokes
+  // `on_confirm` only when the user accepts the dialog. Does nothing if the
+  // browser window, primary account, or `target_account` is not eligible.
+  void ShowAccountSwitchingSwitchBackConfirmationDialog(
+      const CoreAccountInfo& target_account,
+      base::OnceClosure on_confirm);
+
   // Shows the Dice web sign-in interception bubble and returns a handle that
   // closes the bubble when destroyed. Replaces any existing interception
   // bubble currently shown by this controller.

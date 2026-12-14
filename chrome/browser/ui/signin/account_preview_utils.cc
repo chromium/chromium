@@ -21,6 +21,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_device_info/device_info.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace signin {
@@ -639,6 +640,38 @@ std::u16string GetAccountSwitchingProfileMenuButtonLabel(
     std::string_view email) {
   return l10n_util::GetStringFUTF16(
       IDS_PROFILE_MENU_SWITCH_ACCOUNT_BUTTON_LABEL, base::UTF8ToUTF16(email));
+}
+
+std::u16string GetAccountSwitchingSwitchBackConfirmationDialogBody(
+    std::string_view current_account_email,
+    std::optional<syncer::DeviceInfo::FormFactor> remote_device_form_factor) {
+  int message_id =
+      IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICES;
+  if (remote_device_form_factor.has_value()) {
+    switch (*remote_device_form_factor) {
+      case syncer::DeviceInfo::FormFactor::kPhone:
+        message_id =
+            IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_PHONE;
+        break;
+      case syncer::DeviceInfo::FormFactor::kTablet:
+        message_id =
+            IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_TABLET;
+        break;
+      case syncer::DeviceInfo::FormFactor::kDesktop:
+        message_id =
+            IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_COMPUTER;
+        break;
+      case syncer::DeviceInfo::FormFactor::kUnknown:
+      case syncer::DeviceInfo::FormFactor::kAutomotive:
+      case syncer::DeviceInfo::FormFactor::kWearable:
+      case syncer::DeviceInfo::FormFactor::kTv:
+        message_id =
+            IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICE;
+        break;
+    }
+  }
+  return l10n_util::GetStringFUTF16(message_id,
+                                    base::UTF8ToUTF16(current_account_email));
 }
 
 }  // namespace signin

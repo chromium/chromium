@@ -20,6 +20,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "components/sync_device_info/device_info.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -1644,6 +1645,51 @@ TEST(AccountPreviewUtilsTest, AccountSwitchingProfileMenuButtonLabel) {
   EXPECT_EQ(GetAccountSwitchingProfileMenuButtonLabel(""),
             l10n_util::GetStringFUTF16(
                 IDS_PROFILE_MENU_SWITCH_ACCOUNT_BUTTON_LABEL, u""));
+}
+
+TEST(AccountPreviewUtilsTest,
+     AccountSwitchingSwitchBackConfirmationDialogBody) {
+  constexpr char kEmail[] = "camille.c.walsh2@gmail.com";
+  constexpr char16_t kEmail16[] = u"camille.c.walsh2@gmail.com";
+
+  EXPECT_EQ(
+      GetAccountSwitchingSwitchBackConfirmationDialogBody(kEmail, std::nullopt),
+      l10n_util::GetStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICES,
+          kEmail16));
+  EXPECT_EQ(
+      GetAccountSwitchingSwitchBackConfirmationDialogBody(
+          kEmail, syncer::DeviceInfo::FormFactor::kPhone),
+      l10n_util::GetStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_PHONE,
+          kEmail16));
+  EXPECT_EQ(
+      GetAccountSwitchingSwitchBackConfirmationDialogBody(
+          kEmail, syncer::DeviceInfo::FormFactor::kTablet),
+      l10n_util::GetStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_TABLET,
+          kEmail16));
+  EXPECT_EQ(
+      GetAccountSwitchingSwitchBackConfirmationDialogBody(
+          kEmail, syncer::DeviceInfo::FormFactor::kDesktop),
+      l10n_util::GetStringFUTF16(
+          IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_COMPUTER,
+          kEmail16));
+
+  const std::u16string expected_other_device = l10n_util::GetStringFUTF16(
+      IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICE,
+      kEmail16);
+  for (syncer::DeviceInfo::FormFactor form_factor : {
+           syncer::DeviceInfo::FormFactor::kUnknown,
+           syncer::DeviceInfo::FormFactor::kAutomotive,
+           syncer::DeviceInfo::FormFactor::kWearable,
+           syncer::DeviceInfo::FormFactor::kTv,
+       }) {
+    EXPECT_EQ(GetAccountSwitchingSwitchBackConfirmationDialogBody(kEmail,
+                                                                  form_factor),
+              expected_other_device)
+        << static_cast<int>(form_factor);
+  }
 }
 
 }  // namespace signin

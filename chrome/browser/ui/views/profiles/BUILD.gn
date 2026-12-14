@@ -712,9 +712,11 @@ if (enable_dice_support) {
     sources = [
       "account_switching_bubble_views.cc",
       "account_switching_confirmation_bubble_views.cc",
+      "account_switching_switch_back_confirmation_dialog_views.cc",
     ]
     deps = [
       "//base",
+      "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
       "//chrome/app/vector_icons",
       "//chrome/browser:browser_process",
@@ -722,12 +724,16 @@ if (enable_dice_support) {
       "//chrome/browser/profiles:profile_manager",
       "//chrome/browser/profiles:profile_util",
       "//chrome/browser/signin",
+      "//chrome/browser/ui/browser_window",
+      "//chrome/browser/ui/dialogs",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/signin",
       "//chrome/browser/ui/views/toolbar",
       "//components/signin/public/base",
       "//components/signin/public/base:signin_switches",
       "//components/signin/public/identity_manager",
+      "//components/strings:components_strings",
+      "//components/sync_device_info",
       "//google_apis",
       "//ui/base",
       "//ui/base:features",
@@ -1513,6 +1519,8 @@ source_set("browser_tests") {
       "account_switching_bubble_ui_browsertest.cc",
       "account_switching_confirmation_bubble_browsertest.cc",
       "account_switching_confirmation_bubble_ui_browsertest.cc",
+      "account_switching_switch_back_confirmation_dialog_browsertest.cc",
+      "account_switching_switch_back_confirmation_dialog_ui_browsertest.cc",
       "cross_device_signin_qr_bubble_ui_browsertest.cc",
     ]
     deps += [
@@ -1523,6 +1531,7 @@ source_set("browser_tests") {
       ":profile_picker_reauth_provider",
       "//base:i18n",
       "//chrome/app:branded_strings",
+      "//components/strings:components_strings",
       "//components/sync/protocol",
       "//ui/events:test_support",
       "//ui/gfx:test_support",

@@ -12,6 +12,7 @@
 
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync_device_info/device_info.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 namespace signin {
@@ -102,6 +103,14 @@ std::optional<std::u16string> GetAccountPreviewAccountSwitchingCountsSummary(
 // row.
 std::u16string GetAccountSwitchingProfileMenuButtonLabel(
     std::string_view email);
+
+// Returns the formatted primary body string for the Smart Account Switching
+// switch-back confirmation dialog for `current_account_email`, tailored to
+// `remote_device_form_factor` (the most recently updated other signed-in Chrome
+// device, or `std::nullopt` when no other Chrome device is available).
+std::u16string GetAccountSwitchingSwitchBackConfirmationDialogBody(
+    std::string_view current_account_email,
+    std::optional<syncer::DeviceInfo::FormFactor> remote_device_form_factor);
 
 }  // namespace signin
 

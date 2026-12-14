@@ -75,6 +75,7 @@
 #include "chrome/browser/signin/dice_tab_helper.h"
 #include "chrome/browser/signin/logout_tab_helper.h"
 #include "chrome/browser/signin/signin_promo.h"
+#include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
@@ -83,6 +84,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/signin/account_switching_confirmation_bubble.h"
+#include "chrome/browser/ui/signin/account_switching_switch_back_confirmation_dialog.h"
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -101,6 +103,9 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/device_info_sync_service.h"
+#include "components/sync_device_info/device_info_tracker.h"
 #include "content/public/browser/navigation_handle.h"
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -424,6 +429,39 @@ CoreAccountInfo GetValidPrimaryAccount(
     return CoreAccountInfo();
   }
   return primary_account;
+}
+
+// Returns the form factor of the most recently updated remote device where the
+// current account is signed in to Chrome, or `std::nullopt` if none is
+// available.
+std::optional<syncer::DeviceInfo::FormFactor>
+GetMostRecentRemoteChromeDeviceFormFactor(Profile* profile) {
+  syncer::DeviceInfoSyncService* device_info_sync_service =
+      DeviceInfoSyncServiceFactory::GetForProfile(profile);
+  const syncer::DeviceInfoTracker* device_info_tracker =
+      device_info_sync_service
+          ? device_info_sync_service->GetDeviceInfoTracker()
+          : nullptr;
+  if (!device_info_tracker) {
+    return std::nullopt;
+  }
+
+  const syncer::DeviceInfo* most_recent_device = nullptr;
+  for (const syncer::DeviceInfo* device_info :
+       device_info_tracker->GetAllChromeDeviceInfo()) {
+    if (device_info_tracker->IsRecentLocalCacheGuid(device_info->guid())) {
+      continue;
+    }
+    if (!most_recent_device ||
+        device_info->last_updated_timestamp() >
+            most_recent_device->last_updated_timestamp()) {
+      most_recent_device = device_info;
+    }
+  }
+  if (!most_recent_device) {
+    return std::nullopt;
+  }
+  return most_recent_device->form_factor();
 }
 
 bool IsVisibleAvatarButtonAnchor(const views::BubbleAnchor& anchor) {
@@ -1037,6 +1075,31 @@ void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
       base::BindOnce(&SigninViewController::OnAccountSwitchingBubbleClosed,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
   bubble_widget_->Show();
+}
+
+void SigninViewController::ShowAccountSwitchingSwitchBackConfirmationDialog(
+    const CoreAccountInfo& target_account,
+    base::OnceClosure on_confirm) {
+  if (!browser_->GetWindow()) {
+    return;
+  }
+
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(GetProfile());
+  const CoreAccountInfo primary_account =
+      GetValidPrimaryAccount(identity_manager);
+  if (primary_account.IsEmpty() || target_account.IsEmpty() ||
+      target_account.email.empty() ||
+      target_account.account_id == primary_account.account_id ||
+      !HasValidRefreshToken(identity_manager, target_account.account_id)) {
+    return;
+  }
+
+  CloseModalSignin();
+  dialog_ = ::CreateAccountSwitchingSwitchBackConfirmationDialog(
+      browser_.get(), *identity_manager, primary_account, target_account,
+      GetMostRecentRemoteChromeDeviceFormFactor(GetProfile()),
+      std::move(on_confirm), GetOnModalDialogClosedCallback());
 }
 
 std::unique_ptr<ScopedWebSigninInterceptionBubbleHandle>
