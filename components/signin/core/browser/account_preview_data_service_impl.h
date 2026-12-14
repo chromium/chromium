@@ -182,6 +182,11 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   void ComputeAndStoreSwitchingAccount(
       base::span<const AccountPreviewHeuristicContext> contexts);
 
+  // Records blessed account status for a newly set primary account. Must run
+  // before the preferred account is recomputed.
+  void MaybeRecordBlessedAccountStatus(
+      const PrimaryAccountChangeEvent& event_details);
+
   std::optional<CoreAccountId> GetValidAccountIdForSingleRequest(
       const GaiaId& gaia_id) const;
   std::optional<AccountPreviewPreference>

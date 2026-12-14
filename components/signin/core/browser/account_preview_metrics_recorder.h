@@ -10,6 +10,7 @@
 
 #include "base/containers/span.h"
 #include "base/memory/raw_ref.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "google_apis/gaia/gaia_id.h"
 
@@ -30,6 +31,15 @@ struct AccountSwitchingSelectionResult;
 
 class AccountPreviewMetricsRecorder {
  public:
+  // How the new primary account compares to the selection heuristic's
+  // recommended ("blessed") account. Used as a histogram suffix.
+  enum class BlessedAccountStatus {
+    kBlessedAccount,
+    kOtherAccountWithBlessedAvailable,
+    kNoBlessedAccount,
+    kSingleAccount,
+  };
+
   AccountPreviewMetricsRecorder(
       PrefService& pref_service,
       const IdentityManager& identity_manager,
@@ -49,6 +59,11 @@ class AccountPreviewMetricsRecorder {
 
   void RecordSwitchingHeuristicResult(
       const AccountSwitchingSelectionResult& switching_result);
+
+  // Records `access_point` in Signin.BlessedAccount.SigninStatus.{Status}.
+  void RecordBlessedAccountStatus(
+      BlessedAccountStatus status,
+      signin_metrics::AccessPoint access_point) const;
 
  private:
   // Records Signin.SelectionHeuristicScore.IsPrimaryDifferentFromPreferred

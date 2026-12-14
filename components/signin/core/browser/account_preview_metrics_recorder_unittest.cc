@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -19,12 +20,14 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/account_preview_heuristic.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
 #include "components/sync/base/data_type.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace signin {
@@ -953,6 +956,42 @@ TEST_F(AccountPreviewMetricsRecorderTest,
   EXPECT_EQ(pref_service()->GetTime(
                 prefs::kAccountPreviewSelectionHeuristicScoresLastRecordedPref),
             base::Time::Now());
+}
+
+TEST_F(AccountPreviewMetricsRecorderTest, RecordBlessedAccountStatus) {
+  using Status = AccountPreviewMetricsRecorder::BlessedAccountStatus;
+  constexpr auto kAccessPoint = signin_metrics::AccessPoint::kBookmarkBubble;
+
+  AccountPreviewMetricsRecorder recorder(*pref_service(), *identity_manager(),
+                                         profile_metrics_service_);
+
+  static constexpr struct {
+    Status status;
+    std::string_view suffix;
+  } kCases[] = {
+      {Status::kBlessedAccount, "BlessedAccount"},
+      {Status::kOtherAccountWithBlessedAvailable,
+       "OtherAccountWithBlessedAvailable"},
+      {Status::kNoBlessedAccount, "NoBlessedAccount"},
+      {Status::kSingleAccount, "SingleAccount"},
+  };
+
+  for (const auto& test_case : kCases) {
+    SCOPED_TRACE(test_case.suffix);
+    base::HistogramTester histogram_tester;
+    recorder.RecordBlessedAccountStatus(test_case.status, kAccessPoint);
+
+    const std::string histogram_name =
+        base::StrCat({"Signin.BlessedAccount.SigninStatus.", test_case.suffix});
+    EXPECT_THAT(histogram_tester.GetTotalCountsForPrefix(
+                    "Signin.BlessedAccount.SigninStatus."),
+                testing::UnorderedElementsAre(
+                    testing::Pair(histogram_name, 1),
+                    testing::Pair(histogram_name + ".Profile1", 1)));
+    histogram_tester.ExpectUniqueSample(histogram_name, kAccessPoint, 1);
+    histogram_tester.ExpectUniqueSample(histogram_name + ".Profile1",
+                                        kAccessPoint, 1);
+  }
 }
 
 }  // namespace signin

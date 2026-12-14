@@ -8,11 +8,13 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
 #include "base/barrier_closure.h"
 #include "base/check_deref.h"
+#include "base/containers/span.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/dcheck_is_on.h"
 #include "base/feature_list.h"
@@ -31,6 +33,7 @@
 #include "components/signin/core/browser/account_preview_metrics_recorder.h"
 #include "components/signin/public/base/persistent_repeating_timer.h"
 #include "components/signin/public/base/signin_client.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -84,6 +87,32 @@ bool IsPreferredAccountSelectionEnabled() {
 #else
   return false;
 #endif
+}
+
+// Compares the newly set primary account to the stored preferred account.
+AccountPreviewMetricsRecorder::BlessedAccountStatus ComputeBlessedAccountStatus(
+    base::span<const AccountPreviewHeuristicContext> contexts,
+    const std::optional<AccountPreviewDataService::AccountPreviewPreference>&
+        preferred,
+    const GaiaId& primary_gaia_id) {
+  using Status = AccountPreviewMetricsRecorder::BlessedAccountStatus;
+  if (contexts.size() <= 1) {
+    return Status::kSingleAccount;
+  }
+  // Managed, child, and unknown-type defaults are kept by the heuristic for
+  // UI, not recommended as blessed accounts.
+  const bool has_blessed_account =
+      preferred.has_value() &&
+      std::ranges::any_of(contexts, [&](const auto& context) {
+        return context.gaia_id == preferred->gaia_id &&
+               context.is_regular_account();
+      });
+  if (!has_blessed_account) {
+    return Status::kNoBlessedAccount;
+  }
+  return primary_gaia_id == preferred->gaia_id
+             ? Status::kBlessedAccount
+             : Status::kOtherAccountWithBlessedAvailable;
 }
 
 void RecordNonPeriodicFetchesUntilNextPeriodicRefresh(int count) {
@@ -662,6 +691,7 @@ void AccountPreviewDataServiceImpl::OnPrimaryAccountChanged(
       EnsureAllAccountsFetched(FetchTriggerCause::kPrimaryAccountCleared);
       return;
     case PrimaryAccountChangeEvent::Type::kSet: {
+      MaybeRecordBlessedAccountStatus(event_details);
       // On sign-in, the ordering between `OnPrimaryAccountChanged()` and
       // `OnRefreshTokenUpdatedForAccount()` is not guaranteed. If refresh
       // tokens are already loaded and the token for the primary account is not
@@ -680,6 +710,26 @@ void AccountPreviewDataServiceImpl::OnPrimaryAccountChanged(
       return;
     }
   }
+}
+
+void AccountPreviewDataServiceImpl::MaybeRecordBlessedAccountStatus(
+    const PrimaryAccountChangeEvent& event_details) {
+  // Other accounts are not known until refresh tokens are loaded.
+  if (!IsPreferredAccountSelectionEnabled() ||
+      !identity_manager_->AreRefreshTokensLoaded()) {
+    return;
+  }
+  std::optional<signin_metrics::AccessPoint> access_point =
+      event_details.GetSetPrimaryAccountAccessPoint();
+  if (!access_point.has_value()) {
+    return;
+  }
+
+  metrics_recorder_.RecordBlessedAccountStatus(
+      ComputeBlessedAccountStatus(
+          GetHeuristicContexts(), GetPreferredAccountForSignin(),
+          event_details.GetCurrentState().primary_account.gaia),
+      *access_point);
 }
 
 void AccountPreviewDataServiceImpl::OnRefreshTokenUpdatedForAccount(

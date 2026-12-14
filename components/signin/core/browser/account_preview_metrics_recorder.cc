@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "base/feature_list.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -21,6 +22,7 @@
 #include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_heuristic.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -80,6 +82,24 @@ std::optional<CountScale> GetScaleForDataType(syncer::DataType type) {
 
   return std::nullopt;
 }
+
+// LINT.IfChange(GetBlessedAccountStatusSuffix)
+std::string_view GetBlessedAccountStatusSuffix(
+    AccountPreviewMetricsRecorder::BlessedAccountStatus status) {
+  switch (status) {
+    case AccountPreviewMetricsRecorder::BlessedAccountStatus::kBlessedAccount:
+      return "BlessedAccount";
+    case AccountPreviewMetricsRecorder::BlessedAccountStatus::
+        kOtherAccountWithBlessedAvailable:
+      return "OtherAccountWithBlessedAvailable";
+    case AccountPreviewMetricsRecorder::BlessedAccountStatus::kNoBlessedAccount:
+      return "NoBlessedAccount";
+    case AccountPreviewMetricsRecorder::BlessedAccountStatus::kSingleAccount:
+      return "SingleAccount";
+  }
+  NOTREACHED();
+}
+// LINT.ThenChange(//tools/metrics/histograms/metadata/signin/histograms.xml:BlessedAccountStatus)
 
 }  // namespace
 
@@ -290,6 +310,15 @@ void AccountPreviewMetricsRecorder::RecordSwitchingHeuristicResult(
 
   pref_service_->SetTime(
       prefs::kAccountPreviewSwitchingHeuristicLastRecordedPref, now);
+}
+
+void AccountPreviewMetricsRecorder::RecordBlessedAccountStatus(
+    BlessedAccountStatus status,
+    signin_metrics::AccessPoint access_point) const {
+  profile_metrics_service_->UmaHistogramEnumeration(
+      base::StrCat({"Signin.BlessedAccount.SigninStatus.",
+                    GetBlessedAccountStatusSuffix(status)}),
+      access_point);
 }
 
 }  // namespace signin

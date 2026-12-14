@@ -68,6 +68,25 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/signin/account_switching_metrics.cc:AccountSwitchingSwitchBackSource) -->
 
+<!-- LINT.IfChange(BlessedAccountStatus) -->
+
+<variants name="BlessedAccountStatus">
+  <variant name="BlessedAccount"
+      summary="The user signed in with the recommended (blessed) account."/>
+  <variant name="NoBlessedAccount"
+      summary="Multiple accounts were available, but no regular account was
+               recommended (or the recommended account was no longer
+               available)."/>
+  <variant name="OtherAccountWithBlessedAvailable"
+      summary="The user signed in with a different account while the
+               recommended (blessed) account was available."/>
+  <variant name="SingleAccount"
+      summary="Only one account was available, so there was no account
+               choice."/>
+</variants>
+
+<!-- LINT.ThenChange(//components/signin/core/browser/account_preview_metrics_recorder.cc:GetBlessedAccountStatusSuffix) -->
+
 <!--LINT.IfChange(BoundSessionOrigin) -->
 
 <variants name="BoundSessionOrigin">
@@ -1508,6 +1527,29 @@ prefs when the profile is loaded.  -->
     Records the promo type shown on the Avatar pill. Recorded when the promo is
     shown.
   </summary>
+</histogram>
+
+<histogram
+    name="Signin.BlessedAccount.SigninStatus.{BlessedAccountStatus}{ProfileIndex}"
+    enum="SigninAccessPoint" expires_after="2027-12-01">
+  <owner>pmeuleman@chromium.org</owner>
+  <owner>rsult@google.com</owner>
+  <owner>chrome-signin-team@google.com</owner>
+  <summary>
+    Records the sign-in access point whenever a primary account is set while
+    preferred account selection is enabled, comparing the chosen account to the
+    selection heuristic's recommended (&quot;blessed&quot;) account (managed,
+    child, and unknown-type default accounts are not recommended). Recorded for
+    all primary account sets, including account switches (filter by
+    SigninAccessPoint to separate sign-in surfaces from switches). Not recorded
+    if refresh tokens are not loaded yet.
+
+    {BlessedAccountStatus}
+
+    {ProfileIndex}
+  </summary>
+  <token key="BlessedAccountStatus" variants="BlessedAccountStatus"/>
+  <token key="ProfileIndex" variants="ProfileIndex"/>
 </histogram>
 
 <histogram name="Signin.Bookmarks.SyncTurnedOnWithAccountStorageEnabled"
