@@ -17,6 +17,7 @@
 #define IN_LIBXSLT
 #include "libxslt.h"
 
+#include <limits.h>
 #include <string.h>
 
 #include <libxml/xmlmemory.h>
@@ -304,41 +305,59 @@ static int
 xsltCompMatchAdd(xsltParserContextPtr ctxt, xsltCompMatchPtr comp,
                  xsltOp op, xmlChar * value, xmlChar * value2, int novar)
 {
+    int previousExtra = 0;
+    int indexExtra = 0;
+    int lenExtra = 0;
+
     if (comp->nbStep >= comp->maxStep) {
         xsltStepOpPtr tmp;
 
-	tmp = (xsltStepOpPtr) xmlRealloc(comp->steps, comp->maxStep * 2 *
+	if ((comp->maxStep <= 0) ||
+	    (comp->maxStep > (int)(INT_MAX / sizeof(xsltStepOp)) / 2)) {
+	    xsltGenericError(xsltGenericErrorContext,
+	     "xsltCompMatchAdd: memory re-allocation failure.\n");
+	    if (ctxt->style != NULL)
+		ctxt->style->errors++;
+	    ctxt->error = 1;
+	    return (-1);
+	}
+	tmp = (xsltStepOpPtr) xmlRealloc(comp->steps,
+	                                 (size_t) comp->maxStep * 2 *
 	                                 sizeof(xsltStepOp));
 	if (tmp == NULL) {
 	    xsltGenericError(xsltGenericErrorContext,
 	     "xsltCompMatchAdd: memory re-allocation failure.\n");
 	    if (ctxt->style != NULL)
 		ctxt->style->errors++;
+	    ctxt->error = 1;
 	    return (-1);
 	}
         comp->maxStep *= 2;
 	comp->steps = tmp;
+    }
+    if (ctxt->ctxt != NULL) {
+	previousExtra = xsltAllocateExtraCtxt(ctxt->ctxt);
+	indexExtra = xsltAllocateExtraCtxt(ctxt->ctxt);
+	lenExtra = xsltAllocateExtraCtxt(ctxt->ctxt);
+    } else if (ctxt->style != NULL) {
+	previousExtra = xsltAllocateExtra(ctxt->style);
+	indexExtra = xsltAllocateExtra(ctxt->style);
+	lenExtra = xsltAllocateExtra(ctxt->style);
+    }
+    if ((previousExtra < 0) || (indexExtra < 0) || (lenExtra < 0)) {
+	if (ctxt->style != NULL)
+	    ctxt->style->errors++;
+	ctxt->error = 1;
+	return (-1);
     }
     comp->steps[comp->nbStep].op = op;
     comp->steps[comp->nbStep].value = value;
     comp->steps[comp->nbStep].value2 = value2;
     comp->steps[comp->nbStep].value3 = NULL;
     comp->steps[comp->nbStep].comp = NULL;
-    if (ctxt->ctxt != NULL) {
-	comp->steps[comp->nbStep].previousExtra =
-	    xsltAllocateExtraCtxt(ctxt->ctxt);
-	comp->steps[comp->nbStep].indexExtra =
-	    xsltAllocateExtraCtxt(ctxt->ctxt);
-	comp->steps[comp->nbStep].lenExtra =
-	    xsltAllocateExtraCtxt(ctxt->ctxt);
-    } else {
-	comp->steps[comp->nbStep].previousExtra =
-	    xsltAllocateExtra(ctxt->style);
-	comp->steps[comp->nbStep].indexExtra =
-	    xsltAllocateExtra(ctxt->style);
-	comp->steps[comp->nbStep].lenExtra =
-	    xsltAllocateExtra(ctxt->style);
-    }
+    comp->steps[comp->nbStep].previousExtra = previousExtra;
+    comp->steps[comp->nbStep].indexExtra = indexExtra;
+    comp->steps[comp->nbStep].lenExtra = lenExtra;
     if (op == XSLT_OP_PREDICATE) {
         int flags = 0;
 
@@ -448,7 +467,8 @@ xsltReverseCompMatch(xsltParserContextPtr ctxt, xsltCompMatchPtr comp) {
 	j--;
 	i++;
     }
-    xsltCompMatchAdd(ctxt, comp, XSLT_OP_END, NULL, NULL, 0);
+    if (xsltCompMatchAdd(ctxt, comp, XSLT_OP_END, NULL, NULL, 0) < 0)
+	return;
 
     /*
      * Detect consecutive XSLT_OP_PREDICATE indicating a direct matching
@@ -1495,6 +1515,10 @@ xsltCompileIdKeyPattern(xsltParserContextPtr ctxt, xmlChar *name,
 	return;
     }
 error:
+    if (lit != NULL)
+	xmlFree(lit);
+    if (lit2 != NULL)
+	xmlFree(lit2);
     return;
 }
 
@@ -1854,16 +1878,23 @@ xsltCompilePatternInternal(const xmlChar *pattern, xmlDocPtr doc,
     xsltParserContextPtr ctxt = NULL;
     xsltCompMatchPtr element, first = NULL, previous = NULL;
     int current, start, end, level, j;
+    int oldExtrasNr = 0;
+    int oldCtxtExtrasNr = 0;
+
+    if (style != NULL)
+	oldExtrasNr = style->extrasNr;
+    if (runtime != NULL)
+	oldCtxtExtrasNr = runtime->extrasNr;
 
     if (pattern == NULL) {
-	xsltTransformError(NULL, NULL, node,
+	xsltTransformError(runtime, style, node,
 			 "xsltCompilePattern : NULL pattern\n");
-	return(NULL);
+	goto error;
     }
 
     ctxt = xsltNewParserContext(style, runtime);
     if (ctxt == NULL)
-	return(NULL);
+	goto error;
     ctxt->doc = doc;
     ctxt->elem = node;
     current = end = 0;
@@ -1892,7 +1923,7 @@ xsltCompilePatternInternal(const xmlChar *pattern, xmlDocPtr doc,
 	    end++;
 	}
 	if (current == end) {
-	    xsltTransformError(NULL, NULL, node,
+	    xsltTransformError(runtime, style, node,
 			     "xsltCompilePattern : NULL pattern\n");
 	    goto error;
 	}
@@ -1933,18 +1964,17 @@ xsltCompilePatternInternal(const xmlChar *pattern, xmlDocPtr doc,
 	 */
 	element->priority = 0;
 	xsltCompileLocationPathPattern(ctxt, novar);
-	if (ctxt->error) {
-	    xsltTransformError(NULL, style, node,
-			     "xsltCompilePattern : failed to compile '%s'\n",
-			     element->pattern);
-	    if (style != NULL) style->errors++;
-	    goto error;
-	}
-
 	/*
 	 * Reverse for faster interpretation.
 	 */
-	xsltReverseCompMatch(ctxt, element);
+	if (!ctxt->error)
+	    xsltReverseCompMatch(ctxt, element);
+	if (ctxt->error) {
+	    xsltTransformError(runtime, style, node,
+			     "xsltCompilePattern : failed to compile '%s'\n",
+			     element->pattern);
+	    goto error;
+	}
 
 	/*
 	 * Set-up the priority
@@ -1985,14 +2015,19 @@ xsltCompilePatternInternal(const xmlChar *pattern, xmlDocPtr doc,
 		     "xsltCompilePattern : parsed %s, default priority %f\n",
 			 element->pattern, element->priority);
 #endif
-	if (pattern[end] == '|')
+	if (pattern[end] == '|') {
 	    end++;
+	    if (pattern[end] == 0) {
+		xsltTransformError(runtime, style, node,
+				 "xsltCompilePattern : NULL pattern\n");
+		goto error;
+	    }
+	}
 	current = end;
     }
     if (end == 0) {
-	xsltTransformError(NULL, style, node,
+	xsltTransformError(runtime, style, node,
 			 "xsltCompilePattern : NULL pattern\n");
-	if (style != NULL) style->errors++;
 	goto error;
     }
 
@@ -2000,6 +2035,12 @@ xsltCompilePatternInternal(const xmlChar *pattern, xmlDocPtr doc,
     return(first);
 
 error:
+    if (style != NULL) {
+	style->errors++;
+	style->extrasNr = oldExtrasNr;
+    }
+    if (runtime != NULL)
+	runtime->extrasNr = oldCtxtExtrasNr;
     if (ctxt != NULL)
 	xsltFreeParserContext(ctxt);
     if (first != NULL)
@@ -2069,8 +2110,10 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
     if (cur->name != NULL) {
         if (style->namedTemplates == NULL) {
             style->namedTemplates = xmlHashCreate(10);
-            if (style->namedTemplates == NULL)
+            if (style->namedTemplates == NULL) {
+                style->errors++;
                 return(-1);
+            }
         }
         else {
             void *dup = xmlHashLookup2(style->namedTemplates, cur->name,
@@ -2084,7 +2127,10 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
             }
         }
 
-        xmlHashAddEntry2(style->namedTemplates, cur->name, cur->nameURI, cur);
+        if (xmlHashAddEntry2(style->namedTemplates, cur->name, cur->nameURI, cur) < 0) {
+            style->errors++;
+            return(-1);
+        }
     }
 
     if (cur->match == NULL) {
@@ -2147,7 +2193,9 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
 	case XSLT_OP_PREDICATE:
 	    xsltTransformError(NULL, style, NULL,
 			     "xsltAddTemplate: invalid compiled pattern\n");
+	    style->errors++;
 	    xsltFreeCompMatch(pat);
+	    xsltFreeCompMatchList(next);
 	    return(-1);
 	    /*
 	     * TODO: some flags at the top level about type based patterns
@@ -2229,6 +2277,7 @@ xsltAddTemplate(xsltStylesheetPtr style, xsltTemplatePtr cur,
         if (success == 0) {
 	    xsltTransformError(NULL, style, NULL,
 			     "xsltAddTemplate: invalid compiled pattern\n");
+	    style->errors++;
 	    xsltFreeCompMatch(pat);
             xsltFreeCompMatchList(next);
 	    return(-1);
