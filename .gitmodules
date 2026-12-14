@@ -747,10 +747,6 @@
 	path = chrome/test/data/firefox3_searchplugins
 	url = https://chrome-internal.googlesource.com/chrome/data/osdd/firefox3_searchplugins
 	gclient-condition = checkout_src_internal
-[submodule "chrome/test/data/gpu/vt"]
-	path = chrome/test/data/gpu/vt
-	url = https://chrome-internal.googlesource.com/chrome/data/vectortown_endurance/vectortownstatic-20121022
-	gclient-condition = checkout_src_internal
 [submodule "chrome/test/data/perf/frame_rate/private"]
 	path = chrome/test/data/perf/frame_rate/private
 	url = https://chrome-internal.googlesource.com/chrome/data/frame_rate_tests

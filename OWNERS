@@ -84,7 +84,6 @@ per-file chrome/services/speech/internal=*
 per-file chrome/test/data/autofill/captured_sites/artifacts=*
 per-file chrome/test/data/firefox3_profile/searchplugins=*
 per-file chrome/test/data/firefox3_searchplugins=*
-per-file chrome/test/data/gpu/vt=*
 per-file chrome/test/data/password/captured_sites/artifacts=*
 per-file chrome/test/data/pdf_private=*
 per-file chrome/test/data/perf/canvas_bench=*

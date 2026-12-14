@@ -3749,12 +3749,6 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/chrome/test/data/gpu/vt': {
-      'url': Var('chrome_git') + '/chrome/data/vectortown_endurance/vectortownstatic-20121022.git' + '@' +
-        'c34f30f909a414d378a1678eba921e58940708c4',
-      'condition': 'checkout_src_internal',
-  },
-
   'src/chrome/test/data/perf/frame_rate/private': {
       'url': Var('chrome_git') + '/chrome/data/frame_rate_tests.git' + '@' +
         '6394c925a272b92a4e9e16d929af049b7aa6e4f8',

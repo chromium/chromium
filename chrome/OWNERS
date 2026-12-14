@@ -98,7 +98,6 @@ per-file services/speech/internal=*
 per-file test/data/autofill/captured_sites/artifacts=*
 per-file test/data/firefox3_profile/searchplugins=*
 per-file test/data/firefox3_searchplugins=*
-per-file test/data/gpu/vt=*
 per-file test/data/password/captured_sites/artifacts=*
 per-file test/data/pdf_private=*
 per-file test/data/perf/canvas_bench=*

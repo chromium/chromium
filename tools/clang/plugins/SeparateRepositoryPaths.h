@@ -37,7 +37,6 @@ constexpr const char* const kSeparateRepositoryPaths[] = {
     "chrome/services/speech/internal/",
     "chrome/test/data/firefox3_profile/searchplugins/",
     "chrome/test/data/firefox3_searchplugins/",
-    "chrome/test/data/gpu/vt/",
     "chrome/test/data/pdf_private/",
     "chrome/test/data/perf/canvas_bench/",
     "chrome/test/data/perf/frame_rate/content/",
