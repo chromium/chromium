@@ -2691,6 +2691,7 @@ source_set("browser_tests") {
     "//components/guest_view/browser",
     "//components/guest_view/browser:test_support",
     "//components/policy/core/common:test_support",
+    "//components/safe_browsing:buildflags",
     "//components/search_engines:test_support",
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/base:test_support",
@@ -3042,7 +3043,6 @@ source_set("browser_tests") {
       "api/protocol_handlers/protocol_handlers_manager_browsertest.cc",
       "api/proxy_override_rules/proxy_override_rules_private_apitest.cc",
       "api/resources_private/resources_private_apitest.cc",
-      "api/safe_browsing_private/safe_browsing_private_api_browsertest.cc",
       "api/settings_private/settings_private_apitest.cc",
       "api/side_panel/side_panel_apitest.cc",
       "api/socket/socket_apitest.cc",
@@ -3113,6 +3113,12 @@ source_set("browser_tests") {
       "window_open_apitest.cc",
       "worker_apitest.cc",
     ]
+
+    if (safe_browsing_mode != 0) {
+      sources += [
+        "api/safe_browsing_private/safe_browsing_private_api_browsertest.cc",
+      ]
+    }
 
     sources += [
       # TODO(crbug.com/424013924): Move

@@ -972,6 +972,8 @@ source_set("test_support") {
     "extension_host_test_helper.h",
     "extension_registry_test_helper.cc",
     "extension_registry_test_helper.h",
+    "fake_safe_browsing_database_manager.cc",
+    "fake_safe_browsing_database_manager.h",
     "mock_display_info_provider.cc",
     "mock_display_info_provider.h",
     "mock_screen.cc",
@@ -1009,6 +1011,7 @@ source_set("test_support") {
     "//components/safe_browsing/core/browser/db:database_manager",
     "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
     "//components/safe_browsing/core/browser/db:sb_test_util",
+    "//components/safe_browsing/core/browser/db:test_database_manager",
     "//components/safe_browsing/core/browser/db:util",
     "//components/safe_browsing/core/common/proto:crx_info_proto_gen",
     "//components/sync/model",
@@ -1040,17 +1043,6 @@ source_set("test_support") {
     deps += [
       "//components/crash/core/app",
       "//net:test_support",
-    ]
-  }
-
-  if (safe_browsing_mode == 1 || safe_browsing_mode == 2) {
-    sources += [
-      "fake_safe_browsing_database_manager.cc",
-      "fake_safe_browsing_database_manager.h",
-    ]
-    deps += [
-      "//components/safe_browsing/core/browser/db:sb_test_util",
-      "//components/safe_browsing/core/browser/db:test_database_manager",
     ]
   }
 }

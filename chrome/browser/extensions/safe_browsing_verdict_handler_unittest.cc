@@ -23,10 +23,12 @@ namespace extensions {
 
 namespace {
 
+#if defined(ENABLE_BLOCKLIST_TESTS)
 // Extension ids used during testing.
 constexpr char kGood0[] = "behllobkkfkfnphdnhnkndlbkcpglgmj";
 constexpr char kGood1[] = "hpiknbiabeeppbpihjehijgoemciehgk";
 constexpr char kGood2[] = "bjafgdebaacbbbecmhlhpofkepfkgcpa";
+#endif  // defined(ENABLE_BLOCKLIST_TESTS)
 
 }  // namespace
 
