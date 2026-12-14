@@ -27,7 +27,7 @@ struct SVGTextLengthContext {
   void Trace(Visitor* visitor) const { visitor->Trace(layout_object); }
 
   Member<const LayoutObject> layout_object;
-  unsigned start_index;
+  wtf_size_t start_index;
 };
 
 }  // namespace blink
@@ -110,7 +110,7 @@ class LayoutAttributesIterator final
   const Member<const SVGNumberList> rotate_;
   const bool in_text_path_;
   // How many addressable characters in this element are consumed.
-  unsigned consumed_ = 0;
+  wtf_size_t consumed_ = 0;
 };
 
 // A stack of LayoutAttributesIterator.
@@ -258,14 +258,14 @@ void SvgTextLayoutAttributesBuilder::Build(const String& ifc_text_content,
                                            const InlineItems& items) {
   LayoutAttributesStack attr_stack;
   HeapVector<SVGTextLengthContext> text_length_stack;
-  unsigned addressable_index = 0;
+  wtf_size_t addressable_index = 0;
   // dx and dy values of code points detected as the "middle" of a
   // typographic character, waiting for the next typographic character.
   float pending_dx = SvgCharacterData::EmptyValue();
   float pending_dy = SvgCharacterData::EmptyValue();
   bool is_first_char = true;
   bool in_text_path = false;
-  std::optional<unsigned> text_path_start;
+  std::optional<wtf_size_t> text_path_start;
   bool first_char_in_text_path = false;
   const bool horizontal = block_flow_->IsHorizontalWritingMode();
 
@@ -323,7 +323,7 @@ void SvgTextLayoutAttributesBuilder::Build(const String& ifc_text_content,
     }
 
     StringView item_string(ifc_text_content, item.StartOffset(), item.Length());
-    for (unsigned i = 0; i < item.Length();) {
+    for (wtf_size_t i = 0; i < item.Length();) {
       SvgCharacterData data;
 
       // Per the SVG text layout algorithm the x/y/dx/dy/rotate arrays are
@@ -453,7 +453,7 @@ SvgInlineNodeData* SvgTextLayoutAttributesBuilder::CreateSvgInlineNodeData() {
   return svg_node_data;
 }
 
-unsigned SvgTextLayoutAttributesBuilder::IfcTextContentOffsetAt(
+wtf_size_t SvgTextLayoutAttributesBuilder::IfcTextContentOffsetAt(
     wtf_size_t index) {
   return ifc_text_content_offsets_.at(index);
 }

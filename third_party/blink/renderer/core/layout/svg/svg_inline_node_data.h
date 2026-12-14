@@ -22,8 +22,8 @@ struct SvgTextContentRange {
   // text_path_range_list|, and must be a LayoutObject for SVGTextContentElement
   // for SvgInlineNodeData::text_length_range_list
   Member<const LayoutObject> layout_object;
-  unsigned start_index;
-  unsigned end_index;
+  wtf_size_t start_index;
+  wtf_size_t end_index;
 };
 
 }  // namespace blink
@@ -33,7 +33,7 @@ WTF_ALLOW_MOVE_INIT_AND_COMPARE_WITH_MEM_FUNCTIONS(blink::SvgTextContentRange)
 namespace blink {
 
 using SvgTextChunkOffsets =
-    HeapHashMap<Member<const LayoutText>, Vector<unsigned>>;
+    HeapHashMap<Member<const LayoutText>, Vector<wtf_size_t>>;
 
 // SVG-specific data stored in InlineNodeData.
 struct SvgInlineNodeData final : public GarbageCollected<SvgInlineNodeData> {
@@ -42,7 +42,7 @@ struct SvgInlineNodeData final : public GarbageCollected<SvgInlineNodeData> {
     visitor->Trace(text_path_range_list);
     visitor->Trace(chunk_offsets);
   }
-  Vector<std::pair<unsigned, SvgCharacterData>> character_data_list;
+  Vector<std::pair<wtf_size_t, SvgCharacterData>> character_data_list;
   HeapVector<SvgTextContentRange> text_length_range_list;
   HeapVector<SvgTextContentRange> text_path_range_list;
   SvgTextChunkOffsets chunk_offsets;

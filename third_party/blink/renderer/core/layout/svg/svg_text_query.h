@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_SVG_SVG_TEXT_QUERY_H_
 
 #include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
+#include "third_party/blink/renderer/platform/wtf/wtf_size_t.h"
 
 namespace gfx {
 class PointF;
@@ -23,12 +24,12 @@ class SvgTextQuery {
  public:
   explicit SvgTextQuery(LayoutObject& query_root) : query_root_(query_root) {}
 
-  unsigned NumberOfCharacters() const;
-  float SubStringLength(unsigned start_index, unsigned length) const;
-  gfx::PointF StartPositionOfCharacter(unsigned index) const;
-  gfx::PointF EndPositionOfCharacter(unsigned index) const;
-  gfx::RectF ExtentOfCharacter(unsigned index) const;
-  float RotationOfCharacter(unsigned index) const;
+  wtf_size_t NumberOfCharacters() const;
+  float SubStringLength(wtf_size_t start_index, wtf_size_t length) const;
+  gfx::PointF StartPositionOfCharacter(wtf_size_t index) const;
+  gfx::PointF EndPositionOfCharacter(wtf_size_t index) const;
+  gfx::RectF ExtentOfCharacter(wtf_size_t index) const;
+  float RotationOfCharacter(wtf_size_t index) const;
   int CharacterNumberAtPosition(const gfx::PointF& position) const;
 
  private:

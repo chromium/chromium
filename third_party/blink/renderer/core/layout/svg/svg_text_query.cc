@@ -24,7 +24,7 @@ namespace {
 // Returns true if `offset` points into the middle of a surrogate pair, i.e.
 // between a leading and a trailing surrogate. Surrogate pairs only exist in
 // 16-bit strings, so 8-bit text is never split.
-bool IsInsideSurrogatePair(StringView string, unsigned offset) {
+bool IsInsideSurrogatePair(StringView string, wtf_size_t offset) {
   if (string.Is8Bit() || offset == 0 || offset >= string.length()) {
     return false;
   }
@@ -32,11 +32,11 @@ bool IsInsideSurrogatePair(StringView string, unsigned offset) {
   return U16_IS_TRAIL(code_units[offset]) && U16_IS_LEAD(code_units[offset - 1]);
 }
 
-unsigned AdjustCodeUnitStartOffset(StringView string, unsigned offset) {
+wtf_size_t AdjustCodeUnitStartOffset(StringView string, wtf_size_t offset) {
   return IsInsideSurrogatePair(string, offset) ? offset - 1 : offset;
 }
 
-unsigned AdjustCodeUnitEndOffset(StringView string, unsigned offset) {
+wtf_size_t AdjustCodeUnitEndOffset(StringView string, wtf_size_t offset) {
   return IsInsideSurrogatePair(string, offset) ? offset + 1 : offset;
 }
 
@@ -92,12 +92,12 @@ FragmentItemsInLogicalOrder(const LayoutObject& query_root) {
 
 // Returns a tuple of FragmentItem, Item text, IFC text offset for |index|,
 // and the next IFC text offset.
-std::tuple<const FragmentItem*, StringView, unsigned, unsigned>
+std::tuple<const FragmentItem*, StringView, wtf_size_t, wtf_size_t>
 FindFragmentItemForAddressableCodeUnitIndex(const LayoutObject& query_root,
-                                            unsigned index) {
+                                            wtf_size_t index) {
   auto [item_list, items] = FragmentItemsInLogicalOrder(query_root);
 
-  unsigned character_index = 0;
+  wtf_size_t character_index = 0;
   for (const auto* item : item_list) {
     const StringView item_text = item->Text(*items);
     if (character_index + item_text.length() <= index) {
@@ -106,7 +106,8 @@ FindFragmentItemForAddressableCodeUnitIndex(const LayoutObject& query_root,
     }
     DCHECK_GE(index, character_index);
     DCHECK_LT(index, character_index + item_text.length());
-    unsigned i = AdjustCodeUnitStartOffset(item_text, index - character_index);
+    wtf_size_t i =
+        AdjustCodeUnitStartOffset(item_text, index - character_index);
     return {item, item_text, item->StartOffset() + i,
             item->StartOffset() + item_text.NextCodePointOffset(i)};
   }
@@ -114,7 +115,7 @@ FindFragmentItemForAddressableCodeUnitIndex(const LayoutObject& query_root,
 }
 
 void GetCanvasRotation(void* context,
-                       unsigned,
+                       wtf_size_t,
                        Glyph,
                        gfx::Vector2dF,
                        float,
@@ -127,12 +128,12 @@ void GetCanvasRotation(void* context,
 
 float InlineSize(const FragmentItem& item,
                  StringView item_text,
-                 unsigned start_code_unit_offset,
-                 unsigned end_code_unit_offset) {
-  unsigned start_ifc_offset =
+                 wtf_size_t start_code_unit_offset,
+                 wtf_size_t end_code_unit_offset) {
+  wtf_size_t start_ifc_offset =
       item.StartOffset() +
       AdjustCodeUnitStartOffset(item_text, start_code_unit_offset);
-  unsigned end_ifc_offset =
+  wtf_size_t end_ifc_offset =
       item.StartOffset() +
       AdjustCodeUnitEndOffset(item_text, end_code_unit_offset);
   PhysicalRect r = item.LocalRect(item_text, start_ifc_offset, end_ifc_offset);
@@ -143,7 +144,7 @@ float InlineSize(const FragmentItem& item,
 
 std::tuple<const FragmentItem*, gfx::RectF> ScaledCharacterRectInContainer(
     const LayoutObject& query_root,
-    unsigned code_unit_index) {
+    wtf_size_t code_unit_index) {
   auto [item, item_text, start_ifc_offset, end_ifc_offset] =
       FindFragmentItemForAddressableCodeUnitIndex(query_root, code_unit_index);
   DCHECK(item);
@@ -159,7 +160,7 @@ std::tuple<const FragmentItem*, gfx::RectF> ScaledCharacterRectInContainer(
 
 enum class QueryPosition { kStart, kEnd };
 gfx::PointF StartOrEndPosition(const LayoutObject& query_root,
-                               unsigned index,
+                               wtf_size_t index,
                                QueryPosition pos) {
   auto [item, char_rect] = ScaledCharacterRectInContainer(query_root, index);
   DCHECK(item->IsSvgText());
@@ -200,18 +201,18 @@ gfx::PointF StartOrEndPosition(const LayoutObject& query_root,
 
 }  // namespace
 
-unsigned SvgTextQuery::NumberOfCharacters() const {
+wtf_size_t SvgTextQuery::NumberOfCharacters() const {
   auto [item_list, items] = FragmentItemsInLogicalOrder(query_root_);
 
-  unsigned addressable_code_unit_count = 0;
+  wtf_size_t addressable_code_unit_count = 0;
   for (const auto* item : item_list) {
     addressable_code_unit_count += item->Text(*items).length();
   }
   return addressable_code_unit_count;
 }
 
-float SvgTextQuery::SubStringLength(unsigned start_index,
-                                    unsigned length) const {
+float SvgTextQuery::SubStringLength(wtf_size_t start_index,
+                                    wtf_size_t length) const {
   if (length <= 0) {
     return 0.0f;
   }
@@ -219,14 +220,14 @@ float SvgTextQuery::SubStringLength(unsigned start_index,
 
   float total_length = 0.0f;
   // Starting addressable code unit index for the current FragmentItem.
-  unsigned character_index = 0;
-  const unsigned end_index = start_index + length;
+  wtf_size_t character_index = 0;
+  const wtf_size_t end_index = start_index + length;
   for (const auto* item : item_list) {
     if (end_index <= character_index) {
       break;
     }
     StringView item_text = item->Text(*items);
-    unsigned next_character_index = character_index + item_text.length();
+    wtf_size_t next_character_index = character_index + item_text.length();
     if ((character_index <= start_index &&
          start_index < next_character_index) ||
         (character_index < end_index && end_index <= next_character_index) ||
@@ -241,15 +242,15 @@ float SvgTextQuery::SubStringLength(unsigned start_index,
   return total_length;
 }
 
-gfx::PointF SvgTextQuery::StartPositionOfCharacter(unsigned index) const {
+gfx::PointF SvgTextQuery::StartPositionOfCharacter(wtf_size_t index) const {
   return StartOrEndPosition(query_root_, index, QueryPosition::kStart);
 }
 
-gfx::PointF SvgTextQuery::EndPositionOfCharacter(unsigned index) const {
+gfx::PointF SvgTextQuery::EndPositionOfCharacter(wtf_size_t index) const {
   return StartOrEndPosition(query_root_, index, QueryPosition::kEnd);
 }
 
-gfx::RectF SvgTextQuery::ExtentOfCharacter(unsigned index) const {
+gfx::RectF SvgTextQuery::ExtentOfCharacter(wtf_size_t index) const {
   auto [item, char_rect] = ScaledCharacterRectInContainer(query_root_, index);
   DCHECK(item->IsSvgText());
   if (item->IsHiddenDueToLayout()) {
@@ -262,7 +263,7 @@ gfx::RectF SvgTextQuery::ExtentOfCharacter(unsigned index) const {
   return char_rect;
 }
 
-float SvgTextQuery::RotationOfCharacter(unsigned index) const {
+float SvgTextQuery::RotationOfCharacter(wtf_size_t index) const {
   auto [item, item_text, start_ifc_offset, end_ifc_offset] =
       FindFragmentItemForAddressableCodeUnitIndex(query_root_, index);
   DCHECK(item);
@@ -324,7 +325,7 @@ int SvgTextQuery::CharacterNumberAtPosition(const gfx::PointF& position) const {
                     [](const FragmentItem* a, const FragmentItem* b) {
                       return a->StartOffset() < b->StartOffset();
                     });
-  unsigned addressable_code_unit_count = 0;
+  wtf_size_t addressable_code_unit_count = 0;
   for (const auto* item : item_list) {
     if (item == hit_item) {
       break;
@@ -342,7 +343,7 @@ int SvgTextQuery::CharacterNumberAtPosition(const gfx::PointF& position) const {
                            hit_item->Size())
           .ToLogical(transformed_point, {})
           .inline_offset;
-  unsigned offset_in_item =
+  wtf_size_t offset_in_item =
       hit_item->TextShapeResult()->CreateShapeResult()->OffsetForPosition(
           hit_item->ScaleInlineOffset(inline_offset));
   return addressable_code_unit_count + offset_in_item;

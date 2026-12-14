@@ -39,7 +39,7 @@ class SvgTextLayoutAttributesBuilder final {
   SvgInlineNodeData* CreateSvgInlineNodeData();
 
   // This function can be called after Build().
-  unsigned IfcTextContentOffsetAt(wtf_size_t index);
+  wtf_size_t IfcTextContentOffsetAt(wtf_size_t index);
 
  private:
   LayoutBlockFlow* block_flow_;
@@ -48,12 +48,12 @@ class SvgTextLayoutAttributesBuilder final {
   // A list of a pair of addressable character index and an
   // SvgCharacterData. This is named 'resolved' because this is
   // the outcome of '3. Resolve character positioning'.
-  Vector<std::pair<unsigned, SvgCharacterData>> resolved_;
+  Vector<std::pair<wtf_size_t, SvgCharacterData>> resolved_;
 
   // The result of Build().
   // A list of IFC text content offsets for the corresponding addressable
   // character index in resolved_.
-  Vector<unsigned> ifc_text_content_offsets_;
+  Vector<wtf_size_t> ifc_text_content_offsets_;
 
   // The result of Build().
   // A list of a pair of start addressable character index and end

@@ -263,8 +263,8 @@ void SvgTextLayoutAlgorithm::ResolveTextLength(
     const FragmentItemsBuilder::ItemWithOffsetList& items,
     const SvgTextContentRange& range,
     Vector<wtf_size_t>& resolved_descendant_node_starts) {
-  const unsigned i = range.start_index;
-  const unsigned j_plus_1 = range.end_index + 1;
+  const wtf_size_t i = range.start_index;
+  const wtf_size_t j_plus_1 = range.end_index + 1;
   auto* element = To<SVGTextContentElement>(range.layout_object->GetNode());
   const float text_length = ClampTo<float>(
       element->textLength()->CurrentValue()->Value(SVGLengthContext(element)) *
@@ -624,7 +624,7 @@ void SvgTextLayoutAlgorithm::PositionOnPath(
   // 1. Set index = 0.
   // 5. While index < count:
   // 5.3. Set index = index + 1.
-  for (unsigned index = 0; index < result_.size(); ++index) {
+  for (wtf_size_t index = 0; index < result_.size(); ++index) {
     auto& info = result_[index];
     // 5.1. If the character at index i is within a ‘textPath’ element and
     // corresponds to a typographic character, then:

@@ -15,10 +15,10 @@
 
 namespace blink {
 
-// This class wraps a sparse list, |Vector<std::pair<unsigned,
-// SvgCharacterData>>|, so that it looks to have SvgCharacterData for any index.
+// This class wraps a sparse list, `Vector<std::pair<wtf_size_t,
+// SvgCharacterData>>`, so that it looks to have SvgCharacterData for any index.
 //
-// For example, if |resolved| contains the following pairs:
+// For example, if `resolved` contains the following pairs:
 //     resolved[0]: (0, SvgCharacterData)
 //     resolved[1]: (10, SvgCharacterData)
 //     resolved[2]: (42, SvgCharacterData)
@@ -34,14 +34,14 @@ class ResolvedTextLayoutAttributesIterator final {
 
  public:
   explicit ResolvedTextLayoutAttributesIterator(
-      const Vector<std::pair<unsigned, SvgCharacterData>>& resolved)
+      const Vector<std::pair<wtf_size_t, SvgCharacterData>>& resolved)
       : resolved_(resolved) {}
   ResolvedTextLayoutAttributesIterator(
       const ResolvedTextLayoutAttributesIterator&) = delete;
   ResolvedTextLayoutAttributesIterator& operator=(
       const ResolvedTextLayoutAttributesIterator&) = delete;
 
-  const SvgCharacterData& AdvanceTo(unsigned addressable_index) {
+  const SvgCharacterData& AdvanceTo(wtf_size_t addressable_index) {
     if (index_ >= resolved_.size()) {
       return default_data_;
     }
@@ -65,7 +65,7 @@ class ResolvedTextLayoutAttributesIterator final {
   const SvgCharacterData default_data_;
   // Excluded for performance reasons: this iterator is short-lived, so BRP
   // ref-count churn would cost more than the protection is worth.
-  RAW_PTR_EXCLUSION const Vector<std::pair<unsigned, SvgCharacterData>>&
+  RAW_PTR_EXCLUSION const Vector<std::pair<wtf_size_t, SvgCharacterData>>&
       resolved_;
   wtf_size_t index_ = 0u;
 };
