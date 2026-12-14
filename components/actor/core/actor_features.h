@@ -228,6 +228,17 @@ BASE_DECLARE_FEATURE(kActorInterceptJavaScriptDialogs);
 // restrictive Content Security Policy. Checked in the renderer.
 BASE_DECLARE_FEATURE(kActorExecuteJsIsolatedWorldCsp);
 
+// When enabled, the isolated world that `ExecuteJsTool` runs scripts in
+// enforces Trusted Types (`require-trusted-types-for 'script';
+// trusted-types 'none';`), blocking raw string assignments to HTML/script DOM
+// sinks (such as `innerHTML` and `iframe.srcdoc`). Checked in the renderer.
+// Independent of `kActorExecuteJsIsolatedWorldCsp` for separate rollout and
+// rollback. Note: enabling `kActorExecuteJsIsolatedWorldCsp` without this flag
+// registers an isolated-world CSP that omits `require-trusted-types-for`, so
+// Blink bypasses host-page Trusted Types in the actor world instead of
+// inheriting them (unlike when both flags are disabled).
+BASE_DECLARE_FEATURE(kActorExecuteJsIsolatedWorldTrustedTypes);
+
 // Guards the new Actor Task invocation source completion metrics.
 BASE_DECLARE_FEATURE(kActorRecordInvocationSourceCompletionMetrics);
 
