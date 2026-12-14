@@ -12,9 +12,7 @@
 #import "base/functional/callback_helpers.h"
 #import "base/notimplemented.h"
 #import "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
-#import "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #import "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
-#import "components/autofill/core/browser/payments/bnpl_util.h"
 #import "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #import "components/autofill/core/browser/payments/credit_card_cvc_authenticator.h"
 #import "components/autofill/core/browser/payments/credit_card_otp_authenticator.h"
@@ -375,44 +373,7 @@ bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
   return false;
 }
 
-bool IOSWebViewPaymentsAutofillClient::OnPurchaseAmountExtracted(
-    base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-    std::optional<int64_t> extracted_amount,
-    bool is_amount_supported_by_any_issuer,
-    const std::optional<base::i18n::LanguageTag>& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  NOTREACHED();
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillProgress(
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillBnplIssuers(
-    base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-    const base::i18n::LanguageTag& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillBnplTos(
-    BnplTosModel bnpl_tos_model,
-    base::OnceClosure accept_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSWebViewPaymentsAutofillClient::ShowTouchToFillError(
-    const AutofillErrorDialogContext& context) {
-  return false;
-}
-
 void IOSWebViewPaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
-
-void IOSWebViewPaymentsAutofillClient::SetTouchToFillVisible(bool visible) {}
 
 PaymentsDataManager&
 IOSWebViewPaymentsAutofillClient::GetPaymentsDataManager() {

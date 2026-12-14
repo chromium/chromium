@@ -36,7 +36,6 @@
 #include "components/autofill/core/browser/metrics/payments/risk_data_metrics.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
-#include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #include "components/autofill/core/browser/payments/credit_card_cvc_authenticator.h"
 #include "components/autofill/core/browser/payments/credit_card_otp_authenticator.h"
@@ -98,16 +97,13 @@
 #include "chrome/browser/ui/android/autofill/card_expiration_date_fix_flow_view_android.h"
 #include "chrome/browser/ui/android/autofill/card_name_fix_flow_view_android.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/browser/ui/autofill/payments/android_bnpl_ui_delegate.h"
 #include "chrome/browser/ui/autofill/payments/android_payments_window_manager.h"
 #include "chrome/browser/ui/autofill/payments/offer_notification_controller_android.h"
-#include "components/autofill/core/browser/payments/android_bnpl_strategy.h"
 #include "components/autofill/core/browser/payments/autofill_save_iban_ui_info.h"
 #include "components/autofill/core/browser/ui/payments/card_expiration_date_fix_flow_view.h"
 #include "components/autofill/core/browser/ui/payments/card_name_fix_flow_view.h"
 #include "components/webauthn/android/internal_authenticator_android.h"
 #else  // !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/autofill/payments/desktop_bnpl_ui_delegate.h"
 #include "chrome/browser/ui/autofill/payments/desktop_payments_window_manager.h"
 #include "chrome/browser/ui/autofill/payments/filled_card_information_bubble_controller_impl.h"
 #include "chrome/browser/ui/autofill/payments/offer_notification_bubble_controller_impl.h"
@@ -119,7 +115,6 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promos_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "components/autofill/core/browser/payments/desktop_bnpl_strategy.h"
 #include "components/autofill/core/browser/ui/payments/omnibox_autofill_delegate.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 // TODO(crbug.com/407105162): Remove nogncheck when crbug.com/40147906 is fixed.
@@ -1030,95 +1025,9 @@ bool ChromePaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
 #endif
 }
 
-bool ChromePaymentsAutofillClient::OnPurchaseAmountExtracted(
-    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
-    std::optional<int64_t> extracted_amount,
-    bool is_amount_supported_by_any_issuer,
-    const std::optional<base::i18n::LanguageTag>& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-#if BUILDFLAG(IS_ANDROID)
-  return GetTouchToFillPaymentMethodController()->OnPurchaseAmountExtracted(
-      bnpl_issuer_contexts, extracted_amount, is_amount_supported_by_any_issuer,
-      app_locale, std::move(selected_issuer_callback),
-      std::move(cancel_callback));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillProgress(
-    base::OnceClosure cancel_callback) {
-#if BUILDFLAG(IS_ANDROID)
-  // TTF should already be shown, so pass nullptr for `view`.
-  return GetTouchToFillPaymentMethodController()->ShowProgressScreen(
-      /*view=*/nullptr, std::move(cancel_callback));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillBnplIssuers(
-    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
-    const base::i18n::LanguageTag& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-#if BUILDFLAG(IS_ANDROID)
-  return GetTouchToFillPaymentMethodController()->ShowBnplIssuers(
-      bnpl_issuer_contexts, app_locale, std::move(selected_issuer_callback),
-      std::move(cancel_callback));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillBnplTos(
-    BnplTosModel bnpl_tos_model,
-    base::OnceClosure accept_callback,
-    base::OnceClosure cancel_callback) {
-#if BUILDFLAG(IS_ANDROID)
-  return GetTouchToFillPaymentMethodController()->ShowBnplIssuerTos(
-      std::move(bnpl_tos_model), std::move(accept_callback),
-      std::move(cancel_callback));
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-bool ChromePaymentsAutofillClient::ShowTouchToFillError(
-    const AutofillErrorDialogContext& context) {
-#if BUILDFLAG(IS_ANDROID)
-  // Use temporary `AutofillErrorDialogControllerImpl` to get error title and
-  // description strings.
-  AutofillErrorDialogControllerImpl autofill_error_dialog_controller =
-      AutofillErrorDialogControllerImpl(std::move(context));
-
-  // TTF should already be shown, so pass nullptr for `view`.
-  return GetTouchToFillPaymentMethodController()->ShowErrorScreen(
-      /*view=*/nullptr, autofill_error_dialog_controller.GetTitle(),
-      autofill_error_dialog_controller.GetDescription());
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
 void ChromePaymentsAutofillClient::HideTouchToFillPaymentMethod() {
 #if BUILDFLAG(IS_ANDROID)
   GetTouchToFillPaymentMethodController()->Hide();
-#else
-  // Touch To Fill is not supported on Desktop.
-  NOTREACHED();
-#endif
-}
-
-void ChromePaymentsAutofillClient::SetTouchToFillVisible(bool visible) {
-#if BUILDFLAG(IS_ANDROID)
-  GetTouchToFillPaymentMethodController()->SetVisible(visible);
 #else
   // Touch To Fill is not supported on Desktop.
   NOTREACHED();
@@ -1231,28 +1140,6 @@ bool ChromePaymentsAutofillClient::IsTabModalPopup() const {
 #else
   return false;
 #endif  // !BUILDFLAG(IS_ANDROID)
-}
-
-BnplStrategy* ChromePaymentsAutofillClient::GetBnplStrategy() {
-  if (!bnpl_strategy_) {
-#if BUILDFLAG(IS_ANDROID)
-    bnpl_strategy_ = std::make_unique<AndroidBnplStrategy>();
-#else   // !BUILDFLAG(IS_ANDROID)
-    bnpl_strategy_ = std::make_unique<DesktopBnplStrategy>();
-#endif  // BUILDFLAG(IS_ANDROID)
-  }
-  return bnpl_strategy_.get();
-}
-
-BnplUiDelegate* ChromePaymentsAutofillClient::GetBnplUiDelegate() {
-  if (!bnpl_ui_delegate_) {
-#if BUILDFLAG(IS_ANDROID)
-    bnpl_ui_delegate_ = std::make_unique<AndroidBnplUiDelegate>(this);
-#else   // !BUILDFLAG(IS_ANDROID)
-    bnpl_ui_delegate_ = std::make_unique<DesktopBnplUiDelegate>(&client_.get());
-#endif  // BUILDFLAG(IS_ANDROID)
-  }
-  return bnpl_ui_delegate_.get();
 }
 
 WalletReminderNoticeManager*

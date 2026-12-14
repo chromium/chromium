@@ -9,7 +9,6 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
-#include "base/i18n/language_tag.h"
 #include "components/autofill/core/browser/payments/card_unmask_delegate.h"
 #include "components/autofill/core/browser/payments/multiple_request_payments_network_interface.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
@@ -24,7 +23,6 @@ namespace autofill {
 
 class AutofillProgressDialogController;
 enum class AutofillProgressUiType;
-class BnplIssuer;
 struct CardUnmaskChallengeOption;
 class CardUnmaskOtpInputDialogController;
 class CardUnmaskPromptController;
@@ -38,8 +36,6 @@ class WebViewAutofillClientIOS;
 
 namespace payments {
 
-struct BnplIssuerContext;
-struct BnplTosModel;
 class MandatoryReauthManager;
 
 // iOS WebView implementation of PaymentsAutofillClient. Owned by the
@@ -164,25 +160,7 @@ class IOSWebViewPaymentsAutofillClient : public PaymentsAutofillClient {
   bool ShowTouchToFillForAllLoyaltyCards(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
       std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  bool OnPurchaseAmountExtracted(
-      base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-      std::optional<int64_t> extracted_amount,
-      bool is_amount_supported_by_any_issuer,
-      const std::optional<base::i18n::LanguageTag>& app_locale,
-      base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillProgress(base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillBnplIssuers(
-      base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-      const base::i18n::LanguageTag& app_locale,
-      base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillError(const AutofillErrorDialogContext& context) override;
-  bool ShowTouchToFillBnplTos(BnplTosModel model,
-                              base::OnceClosure accept_callback,
-                              base::OnceClosure cancel_callback) override;
   void HideTouchToFillPaymentMethod() override;
-  void SetTouchToFillVisible(bool visible) override;
   PaymentsDataManager& GetPaymentsDataManager() final;
   payments::MandatoryReauthManager* GetOrCreatePaymentsMandatoryReauthManager()
       override;

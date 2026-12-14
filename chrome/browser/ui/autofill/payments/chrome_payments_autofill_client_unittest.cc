@@ -54,21 +54,22 @@
 #include "chrome/browser/ui/android/autofill/mock_autofill_message_controller.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_list.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
+#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_android.h"
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
-#include "components/autofill/core/browser/payments/android_bnpl_strategy.h"
 #include "components/autofill/core/browser/payments/autofill_save_card_ui_info.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
+#include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller_impl.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/feature_engagement/test/mock_tracker.h"
 #include "ui/android/window_android.h"
 #else  // !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/actions/chrome_action_id.h"
+#include "chrome/browser/ui/autofill/payments/chrome_payments_autofill_client_desktop.h"
 #include "chrome/browser/ui/autofill/payments/omnibox_autofill_page_action_controller.h"
 #include "chrome/browser/ui/autofill/payments/save_card_bubble_controller_impl.h"
 #include "chrome/browser/ui/page_action/test_support/mock_page_action_controller.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/ui_features.h"  // nogncheck
-#include "components/autofill/core/browser/payments/desktop_bnpl_strategy.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #endif                                      // BUILDFLAG(IS_ANDROID)
@@ -80,6 +81,7 @@ using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::Eq;
 using ::testing::Field;
+using ::testing::IsNull;
 using ::testing::Matcher;
 using ::testing::Ne;
 using ::testing::NotNull;
@@ -788,6 +790,57 @@ TEST_F(ChromePaymentsAutofillClientTest, OnPurchaseAmountExtracted) {
       /*cancel_callback=*/base::DoNothing());
 }
 
+TEST_F(ChromePaymentsAutofillClientTest, ShowTouchToFillBnplTos) {
+  MockTouchToFillPaymentMethodController* ttf_payment_method_controller =
+      InjectMockTouchToFillPaymentMethodController();
+  payments::BnplTosModel bnpl_tos_model;
+  bnpl_tos_model.issuer = test::GetTestUnlinkedBnplIssuer();
+
+  EXPECT_CALL(*ttf_payment_method_controller,
+              ShowBnplIssuerTos(bnpl_tos_model, _, _))
+      .WillOnce(Return(true));
+
+  EXPECT_TRUE(chrome_payments_client()->ShowTouchToFillBnplTos(
+      bnpl_tos_model, /*accept_callback=*/base::DoNothing(),
+      /*cancel_callback=*/base::DoNothing()));
+}
+
+TEST_F(ChromePaymentsAutofillClientTest, ShowTouchToFillProgress) {
+  MockTouchToFillPaymentMethodController* ttf_payment_method_controller =
+      InjectMockTouchToFillPaymentMethodController();
+
+  EXPECT_CALL(*ttf_payment_method_controller, ShowProgressScreen(IsNull(), _))
+      .WillOnce(Return(true));
+
+  EXPECT_TRUE(chrome_payments_client()->ShowTouchToFillProgress(
+      /*cancel_callback=*/base::DoNothing()));
+}
+
+TEST_F(ChromePaymentsAutofillClientTest, ShowTouchToFillError) {
+  MockTouchToFillPaymentMethodController* ttf_payment_method_controller =
+      InjectMockTouchToFillPaymentMethodController();
+  AutofillErrorDialogContext context =
+      AutofillErrorDialogContext::WithBnplPermanentOrTemporaryError(
+          /*is_permanent_error=*/true);
+  AutofillErrorDialogControllerImpl error_dialog_controller(context);
+
+  EXPECT_CALL(*ttf_payment_method_controller,
+              ShowErrorScreen(IsNull(), error_dialog_controller.GetTitle(),
+                              error_dialog_controller.GetDescription()))
+      .WillOnce(Return(true));
+
+  EXPECT_TRUE(chrome_payments_client()->ShowTouchToFillError(context));
+}
+
+TEST_F(ChromePaymentsAutofillClientTest, SetTouchToFillVisible) {
+  MockTouchToFillPaymentMethodController* ttf_payment_method_controller =
+      InjectMockTouchToFillPaymentMethodController();
+
+  EXPECT_CALL(*ttf_payment_method_controller, SetVisible(false));
+
+  chrome_payments_client()->SetTouchToFillVisible(false);
+}
+
 #else   // !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/410047802): Disable test on Linux TSan due to flakiness/issue.
@@ -1088,12 +1141,20 @@ TEST_F(ChromePaymentsAutofillClientOmniboxTest, HideOmniboxAutofillChip) {
 
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_ANDROID)
+using PlatformChromePaymentsAutofillClient =
+    payments::ChromePaymentsAutofillClientAndroid;
+#else
+using PlatformChromePaymentsAutofillClient =
+    payments::ChromePaymentsAutofillClientDesktop;
+#endif
+
 class TestPaymentsAutofillClientForWebContentsDestruction
-    : public payments::ChromePaymentsAutofillClient {
+    : public PlatformChromePaymentsAutofillClient {
  public:
   explicit TestPaymentsAutofillClientForWebContentsDestruction(
       ContentAutofillClient* client)
-      : payments::ChromePaymentsAutofillClient(client) {}
+      : PlatformChromePaymentsAutofillClient(client) {}
 
   void ClearWebContentsForTesting() { Observe(nullptr); }
 };

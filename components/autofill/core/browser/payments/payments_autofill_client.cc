@@ -4,7 +4,10 @@
 
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 
+#include "base/notreached.h"
 #include "build/buildflag.h"
+#include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
+#include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/virtual_card_enrollment_manager.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -53,6 +56,45 @@ PaymentsAutofillClient::UserProvidedCardSaveAndFillDetails::
 const AutofillOfferManager* PaymentsAutofillClient::GetAutofillOfferManager()
     const {
   return const_cast<PaymentsAutofillClient*>(this)->GetAutofillOfferManager();
+}
+
+bool PaymentsAutofillClient::OnPurchaseAmountExtracted(
+    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
+    std::optional<int64_t> extracted_amount,
+    bool is_amount_supported_by_any_issuer,
+    const std::optional<base::i18n::LanguageTag>& app_locale,
+    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
+    base::OnceClosure cancel_callback) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillProgress(
+    base::OnceClosure cancel_callback) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillBnplIssuers(
+    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
+    const base::i18n::LanguageTag& app_locale,
+    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
+    base::OnceClosure cancel_callback) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillBnplTos(
+    BnplTosModel bnpl_tos_model,
+    base::OnceClosure accept_callback,
+    base::OnceClosure cancel_callback) {
+  NOTREACHED();
+}
+
+bool PaymentsAutofillClient::ShowTouchToFillError(
+    const AutofillErrorDialogContext& context) {
+  NOTREACHED();
+}
+
+void PaymentsAutofillClient::SetTouchToFillVisible(bool visible) {
+  NOTREACHED();
 }
 
 const PaymentsDataManager& PaymentsAutofillClient::GetPaymentsDataManager()

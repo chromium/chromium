@@ -13,12 +13,10 @@
 #include "base/test/gmock_callback_support.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
-#include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_payment_method_delegate.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_strategy.h"
-#include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/credit_card_cvc_authenticator.h"
 #include "components/autofill/core/browser/payments/credit_card_otp_authenticator.h"
 #include "components/autofill/core/browser/payments/mandatory_reauth_manager.h"
@@ -394,44 +392,7 @@ bool TestPaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
   return false;
 }
 
-bool TestPaymentsAutofillClient::OnPurchaseAmountExtracted(
-    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
-    std::optional<int64_t> extracted_amount,
-    bool is_amount_supported_by_any_issuer,
-    const std::optional<base::i18n::LanguageTag>& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillProgress(
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillBnplIssuers(
-    base::span<const BnplIssuerContext> bnpl_issuer_contexts,
-    const base::i18n::LanguageTag& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillError(
-    const AutofillErrorDialogContext& context) {
-  return false;
-}
-
-bool TestPaymentsAutofillClient::ShowTouchToFillBnplTos(
-    BnplTosModel bnpl_tos_model,
-    base::OnceClosure accept_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
 void TestPaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
-
-void TestPaymentsAutofillClient::SetTouchToFillVisible(bool visible) {}
 
 PaymentsDataManager& TestPaymentsAutofillClient::GetPaymentsDataManager() {
   return client_->GetPersonalDataManager().payments_data_manager();

@@ -18,13 +18,11 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
-#import "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #import "components/autofill/core/browser/field_types.h"
 #import "components/autofill/core/browser/metrics/payments/credit_card_save_metrics.h"
 #import "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #import "components/autofill/core/browser/payments/autofill_save_card_delegate.h"
 #import "components/autofill/core/browser/payments/autofill_save_card_ui_info.h"
-#import "components/autofill/core/browser/payments/bnpl_util.h"
 #import "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #import "components/autofill/core/browser/payments/credit_card_cvc_authenticator.h"
 #import "components/autofill/core/browser/payments/credit_card_otp_authenticator.h"
@@ -561,44 +559,7 @@ bool IOSChromePaymentsAutofillClient::ShowTouchToFillForAllLoyaltyCards(
   return false;
 }
 
-bool IOSChromePaymentsAutofillClient::OnPurchaseAmountExtracted(
-    base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-    std::optional<int64_t> extracted_amount,
-    bool is_amount_supported_by_any_issuer,
-    const std::optional<base::i18n::LanguageTag>& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  NOTREACHED();
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillProgress(
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillBnplIssuers(
-    base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-    const base::i18n::LanguageTag& app_locale,
-    base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillBnplTos(
-    BnplTosModel model,
-    base::OnceClosure accept_callback,
-    base::OnceClosure cancel_callback) {
-  return false;
-}
-
-bool IOSChromePaymentsAutofillClient::ShowTouchToFillError(
-    const AutofillErrorDialogContext& context) {
-  return false;
-}
-
 void IOSChromePaymentsAutofillClient::HideTouchToFillPaymentMethod() {}
-
-void IOSChromePaymentsAutofillClient::SetTouchToFillVisible(bool visible) {}
 
 PaymentsDataManager& IOSChromePaymentsAutofillClient::GetPaymentsDataManager() {
   return client_->GetPersonalDataManager().payments_data_manager();

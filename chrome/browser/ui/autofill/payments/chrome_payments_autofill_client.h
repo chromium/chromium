@@ -11,7 +11,6 @@
 
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
-#include "base/i18n/language_tag.h"
 #include "base/memory/raw_ref.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
@@ -49,7 +48,6 @@ class AutofillOfferManager;
 enum class AutofillProgressUiType;
 class AutofillSaveCardBottomSheetBridge;
 class AutofillSaveIbanBottomSheetBridge;
-class BnplIssuer;
 class CardUnmaskAuthenticationSelectionDialogControllerImpl;
 struct CardUnmaskChallengeOption;
 class CardUnmaskOtpInputDialogControllerImpl;
@@ -73,10 +71,6 @@ class VirtualCardEnrollmentManager;
 
 namespace payments {
 
-struct BnplIssuerContext;
-class BnplStrategy;
-struct BnplTosModel;
-class BnplUiDelegate;
 class MandatoryReauthManager;
 class MultipleRequestPaymentsNetworkInterface;
 class PaymentsChurnedUsersManager;
@@ -221,25 +215,7 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
   bool ShowTouchToFillForAllLoyaltyCards(
       base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
       std::vector<LoyaltyCard> loyalty_cards_to_suggest) override;
-  bool OnPurchaseAmountExtracted(
-      base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-      std::optional<int64_t> extracted_amount,
-      bool is_amount_supported_by_any_issuer,
-      const std::optional<base::i18n::LanguageTag>& app_locale,
-      base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillProgress(base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillBnplIssuers(
-      base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
-      const base::i18n::LanguageTag& app_locale,
-      base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) override;
-  bool ShowTouchToFillError(const AutofillErrorDialogContext& context) override;
-  bool ShowTouchToFillBnplTos(BnplTosModel bnpl_tos_model,
-                              base::OnceClosure accept_callback,
-                              base::OnceClosure cancel_callback) override;
   void HideTouchToFillPaymentMethod() override;
-  void SetTouchToFillVisible(bool visible) override;
   PaymentsDataManager& GetPaymentsDataManager() final;
   std::unique_ptr<webauthn::InternalAuthenticator>
   CreateCreditCardInternalAuthenticator(AutofillDriver* driver) override;
@@ -255,8 +231,6 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
       CardSaveAndFillDialogCallback callback) override;
   void HideCreditCardSaveAndFillDialog() override;
   bool IsTabModalPopup() const override;
-  BnplStrategy* GetBnplStrategy() override;
-  BnplUiDelegate* GetBnplUiDelegate() override;
   WalletReminderNoticeManager* GetWalletReminderNoticeManager() override;
 #if !BUILDFLAG(IS_ANDROID)
   OmniboxAutofillDelegate* GetOmniboxAutofillDelegate() override;
@@ -394,16 +368,6 @@ class ChromePaymentsAutofillClient : public PaymentsAutofillClient,
   // turned off back. Initiated upon construction of `this`.
   std::unique_ptr<payments::PaymentsChurnedUsersManager>
       payments_churned_users_manager_;
-
-  // The BnplStrategy used to determine the next step in a BNPL flow depending
-  // on the platform.
-  // Lazily initialized: access only through `GetBnplStrategy()`.
-  std::unique_ptr<BnplStrategy> bnpl_strategy_;
-
-  // The BnplUiDelegate used to handle the UI in the BNPL flow depending on the
-  // platform.
-  // Lazily initialized: access only through `GetBnplUiDelegate()`.
-  std::unique_ptr<BnplUiDelegate> bnpl_ui_delegate_;
 
   // The WalletReminderNoticeManager used to orchestrate the Wallet Reminder
   // Notice flow. Lazily initialized: access only through

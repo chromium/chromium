@@ -707,14 +707,13 @@ class PaymentsAutofillClient : public RiskDataLoader {
       bool is_amount_supported_by_any_issuer,
       const std::optional<base::i18n::LanguageTag>& app_locale,
       base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) = 0;
+      base::OnceClosure cancel_callback);
 
   // Shows the BNPL progress screen, if possible, returning `true` on success.
   // Should be called only on Android if the feature is supported by the
   // platform. `cancel_callback` will be run if the screen is dismissed by the
-  // user. This function is not implemented on iOS and iOS WebView, and should
-  // not be used on those platforms.
-  virtual bool ShowTouchToFillProgress(base::OnceClosure cancel_callback) = 0;
+  // user.
+  virtual bool ShowTouchToFillProgress(base::OnceClosure cancel_callback);
 
   // Closes the Touch To Fill BNPL progress screen upon flow completion without
   // invoking `cancel_callback`. Should be called only on Android if the feature
@@ -727,27 +726,26 @@ class PaymentsAutofillClient : public RiskDataLoader {
   // application's current language and region code for localization.
   // `selected_issuer_callback` provides a one-time callback to be invoked when
   // an issuer is selected. `cancel_callback` provides a one-time callback to be
-  // invoked to reset the BNPL flow. This function is not implemented on iOS
-  // and iOS WebView, and should not be used on those platforms.
+  // invoked to reset the BNPL flow. Should be called only on Android if the
+  // feature is supported by the platform.
   virtual bool ShowTouchToFillBnplIssuers(
       base::span<const payments::BnplIssuerContext> bnpl_issuer_contexts,
       const base::i18n::LanguageTag& app_locale,
       base::OnceCallback<void(BnplIssuer)> selected_issuer_callback,
-      base::OnceClosure cancel_callback) = 0;
+      base::OnceClosure cancel_callback);
 
   // Shows the Touch To Fill surface with terms for linking a new BNPL issuer,
-  // if possible, returning `true` on success. This function is not implemented
-  // on iOS and iOS WebView, and should not be used on those platforms.
+  // if possible, returning `true` on success. Should be called only on Android
+  // if the feature is supported by the platform.
   virtual bool ShowTouchToFillBnplTos(payments::BnplTosModel bnpl_tos_model,
                                       base::OnceClosure accept_callback,
-                                      base::OnceClosure cancel_callback) = 0;
+                                      base::OnceClosure cancel_callback);
 
   // Shows the BNPL error screen, if possible, returning `true` on success.
   // Should be called only on Android if the feature is supported by the
   // platform. `context` will decide what strings are displayed for the title
   // and description.
-  virtual bool ShowTouchToFillError(
-      const AutofillErrorDialogContext& context) = 0;
+  virtual bool ShowTouchToFillError(const AutofillErrorDialogContext& context);
 
   // Hides the Touch To Fill surface for filling payment information if one is
   // currently shown. Should be called only if the feature is supported by the
@@ -756,7 +754,7 @@ class PaymentsAutofillClient : public RiskDataLoader {
 
   // Sets the Touch To Fill surface visibility to `visible`. Should be called
   // only if the feature is supported by the platform.
-  virtual void SetTouchToFillVisible(bool visible) = 0;
+  virtual void SetTouchToFillVisible(bool visible);
 
   // Return the `PaymentsDataManager` which is payments-specific version of
   // PersonalDataManager. It has two main responsibilities:
