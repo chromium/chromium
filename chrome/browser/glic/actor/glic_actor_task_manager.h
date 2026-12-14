@@ -16,6 +16,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service_proto_wrapper.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/glic/actor/glic_actor_flow_delegate.h"
 #include "chrome/browser/glic/actor/glic_actor_metrics.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -119,6 +120,7 @@ class GlicActorTaskManager {
   raw_ptr<Profile> profile_;
   raw_ptr<actor::ActorKeyedService> actor_keyed_service_;
   const raw_ref<GlicActorPolicyChecker> actor_policy_checker_;
+  GlicActorFlowDelegate actor_flow_delegate_;
   raw_ptr<GlicInstanceMetrics> instance_metrics_;
   raw_ptr<GlicSharingManagerInternal> sharing_manager_;
   bool last_notified_actuating_state_ = false;

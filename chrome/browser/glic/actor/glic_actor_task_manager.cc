@@ -271,6 +271,7 @@ void GlicActorClientSession::CreateTask(
   actor::ActorTaskOptions task_options;
   task_options.webui_task_options = std::move(options);
   task_options.delegate = GetWeakPtr();
+  task_options.flow_delegate = manager_->actor_flow_delegate_.GetWeakPtr();
   task_options.glic_initial_invocation_source =
       instance_metrics().initial_invocation_source();
   current_task_id_ = actor_keyed_service().CreateTaskWithOptions(

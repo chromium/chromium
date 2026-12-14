@@ -1117,6 +1117,7 @@ mojom("mojo_bindings") {
 source_set("unit_tests") {
   testonly = true
   sources = [
+    "actor/glic_actor_flow_delegate_unittest.cc",
     "common/observable_value_unittest.cc",
     "experimental_triggering/glic_experimental_triggering_converters_unittest.cc",
     "experimental_triggering/glic_experimental_triggering_coordinator_unittest.cc",

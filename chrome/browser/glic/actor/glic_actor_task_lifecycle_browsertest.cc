@@ -390,6 +390,11 @@ IN_PROC_BROWSER_TEST_F(GlicActorTaskLifecycleFunctionalBrowserTest,
   completion_subscription =
       CreateTaskCompletionSubscription(task_id, task_completion_state);
 
+  ActorTask* task = actor_keyed_service()->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_TRUE(task->ui_options().show_browser_ui);
+  EXPECT_TRUE(task->ui_options().show_in_task_activity_ui);
+
   ContinueJsTest();
 
   EXPECT_EQ(ActorTask::State::kFinished, task_completion_state.Get())

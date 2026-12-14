@@ -6,6 +6,8 @@ import("//build/config/ozone.gni")
 
 source_set("actor") {
   sources = [
+    "glic_actor_flow_delegate.cc",
+    "glic_actor_flow_delegate.h",
     "glic_actor_journal_handler.cc",
     "glic_actor_journal_handler.h",
     "glic_actor_metrics.cc",
