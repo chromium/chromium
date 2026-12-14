@@ -569,6 +569,9 @@ information.
     paint, `EffectPaintPropertyNode::IsInDrawableCanvasSubtree()` tracks
     whether an object is actually within a painted `[drawable]` subtree
     (excluding non-drawable canvas subtrees and top-layer elements).
+*   Direct children rendered in the top layer are excluded from static
+    positioning/blockification as canvas children since they are reparented to
+    LayoutView.
 
 ### Canvas Transform
 *   **Canvas transform**: `getElementTransform()` on `CanvasRenderingContext2D` returns
