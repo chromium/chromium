@@ -13,6 +13,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.ProfileDataCache;
 import org.chromium.chrome.browser.signin.services.SigninManager;
+import org.chromium.chrome.browser.ui.signin.SigninUtils;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.AddAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ExistingAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ItemType;
@@ -35,6 +36,7 @@ import java.util.List;
  */
 @NullMarked
 class AccountPickerMediator implements ProfileDataCache.Observer {
+    private final Context mContext;
     private final MVCListAdapter.ModelList mListModel;
     private final AccountPickerCoordinator.Listener mAccountPickerListener;
     private final ProfileDataCache mProfileDataCache;
@@ -47,6 +49,7 @@ class AccountPickerMediator implements ProfileDataCache.Observer {
             AccountPickerCoordinator.Listener listener,
             IdentityManager identityManager,
             SigninManager signinManager) {
+        mContext = context;
         mListModel = listModel;
         mAccountPickerListener = listener;
         mSigninManager = signinManager;
@@ -108,10 +111,16 @@ class AccountPickerMediator implements ProfileDataCache.Observer {
         }
 
         // Add an "add account" row
-        PropertyModel model =
-                AddAccountRowProperties.createModel(
-                        mAccountPickerListener::addAccount,
-                        /* isEnabled= */ mSigninManager.canAddAccount());
+        final PropertyModel model = AddAccountRowProperties.createModel(this::onAddAccountClicked);
         mListModel.add(new MVCListAdapter.ListItem(ItemType.ADD_ACCOUNT_ROW, model));
+    }
+
+    private void onAddAccountClicked() {
+        if (!mSigninManager.canAddAccount()) {
+            // The picker stays open, so that the user can still select an existing account.
+            SigninUtils.showCantAddAccountToast(mContext);
+            return;
+        }
+        mAccountPickerListener.addAccount();
     }
 }

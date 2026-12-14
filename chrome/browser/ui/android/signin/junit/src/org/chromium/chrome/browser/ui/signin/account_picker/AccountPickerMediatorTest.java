@@ -23,6 +23,7 @@ import org.mockito.quality.Strictness;
 import org.robolectric.ParameterizedRobolectricTestRunner;
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.shadows.ShadowToast;
 
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.test.BaseRobolectricTestRule;
@@ -32,6 +33,7 @@ import org.chromium.chrome.browser.profiles.FakeProfileAttributesStorage;
 import org.chromium.chrome.browser.profiles.ProfileAttributesStorage;
 import org.chromium.chrome.browser.signin.services.DisplayableProfileData;
 import org.chromium.chrome.browser.signin.services.SigninManager;
+import org.chromium.chrome.browser.ui.signin.R;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.AddAccountRowProperties;
 import org.chromium.chrome.browser.ui.signin.account_picker.AccountPickerProperties.ExistingAccountRowProperties;
 import org.chromium.chrome.test.util.browser.signin.AccountManagerTestRule;
@@ -88,7 +90,6 @@ public class AccountPickerMediatorTest {
                 SigninFeatures.MAKE_IDENTITY_MANAGER_SOURCE_OF_ACCOUNTS,
                 mIsIdentityManagerSourceOfAccounts);
         ProfileAttributesStorage.setInstanceForTesting(mProfileAttributesStorage);
-        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
     }
 
     @After
@@ -207,42 +208,23 @@ public class AccountPickerMediatorTest {
     }
 
     @Test
-    public void testAddAccountRowEnabledWhenAddingAllowed() {
+    public void testAddAccountShowsToastWhenAddingBlocked() {
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         mMediator = createMediator();
-
         // ACCOUNT1, ADD_ACCOUNT.
         Assert.assertEquals(2, mModelList.size());
-        Assert.assertTrue(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
-    }
-
-    @Test
-    public void testAddAccountRowDisabledWhenAddingBlocked() {
+        // The restriction is only checked when the row is tapped.
+        verify(mSigninManagerMock, never()).canAddAccount();
         when(mSigninManagerMock.canAddAccount()).thenReturn(false);
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        mMediator = createMediator();
 
-        // ACCOUNT1, ADD_ACCOUNT.
-        Assert.assertEquals(2, mModelList.size());
-        Assert.assertFalse(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
         mModelList.get(1).model.get(AddAccountRowProperties.ON_CLICK_LISTENER).onClick(null);
+
         verify(mListenerMock, never()).addAccount();
-    }
-
-    @Test
-    public void testAddAccountRowUpdatedWhenAccountListChanges() {
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
-        mMediator = createMediator();
-        Assert.assertTrue(mModelList.get(1).model.get(AddAccountRowProperties.IS_ENABLED));
-
-        // The restriction changed while the picker is shown. The row is re-evaluated when the
-        // account list is rebuilt.
-        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
-        mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
-
-        // ACCOUNT1, ACCOUNT2, ADD_ACCOUNT.
-        Assert.assertEquals(3, mModelList.size());
-        Assert.assertFalse(mModelList.get(2).model.get(AddAccountRowProperties.IS_ENABLED));
+        Assert.assertTrue(
+                ShadowToast.showedCustomToast(
+                        RuntimeEnvironment.getApplication()
+                                .getString(R.string.signin_cant_add_account_toast_message),
+                        R.id.toast_text));
     }
 
     private AccountPickerMediator createMediator() {
@@ -270,8 +252,9 @@ public class AccountPickerMediatorTest {
     private void checkItemForAddAccountRow(int position) {
         MVCListAdapter.ListItem item = mModelList.get(position);
         Assert.assertEquals(AccountPickerProperties.ItemType.ADD_ACCOUNT_ROW, item.type);
-        Assert.assertTrue(item.model.get(AddAccountRowProperties.IS_ENABLED));
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         item.model.get(AddAccountRowProperties.ON_CLICK_LISTENER).onClick(null);
         verify(mListenerMock).addAccount();
+        Assert.assertEquals(0, ShadowToast.shownToastCount());
     }
 }

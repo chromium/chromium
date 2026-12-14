@@ -9,14 +9,15 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
-import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import static org.chromium.base.test.transit.ViewElement.rootSpecOption;
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 
 import androidx.test.espresso.Espresso;
 import androidx.test.filters.LargeTest;
@@ -42,6 +43,7 @@ import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.RootSpec;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -123,7 +125,6 @@ public class AccountPickerDialogTest {
         CriteriaHelper.pollUiThread(activity::hasWindowFocus);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT1);
         mAccountManagerTestRule.addAccount(TestAccounts.ACCOUNT2);
-        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
     }
 
     @After
@@ -146,6 +147,7 @@ public class AccountPickerDialogTest {
     @Test
     @MediumTest
     public void testAddAccount() {
+        when(mSigninManagerMock.canAddAccount()).thenReturn(true);
         showDialog();
 
         verifyOptionsDisplayed();
@@ -155,20 +157,20 @@ public class AccountPickerDialogTest {
 
     @Test
     @MediumTest
-    public void testAddAccountRowDisabledWhenAddingBlocked() {
+    public void testAddAccountShowsToastWhenAddingBlocked() {
         when(mSigninManagerMock.canAddAccount()).thenReturn(false);
         showDialog();
 
         verifyOptionsDisplayed();
-        onView(withText(R.string.signin_add_account_to_device))
-                .inRoot(isDialog())
-                .check(matches(not(isEnabled())))
-                .perform(click());
+        onView(withText(R.string.signin_add_account_to_device)).inRoot(isDialog()).perform(click());
+
+        // This is a Toast, so need to use RootSpec.anyRoot().
+        waitForView(
+                withText(R.string.signin_cant_add_account_toast_message),
+                rootSpecOption(RootSpec.anyRoot()));
         verify(mListenerMock, never()).addAccount();
-        // The row says why it's disabled.
-        onView(withText(R.string.signin_add_account_to_device_disabled_by_administrator))
-                .inRoot(isDialog())
-                .check(matches(isDisplayed()));
+        // The dialog stays open, so that the user can still select an account.
+        verifyOptionsDisplayed();
     }
 
     @Test
@@ -213,19 +215,6 @@ public class AccountPickerDialogTest {
         verifyOptionsDisplayed();
         mRenderTestRule.render(
                 mCoordinator.getAccountPickerViewForTests(), "account_picker_dialog");
-    }
-
-    @Test
-    @LargeTest
-    @Feature("RenderTest")
-    public void testAccountPickerDialogViewWithAddAccountBlocked() throws IOException {
-        when(mSigninManagerMock.canAddAccount()).thenReturn(false);
-        showDialog();
-
-        verifyOptionsDisplayed();
-        mRenderTestRule.render(
-                mCoordinator.getAccountPickerViewForTests(),
-                "account_picker_dialog_add_account_blocked");
     }
 
     private void showDialog() {

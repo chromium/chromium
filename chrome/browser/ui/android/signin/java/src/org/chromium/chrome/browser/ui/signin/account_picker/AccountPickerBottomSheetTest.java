@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 
 import static org.chromium.base.test.transit.MoreViewMatchers.isDescendantOf;
 import static org.chromium.base.test.transit.ViewElement.displayingAtLeastOption;
-import static org.chromium.base.test.transit.ViewElement.expectDisabledOption;
+import static org.chromium.base.test.transit.ViewElement.rootSpecOption;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.ui.test.util.MockitoHelper.doCallback;
 import static org.chromium.ui.test.util.ViewUtils.clickOnClickableSpan;
@@ -92,6 +92,7 @@ import org.chromium.base.test.params.ParameterAnnotations.ClassParameter;
 import org.chromium.base.test.params.ParameterAnnotations.UseRunnerDelegate;
 import org.chromium.base.test.params.ParameterSet;
 import org.chromium.base.test.params.ParameterizedRunner;
+import org.chromium.base.test.transit.RootSpec;
 import org.chromium.base.test.transit.ViewPresence;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -576,28 +577,37 @@ public class AccountPickerBottomSheetTest {
 
     @Test
     @MediumTest
-    public void testAddAccountRowDisabledWhenAddingBlocked() {
+    public void testAddAccountShowsToastWhenAddingBlocked() {
         when(mSigninManagerMock.canAddAccount()).thenReturn(false);
-        final var accountConsistencyHistogram =
+        // With this, starting the add-account flow would call the delegate's addAccount().
+        when(mAccountPickerDelegateMock.canHandleAddAccount()).thenReturn(true);
+        // Neither histogram gets a record for the tap on the row.
+        final var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecords(
                                 "Signin.AccountConsistencyPromoAction",
                                 AccountConsistencyPromoAction.SHOWN)
+                        .expectIntRecords(
+                                "Signin.SigninFunnel.WebSignin",
+                                SigninFunnelEvent.BOTTOM_SHEET_SHOWN_WITH_ACCOUNT,
+                                SigninFunnelEvent.CHOOSE_OTHER_ACCOUNT_CLICKED,
+                                SigninFunnelEvent.ACCOUNT_PICKER_SHOWN)
                         .build();
         buildAndShowCollapsedThenExpandedBottomSheet();
 
         // isDisplayed() disambiguates from the same text in a hidden ViewFlipper child.
-        // expectDisabledOption() waits for the row and checks that it's disabled.
-        waitForView(
-                        allOf(withText(R.string.signin_add_account_to_device), isDisplayed()),
-                        expectDisabledOption())
-                .click();
+        waitForView(withText(R.string.signin_add_account_to_device), isDisplayed()).click();
 
-        // A tap on the disabled row doesn't start the add-account flow.
-        accountConsistencyHistogram.assertExpected();
-        // The row says why it's disabled.
-        onView(withText(R.string.signin_add_account_to_device_disabled_by_administrator))
-                .check(matches(isDisplayed()));
+        // This is a Toast, so need to use RootSpec.anyRoot().
+        waitForView(
+                withText(R.string.signin_cant_add_account_toast_message),
+                rootSpecOption(RootSpec.anyRoot()));
+        // The add-account flow isn't started.
+        histogramWatcher.assertExpected();
+        verify(mAccountPickerDelegateMock, never()).addAccount();
+        // The account list stays open, so that the user can still select an account.
+        waitForView(withText(TestAccounts.ACCOUNT1.getFullName()));
+        waitForView(withText(R.string.signin_add_account_to_device));
     }
 
     @Test

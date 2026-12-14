@@ -26,26 +26,13 @@ class AccountPickerProperties {
         static final PropertyModel.ReadableObjectPropertyKey<OnClickListener> ON_CLICK_LISTENER =
                 new PropertyModel.ReadableObjectPropertyKey<>("on_click_listener");
 
-        /**
-         * Whether the row can be tapped. False when {@code SigninManager.canAddAccount()} is false.
-         */
-        static final PropertyModel.ReadableBooleanPropertyKey IS_ENABLED =
-                new PropertyModel.ReadableBooleanPropertyKey("is_enabled");
-
-        static final PropertyKey[] ALL_KEYS = new PropertyKey[] {ON_CLICK_LISTENER, IS_ENABLED};
+        static final PropertyKey[] ALL_KEYS = new PropertyKey[] {ON_CLICK_LISTENER};
 
         private AddAccountRowProperties() {}
 
-        static PropertyModel createModel(Runnable runnableAddAccount, boolean isEnabled) {
+        static PropertyModel createModel(Runnable runnableAddAccount) {
             return new PropertyModel.Builder(ALL_KEYS)
-                    // A disabled row also ignores the clicks that don't come from a tap, for
-                    // example from an accessibility service.
-                    .with(
-                            ON_CLICK_LISTENER,
-                            v -> {
-                                if (isEnabled) runnableAddAccount.run();
-                            })
-                    .with(IS_ENABLED, isEnabled)
+                    .with(ON_CLICK_LISTENER, v -> runnableAddAccount.run())
                     .build();
         }
     }
@@ -88,7 +75,7 @@ class AccountPickerProperties {
 
         /**
          * Item type for models created with {@link AddAccountRowProperties#createModel} and use
-         * {@link AddAccountRowViewBinder} for view setup.
+         * {@link AccountPickerCoordinator} for view setup.
          */
         int ADD_ACCOUNT_ROW = 2;
     }
