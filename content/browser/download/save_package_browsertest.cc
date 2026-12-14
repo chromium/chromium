@@ -4,13 +4,23 @@
 
 #include "content/browser/download/save_package.h"
 
+#include <string>
+
 #include "base/command_line.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/threading/thread_restrictions.h"
+#include "build/build_config.h"
+#include "components/download/public/common/download_features.h"
+#include "components/download/public/common/download_item.h"
+#include "components/download/public/common/download_task_runner.h"
 #include "content/browser/download/download_manager_impl.h"
 #include "content/browser/download/save_item.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -33,6 +43,14 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include <optional>
+
+#include "base/test/file_path_reparse_point_win.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 namespace content {
 
@@ -171,6 +189,33 @@ class SavePackageBrowserTest : public ContentBrowserTest {
     *dir = save_dir_.GetPath().AppendASCII(prefix + "_files");
   }
 
+  void FlushDownloadTaskRunner() {
+    base::RunLoop flush_loop;
+    download::GetDownloadTaskRunner()->PostTaskAndReply(
+        FROM_HERE, base::DoNothing(), flush_loop.QuitClosure());
+    flush_loop.Run();
+  }
+
+  void SavePageAndWait(const base::FilePath& full_file_name,
+                       const base::FilePath& dir,
+                       SavePageType save_page_type,
+                       download::DownloadItem::DownloadState expected_state) {
+    auto* download_manager = static_cast<DownloadManagerImpl*>(
+        shell()->web_contents()->GetBrowserContext()->GetDownloadManager());
+    base::RunLoop run_loop;
+    SavePackageFinishedObserver finished_observer(download_manager,
+                                                  run_loop.QuitClosure());
+    ASSERT_TRUE(
+        shell()->web_contents()->SavePage(full_file_name, dir, save_page_type));
+    run_loop.Run();
+    FlushDownloadTaskRunner();
+
+    DownloadManager::DownloadVector downloads;
+    download_manager->GetAllDownloads(&downloads);
+    ASSERT_FALSE(downloads.empty());
+    EXPECT_EQ(expected_state, downloads.back()->GetState());
+  }
+
   // Start a SavePackage download and then cancels it. If |remove_download| is
   // true, the download item will be removed while page is being saved.
   // Otherwise, the download item will be canceled.
@@ -304,6 +349,358 @@ IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest, Reload) {
                                                   false /* check_for_repost */);
   download_manager->SetDelegate(old_delegate);
 }
+
+#if BUILDFLAG(IS_POSIX)
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsLiveDestinationSymlink) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+
+  base::FilePath live_target = external_dir.GetPath().AppendASCII("live.txt");
+  ASSERT_TRUE(base::WriteFile(live_target, "initial_content"));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("live_link", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateSymbolicLink(live_target, full_file_name));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_ONLY_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  // Rejecting the save before renaming leaves the pre-existing symlink intact
+  // without modifying its target.
+  EXPECT_TRUE(base::IsLink(full_file_name));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(live_target, &content));
+  EXPECT_EQ("initial_content", content);
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsDanglingDestinationSymlink) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+
+  base::FilePath dangling_target =
+      external_dir.GetPath().AppendASCII("dangling.txt");
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("dangling_link", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateSymbolicLink(dangling_target, full_file_name));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_ONLY_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_TRUE(base::IsLink(full_file_name));
+  EXPECT_FALSE(base::PathExists(dangling_target));
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsSymlinkResourceDir) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath external_sub_dir =
+      external_dir.GetPath().AppendASCII("external_sub");
+  ASSERT_TRUE(base::CreateDirectory(external_sub_dir));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("complete_link", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateSymbolicLink(external_sub_dir, dir));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_TRUE(base::IsLink(dir));
+  EXPECT_TRUE(base::IsDirectoryEmpty(external_sub_dir));
+  EXPECT_FALSE(base::PathExists(full_file_name));
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsSubresourceSymlink) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath victim_file =
+      external_dir.GetPath().AppendASCII("subresource_victim.txt");
+  ASSERT_TRUE(base::WriteFile(victim_file, "victim_content"));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("subresource_link", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  base::FilePath subresource_symlink = dir.AppendASCII("title1.html");
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_file, subresource_symlink));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_TRUE(base::IsLink(subresource_symlink));
+  EXPECT_FALSE(base::PathExists(full_file_name));
+  EXPECT_FALSE(base::PathExists(dir.AppendASCII("image.jpg")));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(victim_file, &content));
+  EXPECT_EQ("victim_content", content);
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageCompleteHtmlRejectsDestinationSymlink) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath victim_file =
+      external_dir.GetPath().AppendASCII("complete_victim.txt");
+  ASSERT_TRUE(base::WriteFile(victim_file, "victim_content"));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("complete_dest_link", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateSymbolicLink(victim_file, full_file_name));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_FALSE(base::PathExists(dir));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(victim_file, &content));
+  EXPECT_EQ("victim_content", content);
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsFileAsResourceDir) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("file_as_dir", &full_file_name, &dir);
+  ASSERT_TRUE(base::WriteFile(dir, "not_a_directory"));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_FALSE(base::PathExists(full_file_name));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(dir, &content));
+  EXPECT_EQ("not_a_directory", content);
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePagePreservesPreExistingMainFileOnResourceDirError) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("preserve_existing_main", &full_file_name, &dir);
+  ASSERT_TRUE(base::WriteFile(full_file_name, "existing_main_content"));
+  ASSERT_TRUE(base::WriteFile(dir, "not_a_directory"));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  std::string main_content;
+  ASSERT_TRUE(base::ReadFileToString(full_file_name, &main_content));
+  EXPECT_EQ("existing_main_content", main_content);
+  std::string dir_content;
+  ASSERT_TRUE(base::ReadFileToString(dir, &dir_content));
+  EXPECT_EQ("not_a_directory", dir_content);
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsParentReferencePath) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath existing_file = save_dir_.GetPath().AppendASCII("escape.htm");
+  ASSERT_TRUE(base::WriteFile(existing_file, "keep_intact"));
+  base::FilePath subdir = save_dir_.GetPath().AppendASCII("subdir");
+  ASSERT_TRUE(base::CreateDirectory(subdir));
+
+  base::FilePath traversal_file =
+      subdir.AppendASCII("..").AppendASCII("escape.htm");
+  base::FilePath dir = subdir.AppendASCII("escape_files");
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(traversal_file, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_FALSE(base::PathExists(dir));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(existing_file, &content));
+  EXPECT_EQ("keep_intact", content);
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest, SavePageCompleteHtmlSucceeds) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("normal_save", &full_file_name, &dir);
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::COMPLETE));
+
+  EXPECT_TRUE(base::PathExists(full_file_name));
+  EXPECT_TRUE(base::DirectoryExists(dir));
+  EXPECT_TRUE(base::PathExists(dir.AppendASCII("image.jpg")));
+  EXPECT_TRUE(base::PathExists(dir.AppendASCII("title1.html")));
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRollsBackSubresourcesOnMidLoopFailure) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("mid_loop_rollback", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  // Pre-create a regular subdirectory at `title1.html` so the pre-scan passes,
+  // `image.jpg` (sorted before `title1.html`) renames first, and renaming
+  // `title1.html` fails mid-loop, exercising rollback of `image.jpg`.
+  base::FilePath blocking_subdir = dir.AppendASCII("title1.html");
+  ASSERT_TRUE(base::CreateDirectory(blocking_subdir));
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_FALSE(base::PathExists(full_file_name));
+  EXPECT_TRUE(base::DirectoryExists(blocking_subdir));
+  EXPECT_FALSE(base::PathExists(dir.AppendASCII("image.jpg")));
+}
+
+class SavePackageSymlinkFeatureDisabledBrowserTest
+    : public SavePackageBrowserTest {
+ public:
+  SavePackageSymlinkFeatureDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(
+        download::features::kPreventDownloadSymlinkTraversal);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(SavePackageSymlinkFeatureDisabledBrowserTest,
+                       SavePageCompleteHtmlSucceedsWithFeatureDisabled) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("feature_disabled_save", &full_file_name, &dir);
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::COMPLETE));
+
+  EXPECT_TRUE(base::PathExists(full_file_name));
+  EXPECT_TRUE(base::DirectoryExists(dir));
+  EXPECT_TRUE(base::PathExists(dir.AppendASCII("image.jpg")));
+  EXPECT_TRUE(base::PathExists(dir.AppendASCII("title1.html")));
+}
+
+#if BUILDFLAG(IS_WIN)
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsResourceDirJunction) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath external_sub_dir =
+      external_dir.GetPath().AppendASCII("external_sub");
+  ASSERT_TRUE(base::CreateDirectory(external_sub_dir));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("junction_complete", &full_file_name, &dir);
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  std::optional<base::test::FilePathReparsePoint> reparse_point =
+      base::test::FilePathReparsePoint::Create(dir, external_sub_dir);
+  ASSERT_TRUE(reparse_point.has_value());
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_TRUE(base::IsDirectoryEmpty(external_sub_dir));
+  EXPECT_FALSE(base::PathExists(full_file_name));
+}
+
+IN_PROC_BROWSER_TEST_F(SavePackageBrowserTest,
+                       SavePageRejectsDestinationSymlinkWin) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(NavigateToURL(
+      shell(), embedded_test_server()->GetURL("/page_with_iframe.html")));
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath victim_file =
+      external_dir.GetPath().AppendASCII("win_victim.txt");
+  ASSERT_TRUE(base::WriteFile(victim_file, "victim_content"));
+
+  base::FilePath full_file_name, dir;
+  GetDestinationPaths("win_dest_link", &full_file_name, &dir);
+  if (!::CreateSymbolicLinkW(full_file_name.value().c_str(),
+                             victim_file.value().c_str(),
+                             SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
+    const DWORD err = ::GetLastError();
+    if (err == ERROR_PRIVILEGE_NOT_HELD) {
+      GTEST_SKIP() << "Creating symlinks requires elevated privileges or "
+                      "Developer Mode on Windows.";
+    }
+    FAIL() << "CreateSymbolicLinkW failed with error " << err;
+  }
+
+  ASSERT_NO_FATAL_FAILURE(SavePageAndWait(full_file_name, dir,
+                                          SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
+                                          download::DownloadItem::CANCELLED));
+
+  EXPECT_FALSE(base::PathExists(dir));
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(victim_file, &content));
+  EXPECT_EQ("victim_content", content);
+}
+#endif  // BUILDFLAG(IS_WIN)
 
 class SavePackageSitePerProcessBrowserTest : public ContentBrowserTest {
  public:

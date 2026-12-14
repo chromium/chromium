@@ -4,16 +4,25 @@
 
 #include "content/browser/download/save_file_manager.h"
 
+#include <algorithm>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/feature_list.h"
+#include "base/files/file.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "build/build_config.h"
+#include "components/download/public/common/download_features.h"
+#include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_task_runner.h"
+#include "components/download/public/common/download_utils.h"
 #include "content/browser/data_url_loader_factory.h"
 #include "content/browser/download/save_file.h"
 #include "content/browser/download/save_package.h"
@@ -48,12 +57,297 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(IS_POSIX)
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+
+#include "base/files/scoped_file.h"
+#include "base/posix/eintr_wrapper.h"
+#include "base/threading/scoped_blocking_call.h"
+#include "components/download/public/common/download_file_utils.h"
+#elif BUILDFLAG(IS_WIN)
+#include "base/types/expected.h"
+#include "base/win/scoped_handle.h"
+#include "base/win/windows_types.h"
+#include "content/browser/download/save_file_manager_win.h"
+#endif  // BUILDFLAG(IS_POSIX)
+
 namespace content {
 
 namespace {
 
 // Pointer to the singleton SaveFileManager instance.
 static SaveFileManager* g_save_file_manager = nullptr;
+
+// Pins the final-component (leaf) `<basename>_files` resource directory during
+// `RenameAllFiles()` so the leaf directory itself cannot be a symlink or NTFS
+// junction or be replaced with one mid-rename. Intermediate/ancestor directory
+// links are outside this leaf-pinning check.
+class PinnedResourceDir {
+ public:
+  enum class OpenResult {
+    kFailed,
+    kOpenedExisting,
+    kCreatedNew,
+  };
+
+  PinnedResourceDir() = default;
+  PinnedResourceDir(const PinnedResourceDir&) = delete;
+  PinnedResourceDir& operator=(const PinnedResourceDir&) = delete;
+
+  OpenResult OpenOrCreate(const base::FilePath& dir) {
+    if (dir.ReferencesParent()) {
+      return OpenResult::kFailed;
+    }
+    PinResult result = TryPinExisting(dir);
+    if (result == PinResult::kPinned) {
+      return OpenResult::kOpenedExisting;
+    }
+    if (result != PinResult::kNotFound) {
+      return OpenResult::kFailed;
+    }
+    // Use `NativeFileUtil::CreateDirectory()` instead of
+    // `base::CreateDirectory()` to set the correct permissions on ChromeOS.
+    if (storage::NativeFileUtil::CreateDirectory(dir, /*exclusive=*/false,
+                                                 /*recursive=*/true) !=
+        base::File::FILE_OK) {
+      return OpenResult::kFailed;
+    }
+    return TryPinExisting(dir) == PinResult::kPinned ? OpenResult::kCreatedNew
+                                                     : OpenResult::kFailed;
+  }
+
+#if BUILDFLAG(IS_POSIX)
+  bool is_valid() const { return fd_.is_valid(); }
+  int fd() const { return fd_.get(); }
+#elif BUILDFLAG(IS_WIN)
+  bool is_valid() const { return handle_.is_valid(); }
+  HANDLE handle() const { return handle_.get(); }
+#endif  // BUILDFLAG(IS_POSIX)
+
+ private:
+  enum class PinResult { kPinned, kNotFound, kFailed };
+
+  PinResult TryPinExisting(const base::FilePath& dir) {
+#if BUILDFLAG(IS_POSIX)
+    base::ScopedBlockingCall scoped_blocking_call(
+        FROM_HERE, base::BlockingType::MAY_BLOCK);
+#if BUILDFLAG(IS_MAC)
+    constexpr int kOpenFlags = O_SEARCH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+#else
+    constexpr int kOpenFlags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+#endif  // BUILDFLAG(IS_MAC)
+    fd_.reset(HANDLE_EINTR(open(dir.value().c_str(), kOpenFlags)));
+    if (!fd_.is_valid()) {
+      return errno == ENOENT ? PinResult::kNotFound : PinResult::kFailed;
+    }
+    return PinResult::kPinned;
+#elif BUILDFLAG(IS_WIN)
+    base::expected<base::win::ScopedHandle, WinPinDirectoryError> pinned =
+        TryPinSaveResourceDirectoryWin(dir);
+    if (pinned.has_value()) {
+      handle_ = std::move(pinned).value();
+      return PinResult::kPinned;
+    }
+    return pinned.error() == WinPinDirectoryError::kNotFound
+               ? PinResult::kNotFound
+               : PinResult::kFailed;
+#else
+    if (!base::PathExists(dir)) {
+      return PinResult::kNotFound;
+    }
+    return (base::DirectoryExists(dir) && !base::IsLink(dir))
+               ? PinResult::kPinned
+               : PinResult::kFailed;
+#endif  // BUILDFLAG(IS_POSIX)
+  }
+
+#if BUILDFLAG(IS_POSIX)
+  base::ScopedFD fd_;
+#elif BUILDFLAG(IS_WIN)
+  base::win::ScopedHandle handle_;
+#endif  // BUILDFLAG(IS_POSIX)
+};
+
+bool IsUnsafeDestinationPath(const base::FilePath& final_name) {
+  if (final_name.ReferencesParent()) {
+    return true;
+  }
+#if BUILDFLAG(IS_WIN)
+  return IsUnsafeSaveDestinationWin(final_name);
+#else
+  return base::IsLink(final_name.EndsWithSeparator()
+                          ? final_name.StripTrailingSeparators()
+                          : final_name);
+#endif  // BUILDFLAG(IS_WIN)
+}
+
+bool RenameSingleSaveFile(SaveFile* save_file,
+                          const base::FilePath& final_name,
+                          bool in_resource_dir,
+                          const PinnedResourceDir& pinned_resource_dir) {
+  if (final_name.ReferencesParent()) {
+    return false;
+  }
+#if BUILDFLAG(IS_POSIX)
+  const bool is_content_uri =
+#if BUILDFLAG(IS_ANDROID)
+      final_name.IsContentUri();
+#else
+      false;
+#endif  // BUILDFLAG(IS_ANDROID)
+  if (!is_content_uri) {
+    const base::FilePath staged_path = save_file->FullPath();
+    if (staged_path == final_name) {
+      return true;
+    }
+    // Bypassing `save_file->Rename()` is safe here because `SaveCompleted()`
+    // already called `Finish()` and `Detach()`, and `RenameAllFiles()`
+    // immediately erases `save_file` from `save_file_map_`.
+    base::ScopedBlockingCall scoped_blocking_call(
+        FROM_HERE, base::BlockingType::MAY_BLOCK);
+    if (in_resource_dir) {
+      if (final_name.EndsWithSeparator() || !pinned_resource_dir.is_valid()) {
+        return false;
+      }
+      return download::ReplaceFileWithPermissionsInDir(
+          staged_path, pinned_resource_dir.fd(), final_name.BaseName(),
+          /*reject_existing_symlink=*/true);
+    }
+    base::CreateDirectory(final_name.DirName());
+    return download::ReplaceFileWithPermissions(
+        staged_path, final_name, /*reject_existing_symlink=*/true);
+  }
+  return save_file->Rename(final_name) ==
+         download::DOWNLOAD_INTERRUPT_REASON_NONE;
+#elif BUILDFLAG(IS_WIN)
+  const base::FilePath staged_path = save_file->FullPath();
+  if (staged_path == final_name) {
+    return true;
+  }
+  // Bypassing `save_file->Rename()` is safe here because `SaveCompleted()`
+  // already called `Finish()` and `Detach()`, and `RenameAllFiles()`
+  // immediately erases `save_file` from `save_file_map_`.
+  if (in_resource_dir) {
+    if (final_name.EndsWithSeparator() || !pinned_resource_dir.is_valid()) {
+      return false;
+    }
+    return ReplaceSaveFileInDirWin(staged_path, pinned_resource_dir.handle(),
+                                   final_name.BaseName());
+  }
+  return ReplaceSaveFileWin(staged_path, final_name);
+#else
+  if (IsUnsafeDestinationPath(final_name)) {
+    return false;
+  }
+  return save_file->Rename(final_name) ==
+         download::DOWNLOAD_INTERRUPT_REASON_NONE;
+#endif  // BUILDFLAG(IS_POSIX)
+}
+
+struct RenameItem {
+  SaveItemId save_item_id;
+  base::FilePath final_name;
+  bool in_resource_dir;
+};
+
+std::vector<RenameItem> BuildOrderedRenameItems(
+    const FinalNamesMap& final_names,
+    const base::FilePath& clean_resource_dir) {
+  std::vector<RenameItem> ordered_items;
+  ordered_items.reserve(final_names.size());
+  for (const auto& [save_item_id, final_name] : final_names) {
+    const bool in_resource_dir = !clean_resource_dir.empty() &&
+                                 final_name.DirName() == clean_resource_dir;
+    ordered_items.push_back({save_item_id, final_name, in_resource_dir});
+  }
+  std::sort(ordered_items.begin(), ordered_items.end(),
+            [](const RenameItem& a, const RenameItem& b) {
+              if (a.in_resource_dir != b.in_resource_dir) {
+                return a.in_resource_dir;
+              }
+              return a.final_name.value() < b.final_name.value();
+            });
+  return ordered_items;
+}
+
+bool AreDestinationsSafe(const FinalNamesMap& final_names,
+                         const base::FilePath& clean_resource_dir,
+                         bool check_resource_dir_items) {
+  for (const auto& [save_item_id, final_name] : final_names) {
+    if (final_name.ReferencesParent()) {
+      return false;
+    }
+    const bool in_resource_dir = !clean_resource_dir.empty() &&
+                                 final_name.DirName() == clean_resource_dir;
+    if (in_resource_dir == check_resource_dir_items &&
+        IsUnsafeDestinationPath(final_name)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void RollbackRenamedSubresources(
+    const std::vector<base::FilePath>& renamed_subresources,
+    const PinnedResourceDir& pinned_resource_dir) {
+  for (const base::FilePath& subresource_path : renamed_subresources) {
+#if BUILDFLAG(IS_POSIX)
+    if (pinned_resource_dir.is_valid()) {
+      base::ScopedBlockingCall scoped_blocking_call(
+          FROM_HERE, base::BlockingType::MAY_BLOCK);
+      unlinkat(pinned_resource_dir.fd(),
+               subresource_path.BaseName().value().c_str(), 0);
+      continue;
+    }
+#elif BUILDFLAG(IS_WIN)
+    if (pinned_resource_dir.is_valid()) {
+      DeleteSaveFileInDirNoFollowWin(pinned_resource_dir.handle(),
+                                     subresource_path.BaseName());
+      continue;
+    }
+#endif  // BUILDFLAG(IS_POSIX)
+    download::DeleteDownloadedFile(subresource_path);
+  }
+}
+
+bool RenameOrderedSaveFiles(
+    absl::flat_hash_map<SaveItemId, std::unique_ptr<SaveFile>>& save_file_map,
+    const FinalNamesMap& final_names,
+    const base::FilePath& clean_resource_dir,
+    const PinnedResourceDir& pinned_resource_dir) {
+  const std::vector<RenameItem> ordered_items =
+      BuildOrderedRenameItems(final_names, clean_resource_dir);
+  std::vector<base::FilePath> renamed_subresources;
+  renamed_subresources.reserve(ordered_items.size());
+  bool all_renamed = true;
+  for (const auto& item : ordered_items) {
+    auto it = save_file_map.find(item.save_item_id);
+    if (it == save_file_map.end()) {
+      continue;
+    }
+    SaveFile* save_file = it->second.get();
+    CHECK(!save_file->InProgress());
+    const bool renamed =
+        all_renamed &&
+        RenameSingleSaveFile(save_file, item.final_name, item.in_resource_dir,
+                             pinned_resource_dir);
+    if (renamed) {
+      if (item.in_resource_dir) {
+        renamed_subresources.push_back(item.final_name);
+      }
+    } else {
+      all_renamed = false;
+      download::DeleteDownloadedFile(save_file->FullPath());
+    }
+    save_file_map.erase(it);
+  }
+  if (!all_renamed) {
+    RollbackRenamedSubresources(renamed_subresources, pinned_resource_dir);
+  }
+  return all_renamed;
+}
 
 }  // namespace
 
@@ -597,6 +891,41 @@ void SaveFileManager::ClearURLLoader(SaveItemId save_item_id) {
     url_loader_helpers_.erase(url_loader_iter);
 }
 
+void SaveFileManager::RenameAllFilesLegacy(const FinalNamesMap& final_names,
+                                           const base::FilePath& resource_dir) {
+  // TODO(crbug.com/533127987): Remove legacy fallback once
+  // `kPreventDownloadSymlinkTraversal` is launched.
+  if (!resource_dir.empty() && !base::PathExists(resource_dir)) {
+    // Use `NativeFileUtil::CreateDirectory()` instead of
+    // `base::CreateDirectory()` to set the correct permissions on ChromeOS.
+    storage::NativeFileUtil::CreateDirectory(resource_dir, /*exclusive=*/false,
+                                             /*recursive=*/true);
+  }
+
+  for (const auto& [save_item_id, final_name] : final_names) {
+    auto it = save_file_map_.find(save_item_id);
+    if (it != save_file_map_.end()) {
+      SaveFile* save_file = it->second.get();
+      CHECK(!save_file->InProgress());
+      save_file->Rename(final_name);
+      save_file_map_.erase(it);
+    }
+  }
+}
+
+void SaveFileManager::CleanupStagedSaveFiles(const FinalNamesMap& final_names) {
+  for (const auto& [save_item_id, final_name] : final_names) {
+    auto it = save_file_map_.find(save_item_id);
+    if (it == save_file_map_.end()) {
+      continue;
+    }
+    SaveFile* save_file = it->second.get();
+    CHECK(!save_file->InProgress());
+    download::DeleteDownloadedFile(save_file->FullPath());
+    save_file_map_.erase(it);
+  }
+}
+
 void SaveFileManager::RenameAllFiles(const FinalNamesMap& final_names,
                                      const base::FilePath& resource_dir,
                                      int render_process_id,
@@ -605,42 +934,76 @@ void SaveFileManager::RenameAllFiles(const FinalNamesMap& final_names,
   CHECK(download::GetDownloadTaskRunner()->RunsTasksInCurrentSequence(),
         base::NotFatalUntil::M159);
 
-  if (!resource_dir.empty() && !base::PathExists(resource_dir)) {
-    // Use `NativeFileUtil::CreateDirectory` instead of `base::CreateDirectory`
-    // to set the correct permissions on ChromeOS.
-    storage::NativeFileUtil::CreateDirectory(resource_dir, /*exclusive=*/false,
-                                             /*recursive=*/true);
+  if (!base::FeatureList::IsEnabled(
+          download::features::kPreventDownloadSymlinkTraversal)) {
+    RenameAllFilesLegacy(final_names, resource_dir);
+    GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&SaveFileManager::OnFinishSavePageJob, this,
+                                  render_process_id, render_frame_routing_id,
+                                  save_package_id, /*success=*/true));
+    return;
   }
 
-  for (const auto& i : final_names) {
-    SaveItemId save_item_id = i.first;
-    const base::FilePath& final_name = i.second;
+  const base::FilePath clean_resource_dir =
+      resource_dir.EndsWithSeparator() ? resource_dir.StripTrailingSeparators()
+                                       : resource_dir;
+  bool rename_allowed = !clean_resource_dir.ReferencesParent() &&
+                        AreDestinationsSafe(final_names, clean_resource_dir,
+                                            /*check_resource_dir_items=*/false);
 
-    auto it = save_file_map_.find(save_item_id);
-    if (it != save_file_map_.end()) {
-      SaveFile* save_file = it->second.get();
-      CHECK(!save_file->InProgress(), base::NotFatalUntil::M159);
-      save_file->Rename(final_name);
-      save_file_map_.erase(it);
+  // Scope `pinned_resource_dir` so its handle/fd is released right after the
+  // rename and rollback loops finish and before posting
+  // `OnFinishSavePageJob()`.
+  {
+    PinnedResourceDir pinned_resource_dir;
+    if (rename_allowed && !clean_resource_dir.empty()) {
+      const PinnedResourceDir::OpenResult open_result =
+          pinned_resource_dir.OpenOrCreate(clean_resource_dir);
+      if (open_result == PinnedResourceDir::OpenResult::kFailed) {
+        rename_allowed = false;
+      } else if (open_result ==
+                 PinnedResourceDir::OpenResult::kOpenedExisting) {
+        // Only pre-scan subresources if `clean_resource_dir` already existed.
+        rename_allowed = AreDestinationsSafe(final_names, clean_resource_dir,
+                                             /*check_resource_dir_items=*/true);
+      }
+    }
+
+    if (!rename_allowed) {
+      CleanupStagedSaveFiles(final_names);
+    } else {
+      rename_allowed = RenameOrderedSaveFiles(
+          save_file_map_, final_names, clean_resource_dir, pinned_resource_dir);
     }
   }
 
   GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE, base::BindOnce(&SaveFileManager::OnFinishSavePageJob, this,
                                 render_process_id, render_frame_routing_id,
-                                save_package_id));
+                                save_package_id, rename_allowed));
 }
 
 void SaveFileManager::OnFinishSavePageJob(int render_process_id,
                                           int render_frame_routing_id,
-                                          SavePackageId save_package_id) {
+                                          SavePackageId save_package_id,
+                                          bool success) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 
   SavePackage* save_package =
       GetSavePackageFromRenderIds(render_process_id, render_frame_routing_id);
 
-  if (save_package && save_package->id() == save_package_id)
-    save_package->Finish();
+  if (save_package && save_package->id() == save_package_id) {
+    if (success) {
+      save_package->Finish();
+    } else {
+      // `SaveFileManager` rejected or rolled back before placing the main HTML
+      // file, so do not delete any pre-existing file at
+      // `saved_main_file_path_`.
+      save_package->Cancel(/*user_action=*/false,
+                           /*cancel_download_item=*/true,
+                           /*delete_main_file=*/false);
+    }
+  }
 }
 
 void SaveFileManager::RemoveSavedFileFromFileMap(

@@ -2432,6 +2432,12 @@ void DownloadItemImpl::DeleteDownloadFile() {
   destination_info_.current_path.clear();
 }
 
+void DownloadItemImpl::ClearCurrentPathForSavePackage() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  CHECK(IsSavePackageDownload());
+  destination_info_.current_path.clear();
+}
+
 bool DownloadItemImpl::IsDownloadReadyForCompletion(
     base::OnceClosure state_change_notification) {
   // If the download hasn't progressed to the IN_PROGRESS state, then it's not

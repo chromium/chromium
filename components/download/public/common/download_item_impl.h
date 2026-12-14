@@ -423,6 +423,11 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItemImpl
   // should be considered complete.
   virtual void MarkAsComplete();
 
+  // Called by SavePackage before `Cancel()` when the save failed before
+  // writing or renaming the main output file, so cancellation does not delete
+  // any pre-existing file at `saved_main_file_path_`.
+  virtual void ClearCurrentPathForSavePackage();
+
   // DownloadDestinationObserver
   void DestinationUpdate(
       int64_t bytes_so_far,

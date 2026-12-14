@@ -206,6 +206,15 @@ class CONTENT_EXPORT SaveFileManager
                             SavePackageId save_package_id,
                             download::DownloadInterruptReason result);
 
+  // Legacy fallback for `RenameAllFiles()` when
+  // `kPreventDownloadSymlinkTraversal` is disabled.
+  void RenameAllFilesLegacy(const FinalNamesMap& final_names,
+                            const base::FilePath& resource_dir);
+
+  // Deletes all staged files for `final_names` and removes them from
+  // `save_file_map_` when pre-validation fails.
+  void CleanupStagedSaveFiles(const FinalNamesMap& final_names);
+
   // Notifications sent from the file thread and run on the UI thread.
 
   // Lookup the SaveManager for this WebContents' saving browser context and
@@ -221,10 +230,13 @@ class CONTENT_EXPORT SaveFileManager
   void OnSaveCompleted(SaveItemId save_item_id,
                        int64_t bytes_so_far,
                        bool is_success);
-  // Notifies SavePackage that the whole page saving job is finished.
+  // Notifies `SavePackage` that the whole page saving job is finished. Calls
+  // `SavePackage::Finish()` when `success` is true and `SavePackage::Cancel()`
+  // otherwise.
   void OnFinishSavePageJob(int render_process_id,
                            int render_frame_routing_id,
-                           SavePackageId save_package_id);
+                           SavePackageId save_package_id,
+                           bool success);
 
   // Notifications sent from the UI thread and run on the IO thread
 

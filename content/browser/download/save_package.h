@@ -103,7 +103,9 @@ class CONTENT_EXPORT SavePackage final
   bool Init(SavePackageDownloadCreatedCallback cb);
 
   // Cancel all in progress request, might be called by user or internal error.
-  void Cancel(bool user_action, bool cancel_download_item = true);
+  void Cancel(bool user_action,
+              bool cancel_download_item = true,
+              bool delete_main_file = true);
 
   void Finish();
 
@@ -196,7 +198,7 @@ class CONTENT_EXPORT SavePackage final
   // Notes from Init() above applies here as well.
   void InternalInit();
 
-  void Stop(bool cancel_download_item);
+  void Stop(bool cancel_download_item, bool delete_main_file = true);
   void CheckFinish();
 
   // Callback used to check if renaming is allowed once paths to saved filed

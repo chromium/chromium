@@ -284,14 +284,16 @@ GURL SavePackage::GetUrlToBeSaved(RenderFrameHost* main_frame) {
   return visible_entry ? visible_entry->GetURL() : GURL();
 }
 
-void SavePackage::Cancel(bool user_action, bool cancel_download_item) {
+void SavePackage::Cancel(bool user_action,
+                         bool cancel_download_item,
+                         bool delete_main_file) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   if (!canceled()) {
     if (user_action)
       user_canceled_ = true;
     else
       disk_error_occurred_ = true;
-    Stop(cancel_download_item);
+    Stop(cancel_download_item, delete_main_file);
   }
 }
 
@@ -732,7 +734,7 @@ bool SavePackage::UpdateSaveProgress(SaveItemId save_item_id,
 
 // Stop all page saving jobs that are in progress and instruct the download
 // sequence to delete all saved files.
-void SavePackage::Stop(bool cancel_download_item) {
+void SavePackage::Stop(bool cancel_download_item, bool delete_main_file) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   // If we haven't moved out of the initial state, there's nothing to cancel and
   // there won't be valid pointers for |file_manager_| or |download_|.
@@ -771,8 +773,12 @@ void SavePackage::Stop(bool cancel_download_item) {
 
   // Inform the download::DownloadItem we have canceled whole save page job.
   if (download_) {
-    if (cancel_download_item)
+    if (cancel_download_item) {
+      if (!delete_main_file) {
+        download_->ClearCurrentPathForSavePackage();
+      }
       download_->Cancel(false);
+    }
     FinalizeDownloadEntry();
   }
 }

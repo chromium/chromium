@@ -49,6 +49,12 @@
 #include "base/android/android_info.h"
 #include "components/download/internal/common/android/download_collection_bridge.h"
 #include "components/download/internal/common/android/download_document_uri_bridge.h"
+#elif BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include "base/location.h"
+#include "base/threading/scoped_blocking_call.h"
+#include "base/win/scoped_handle.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace download {
@@ -94,6 +100,78 @@ DownloadItem::DownloadRenameResult RenameDownloadedFileForContentUri(
   return DownloadCollectionBridge::RenameDownloadUri(from_path, display_name)
              ? DownloadItem::DownloadRenameResult::SUCCESS
              : DownloadItem::DownloadRenameResult::FAILURE_NAME_INVALID;
+}
+#elif BUILDFLAG(IS_WIN)
+// Deletes `path` on Windows without following symlinks or junctions, clearing
+// `FILE_ATTRIBUTE_READONLY` on the opened handle if needed. Returns true if
+// `path` does not exist or is a directory.
+bool DeleteDownloadedFileWin(const base::FilePath& path) {
+  base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
+                                                base::BlockingType::MAY_BLOCK);
+  base::win::ScopedHandle handle(::CreateFileW(
+      path.value().c_str(),
+      DELETE | FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+      nullptr));
+  if (!handle.is_valid()) {
+    const DWORD err = ::GetLastError();
+    if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
+      return true;
+    }
+    handle.Set(::CreateFileW(
+        path.value().c_str(), DELETE | FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, nullptr));
+    if (!handle.is_valid()) {
+      const DWORD fallback_err = ::GetLastError();
+      if (fallback_err == ERROR_FILE_NOT_FOUND ||
+          fallback_err == ERROR_PATH_NOT_FOUND) {
+        return true;
+      }
+      if (fallback_err == ERROR_ACCESS_DENIED ||
+          fallback_err == ERROR_SHARING_VIOLATION) {
+        base::win::ScopedHandle attr_handle(::CreateFileW(
+            path.value().c_str(), FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+            OPEN_EXISTING,
+            FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS,
+            nullptr));
+        FILE_BASIC_INFO attr_info = {};
+        if (attr_handle.is_valid() &&
+            ::GetFileInformationByHandleEx(attr_handle.get(), FileBasicInfo,
+                                           &attr_info, sizeof(attr_info)) &&
+            (attr_info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+
+  FILE_BASIC_INFO basic_info = {};
+  if (!::GetFileInformationByHandleEx(handle.get(), FileBasicInfo, &basic_info,
+                                      sizeof(basic_info))) {
+    return false;
+  }
+  // Make sure we only delete files.
+  if ((basic_info.FileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+    return true;
+  }
+  if ((basic_info.FileAttributes & FILE_ATTRIBUTE_READONLY) != 0) {
+    FILE_BASIC_INFO update_info = {};
+    update_info.FileAttributes =
+        basic_info.FileAttributes & ~FILE_ATTRIBUTE_READONLY;
+    if (update_info.FileAttributes == 0) {
+      update_info.FileAttributes = FILE_ATTRIBUTE_NORMAL;
+    }
+    ::SetFileInformationByHandle(handle.get(), FileBasicInfo, &update_info,
+                                 sizeof(update_info));
+  }
+  FILE_DISPOSITION_INFO disposition = {.DeleteFile = TRUE};
+  return ::SetFileInformationByHandle(handle.get(), FileDispositionInfo,
+                                      &disposition, sizeof(disposition)) != 0;
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -812,10 +890,18 @@ bool IsDownloadDone(const GURL& url,
 
 bool DeleteDownloadedFile(const base::FilePath& path) {
   DCHECK(GetDownloadTaskRunner()->RunsTasksInCurrentSequence());
+  if (path.ReferencesParent()) {
+    return false;
+  }
+#if BUILDFLAG(IS_WIN)
+  return DeleteDownloadedFileWin(path);
+#else
   // Make sure we only delete files.
-  if (base::DirectoryExists(path))
+  if (base::DirectoryExists(path)) {
     return true;
+  }
   return base::DeleteFile(path);
+#endif  // BUILDFLAG(IS_WIN)
 }
 
 DownloadItem::DownloadRenameResult RenameDownloadedFile(
