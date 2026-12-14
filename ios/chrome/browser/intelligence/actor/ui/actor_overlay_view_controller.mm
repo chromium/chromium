@@ -296,9 +296,7 @@
 
   switch (position) {
     case AppBarPosition::kBottom: {
-      CGFloat appBarHeight =
-          CurrentAppBarHeightPortrait(layoutState.geminiFloatyInvoked,
-                                      layoutState.assistantContainerInvoked);
+      CGFloat appBarHeight = AppBarHeightPortrait();
       CGFloat progress = self.fullscreenProgress;
       CGFloat extraOffset =
           AlignValueToLowerPixel((1.0 - progress) * appBarHeight);
@@ -334,16 +332,6 @@
 
 - (void)layoutState:(SceneLayoutState*)layoutState
     didChangeAppBarPosition:(AppBarPosition)appBarPosition {
-  [self updateGlowConstraintsAndCornerRadii];
-}
-
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
-  [self updateGlowConstraintsAndCornerRadii];
-}
-
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked {
   [self updateGlowConstraintsAndCornerRadii];
 }
 

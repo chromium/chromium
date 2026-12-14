@@ -738,19 +738,6 @@ TEST_F(MainToolbarCoordinatorTest, VerticalSidebarFollowsOmniboxMoves) {
     return;
   }
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitWithFeatures({kChromeNextIa}, {kFiveButtonAppBarLayout});
-  ExpectVerticalSidebarFollowsOmniboxMoves();
-}
-
-// Tests the same as `VerticalSidebarFollowsOmniboxMoves` in the five button
-// layout.
-TEST_F(MainToolbarCoordinatorTest,
-       VerticalSidebarFollowsOmniboxMovesFiveButtonLayout) {
-  if (!IsBottomOmniboxAvailable()) {
-    return;
-  }
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  feature_list_.InitWithFeatures(
-      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
+  feature_list_.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
   ExpectVerticalSidebarFollowsOmniboxMoves();
 }

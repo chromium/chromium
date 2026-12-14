@@ -16,7 +16,6 @@ enum class ToolbarButtonVisibility {
   // (iPhone landscape, iPad regular width window).
   kWideLayout,
   kCompactHeight,
-  kWhenEnabled,
 };
 
 #endif  // IOS_CHROME_BROWSER_TOOLBAR_UI_BUTTONS_TOOLBAR_BUTTON_VISIBILITY_H_

@@ -1854,18 +1854,6 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
   return [ChromeEarlGreyAppInterface isNextOldDesignEnabled];
 }
 
-- (BOOL)isFiveButtonAppBarLayoutEnabled {
-  return [ChromeEarlGreyAppInterface isFiveButtonAppBarLayoutEnabled];
-}
-
-- (BOOL)isForwardButtonHiddenWhenDisabled {
-  // The 5-button App Bar and the vertical sidebar (iPhone Duo folded) always
-  // show their forward button, as does the old design's iPad toolbar.
-  return [self isChromeNextEnabled] &&
-         ![self isFiveButtonAppBarLayoutEnabled] && ![self isDuoFoldedLayout] &&
-         (![self isNextOldDesignEnabled] || ![self isIPadIdiom]);
-}
-
 - (BOOL)isAppBarLayout {
   return [self isChromeNextEnabled] && ![self isRegularXRegularSizeClass] &&
          ![self isDuoFoldedLayout];

@@ -439,11 +439,6 @@ inline LayoutStateScenePassKey PassKey() {
   [self updateLayoutForViews];
 }
 
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked {
-  [self updateLayoutForViews];
-}
-
 #pragma mark - Private
 
 // Ensures the Assistant container view remains properly layered below the App
@@ -669,11 +664,9 @@ inline LayoutStateScenePassKey PassKey() {
 
     case AppBarPosition::kBottom: {
       CGFloat minHeight = 0;
-      CGFloat portraitHeight = CurrentAppBarHeightPortrait(
-          self.layoutState.geminiFloatyInvoked,
-          self.layoutState.assistantContainerInvoked);
       CGFloat appBarHeight =
-          minHeight - _fullscreenProgress * (minHeight - portraitHeight);
+          minHeight -
+          _fullscreenProgress * (minHeight - AppBarHeightPortrait());
       insets.bottom += appBarHeight;
       break;
     }

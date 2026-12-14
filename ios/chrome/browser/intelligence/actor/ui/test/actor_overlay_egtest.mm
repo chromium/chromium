@@ -119,7 +119,6 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   if ([self isRunningTest:@selector(
                               testAppBarBackForwardDisabledDuringActuation)]) {
     config.features_enabled.push_back(kNextOldDesign);
-    config.features_enabled.push_back(kFiveButtonAppBarLayout);
   }
   return config;
 }
@@ -456,10 +455,9 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [self assertInteractionLimitedSnackbarVisible:NO];
 }
 
-// Tests that on the five-button app bar layout on iPhone, back and forward
-// buttons are disabled, show the interaction-limited snackbar when tapped, and
-// do not navigate while the active tab is actor-controlled, then re-enable once
-// inactive.
+// Tests that on iPhone, the App Bar back and forward buttons are disabled, show
+// the interaction-limited snackbar when tapped, and do not navigate while the
+// active tab is actor-controlled, then re-enable once inactive.
 - (void)testAppBarBackForwardDisabledDuringActuation {
   if ([ChromeEarlGrey isDuoFoldedLayout]) {
     // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
@@ -467,7 +465,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   }
   if ([ChromeEarlGrey isRegularXRegularSizeClass]) {
     EARL_GREY_TEST_SKIPPED(
-        @"Five-button app bar is only shown in compact size classes.");
+        @"App Bar navigation buttons are only shown in compact size classes.");
   }
 
   id<GREYMatcher> backButton =
@@ -577,23 +575,15 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
       assertWithMatcher:grey_enabled()];
 
-  // Enter actor-controlled state; back greys out, forward hides when Next IA is
-  // enabled without the 5-button App Bar or old design (and greys out
-  // otherwise), and tapping back shows the snackbar without navigating.
+  // Enter actor-controlled state; back and forward grey out, and tapping back
+  // shows the snackbar without navigating.
   [ActorAppInterface setControlState:actor::ActorControlState::kActorControlled
                   forWebStateAtIndex:0];
   [self assertOverlayVisible:YES];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::BackButton()]
       assertWithMatcher:grey_not(grey_enabled())];
-  if ([ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-      ![ChromeEarlGrey isNextOldDesignEnabled]) {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
-        assertWithMatcher:grey_nil()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
-        assertWithMatcher:grey_not(grey_enabled())];
-  }
+  [[EarlGrey selectElementWithMatcher:chrome_test_util::ForwardButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
 
   [[EarlGrey selectElementWithMatcher:chrome_test_util::BackButton()]
       performAction:grey_tap()];
@@ -798,7 +788,7 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
   // With the bottom App Bar visible, the glow stops above it.
   const CGFloat initialGap = [self
       waitForGlowBottomGapMatching:^BOOL(CGFloat gap) {
-        return gap >= kAppBarHeightFullscreen - kGlowBottomEdgeTolerance;
+        return gap >= AppBarHeightPortrait() - kGlowBottomEdgeTolerance;
       }
                        description:@"at least portrait App Bar height"];
 

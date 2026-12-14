@@ -8,7 +8,6 @@
 #import "base/test/metrics/user_action_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
-#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_test_passkey_factory.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
@@ -445,13 +444,10 @@ TEST_F(TabGridViewControllerTest, InsetsAccountForAppBarInPortrait) {
 
 // Tests that the bottom toolbar, pinned tabs, and grid insets account for the
 // bottom App Bar without adding a tracking layout guide, including when
-// `layoutState` is assigned before `viewDidLoad` and when assistant/floaty
-// state or App Bar position changes.
+// `layoutState` is assigned before `viewDidLoad` and when App Bar position
+// changes.
 TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa, kAssistantContainer, kIOSGeminiBottomSheetMigration},
-      {kFiveButtonAppBarLayout});
+  base::test::ScopedFeatureList scoped_feature_list(kChromeNextIa);
   InitializeViewController(TabGridPageConfiguration::kAllPagesEnabled);
 
   // Assign and mutate `layoutState` before loading the view (matching
@@ -488,46 +484,10 @@ TEST_F(TabGridViewControllerTest, BottomToolbarClearsAppBarWithoutLayoutGuide) {
   ASSERT_NE(nil, bottom_constraint);
   EXPECT_EQ(root_view, bottom_constraint.secondItem);
 
-  const CGFloat full_height = CurrentAppBarHeightPortrait(
-      /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/NO);
-  const CGFloat compact_height = CurrentAppBarHeightPortrait(
-      /*gemini_floaty_invoked=*/NO, /*app_bar_locked_in_fullscreen=*/YES);
-  const CGFloat floaty_height = CurrentAppBarHeightPortrait(
-      /*gemini_floaty_invoked=*/YES, /*app_bar_locked_in_fullscreen=*/NO);
-  ASSERT_NE(full_height, compact_height);
-  ASSERT_NE(full_height, floaty_height);
+  const CGFloat full_height = AppBarHeightPortrait();
   EXPECT_EQ(-full_height, bottom_constraint.constant);
-
-  // Assistant container invocation shrinks the portrait App Bar height and
-  // updates grid bottom insets accordingly.
-  [layout_state
-      setAssistantContainerInvoked:YES
-                           passKey:layout_state::LayoutStateTestPassKeyFactory::
-                                       CreateAssistantKey()];
-  EXPECT_EQ(-compact_height, bottom_constraint.constant);
-  EXPECT_EQ(compact_height, incognito_grid.contentInsets.bottom);
-
-  [layout_state
-      setAssistantContainerInvoked:NO
-                           passKey:layout_state::LayoutStateTestPassKeyFactory::
-                                       CreateAssistantKey()];
-  EXPECT_EQ(-full_height, bottom_constraint.constant);
-  EXPECT_EQ(full_height, incognito_grid.contentInsets.bottom);
-
-  // Gemini floaty invocation also shrinks the portrait App Bar height and
-  // updates grid bottom insets accordingly.
-  [layout_state
-      setGeminiFloatyInvoked:YES
-                     passKey:layout_state::LayoutStateTestPassKeyFactory::
-                                 CreateAssistantKey()];
-  EXPECT_EQ(-floaty_height, bottom_constraint.constant);
-  EXPECT_EQ(floaty_height, incognito_grid.contentInsets.bottom);
-
-  [layout_state
-      setGeminiFloatyInvoked:NO
-                     passKey:layout_state::LayoutStateTestPassKeyFactory::
-                                 CreateAssistantKey()];
-  EXPECT_EQ(-full_height, bottom_constraint.constant);
+  [root_view setNeedsLayout];
+  [root_view layoutIfNeeded];
   EXPECT_EQ(full_height, incognito_grid.contentInsets.bottom);
 
   const BOOL pinned_tabs_enabled = IsPinnedTabsEnabled();

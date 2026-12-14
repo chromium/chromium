@@ -5236,11 +5236,6 @@
     "expiry_milestone": 162
   },
   {
-    "name": "five-button-app-bar-layout",
-    "owners": [ "ericekey@google.com", "gambard@google.com", "bling-pandamonium@google.com" ],
-    "expiry_milestone": 163
-  },
-  {
     "name": "flyout-in-bookmarks-bar",
     "owners": [ "massan@google.com", "mschillaci@google.com", "clank-app-team@google.com" ],
     "expiry_milestone": 165

@@ -17,7 +17,6 @@ class AssistantContainerViewControllerPassKeyFactory;
 class AssistantContainerAnimatorPassKeyFactory;
 class MainToolbarCoordinatorPassKeyFactory;
 class MainToolbarMediatorPassKeyFactory;
-class AppBarMediatorPassKeyFactory;
 class BrowserLayoutCoordinatorPassKeyFactory;
 
 // Forward-declare the test helper class defined in
@@ -38,7 +37,6 @@ typedef base::PassKey<layout_state::SceneViewControllerPassKeyFactory,
 typedef base::PassKey<
     layout_state::AssistantContainerViewControllerPassKeyFactory,
     layout_state::AssistantContainerAnimatorPassKeyFactory,
-    layout_state::AppBarMediatorPassKeyFactory,
     layout_state::LayoutStateTestPassKeyFactory>
     LayoutStateAssistantPassKey;
 

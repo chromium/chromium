@@ -456,35 +456,12 @@ TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFolded) {
   ExpectShareButtonWhenDuoFolded(coordinator_);
 }
 
-// Tests the omnibox's share button in the iPhone Duo folded layout with the
-// Next IA toolbar, which hides its own share button in that layout.
-TEST_F(LocationBarCoordinatorTest, ShowsShareButtonWhenDuoFoldedNextIa) {
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa}, {kNextOldDesign, kFiveButtonAppBarLayout});
-  ExpectShareButtonWhenDuoFolded(coordinator_);
-}
-
-// Tests the omnibox's share button in the iPhone Duo folded layout with the
-// Next IA old design toolbar, which hides its own share button in that layout.
-TEST_F(LocationBarCoordinatorTest,
-       ShowsShareButtonWhenDuoFoldedNextIaOldDesign) {
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign},
-                                       {kFiveButtonAppBarLayout});
-  ExpectShareButtonWhenDuoFolded(coordinator_);
-}
-
 // Tests that the omnibox never shows the share button in the iPhone Duo folded
-// layout with the five button layout, whose toolbar keeps its own, and keeps
-// voice search in folded landscape (compact height).
-TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedFiveButtonLayout) {
+// layout with the Next IA, whose toolbar keeps its own, and keeps voice search
+// in folded landscape (compact height).
+TEST_F(LocationBarCoordinatorTest, NoShareButtonWhenDuoFoldedNextIa) {
   ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
+  base::test::ScopedFeatureList scoped_feature_list(kChromeNextIa);
   UIWindow* window = ShowLocationBarInFoldedWindow(coordinator_);
   UIView* view = window.rootViewController.view;
   EXPECT_TRUE(chrome_test_util::FindViewById(

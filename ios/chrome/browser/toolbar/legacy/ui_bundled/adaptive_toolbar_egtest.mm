@@ -295,24 +295,13 @@ void CheckButtonsVisibilityIPhonePortrait(BOOL omniboxFocused) {
       ButtonVisibility mainButtonsVisibility =
           isBottomOmnibox ? ButtonVisibilitySecondary : ButtonVisibilityPrimary;
 
-      if ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled]) {
-        CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
-        CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
-        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-        CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
+      CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
+      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+      CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
-        CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
-        CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
-      } else {
-        CheckVisibilityInToolbar(ToolbarShareButton(), ButtonVisibilityNone);
-        // In Chrome Next, Back and Tools Menu are in the primary toolbar when
-        // the omnibox is at the top, or the secondary toolbar when the omnibox
-        // is at the bottom.
-        CheckVisibilityInToolbar(ToolbarBackButton(), mainButtonsVisibility);
-        CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
-
-        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-      }
+      CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+      CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
 
       CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
       CheckVisibilityInAppBar(kAppBarTabGridButtonIdentifier, YES);
@@ -352,15 +341,10 @@ void CheckButtonsVisibilityIPhoneLandscape(BOOL omniboxFocused) {
 
       CheckVisibilityInToolbar(ToolbarShareButton(), mainButtonsVisibility);
       CheckVisibilityInToolbar(ReloadButton(), mainButtonsVisibility);
-      if ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled]) {
-        CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
-        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-        CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
-        CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
-      } else {
-        CheckVisibilityInToolbar(ToolbarBackButton(), mainButtonsVisibility);
-        CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
-      }
+      CheckVisibilityInToolbar(ToolbarBackButton(), ButtonVisibilityNone);
+      CheckVisibilityInToolbar(ToolbarForwardButton(), ButtonVisibilityNone);
+      CheckVisibilityInAppBar(kAppBarBackButtonIdentifier, YES);
+      CheckVisibilityInAppBar(kAppBarForwardButtonIdentifier, YES);
       CheckVisibilityInToolbar(ToolsMenuButton(), mainButtonsVisibility);
 
       CheckVisibilityInAppBar(kAppBarNewTabButtonIdentifier, YES);
@@ -619,16 +603,8 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
   [[EarlGrey selectElementWithMatcher:BackButton()]
       assertWithMatcher:grey_interactable()];
 
-  BOOL forwardButtonHiddenWhenDisabled =
-      [ChromeEarlGrey isForwardButtonHiddenWhenDisabled];
-
-  if (forwardButtonHiddenWhenDisabled) {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_not(grey_enabled())];
-  }
+  [[EarlGrey selectElementWithMatcher:ForwardButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
 
   // Check the navigation to the second page occurred.
   CheckCurrentURLContainsString(kPageURL2);
@@ -651,13 +627,8 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
   // Check the buttons status.
   [[EarlGrey selectElementWithMatcher:BackButton()]
       assertWithMatcher:grey_interactable()];
-  if (forwardButtonHiddenWhenDisabled) {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_not(grey_enabled())];
-  }
+  [[EarlGrey selectElementWithMatcher:ForwardButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
 
   // Open a page in a new incognito tab to have the focus.
   [[EarlGrey selectElementWithMatcher:WebViewMatcher()]
@@ -670,13 +641,8 @@ id<GREYMatcher> FormInputAccessoryOmniboxTypingShield() {
       performAction:grey_tap()];
 
   // Check the buttons status.
-  if (forwardButtonHiddenWhenDisabled) {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_not(grey_enabled())];
-  }
+  [[EarlGrey selectElementWithMatcher:ForwardButton()]
+      assertWithMatcher:grey_not(grey_enabled())];
   [[EarlGrey selectElementWithMatcher:BackButton()]
       assertWithMatcher:grey_not(grey_enabled())];
 

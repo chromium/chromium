@@ -147,7 +147,7 @@ TEST_F(VerticalSidebarViewControllerTest, AppliesConsumerUpdates) {
   EXPECT_FALSE(back.enabled);
 
   [view_controller_ setCanGoBack:YES];
-  [view_controller_ setCanGoForward:NO animated:YES];
+  [view_controller_ setCanGoForward:NO];
   [view_controller_ setNewTabEnabled:NO];
   [view_controller_ updateTabCount:4];
   [view_controller_ setInTabGroup:YES];

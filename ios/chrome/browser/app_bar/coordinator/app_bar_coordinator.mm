@@ -130,20 +130,14 @@
     incognitoAgent = FullscreenBrowserAgent::FromBrowser(_incognitoBrowser);
   }
 
-  WebNavigationBrowserAgent* regularNavigationAgent = nullptr;
-  WebNavigationBrowserAgent* incognitoNavigationAgent = nullptr;
-  TabBasedIPHBrowserAgent* regularTabBasedIPHAgent = nullptr;
-  TabBasedIPHBrowserAgent* incognitoTabBasedIPHAgent = nullptr;
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    regularNavigationAgent =
-        WebNavigationBrowserAgent::FromBrowser(_regularBrowser);
-    incognitoNavigationAgent =
-        WebNavigationBrowserAgent::FromBrowser(_incognitoBrowser);
-    regularTabBasedIPHAgent =
-        TabBasedIPHBrowserAgent::FromBrowser(_regularBrowser);
-    incognitoTabBasedIPHAgent =
-        TabBasedIPHBrowserAgent::FromBrowser(_incognitoBrowser);
-  }
+  WebNavigationBrowserAgent* regularNavigationAgent =
+      WebNavigationBrowserAgent::FromBrowser(_regularBrowser);
+  WebNavigationBrowserAgent* incognitoNavigationAgent =
+      WebNavigationBrowserAgent::FromBrowser(_incognitoBrowser);
+  TabBasedIPHBrowserAgent* regularTabBasedIPHAgent =
+      TabBasedIPHBrowserAgent::FromBrowser(_regularBrowser);
+  TabBasedIPHBrowserAgent* incognitoTabBasedIPHAgent =
+      TabBasedIPHBrowserAgent::FromBrowser(_incognitoBrowser);
 
   _mediator = [[AppBarMediator alloc]
              initWithRegularWebStateList:_regularBrowser->GetWebStateList()
@@ -178,7 +172,6 @@
                             tabGridState:sceneState.tabGridState
                           incognitoState:sceneState.incognitoState
                 lensOverlayStateNotifier:sceneState.lensOverlayStateNotifier];
-  _mediator.layoutState = sceneState.layoutState;
   _mediator.sceneState = sceneState;
   _mediator.sceneHandler = sceneHandler;
   _mediator.lensOverlayHandler =
@@ -347,16 +340,14 @@
                            initWithBrowser:incognitoBrowser
                                   scenario:kMenuScenarioHistogramToolbarMenu]
                      : nil];
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    [_mediator setIncognitoNavigationBrowserAgent:
-                   incognitoBrowser ? WebNavigationBrowserAgent::FromBrowser(
-                                          incognitoBrowser)
-                                    : nullptr];
-    [_mediator setIncognitoTabBasedIPHBrowserAgent:
-                   incognitoBrowser
-                       ? TabBasedIPHBrowserAgent::FromBrowser(incognitoBrowser)
-                       : nullptr];
-  }
+  [_mediator setIncognitoNavigationBrowserAgent:
+                 incognitoBrowser
+                     ? WebNavigationBrowserAgent::FromBrowser(incognitoBrowser)
+                     : nullptr];
+  [_mediator setIncognitoTabBasedIPHBrowserAgent:
+                 incognitoBrowser
+                     ? TabBasedIPHBrowserAgent::FromBrowser(incognitoBrowser)
+                     : nullptr];
   CommandDispatcher* incognitoDispatcher =
       incognitoBrowser ? _incognitoBrowser->GetCommandDispatcher() : nil;
   _mediator.incognitoTabGroupsCommands =

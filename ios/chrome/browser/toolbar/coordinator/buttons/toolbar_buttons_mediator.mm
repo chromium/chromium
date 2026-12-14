@@ -220,12 +220,11 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 }
 
 - (void)updateConsumer:(id<ToolbarButtonsConsumer>)consumer
-          withWebState:(web::WebState*)webState
-              animated:(BOOL)animated {
+          withWebState:(web::WebState*)webState {
   if (![_activeConsumers containsObject:consumer]) {
     return;
   }
-  [self updateConsumers:@[ consumer ] withWebState:webState animated:animated];
+  [self updateConsumers:@[ consumer ] withWebState:webState];
 }
 
 - (void)disconnect {
@@ -436,29 +435,29 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 
 - (void)webState:(web::WebState*)webState
     didLoadPageWithSuccess:(BOOL)loadSuccess {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webState:(web::WebState*)webState
     didStartNavigation:(web::NavigationContext*)navigation {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webState:(web::WebState*)webState
     didFinishNavigation:(web::NavigationContext*)navigation {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webStateDidStartLoading:(web::WebState*)webState {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webStateDidStopLoading:(web::WebState*)webState {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webStateDidChangeBackForwardState:(web::WebState*)webState {
-  [self updateConsumersWithWebState:webState animated:YES];
+  [self updateConsumersWithWebState:webState];
 }
 
 - (void)webStateRealized:(web::WebState*)webState {
@@ -476,8 +475,7 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   if (status.active_web_state_change()) {
     [self updateActiveWebStateControlObservation:status.new_active_web_state];
     if (status.new_active_web_state) {
-      [self updateConsumersWithWebState:status.new_active_web_state
-                               animated:NO];
+      [self updateConsumersWithWebState:status.new_active_web_state];
       return;
     }
     for (id<ToolbarButtonsConsumer> consumer in _activeConsumers.allObjects) {
@@ -534,8 +532,7 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   if (preferenceName == policy::policy_prefs::kIncognitoModeAvailability) {
     [self updateConsumersNewTabButton:_activeConsumers.allObjects];
     if (_webStateList && _webStateList->GetActiveWebState()) {
-      [self updateConsumersWithWebState:_webStateList->GetActiveWebState()
-                               animated:NO];
+      [self updateConsumersWithWebState:_webStateList->GetActiveWebState()];
     }
   }
 }
@@ -543,11 +540,8 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 #pragma mark - Private
 
 // Updates the active consumers with the state of `webState`.
-- (void)updateConsumersWithWebState:(web::WebState*)webState
-                           animated:(BOOL)animated {
-  [self updateConsumers:_activeConsumers.allObjects
-           withWebState:webState
-               animated:animated];
+- (void)updateConsumersWithWebState:(web::WebState*)webState {
+  [self updateConsumers:_activeConsumers.allObjects withWebState:webState];
   [self updateTabGridMenu];
 }
 
@@ -573,7 +567,7 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   }
   [self updateConsumersNewTabButton:consumers];
   if (web::WebState* activeWebState = _webStateList->GetActiveWebState()) {
-    [self updateConsumers:consumers withWebState:activeWebState animated:NO];
+    [self updateConsumers:consumers withWebState:activeWebState];
     [self updateTabGridMenu];
   } else {
     for (id<ToolbarButtonsConsumer> consumer in consumers) {
@@ -587,8 +581,7 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
 // Updates `consumers` with the state of `webState`. The menus are built once
 // for all of them, and not at all when there is no consumer.
 - (void)updateConsumers:(NSArray<id<ToolbarButtonsConsumer>>*)consumers
-           withWebState:(web::WebState*)webState
-               animated:(BOOL)animated {
+           withWebState:(web::WebState*)webState {
   if (!webState || consumers.count == 0) {
     return;
   }
@@ -618,7 +611,7 @@ void RecordUserActionsForToolsMenuTapped(web::WebState* web_state) {
   for (id<ToolbarButtonsConsumer> consumer in consumers) {
     [consumer setActorControlled:actorControlled];
     [consumer setCanGoBack:canGoBack];
-    [consumer setCanGoForward:canGoForward animated:animated];
+    [consumer setCanGoForward:canGoForward];
     [consumer setCanReload:canReload];
     [consumer setCanStop:canStop];
     [consumer setShareEnabled:shareEnabled];

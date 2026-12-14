@@ -17,7 +17,7 @@
 - (void)setCanGoBack:(BOOL)canGoBack;
 
 // Sets whether the forward button is enabled.
-- (void)setCanGoForward:(BOOL)canGoForward animated:(BOOL)animated;
+- (void)setCanGoForward:(BOOL)canGoForward;
 
 // Sets whether the reload button is enabled.
 - (void)setCanReload:(BOOL)canReload;

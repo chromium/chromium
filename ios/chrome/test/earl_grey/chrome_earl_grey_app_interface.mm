@@ -2014,10 +2014,6 @@ UIView* PresentedContainerView(UIView* view) {
   return IsNextOldDesignEnabled();
 }
 
-+ (BOOL)isFiveButtonAppBarLayoutEnabled {
-  return IsFiveButtonAppBarLayoutEnabled();
-}
-
 + (BOOL)isOverflowMenuNTPRefactorEnabled {
   return IsOverflowMenuNTPRefactorEnabled();
 }

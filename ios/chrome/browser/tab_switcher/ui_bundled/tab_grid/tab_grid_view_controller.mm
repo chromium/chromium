@@ -676,8 +676,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   if (layoutState.appBarPosition != AppBarPosition::kBottom) {
     return 0;
   }
-  return CurrentAppBarHeightPortrait(layoutState.geminiFloatyInvoked,
-                                     layoutState.assistantContainerInvoked);
+  return AppBarHeightPortrait();
 }
 
 // Updates the bottom toolbar and pinned tabs constraints to clear the App Bar.
@@ -2422,20 +2421,6 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   }
   [self updateAppBarBottomConstraints];
   [self setInsetForGridViews];
-}
-
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
-  if ([self updateAppBarBottomConstraints]) {
-    [self updateGridViewContentInsets];
-  }
-}
-
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked {
-  if ([self updateAppBarBottomConstraints]) {
-    [self updateGridViewContentInsets];
-  }
 }
 
 - (id<UIContextMenuInteractionAnimating>)activeContextMenuAnimator {

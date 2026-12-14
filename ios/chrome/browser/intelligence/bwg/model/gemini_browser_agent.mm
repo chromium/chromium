@@ -969,10 +969,7 @@ CGFloat GeminiBrowserAgent::GetFloatyOffset() {
         [layout_guide_center referencedViewUnderName:kAppBarGuide];
     if (app_bar_view &&
         scene_state.layoutState.appBarPosition == AppBarPosition::kBottom) {
-      CGFloat portrait_height = CurrentAppBarHeightPortrait(
-          is_floaty_invoked_,
-          scene_state.layoutState.assistantContainerInvoked);
-      max_bottom_inset += portrait_height;
+      max_bottom_inset += AppBarHeightPortrait();
     }
   }
 
@@ -1014,10 +1011,7 @@ CGFloat GeminiBrowserAgent::GetFullyExpandedFloatyOffset() {
         [layout_guide_center referencedViewUnderName:kAppBarGuide];
     if (app_bar_view &&
         scene_state.layoutState.appBarPosition == AppBarPosition::kBottom) {
-      CGFloat portrait_height = CurrentAppBarHeightPortrait(
-          is_floaty_invoked_,
-          scene_state.layoutState.assistantContainerInvoked);
-      max_bottom_inset += portrait_height;
+      max_bottom_inset += AppBarHeightPortrait();
     }
   }
 

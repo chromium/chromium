@@ -7,11 +7,7 @@ source_set("constants") {
     "app_bar_constants.h",
     "app_bar_constants.mm",
   ]
-  deps = [
-    "//base",
-    "//ios/chrome/browser/intelligence/features",
-    "//ios/chrome/browser/shared/public/features",
-  ]
+  deps = [ "//base" ]
 }
 
 source_set("ui") {
@@ -55,7 +51,6 @@ source_set("ui") {
     "//ios/chrome/browser/shared/ui/util:util_swift",
     "//ios/chrome/common/ui/colors",
     "//ios/chrome/common/ui/util",
-    "//ios/chrome/common/ui/util:dynamic_type_util",
     "//ui/base",
   ]
 }

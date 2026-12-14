@@ -141,24 +141,6 @@ UIInterfaceOrientation GetTargetInterfaceOrientation(
   [_observers layoutState:self didChangeAssistantContainerCutoutRadius:radius];
 }
 
-- (void)setAssistantContainerInvoked:(BOOL)invoked
-                             passKey:(LayoutStateAssistantPassKey)passKey {
-  if (_assistantContainerInvoked == invoked) {
-    return;
-  }
-  _assistantContainerInvoked = invoked;
-  [_observers layoutState:self didChangeAssistantContainerInvoked:invoked];
-}
-
-- (void)setGeminiFloatyInvoked:(BOOL)invoked
-                       passKey:(LayoutStateAssistantPassKey)passKey {
-  if (_geminiFloatyInvoked == invoked) {
-    return;
-  }
-  _geminiFloatyInvoked = invoked;
-  [_observers layoutState:self didChangeGeminiFloatyInvoked:invoked];
-}
-
 - (void)setAppBarPosition:(AppBarPosition)position
                   passKey:(LayoutStateScenePassKey)passKey {
   if (_appBarPosition == position) {

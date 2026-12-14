@@ -324,25 +324,12 @@ const CGFloat kGeminiLiveCircleSize = 20.0;
 }
 
 - (void)updateTrailingButtonState {
-  if (IsFiveButtonAppBarLayoutEnabled()) {
+  // With Chrome Next IA, the share button is in the toolbar, never the omnibox.
+  if (IsChromeNextIaEnabled()) {
     BOOL shouldShowVoiceSearch =
         IsRegularXRegularSizeClass(self) || IsCompactHeight(self);
     self.trailingButtonState =
         shouldShowVoiceSearch ? kVoiceSearchButton : kNoButton;
-    return;
-  }
-
-  if (IsChromeNextIaEnabled() && !IsNextOldDesignEnabled()) {
-    // In the iPhone Duo folded layout, the share button moves from the toolbar
-    // into the omnibox, also in landscape (compact height). The Next IA toolbar
-    // hides its own in the same layout (see `-[ToolbarViewController
-    // updateTrailingShareButtonForDuoFoldedLayout]`), as only one of them may
-    // claim `kShareButtonGuide`.
-    BOOL shouldShowVoiceSearch =
-        IsCompactHeight(self) && !IsDuoFoldedLayout(self.traitCollection);
-
-    self.trailingButtonState =
-        shouldShowVoiceSearch ? kVoiceSearchButton : kShareButton;
     return;
   }
 

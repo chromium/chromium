@@ -306,7 +306,7 @@ void ReloadFromOmnibox() {
         [ChromeEarlGrey waitForUIElementToAppearWithMatcher:ForwardButton()
                                                     timeout:base::Seconds(2)];
         NSString* forwardButtonID =
-            ([ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
+            ([ChromeEarlGrey isChromeNextEnabled] &&
              ![ChromeEarlGrey isRegularXRegularSizeClass])
                 ? kAppBarForwardButtonIdentifier
                 : kToolbarForwardButtonIdentifier;

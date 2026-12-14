@@ -351,8 +351,6 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
       isSheetPresented ? (_bottomCornerRadius + _bottomMargin) : 0.0;
   [self.sceneLayoutState setAssistantContainerCutoutRadius:targetRadius
                                                    passKey:PassKey()];
-  [self.sceneLayoutState setAssistantContainerInvoked:isSheetPresented
-                                              passKey:PassKey()];
 }
 
 - (void)completePresentationAnimation {
@@ -437,7 +435,6 @@ AccessibilityNotificationPoster DefaultAccessibilityNotificationPoster() {
   if (_presentationContext != AssistantPresentationContext::kSheet) {
     [self.sceneLayoutState setAssistantContainerCutoutRadius:0.0
                                                      passKey:PassKey()];
-    [self.sceneLayoutState setAssistantContainerInvoked:NO passKey:PassKey()];
   }
 
   if ([self.delegate respondsToSelector:@selector(assistantContainer:

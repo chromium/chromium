@@ -52,10 +52,6 @@
 // Updates the App Bar's subviews for a given rotation angle.
 - (void)updateForAngle:(CGFloat)angle;
 
-// Returns the current portrait height of the App Bar, taking into account
-// whether the Gemini floaty is currently invoked.
-- (CGFloat)currentAppBarHeightPortrait;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_APP_BAR_UI_APP_BAR_VIEW_CONTROLLER_H_

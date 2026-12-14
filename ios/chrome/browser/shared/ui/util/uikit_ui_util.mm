@@ -494,7 +494,7 @@ NSAttributedString* TextForTabCount(int count, CGFloat font_size) {
   }
 
   UIFontWeight weight;
-  if (IsFiveButtonAppBarLayoutEnabled()) {
+  if (IsChromeNextIaEnabled()) {
     weight = UIAccessibilityIsBoldTextEnabled() ? UIFontWeightBlack
                                                 : UIFontWeightHeavy;
   } else {

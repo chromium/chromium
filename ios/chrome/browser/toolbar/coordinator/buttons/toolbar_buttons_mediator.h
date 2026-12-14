@@ -95,8 +95,7 @@ class WebState;
 // consumer. Used to snapshot a toolbar showing another WebState, without
 // updating the other active consumers.
 - (void)updateConsumer:(id<ToolbarButtonsConsumer>)consumer
-          withWebState:(web::WebState*)webState
-              animated:(BOOL)animated;
+          withWebState:(web::WebState*)webState;
 
 // Disconnects observations.
 - (void)disconnect;

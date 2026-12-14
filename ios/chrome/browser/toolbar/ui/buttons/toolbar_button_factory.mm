@@ -4,15 +4,12 @@
 
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_factory.h"
 
-#import "base/check.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_button_visibility.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_buttons_utils.h"
-#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_element_with_background.h"
-#import "ios/chrome/browser/toolbar/ui/buttons/toolbar_navigation_buttons_container.h"
 #import "ios/chrome/browser/toolbar/ui/buttons/toolbar_tab_grid_badge_button.h"
 #import "ios/chrome/browser/toolbar/ui/toolbar_constants.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -20,12 +17,8 @@
 #import "ui/base/l10n/l10n_util.h"
 
 namespace {
-// Default point size for toolbar buttons.
-constexpr CGFloat kFiveButtonLayoutSymbolPointSize = 23.0;
-// Default point size for toolbar buttons.
-constexpr CGFloat kDefaultSymbolPointSize = 19;
-// Symbol point size for the legacy toolbar button design.
-constexpr CGFloat kLegacySymbolPointSize = 24;
+// Point size for toolbar button symbols.
+constexpr CGFloat kSymbolPointSize = 23.0;
 }  // namespace
 
 @implementation ToolbarButtonFactory {
@@ -41,9 +34,7 @@ constexpr CGFloat kLegacySymbolPointSize = 24;
 
 - (ToolbarButton*)makeBackButton {
   ToolbarButton* button = [self toolbarButtonForSymbol:SymbolBack];
-  button.visibilityMask = IsFiveButtonAppBarLayoutEnabled()
-                              ? ToolbarButtonVisibility::kRegularRegular
-                              : ToolbarButtonVisibility::kAlways;
+  button.visibilityMask = ToolbarButtonVisibility::kRegularRegular;
   button.accessibilityIdentifier = kToolbarBackButtonIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_ACCNAME_BACK);
   button.accessibilityHint =
@@ -53,27 +44,12 @@ constexpr CGFloat kLegacySymbolPointSize = 24;
 
 - (ToolbarButton*)makeForwardButton {
   ToolbarButton* button = [self toolbarButtonForSymbol:SymbolForward];
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    button.visibilityMask = ToolbarButtonVisibility::kRegularRegular;
-  } else {
-    button.visibilityMask = IsNextOldDesignEnabled()
-                                ? ToolbarButtonVisibility::kAlways
-                                : ToolbarButtonVisibility::kWhenEnabled;
-  }
+  button.visibilityMask = ToolbarButtonVisibility::kRegularRegular;
   button.accessibilityIdentifier = kToolbarForwardButtonIdentifier;
   button.accessibilityLabel = l10n_util::GetNSString(IDS_ACCNAME_FORWARD);
   button.accessibilityHint =
       l10n_util::GetNSString(IDS_IOS_TOOLBAR_ACCESSIBILITY_HINT_FORWARD);
   return button;
-}
-
-- (UIView<ToolbarElementWithBackground>*)
-    makeConjoinedBackButton:(ToolbarButton*)backButton
-              forwardButton:(ToolbarButton*)forwardButton {
-  return [[ToolbarNavigationButtonsContainer alloc]
-      initWithBackButton:backButton
-           forwardButton:forwardButton
-               incognito:_incognito];
 }
 
 - (ToolbarButton*)makeReloadButton {
@@ -95,15 +71,7 @@ constexpr CGFloat kLegacySymbolPointSize = 24;
 - (ToolbarButton*)makeShareButton {
   // Shift the button up 2px by adding 4px of padding at the bottom.
   UIImage* (^imageLoader)(void) = ^UIImage* {
-    CGFloat pointSize;
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      pointSize = kFiveButtonLayoutSymbolPointSize;
-    } else if (IsNextOldDesignEnabled()) {
-      pointSize = kLegacySymbolPointSize;
-    } else {
-      pointSize = kDefaultSymbolPointSize;
-    }
-    UIImage* image = SymbolWithPointSize(SymbolShare, pointSize);
+    UIImage* image = SymbolWithPointSize(SymbolShare, kSymbolPointSize);
     CGSize newSize = CGSizeMake(image.size.width, image.size.height + 4);
 
     UIGraphicsImageRendererFormat* format =
@@ -184,17 +152,9 @@ constexpr CGFloat kLegacySymbolPointSize = 24;
 
 // Returns a toolbar button with the given symbol.
 - (ToolbarButton*)toolbarButtonForSymbol:(Symbol)symbol {
-  CGFloat pointSize;
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    pointSize = kFiveButtonLayoutSymbolPointSize;
-  } else if (IsNextOldDesignEnabled()) {
-    pointSize = kLegacySymbolPointSize;
-  } else {
-    pointSize = kDefaultSymbolPointSize;
-  }
   ToolbarButton* button = [[ToolbarButton alloc]
       initWithImageLoader:^UIImage* {
-        return SymbolWithPointSize(symbol, pointSize);
+        return SymbolWithPointSize(symbol, kSymbolPointSize);
       }
                 incognito:_incognito];
   button.geminiHandler = self.geminiHandler;

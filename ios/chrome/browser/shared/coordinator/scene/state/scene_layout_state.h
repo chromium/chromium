@@ -50,14 +50,6 @@ enum class AppBarPosition {
     didChangeAssistantContainerCutoutRadius:
         (CGFloat)assistantContainerCutoutRadius;
 
-// Called when the Assistant container invoked state changes.
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked;
-
-// Called when the Gemini Floaty invocation state changes.
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeGeminiFloatyInvoked:(BOOL)geminiFloatyInvoked;
-
 @end
 
 // Object containing the state of the scene layout.
@@ -82,12 +74,6 @@ enum class AppBarPosition {
 // The cutout corner radius of the App Bar matching the assistant container.
 @property(nonatomic, readonly) CGFloat assistantContainerCutoutRadius;
 
-// Indicates whether the Assistant container is currently invoked.
-@property(nonatomic, readonly) BOOL assistantContainerInvoked;
-
-// Indicates whether the Gemini Floaty is currently invoked.
-@property(nonatomic, readonly) BOOL geminiFloatyInvoked;
-
 // Custom setters requiring domain-level passkeys.
 - (void)setContainedLayoutActive:(BOOL)active
                     scenePassKey:(LayoutStateScenePassKey)passKey;
@@ -99,10 +85,6 @@ enum class AppBarPosition {
                 passKey:(LayoutStateScenePassKey)passKey;
 - (void)setAssistantContainerCutoutRadius:(CGFloat)radius
                                   passKey:(LayoutStateAssistantPassKey)passKey;
-- (void)setAssistantContainerInvoked:(BOOL)invoked
-                             passKey:(LayoutStateAssistantPassKey)passKey;
-- (void)setGeminiFloatyInvoked:(BOOL)invoked
-                       passKey:(LayoutStateAssistantPassKey)passKey;
 - (void)setAppBarPosition:(AppBarPosition)position
                   passKey:(LayoutStateScenePassKey)passKey;
 

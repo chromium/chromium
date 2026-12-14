@@ -1014,9 +1014,7 @@ inline LayoutStateToolbarPassKey PassKey() {
     [mediator updateConsumerWithWebState:webState];
     // Does nothing if `toolbar` doesn't show the button state (i.e. doesn't
     // have the omnibox).
-    [_toolbarButtonsMediator updateConsumer:toolbar
-                               withWebState:webState
-                                   animated:NO];
+    [_toolbarButtonsMediator updateConsumer:toolbar withWebState:webState];
 
     UIView* toolbarView = toolbar.view;
     // The toolbar must be in the view hierarchy to be snapshotted.
@@ -1043,8 +1041,7 @@ inline LayoutStateToolbarPassKey PassKey() {
         self.browser->GetWebStateList()->GetActiveWebState();
     [mediator updateConsumerWithWebState:activeWebState];
     [_toolbarButtonsMediator updateConsumer:toolbar
-                               withWebState:activeWebState
-                                   animated:NO];
+                               withWebState:activeWebState];
 
     return toolbarSnapshot;
   }

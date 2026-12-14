@@ -30,7 +30,6 @@ class GeminiService;
 class PrefService;
 class ProfileIOS;
 @protocol SceneCommands;
-@class SceneLayoutState;
 @class SceneState;
 @protocol SettingsCommands;
 class TabBasedIPHBrowserAgent;
@@ -85,9 +84,6 @@ class WebStateList;
 
 // Handler for the lens overlay commands.
 @property(nonatomic, weak) id<LensOverlayCommands> lensOverlayHandler;
-
-// The layout state of the scene.
-@property(nonatomic, weak) SceneLayoutState* layoutState;
 
 // The scene state used to gate UI updates until the scene UI is enabled.
 @property(nonatomic, weak) SceneState* sceneState;

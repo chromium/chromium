@@ -124,11 +124,6 @@
   [self updateCutoutRadius:assistantContainerCutoutRadius];
 }
 
-- (void)layoutState:(SceneLayoutState*)layoutState
-    didChangeAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
-  [self updateAndApplyLayout];
-}
-
 #pragma mark - BrowserLayoutStateObserver
 
 - (void)browserLayoutState:(BrowserLayoutState*)browserLayoutState
@@ -251,8 +246,6 @@
   }
 
   self.view.transform = CGAffineTransformMakeRotation(angle);
-  self.view.assistantContainerInvoked =
-      self.sceneLayoutState.assistantContainerInvoked;
   self.view.fullscreenProgress = _fullscreenProgress;
   self.view.appBarPosition = position;
   [_appBar updateForAngle:-angle];
@@ -277,10 +270,6 @@
   [self.view layoutIfNeeded];
 }
 
-- (CGFloat)appBarHeightPortrait {
-  return [_appBar currentAppBarHeightPortrait];
-}
-
 // Returns the portrait App Bar height above the bottom safe area inset, since
 // the bottom safe area inset is owned and reported by `BrowserViewController`.
 // Reads from `rootViewController.viewIfLoaded` rather than `UIWindow` to match
@@ -289,8 +278,7 @@
 - (CGFloat)appBarHeightAboveSafeAreaPortrait {
   CGFloat bottomSafeAreaInset = self.viewIfLoaded.window.rootViewController
                                     .viewIfLoaded.safeAreaInsets.bottom;
-  return std::max<CGFloat>(0.0,
-                           [self appBarHeightPortrait] - bottomSafeAreaInset);
+  return std::max<CGFloat>(0.0, AppBarHeightPortrait() - bottomSafeAreaInset);
 }
 
 @end

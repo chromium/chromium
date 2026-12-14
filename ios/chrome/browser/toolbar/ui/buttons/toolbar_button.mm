@@ -107,8 +107,6 @@ UIColor* ActiveHighlightBackgroundColor() {
   return self;
 }
 
-#pragma mark - ToolbarElementWithBackground
-
 - (void)setBackgroundAlpha:(CGFloat)backgroundAlpha {
   if (!IsGlassToolbarEnabled() || _shadowAndBackgroundRemoved) {
     return;
@@ -358,19 +356,14 @@ UIColor* ActiveHighlightBackgroundColor() {
     case ToolbarButtonVisibility::kRegularRegular:
       self.hidden = !isCurrentRegularRegular;
       break;
-    case ToolbarButtonVisibility::kCompactWidth: {
-      CHECK(IsFiveButtonAppBarLayoutEnabled(), base::NotFatalUntil::M163);
+    case ToolbarButtonVisibility::kCompactWidth:
       self.hidden = isCurrentWideLayout;
       break;
-    }
     case ToolbarButtonVisibility::kWideLayout:
       self.hidden = !isCurrentWideLayout;
       break;
     case ToolbarButtonVisibility::kCompactHeight:
       self.hidden = !isCurrentCompactHeight;
-      break;
-    case ToolbarButtonVisibility::kWhenEnabled:
-      self.hidden = !self.enabled;
       break;
   }
   [self checkImageVisibility];

@@ -919,12 +919,6 @@ BASE_DECLARE_FEATURE(kVoiceSearchServerSideEndpointing);
 // `kVoiceSearchServerSideEndpointing` are both enabled.
 bool IsVoiceSearchServerSideEndpointingEnabled();
 
-// Enables the FiveButtonAppBarLayout feature.
-BASE_DECLARE_FEATURE(kFiveButtonAppBarLayout);
-
-// Returns true if the FiveButtonAppBarLayout feature is enabled.
-bool IsFiveButtonAppBarLayoutEnabled();
-
 // Feature flag (acting as kill switch) to clear window rootViewController after
 // disconnecting scene state to avoid UIKit focus system exceptions.
 BASE_DECLARE_FEATURE(kClearRootViewControllerAfterSceneDisconnect);

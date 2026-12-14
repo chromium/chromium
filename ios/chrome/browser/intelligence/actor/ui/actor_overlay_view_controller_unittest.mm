@@ -209,25 +209,11 @@ TEST_F(ActorOverlayViewControllerTest,
   [layout_state_ setAppBarPosition:AppBarPosition::kBottom
                            passKey:ScenePassKey()];
 
-  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(NO, NO));
+  EXPECT_EQ(bottom_constraint.constant, -AppBarHeightPortrait());
   EXPECT_EQ(leading_constraint.constant, 0.0);
   EXPECT_EQ(trailing_constraint.constant, 0.0);
   ExpectCornerRadii(glow_view, expected_top_left, expected_top_right,
                     kAppBarCornerRadius, kAppBarCornerRadius);
-
-  // Invoking the assistant container or Gemini floaty adjusts the bottom inset.
-  [layout_state_ setAssistantContainerInvoked:YES
-                                      passKey:LayoutStateTestPassKeyFactory::
-                                                  CreateAssistantKey()];
-  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(NO, YES));
-
-  [layout_state_ setAssistantContainerInvoked:NO
-                                      passKey:LayoutStateTestPassKeyFactory::
-                                                  CreateAssistantKey()];
-  [layout_state_ setGeminiFloatyInvoked:YES
-                                passKey:LayoutStateTestPassKeyFactory::
-                                            CreateAssistantKey()];
-  EXPECT_EQ(bottom_constraint.constant, -CurrentAppBarHeightPortrait(YES, NO));
 }
 
 // Test that `LayoutState` `appBarPosition` left and right updates change
@@ -315,7 +301,7 @@ TEST_F(ActorOverlayViewControllerTest,
       ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET
           ? 0.0
           : device_radius;
-  const CGFloat app_bar_height = CurrentAppBarHeightPortrait(NO, NO);
+  const CGFloat app_bar_height = AppBarHeightPortrait();
 
   // Fullscreen (progress = 0.0) extends to the bottom edge with device corners.
   EXPECT_EQ(view_controller_.fullscreenProgress, 0.0);

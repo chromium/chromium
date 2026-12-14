@@ -170,19 +170,13 @@ void MonitorUncommittedNavigationRequests(
   }
 }
 
-// Asserts that the toolbar Forward button is disabled (or hidden when
-// `-isForwardButtonHiddenWhenDisabled`).
+// Asserts that the toolbar Forward button is visible but not enabled.
 void AssertForwardButtonDisabled() {
-  if ([ChromeEarlGrey isForwardButtonHiddenWhenDisabled]) {
-    [[EarlGrey selectElementWithMatcher:ForwardButton()]
-        assertWithMatcher:grey_notVisible()];
-  } else {
-    id<GREYMatcher> disabledForwardButton = grey_allOf(
-        ForwardButton(),
-        grey_accessibilityTrait(UIAccessibilityTraitNotEnabled), nil);
-    [[EarlGrey selectElementWithMatcher:disabledForwardButton]
-        assertWithMatcher:grey_notNil()];
-  }
+  id<GREYMatcher> disabledForwardButton =
+      grey_allOf(ForwardButton(),
+                 grey_accessibilityTrait(UIAccessibilityTraitNotEnabled), nil);
+  [[EarlGrey selectElementWithMatcher:disabledForwardButton]
+      assertWithMatcher:grey_notNil()];
 }
 
 // Asserts that the toolbar Forward button is visible and enabled.
@@ -193,21 +187,6 @@ void AssertForwardButtonEnabled() {
       grey_sufficientlyVisible(), nil);
   [[EarlGrey selectElementWithMatcher:enabledForwardButton]
       assertWithMatcher:grey_notNil()];
-}
-
-// Reveals the NTP toolbar on compact iPhones under Chrome Next when the
-// 5-button App Bar layout is disabled, where toolbars are hidden on the NTP by
-// default.
-void RevealNTPToolbarIfNeeded() {
-  if ([ChromeEarlGrey isChromeNextEnabled] &&
-      ![ChromeEarlGrey isFiveButtonAppBarLayoutEnabled] &&
-      ![ChromeEarlGrey isIPadIdiom]) {
-    // On compact iPhones under Chrome Next without the 5-button App Bar,
-    // toolbars are hidden on the NTP by default. We must scroll down the page
-    // to reveal the toolbar before we can interact with the Forward button.
-    [[EarlGrey selectElementWithMatcher:NTPCollectionView()]
-        performAction:grey_swipeFastInDirection(kGREYDirectionUp)];
-  }
 }
 
 }  // namespace
@@ -391,8 +370,7 @@ void RevealNTPToolbarIfNeeded() {
   [ChromeEarlGrey waitForWebStateContainingText:"pony"];
   [ChromeEarlGrey waitForWebStateVisibleURL:secondURL];
 
-  // Verify that the forward button is visible but not enabled (or hidden under
-  // Chrome Next IA when the 5-button App Bar layout is disabled).
+  // Verify that the forward button is visible but not enabled.
   AssertForwardButtonDisabled();
 }
 
@@ -411,7 +389,6 @@ TAG_SMOKE_TEST(NavigationTestCase, testHistoryBackAndForwardAroundNTP);
       assertWithMatcher:grey_notNil()];
 
   // Tap the forward button and verify test page is loaded.
-  RevealNTPToolbarIfNeeded();
   [[EarlGrey selectElementWithMatcher:ForwardButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForWebStateContainingText:"pony"];
@@ -790,7 +767,6 @@ TAG_SMOKE_TEST(NavigationTestCase, testHistoryBackAndForwardAroundNTP);
       assertWithMatcher:grey_notNil()];
 
   // Navigate forward to Test Page using the toolbar Forward button.
-  RevealNTPToolbarIfNeeded();
   [[EarlGrey selectElementWithMatcher:ForwardButton()]
       performAction:grey_tap()];
   [ChromeEarlGrey waitForWebStateContainingText:kTestPageText];

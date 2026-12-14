@@ -100,11 +100,10 @@ id<GREYMatcher> VerticalSidebarButton(NSString* identifier) {
 
 // Returns a matcher for a navigation button that lives in the toolbar in
 // Regular x Regular size classes, in the vertical sidebar on Duo folded, and in
-// the App Bar otherwise when the 5-button App Bar layout is enabled.
-id<GREYMatcher> FiveButtonAppBarOrToolbarButtonMatcher(
-    NSString* toolbar_id,
-    NSString* app_bar_id,
-    NSString* description_text) {
+// the App Bar otherwise.
+id<GREYMatcher> AppBarOrToolbarButtonMatcher(NSString* toolbar_id,
+                                             NSString* app_bar_id,
+                                             NSString* description_text) {
   id<GREYMatcher> vertical_sidebar_button = VerticalSidebarButton(toolbar_id);
   GREYMatchesBlock matches = ^BOOL(id element) {
     UIView* view = base::apple::ObjCCast<UIView>(element);
@@ -600,13 +599,9 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 
 + (id<GREYMatcher>)forwardButton {
   if (IsChromeNextIaEnabled()) {
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      return FiveButtonAppBarOrToolbarButtonMatcher(
-          kToolbarForwardButtonIdentifier, kAppBarForwardButtonIdentifier,
-          @"forwardButton");
-    }
-    return grey_allOf(grey_accessibilityID(kToolbarForwardButtonIdentifier),
-                      grey_sufficientlyVisible(), nil);
+    return AppBarOrToolbarButtonMatcher(kToolbarForwardButtonIdentifier,
+                                        kAppBarForwardButtonIdentifier,
+                                        @"forwardButton");
   }
   return [ChromeMatchersAppInterface
       buttonWithAccessibilityLabelID:(IDS_ACCNAME_FORWARD)];
@@ -614,13 +609,9 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 
 + (id<GREYMatcher>)backButton {
   if (IsChromeNextIaEnabled()) {
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      return FiveButtonAppBarOrToolbarButtonMatcher(
-          kToolbarBackButtonIdentifier, kAppBarBackButtonIdentifier,
-          @"backButton");
-    }
-    return grey_allOf(grey_accessibilityID(kToolbarBackButtonIdentifier),
-                      grey_sufficientlyVisible(), nil);
+    return AppBarOrToolbarButtonMatcher(kToolbarBackButtonIdentifier,
+                                        kAppBarBackButtonIdentifier,
+                                        @"backButton");
   }
   return [ChromeMatchersAppInterface
       buttonWithAccessibilityLabelID:(IDS_ACCNAME_BACK)];

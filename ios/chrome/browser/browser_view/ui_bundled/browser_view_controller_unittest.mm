@@ -844,7 +844,6 @@ NSArray<UIView*>* VisibleViews(NSArray<UIView*>* views) {
 enum class TestedIa {
   kLegacy,
   kNextIa,
-  kNextIaFiveButtonLayout,
 };
 
 // Sets the features of the IA under test for a fixture. As a base class listed
@@ -859,10 +858,6 @@ class IaFeatureState {
         break;
       case TestedIa::kNextIa:
         feature_list_.InitAndEnableFeature(kChromeNextIa);
-        break;
-      case TestedIa::kNextIaFiveButtonLayout:
-        feature_list_.InitWithFeatures(
-            {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
         break;
     }
   }
@@ -1253,29 +1248,11 @@ class BrowserViewControllerChromeNextIaVerticalSidebarTest
   }
 };
 
-// Test fixture for the vertical sidebar in the Next IA's five button layout.
-class BrowserViewControllerFiveButtonLayoutVerticalSidebarTest
-    : public BrowserViewControllerChromeNextIaVerticalSidebarTest {
- protected:
-  BrowserViewControllerFiveButtonLayoutVerticalSidebarTest()
-      : BrowserViewControllerChromeNextIaVerticalSidebarTest(
-            TestedIa::kNextIaFiveButtonLayout) {}
-};
-
 // Tests that in the Next IA, the vertical sidebar shows while the vertical bar
 // column is active, its buttons own the named layout guides while the toolbar's
 // control buttons are hidden, and the toolbar gets them back once the layout
 // unfolds.
 TEST_F(BrowserViewControllerChromeNextIaVerticalSidebarTest,
-       VerticalSidebarFollowsColumn) {
-  ExpectVerticalSidebarFollowsColumn();
-}
-
-// Tests that in the Next IA's five button layout too, the vertical sidebar
-// shows while the vertical bar column is active, its tools menu button owns the
-// guide while the toolbar's is hidden, and the toolbar gets it back once the
-// layout unfolds.
-TEST_F(BrowserViewControllerFiveButtonLayoutVerticalSidebarTest,
        VerticalSidebarFollowsColumn) {
   ExpectVerticalSidebarFollowsColumn();
 }

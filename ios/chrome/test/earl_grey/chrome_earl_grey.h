@@ -1084,13 +1084,6 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // Returns whether Next Old Design is enabled.
 - (BOOL)isNextOldDesignEnabled;
 
-// Returns whether the 5-button App Bar layout is enabled.
-- (BOOL)isFiveButtonAppBarLayoutEnabled;
-
-// Returns whether the toolbar's forward button is hidden, rather than shown
-// disabled, while there's no forward history.
-- (BOOL)isForwardButtonHiddenWhenDisabled;
-
 // Returns whether the App Bar hosts the toolbar buttons, including the Tab Grid
 // ones. This is the case with Chrome Next outside Regular x Regular size
 // classes and outside the iPhone Duo folded layout, where the vertical sidebar

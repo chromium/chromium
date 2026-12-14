@@ -42,13 +42,6 @@ constexpr CGFloat kNarrowLocationBarWidth = 200;
 // vertical sidebar.
 constexpr CGFloat kMinimumExpandedLocationBarWidth = 300;
 
-// The toolbar designs under test.
-enum class ToolbarDesign {
-  kDefault,
-  kOldDesign,
-  kFiveButtonLayout,
-};
-
 // Returns the index of `view` in its superview's arranged subviews, or
 // `NSNotFound` if its superview isn't a stack view.
 NSUInteger ArrangedIndex(UIView* view) {
@@ -69,27 +62,10 @@ bool IsShownIn(UIView* view, UIView* root) {
 
 }  // namespace
 
-class ToolbarViewControllerTest
-    : public PlatformTest,
-      public testing::WithParamInterface<ToolbarDesign> {
+class ToolbarViewControllerTest : public PlatformTest {
  protected:
   ToolbarViewControllerTest() {
-    std::vector<base::test::FeatureRef> enabled = {kChromeNextIa};
-    std::vector<base::test::FeatureRef> disabled;
-    switch (GetParam()) {
-      case ToolbarDesign::kDefault:
-        disabled = {kNextOldDesign, kFiveButtonAppBarLayout};
-        break;
-      case ToolbarDesign::kOldDesign:
-        enabled.push_back(kNextOldDesign);
-        disabled = {kFiveButtonAppBarLayout};
-        break;
-      case ToolbarDesign::kFiveButtonLayout:
-        enabled.push_back(kNextOldDesign);
-        enabled.push_back(kFiveButtonAppBarLayout);
-        break;
-    }
-    feature_list_.InitWithFeatures(enabled, disabled);
+    feature_list_.InitWithFeatures({kChromeNextIa, kNextOldDesign}, {});
   }
 
   void SetUp() override {
@@ -175,19 +151,13 @@ class ToolbarViewControllerTest
   ];
 };
 
-INSTANTIATE_TEST_SUITE_P(,
-                         ToolbarViewControllerTest,
-                         testing::Values(ToolbarDesign::kDefault,
-                                         ToolbarDesign::kOldDesign,
-                                         ToolbarDesign::kFiveButtonLayout));
-
 // Tests that the toolbar hides its control buttons while the vertical sidebar
 // shows them, letting the location bar fill the toolbar, and that they're back
 // in place, unchanged, once the sidebar goes.
-// (In the five button layout, the compact-width toolbar's back, forward and
-// tab grid buttons are already hidden by their visibility mask.)
-TEST_P(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
-  [top_view_controller_ setCanGoForward:YES animated:NO];
+// (The compact-width toolbar's back, forward and tab grid buttons are already
+// hidden by their visibility mask.)
+TEST_F(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
+  [top_view_controller_ setCanGoForward:YES];
   NSMutableArray<UIView*>* buttons = [NSMutableArray array];
   NSMutableArray<UIView*>* superviews = [NSMutableArray array];
   std::vector<NSUInteger> indexes;
@@ -240,30 +210,10 @@ TEST_P(ToolbarViewControllerTest, HidesControlButtonsForVerticalSidebar) {
   }
 }
 
-// Tests that the forward button stays hidden while the control buttons are
-// hidden, whatever the navigation state, and follows its own rules again
-// afterwards.
-TEST_P(ToolbarViewControllerTest, KeepsForwardButtonHiddenForVerticalSidebar) {
-  [top_view_controller_ setCanGoForward:NO animated:NO];
-  UIView* forward =
-      Button(top_view_controller_, kToolbarForwardButtonIdentifier);
-  ASSERT_TRUE(forward);
-  bool shown = IsShownIn(forward, top_view_controller_.view);
-
-  [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:YES];
-  [top_view_controller_ setCanGoForward:YES animated:NO];
-  EXPECT_FALSE(IsShownIn(forward, top_view_controller_.view));
-  [top_view_controller_ setCanGoForward:NO animated:NO];
-  EXPECT_FALSE(IsShownIn(forward, top_view_controller_.view));
-
-  [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
-  EXPECT_EQ(shown, IsShownIn(forward, top_view_controller_.view));
-}
-
 // Tests that the toolbar with the omnibox doesn't take the control buttons'
 // guides back while they're hidden, whichever toolbar gets the omnibox, so the
 // vertical sidebar's buttons keep them.
-TEST_P(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
+TEST_F(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
   // The guides of the control buttons that a compact-width toolbar can own,
   // which the vertical sidebar's buttons own while it's shown.
   NSArray<GuideName*>* control_button_guides =
@@ -273,8 +223,8 @@ TEST_P(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
                                kPortraitScreenSize.height)];
   [window addSubview:top_view_controller_.view];
   [window addSubview:bottom_view_controller_.view];
-  [top_view_controller_ setCanGoForward:YES animated:NO];
-  [bottom_view_controller_ setCanGoForward:YES animated:NO];
+  [top_view_controller_ setCanGoForward:YES];
+  [bottom_view_controller_ setCanGoForward:YES];
   EXPECT_EQ(Button(top_view_controller_, kToolbarToolsMenuButtonIdentifier),
             [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
 
@@ -320,11 +270,9 @@ TEST_P(ToolbarViewControllerTest, KeepsGuidesReleasedWhenOmniboxMoves) {
 // Tests that in folded landscape (compact height), where the toolbar would
 // show the share and reload buttons next to the omnibox, the toolbar keeps
 // just the omnibox while the control buttons are hidden, also across loading
-// state changes, and shows them again afterwards. The omnibox shows the share
-// button in the folded layout, so the toolbar never shows its own, even before
-// the vertical sidebar shows up. The five button layout's omnibox has no share
-// button, so its toolbar keeps its own.
-TEST_P(ToolbarViewControllerTest, HidesShareAndReloadForSidebarInLandscape) {
+// state changes, and shows them again afterwards. The omnibox has no share
+// button, so the toolbar keeps its own.
+TEST_F(ToolbarViewControllerTest, HidesShareAndReloadForSidebarInLandscape) {
   // The window lets the toolbar update its layout guides; it isn't shown.
   UIWindow* window = [[UIWindow alloc]
       initWithFrame:CGRectMake(0, 0, kLandscapeScreenSize.width,
@@ -348,35 +296,17 @@ TEST_P(ToolbarViewControllerTest, HidesShareAndReloadForSidebarInLandscape) {
     shown.push_back(IsShownIn(button, top_view_controller_.view));
   }
   ASSERT_TRUE(IsShownIn(reload, top_view_controller_.view));
-  const bool keeps_share = GetParam() == ToolbarDesign::kFiveButtonLayout;
-  if (keeps_share) {
-    ExpectShownShareButtonOwnsGuide(share_buttons);
-  } else {
-    for (UIView* share_button in share_buttons) {
-      EXPECT_FALSE(IsShownIn(share_button, top_view_controller_.view));
-    }
-    EXPECT_FALSE([share_buttons
-        containsObject:[layout_guide_center_
-                           referencedViewUnderName:kShareButtonGuide]]);
-  }
+  ExpectShownShareButtonOwnsGuide(share_buttons);
 
   [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:YES];
   // Updating the loading UI keeps the buttons hidden.
   ShowPageAfterNTP();
   for (NSUInteger i = 0; i < buttons.count; ++i) {
-    bool expected_shown =
-        keeps_share && [share_buttons containsObject:buttons[i]] && shown[i];
+    bool expected_shown = [share_buttons containsObject:buttons[i]] && shown[i];
     EXPECT_EQ(expected_shown, IsShownIn(buttons[i], top_view_controller_.view))
         << buttons[i].accessibilityIdentifier.UTF8String;
   }
-  if (keeps_share) {
-    ExpectShownShareButtonOwnsGuide(share_buttons);
-  } else {
-    // No hidden toolbar button owns the share guide.
-    EXPECT_FALSE([share_buttons
-        containsObject:[layout_guide_center_
-                           referencedViewUnderName:kShareButtonGuide]]);
-  }
+  ExpectShownShareButtonOwnsGuide(share_buttons);
 
   [top_view_controller_ setControlButtonsHiddenForVerticalSidebar:NO];
   for (NSUInteger i = 0; i < buttons.count; ++i) {
@@ -386,13 +316,10 @@ TEST_P(ToolbarViewControllerTest, HidesShareAndReloadForSidebarInLandscape) {
   [top_view_controller_.view removeFromSuperview];
 }
 
-// Tests that in folded portrait, the five button layout's toolbar keeps its
-// leading share button, and the share guide, while the control buttons are
-// hidden, as its omnibox has no share button.
-TEST_P(ToolbarViewControllerTest, KeepsLeadingShareButtonForVerticalSidebar) {
-  if (GetParam() != ToolbarDesign::kFiveButtonLayout) {
-    GTEST_SKIP() << "Only the five button layout has a leading share button.";
-  }
+// Tests that in folded portrait, the toolbar keeps its leading share button,
+// and the share guide, while the control buttons are hidden, as the omnibox has
+// no share button.
+TEST_F(ToolbarViewControllerTest, KeepsLeadingShareButtonForVerticalSidebar) {
   // The window lets the toolbar update its layout guides; it isn't shown.
   UIWindow* window = [[UIWindow alloc]
       initWithFrame:CGRectMake(0, 0, kPortraitScreenSize.width,
@@ -413,7 +340,7 @@ TEST_P(ToolbarViewControllerTest, KeepsLeadingShareButtonForVerticalSidebar) {
 // Tests that the assistant button updates its active highlight view and
 // accessibility label without setting `selected` or
 // `UIAccessibilityTraitSelected` when Gemini is opened and closed.
-TEST_P(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
+TEST_F(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
   ToolbarButton* button = base::apple::ObjCCastStrict<ToolbarButton>(
       Button(top_view_controller_, kToolbarAssistantButtonIdentifier));
   ASSERT_NE(button, nil);
@@ -449,20 +376,15 @@ TEST_P(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
               l10n_util::GetNSString(IDS_IOS_APP_BAR_CLOSE_GEMINI));
   EXPECT_EQ(button.accessibilityTraits & UIAccessibilityTraitSelected, 0ULL);
 
-  if (GetParam() == ToolbarDesign::kDefault) {
-    EXPECT_NE(highlight_view.superview, button);
-    EXPECT_EQ(highlight_view.superview.superview, button);
-  } else {
-    EXPECT_EQ(highlight_view.superview, button);
-    EXPECT_EQ(highlight_view.bounds.size.width, kToolbarButtonSize);
-    EXPECT_EQ(highlight_view.bounds.size.height, kToolbarButtonSize);
-    EXPECT_EQ(highlight_view.layer.cornerRadius, kToolbarButtonSize / 2.0);
-    EXPECT_TRUE(highlight_view.clipsToBounds);
+  EXPECT_EQ(highlight_view.superview, button);
+  EXPECT_EQ(highlight_view.bounds.size.width, kToolbarButtonSize);
+  EXPECT_EQ(highlight_view.bounds.size.height, kToolbarButtonSize);
+  EXPECT_EQ(highlight_view.layer.cornerRadius, kToolbarButtonSize / 2.0);
+  EXPECT_TRUE(highlight_view.clipsToBounds);
 
-    button.hasBlueDot = YES;
-    [button layoutIfNeeded];
-    EXPECT_NE(highlight_view.layer.mask, nil);
-  }
+  button.hasBlueDot = YES;
+  [button layoutIfNeeded];
+  EXPECT_NE(highlight_view.layer.mask, nil);
 
   [top_view_controller_ setAssistantButtonVisible:NO enabled:NO invoked:NO];
   EXPECT_TRUE(button.forceHidden);
@@ -478,7 +400,7 @@ TEST_P(ToolbarViewControllerTest, AssistantButtonHighlightAndAccessibility) {
 // Tests that a toolbar without the omnibox skips omnibox/button fullscreen
 // updates while still updating the tab group indicator, and catches up when
 // `-setHasOmnibox:YES` is called.
-TEST_P(ToolbarViewControllerTest,
+TEST_F(ToolbarViewControllerTest,
        SkipsOmniboxFullscreenUpdatesWhenInactiveAndSyncsWhenActivated) {
   UIView* bottom_tools_button =
       Button(bottom_view_controller_, kToolbarToolsMenuButtonIdentifier);

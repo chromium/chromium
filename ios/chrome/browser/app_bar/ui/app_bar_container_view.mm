@@ -78,14 +78,6 @@ constexpr CGFloat kDefaultAppBarWidth = 300;
   [self updatePositioning];
 }
 
-- (void)setAssistantContainerInvoked:(BOOL)assistantContainerInvoked {
-  if (_assistantContainerInvoked == assistantContainerInvoked) {
-    return;
-  }
-  _assistantContainerInvoked = assistantContainerInvoked;
-  [self updatePositioning];
-}
-
 - (void)windowSizeDidChange {
   [self updatePositioning];
 }
@@ -130,10 +122,8 @@ constexpr CGFloat kDefaultAppBarWidth = 300;
     case AppBarPosition::kBottom: {
       appBarWidth = windowSize.width;
       heightInAppCoordinates = windowSize.height;
-      CGFloat portraitHeight = CurrentAppBarHeightPortrait(
-          /*gemini_floaty_invoked=*/NO, self.assistantContainerInvoked);
       extraOffset = AlignValueToLowerPixel((1 - self.fullscreenProgress) *
-                                           portraitHeight);
+                                           AppBarHeightPortrait());
       break;
     }
 

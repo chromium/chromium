@@ -4,40 +4,16 @@
 
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 
-#import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
-
 namespace {
-const CGFloat kAppBarHeightDefault = 77;
-const CGFloat kAppBarHeightLandscapeDefault = 68;
+const CGFloat kAppBarHeight = 68;
 }  // namespace
 
-const CGFloat kAppBarHeightFullscreen = 62;
-
 CGFloat AppBarHeightPortrait() {
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    return kAppBarHeightLandscapeDefault;
-  }
-  return kAppBarHeightDefault;
-}
-
-CGFloat CurrentAppBarHeightPortrait(BOOL gemini_floaty_invoked,
-                                    BOOL app_bar_locked_in_fullscreen) {
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    return AppBarHeightPortrait();
-  }
-  if (IsIOSGeminiBottomSheetMigrationEnabled() &&
-      app_bar_locked_in_fullscreen) {
-    return kAppBarHeightFullscreen;
-  }
-  if (gemini_floaty_invoked) {
-    return kAppBarHeightFullscreen;
-  }
-  return AppBarHeightPortrait();
+  return kAppBarHeight;
 }
 
 CGFloat AppBarHeightLandscape() {
-  return kAppBarHeightLandscapeDefault;
+  return kAppBarHeight;
 }
 
 NSString* const kAppBarAssistantButtonId = @"kAppBarAssistantButtonId";

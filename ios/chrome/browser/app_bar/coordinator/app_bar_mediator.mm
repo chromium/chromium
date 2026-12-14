@@ -60,9 +60,7 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/incognito_state.h"
-#import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_passkey.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/lens_overlay_state_notifier.h"
-#import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/tab_grid_state.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -98,15 +96,6 @@
 
 using base::UmaHistogramEnumeration;
 
-namespace layout_state {
-class AppBarMediatorPassKeyFactory {
- public:
-  static base::PassKey<AppBarMediatorPassKeyFactory> CreateKey() {
-    return base::PassKey<AppBarMediatorPassKeyFactory>();
-  }
-};
-}  // namespace layout_state
-
 namespace {
 
 // Assistant button states by decreasing priority: the button shows the first
@@ -138,10 +127,6 @@ AppBarAssistantButtonPreferredState PreferredStateFromPrefValue(
       return preferred_state;
   }
   return AppBarAssistantButtonPreferredState::kDefault;
-}
-
-inline LayoutStateAssistantPassKey PassKey() {
-  return layout_state::AppBarMediatorPassKeyFactory::CreateKey();
 }
 
 }  // namespace
@@ -277,13 +262,11 @@ inline LayoutStateAssistantPassKey PassKey() {
     _regularFullscreenBrowserAgent = regularFullscreenBrowserAgent;
     _incognitoFullscreenBrowserAgent = incognitoFullscreenBrowserAgent;
 
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
-      _regularNavigationBrowserAgent = regularNavigationBrowserAgent;
-      _incognitoNavigationBrowserAgent = incognitoNavigationBrowserAgent;
-      _regularTabBasedIPHAgent = regularTabBasedIPHAgent;
-      _incognitoTabBasedIPHAgent = incognitoTabBasedIPHAgent;
-    }
+    _webStateObserver = std::make_unique<web::WebStateObserverBridge>(self);
+    _regularNavigationBrowserAgent = regularNavigationBrowserAgent;
+    _incognitoNavigationBrowserAgent = incognitoNavigationBrowserAgent;
+    _regularTabBasedIPHAgent = regularTabBasedIPHAgent;
+    _incognitoTabBasedIPHAgent = incognitoTabBasedIPHAgent;
 
     _URLLoader = URLLoader;
     _profile = profile;
@@ -448,7 +431,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 
 - (void)setIncognitoNavigationBrowserAgent:
     (WebNavigationBrowserAgent*)navigationBrowserAgent {
-  CHECK(IsFiveButtonAppBarLayoutEnabled(), base::NotFatalUntil::M163);
   if (navigationBrowserAgent == _incognitoNavigationBrowserAgent) {
     return;
   }
@@ -458,7 +440,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 
 - (void)setIncognitoTabBasedIPHBrowserAgent:
     (TabBasedIPHBrowserAgent*)iphBrowserAgent {
-  CHECK(IsFiveButtonAppBarLayoutEnabled(), base::NotFatalUntil::M163);
   _incognitoTabBasedIPHAgent = iphBrowserAgent;
 }
 
@@ -512,15 +493,13 @@ inline LayoutStateAssistantPassKey PassKey() {
   _incognitoFullscreenBrowserAgent = nullptr;
   _regularFullscreenHandler = nil;
   _incognitoFullscreenHandler = nil;
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    _activeWebStateControlSubscription = {};
-    _regularNavigationBrowserAgent = nullptr;
-    _incognitoNavigationBrowserAgent = nullptr;
-    _regularTabBasedIPHAgent = nullptr;
-    _incognitoTabBasedIPHAgent = nullptr;
-    _activeWebStateObservationForwarder.reset();
-    _webStateObserver.reset();
-  }
+  _activeWebStateControlSubscription = {};
+  _regularNavigationBrowserAgent = nullptr;
+  _incognitoNavigationBrowserAgent = nullptr;
+  _regularTabBasedIPHAgent = nullptr;
+  _incognitoTabBasedIPHAgent = nullptr;
+  _activeWebStateObservationForwarder.reset();
+  _webStateObserver.reset();
   _lensOverlayHandler = nil;
   [_tabGridState removeObserver:self];
   [_incognitoState removeObserver:self];
@@ -576,34 +555,20 @@ inline LayoutStateAssistantPassKey PassKey() {
 #pragma mark - CRWWebStateObserver
 
 - (void)webState:(web::WebState*)webState didLoadPageWithSuccess:(BOOL)success {
-  if (!IsFiveButtonAppBarLayoutEnabled()) {
-    // Navigation buttons are not in the App Bar.
-    return;
-  }
   [self updateConsumer];
 }
 
 - (void)webStateDidStopLoading:(web::WebState*)webState {
-  if (!IsFiveButtonAppBarLayoutEnabled()) {
-    // Navigation buttons are not in the App Bar.
-    return;
-  }
   [self updateConsumer];
 }
 
 - (void)webStateDidChangeBackForwardState:(web::WebState*)webState {
-  if (!IsFiveButtonAppBarLayoutEnabled()) {
-    // Navigation buttons are not in the App Bar.
-    return;
-  }
   [self updateConsumer];
 }
 
 - (void)webStateRealized:(web::WebState*)webState {
   [self updateActiveWebStateControlObservation];
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    [self updateConsumer];
-  }
+  [self updateConsumer];
 }
 
 #pragma mark - WebStateListObserving
@@ -863,7 +828,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 }
 
 - (void)navigateBack {
-  CHECK(IsFiveButtonAppBarLayoutEnabled(), base::NotFatalUntil::M163);
   WebNavigationBrowserAgent* navigationBrowserAgent =
       [self currentNavigationBrowserAgent];
   if (!navigationBrowserAgent || !navigationBrowserAgent->CanGoBack()) {
@@ -881,7 +845,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 }
 
 - (void)navigateForward {
-  CHECK(IsFiveButtonAppBarLayoutEnabled(), base::NotFatalUntil::M163);
   WebNavigationBrowserAgent* navigationBrowserAgent =
       [self currentNavigationBrowserAgent];
   if (!navigationBrowserAgent || !navigationBrowserAgent->CanGoForward()) {
@@ -913,10 +876,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 }
 
 - (void)navigateToPageForItem:(web::NavigationItem*)item {
-  if (!IsFiveButtonAppBarLayoutEnabled()) {
-    // App bar does not have web navigation functionality in its button menus.
-    return;
-  }
   web::WebState* activeWebState = [self activeWebState];
   if (!activeWebState) {
     return;
@@ -942,10 +901,6 @@ inline LayoutStateAssistantPassKey PassKey() {
 
 - (void)geminiFloatyInvokedChanged:(BOOL)isInvoked {
   [self updateAssistantButton];
-  // After migration layout state will be updated from assistant container.
-  if (!IsIOSGeminiBottomSheetMigrationEnabled()) {
-    [self.layoutState setGeminiFloatyInvoked:isInvoked passKey:PassKey()];
-  }
 
   if (IsFullscreenRefactoringEnabled()) {
     if (_regularFullscreenBrowserAgent) {
@@ -1016,10 +971,8 @@ inline LayoutStateAssistantPassKey PassKey() {
 - (void)setCurrentWebStateList:(WebStateList*)currentWebStateList {
   if (_currentWebStateList) {
     _currentWebStateList->RemoveObserver(_observerBridge.get());
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      _activeWebStateControlSubscription = {};
-      _activeWebStateObservationForwarder.reset();
-    }
+    _activeWebStateControlSubscription = {};
+    _activeWebStateObservationForwarder.reset();
   }
 
   if (currentWebStateList != _currentWebStateList) {
@@ -1031,12 +984,10 @@ inline LayoutStateAssistantPassKey PassKey() {
 
   if (_currentWebStateList) {
     _currentWebStateList->AddObserver(_observerBridge.get());
-    if (IsFiveButtonAppBarLayoutEnabled()) {
-      _activeWebStateObservationForwarder =
-          std::make_unique<ActiveWebStateObservationForwarder>(
-              _currentWebStateList, _webStateObserver.get());
-      [self updateActiveWebStateControlObservation];
-    }
+    _activeWebStateObservationForwarder =
+        std::make_unique<ActiveWebStateObservationForwarder>(
+            _currentWebStateList, _webStateObserver.get());
+    [self updateActiveWebStateControlObservation];
   }
   [self updateConsumer];
 }
@@ -1104,26 +1055,20 @@ inline LayoutStateAssistantPassKey PassKey() {
   BOOL actorControlled = !_tabGridState.tabGridVisible && !incognito &&
                          ActorTabHelper::IsActorControlled(activeWebState);
   [self.consumer setActorControlled:actorControlled];
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    WebNavigationBrowserAgent* navigationBrowserAgent =
-        [self currentNavigationBrowserAgent];
-    BOOL canNavigateBack = navigationBrowserAgent &&
-                           navigationBrowserAgent->CanGoBack(activeWebState);
-    BOOL canNavigateForward =
-        navigationBrowserAgent &&
-        navigationBrowserAgent->CanGoForward(activeWebState);
-    [self.consumer setCanNavigateBack:canNavigateBack
-                              forward:canNavigateForward];
-  }
+  WebNavigationBrowserAgent* navigationBrowserAgent =
+      [self currentNavigationBrowserAgent];
+  BOOL canNavigateBack = navigationBrowserAgent &&
+                         navigationBrowserAgent->CanGoBack(activeWebState);
+  BOOL canNavigateForward =
+      navigationBrowserAgent &&
+      navigationBrowserAgent->CanGoForward(activeWebState);
+  [self.consumer setCanNavigateBack:canNavigateBack forward:canNavigateForward];
   [self updateAssistantButton];
   [self updateButtonsForCurrentTabGridPage];
 }
 
 // Subscribes to actor control state changes on the active WebState.
 - (void)updateActiveWebStateControlObservation {
-  if (!IsFiveButtonAppBarLayoutEnabled()) {
-    return;
-  }
   __weak __typeof(self) weakSelf = self;
   _activeWebStateControlSubscription = ActorTabHelper::ObserveControlState(
       [self activeWebState], base::BindRepeating(^{
@@ -1148,21 +1093,17 @@ inline LayoutStateAssistantPassKey PassKey() {
     return;
   }
 
-  if (IsFiveButtonAppBarLayoutEnabled()) {
-    if (activeWebState && activeWebState->IsRealized()) {
-      web::NavigationManager* navigationManager =
-          activeWebState->GetNavigationManager();
-      [self.consumer
-                setMenu:[buttonMenuFactory
-                            menuForNavigationButton:navigationManager
-                                                        ->GetBackwardItems()]
-          forButtonType:AppBarButtonTypeBack];
-      [self.consumer
-                setMenu:[buttonMenuFactory
-                            menuForNavigationButton:navigationManager
-                                                        ->GetForwardItems()]
-          forButtonType:AppBarButtonTypeForward];
-    }
+  if (activeWebState && activeWebState->IsRealized()) {
+    web::NavigationManager* navigationManager =
+        activeWebState->GetNavigationManager();
+    [self.consumer setMenu:[buttonMenuFactory
+                               menuForNavigationButton:navigationManager
+                                                           ->GetBackwardItems()]
+             forButtonType:AppBarButtonTypeBack];
+    [self.consumer setMenu:[buttonMenuFactory
+                               menuForNavigationButton:navigationManager
+                                                           ->GetForwardItems()]
+             forButtonType:AppBarButtonTypeForward];
   }
 
   [self.consumer setMenu:[buttonMenuFactory menuForNewTabButton]

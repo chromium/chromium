@@ -1131,15 +1131,6 @@ bool IsVoiceSearchServerSideEndpointingEnabled() {
          base::FeatureList::IsEnabled(kVoiceSearchServerSideEndpointing);
 }
 
-BASE_FEATURE(kFiveButtonAppBarLayout, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsFiveButtonAppBarLayoutEnabled() {
-  if (!IsNextOldDesignEnabled()) {
-    return false;
-  }
-  return base::FeatureList::IsEnabled(kFiveButtonAppBarLayout);
-}
-
 BASE_FEATURE(kClearRootViewControllerAfterSceneDisconnect,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

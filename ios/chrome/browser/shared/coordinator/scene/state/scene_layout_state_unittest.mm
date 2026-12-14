@@ -148,36 +148,6 @@ TEST_F(LayoutStateTest, CutoutRadius) {
   [mock_observer verify];
 }
 
-// Tests that assistantContainerInvoked updates observers.
-TEST_F(LayoutStateTest, AssistantContainerInvoked) {
-  id mock_observer = OCMProtocolMock(@protocol(SceneLayoutStateObserver));
-  [layout_state_ addObserver:mock_observer];
-
-  OCMExpect([mock_observer layoutState:layout_state_
-      didChangeAssistantContainerInvoked:YES]);
-
-  [layout_state_ setAssistantContainerInvoked:YES passKey:AssistantPassKey()];
-
-  EXPECT_TRUE(layout_state_.assistantContainerInvoked);
-
-  [mock_observer verify];
-}
-
-// Tests that geminiFloatyInvoked updates observers.
-TEST_F(LayoutStateTest, GeminiFloatyInvoked) {
-  id mock_observer = OCMProtocolMock(@protocol(SceneLayoutStateObserver));
-  [layout_state_ addObserver:mock_observer];
-
-  OCMExpect([mock_observer layoutState:layout_state_
-          didChangeGeminiFloatyInvoked:YES]);
-
-  [layout_state_ setGeminiFloatyInvoked:YES passKey:AssistantPassKey()];
-
-  EXPECT_TRUE(layout_state_.geminiFloatyInvoked);
-
-  [mock_observer verify];
-}
-
 // Tests that the App Bar is never shown on iPhone Duo: folded, in portrait or
 // landscape, where the vertical sidebar hosts its buttons, nor in the
 // Regular-Compact size classes that UIKit briefly reports while unfolding from

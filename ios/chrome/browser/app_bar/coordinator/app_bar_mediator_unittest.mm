@@ -3348,9 +3348,7 @@ TEST_F(AppBarMediatorTest, TestConsumerUpdatesDeferredUntilSceneUIEnabled) {
 // are not created or pushed to the consumer while browsing, whereas the New Tab
 // primary-action menu is still provided on the Tab Groups page.
 TEST_F(AppBarMediatorTest, TestDisableLongPress_FlagEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kAppBarDisableLongPress, kFiveButtonAppBarLayout}, {});
+  base::test::ScopedFeatureList scoped_feature_list(kAppBarDisableLongPress);
 
   OCMReject([consumer_ setMenu:[OCMArg any]
                  forButtonType:AppBarButtonTypeAssistant]);
@@ -3389,16 +3387,10 @@ TEST_F(AppBarMediatorTest, TestDisableLongPress_FlagEnabled) {
   EXPECT_OCMOCK_VERIFY(tab_groups_consumer);
 }
 
-// Tests that when `kFiveButtonAppBarLayout` is enabled and there is no active
-// WebState, updating the consumer does not crash trying to access the
-// navigation manager on a null WebState (crbug.com/574867690).
-TEST_F(AppBarMediatorTest,
-       TestFiveButtonAppBarLayout_NoActiveWebState_DoesNotCrash) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-  RecreateMediator();
-
+// Tests that when there is no active WebState, updating the consumer does not
+// crash trying to access the navigation manager on a null WebState
+// (crbug.com/574867690).
+TEST_F(AppBarMediatorTest, TestNoActiveWebState_DoesNotCrash) {
   // Initially there is no active WebState in the WebStateList.
   ASSERT_EQ(nullptr, regular_browser_->GetWebStateList()->GetActiveWebState());
 
@@ -3453,17 +3445,10 @@ TEST_F(AppBarMediatorTest,
   EXPECT_OCMOCK_VERIFY(closed_consumer);
 }
 
-// Tests that when `kFiveButtonAppBarLayout` is enabled and the active WebState
-// is unrealized, updating the consumer does not crash, does not read its
-// NavigationManager or force realization, and refreshes navigation state and
-// menus once the WebState is realized.
-TEST_F(AppBarMediatorTest,
-       TestFiveButtonAppBarLayout_UnrealizedWebState_DoesNotCrashOrRealize) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-  RecreateMediator();
-
+// Tests that when the active WebState is unrealized, updating the consumer does
+// not crash, does not read its NavigationManager or force realization, and
+// refreshes navigation state and menus once the WebState is realized.
+TEST_F(AppBarMediatorTest, TestUnrealizedWebState_DoesNotCrashOrRealize) {
   auto web_state = std::make_unique<web::FakeWebState>();
   auto nav_manager = std::make_unique<TestNavigationManager>();
   nav_manager->AddItem(GURL("https://example.com/1"), ui::PAGE_TRANSITION_LINK);
@@ -3507,15 +3492,9 @@ TEST_F(AppBarMediatorTest,
   EXPECT_OCMOCK_VERIFY(realized_consumer);
 }
 
-// Tests that when `kFiveButtonAppBarLayout` is enabled and there is an active
-// WebState, `navigateToPageForItem:` navigates to the selected item rather than
-// hitting `NOTREACHED()`.
+// Tests that when there is an active WebState, `navigateToPageForItem:`
+// navigates to the selected item rather than hitting `NOTREACHED()`.
 TEST_F(AppBarMediatorTest, TestNavigateToPageForItem_NavigatesToItemIndex) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-  RecreateMediator();
-
   auto web_state = CreateFakeWebState();
   auto nav_manager = std::make_unique<TestNavigationManager>();
   TestNavigationManager* raw_nav_manager = nav_manager.get();
@@ -3544,59 +3523,19 @@ TEST_F(AppBarMediatorTest, TestNavigateToPageForItem_NavigatesToItemIndex) {
 }
 
 // Tests that `navigateToPageForItem:` safely handles the absence of an active
-// WebState or the feature flag being disabled without crashing.
-TEST_F(AppBarMediatorTest,
-       TestNavigateToPageForItem_SafeWhenNoActiveWebStateOrDisabled) {
-  // Verify that calling `navigateToPageForItem:` when `kFiveButtonAppBarLayout`
-  // is enabled but there is no active WebState does not crash.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures(
-        {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-    RecreateMediator();
-    ASSERT_EQ(nullptr,
-              regular_browser_->GetWebStateList()->GetActiveWebState());
+// WebState without crashing.
+TEST_F(AppBarMediatorTest, TestNavigateToPageForItem_SafeWhenNoActiveWebState) {
+  ASSERT_EQ(nullptr, regular_browser_->GetWebStateList()->GetActiveWebState());
 
-    std::unique_ptr<web::NavigationItem> item = web::NavigationItem::Create();
-    [mediator_ navigateToPageForItem:item.get()];
-  }
-
-  // Verify that calling `navigateToPageForItem:` when `kFiveButtonAppBarLayout`
-  // is disabled safely returns without navigating or hitting `NOTREACHED()`.
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndDisableFeature(kFiveButtonAppBarLayout);
-    RecreateMediator();
-
-    auto web_state = std::make_unique<web::FakeWebState>();
-    auto nav_manager = std::make_unique<TestNavigationManager>();
-    TestNavigationManager* raw_nav_manager = nav_manager.get();
-    constexpr char kTestURL[] = "https://example.com/0";
-    nav_manager->AddItem(GURL(kTestURL), ui::PAGE_TRANSITION_LINK);
-    constexpr int kIndex = 0;
-    web::NavigationItem* item = raw_nav_manager->GetItemAtIndex(kIndex);
-    web_state->SetNavigationManager(std::move(nav_manager));
-    regular_browser_->GetWebStateList()->InsertWebState(
-        std::move(web_state),
-        WebStateList::InsertionParams::AtIndex(0).Activate());
-
-    [mediator_ navigateToPageForItem:item];
-    constexpr int kInvalidIndex = -1;
-    EXPECT_EQ(kInvalidIndex, raw_nav_manager->last_navigated_index());
-  }
+  std::unique_ptr<web::NavigationItem> item = web::NavigationItem::Create();
+  [mediator_ navigateToPageForItem:item.get()];
 }
 
-// Tests that under `kFiveButtonAppBarLayout`, back and forward buttons are
-// disabled on the consumer and back, forward, and history-menu navigations are
-// blocked while the active tab is `kActorControlled`, then restored when
-// returning to `kInactive`.
+// Tests that back and forward buttons are disabled on the consumer and back,
+// forward, and history-menu navigations are blocked while the active tab is
+// `kActorControlled`, then restored when returning to `kInactive`.
 TEST_F(AppBarMediatorTest,
        TestBackForwardDisabledAndBlockedWhenActorControlled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-  RecreateMediator();
-
   constexpr char kTestURL0[] = "https://example.com/0";
   constexpr char kTestURL1[] = "https://example.com/1";
   constexpr char kTestURL2[] = "https://example.com/2";
@@ -3680,11 +3619,6 @@ TEST_F(AppBarMediatorTest,
 // based on the active tab's actor control state, resetting to `NO` while the
 // Tab Grid or Incognito is visible.
 TEST_F(AppBarMediatorTest, TestActorControlledUpdatesConsumer) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kNextOldDesign, kFiveButtonAppBarLayout}, {});
-  RecreateMediator();
-
   auto web_state = std::make_unique<web::FakeWebState>();
   web_state->SetBrowserState(regular_profile_);
   web_state->SetNavigationManager(std::make_unique<TestNavigationManager>());

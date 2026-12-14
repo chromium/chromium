@@ -129,7 +129,7 @@
   _backButton.enabled = canGoBack;
 }
 
-- (void)setCanGoForward:(BOOL)canGoForward animated:(BOOL)animated {
+- (void)setCanGoForward:(BOOL)canGoForward {
   // The sidebar always shows its forward button, enabled or not.
   _forwardButton.enabled = canGoForward;
 }
@@ -143,8 +143,7 @@
 }
 
 - (void)setShareEnabled:(BOOL)enabled {
-  // The sidebar has no share button: the omnibox has it, or the toolbar in the
-  // five button layout.
+  // The sidebar has no share button: the toolbar has it.
 }
 
 - (void)setNewTabEnabled:(BOOL)enabled {
