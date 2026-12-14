@@ -14012,6 +14012,9 @@ This can include information about installed software, files, your browser, the 
             <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching confirmation bubble.">
               Got It
             </message>
+            <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_CONFIRM_BUTTON" desc="In Title Case: Label of the confirm button in the Smart Account Switching switch-back confirmation modal dialog. Clicking this button changes the user's account in Chrome back to the previously signed-in account.">
+              Change Back
+            </message>
           </then>
           <else>
             <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_BUBBLE_ACCEPT_BUTTON_LABEL" desc="Label of the confirm button in the Smart Account Switching in-profile startup prompt bubble.">
@@ -14022,6 +14025,9 @@ This can include information about installed software, files, your browser, the 
             </message>
             <message name="IDS_ACCOUNT_SWITCHING_CONFIRMATION_BUBBLE_GOT_IT_BUTTON" desc="Label of the acknowledge button in the Smart Account Switching confirmation bubble.">
               Got it
+            </message>
+            <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_CONFIRM_BUTTON" desc="Label of the confirm button in the Smart Account Switching switch-back confirmation modal dialog. Clicking this button changes the user's account in Chrome back to the previously signed-in account.">
+              Change back
             </message>
           </else>
         </if>

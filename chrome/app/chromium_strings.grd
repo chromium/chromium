@@ -1401,6 +1401,28 @@ Chromium is unable to recover your settings.
         <message name="IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_BODY" desc="Primary body paragraph of the Smart Account Switching confirmation bubble shown after an in-profile account switch.">
           You can always manage your account in Chromium from this menu.
         </message>
+        <!-- Smart Account Switching Switch-Back Confirmation Dialog Branded Strings -->
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_TITLE" desc="Title of the Smart Account Switching confirmation modal dialog shown before switching the profile's primary account back to the previous account.">
+          Change your account in Chromium back to <ph name="USER_EMAIL">$1<ex>camille.c.walsh@gmail.com</ex></ph>?
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_PHONE" desc="Primary body paragraph of the Smart Account Switching confirmation modal dialog explaining what happens when switching away from the current primary account, when the account's most recently used other Chromium device is a phone.">
+          If you stop using <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph> as your account in Chromium, you won’t be able to pick up where you left off on your phone.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_TABLET" desc="Primary body paragraph of the Smart Account Switching confirmation modal dialog explaining what happens when switching away from the current primary account, when the account's most recently used other Chromium device is a tablet.">
+          If you stop using <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph> as your account in Chromium, you won’t be able to pick up where you left off on your tablet.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_COMPUTER" desc="Primary body paragraph of the Smart Account Switching confirmation modal dialog explaining what happens when switching away from the current primary account, when the account's most recently used other Chromium device is another computer.">
+          If you stop using <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph> as your account in Chromium, you won’t be able to pick up where you left off on your other computer.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICE" desc="Primary body paragraph of the Smart Account Switching confirmation modal dialog explaining what happens when switching away from the current primary account, when the account's most recently used other Chromium device has an unspecified or other form factor.">
+          If you stop using <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph> as your account in Chromium, you won’t be able to pick up where you left off on your other device.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_BODY_OTHER_DEVICES" desc="Primary body paragraph of the Smart Account Switching confirmation modal dialog explaining what happens when switching away from the current primary account, used as a fallback when no other signed-in Chromium device is available.">
+          If you stop using <ph name="USER_EMAIL">$1<ex>camille.c.walsh2@gmail.com</ex></ph> as your account in Chromium, you won’t be able to pick up where you left off on your other devices.
+        </message>
+        <message name="IDS_ACCOUNT_SWITCHING_SWITCH_BACK_CONFIRMATION_DIALOG_SECONDARY_BODY" desc="Secondary body paragraph of the Smart Account Switching confirmation modal dialog informing the user that they can create a new profile to use both accounts.">
+          To use both accounts in Chromium, create a new profile.
+        </message>
         <!-- Account Preview Settings Signin Promo Subtitles -->
         <message name="IDS_ACCOUNT_PREVIEW_SETTINGS_PROMO_SUBTITLE_PASSWORDS_WITH_DEVICE" desc="Subtitle of a sign-in promo in Settings informing the user they can access their passwords from their other device.">
           To get your passwords and more from <ph name="DEVICE">$1<ex>your phone</ex></ph>, sign in to Chromium
