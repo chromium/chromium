@@ -24,6 +24,7 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/prefs/pref_service.h"
+#include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/session_id.h"
 #include "components/sessions/core/session_types.h"
 #include "components/sync_device_info/device_info.h"
@@ -41,6 +42,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "url/gurl.h"
 
 namespace browser_sync {
 
@@ -210,6 +212,35 @@ TEST_F(ForeignSessionHandlerTest, OpenForeignSessionTabMiddleClick) {
   modifiers->middle_button = true;
   handler_->OpenForeignSessionTab("my_session_tag", tab->tab_id.id(),
                                   std::move(modifiers));
+}
+
+// Verifies that opening all tabs, a window, or a single tab ignores the local
+// session tag and never invokes restore callbacks.
+TEST_F(ForeignSessionHandlerTest, IgnoreLocalSessionTagOnOpen) {
+  sync_sessions::FakeOpenTabsUIDelegate* delegate =
+      session_sync_service()->GetOpenTabsUIDelegate();
+  constexpr char kLocalTag[] = "local_session_tag";
+  delegate->local_session()->SetSessionTag(kLocalTag);
+
+  auto window = std::make_unique<sync_sessions::SyncedSessionWindow>();
+  const SessionID window_id = SessionID::NewUnique();
+  window->wrapped_window.window_id = window_id;
+  auto tab = std::make_unique<sessions::SessionTab>();
+  const SessionID tab_id = SessionID::NewUnique();
+  tab->tab_id = tab_id;
+  sessions::SerializedNavigationEntry navigation;
+  navigation.set_virtual_url(GURL("https://www.example.com"));
+  tab->navigations.push_back(navigation);
+  window->wrapped_window.tabs.push_back(std::move(tab));
+  delegate->local_session()->windows[window_id] = std::move(window);
+
+  EXPECT_CALL(restore_windows_callback_, Run).Times(0);
+  EXPECT_CALL(restore_tab_callback_, Run).Times(0);
+
+  handler()->OpenForeignSessionAllTabs(kLocalTag);
+  handler()->OpenForeignSessionWindow(kLocalTag, window_id.id());
+  handler()->OpenForeignSessionTab(kLocalTag, tab_id.id(),
+                                   ui::mojom::ClickModifiers::New());
 }
 
 TEST_F(ForeignSessionHandlerTest, DeleteForeignSession) {

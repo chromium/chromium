@@ -50,6 +50,7 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/core/session_id.h"
+#include "components/sessions/core/session_types.h"
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/sessions/core/tab_restore_service_observer.h"
 #include "components/sync/base/client_tag_hash.h"
@@ -61,8 +62,10 @@
 #include "components/sync/protocol/session_specifics.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "components/sync/test/mock_data_type_worker.h"
+#include "components/sync_sessions/open_tabs_ui_delegate.h"
 #include "components/sync_sessions/session_store.h"
 #include "components/sync_sessions/session_sync_service.h"
+#include "components/sync_sessions/synced_session.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -610,6 +613,99 @@ IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreForeignSessionInvalidId) {
           CreateFunction<SessionsRestoreFunction>(true).get(), "[\"tag3.0\"]",
           GetProfile()),
       "Invalid session id: \"tag3.0\"."));
+}
+
+// Verifies that `chrome.sessions.restore()` rejects session IDs referencing the
+// local device's sync session tag, including when a closed normal window is
+// retained in the local synced session while a popup window remains open.
+IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreLocalSessionTagRejected) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  CreateSessionModels();
+
+  BrowserWindowInterface* normal_browser = browser_window_interface();
+  auto* normal_tab_list = TabListInterface::From(normal_browser);
+  ASSERT_TRUE(normal_tab_list);
+  ASSERT_GE(normal_tab_list->GetTabCount(), 1);
+
+  // Navigate to a syncable HTTP URL so `LocalSessionEventHandlerImpl`
+  // associates the local normal window and tab in `SyncedSessionTracker`.
+  const GURL syncable_url = embedded_test_server()->GetURL("/title1.html");
+  ASSERT_TRUE(
+      NavigateToURL(normal_tab_list->GetTab(0)->GetContents(), syncable_url));
+
+  sync_sessions::SessionSyncService* service =
+      SessionSyncServiceFactory::GetForProfile(GetProfile());
+  ASSERT_TRUE(service);
+  sync_sessions::OpenTabsUIDelegate* open_tabs =
+      service->GetOpenTabsUIDelegate();
+  ASSERT_TRUE(open_tabs);
+
+  const sync_sessions::SyncedSession* local_session = nullptr;
+  ASSERT_TRUE(open_tabs->GetLocalSession(&local_session));
+  ASSERT_TRUE(local_session);
+  ASSERT_EQ(local_session->GetSessionTag(), kTestCacheGuid);
+  ASSERT_FALSE(local_session->windows.empty());
+
+  const SessionID::id_type local_window_id =
+      local_session->windows.begin()->first.id();
+  const auto& local_tabs =
+      local_session->windows.begin()->second->wrapped_window.tabs;
+  ASSERT_FALSE(local_tabs.empty());
+  const SessionID::id_type local_tab_id = local_tabs[0]->tab_id.id();
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Keep the profile alive with a popup window and close the only normal
+  // window. Without a normal window, `LocalSessionEventHandlerImpl` retains the
+  // closed normal window and its tabs in the local synced session.
+  BrowserWindowInterface* popup_browser =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_POPUP);
+  ASSERT_TRUE(popup_browser);
+  SetBrowser(popup_browser);
+  CloseWindowAndWait(normal_browser);
+
+  // Create an empty normal browser so `SessionsRestoreFunction` finds a normal
+  // browser window without triggering tab-strip notifications that would
+  // re-associate the local session prior to the restore call.
+  BrowserWindowInterface* empty_normal_browser =
+      CreateBrowserWindowWithType(BrowserWindowInterface::TYPE_NORMAL);
+  ASSERT_TRUE(empty_normal_browser);
+
+  // Confirm the closed local window is still tracked in the local session.
+  local_session = nullptr;
+  ASSERT_TRUE(open_tabs->GetLocalSession(&local_session));
+  ASSERT_TRUE(local_session);
+  ASSERT_TRUE(local_session->windows.contains(
+      SessionID::FromSerializedValue(local_window_id)));
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+  // Restoring either the local window or local tab via the foreign session
+  // restore path must be rejected as an invalid session ID.
+  const std::string local_window_session_id =
+      base::StringPrintf("%s.%d", kTestCacheGuid, local_window_id);
+  EXPECT_EQ(base::StringPrintf("Invalid session id: \"%s\".",
+                               local_window_session_id.c_str()),
+            utils::RunFunctionAndReturnError(
+                CreateFunction<SessionsRestoreFunction>(true).get(),
+                base::StringPrintf("[\"%s\"]", local_window_session_id.c_str()),
+                GetProfile()));
+
+  const std::string local_tab_session_id =
+      base::StringPrintf("%s.%d", kTestCacheGuid, local_tab_id);
+  EXPECT_EQ(base::StringPrintf("Invalid session id: \"%s\".",
+                               local_tab_session_id.c_str()),
+            utils::RunFunctionAndReturnError(
+                CreateFunction<SessionsRestoreFunction>(true).get(),
+                base::StringPrintf("[\"%s\"]", local_tab_session_id.c_str()),
+                GetProfile()));
+
+  // Restoring a legitimate foreign session window must still succeed.
+  std::optional<base::Value> restored_foreign =
+      utils::RunFunctionAndReturnSingleResult(
+          CreateFunction<SessionsRestoreFunction>(true).get(), "[\"tag3.3\"]",
+          GetProfile());
+  ASSERT_TRUE(restored_foreign);
+  ASSERT_TRUE(restored_foreign->is_dict());
+  EXPECT_TRUE(restored_foreign->GetDict().FindDict("window"));
 }
 
 IN_PROC_BROWSER_TEST_F(ExtensionSessionsTest, RestoreInIncognito) {
