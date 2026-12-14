@@ -2315,6 +2315,12 @@
       status: "test",
     },
     {
+      // Killswitch for deferring Document::CheckCompletedInternal() when script
+      // is forbidden or during style/layout. See https://crbug.com/591409498.
+      name: "DeferCheckCompletedWhenScriptForbidden",
+      status: "stable",
+    },
+    {
       // Killswitch for https://crbug.com/400317114 fix.
       // This lands in M142, and the flag can be removed in M144.
       name: "DelegatesFocusTextControlInputFix",
