@@ -17,7 +17,12 @@
 #include "components/enterprise/connectors/core/cloud_content_scanning/deep_scanning_utils.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/request_handler_base.h"
 #include "components/enterprise/connectors/core/reporting_constants.h"
+#include "components/safe_browsing/buildflags.h"
+#include "content/public/browser/browser_thread.h"
+
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 #include "components/safe_browsing/content/browser/web_ui/web_ui_content_info_singleton.h"
+#endif
 
 namespace enterprise_connectors {
 
@@ -191,6 +196,7 @@ void PagePrintRequestHandler::OnContentAnalysisResponse(
 
 void PagePrintRequestHandler::FinishLargeDataRequestEarly(
     std::unique_ptr<BinaryUploadRequest> request) {
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
   // We add the request here in case we never actually uploaded anything, so
   // it wasn't added in OnGetRequestData
   safe_browsing::WebUIContentInfoSingleton::GetInstance()
@@ -204,6 +210,7 @@ void PagePrintRequestHandler::FinishLargeDataRequestEarly(
           ScanRequestUploadResultToString(
               ScanRequestUploadResult::kFileTooLarge),
           enterprise_connectors::ContentAnalysisResponse());
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
   request->FinishRequest(ScanRequestUploadResult::kFileTooLarge,
                          enterprise_connectors::ContentAnalysisResponse());
