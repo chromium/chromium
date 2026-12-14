@@ -2159,7 +2159,9 @@ void TabGroupSyncServiceImpl::NotifyTabGroupSharingResult(
 
   TabGroupSharingCallback callback = std::move(it->second.callback);
   tab_group_sharing_timeout_info_.erase(it);
-  std::move(callback).Run(result);
+  if (callback) {
+    std::move(callback).Run(result);
+  }
 }
 
 std::optional<SavedTabGroup>

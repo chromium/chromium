@@ -2245,6 +2245,26 @@ TEST_F(TabGroupSyncServiceImplTest, ShouldRunCallbackOnMakeTabGroupShared) {
 }
 
 TEST_F(TabGroupSyncServiceImplTest,
+       ShouldNotCrashWithNullCallbackOnMakeTabGroupShared) {
+  ASSERT_EQ(group_1_.saved_tabs().size(), 1u);
+  ASSERT_THAT(model_->GetSharedTabGroupsOnly(), IsEmpty());
+
+  tab_group_sync_service_->MakeTabGroupShared(
+      local_group_id_1_, syncer::CollaborationId("collaboration"),
+      TabGroupSyncService::TabGroupSharingCallback());
+  // The new group replaces the originating one asynchronously.
+  WaitForPostedTasks();
+  ASSERT_THAT(model_->GetSharedTabGroupsOnly(), SizeIs(1));
+
+  // Simulate the group to be committed to the server.
+  model_->MarkTransitionedToShared(
+      model_->GetSharedTabGroupsOnly().front()->saved_guid());
+  WaitForPostedTasks();
+
+  ASSERT_THAT(model_->GetSharedTabGroupsOnly(), SizeIs(1));
+}
+
+TEST_F(TabGroupSyncServiceImplTest,
        MakeTabGroupShared_ShouldWaitForInitialMergeCompletion) {
   ASSERT_EQ(group_1_.saved_tabs().size(), 1u);
   ASSERT_THAT(model_->GetSharedTabGroupsOnly(), IsEmpty());
