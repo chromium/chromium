@@ -175,4 +175,29 @@ TEST(ServiceWorkerLoaderHelpersTest, SaveResponseInfo_CorsPreservesSRIHeaders) {
   EXPECT_EQ(1u, head->unencoded_digests->digests.size());
 }
 
+TEST(ServiceWorkerLoaderHelpersTest,
+     SaveResponseInfo_RangeAndCredentialsPropagation) {
+  auto response = mojom::FetchAPIResponse::New();
+  response->status_code = 206;
+  response->status_text = "Partial Content";
+  response->response_type = network::mojom::FetchResponseType::kOpaque;
+  response->has_range_requested = true;
+  response->request_include_credentials = false;
+
+  auto head = network::mojom::URLResponseHead::New();
+  head->has_range_requested = false;
+  head->request_include_credentials = true;
+  ServiceWorkerLoaderHelpers::SaveResponseInfo(*response, head.get());
+
+  EXPECT_TRUE(head->has_range_requested);
+  EXPECT_FALSE(head->request_include_credentials);
+
+  response->has_range_requested = false;
+  response->request_include_credentials = true;
+  ServiceWorkerLoaderHelpers::SaveResponseInfo(*response, head.get());
+
+  EXPECT_FALSE(head->has_range_requested);
+  EXPECT_TRUE(head->request_include_credentials);
+}
+
 }  // namespace blink

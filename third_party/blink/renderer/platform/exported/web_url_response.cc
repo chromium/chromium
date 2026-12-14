@@ -444,6 +444,10 @@ void WebURLResponse::SetHasMajorCertificateErrors(bool value) {
   resource_response_->SetHasMajorCertificateErrors(value);
 }
 
+bool WebURLResponse::HasRangeRequested() const {
+  return resource_response_->HasRangeRequested();
+}
+
 void WebURLResponse::SetHasRangeRequested(bool value) {
   resource_response_->SetHasRangeRequested(value);
 }

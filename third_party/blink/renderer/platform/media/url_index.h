@@ -223,26 +223,42 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
     has_opaque_service_worker_substitution_ = true;
   }
 
+  // True if this UrlData received an opaque service worker response whose
+  // underlying request parameters could not be verified as an unmodified
+  // privileged-Range passthrough (e.g. `HasRangeRequested()` was false due to
+  // a tampered `RequestInit`/method/body/headers, or the response came from
+  // `CacheStorage`).
+  bool HasUnverifiedOpaqueServiceWorkerResponse() const {
+    return has_unverified_opaque_service_worker_response_;
+  }
+
   // Notifies the url index that this is currently used.
   // The url <-> URLData mapping will be eventually be invalidated if
   // this is not called regularly.
   void Use();
 
   // Returns true if this UrlData has not yet had a data origin set, or if
-  // |origin|, |is_cors_cross_origin|, |has_cross_origin_redirect|, and
-  // |was_fetched_via_service_worker| are compatible with the existing state.
-  bool CanAcceptDataFrom(const KURL& origin,
-                         bool is_cors_cross_origin,
-                         bool has_cross_origin_redirect = false,
-                         bool was_fetched_via_service_worker = false) const;
+  // `origin`, `is_cors_cross_origin`, `has_cross_origin_redirect`,
+  // `was_fetched_via_service_worker`,
+  // `is_unverified_opaque_service_worker_response`, and
+  // `request_include_credentials` are compatible with the existing state.
+  bool CanAcceptDataFrom(
+      const KURL& origin,
+      bool is_cors_cross_origin,
+      bool has_cross_origin_redirect = false,
+      bool was_fetched_via_service_worker = false,
+      bool is_unverified_opaque_service_worker_response = false,
+      bool request_include_credentials = true) const;
 
   // Sets the data origin, CORS cross-origin state, cross-origin redirect
-  // state, and service worker provenance. Must only be called when
-  // CanAcceptDataFrom() is true.
+  // state, service worker provenance, and credential mode. Must only be called
+  // when CanAcceptDataFrom() is true.
   void SetDataOrigin(const KURL& origin,
                      bool is_cors_cross_origin,
                      bool has_cross_origin_redirect = false,
-                     bool was_fetched_via_service_worker = false);
+                     bool was_fetched_via_service_worker = false,
+                     bool is_unverified_opaque_service_worker_response = false,
+                     bool request_include_credentials = true);
 
   // Setters.
   void set_length(int64_t length);
@@ -393,6 +409,16 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // redirect or a service worker response whose initial URL did not match the
   // requested URL.
   bool has_opaque_service_worker_substitution_ = false;
+
+  // True if any response establishing this UrlData was an opaque service worker
+  // response without an unmodified privileged-Range network/HTTP-cache fetch
+  // (e.g. `!HasRangeRequested()` or `FetchResponseSource::kCacheStorage`).
+  bool has_unverified_opaque_service_worker_response_ = false;
+
+  // For opaque responses, records whether the request included credentials
+  // (`request_include_credentials`) so credentialed and uncredentialed opaque
+  // responses cannot be mixed onto the same UrlData.
+  std::optional<bool> opaque_request_include_credentials_;
 
   // True once Fail() has been called on this UrlData.
   bool has_failed_ = false;

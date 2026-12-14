@@ -944,4 +944,189 @@ TEST_F(UrlIndexTest, CrossOriginRedirectRequiresExactResponseUrlInNoCorsMode) {
   }
 }
 
+TEST_F(UrlIndexTest, OpaqueResponsesCannotMixCredentialsOrVerificationState) {
+  const KURL secret_url("https://victim.example/secret.mp4");
+
+  // 1. Opaque service worker responses reject mixing credential modes in both
+  // directions (`include -> omit` and `omit -> include`).
+  scoped_refptr<UrlData> cred_sw =
+      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+  cred_sw->SetDataOrigin(secret_url, /*is_cors_cross_origin=*/true,
+                         /*has_cross_origin_redirect=*/false,
+                         /*was_fetched_via_service_worker=*/true,
+                         /*is_unverified_opaque_service_worker_response=*/false,
+                         /*request_include_credentials=*/true);
+  EXPECT_TRUE(cred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/true));
+  EXPECT_FALSE(cred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false));
+  EXPECT_FALSE(cred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/true,
+      /*request_include_credentials=*/true));
+
+  scoped_refptr<UrlData> uncred_sw =
+      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+  uncred_sw->SetDataOrigin(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/true,
+      /*request_include_credentials=*/false);
+  EXPECT_TRUE(uncred_sw->HasUnverifiedOpaqueServiceWorkerResponse());
+  // Reflexivity: `CanAcceptDataFrom()` remains true for the exact parameters
+  // just passed to `SetDataOrigin()`.
+  EXPECT_TRUE(uncred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/true,
+      /*request_include_credentials=*/false));
+  EXPECT_FALSE(uncred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/true,
+      /*request_include_credentials=*/true));
+  EXPECT_FALSE(uncred_sw->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false));
+
+  // 2. `RedirectTo()` propagates unverified and credentialed/uncredentialed
+  // flags to the destination `UrlData`.
+  scoped_refptr<UrlData> redirect_dest = GetByUrl(
+      KURL("https://victim.example/dest.mp4"), UrlData::CORS_UNSPECIFIED);
+  uncred_sw->RedirectTo(redirect_dest);
+  EXPECT_TRUE(redirect_dest->HasUnverifiedOpaqueServiceWorkerResponse());
+  EXPECT_FALSE(redirect_dest->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/true,
+      /*is_unverified_opaque_service_worker_response=*/true,
+      /*request_include_credentials=*/true));
+
+  // 3. Indexed direct opaque entries do not merge across mismatched credential
+  // modes. Obtain both `kNormal` entries before inserting the first so
+  // `TryInsert()` exercises `UrlData::MergeFrom()` on the same key.
+  scoped_refptr<UrlData> indexed_cred =
+      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+  scoped_refptr<UrlData> uncred_same_key =
+      GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED);
+  ASSERT_NE(indexed_cred, uncred_same_key);
+
+  indexed_cred->Use();
+  indexed_cred->set_range_supported();
+  indexed_cred->set_length(1024);
+  indexed_cred->SetDataOrigin(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/true);
+  ASSERT_EQ(indexed_cred, url_index_->TryInsert(indexed_cred));
+
+  uncred_same_key->Use();
+  uncred_same_key->set_range_supported();
+  uncred_same_key->set_length(1024);
+  uncred_same_key->SetDataOrigin(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false);
+  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false));
+  // `MergeFrom()` rejects the mismatch, so `TryInsert()` returns
+  // `uncred_same_key` unmerged and leaves `indexed_cred` untouched.
+  EXPECT_EQ(uncred_same_key, url_index_->TryInsert(uncred_same_key));
+  EXPECT_EQ(indexed_cred, GetByUrl(secret_url, UrlData::CORS_UNSPECIFIED));
+  EXPECT_FALSE(indexed_cred->CanAcceptDataFrom(
+      secret_url, /*is_cors_cross_origin=*/true,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false));
+
+  // 4. Non-opaque CORS_ANONYMOUS responses may mix credentialed same-origin
+  // and uncredentialed cross-origin responses (e.g. same-origin -> cross-origin
+  // CORS redirects), including across `TryInsert()` / `MergeFrom()`.
+  const KURL cors_url("https://example.com/cors_video.mp4");
+  const KURL cors_cdn_url("https://cdn.example/cors_video.mp4");
+  scoped_refptr<UrlData> cors_data =
+      GetByUrl(cors_url, UrlData::CORS_ANONYMOUS);
+  scoped_refptr<UrlData> cors_data_uncred =
+      GetByUrl(cors_url, UrlData::CORS_ANONYMOUS);
+  ASSERT_NE(cors_data, cors_data_uncred);
+
+  cors_data->Use();
+  cors_data->set_range_supported();
+  cors_data->set_length(2048);
+  cors_data->SetDataOrigin(
+      cors_url, /*is_cors_cross_origin=*/false,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/true);
+  ASSERT_EQ(cors_data, url_index_->TryInsert(cors_data));
+
+  cors_data_uncred->Use();
+  cors_data_uncred->set_range_supported();
+  cors_data_uncred->set_length(2048);
+  cors_data_uncred->SetDataOrigin(
+      cors_cdn_url, /*is_cors_cross_origin=*/false,
+      /*has_cross_origin_redirect=*/true,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false);
+  EXPECT_EQ(cors_data, url_index_->TryInsert(cors_data_uncred));
+  EXPECT_TRUE(cors_data->CanAcceptDataFrom(
+      cors_cdn_url, /*is_cors_cross_origin=*/false,
+      /*has_cross_origin_redirect=*/true,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/false));
+  EXPECT_TRUE(cors_data->CanAcceptDataFrom(
+      cors_url, /*is_cors_cross_origin=*/false,
+      /*has_cross_origin_redirect=*/false,
+      /*was_fetched_via_service_worker=*/false,
+      /*is_unverified_opaque_service_worker_response=*/false,
+      /*request_include_credentials=*/true));
+
+  // 5. Disabling `kDisallowMixedOpaqueMediaResponses` restores legacy behavior.
+  {
+    base::test::ScopedFeatureList disable_mixed_opaque;
+    disable_mixed_opaque.InitAndDisableFeature(
+        media::kDisallowMixedOpaqueMediaResponses);
+    EXPECT_TRUE(cred_sw->CanAcceptDataFrom(
+        secret_url, /*is_cors_cross_origin=*/true,
+        /*has_cross_origin_redirect=*/false,
+        /*was_fetched_via_service_worker=*/true,
+        /*is_unverified_opaque_service_worker_response=*/true,
+        /*request_include_credentials=*/false));
+    EXPECT_TRUE(uncred_sw->CanAcceptDataFrom(
+        secret_url, /*is_cors_cross_origin=*/true,
+        /*has_cross_origin_redirect=*/false,
+        /*was_fetched_via_service_worker=*/true,
+        /*is_unverified_opaque_service_worker_response=*/false,
+        /*request_include_credentials=*/true));
+  }
+}
+
 }  // namespace blink

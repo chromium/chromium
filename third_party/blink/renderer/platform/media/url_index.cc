@@ -156,7 +156,6 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
       other->HasOpaqueServiceWorkerResponse()) {
     return false;
   }
-
   // HasOpaqueServiceWorkerSubstitution() is a subset of
   // HasOpaqueServiceWorkerResponse - so these should both always be false.
   CHECK(!HasOpaqueServiceWorkerSubstitution());
@@ -169,9 +168,13 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
     return false;
   }
   const KURL other_origin = other->data_origin_.value_or(KURL());
+  const bool other_request_include_credentials =
+      other->opaque_request_include_credentials_.value_or(true);
   if (!CanAcceptDataFrom(other_origin, other->is_cors_cross_origin_,
                          other->has_cross_origin_redirect_,
-                         other->has_opaque_service_worker_response_)) {
+                         other->has_opaque_service_worker_response_,
+                         other->has_unverified_opaque_service_worker_response_,
+                         other_request_include_credentials)) {
     return false;
   }
   // Do not merge if either UrlData already has a known length and the other
@@ -185,12 +188,20 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
   if (other->data_origin_.has_value()) {
     SetDataOrigin(*other->data_origin_, other->is_cors_cross_origin_,
                   other->has_cross_origin_redirect_,
-                  other->has_opaque_service_worker_response_);
+                  other->has_opaque_service_worker_response_,
+                  other->has_unverified_opaque_service_worker_response_,
+                  other_request_include_credentials);
   } else {
     set_is_cors_cross_origin(other->is_cors_cross_origin_);
     has_cross_origin_redirect_ |= other->has_cross_origin_redirect_;
     has_opaque_service_worker_response_ |=
         other->has_opaque_service_worker_response_;
+  }
+  has_unverified_opaque_service_worker_response_ |=
+      other->has_unverified_opaque_service_worker_response_;
+  if (!opaque_request_include_credentials_.has_value()) {
+    opaque_request_include_credentials_ =
+        other->opaque_request_include_credentials_;
   }
 
   valid_until_ = std::max(valid_until_, other->valid_until_);
@@ -283,6 +294,13 @@ void UrlData::RedirectTo(const scoped_refptr<UrlData>& url_data) {
   if (has_opaque_service_worker_substitution_) {
     url_data->has_opaque_service_worker_substitution_ = true;
   }
+  if (has_unverified_opaque_service_worker_response_) {
+    url_data->has_unverified_opaque_service_worker_response_ = true;
+  }
+  if (!url_data->opaque_request_include_credentials_.has_value()) {
+    url_data->opaque_request_include_credentials_ =
+        opaque_request_include_credentials_;
+  }
   if (passed_timing_allow_origin_check_.has_value()) {
     url_data->set_passed_timing_allow_origin_check(
         *passed_timing_allow_origin_check_);
@@ -328,10 +346,13 @@ void UrlData::Use() {
   last_used_ = base::Time::Now();
 }
 
-bool UrlData::CanAcceptDataFrom(const KURL& origin,
-                                bool is_cors_cross_origin,
-                                bool has_cross_origin_redirect,
-                                bool was_fetched_via_service_worker) const {
+bool UrlData::CanAcceptDataFrom(
+    const KURL& origin,
+    bool is_cors_cross_origin,
+    bool has_cross_origin_redirect,
+    bool was_fetched_via_service_worker,
+    bool is_unverified_opaque_service_worker_response,
+    bool request_include_credentials) const {
   // An invalid or empty `origin` (for example, a URL exceeding
   // `url::kMaxURLChars` that Mojo replaced with an empty, non-null `KURL`) has
   // no verifiable URL or origin identity and must not be accepted. Only a null
@@ -350,26 +371,30 @@ bool UrlData::CanAcceptDataFrom(const KURL& origin,
 
   const bool incoming_opaque_service_worker_response =
       is_cors_cross_origin && was_fetched_via_service_worker;
+  const bool incoming_unverified_opaque_service_worker_response =
+      incoming_opaque_service_worker_response &&
+      is_unverified_opaque_service_worker_response;
   // Mixing non-opaque and opaque responses on a resource that has already
   // received a response or failed a cross-origin check is not allowed, as
   // consumers may have already checked origin tainting based on the earlier
   // state. Likewise, once a response has established `data_origin_`, an
   // opaque response fetched via a service worker cannot be mixed with a
   // direct network response (even for the same URL, as the service worker
-  // may have altered request parameters such as credentials).
-  if (base::FeatureList::IsEnabled(media::kDisallowMixedOpaqueMediaResponses)) {
-    if (is_cors_cross_origin_ && !is_cors_cross_origin) {
-      return false;
-    }
-    if (data_origin_.has_value()) {
-      if (!is_cors_cross_origin_ && is_cors_cross_origin) {
-        return false;
-      }
-      if (has_opaque_service_worker_response_ !=
-          incoming_opaque_service_worker_response) {
-        return false;
-      }
-    }
+  // may have altered request parameters such as credentials), nor can opaque
+  // responses fetched with different credential modes or verification states be
+  // mixed onto the same UrlData.
+  const bool has_mixed_opaque_violation =
+      (is_cors_cross_origin_ && !is_cors_cross_origin) ||
+      opaque_request_include_credentials_ == !request_include_credentials ||
+      (data_origin_.has_value() &&
+       ((!is_cors_cross_origin_ && is_cors_cross_origin) ||
+        has_opaque_service_worker_response_ !=
+            incoming_opaque_service_worker_response ||
+        has_unverified_opaque_service_worker_response_ !=
+            incoming_unverified_opaque_service_worker_response));
+  if (has_mixed_opaque_violation &&
+      base::FeatureList::IsEnabled(media::kDisallowMixedOpaqueMediaResponses)) {
+    return false;
   }
 
   if (cors_mode_ == UrlData::CORS_UNSPECIFIED) {
@@ -428,11 +453,15 @@ bool UrlData::CanAcceptDataFrom(const KURL& origin,
 void UrlData::SetDataOrigin(const KURL& origin,
                             bool is_cors_cross_origin,
                             bool has_cross_origin_redirect,
-                            bool was_fetched_via_service_worker) {
+                            bool was_fetched_via_service_worker,
+                            bool is_unverified_opaque_service_worker_response,
+                            bool request_include_credentials) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(CanAcceptDataFrom(origin, is_cors_cross_origin,
                           has_cross_origin_redirect,
-                          was_fetched_via_service_worker));
+                          was_fetched_via_service_worker,
+                          is_unverified_opaque_service_worker_response,
+                          request_include_credentials));
   if (!data_origin_) {
     data_origin_ = origin;
   }
@@ -447,6 +476,13 @@ void UrlData::SetDataOrigin(const KURL& origin,
   has_cross_origin_redirect_ |= has_cross_origin_redirect;
   has_opaque_service_worker_response_ |=
       is_cors_cross_origin && was_fetched_via_service_worker;
+  has_unverified_opaque_service_worker_response_ |=
+      is_cors_cross_origin && was_fetched_via_service_worker &&
+      is_unverified_opaque_service_worker_response;
+  if (is_cors_cross_origin &&
+      !opaque_request_include_credentials_.has_value()) {
+    opaque_request_include_credentials_ = request_include_credentials;
+  }
 }
 
 void UrlData::OnEmpty() {

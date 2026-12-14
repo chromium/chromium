@@ -156,6 +156,7 @@ class BLINK_PLATFORM_EXPORT WebURLResponse {
   void VisitHttpHeaderFields(WebHTTPHeaderVisitor*) const;
 
   void SetHasMajorCertificateErrors(bool);
+  bool HasRangeRequested() const;
   void SetHasRangeRequested(bool);
   void SetTimingAllowPassed(bool);
   bool TimingAllowPassed() const;
