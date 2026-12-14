@@ -64,12 +64,7 @@ void BookmarkBarPreloadPipeline::StartPrefetch(
       std::move(same_url_matcher),
       web_contents.GetPrimaryMainFrame()->GetPageUkmSourceId());
 
-  bool is_search_url = IsSearchUrl(web_contents, url_);
-  base::UmaHistogramBoolean(
-      "Navigation.Prefetch.IsPrefetchingSRPUrl.Embedder_BookmarkBar",
-      is_search_url);
-
-  if (is_search_url) {
+  if (IsSearchUrl(web_contents, url_)) {
     attempt->SetEligibility(ToPreloadingEligibility(
         ChromePreloadingEligibility::KDisallowSearchUrl));
     return;

@@ -1870,24 +1870,6 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="Navigation.Prefetch.IsPrefetchingSRPUrl.{PreloadingEmbedderType}"
-    enum="Boolean" expires_after="2026-09-27">
-  <owner>robertlin@chromium.org</owner>
-  <owner>chrome-prerendering@google.com</owner>
-  <summary>
-    To record whether a prefetching attempt initiated by
-    {PreloadingEmbedderType} trigger is trying to prefetch a SRP url or not.
-
-    This is recorded when
-    {PreloadingEmbedderType}PreloadPipelineManager::StartPrefetch is called to
-    initiate a SPR url.
-  </summary>
-  <token key="PreloadingEmbedderType">
-    <variant name="Embedder_BookmarkBar" summary="BookmarkBar"/>
-  </token>
-</histogram>
-
-<histogram
     name="Navigation.Prerender.ActivationCommitDeferTime{PreloadingTriggerType}"
     units="ms" expires_after="2027-07-08">
   <owner>nhiroki@chromium.org</owner>

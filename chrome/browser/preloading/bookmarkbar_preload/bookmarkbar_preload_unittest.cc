@@ -127,8 +127,6 @@ TEST_F(BookmarkBarPreloadPipelineManagerTest,
 
   histogram_tester.ExpectUniqueSample(
       "Prerender.IsPrerenderingSRPUrl.Embedder_BookmarkBar", true, 1);
-  histogram_tester.ExpectUniqueSample(
-      "Navigation.Prefetch.IsPrefetchingSRPUrl.Embedder_BookmarkBar", true, 1);
 
   SimulateNavigationCommitted(preloading_url);
   {
@@ -163,16 +161,12 @@ TEST_F(BookmarkBarPreloadPipelineManagerTest,
 // Test that a search related url is ignored by the prefetch BookmarkBar
 // trigger.
 TEST_F(BookmarkBarPreloadPipelineManagerTest, PrefetchDisallowSearchUrl) {
-  base::HistogramTester histogram_tester;
   std::unique_ptr<content::test::PreloadingAttemptUkmEntryBuilder>
       ukm_entry_builder =
           std::make_unique<content::test::PreloadingAttemptUkmEntryBuilder>(
               chrome_preloading_predictor::kMouseHoverOrMouseDownOnBookmarkBar);
   GURL prefetch_url = GetSearchSuggestionUrl("pref", "prefetch");
   bookmarkbar_preload_manager()->StartPrefetch(prefetch_url);
-
-  histogram_tester.ExpectUniqueSample(
-      "Navigation.Prefetch.IsPrefetchingSRPUrl.Embedder_BookmarkBar", true, 1);
 
   SimulateNavigationCommitted(prefetch_url);
   {
@@ -200,7 +194,6 @@ TEST_F(BookmarkBarPreloadPipelineManagerTest, PrefetchDisallowSearchUrl) {
 // ignored by the prefetch BookmarkBar trigger.
 TEST_F(BookmarkBarPreloadPipelineManagerTest,
        PrefetchDisallowSearchUrlOtherThanDefaultSearchProvider) {
-  base::HistogramTester histogram_tester;
   GURL prefetch_url = GURL("https://www.google.co.jp/search?q=123");
   TemplateURLServiceFactoryTestUtil factory_util(profile());
   EXPECT_FALSE(
@@ -208,8 +201,29 @@ TEST_F(BookmarkBarPreloadPipelineManagerTest,
           prefetch_url));
   bookmarkbar_preload_manager()->StartPrefetch(prefetch_url);
 
-  histogram_tester.ExpectUniqueSample(
-      "Navigation.Prefetch.IsPrefetchingSRPUrl.Embedder_BookmarkBar", true, 1);
+  SimulateNavigationCommitted(prefetch_url);
+  {
+    auto attempt_ukm_entries = ukm_recorder().GetEntries(
+        ukm::builders::Preloading_Attempt::kEntryName,
+        content::test::GetPreloadingAttemptUkmMetrics());
+    EXPECT_EQ(attempt_ukm_entries.size(), 1u);
+
+    ukm::SourceId ukm_source_id =
+        GetActiveWebContents()->GetPrimaryMainFrame()->GetPageUkmSourceId();
+    auto ukm_entry_builder =
+        std::make_unique<content::test::PreloadingAttemptUkmEntryBuilder>(
+            chrome_preloading_predictor::kMouseHoverOrMouseDownOnBookmarkBar);
+    content::test::ExpectPreloadingAttemptUkm(
+        ukm_recorder(),
+        {ukm_entry_builder->BuildEntry(
+            ukm_source_id, content::PreloadingType::kPrefetch,
+            ToPreloadingEligibility(
+                ChromePreloadingEligibility::KDisallowSearchUrl),
+            content::PreloadingHoldbackStatus::kUnspecified,
+            content::PreloadingTriggeringOutcome::kUnspecified,
+            content::PreloadingFailureReason::kUnspecified,
+            /*accurate=*/true)});
+  }
 }
 
 }  // namespace
