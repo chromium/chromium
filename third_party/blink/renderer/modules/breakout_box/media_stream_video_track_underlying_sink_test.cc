@@ -4,6 +4,9 @@
 
 #include "third_party/blink/renderer/modules/breakout_box/media_stream_video_track_underlying_sink.h"
 
+#include <optional>
+#include <string>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -80,19 +83,49 @@ class MediaStreamVideoTrackUnderlyingSinkTest : public testing::Test {
   ScriptValue CreateVideoFrameChunk(
       ScriptState* script_state,
       VideoFrame** video_frame_out = nullptr,
-      base::TimeDelta timestamp = base::Seconds(2)) {
-    const scoped_refptr<media::VideoFrame> media_frame =
+      base::TimeDelta timestamp = base::Seconds(2),
+      std::optional<base::TimeDelta> handle_timestamp = std::nullopt) {
+    scoped_refptr<media::VideoFrame> media_frame =
         media::VideoFrame::CreateBlackFrame(gfx::Size(100, 50));
     // Set a nonzero timestamp to make it easier to detect certain errors such
     // as unit conversions in Web-exposed VideoFrames which use integer
     // timestamps.
     media_frame->set_timestamp(timestamp);
     VideoFrame* video_frame = MakeGarbageCollected<VideoFrame>(
-        std::move(media_frame), ExecutionContext::From(script_state));
+        std::move(media_frame), ExecutionContext::From(script_state),
+        /*monitoring_source_id=*/std::string(), /*sk_image=*/nullptr,
+        handle_timestamp);
     if (video_frame_out)
       *video_frame_out = video_frame;
     return ScriptValue(script_state->GetIsolate(),
                        ToV8Traits<VideoFrame>::ToV8(script_state, video_frame));
+  }
+
+  // Writes a frame with the given media and handle timestamps to a new sink
+  // and returns the resulting capture_begin_time.
+  std::optional<base::TimeTicks> WriteFrameAndGetCaptureBeginTime(
+      base::TimeDelta timestamp,
+      base::TimeDelta handle_timestamp) {
+    V8TestingScope v8_scope;
+    ScriptState* script_state = v8_scope.GetScriptState();
+    auto* writable_stream = WritableStream::CreateWithCountQueueingStrategy(
+        script_state, CreateUnderlyingSink(script_state), 1u);
+    WebMediaStreamTrack track = CreateTrack();
+    NonThrowableExceptionState exception_state;
+    WritableStreamDefaultWriter* writer =
+        writable_stream->getWriter(script_state, exception_state);
+
+    VideoFrame* video_frame = nullptr;
+    ScriptValue video_frame_chunk = CreateVideoFrameChunk(
+        script_state, &video_frame, timestamp, handle_timestamp);
+    scoped_refptr<media::VideoFrame> media_frame = video_frame->frame();
+    EXPECT_FALSE(media_frame->metadata().capture_begin_time.has_value());
+
+    ScriptPromiseTester write_tester(
+        script_state,
+        writer->write(script_state, video_frame_chunk, exception_state));
+    write_tester.WaitUntilSettled();
+    return media_frame->metadata().capture_begin_time;
   }
 
  protected:
@@ -356,6 +389,35 @@ TEST_F(MediaStreamVideoTrackUnderlyingSinkTest,
                 base::Microseconds(TimeClamper::kCoarseResolutionMicroseconds),
             base::TimeDelta());
   video_sink.DisconnectFromTrack();
+}
+
+TEST_F(MediaStreamVideoTrackUnderlyingSinkTest,
+       CaptureTimeCheckUsesHandleTimestamp) {
+  if (IsTooEarlyForTest()) {
+    return;
+  }
+  // The frame's own timestamp is 2 s, but the handle timestamp looks like a
+  // capture time. The 1-minute check must use the handle timestamp, which is
+  // the value written as capture_begin_time.
+  const base::TimeDelta handle_timestamp =
+      base::TimeTicks::Now().since_origin();
+  EXPECT_EQ(WriteFrameAndGetCaptureBeginTime(/*timestamp=*/base::Seconds(2),
+                                             handle_timestamp),
+            base::TimeTicks() + handle_timestamp);
+}
+
+TEST_F(MediaStreamVideoTrackUnderlyingSinkTest,
+       CaptureTimeCheckRejectsNonCaptureHandleTimestamp) {
+  if (IsTooEarlyForTest()) {
+    return;
+  }
+  // The frame's own timestamp looks like a capture time, but the handle
+  // timestamp (2 s) does not. The 1-minute check must use the handle
+  // timestamp, so no capture_begin_time is written.
+  EXPECT_FALSE(WriteFrameAndGetCaptureBeginTime(
+                   /*timestamp=*/base::TimeTicks::Now().since_origin(),
+                   /*handle_timestamp=*/base::Seconds(2))
+                   .has_value());
 }
 
 }  // namespace blink

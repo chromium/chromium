@@ -122,15 +122,16 @@ ScriptPromise<IDLUndefined> MediaStreamVideoTrackUnderlyingSink::write(
           kBreakoutBoxWriteVideoFrameCaptureTimestamp) &&
       should_try_to_write_capture_time_ &&
       !media_frame->metadata().capture_begin_time && (now > kLongDelta)) {
+    const base::TimeDelta frame_timestamp = video_frame->handle()->timestamp();
     // If the difference between now and the frame's timestamp is large,
     // assume the stream is not using capture times as timestamps.
-    if ((media_frame->timestamp() - now).magnitude() > kLongDelta) {
+    if ((frame_timestamp - now).magnitude() > kLongDelta) {
       should_try_to_write_capture_time_ = false;
     }
 
     if (should_try_to_write_capture_time_) {
       media_frame->metadata().capture_begin_time =
-          base::TimeTicks() + video_frame->handle()->timestamp();
+          base::TimeTicks() + frame_timestamp;
     }
   }
 
