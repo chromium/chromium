@@ -2228,14 +2228,15 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Sync.PasswordNotesStateInUpdate"
+<histogram name="Sync.PasswordNotesStateInUpdate2"
     enum="SyncPasswordNotesStateInUpdate" expires_after="2027-10-21">
   <owner>mamir@chromium.org</owner>
   <owner>mastiz@chromium.org</owner>
   <summary>
-    Records whether password notes are set in password specifics proto or the
-    backup field. Recorded when decrypting password entity update upon download
-    from the sync server.
+    Records whether password notes are set in the password specifics proto or
+    only in the backup field, distinguishing empty vs. non-empty decrypted
+    backup notes. Recorded when decrypting a password entity update upon
+    download from the sync server.
   </summary>
 </histogram>
 

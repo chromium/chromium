@@ -55,7 +55,7 @@ namespace syncer {
 namespace {
 
 const char kPasswordNotesStateHistogramName[] =
-    "Sync.PasswordNotesStateInUpdate";
+    "Sync.PasswordNotesStateInUpdate2";
 
 // Sync ignores updates encrypted with keys that have been missing for too long
 // from this client and will proceed normally as if those updates didn't exist.
@@ -78,6 +78,11 @@ enum class CrossUserSharingDecryptionResult {
 
 void LogPasswordNotesState(PasswordNotesStateForUMA state) {
   base::UmaHistogramEnumeration(kPasswordNotesStateHistogramName, state);
+}
+
+bool HasNonEmptyNote(const sync_pb::PasswordSpecificsData::Notes& notes) {
+  return std::ranges::any_of(
+      notes.note(), [](const auto& note) { return !note.value().empty(); });
 }
 
 void LogNudgedUpdateLatency(DataType type, base::TimeDelta latency) {
@@ -280,7 +285,9 @@ bool DecryptPasswordSpecifics(const Cryptographer& cryptographer,
         PasswordNotesStateForUMA::kSetOnlyInBackupButCorrupted);
     return false;
   }
-  LogPasswordNotesState(PasswordNotesStateForUMA::kSetOnlyInBackup);
+  LogPasswordNotesState(HasNonEmptyNote(out->notes())
+                            ? PasswordNotesStateForUMA::kSetOnlyInBackupNonEmpty
+                            : PasswordNotesStateForUMA::kSetOnlyInBackupEmpty);
   return true;
 }
 

@@ -951,8 +951,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
                   Field(&PasswordForm::notes,
                         Contains(Field(&password_manager::PasswordNote::value,
                                        u"some important note")))))));
-  histogram_tester.ExpectUniqueSample("Sync.PasswordNotesStateInUpdate",
-                                      /*kSetOnlyInBackup*/ 2, 1);
+  histogram_tester.ExpectUniqueSample("Sync.PasswordNotesStateInUpdate2",
+                                      /*kSetOnlyInBackupNonEmpty*/ 6, 1);
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
@@ -1061,9 +1061,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientPasswordsSyncTest,
                     Contains(Field(&password_manager::PasswordNote::value,
                                    u"custom_passphrase_note")))))));
 
-  histogram_tester.ExpectBucketCount("Sync.PasswordNotesStateInUpdate",
-                                     /*kSetOnlyInBackup*/ 2, 1);
-  histogram_tester.ExpectBucketCount("Sync.PasswordNotesStateInUpdate",
+  histogram_tester.ExpectBucketCount("Sync.PasswordNotesStateInUpdate2",
+                                     /*kSetOnlyInBackupNonEmpty*/ 6, 1);
+  histogram_tester.ExpectBucketCount("Sync.PasswordNotesStateInUpdate2",
                                      /*kSetOnlyInBackupWithDifferentKey*/ 4, 1);
 }
 

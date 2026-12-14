@@ -2993,7 +2993,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
                                           .note(0)
                                           .value());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetInSpecificsData, 1);
 }
 
@@ -3038,8 +3038,83 @@ TEST_F(DataTypeWorkerPasswordsTest,
                                      .note(0)
                                      .value());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
-      syncer::PasswordNotesStateForUMA::kSetOnlyInBackup, 1);
+      "Sync.PasswordNotesStateInUpdate2",
+      syncer::PasswordNotesStateForUMA::kSetOnlyInBackupNonEmpty, 1);
+}
+
+TEST_F(DataTypeWorkerPasswordsTest,
+       ShouldEmitEmptyNotesBackupWhenBackupHasNoNotes) {
+  base::HistogramTester histogram_tester;
+  NormalInitialize();
+
+  AddPendingKey();
+  DecryptPendingKey();
+
+  sync_pb::PasswordSpecificsData unencrypted_password;
+  unencrypted_password.set_password_value(kPassword);
+  sync_pb::EntitySpecifics encrypted_specifics =
+      EncryptPasswordSpecificsWithNthKey(1, unencrypted_password);
+
+  sync_pb::PasswordSpecificsData_Notes empty_notes_backup;
+  FakeCryptographer::FromSinglePrimaryKey(GetNthKeyName(1))
+      ->EncryptString(empty_notes_backup.SerializeAsString(),
+                      encrypted_specifics.mutable_password()
+                          ->mutable_encrypted_notes_backup());
+
+  SyncEntity entity = server()->UpdateFromServer(
+      /*version_offset=*/10, kHash1, encrypted_specifics);
+  worker()->ProcessGetUpdatesResponse(server()->GetProgress(),
+                                      server()->GetContext(), {&entity},
+                                      status_controller());
+  worker()->ApplyUpdates(status_controller(), /*cycle_done=*/true);
+
+  ASSERT_TRUE(processor()->HasUpdateResponse(kHash1));
+  const UpdateResponseData& update = processor()->GetUpdateResponse(kHash1);
+  ASSERT_TRUE(
+      update.entity.specifics.password().has_client_only_encrypted_data());
+  EXPECT_TRUE(update.entity.specifics.password()
+                  .client_only_encrypted_data()
+                  .has_notes());
+  EXPECT_EQ(0, update.entity.specifics.password()
+                   .client_only_encrypted_data()
+                   .notes()
+                   .note_size());
+  histogram_tester.ExpectUniqueSample(
+      "Sync.PasswordNotesStateInUpdate2",
+      syncer::PasswordNotesStateForUMA::kSetOnlyInBackupEmpty, 1);
+}
+
+TEST_F(DataTypeWorkerPasswordsTest,
+       ShouldEmitEmptyNotesBackupWhenBackupContainsOnlyEmptyNoteValues) {
+  base::HistogramTester histogram_tester;
+  NormalInitialize();
+
+  AddPendingKey();
+  DecryptPendingKey();
+
+  sync_pb::PasswordSpecificsData unencrypted_password;
+  unencrypted_password.set_password_value(kPassword);
+  sync_pb::EntitySpecifics encrypted_specifics =
+      EncryptPasswordSpecificsWithNthKey(1, unencrypted_password);
+
+  sync_pb::PasswordSpecificsData_Notes empty_value_notes_backup;
+  empty_value_notes_backup.add_note()->set_value("");
+  FakeCryptographer::FromSinglePrimaryKey(GetNthKeyName(1))
+      ->EncryptString(empty_value_notes_backup.SerializeAsString(),
+                      encrypted_specifics.mutable_password()
+                          ->mutable_encrypted_notes_backup());
+
+  SyncEntity entity = server()->UpdateFromServer(
+      /*version_offset=*/10, kHash1, encrypted_specifics);
+  worker()->ProcessGetUpdatesResponse(server()->GetProgress(),
+                                      server()->GetContext(), {&entity},
+                                      status_controller());
+  worker()->ApplyUpdates(status_controller(), /*cycle_done=*/true);
+
+  ASSERT_TRUE(processor()->HasUpdateResponse(kHash1));
+  histogram_tester.ExpectUniqueSample(
+      "Sync.PasswordNotesStateInUpdate2",
+      syncer::PasswordNotesStateForUMA::kSetOnlyInBackupEmpty, 1);
 }
 
 TEST_F(DataTypeWorkerPasswordsTest, ShouldEmitUnsetWhenNoNotesInUpdate) {
@@ -3064,7 +3139,7 @@ TEST_F(DataTypeWorkerPasswordsTest, ShouldEmitUnsetWhenNoNotesInUpdate) {
   worker()->ApplyUpdates(status_controller(), /*cycle_done=*/true);
 
   ASSERT_TRUE(processor()->HasUpdateResponse(kHash1));
-  histogram_tester.ExpectUniqueSample("Sync.PasswordNotesStateInUpdate",
+  histogram_tester.ExpectUniqueSample("Sync.PasswordNotesStateInUpdate2",
                                       syncer::PasswordNotesStateForUMA::kUnset,
                                       1);
 }
@@ -3106,7 +3181,7 @@ TEST_F(DataTypeWorkerPasswordsTest, ShouldEmitNotesBackupCorrupted) {
   worker()->ApplyUpdates(status_controller(), /*cycle_done=*/true);
 
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupButCorrupted, 1);
 }
 
@@ -3209,7 +3284,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
                    .client_only_encrypted_data()
                    .has_notes());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupWithDifferentKey, 1);
   histogram_tester.ExpectTotalCount("Sync.DataTypeUpdateDrop.FailedToDecrypt",
                                     0);
@@ -3252,7 +3327,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
                    .client_only_encrypted_data()
                    .has_notes());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupWithDifferentKey, 1);
   histogram_tester.ExpectTotalCount("Sync.DataTypeUpdateDrop.FailedToDecrypt",
                                     0);
@@ -3292,7 +3367,7 @@ TEST_F(DataTypeWorkerPasswordsTest, ShouldIgnoreNotesBackupWithEmptyKeyName) {
                    .client_only_encrypted_data()
                    .has_notes());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupWithDifferentKey, 1);
 }
 
@@ -3338,7 +3413,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
                                           .note(0)
                                           .value());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetInSpecificsData, 1);
 }
 
@@ -3388,7 +3463,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
                    .client_only_encrypted_data()
                    .has_notes());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupWithDifferentKey, 1);
 }
 
@@ -3424,7 +3499,7 @@ TEST_F(DataTypeWorkerPasswordsTest,
   EXPECT_FALSE(processor()->HasUpdateResponse(kHash1));
   EXPECT_FALSE(worker()->BlockForEncryption());
   histogram_tester.ExpectUniqueSample(
-      "Sync.PasswordNotesStateInUpdate",
+      "Sync.PasswordNotesStateInUpdate2",
       syncer::PasswordNotesStateForUMA::kSetOnlyInBackupButCorrupted, 1);
   histogram_tester.ExpectUniqueSample("Sync.DataTypeUpdateDrop.FailedToDecrypt",
                                       DataTypeHistogramValue(PASSWORDS), 1);

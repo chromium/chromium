@@ -56,18 +56,22 @@ enum class PasswordNotesStateForUMA {
   // backup is set too, but in practice it will be set in both (in the
   // foreseeable future).
   kSetInSpecificsData = 1,
-  // Password notes is set in the backup, indicates that after the note was
-  // created on the client, and update from a legacy client was committed and
-  // the server carried the backup blob over.
-  kSetOnlyInBackup = 2,
-  // Similar to kSetOnlyInBackup, but the backup is corrupted. This should be
-  // rare
-  // to happen.
+  // Deprecated: split into kSetOnlyInBackupEmpty and kSetOnlyInBackupNonEmpty
+  // in Sync.PasswordNotesStateInUpdate2.
+  // kSetOnlyInBackup = 2,
+  // Similar to kSetOnlyInBackup*, but the backup is corrupted. This should be
+  // rare to happen.
   kSetOnlyInBackupButCorrupted = 3,
-  // Similar to kSetOnlyInBackup, but the backup was encrypted with a different
+  // Similar to kSetOnlyInBackup*, but the backup was encrypted with a different
   // key than `encrypted` (or had an empty key name), so the backup was ignored.
   kSetOnlyInBackupWithDifferentKey = 4,
-  kMaxValue = kSetOnlyInBackupWithDifferentKey,
+  // Password notes is set only in the backup, and decrypts to an empty Notes
+  // message (or contains only notes with empty values).
+  kSetOnlyInBackupEmpty = 5,
+  // Password notes is set only in the backup, and decrypts to at least one note
+  // with a non-empty value.
+  kSetOnlyInBackupNonEmpty = 6,
+  kMaxValue = kSetOnlyInBackupNonEmpty,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncPasswordNotesStateInUpdate)
 

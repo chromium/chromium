@@ -1751,12 +1751,20 @@ chromium-metrics-reviews@google.com.
       label="Notes field is not set either in the specifics data or the
              backup"/>
   <int value="1" label="Notes field is set in the specifics data."/>
-  <int value="2" label="Notes field is set only in the backup"/>
+  <int value="2"
+      label="(Obsolete) Notes field is set only in the backup. Split into
+             empty and non-empty in Sync.PasswordNotesStateInUpdate2."/>
   <int value="3"
       label="Notes field is set only in the backup but not decryptable"/>
   <int value="4"
       label="Notes field is set only in the backup with a different
              encryption key"/>
+  <int value="5"
+      label="Notes field is set only in the backup and decrypts to empty
+             notes"/>
+  <int value="6"
+      label="Notes field is set only in the backup and decrypts to non-empty
+             notes"/>
 </enum>
 
 <!-- LINT.ThenChange(/components/sync/engine/data_type_worker.h:SyncPasswordNotesStateInUpdate) -->
