@@ -34,7 +34,10 @@
 // shown.
 @property(nonatomic, copy) NSString* askEveryTimeSwitchLabelText;
 
-// If yes, view is dismissed when tapping on babground.
+// If YES, view is dismissed when tapping on background. Only used when
+// `kConsistencySigninFormSheet` is disabled; when enabled, interactive
+// dismissal is controlled by
+// `IsConsistencySigninFormSheetSwipeToDismissAllowed()`.
 @property(nonatomic, assign) BOOL dismissOnBackgroundTap;
 
 // Enable always bounce on the view.

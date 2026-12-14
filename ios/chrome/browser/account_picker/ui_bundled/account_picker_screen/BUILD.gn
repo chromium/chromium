@@ -22,4 +22,5 @@ source_set("account_picker_screen") {
     "//ios/chrome/browser/shared/ui/util/image",
     "//ios/chrome/common/ui/util",
   ]
+  public_deps = [ "//ios/chrome/browser/shared/ui/elements" ]
 }

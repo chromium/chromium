@@ -120,6 +120,9 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
   __strong UISwitch* _askEveryTimeSwitch;
   // The account picker configuration.
   __strong AccountPickerConfiguration* _configuration;
+  // Last `_contentView` height reported to the form sheet navigation
+  // controller.
+  CGFloat _lastContentHeight;
 }
 
 - (instancetype)initWithConfiguration:
@@ -162,6 +165,7 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
   }
   [_activityIndicatorView removeFromSuperview];
   _activityIndicatorView = nil;
+  BOOL wasHidden = _identityButtonControl.hidden;
   if (!_identityButtonControlShouldBeHidden) {
     // Show the IdentityButtonControl, since it may be hidden.
     _identityButtonControl.hidden = NO;
@@ -173,26 +177,28 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
   DCHECK(_submitString);
   _primaryButton.title = _submitString;
   _primaryButton.accessibilityLabel = nil;
+  if (wasHidden && !_identityButtonControl.hidden) {
+    [self invalidateSheetDetentsIfNeeded];
+  }
 }
 
 - (void)setIdentityButtonHidden:(BOOL)hidden animated:(BOOL)animated {
   _identityButtonControlShouldBeHidden = hidden;
   if (!animated) {
+    const BOOL visibilityChanged = _identityButtonControl.hidden != hidden;
     _identityButtonControl.hidden = hidden;
+    if (visibilityChanged) {
+      [self invalidateSheetDetentsIfNeeded];
+    }
     return;
   }
-  __weak __typeof(_identityButtonControl) weakIdentityButton =
-      _identityButtonControl;
+  __weak __typeof(self) weakSelf = self;
   [UIView animateWithDuration:kIdentityButtonAnimationDuration
       animations:^{
-        weakIdentityButton.hidden = hidden;
+        [weakSelf updateIdentityButtonHidden:hidden];
       }
       completion:^(BOOL finished) {
-        // Without this completion, it appears there is some form of race
-        // condition which leads to the animation getting stuck in a state where
-        // the button is visible, but its superview lays itself out without
-        // making enough space. See https://crbug.com/329387878 for details.
-        weakIdentityButton.hidden = hidden;
+        [weakSelf didFinishAnimatingIdentityButtonHidden:hidden];
       }];
 }
 
@@ -205,6 +211,10 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
 
 - (void)viewDidLoad {
   [super viewDidLoad];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    self.view.backgroundColor =
+        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  }
   // Set the navigation title in the left bar button item to have left
   // alignment.
   if (_configuration.useBrandedTitle) {
@@ -433,9 +443,45 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
 
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    CGFloat contentHeight = _contentView.bounds.size.height;
+    if (contentHeight > 0 && contentHeight != _lastContentHeight) {
+      _lastContentHeight = contentHeight;
+      [self invalidateSheetDetentsIfNeeded];
+    }
+    return;
+  }
   CGFloat width = self.view.intrinsicContentSize.width;
   self.preferredContentSize =
       CGSizeMake(width, [self layoutFittingHeightForWidth:width]);
+}
+
+#pragma mark - Private
+
+// Updates `_identityButtonControl.hidden` during the visibility animation.
+- (void)updateIdentityButtonHidden:(BOOL)hidden {
+  _identityButtonControl.hidden = hidden;
+}
+
+// Re-applies `_identityButtonControl.hidden` after animation completion to
+// avoid a layout race (crbug.com/329387878) and invalidates form sheet detents.
+- (void)didFinishAnimatingIdentityButtonHidden:(BOOL)hidden {
+  _identityButtonControl.hidden = hidden;
+  [self invalidateSheetDetentsIfNeeded];
+}
+
+// Invalidates the form sheet's detents when content visibility changes while
+// presented.
+- (void)invalidateSheetDetentsIfNeeded {
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    return;
+  }
+  UINavigationController* navigationController = self.navigationController;
+  if (navigationController.topViewController != self) {
+    return;
+  }
+  [navigationController
+      preferredContentSizeDidChangeForChildContentContainer:self];
 }
 
 #pragma mark - UI actions
@@ -474,6 +520,9 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
         systemLayoutSizeFittingSize:size
       withHorizontalFittingPriority:UILayoutPriorityRequired
             verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return kContentMargin + size.height + kContentMargin;
+  }
   CGFloat safeAreaInsetsHeight = 0;
   switch (_layoutDelegate.displayStyle) {
     case AccountPickerSheetDisplayStyle::kBottom:
@@ -510,6 +559,7 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
     if (!_identityButtonControlShouldBeHidden) {
       _identityButtonControl.hidden = NO;
     }
+    [self invalidateSheetDetentsIfNeeded];
   }
 }
 
@@ -520,8 +570,12 @@ UILabel* CreateGooglePhotosTitleLabel(NSString* title) {
 
   // Hide the IdentityButtonControl, and update the primary button to serve as
   // a "Sign in…" button.
+  const BOOL wasHidden = _groupedIdentityButtonSection.hidden;
   _groupedIdentityButtonSection.hidden = YES;
   _primaryButton.title = _configuration.submitButtonTitle;
+  if (!wasHidden) {
+    [self invalidateSheetDetentsIfNeeded];
+  }
 }
 
 @end

@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_selection/account_picker_selection_screen_table_view_controller.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/table_view/table_view_utils.h"
+#import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util.h"
 
@@ -28,10 +29,17 @@ constexpr CGFloat kContentMargin = 16.;
 
 @end
 
-@implementation AccountPickerSelectionScreenViewController
+@implementation AccountPickerSelectionScreenViewController {
+  // Last table content height reported to the form sheet navigation controller.
+  CGFloat _lastTableContentHeight;
+}
 
 - (void)viewDidLoad {
   [super viewDidLoad];
+  if (IsConsistencySigninFormSheetEnabled()) {
+    self.view.backgroundColor =
+        [UIColor colorNamed:kGroupedPrimaryBackgroundColor];
+  }
   self.title = l10n_util::GetNSString(IDS_IOS_CONSISTENCY_PROMO_CHOOSE_ACCOUNT);
   [self addChildViewController:self.tableViewController];
   UIView* subView = self.tableViewController.view;
@@ -49,9 +57,23 @@ constexpr CGFloat kContentMargin = 16.;
 
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
-  CGFloat width = self.tableViewController.tableView.contentSize.width;
-  self.preferredContentSize =
-      CGSizeMake(width, [self layoutFittingHeightForWidth:width]);
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    CGFloat width = self.tableViewController.tableView.contentSize.width;
+    self.preferredContentSize =
+        CGSizeMake(width, [self layoutFittingHeightForWidth:width]);
+    return;
+  }
+  UINavigationController* navigationController = self.navigationController;
+  if (navigationController.topViewController != self) {
+    return;
+  }
+  CGFloat contentHeight = self.tableViewController.tableView.contentSize.height;
+  if (contentHeight == _lastTableContentHeight) {
+    return;
+  }
+  _lastTableContentHeight = contentHeight;
+  [navigationController
+      preferredContentSizeDidChangeForChildContentContainer:self];
 }
 
 #pragma mark - Properties
@@ -100,6 +122,9 @@ constexpr CGFloat kContentMargin = 16.;
   // If `screenHeight` is undefined during a transition, use `rowHeight`.
   CGFloat height =
       screenHeight == 0 ? rowHeight : MIN(screenHeight / 2, rowHeight);
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return height > 0 ? height + kContentMargin : 0;
+  }
   CGFloat safeAreaInsetsHeight = 0;
   switch (self.layoutDelegate.displayStyle) {
     case AccountPickerSheetDisplayStyle::kBottom:

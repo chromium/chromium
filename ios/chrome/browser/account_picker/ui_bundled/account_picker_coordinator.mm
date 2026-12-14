@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_coordinator.h"
 
+#import "base/apple/foundation_util.h"
 #import "base/feature_list.h"
 #import "base/metrics/user_metrics.h"
 #import "base/strings/sys_string_conversions.h"
@@ -19,6 +20,7 @@
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_logger.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_mediator.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_mediator_delegate.h"
+#import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_constants.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_navigation_controller.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_presentation_controller.h"
 #import "ios/chrome/browser/account_picker/ui_bundled/account_picker_screen/account_picker_screen_slide_transition_animator.h"
@@ -31,6 +33,8 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/features/features.h"
+#import "ios/chrome/browser/shared/ui/elements/self_sizing_form_sheet_navigation_controller.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service.h"
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
@@ -48,6 +52,7 @@
     AccountPickerScreenPresentationControllerDelegate,
     AccountPickerSelectionScreenCoordinatorDelegate,
     SigninReauthCoordinatorDelegate,
+    UIAdaptivePresentationControllerDelegate,
     UINavigationControllerDelegate,
     UIViewControllerTransitioningDelegate>
 
@@ -63,7 +68,7 @@
   signin_metrics::AccessPoint _accessPoint;
 
   // Navigation controller for the account picker.
-  AccountPickerScreenNavigationController* _navigationController;
+  UINavigationController* _navigationController;
 
   // Coordinator for the first screen.
   AccountPickerConfirmationScreenCoordinator*
@@ -80,6 +85,9 @@
 
   // Whether the identity button has been hidden.
   BOOL _identityButtonHidden;
+
+  // Whether the sheet was dismissed interactively by the user.
+  BOOL _dismissedByUser;
 }
 
 #pragma mark - Public
@@ -107,21 +115,39 @@
 }
 
 - (void)stopAnimated:(BOOL)animated {
-  __weak __typeof(self) weakSelf = self;
-  [_navigationController.presentingViewController
-      dismissViewControllerAnimated:animated
-                         completion:^{
-                           [weakSelf.delegate
-                               accountPickerCoordinatorDidStop:weakSelf];
-                         }];
-  _navigationController.delegate = nil;
-  _navigationController.transitioningDelegate = nil;
+  const BOOL dismissedByUser = _dismissedByUser;
+  UINavigationController* navigationController = _navigationController;
+  UIViewController* presentingViewController =
+      navigationController.presentingViewController;
+  if (presentingViewController) {
+    __weak __typeof(self) weakSelf = self;
+    [presentingViewController
+        dismissViewControllerAnimated:animated
+                           completion:^{
+                             [weakSelf.delegate
+                                 accountPickerCoordinatorDidStop:weakSelf];
+                           }];
+  }
+  navigationController.delegate = nil;
+  if (IsConsistencySigninFormSheetSwipeToDismissAllowed()) {
+    navigationController.presentationController.delegate = nil;
+  } else if (!IsConsistencySigninFormSheetEnabled()) {
+    navigationController.transitioningDelegate = nil;
+  }
   _navigationController = nil;
+  _dismissedByUser = NO;
+  _mediator.delegate = nil;
   [_mediator disconnect];
   _mediator = nil;
-  _mediator.delegate = nil;
   [self stopChildrenCoordinators];
   [super stop];
+  // Notify the delegate only after teardown completes and `_dismissedByUser`
+  // has been reset, because the delegate may synchronously re-enter
+  // `-stopAnimated:` or deallocate `self` (which asserts `CHECK(!_mediator)`
+  // in `-dealloc`).
+  if (!presentingViewController && dismissedByUser) {
+    [self.delegate accountPickerCoordinatorDidStop:self];
+  }
 }
 
 #pragma mark - AccountPickerConsumer
@@ -144,6 +170,7 @@
 #pragma mark - ChromeCoordinator
 
 - (void)start {
+  const BOOL isFormSheetEnabled = IsConsistencySigninFormSheetEnabled();
   // Create AccountPickerConfirmationScreenCoordinator.
   _accountPickerConfirmationScreenCoordinator =
       [[AccountPickerConfirmationScreenCoordinator alloc]
@@ -151,20 +178,42 @@
                              browser:self.browser
                        configuration:_configuration];
   _accountPickerConfirmationScreenCoordinator.delegate = self;
-  _accountPickerConfirmationScreenCoordinator.layoutDelegate = self;
+  if (!isFormSheetEnabled) {
+    _accountPickerConfirmationScreenCoordinator.layoutDelegate = self;
+  }
   _accountPickerConfirmationScreenCoordinator.childViewController =
       self.accountConfirmationChildViewController;
   [_accountPickerConfirmationScreenCoordinator start];
 
-  // Create AccountPickerScreenNavigationController.
-  _navigationController = [[AccountPickerScreenNavigationController alloc]
-      initWithRootViewController:_accountPickerConfirmationScreenCoordinator
-                                     .viewController];
-  _navigationController.delegate = self;
-  _navigationController.modalPresentationStyle = UIModalPresentationCustom;
-  _navigationController.transitioningDelegate = self;
+  UIViewController* rootViewController =
+      _accountPickerConfirmationScreenCoordinator.viewController;
+  UINavigationController* navigationController = nil;
+  if (isFormSheetEnabled) {
+    SelfSizingFormSheetNavigationController* formSheetNavigationController =
+        [[SelfSizingFormSheetNavigationController alloc]
+            initWithRootViewController:rootViewController];
+    const BOOL allowSwipeToDismiss =
+        IsConsistencySigninFormSheetSwipeToDismissAllowed();
+    formSheetNavigationController.modalInPresentation = !allowSwipeToDismiss;
+    if (allowSwipeToDismiss) {
+      formSheetNavigationController.presentationController.delegate = self;
+    }
+    formSheetNavigationController.view.accessibilityIdentifier =
+        kAccountPickerScreenNavigationControllerAccessibilityIdentifier;
+    navigationController = formSheetNavigationController;
+  } else {
+    AccountPickerScreenNavigationController* screenNavigationController =
+        [[AccountPickerScreenNavigationController alloc]
+            initWithRootViewController:rootViewController];
+    screenNavigationController.modalPresentationStyle =
+        UIModalPresentationCustom;
+    screenNavigationController.transitioningDelegate = self;
+    navigationController = screenNavigationController;
+  }
+  navigationController.delegate = self;
+  _navigationController = navigationController;
   // Present the view.
-  [self.baseViewController presentViewController:_navigationController
+  [self.baseViewController presentViewController:navigationController
                                         animated:YES
                                       completion:nil];
 }
@@ -294,7 +343,23 @@
 #pragma mark - AccountPickerLayoutDelegate
 
 - (AccountPickerSheetDisplayStyle)displayStyle {
-  return _navigationController.displayStyle;
+  CHECK(!IsConsistencySigninFormSheetEnabled());
+  return base::apple::ObjCCastStrict<AccountPickerScreenNavigationController>(
+             _navigationController)
+      .displayStyle;
+}
+
+#pragma mark - UIAdaptivePresentationControllerDelegate
+
+- (void)presentationControllerDidDismiss:
+    (UIPresentationController*)presentationController {
+  CHECK(IsConsistencySigninFormSheetSwipeToDismissAllowed());
+  UINavigationController* navigationController = _navigationController;
+  navigationController.delegate = nil;
+  navigationController.presentationController.delegate = nil;
+  _navigationController = nil;
+  _dismissedByUser = YES;
+  [self.delegate accountPickerCoordinatorWantsToBeStopped:self];
 }
 
 #pragma mark - UINavigationControllerDelegate
@@ -305,17 +370,23 @@
     animationControllerForOperation:(UINavigationControllerOperation)operation
                  fromViewController:(UIViewController*)fromVC
                    toViewController:(UIViewController*)toVC {
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return nil;
+  }
+  AccountPickerScreenNavigationController* screenNavigationController =
+      base::apple::ObjCCastStrict<AccountPickerScreenNavigationController>(
+          _navigationController);
   switch (operation) {
     case UINavigationControllerOperationNone:
       return nil;
     case UINavigationControllerOperationPush:
       return [[AccountPickerScreenSlideTransitionAnimator alloc]
              initWithAnimation:kAccountPickerScreenSlideAnimationPushing
-          navigationController:_navigationController];
+          navigationController:screenNavigationController];
     case UINavigationControllerOperationPop:
       return [[AccountPickerScreenSlideTransitionAnimator alloc]
              initWithAnimation:kAccountPickerScreenSlideAnimationPopping
-          navigationController:_navigationController];
+          navigationController:screenNavigationController];
   }
 }
 
@@ -324,7 +395,23 @@
                                (UINavigationController*)navigationController
     interactionControllerForAnimationController:
         (id<UIViewControllerAnimatedTransitioning>)animationController {
-  return _navigationController.interactionTransition;
+  if (IsConsistencySigninFormSheetEnabled()) {
+    return nil;
+  }
+  return base::apple::ObjCCastStrict<AccountPickerScreenNavigationController>(
+             _navigationController)
+      .interactionTransition;
+}
+
+- (void)navigationController:(UINavigationController*)navigationController
+      willShowViewController:(UIViewController*)viewController
+                    animated:(BOOL)animated {
+  CHECK_EQ(navigationController, _navigationController);
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    return;
+  }
+  [base::apple::ObjCCastStrict<SelfSizingFormSheetNavigationController>(
+      navigationController) willShowViewControllerAnimated:animated];
 }
 
 - (void)navigationController:(UINavigationController*)navigationController
@@ -392,7 +479,9 @@
                                          .selectedIdentity
                          accessPoint:_accessPoint];
   _accountPickerSelectionScreenCoordinator.delegate = self;
-  _accountPickerSelectionScreenCoordinator.layoutDelegate = self;
+  if (!IsConsistencySigninFormSheetEnabled()) {
+    _accountPickerSelectionScreenCoordinator.layoutDelegate = self;
+  }
   [_accountPickerSelectionScreenCoordinator start];
   [_navigationController
       pushViewController:_accountPickerSelectionScreenCoordinator.viewController
@@ -413,11 +502,16 @@
                             presentingViewController:
                                 (UIViewController*)presentingViewController
                                 sourceViewController:(UIViewController*)source {
+  CHECK(!IsConsistencySigninFormSheetEnabled());
   CHECK_EQ(_navigationController, presentedViewController)
       << base::SysNSStringToUTF8([self description]);
+  AccountPickerScreenNavigationController* screenNavigationController =
+      base::apple::ObjCCastStrict<AccountPickerScreenNavigationController>(
+          _navigationController);
   AccountPickerScreenPresentationController* controller =
       [[AccountPickerScreenPresentationController alloc]
-          initWithAccountPickerScreenNavigationController:_navigationController
+          initWithAccountPickerScreenNavigationController:
+              screenNavigationController
                                  presentingViewController:
                                      presentingViewController];
   controller.actionDelegate = self;
