@@ -3179,7 +3179,8 @@ INSTANTIATE_TEST_SUITE_P(
                     std::pair("data:text/html,blabla", true),
                     std::pair("about:blank", true),
                     std::pair("chrome:new-tab-page", false),
-                    std::pair("chrome://autofill-internals", false)));
+                    std::pair("chrome://autofill-internals", false),
+                    std::pair("file:///foo.html", false)));
 
 // Tests that <form> can be extracted from admissible URLs.
 TEST_P(FormAutofillUtilsTest_AdmissibleUrls, ExtractFormData) {
@@ -3193,10 +3194,14 @@ TEST_P(FormAutofillUtilsTest_AdmissibleUrls, ExtractFormData) {
   }
 }
 
-// Tests that a form control element and its form can be extracted from
-// admissible URLs.
+// Tests that a form control element and its form can be extracted only from
+// admissible URLs (unless
+// `kAutofillEnableSingleFieldExtractionOnInadmissibleUrls` is enabled).
 TEST_P(FormAutofillUtilsTest_AdmissibleUrls,
-       FindFormAndFieldForFormControlElement) {
+       FindFormAndFieldForFormControlElement_FallbackDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kAutofillEnableSingleFieldExtractionOnInadmissibleUrls);
   LoadHTMLWithUrlOverride(R"(<form id=f><input id=i></form>)", Url());
   std::optional<FormAndField> form_and_field =
       FindFormAndFieldForFormControlElement(
@@ -3206,6 +3211,24 @@ TEST_P(FormAutofillUtilsTest_AdmissibleUrls,
   } else {
     EXPECT_EQ(form_and_field, std::nullopt);
   }
+}
+
+// Tests that a form control element and its form can be extracted from
+// admissible URLs, and that only the single field is extracted on inadmissible
+// URLs when `kAutofillEnableSingleFieldExtractionOnInadmissibleUrls` is
+// enabled.
+TEST_P(FormAutofillUtilsTest_AdmissibleUrls,
+       FindFormAndFieldForFormControlElement_FallbackEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kAutofillEnableSingleFieldExtractionOnInadmissibleUrls);
+  LoadHTMLWithUrlOverride(R"(<form id=f><input id=i><input></form>)", Url());
+  WebFormControlElement control = GetFormControlElementById(GetDocument(), "i");
+  std::optional<FormAndField> form_and_field =
+      FindFormAndFieldForFormControlElement(control);
+  ASSERT_TRUE(form_and_field.has_value());
+  EXPECT_EQ(form_and_field->form.fields().size(), extractable() ? 2u : 1u);
+  EXPECT_EQ(form_and_field->field.renderer_id(), GetFieldRendererId(control));
 }
 
 // Tests that <div contenteditable> can be extracted from admissible URLs.

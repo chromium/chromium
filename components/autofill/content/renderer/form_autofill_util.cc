@@ -2522,7 +2522,10 @@ std::optional<FormAndField> FindFormAndFieldForFormControlElement(
   }
 
   WebDocument document = element.GetDocument();
-  if (!IsAdmissibleUrl(document.Url())) {
+  if (!IsAdmissibleUrl(document.Url()) &&
+      !base::FeatureList::IsEnabled(
+          features::kAutofillEnableSingleFieldExtractionOnInadmissibleUrls)) {
+    // Returning early here disables datalist support on inadmissible URLs.
     return std::nullopt;
   }
 
