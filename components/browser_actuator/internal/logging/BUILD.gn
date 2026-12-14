@@ -1,0 +1,60 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("logging") {
+  visibility = [
+    ":*",
+    "//chrome/browser/browser_actuator:factory",
+  ]
+
+  sources = [
+    "record_logs_client.cc",
+    "record_logs_client.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//net",
+    "//url",
+  ]
+
+  deps = [
+    "//components/browser_actuator/internal:features",
+    "//components/browser_actuator/public/proto:logging_service_proto",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//google_apis",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+
+  sources = [ "record_logs_client_unittest.cc" ]
+
+  deps = [
+    ":logging",
+    "//base",
+    "//base/test:test_support",
+    "//components/browser_actuator/internal:features",
+    "//components/browser_actuator/public:feature_list",
+    "//components/browser_actuator/public/proto:browser_actuator_flow_proto",
+    "//components/browser_actuator/public/proto:logging_service_proto",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
+    "//google_apis",
+    "//net",
+    "//net/traffic_annotation:test_support",
+    "//services/network:test_support",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//testing/gtest",
+    "//url",
+  ]
+
+  visibility = [ "//components/browser_actuator:unit_tests" ]
+}

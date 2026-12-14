@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "net/base/url_util.h"
@@ -25,6 +26,9 @@ const base::FeatureParam<std::string> kSendSessionMessagePathParam{
 
 const base::FeatureParam<std::string> kWatchSessionsPathParam{
     &kBrowserActuator, "BrowserActuatorWatchSessionsPath", "watchSessions"};
+
+const base::FeatureParam<std::string> kRecordLogsPathParam{
+    &kBrowserActuator, "BrowserActuatorRecordLogsPath", "recordLogs"};
 
 }  // namespace
 
@@ -56,6 +60,12 @@ GURL GetSendSessionMessageEndpoint() {
 GURL GetWatchSessionsEndPoint() {
   GURL base_url(base::StrCat(
       {kBrowserActuatorEndpointUrlParam.Get(), kWatchSessionsPathParam.Get()}));
+  return net::AppendQueryParameter(base_url, "alt", "proto");
+}
+
+GURL GetRecordLogsEndpoint() {
+  GURL base_url(base::StrCat(
+      {kBrowserActuatorEndpointUrlParam.Get(), kRecordLogsPathParam.Get()}));
   return net::AppendQueryParameter(base_url, "alt", "proto");
 }
 

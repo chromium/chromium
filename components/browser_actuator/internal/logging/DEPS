@@ -1,0 +1,17 @@
+include_rules = [
+  "+components/signin/public",
+  "+google_apis/gaia",
+  "+net/base/is_potentially_trustworthy.h",
+  "+net/base/net_errors.h",
+  "+net/http",
+  "+net/traffic_annotation",
+  "+services/network/public/mojom",
+  "+url",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+net/traffic_annotation/network_traffic_annotation_test_helper.h",
+    "+services/network/test",
+  ],
+}

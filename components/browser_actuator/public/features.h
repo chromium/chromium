@@ -29,20 +29,22 @@ BASE_DECLARE_FEATURE(kBrowserActuatorTaskIngress);
 
 // Enables recording and uploading actuation flow logs.
 BASE_DECLARE_FEATURE(kBrowserActuatorFlowLogging);
-
 // The OAuth2 scope used by the Browser Actuator for authentication with
 // Google APIs. This is configurable via Finch to support testing.
 extern const base::FeatureParam<std::string> kBrowserActuatorOAuth2ScopeParam;
 
-// Endpoints of the transport's OnePlatform API, configurable via Finch
-// (`BrowserActuatorEndpointUrl` and the two path params) to support testing.
-// `TransportServiceFactory` passes them to the transport.
+// Endpoints of the Browser Actuator backend API, configurable via Finch
+// (`BrowserActuatorEndpointUrl` and the per-method path params) to support
+// testing.
 
 // Returns the full endpoint URL for `sendSessionMessage`.
 GURL GetSendSessionMessageEndpoint();
 
 // Returns the full endpoint URL for `watchSessions`.
 GURL GetWatchSessionsEndPoint();
+
+// Returns the full endpoint URL for `recordLogs`.
+GURL GetRecordLogsEndpoint();
 
 }  // namespace browser_actuator
 

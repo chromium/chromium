@@ -24,6 +24,21 @@ chromium-metrics-reviews@google.com.
 
 <enums>
 
+<!-- LINT.IfChange(BrowserActuatorFlowLoggingDropReason) -->
+
+<enum name="BrowserActuatorFlowLoggingDropReason">
+  <int value="0" label="QueueFull"/>
+  <int value="1" label="NoAccount"/>
+  <int value="2" label="AuthFailed"/>
+  <int value="3" label="Http4xx"/>
+  <int value="4" label="Timeout"/>
+  <int value="5" label="InvalidEndpoint"/>
+  <int value="6" label="NetworkError"/>
+  <int value="7" label="Http5xx"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/browser_actuator/internal/logging/record_logs_client.h:FlowLoggingDropReason) -->
+
 <!-- LINT.IfChange(BrowserActuatorProfileRegistryDeleteReason) -->
 
 <enum name="BrowserActuatorProfileRegistryDeleteReason">

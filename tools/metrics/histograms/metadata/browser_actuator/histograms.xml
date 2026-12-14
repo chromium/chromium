@@ -22,6 +22,56 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
+<histogram name="Browser.Actuator.FlowLogging.DropReason"
+    enum="BrowserActuatorFlowLoggingDropReason" expires_after="2027-12-01">
+  <owner>anushamuley@google.com</owner>
+  <owner>bryansong@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records why a Browser Actuator flow log upload was dropped without a 2xx
+    response. Emitted once per rejected or failed upload in RecordLogsClient.
+    Omitted for uploads that succeed or are cancelled (e.g. on sign-out or
+    shutdown).
+  </summary>
+</histogram>
+
+<histogram name="Browser.Actuator.FlowLogging.HttpStatus"
+    enum="HttpResponseCode" expires_after="2027-12-01">
+  <owner>anushamuley@google.com</owner>
+  <owner>bryansong@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the HTTP response status code returned for a Browser Actuator flow
+    log upload. Emitted once per upload that receives an HTTP response; omitted
+    for pre-dispatch rejections, network errors, timeouts, and cancellations.
+  </summary>
+</histogram>
+
+<histogram name="Browser.Actuator.FlowLogging.PayloadSize" units="bytes"
+    expires_after="2027-12-01">
+  <owner>anushamuley@google.com</owner>
+  <owner>bryansong@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the serialized byte size of a RecordLogsRequest accepted for upload
+    by RecordLogsClient. Emitted once per dispatched upload; omitted for
+    requests rejected before dispatch.
+  </summary>
+</histogram>
+
+<histogram name="Browser.Actuator.FlowLogging.UploadLatency" units="ms"
+    expires_after="2027-12-01">
+  <owner>anushamuley@google.com</owner>
+  <owner>bryansong@google.com</owner>
+  <owner>src/components/browser_actuator/OWNERS</owner>
+  <summary>
+    Records the end-to-end latency of a Browser Actuator flow log upload, from
+    enqueue in RecordLogsClient::RecordLogs (including OAuth token fetch and any
+    retries) to completion. Omitted for pre-dispatch rejections and
+    cancellations.
+  </summary>
+</histogram>
+
 <histogram name="Browser.Actuator.ProfileRegistry.DeleteReason"
     enum="BrowserActuatorProfileRegistryDeleteReason"
     expires_after="2027-12-07">
