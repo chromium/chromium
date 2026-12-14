@@ -205,6 +205,11 @@ BASE_EXPORT BASE_DECLARE_FEATURE_PARAM(
     int,
     kPartitionAllocBackgroundEmptySlotSpanRingSize);
 
+// Returns true when partitions should adjust empty slot span ring sizes on
+// foreground/background transitions. On Android, requires a 64-bit process on
+// an 8GB+ device before consulting `kPartitionAllocAdjustSizeWhenInForeground`.
+BASE_EXPORT bool ShouldAdjustPartitionAllocSizeWhenInForeground();
+
 #if PA_BUILDFLAG(ENABLE_PARTITION_LOCK_PRIORITY_INHERITANCE)
 BASE_EXPORT BASE_DECLARE_FEATURE(kPartitionAllocUsePriorityInheritanceLocks);
 #endif  // PA_BUILDFLAG(ENABLE_PARTITION_LOCK_PRIORITY_INHERITANCE)

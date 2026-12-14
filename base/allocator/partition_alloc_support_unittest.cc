@@ -15,6 +15,7 @@
 
 #include "base/allocator/partition_alloc_features.h"
 #include "base/base_switches.h"
+#include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/check.h"
 #include "base/check_op.h"
@@ -32,6 +33,7 @@
 #include "base/test/gtest_util.h"
 #include "base/test/mock_callback.h"
 #include "base/test/multiprocess_test.h"
+#include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -48,6 +50,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
+
+#if BUILDFLAG(IS_ANDROID) && !defined(ARCH_CPU_32_BITS)
+#include "base/feature_list.h"
+#include "base/metrics/field_trial.h"
+#endif
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 #include "partition_alloc/partition_root.h"
@@ -1048,5 +1055,81 @@ TEST(PartitionAllocSupportTest,
 }
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && !BUILDFLAG(IS_IOS) &&
         // !defined(ADDRESS_SANITIZER)
+
+TEST(PartitionAllocSupportTest,
+     ShouldAdjustSizeWhenInForeground_DisabledByFeature) {
+  test::ScopedAmountOfPhysicalMemoryOverride memory_override(GiB(8));
+  test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kPartitionAllocAdjustSizeWhenInForeground);
+
+  const bool result =
+      features::ShouldAdjustPartitionAllocSizeWhenInForeground();
+
+  EXPECT_FALSE(result);
+}
+
+TEST(PartitionAllocSupportTest,
+     ShouldAdjustSizeWhenInForeground_EnabledOnHighRam) {
+  test::ScopedAmountOfPhysicalMemoryOverride memory_override(GiB(8));
+  test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      features::kPartitionAllocAdjustSizeWhenInForeground);
+
+  const bool result =
+      features::ShouldAdjustPartitionAllocSizeWhenInForeground();
+
+#if BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_32_BITS)
+  EXPECT_FALSE(result);
+#else
+  EXPECT_TRUE(result);
+#endif
+}
+
+#if BUILDFLAG(IS_ANDROID) && !defined(ARCH_CPU_32_BITS)
+TEST(PartitionAllocSupportTest,
+     ShouldAdjustSizeWhenInForeground_GatedBelow8GbWithoutEnrollingTrial) {
+  constexpr char kTrialName[] = "PartitionAllocForegroundRamGateTest";
+  FieldTrial* trial = FieldTrialList::CreateFieldTrial(kTrialName, "Enabled");
+  ASSERT_TRUE(trial);
+  auto feature_list = std::make_unique<FeatureList>();
+  feature_list->RegisterFieldTrialOverride(
+      features::kPartitionAllocAdjustSizeWhenInForeground.name,
+      FeatureList::OVERRIDE_ENABLE_FEATURE, trial);
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatureList(std::move(feature_list));
+
+  {
+    test::ScopedAmountOfPhysicalMemoryOverride low_ram(
+        ByteSize::FromByteSizeDelta(GiB(6.5) - MiB(1)));
+
+    const bool below_threshold =
+        features::ShouldAdjustPartitionAllocSizeWhenInForeground();
+
+    EXPECT_FALSE(below_threshold);
+    EXPECT_FALSE(FieldTrialList::IsTrialActive(kTrialName));
+  }
+
+  {
+    test::ScopedAmountOfPhysicalMemoryOverride high_ram(GiB(6.5));
+
+    const bool at_threshold =
+        features::ShouldAdjustPartitionAllocSizeWhenInForeground();
+
+    EXPECT_TRUE(at_threshold);
+    EXPECT_TRUE(FieldTrialList::IsTrialActive(kTrialName));
+  }
+}
+#endif  // BUILDFLAG(IS_ANDROID) && !defined(ARCH_CPU_32_BITS)
+
+TEST(PartitionAllocSupportTest, BackgroundEmptySlotSpanRingSizeDefault) {
+  const int size =
+      features::kPartitionAllocBackgroundEmptySlotSpanRingSize.Get();
+
+  EXPECT_EQ(size,
+            BUILDFLAG(IS_ANDROID)
+                ? partition_alloc::internal::SlotSpanRingMaxSize::kSmall
+                : partition_alloc::internal::SlotSpanRingMaxSize::kMedium);
+}
 
 }  // namespace base::allocator

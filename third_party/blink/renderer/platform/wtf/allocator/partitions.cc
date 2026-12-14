@@ -486,8 +486,7 @@ void Partitions::HandleOutOfMemory(size_t size) {
 // static
 void Partitions::AdjustPartitionsForForeground() {
   DCHECK(initialized_);
-  if (base::FeatureList::IsEnabled(
-          base::features::kPartitionAllocAdjustSizeWhenInForeground)) {
+  if (base::features::ShouldAdjustPartitionAllocSizeWhenInForeground()) {
     constexpr int kForegroundMaxEmptySlotSpansDirtyBytesShift = 2;
     int16_t size = static_cast<int16_t>(
         base::features::kPartitionAllocForegroundEmptySlotSpanRingSize.Get());
@@ -505,8 +504,7 @@ void Partitions::AdjustPartitionsForForeground() {
 // static
 void Partitions::AdjustPartitionsForBackground() {
   DCHECK(initialized_);
-  if (base::FeatureList::IsEnabled(
-          base::features::kPartitionAllocAdjustSizeWhenInForeground)) {
+  if (base::features::ShouldAdjustPartitionAllocSizeWhenInForeground()) {
     constexpr int kBackgroundMaxEmptySlotSpansDirtyBytesShift = 3;
     int16_t size = static_cast<int16_t>(
         base::features::kPartitionAllocBackgroundEmptySlotSpanRingSize.Get());

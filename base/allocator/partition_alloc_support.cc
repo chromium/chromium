@@ -1624,8 +1624,7 @@ void PartitionAllocSupport::OnForegrounded() {
 #if PA_CONFIG(THREAD_CACHE_SUPPORTED)
   ::partition_alloc::ThreadCache::SetLargestCachedSize(largest_cached_size_);
 #endif  // PA_CONFIG(THREAD_CACHE_SUPPORTED)
-  if (base::FeatureList::IsEnabled(
-          features::kPartitionAllocAdjustSizeWhenInForeground)) {
+  if (features::ShouldAdjustPartitionAllocSizeWhenInForeground()) {
     int16_t size = static_cast<int16_t>(
         features::kPartitionAllocForegroundEmptySlotSpanRingSize.Get());
     for (size_t partition_index = 0;
@@ -1670,8 +1669,7 @@ void PartitionAllocSupport::OnBackgrounded() {
       base::Seconds(10));
 
 #endif  // PA_CONFIG(THREAD_CACHE_SUPPORTED)
-  if (base::FeatureList::IsEnabled(
-          features::kPartitionAllocAdjustSizeWhenInForeground)) {
+  if (features::ShouldAdjustPartitionAllocSizeWhenInForeground()) {
     int16_t size = static_cast<int16_t>(
         features::kPartitionAllocBackgroundEmptySlotSpanRingSize.Get());
     for (size_t partition_index = 0;
