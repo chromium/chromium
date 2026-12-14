@@ -9,10 +9,12 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build.VERSION_CODES;
 import android.os.Parcel;
 import android.os.Parcelable;
 
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.filters.LargeTest;
 import androidx.test.filters.SmallTest;
 
 import org.hamcrest.Matchers;
@@ -24,15 +26,28 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ApplicationState;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.base.test.util.MinAndroidSdkLevel;
+import org.chromium.base.test.util.Restriction;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.app.ChromeActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.util.ChromeTabUtils;
+import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -58,9 +73,7 @@ public class LauncherActivityTest {
     public void testLaunchWithUrlNoScheme() {
         // Prepare intent
         final String intentUrl = "www.google.com";
-        final Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(intentUrl));
-        intent.setClassName(mContext.getPackageName(), ChromeLauncherActivity.class.getName());
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        final Intent intent = createViewIntent(intentUrl);
 
         final Activity startedActivity = tryLaunchingChrome(intent);
         final Intent activityIntent = startedActivity.getIntent();
@@ -93,9 +106,7 @@ public class LauncherActivityTest {
     @SmallTest
     public void testDoesNotCrashWithNoUriInViewIntent() {
         // Prepare intent
-        Intent intent = new Intent(Intent.ACTION_VIEW);
-        intent.setClassName(mContext.getPackageName(), ChromeLauncherActivity.class.getName());
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Intent intent = createViewIntent(/* url= */ null);
 
         // Could crash after the activity is created, wait for the tab to stop loading.
         final ChromeActivity activity = (ChromeActivity) tryLaunchingChrome(intent);
@@ -107,6 +118,88 @@ public class LauncherActivityTest {
                 },
                 DEVICE_STARTUP_TIMEOUT_MS,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
+    }
+
+    @Test
+    @LargeTest
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void testExternalViewIntentRoutesToFocusedProfileWindow() {
+        WebPageStation firstWindow = mActivityTestRule.startOnBlankPage();
+        Profile firstProfile = firstWindow.getOriginalProfile();
+        RegularNewTabPageStation secondWindow =
+                firstWindow.openNewWindowInNewProfileFast("Secondary");
+        Profile secondProfile = secondWindow.getOriginalProfile();
+        CriteriaHelper.pollUiThread(
+                () -> secondWindow.getActivity().getWindow().getDecorView().hasWindowFocus());
+
+        String secondUrl =
+                mActivityTestRule.getTestServer().getURL("/chrome/test/data/android/test.html");
+        WebPageStation secondPage =
+                secondWindow
+                        .runTo(() -> mContext.startActivity(createViewIntent(secondUrl)))
+                        .reach(WebPageStation.at(secondUrl).inNewTab());
+        Assert.assertEquals(
+                secondProfile,
+                ThreadUtils.runOnUiThreadBlocking(() -> secondPage.getTab().getProfile()));
+        Assert.assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(firstWindow.getTabModel()));
+        Assert.assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(secondPage.getTabModel()));
+
+        firstWindow.bringWindowToFront();
+        String firstUrl =
+                mActivityTestRule.getTestServer().getURL("/chrome/test/data/android/about.html");
+        WebPageStation firstPage =
+                firstWindow
+                        .runTo(() -> mContext.startActivity(createViewIntent(firstUrl)))
+                        .reach(WebPageStation.at(firstUrl).inNewTab());
+        Assert.assertEquals(
+                firstProfile,
+                ThreadUtils.runOnUiThreadBlocking(() -> firstPage.getTab().getProfile()));
+        Assert.assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(firstPage.getTabModel()));
+        Assert.assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(secondPage.getTabModel()));
+    }
+
+    @Test
+    @LargeTest
+    @MinAndroidSdkLevel(
+            value = VERSION_CODES.S,
+            reason = "Multi-instance singleInstancePerTask requires API 31+")
+    @Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    @DisabledTest(message = "crbug.com/590138463: Tokenized intent routes to focused window.")
+    public void testProfileTokenizedViewIntentRoutesToMatchingProfileWindowWhenUnfocused() {
+        WebPageStation firstWindow = mActivityTestRule.startOnBlankPage();
+        Profile firstProfile = firstWindow.getOriginalProfile();
+        RegularNewTabPageStation secondWindow =
+                firstWindow.openNewWindowInNewProfileFast("Secondary");
+        CriteriaHelper.pollUiThread(
+                () -> secondWindow.getActivity().getWindow().getDecorView().hasWindowFocus());
+
+        String targetUrl =
+                mActivityTestRule.getTestServer().getURL("/chrome/test/data/android/about.html");
+        Intent tokenizedIntent = createViewIntent(targetUrl);
+        // addProfileToIntent() marks the intent as trusted from self (e.g. internal notification
+        // intents); profile tokens are only honored on trusted intents.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> ProfileTokenUtils.addProfileToIntent(firstProfile, tokenizedIntent));
+
+        Tab openedTab =
+                firstWindow
+                        .runTo(() -> mContext.startActivity(tokenizedIntent))
+                        .reach(firstWindow.backgroundTabLoaded(targetUrl));
+        Assert.assertEquals(firstProfile, ThreadUtils.runOnUiThreadBlocking(openedTab::getProfile));
+        Assert.assertEquals(2, ChromeTabUtils.getTabCountOnUiThread(firstWindow.getTabModel()));
+        Assert.assertEquals(1, ChromeTabUtils.getTabCountOnUiThread(secondWindow.getTabModel()));
+    }
+
+    private Intent createViewIntent(@Nullable String url) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, url != null ? Uri.parse(url) : null);
+        intent.setClass(mContext, ChromeLauncherActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        return intent;
     }
 
     private Activity tryLaunchingChrome(final Intent intent) {
