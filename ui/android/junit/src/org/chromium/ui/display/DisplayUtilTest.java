@@ -33,6 +33,7 @@ import org.robolectric.annotation.Implements;
 
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.ui.base.TestActivity;
 
@@ -131,6 +132,113 @@ public class DisplayUtilTest {
                 DisplayMetrics.DENSITY_DEFAULT,
                 DisplayUtil.getUiDensityForAutomotive(
                         ContextUtils.getApplicationContext(), DisplayMetrics.DENSITY_DEFAULT));
+        assertEquals(
+                "Non-multiple-of-20 density should not be rounded up when opted out of Clank's"
+                        + " internal scaling.",
+                DisplayMetrics.DENSITY_TV,
+                DisplayUtil.getUiDensityForAutomotive(
+                        ContextUtils.getApplicationContext(), DisplayMetrics.DENSITY_TV));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testGetCurrentUiScalingFactor_nonScaledDevice() {
+        DeviceInfo.setIsAutomotiveForTesting(false);
+        DeviceInfo.setIsXrForTesting(false);
+
+        assertEquals(
+                "Non-scaled devices should return a scaling factor of 1.0.",
+                1.0f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testGetCurrentUiScalingFactor_automotive() {
+        DeviceInfo.setIsAutomotiveForTesting(true);
+        DisplayUtil.setCarmaPhase1Version2ComplianceForTesting(false);
+        DisplayUtil.setIsDisplayCompatAppForTesting(false);
+
+        assertEquals(
+                "Automotive devices without display compat should return the automotive scaling"
+                        + " factor.",
+                1.34f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+
+        DisplayUtil.setCarmaPhase1Version2ComplianceForTesting(true);
+        assertEquals(
+                "Automotive devices with CaRMA v2 compliance but without display compat opt-in"
+                        + " should return the automotive scaling factor.",
+                1.34f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+
+        DisplayUtil.setCarmaPhase1Version2ComplianceForTesting(false);
+        DisplayUtil.setIsDisplayCompatAppForTesting(true);
+        assertEquals(
+                "Automotive devices with display compat opt-in but without CaRMA v2 compliance"
+                        + " should return the automotive scaling factor.",
+                1.34f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testGetCurrentUiScalingFactor_automotiveDisplayCompatTrue() {
+        DeviceInfo.setIsAutomotiveForTesting(true);
+        DisplayUtil.setCarmaPhase1Version2ComplianceForTesting(true);
+        DisplayUtil.setIsDisplayCompatAppForTesting(true);
+
+        assertEquals(
+                "Scaling factor should be 1.0 when opted out of Clank's internal scaling.",
+                1.0f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+
+        DisplayUtil.setUiScalingFactorForAutomotiveForTesting(1.5f);
+        assertEquals(
+                "Display compat opt-out should take precedence over test scaling factor overrides.",
+                1.0f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.R)
+    public void testGetCurrentUiScalingFactor_automotiveTestOverride() {
+        DeviceInfo.setIsAutomotiveForTesting(true);
+        DisplayUtil.setCarmaPhase1Version2ComplianceForTesting(false);
+        DisplayUtil.setUiScalingFactorForAutomotiveForTesting(1.5f);
+
+        assertEquals(
+                "Automotive scaling factor should respect test override when display compat is not"
+                        + " active.",
+                1.5f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    public void testGetCurrentUiScalingFactor_xr() {
+        DeviceInfo.setIsAutomotiveForTesting(false);
+        DeviceInfo.setIsXrForTesting(true);
+
+        assertEquals(
+                "XR devices should return the XR scaling factor.",
+                1.16f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
+
+        DisplayUtil.setUiScalingFactorForXrForTesting(1.25f);
+        assertEquals(
+                "XR scaling factor should respect test override.",
+                1.25f,
+                DisplayUtil.getCurrentUiScalingFactor(ContextUtils.getApplicationContext()),
+                0.001f);
     }
 
     @Test

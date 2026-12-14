@@ -82,7 +82,7 @@ public abstract class DisplayUtil {
      * is tweaked and may differ from this target. Note that this value can be overlaid by device
      * manufacturers.
      */
-    public static float getTargetScalingFactorForAutomotive(Context context) {
+    private static float getTargetScalingFactorForAutomotive(Context context) {
         TypedValue automotiveUiScaleFactor = new TypedValue();
         context.getResources()
                 .getValue(
@@ -111,18 +111,28 @@ public abstract class DisplayUtil {
      * align with defined {@link DisplayMetrics} densities.
      */
     public static int getUiDensityForAutomotive(Context context, int baseDensity) {
-        // Opt out of Clank's internal scaling if we have opted in to display compatibility for
-        // CaRMA.
-        if (doesDeviceHaveCarmaPhase1Version2Compliance(context) && isDisplayCompatApp(context)) {
+        float uiScalingFactor = getUiScalingFactorForAutomotive(context);
+        if (uiScalingFactor == 1.0f) {
             return baseDensity;
         }
-        float uiScalingFactor =
-                sUiScalingFactorForAutomotiveForTesting != null
-                        ? sUiScalingFactorForAutomotiveForTesting
-                        : getTargetScalingFactorForAutomotive(context);
         int rawScaledDensity = (int) (baseDensity * uiScalingFactor);
         // Round up to the nearest 20 to align with DisplayMetrics defined densities.
         return ((int) Math.ceil(rawScaledDensity / 20.0f)) * 20;
+    }
+
+    /**
+     * Returns the UI scaling factor for automotive devices, accounting for CaRMA display
+     * compatibility opt-out and test overrides.
+     */
+    private static float getUiScalingFactorForAutomotive(Context context) {
+        // Opt out of Clank's internal scaling if we have opted in to display compatibility for
+        // CaRMA.
+        if (doesDeviceHaveCarmaPhase1Version2Compliance(context) && isDisplayCompatApp(context)) {
+            return 1.0f;
+        }
+        return sUiScalingFactorForAutomotiveForTesting != null
+                ? sUiScalingFactorForAutomotiveForTesting
+                : getTargetScalingFactorForAutomotive(context);
     }
 
     /** Returns the smaller of getDisplayWidth(), getDisplayHeight(). */
@@ -415,26 +425,25 @@ public abstract class DisplayUtil {
 
     /** Returns the scaling factor for the current device. */
     public static float getCurrentUiScalingFactor(Context context) {
-        if (!isUiScaled()) return 1;
+        if (!isUiScaled()) return 1.0f;
         if (DeviceInfo.isAutomotive()) {
-            return sUiScalingFactorForAutomotiveForTesting != null
-                    ? sUiScalingFactorForAutomotiveForTesting
-                    : getTargetScalingFactorForAutomotive(context);
+            return getUiScalingFactorForAutomotive(context);
         }
-        return sUiScalingFactorForXrForTesting != null
-                ? sUiScalingFactorForXrForTesting
-                : getUiScalingFactorForXrFromResource(context);
+        return getUiScalingFactorForXr(context);
     }
 
     /** Get the density base on the UI scaling factor on XR devices. */
     public static int getUiDensityForXr(Context context, int baseDensity) {
-        float uiScalingFactor =
-                sUiScalingFactorForXrForTesting != null
-                        ? sUiScalingFactorForXrForTesting
-                        : getUiScalingFactorForXrFromResource(context);
+        float uiScalingFactor = getUiScalingFactorForXr(context);
         int rawScaledDensity = (int) (baseDensity * uiScalingFactor);
         // Round up to the nearest 10 to align with DisplayMetrics defined densities.
         return ((int) Math.ceil(rawScaledDensity / 10.0f)) * 10;
+    }
+
+    private static float getUiScalingFactorForXr(Context context) {
+        return sUiScalingFactorForXrForTesting != null
+                ? sUiScalingFactorForXrForTesting
+                : getUiScalingFactorForXrFromResource(context);
     }
 
     /**
