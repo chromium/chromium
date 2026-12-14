@@ -25,9 +25,13 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/synchronization/lock.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/thread_annotations.h"
 #include "base/threading/thread_restrictions.h"
+#include "chrome/browser/download/download_core_service.h"
+#include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
 #include "chrome/browser/enterprise/data_protection/data_protection_clipboard_utils.h"
@@ -41,18 +45,24 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/download/public/common/download_danger_type.h"
+#include "components/download/public/common/download_interrupt_reasons.h"
+#include "components/download/public/common/download_item.h"
 #include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/cloud_binary_upload_service_base.h"
 #include "components/enterprise/connectors/core/cloud_content_scanning/common.h"
 #include "components/enterprise/connectors/core/common.h"
+#include "components/enterprise/connectors/core/features.h"
 #include "components/enterprise/data_controls/content/browser/last_replaced_clipboard_data.h"
 #include "components/enterprise/data_controls/core/browser/test_utils.h"
 #include "components/policy/core/common/cloud/dm_token.h"
 #include "components/safe_browsing/core/common/safebrowsing_switches.h"
 #include "content/public/browser/clipboard_types.h"
+#include "content/public/browser/download_manager.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/download_test_observer.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -74,15 +84,58 @@ constexpr char kSafeBrowsingUploadHost[] = "safebrowsing.example";
 constexpr char kBinaryUploadPath[] = "/safebrowsing/uploads/scan";
 constexpr std::string_view kResumableUploadPathPrefix =
     "/safebrowsing/uploads/resumable/";
-constexpr char kCanaryHost[] = "isolated-dlp-host-canary.example";
+constexpr char kDlpCanaryHost[] = "isolated-dlp-host-canary.example";
+constexpr char kBlockedDownloadCanaryHost[] =
+    "isolated-blocked-dl-host.example";
+constexpr char kBlockedDownloadPath[] = "/download/blocked";
+constexpr char kBlockedDownloadCanaryFilename[] =
+    "isolated-blocked-dl-canary.txt";
+constexpr char kBlockedDownloadCanaryPayload[] =
+    "isolated-blocked-dl-payload-canary";
 
-// Thread-safe fake cloud content analysis upload server handler.
+struct DownloadPayload {
+  std::string path;
+  std::string filename;
+  std::string body;
+};
+
+struct DlpHandlerConfig {
+  bool block_upload_verdict = false;
+  std::optional<DownloadPayload> download;
+};
+
+// Waits until `profile`'s `DownloadManager` finishes initializing and returns
+// its download count, or `std::nullopt` on null input or timeout.
+std::optional<size_t> GetDownloadCount(Profile* profile) {
+  if (!profile) {
+    return std::nullopt;
+  }
+  content::DownloadManager* download_manager = profile->GetDownloadManager();
+  if (!download_manager) {
+    return std::nullopt;
+  }
+  if (DownloadCoreService* service =
+          DownloadCoreServiceFactory::GetForBrowserContext(profile)) {
+    service->InitializeHistory();
+  }
+  if (!base::test::RunUntil(
+          [&]() { return download_manager->IsManagerInitialized(); })) {
+    return std::nullopt;
+  }
+  content::DownloadManager::DownloadVector downloads;
+  download_manager->GetAllDownloads(&downloads);
+  return downloads.size();
+}
+
+// Thread-safe fake cloud content analysis upload and download server handler.
 // `HandleRequest()` runs on `https_server_`'s IO thread while
-// `GetObservedAnalysisConnectors()` is called on the main test thread; shared
-// state is synchronized via `lock_`.
+// `GetObservedAnalysisConnectors()` is called on the main test thread.
+// `config_` is initialized at construction before `https_server_` starts and is
+// never mutated; mutable upload-tracking state is synchronized via `lock_`.
 class DlpRequestHandler : public HttpsRequestHandler {
  public:
-  DlpRequestHandler() = default;
+  explicit DlpRequestHandler(DlpHandlerConfig config)
+      : config_(std::move(config)) {}
   DlpRequestHandler(const DlpRequestHandler&) = delete;
   DlpRequestHandler& operator=(const DlpRequestHandler&) = delete;
   ~DlpRequestHandler() override = default;
@@ -91,12 +144,15 @@ class DlpRequestHandler : public HttpsRequestHandler {
   std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
       const net::test_server::HttpRequest& request) override {
     const std::string path(request.GetURL().path());
-    if (path != kBinaryUploadPath &&
-        !base::StartsWith(path, kResumableUploadPathPrefix)) {
-      return nullptr;
+    if (std::unique_ptr<net::test_server::HttpResponse> response =
+            HandleDownloadRequest(path)) {
+      return response;
     }
-
-    return HandleBinaryUploadRequest(request, path);
+    if (path == kBinaryUploadPath ||
+        base::StartsWith(path, kResumableUploadPathPrefix)) {
+      return HandleBinaryUploadRequest(request, path);
+    }
+    return nullptr;
   }
 
   std::vector<enterprise_connectors::AnalysisConnector>
@@ -171,6 +227,21 @@ class DlpRequestHandler : public HttpsRequestHandler {
     return response;
   }
 
+  std::unique_ptr<net::test_server::HttpResponse> HandleDownloadRequest(
+      std::string_view path) const {
+    if (!config_.download.has_value() || path != config_.download->path) {
+      return nullptr;
+    }
+    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+    response->set_code(net::HTTP_OK);
+    response->set_content_type("text/plain");
+    response->AddCustomHeader("Content-Disposition",
+                              base::StrCat({"attachment; filename=\"",
+                                            config_.download->filename, "\""}));
+    response->set_content(config_.download->body);
+    return response;
+  }
+
   std::unique_ptr<net::test_server::HttpResponse> HandleBinaryUploadRequest(
       const net::test_server::HttpRequest& request,
       std::string_view path) {
@@ -198,7 +269,8 @@ class DlpRequestHandler : public HttpsRequestHandler {
         }
       }
       return BuildContentAnalysisResponse(it->second,
-                                          /*is_resumable_final=*/true);
+                                          /*is_resumable_final=*/true,
+                                          config_.block_upload_verdict);
     }
 
     const std::string protocol =
@@ -216,7 +288,8 @@ class DlpRequestHandler : public HttpsRequestHandler {
         observed_connectors_.push_back(parsed->analysis_connector());
       }
       return BuildContentAnalysisResponse(*parsed,
-                                          /*is_resumable_final=*/false);
+                                          /*is_resumable_final=*/false,
+                                          config_.block_upload_verdict);
     }
 
     if (protocol == "resumable" && command.find("start") != std::string::npos) {
@@ -247,7 +320,8 @@ class DlpRequestHandler : public HttpsRequestHandler {
   static std::unique_ptr<net::test_server::HttpResponse>
   BuildContentAnalysisResponse(
       const enterprise_connectors::ContentAnalysisRequest& request_proto,
-      bool is_resumable_final) {
+      bool is_resumable_final,
+      bool block_upload_verdict) {
     enterprise_connectors::ContentAnalysisResponse response_proto;
     response_proto.set_request_token(request_proto.request_token());
     if (request_proto.has_request_data()) {
@@ -257,6 +331,12 @@ class DlpRequestHandler : public HttpsRequestHandler {
         result->set_tag(tag);
         result->set_status(
             enterprise_connectors::ContentAnalysisResponse::Result::SUCCESS);
+        if (block_upload_verdict) {
+          enterprise_connectors::TriggeredRule* rule =
+              result->add_triggered_rules();
+          rule->set_action(enterprise_connectors::TriggeredRule::BLOCK);
+          rule->set_rule_name("isolated_dlp_block_rule");
+        }
       };
       for (const std::string& tag : request_proto.tags()) {
         add_result_for_tag(tag);
@@ -276,6 +356,7 @@ class DlpRequestHandler : public HttpsRequestHandler {
     return http_response;
   }
 
+  const DlpHandlerConfig config_;
   mutable base::Lock lock_;
   size_t next_resumable_id_ GUARDED_BY(lock_) = 0;
   base::flat_map<size_t, enterprise_connectors::ContentAnalysisRequest>
@@ -338,13 +419,18 @@ class IsolatedModeDlpDataBrowserTest
   }
 
  protected:
+  virtual DlpHandlerConfig GetDlpHandlerConfig() const { return {}; }
+
   // IsolatedModeBrowsingDataBrowserTestBase:
   std::vector<std::string> GetHttpsCertHostnames() const override {
-    return {kSafeBrowsingUploadHost, kCanaryHost};
+    return {
+        kSafeBrowsingUploadHost,
+        kDlpCanaryHost,
+    };
   }
 
   std::unique_ptr<HttpsRequestHandler> CreateHttpsRequestHandler() override {
-    auto handler = std::make_unique<DlpRequestHandler>();
+    auto handler = std::make_unique<DlpRequestHandler>(GetDlpHandlerConfig());
     dlp_handler_ = handler.get();
     return handler;
   }
@@ -394,6 +480,11 @@ class IsolatedModeDlpDataBrowserTest
 
  private:
   raw_ptr<DlpRequestHandler> dlp_handler_ = nullptr;
+  // Ensures uploaded files (such as transient `.crdownload` files) are unmapped
+  // before scan completion callbacks run, allowing Windows to delete blocked
+  // download files immediately.
+  base::test::ScopedFeatureList scoped_feature_list_{
+      enterprise_connectors::kUnmapUploadFileBeforeCompletionCallback};
   base::ScopedTempDir external_source_dir_;
 };
 
@@ -438,7 +529,7 @@ IN_PROC_BROWSER_TEST_F(IsolatedModeDlpDataBrowserTest,
   content::WebContents* isolated_contents =
       GetActiveWebContents(isolated_browser);
   ASSERT_TRUE(isolated_contents);
-  const GURL page_url = GetHttpsURL(kCanaryHost, "/title1.html");
+  const GURL page_url = GetHttpsURL(kDlpCanaryHost, "/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(isolated_browser, page_url));
   content::RenderFrameHost* isolated_rfh =
       isolated_contents->GetPrimaryMainFrame();
@@ -540,11 +631,98 @@ IN_PROC_BROWSER_TEST_F(IsolatedModeDlpDataBrowserTest,
 
   CloseIsolatedBrowserAndVerifyClean(
       isolated_browser,
-      {kCanaryHost, kCopyCanary, kPasteCanary, kPrintCanary, kUploadCanary});
+      {kDlpCanaryHost, kCopyCanary, kPasteCanary, kPrintCanary, kUploadCanary});
 
   // Also confirm the OS clipboard does not hold the raw copied canary text.
   EXPECT_THAT(ReadClipboardText(),
               testing::Not(testing::HasSubstr(kCopyCanary)));
+}
+
+class IsolatedModeDlpBlockedDownloadBrowserTest
+    : public IsolatedModeDlpDataBrowserTest {
+ public:
+  IsolatedModeDlpBlockedDownloadBrowserTest() = default;
+  IsolatedModeDlpBlockedDownloadBrowserTest(
+      const IsolatedModeDlpBlockedDownloadBrowserTest&) = delete;
+  IsolatedModeDlpBlockedDownloadBrowserTest& operator=(
+      const IsolatedModeDlpBlockedDownloadBrowserTest&) = delete;
+  ~IsolatedModeDlpBlockedDownloadBrowserTest() override = default;
+
+ protected:
+  // IsolatedModeBrowsingDataBrowserTestBase:
+  std::vector<std::string> GetHttpsCertHostnames() const override {
+    return {
+        kSafeBrowsingUploadHost,
+        kBlockedDownloadCanaryHost,
+    };
+  }
+
+  // IsolatedModeDlpDataBrowserTest:
+  DlpHandlerConfig GetDlpHandlerConfig() const override {
+    return {
+        .block_upload_verdict = true,
+        .download =
+            DownloadPayload{
+                .path = kBlockedDownloadPath,
+                .filename = kBlockedDownloadCanaryFilename,
+                .body = kBlockedDownloadCanaryPayload,
+            },
+    };
+  }
+};
+
+// Verifies that a file download blocked by an enterprise DLP scan in Isolated
+// Mode deletes its transient `.crdownload` / target file and leaves zero disk
+// or DownloadManager artifacts after session termination.
+IN_PROC_BROWSER_TEST_F(IsolatedModeDlpBlockedDownloadBrowserTest,
+                       DlpBlockedFileDownloadDoesNotLeaveArtifacts) {
+  ASSERT_NO_FATAL_FAILURE(AuthorizeCloudContentScanning());
+  EnableBlockingDlpConnector(enterprise_connectors::FILE_DOWNLOADED);
+
+  BrowserWindowInterface* isolated_browser = CreateIsolatedModeBrowser();
+  ASSERT_TRUE(isolated_browser);
+  {
+    Profile* isolated_profile = isolated_browser->GetProfile();
+    ASSERT_TRUE(isolated_profile);
+    content::DownloadManager* isolated_download_manager =
+        isolated_profile->GetDownloadManager();
+    ASSERT_TRUE(isolated_download_manager);
+
+    content::DownloadTestObserverTerminal download_observer(
+        isolated_download_manager, /*wait_count=*/1,
+        content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT);
+
+    const GURL download_url =
+        GetHttpsURL(kBlockedDownloadCanaryHost, kBlockedDownloadPath);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(isolated_browser, download_url));
+    download_observer.WaitForFinished();
+
+    content::DownloadManager::DownloadVector items;
+    isolated_download_manager->GetAllDownloads(&items);
+    ASSERT_EQ(items.size(), 1u);
+    EXPECT_EQ(items[0]->GetTargetFilePath(),
+              downloads_dir_path().AppendASCII(kBlockedDownloadCanaryFilename));
+    EXPECT_TRUE(items[0]->GetFullPath().empty());
+    EXPECT_EQ(items[0]->GetDangerType(),
+              download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK);
+    EXPECT_EQ(items[0]->GetState(), download::DownloadItem::INTERRUPTED);
+    EXPECT_EQ(items[0]->GetLastReason(),
+              download::DOWNLOAD_INTERRUPT_REASON_FILE_BLOCKED);
+  }
+  EXPECT_THAT(GetObservedAnalysisConnectors(),
+              testing::ElementsAre(enterprise_connectors::FILE_DOWNLOADED));
+
+  ASSERT_NO_FATAL_FAILURE(CloseIsolatedBrowserAndVerifyClean(
+      isolated_browser,
+      {kBlockedDownloadCanaryHost, kBlockedDownloadCanaryFilename,
+       kBlockedDownloadCanaryPayload}));
+
+  EXPECT_THAT(GetDownloadCount(browser()->GetProfile()), testing::Optional(0u));
+
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    EXPECT_TRUE(base::IsDirectoryEmpty(downloads_dir_path()));
+  }
 }
 
 }  // namespace enterprise_isolated_mode

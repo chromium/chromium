@@ -75,9 +75,11 @@ if (is_win || is_mac || is_linux) {
         enterprise_data_controls) {
       sources += [ "isolated_mode_dlp_data_browsertest.cc" ]
       deps += [
+        "//chrome/browser/download",
         "//chrome/browser/enterprise",
         "//chrome/browser/enterprise/connectors/test:test_support",
         "//chrome/browser/safe_browsing",
+        "//components/download/public/common:public",
         "//components/enterprise/common/proto:connectors_proto",
         "//components/enterprise/connectors/core",
         "//components/enterprise/connectors/core:cloud_content_scanning",

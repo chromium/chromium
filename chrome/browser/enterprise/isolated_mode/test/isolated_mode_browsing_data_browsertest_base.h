@@ -118,6 +118,8 @@ class IsolatedModeBrowsingDataBrowserTestBase : public InProcessBrowserTest {
   GURL GetHttpsURL(std::string_view hostname,
                    std::string_view relative_url) const;
 
+  const base::FilePath& downloads_dir_path() const { return downloads_dir_; }
+
  private:
   void ConfigureDownloadDirectory(Profile* profile);
   void ScanForensicDirectories(base::span<const std::string> canaries,
