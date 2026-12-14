@@ -60,7 +60,7 @@ public class InputTransferHandler implements WindowAndroid.SelectionHandlesObser
     }
 
     // TODO(crbug.com/393576167): Add integration tests for touch transfer cases.
-    private @Nullable Integer canTransferInputToViz() {
+    private @Nullable Integer canTransferInputToViz(boolean hasActiveUnboundedSurface) {
         // To handle an early touch sequence, where Viz might not have sent back it's
         // TouchTransferToken back to Browser.
         // This also handles multi-window case, where Viz doesn't create InputReceiver for more than
@@ -94,6 +94,12 @@ public class InputTransferHandler implements WindowAndroid.SelectionHandlesObser
         // is the scroll-to-expand gesture for resizable Partial Custom Tabs.
         if (mHasActiveTouchInterceptors) {
             return TransferInputToVizResult.HAS_ACTIVE_TOUCH_INTERCEPTORS;
+        }
+
+        // While an unbounded surface is active, the browser must route touches over the surface
+        // to its owning view and dismiss the surface on outside touches.
+        if (hasActiveUnboundedSurface) {
+            return TransferInputToVizResult.UNBOUNDED_SURFACE_ACTIVE;
         }
 
         // To prevent ordering issues between touch input and ime input. For e.g. if Viz is allowed
@@ -139,8 +145,9 @@ public class InputTransferHandler implements WindowAndroid.SelectionHandlesObser
         }
     }
 
-    public @TransferInputToVizResult int maybeTransferInputToViz() {
-        Integer noTransferReason = canTransferInputToViz();
+    public @TransferInputToVizResult int maybeTransferInputToViz(
+            boolean hasActiveUnboundedSurface) {
+        Integer noTransferReason = canTransferInputToViz(hasActiveUnboundedSurface);
         if (noTransferReason != null) {
             return noTransferReason;
         }
@@ -148,14 +155,15 @@ public class InputTransferHandler implements WindowAndroid.SelectionHandlesObser
     }
 
     @CalledByNative
-    private static @TransferInputToVizResult int maybeTransferInputToViz(int surfaceId) {
+    private static @TransferInputToVizResult int maybeTransferInputToViz(
+            int surfaceId, boolean hasActiveUnboundedSurface) {
         InputTransferHandler handler = SurfaceInputTransferHandlerMap.getMap().get(surfaceId);
 
         if (handler == null) {
             return TransferInputToVizResult.INPUT_TRANSFER_HANDLER_NOT_FOUND_IN_MAP;
         }
 
-        return handler.maybeTransferInputToViz();
+        return handler.maybeTransferInputToViz(hasActiveUnboundedSurface);
     }
 
     @CalledByNative

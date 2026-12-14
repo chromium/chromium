@@ -29,9 +29,11 @@ class JniDelegateImpl : public InputTransferHandlerAndroid::JniDelegate {
  public:
   ~JniDelegateImpl() override = default;
 
-  int MaybeTransferInputToViz(int surface_id) override {
+  int MaybeTransferInputToViz(int surface_id,
+                              bool has_active_unbounded_surface) override {
     return Java_InputTransferHandler_maybeTransferInputToViz(
-        base::android::AttachCurrentThread(), surface_id);
+        base::android::AttachCurrentThread(), surface_id,
+        has_active_unbounded_surface);
   }
 
   int TransferInputToViz(int surface_id) override {
@@ -179,21 +181,27 @@ bool InputTransferHandlerAndroid::OnTouchEvent(
     return false;
   }
 
+  const bool has_active_unbounded_surface =
+      client_->HasActiveUnboundedSurface();
+
   // Speculatively send state to Viz before calling into system to transfer
-  // input.
-  if (base::FeatureList::IsEnabled(
+  // input (skipped if an unbounded surface will prevent immediate transfer).
+  if (!has_active_unbounded_surface &&
+      base::FeatureList::IsEnabled(
           input::features::kInputVizardSpeculativeTransfer)) {
     client_->SendStateOnTouchTransfer(event,
                                       /*browser_would_have_handled=*/false);
   }
 
   auto transfer_result = static_cast<TransferInputToVizResult>(
-      jni_delegate_->MaybeTransferInputToViz(client_->GetRootSurfaceHandle()));
+      jni_delegate_->MaybeTransferInputToViz(client_->GetRootSurfaceHandle(),
+                                             has_active_unbounded_surface));
 
   EmitTransferResultHistogramAndTraceEvent(transfer_result);
 
   if (transfer_result == TransferInputToVizResult::kSuccessfullyTransferred) {
-    OnTouchTransferredSuccessfully(event, /*browser_would_have_handled=*/false);
+    OnTouchTransferredSuccessfully(event,
+                                   /*browser_would_have_handled=*/false);
     return true;
   }
 
@@ -206,8 +214,8 @@ bool InputTransferHandlerAndroid::OnTouchEvent(
 
   if (transfer_result ==
       TransferInputToVizResult::kMultipleBrowserWindowsOpen) {
-    // `kMultipleBrowserWindowsOpen` implies Viz token is null, don't attempt to
-    // retransfer touch sequence.
+    // `kMultipleBrowserWindowsOpen` implies Viz token is null, don't attempt
+    // to retransfer touch sequence.
     return false;
   }
 
@@ -217,7 +225,8 @@ bool InputTransferHandlerAndroid::OnTouchEvent(
 
   const bool browser_would_have_handled =
       (transfer_result == TransferInputToVizResult::kSelectionHandlesActive) ||
-      (transfer_result == TransferInputToVizResult::kImeIsActive);
+      (transfer_result == TransferInputToVizResult::kImeIsActive) ||
+      (transfer_result == TransferInputToVizResult::kUnboundedSurfaceActive);
   if (browser_would_have_handled) {
     // Forcefully transfer the touch sequence to Viz it could be pointer down,
     // in which case Viz should continue to handle the sequence.

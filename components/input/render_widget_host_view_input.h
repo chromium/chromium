@@ -212,6 +212,13 @@ class COMPONENT_EXPORT(INPUT) RenderWidgetHostViewInput
   // to the frame tree or when view is the root view.
   virtual RenderWidgetHostViewInput* GetParentViewInput();
 
+  // If this view hosts an active unbounded surface containing `point_in_root`
+  // (in root-view DIP coordinates), returns the view that owns that surface
+  // and populates `transformed_point` in that view's coordinate space.
+  virtual RenderWidgetHostViewInput* GetUnboundedSurfaceTargetAtPoint(
+      const gfx::PointF& point_in_root,
+      gfx::PointF* transformed_point);
+
   // Called prior to forwarding input event messages to the renderer, giving
   // the view a chance to perform in-process event filtering or processing.
   // Return values of |NOT_CONSUMED| or |UNKNOWN| will result in |input_event|
