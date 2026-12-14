@@ -96,13 +96,13 @@ class CORE_EXPORT ScriptController final
   // Disables wasm eval for the main world
   void SetWasmEvalErrorMessage(const String& error_message);
 
-  // Disables eval for the given isolated |world_id|. This initializes the
-  // window proxy for the isolated world, if it's not yet initialized.
+  // Disables eval for the given isolated `world_id` if its window proxy is
+  // already initialized.
   void DisableEvalForIsolatedWorld(int32_t world_id,
                                    const String& error_message);
 
-  // Disables wasm eval for the given isolated |world_id|. This initializes the
-  // window proxy for the isolated world, if it's not yet initialized.
+  // Disables wasm eval for the given isolated `world_id` if its window proxy is
+  // already initialized.
   void SetWasmEvalErrorMessageForIsolatedWorld(int32_t world_id,
                                                const String& error_message);
 

@@ -39,6 +39,7 @@
 #include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
 #include "base/no_destructor.h"
+#include "third_party/blink/renderer/bindings/core/v8/local_window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_gc_controller.h"
@@ -67,6 +68,7 @@
 #include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/memory_cache.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_utf8_adaptor.h"
 
@@ -161,12 +163,13 @@ void ScriptController::SetEvalForWorld(DOMWrapperWorld& world,
                                        bool allow_eval,
                                        const String& error_message) {
   v8::HandleScope handle_scope(GetIsolate());
-  LocalWindowProxy* proxy =
-      world.IsMainWorld()
-          ? window_proxy_manager_->MainWorldProxyMaybeUninitialized()
-          : WindowProxy(world);
+  LocalWindowProxy* proxy = To<LocalWindowProxy>(
+      window_proxy_manager_->GetWindowProxyMaybeUninitialized(world));
 
   v8::Local<v8::Context> v8_context = proxy->ContextIfInitialized();
+  // If the window proxy is not yet initialized,
+  // `LocalWindowProxy::Initialize()` will apply the CSP's eval state when it
+  // creates the V8 context.
   if (v8_context.IsEmpty())
     return;
 
@@ -187,12 +190,13 @@ void ScriptController::SetWasmEvalErrorMessageForWorld(
     return;
 
   v8::HandleScope handle_scope(GetIsolate());
-  LocalWindowProxy* proxy =
-      world.IsMainWorld()
-          ? window_proxy_manager_->MainWorldProxyMaybeUninitialized()
-          : WindowProxy(world);
+  LocalWindowProxy* proxy = To<LocalWindowProxy>(
+      window_proxy_manager_->GetWindowProxyMaybeUninitialized(world));
 
   v8::Local<v8::Context> v8_context = proxy->ContextIfInitialized();
+  // If the window proxy is not yet initialized,
+  // `LocalWindowProxy::Initialize()` will apply the CSP's wasm-eval state
+  // when it creates the V8 context.
   if (v8_context.IsEmpty())
     return;
 

@@ -408,9 +408,11 @@ static bool ContentSecurityPolicyCodeGenerationCheck(
   // disabled. Hence we don't need to handle the case of isolated world
   // contexts with no CSP specified. (They should be exempt from the page CSP.
   // See crbug.com/982388.)
+  ExecutionContext* execution_context = ToExecutionContext(context);
   if (ContentSecurityPolicy* policy =
-          ToExecutionContext(context)
-              ->GetContentSecurityPolicyForCurrentWorld()) {
+          execution_context->GetContentSecurityPolicyForWorld(
+              &DOMWrapperWorld::World(execution_context->GetIsolate(),
+                                      context))) {
     v8::Context::Scope scope(context);
     return policy->AllowEval(ReportingDisposition::kReport,
                              ContentSecurityPolicy::kWillThrowException,
