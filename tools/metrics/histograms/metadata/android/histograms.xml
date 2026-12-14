@@ -1142,17 +1142,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Android.BackPress.Backfalsing2" enum="NavigationDirection"
-    expires_after="2026-08-09">
-  <owner>eleanorlee@google.com</owner>
-  <owner>clank-app-team@google.com</owner>
-  <summary>
-    Recorded when a user navigates to a URL by a navigation gesture or a
-    navigation button and then a backfalsing event happens. Recorded for both
-    swipes and clicks in both 3-button mode and gesture navigation mode.
-  </summary>
-</histogram>
-
 <histogram name="Android.BackPress.Failure" enum="BackPressConsumer"
     expires_after="2027-05-23">
   <owner>adelm@google.com</owner>
@@ -1164,31 +1153,6 @@ chromium-metrics-reviews@google.com.
     to operate as expected, (e.g. it does nothing). May be recorded multiple
     times for a single back press event if there are multiple failed handlers.
     Android only.
-  </summary>
-</histogram>
-
-<histogram name="Android.BackPress.IncorrectEdgeSwipe" enum="SwipeEdge"
-    expires_after="2026-10-25">
-  <owner>eleanorlee@google.com</owner>
-  <owner>clank-app-team@google.com</owner>
-  <summary>
-    Records any incorrect edge swipes the user tries to perform. Recorded in
-    3-button mode when the user tries to swipe from the forward edge and the
-    page is not navigable, such as when the forward stack is empty. Android
-    only.
-  </summary>
-</histogram>
-
-<histogram name="Android.BackPress.IncorrectEdgeSwipe.CountChained"
-    units="count" expires_after="2026-04-05">
-  <owner>eleanorlee@google.com</owner>
-  <owner>clank-app-team@google.com</owner>
-  <summary>
-    Records the consecutive number of incorrect edge swipes the user tries to
-    perform if the number of incorrect edge swipes are greater than zero.
-    Recorded in 3-button mode when the user makes a correct edge swipe, which is
-    when the user swipes from either the right edge or the left edge and the
-    page is navigable. Android only.
   </summary>
 </histogram>
 
@@ -1232,19 +1196,6 @@ chromium-metrics-reviews@google.com.
     <variant name="SameTask" summary="custom tab is from the same task."/>
     <variant name="SeparateTask" summary="custom tab is from a separate task."/>
   </token>
-</histogram>
-
-<histogram name="Android.BackPress.StrictBackfalsing"
-    enum="NavigationDirection" expires_after="2027-01-03">
-  <owner>eleanorlee@google.com</owner>
-  <owner>clank-app-team@google.com</owner>
-  <summary>
-    Another version of Android.BackPress.Backfalsing2 with strict definition of
-    &quot;Backfalsing&quot;. Recorded when a user navigates to a URL by a
-    navigation gesture or a navigation button and then a backfalsing event
-    happens within **3 seconds**. Recorded for both swipes and clicks in both
-    3-button mode and gesture navigation mode.
-  </summary>
 </histogram>
 
 <histogram name="Android.BackPress.SwipeEdge{Type}" enum="SwipeEdge"

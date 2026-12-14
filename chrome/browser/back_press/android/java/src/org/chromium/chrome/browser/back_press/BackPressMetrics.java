@@ -13,7 +13,6 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandler.Type;
 import org.chromium.ui.UiUtils;
-import org.chromium.ui.base.BackGestureEventSwipeEdge;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -37,13 +36,6 @@ public class BackPressMetrics {
             "Android.BackPress.Intercept.LeftEdge";
     private static final String INTERCEPT_FROM_RIGHT_HISTOGRAM =
             "Android.BackPress.Intercept.RightEdge";
-    private static final String INCORRECT_EDGE_SWIPE_HISTOGRAM =
-            "Android.BackPress.IncorrectEdgeSwipe";
-    private static final String INCORRECT_EDGE_SWIPE_COUNT_CHAINED_HISTOGRAM =
-            "Android.BackPress.IncorrectEdgeSwipe.CountChained";
-    private static final String BACK_FALSING_HISTOGRAM = "Android.BackPress.Backfalsing2";
-    private static final String STRICT_BACK_FALSING_HISTOGRAM =
-            "Android.BackPress.StrictBackfalsing";
 
     // These values are persisted to logs. Entries should not be renumbered and numeric values
     // should never be reused.
@@ -89,58 +81,6 @@ public class BackPressMetrics {
     }
 
     // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:CaptureNativeViewResult)
-
-    // These values are persisted to logs. Entries should not be renumbered and numeric values
-    // should never be reused.
-    // LINT.IfChange(NavigationDirection)
-    @IntDef({
-        NavigationDirection.FORWARD,
-        NavigationDirection.BACKWARD,
-        NavigationDirection.NEITHER
-    })
-    @Retention(RetentionPolicy.SOURCE)
-    public @interface NavigationDirection {
-        int FORWARD = 0;
-        int BACKWARD = 1;
-        int NEITHER = 2;
-
-        int NUM_ENTRIES = 3;
-    }
-
-    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:NavigationDirection)
-
-    /**
-     * @param navigationDirection The direction of the navigation.
-     */
-    public static void recordBackFalsing(@NavigationDirection int navigationDirection) {
-        RecordHistogram.recordEnumeratedHistogram(
-                BACK_FALSING_HISTOGRAM, navigationDirection, NavigationDirection.NUM_ENTRIES);
-    }
-
-    /**
-     * @param navigationDirection The direction of the navigation.
-     */
-    public static void recordStrictBackFalsing(@NavigationDirection int navigationDirection) {
-        RecordHistogram.recordEnumeratedHistogram(
-                STRICT_BACK_FALSING_HISTOGRAM,
-                navigationDirection,
-                NavigationDirection.NUM_ENTRIES);
-    }
-
-    /**
-     * @param edge The edge from which the gesture is swiped from {@link BackGestureEventSwipeEdge}.
-     */
-    public static void recordIncorrectEdgeSwipe(int edge) {
-        RecordHistogram.recordEnumeratedHistogram(INCORRECT_EDGE_SWIPE_HISTOGRAM, edge, 2);
-    }
-
-    /**
-     * @param count The consecutive number of incorrect edge swipes the user has performed.
-     */
-    public static void recordIncorrectEdgeSwipeCountChained(int count) {
-        RecordHistogram.recordCount100Histogram(
-                INCORRECT_EDGE_SWIPE_COUNT_CHAINED_HISTOGRAM, count);
-    }
 
     /**
      * @param type The {@link Type} of the back press handler.

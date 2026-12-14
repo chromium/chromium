@@ -126,7 +126,6 @@ class NavigationHandler implements TouchEventObserver {
 
     private @TriggerUiCallSource int mTriggerUiCallSource;
 
-    private int mIncorrectEdgeSwipeCount;
     private boolean mBackGestureForTabHistoryInProgress;
     private boolean mStartNavDuringOngoingGesture;
     private final TabObserver mTabObserver =
@@ -193,7 +192,6 @@ class NavigationHandler implements TouchEventObserver {
                     }
                 };
         parentView.addOnLayoutChangeListener(mLayoutChangeListener);
-        mIncorrectEdgeSwipeCount = 0;
     }
 
     void setTab(@Nullable Tab tab) {
@@ -346,13 +344,6 @@ class NavigationHandler implements TouchEventObserver {
         mModel.set(DIRECTION, forward);
         mModel.set(EDGE, mInitiatingEdge);
         if (canNavigate(forward)) {
-            // Correct swipe, reset mIncorrectEdgeSwipeCount.
-            // Only record metrics if mIncorrectEdgeSwipeCount > 0.
-            if (mIncorrectEdgeSwipeCount > 0) {
-                BackPressMetrics.recordIncorrectEdgeSwipeCountChained(mIncorrectEdgeSwipeCount);
-                mIncorrectEdgeSwipeCount = 0;
-            }
-
             if (mState != GestureState.STARTED) mModel.set(ACTION, GestureAction.RESET_BUBBLE);
             mModel.set(CLOSE_INDICATOR, getCloseIndicator(forward));
             mModel.set(ACTION, GestureAction.SHOW_ARROW);
@@ -379,10 +370,6 @@ class NavigationHandler implements TouchEventObserver {
             }
             mBackActionDelegate.onGestureHandled();
         } else {
-            // Incorrect swipe.
-            // Record the initiating edge (left or right).
-            mIncorrectEdgeSwipeCount += 1;
-            BackPressMetrics.recordIncorrectEdgeSwipe(mInitiatingEdge);
             mBackActionDelegate.onGestureUnhandled();
         }
 

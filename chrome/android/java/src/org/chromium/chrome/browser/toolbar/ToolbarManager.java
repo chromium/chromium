@@ -44,7 +44,6 @@ import org.chromium.base.CallbackController;
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.JavaExceptionReporter;
-import org.chromium.base.TimeUtils;
 import org.chromium.base.TraceEvent;
 import org.chromium.base.ValueChangedCallback;
 import org.chromium.base.metrics.RecordUserAction;
@@ -70,7 +69,6 @@ import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.app.download.DownloadTrayDelegateImpl;
 import org.chromium.chrome.browser.back_press.BackPressManager;
 import org.chromium.chrome.browser.back_press.BackPressMetrics;
-import org.chromium.chrome.browser.back_press.BackPressMetrics.NavigationDirection;
 import org.chromium.chrome.browser.back_press.BackPressMetrics.PredictiveGestureNavPhase;
 import org.chromium.chrome.browser.bookmarks.BookmarkModel;
 import org.chromium.chrome.browser.bookmarks.BookmarkModelObserver;
@@ -552,8 +550,6 @@ public class ToolbarManager
     private final ToolbarProgressBarLayer mToolbarProgressBarLayer;
     private @Nullable Supplier<Integer> mBookmarkBarHeightSupplier;
     private boolean mInTabSwitcherTransition;
-
-    private @Nullable Tab mLastTab;
 
     private @Nullable StripLayoutHelperManager mStripLayoutHelperManager;
     private @Nullable MiniOriginBarController mMiniOriginBarController;
@@ -1464,11 +1460,6 @@ public class ToolbarManager
 
         mActivityTabTabObserver =
                 new ActivityTabTabObserver(mActivityTabProvider) {
-                    private @Nullable NavigationHandle mLastNavigation;
-                    private @Nullable String mLastUrl;
-                    private @Nullable String mCurrentUrl;
-                    private long mLastNavigationTimestamp;
-
                     @Override
                     public void onObservingDifferentTab(@Nullable Tab tab) {
                         // ActivityTabProvider will null out the tab passed to
@@ -1484,11 +1475,6 @@ public class ToolbarManager
                         if (tab == null) {
                             mLocationBarModel.notifyUrlChanged(false);
                             return;
-                        }
-                        // Switching tabs.
-                        if (mLastTab != tab) {
-                            // Update mLastTab.
-                            mLastTab = tab;
                         }
 
                         refreshSelectedTab(tab);
@@ -1626,39 +1612,6 @@ public class ToolbarManager
                             Tab tab, NavigationHandle navigation) {
                         onBackPressStateChanged();
                         if (navigation.hasCommitted() && !navigation.isSameDocument()) {
-                            String newUrl = navigation.getUrl().getSpec();
-
-                            if (mLastUrl != null
-                                    && mLastUrl.equals(newUrl)
-                                    && !mLastUrl.equals(mCurrentUrl)) {
-                                assumeNonNull(mLastNavigation);
-
-                                // Backfalsing detected, emit metrics.
-                                // NavigationHandle#isBack or #isForward is true when the
-                                // navigation is caused by Tab#goBack or #goForward, such as
-                                // the back/forward button in toolbar, the navigation gesture,
-                                // the back button in system navigation bar.
-                                // 0: forward nav, 1: backward nav, 2: neither.
-                                @NavigationDirection int direction = NavigationDirection.NEITHER;
-                                if (mLastNavigation.isBack() && !navigation.isBack()) {
-                                    direction = NavigationDirection.FORWARD;
-                                } else if (mLastNavigation.isForward() && navigation.isBack()) {
-                                    direction = NavigationDirection.BACKWARD;
-                                }
-                                if (TimeUtils.elapsedRealtimeMillis() - mLastNavigationTimestamp
-                                        <= 3 * 1000) {
-                                    // Only record if two consecutive navigations happen with 3
-                                    // seconds.
-                                    BackPressMetrics.recordStrictBackFalsing(direction);
-                                }
-                                BackPressMetrics.recordBackFalsing(direction);
-                            }
-                            // Update the URLs and index.
-                            mLastUrl = mCurrentUrl;
-                            mCurrentUrl = newUrl;
-                            mLastNavigation = navigation;
-                            mLastNavigationTimestamp = TimeUtils.elapsedRealtimeMillis();
-
                             mToolbar.onNavigatedToDifferentPage();
                             maybeTriggerCacheRefreshForZeroSuggest(navigation.getUrl());
                             mBottomControlsStacker.notifyDidFinishNavigationInPrimaryMainFrame();

@@ -31,7 +31,6 @@ import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.ApkInfo;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.DeviceInfo;
-import org.chromium.base.FakeTimeTestRule;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -40,11 +39,9 @@ import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
-import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.back_press.BackPressMetrics;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.Tab.LoadUrlResult;
 import org.chromium.chrome.browser.tab.TabObserver;
@@ -94,8 +91,6 @@ public class NavigateTest {
     @Rule
     public FreshCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.freshChromeTabbedActivityRule();
-
-    @Rule public FakeTimeTestRule mFakeTime = new FakeTimeTestRule();
 
     private static final String HTTPS_SCHEME = "https://";
 
@@ -672,151 +667,6 @@ public class NavigateTest {
                 false,
                 toolbarManager.getHandleBackPressChangedSupplier().get());
         onView(withId(R.id.back_button)).check(matches(Matchers.not(isEnabled())));
-    }
-
-    /** Test the basic scenario in which the first navigation is triggered by gesture. */
-    @Test
-    @MediumTest
-    @Feature({"Navigation"})
-    public void testBackFalsing_basic() throws Exception {
-        final String[] urls = {
-            mTestServer.getURL("/chrome/test/data/android/navigate/one.html"),
-            mTestServer.getURL("/chrome/test/data/android/navigate/two.html"),
-        };
-        navigateAndObserve(urls[0]);
-
-        Tab tab = mActivityTestRule.getActivityTab();
-        // Record FORWARD if the first gesture triggered by gesture and second gesture is FORWARD.
-        navigateAndObserve(urls[1]);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.BackPress.Backfalsing2",
-                        BackPressMetrics.NavigationDirection.FORWARD);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goForward)
-                        .reach(WebPageStation.at(urls[1]).inSameTab(mPage));
-
-        watcher.assertExpected("Should record backfalsing histogram");
-
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-
-        // Record BACKWARD if the first gesture triggered by gesture and second gesture is BACKWARD.
-        mPage =
-                mPage.runOnUiThreadTo(tab::goForward)
-                        .reach(WebPageStation.at(urls[1]).inSameTab(mPage));
-        watcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.BackPress.Backfalsing2",
-                        BackPressMetrics.NavigationDirection.BACKWARD);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-
-        watcher.assertExpected("Should record backfalsing histogram");
-    }
-
-    /**
-     * Test that the histogram is not recorded when two consecutive navigations happen over 3
-     * seconds.
-     */
-    @Test
-    @MediumTest
-    @Feature("Navigation")
-    public void testBackFalsing_timeOut() throws Exception {
-        final String[] urls = {
-            mTestServer.getURL("/chrome/test/data/android/navigate/one.html"),
-            mTestServer.getURL("/chrome/test/data/android/navigate/two.html"),
-        };
-        navigateAndObserve(urls[0]);
-
-        Tab tab = mActivityTestRule.getActivityTab();
-        // Record FORWARD if the first gesture triggered by gesture and second gesture is FORWARD.
-        navigateAndObserve(urls[1]);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-        HistogramWatcher watcher =
-                HistogramWatcher.newBuilder()
-                        .expectIntRecord(
-                                "Android.BackPress.Backfalsing2",
-                                BackPressMetrics.NavigationDirection.FORWARD)
-                        .expectIntRecord(
-                                "Android.BackPress.StrictBackfalsing",
-                                BackPressMetrics.NavigationDirection.FORWARD)
-                        .build();
-        mPage =
-                mPage.runOnUiThreadTo(tab::goForward)
-                        .reach(WebPageStation.at(urls[1]).inSameTab(mPage));
-
-        watcher.assertExpected("Should record backfalsing histogram");
-
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-
-        // Record BACKWARD if the first gesture triggered by gesture and second gesture is BACKWARD.
-        mPage =
-                mPage.runOnUiThreadTo(tab::goForward)
-                        .reach(WebPageStation.at(urls[1]).inSameTab(mPage));
-        watcher =
-                HistogramWatcher.newBuilder()
-                        .expectIntRecord(
-                                "Android.BackPress.Backfalsing2",
-                                BackPressMetrics.NavigationDirection.BACKWARD)
-                        .expectNoRecords("Android.BackPress.StrictBackfalsing")
-                        .build();
-        mFakeTime.advanceMillis(4 * 1000);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-
-        watcher.assertExpected(
-                "Should not record strict backfalsing histogram if navigations are over 3 seconds");
-    }
-
-    /** Test the histogram should not be recorded if the url does not change when navigating. */
-    @Test
-    @MediumTest
-    @Feature({"Navigation"})
-    public void testBackFalsing_allSameUrls() throws Exception {
-        String url = mTestServer.getURL("/chrome/test/data/android/navigate/one.html");
-        HistogramWatcher watcher =
-                HistogramWatcher.newBuilder()
-                        .expectNoRecords("Android.BackPress.Backfalsing2")
-                        .build();
-        navigateAndObserve(url);
-        navigateAndObserve(url);
-        navigateAndObserve(url);
-        watcher.assertExpected("No record if visiting the same urls");
-    }
-
-    /** Test the histogram should not recorded if the navigation is not triggered by gesture. */
-    @Test
-    @MediumTest
-    @Feature({"Navigation"})
-    public void testBackFalsing_clickOnLinks() throws Exception {
-        final String[] urls = {
-            mTestServer.getURL("/chrome/test/data/android/navigate/one.html"),
-            mTestServer.getURL("/chrome/test/data/android/navigate/two.html"),
-        };
-        navigateAndObserve(urls[0]);
-        Tab tab = mActivityTestRule.getActivityTab();
-
-        // Not record when the first navigation is not triggered by gesture.
-        HistogramWatcher watcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Android.BackPress.Backfalsing2",
-                        BackPressMetrics.NavigationDirection.NEITHER);
-        navigateAndObserve(urls[1]);
-        mPage =
-                mPage.runOnUiThreadTo(tab::goBack)
-                        .reach(WebPageStation.at(urls[0]).inSameTab(mPage));
-        watcher.assertExpected("Neither if first transition is not triggered by gesture.");
     }
 
     @Test
