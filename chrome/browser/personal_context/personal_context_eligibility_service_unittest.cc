@@ -77,6 +77,7 @@ std::unique_ptr<KeyedService> BuildEligibilityService(
 
 class PersonalContextEligibilityServiceImplTest : public testing::Test {
  public:
+  PersonalContextEligibilityServiceImplTest() = default;
   ~PersonalContextEligibilityServiceImplTest() override = default;
 
   void SetUp() override {
@@ -92,13 +93,13 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
     profile_ = builder.Build();
 
     identity_test_env_adaptor_ =
-        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(GetProfile());
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile());
 
     mock_account_settings_service_ =
         static_cast<account_settings::MockAccountSettingService*>(
-            AccountSettingServiceFactory::GetForProfile(GetProfile()));
+            AccountSettingServiceFactory::GetForProfile(profile()));
 
-    pref_service_ = GetProfile()->GetPrefs();
+    pref_service_ = profile()->GetPrefs();
     pref_service_->SetBoolean(
         prefs::kPersonalContextAmbientAutofillNoticeShouldBeShown, false);
     pref_service_->SetBoolean(
@@ -109,7 +110,7 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
 
     // Instantiate service locally via factory
     eligibility_service_ = static_cast<PersonalContextEligibilityServiceImpl*>(
-        PersonalContextEligibilityServiceFactory::GetForProfile(GetProfile()));
+        PersonalContextEligibilityServiceFactory::GetForProfile(profile()));
   }
 
   void TearDown() override {
@@ -121,7 +122,7 @@ class PersonalContextEligibilityServiceImplTest : public testing::Test {
   }
 
  protected:
-  Profile* GetProfile() { return profile_.get(); }
+  Profile* profile() { return profile_.get(); }
 
   void SignIn(std::string_view email,
               bool is_underaged = false,

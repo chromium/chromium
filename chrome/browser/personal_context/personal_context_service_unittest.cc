@@ -6,24 +6,36 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
-#include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
-#include "chrome/test/base/in_process_browser_test.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "chrome/test/base/testing_profile.h"
 #include "components/personal_context/core/context_memory_error.h"
 #include "components/personal_context/core/personal_context_types.h"
-#include "content/public/test/browser_test.h"
-#include "content/public/test/url_loader_interceptor.h"
-#include "net/dns/mock_host_resolver.h"
+#include "components/personal_context/proto/context_memory_service.pb.h"
+#include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/variations/scoped_variations_ids_provider.h"
+#include "components/variations/variations_ids_provider.h"
+#include "content/public/test/browser_task_environment.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "google_apis/gaia/google_service_auth_error.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_status_code.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
+#include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "services/network/test/test_url_loader_factory.h"
+#include "services/network/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -34,73 +46,61 @@ namespace {
 constexpr char kContextMemoryServiceHost[] =
     "contextmemoryservice.pa.googleapis.com";
 
-class PersonalContextServiceImplBrowserTest : public InProcessBrowserTest {
+class PersonalContextServiceImplTest : public testing::Test {
  public:
-  PersonalContextServiceImplBrowserTest() = default;
-  ~PersonalContextServiceImplBrowserTest() override = default;
+  PersonalContextServiceImplTest() = default;
+  ~PersonalContextServiceImplTest() override = default;
 
-  // Register the service factory callbacks prior to construction of services
-  void SetUpInProcessBrowserTestFixture() override {
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(
-                base::BindRepeating(&PersonalContextServiceImplBrowserTest::
-                                        OnWillCreateBrowserContextServices,
-                                    base::Unretained(this)));
-  }
+  void SetUp() override {
+    TestingProfile::Builder builder;
+    builder.AddTestingFactories(IdentityTestEnvironmentProfileAdaptor::
+                                    GetIdentityTestEnvironmentFactories());
+    // The factory is null-while-testing; opt back into the production
+    // builder.
+    builder.AddTestingFactory(
+        PersonalContextServiceFactory::GetInstance(),
+        PersonalContextServiceFactory::GetDefaultFactory());
+    builder.SetSharedURLLoaderFactory(
+        test_url_loader_factory_.GetSafeWeakWrapper());
+    profile_ = builder.Build();
 
-  void SetUpOnMainThread() override {
-    InProcessBrowserTest::SetUpOnMainThread();
     identity_test_env_adaptor_ =
-        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(GetProfile());
+        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(profile_.get());
 
-    // Redirection rules on hosts resolver for mock server APIs
-    host_resolver()->AddRule(kContextMemoryServiceHost, "127.0.0.1");
-
-    // Installs the loader interceptor
-    url_loader_interceptor_ =
-        std::make_unique<content::URLLoaderInterceptor>(base::BindRepeating(
-            &PersonalContextServiceImplBrowserTest::OnInterceptRequest,
-            base::Unretained(this)));
+    test_url_loader_factory_.SetInterceptor(
+        base::BindRepeating(&PersonalContextServiceImplTest::OnInterceptRequest,
+                            base::Unretained(this)));
 
     personal_context_service_ =
-        PersonalContextServiceFactory::GetForProfile(GetProfile());
+        PersonalContextServiceFactory::GetForProfile(profile_.get());
+    ASSERT_TRUE(personal_context_service_);
   }
 
-  void TearDownOnMainThread() override {
+  void TearDown() override {
     personal_context_service_ = nullptr;
-    url_loader_interceptor_.reset();
     identity_test_env_adaptor_.reset();
-    InProcessBrowserTest::TearDownOnMainThread();
+    profile_.reset();
   }
 
  protected:
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
-    IdentityTestEnvironmentProfileAdaptor::
-        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-  }
-
-  bool OnInterceptRequest(
-      content::URLLoaderInterceptor::RequestParams* params) {
-    GURL request_url = params->url_request.url;
-    if (request_url.host() != kContextMemoryServiceHost) {
-      return false;
+  void OnInterceptRequest(const network::ResourceRequest& request) {
+    if (request.url.host() != kContextMemoryServiceHost) {
+      return;
     }
 
     if (simulate_network_failure_) {
-      params->client->OnComplete(
+      test_url_loader_factory_.AddResponse(
+          request.url, network::mojom::URLResponseHead::New(), "",
           network::URLLoaderCompletionStatus(net::ERR_CONNECTION_TIMED_OUT));
-      return true;
+      return;
     }
 
-    std::string headers = base::StringPrintf(
-        "HTTP/1.1 %d %s\n"
-        "Content-Type: application/x-protobuf\n\n",
-        static_cast<int>(http_status_), net::GetHttpReasonPhrase(http_status_));
-
-    content::URLLoaderInterceptor::WriteResponse(headers, response_body_,
-                                                 params->client.get());
-    return true;
+    auto head = network::CreateURLResponseHead(http_status_);
+    head->headers->SetHeader(net::HttpRequestHeaders::kContentType,
+                             "application/x-protobuf");
+    test_url_loader_factory_.AddResponse(
+        request.url, std::move(head), response_body_,
+        network::URLLoaderCompletionStatus(net::OK));
   }
 
   void SignIn(std::string_view email) {
@@ -167,10 +167,13 @@ class PersonalContextServiceImplBrowserTest : public InProcessBrowserTest {
   base::HistogramTester histogram_tester_;
 
  private:
-  base::CallbackListSubscription create_services_subscription_;
+  content::BrowserTaskEnvironment task_environment_;
+  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
+      variations::VariationsIdsProvider::Mode::kUseSignedInState};
+  network::TestURLLoaderFactory test_url_loader_factory_;
+  std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
       identity_test_env_adaptor_;
-  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
 
   net::HttpStatusCode http_status_ = net::HTTP_OK;
   std::string response_body_;
@@ -182,8 +185,7 @@ class PersonalContextServiceImplBrowserTest : public InProcessBrowserTest {
 // =============================================================================
 
 // Verify calls block with kPermissionDenied when user is signed out
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       AuthSignedOutBlocksFetch) {
+TEST_F(PersonalContextServiceImplTest, AuthSignedOutBlocksFetch) {
   FetchContextResult result = FetchContextAndWait();
   ASSERT_FALSE(result.response.has_value());
   EXPECT_EQ(result.response.error().error(),
@@ -191,8 +193,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Verify requests succeed when user profile is logged in with valid token
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       AuthSignedInFulfillFetch) {
+TEST_F(PersonalContextServiceImplTest, AuthSignedInFulfillFetch) {
   SignIn("test@gmail.com");
   SetMockResponse("test_output");
 
@@ -202,8 +203,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Confirm authorization halts on credential error states
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       AuthPersistentAuthErrorBlocksFetch) {
+TEST_F(PersonalContextServiceImplTest, AuthPersistentAuthErrorBlocksFetch) {
   CoreAccountId account_id =
       identity_test_env()
           ->MakePrimaryAccountAvailable("error_user@gmail.com",
@@ -237,8 +237,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 // =============================================================================
 
 // Verify context fetch successfully returns data on 200 OK
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       NetworkFetchContextSuccess) {
+TEST_F(PersonalContextServiceImplTest, NetworkFetchContextSuccess) {
   SignIn("test@gmail.com");
   SetMockResponse("success_payload");
 
@@ -251,8 +250,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Verify handling when network connection drops or times out
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       NetworkFetchContextConnectionTimeout) {
+TEST_F(PersonalContextServiceImplTest, NetworkFetchContextConnectionTimeout) {
   SignIn("test@gmail.com");
   SetNetworkFailure();
 
@@ -264,8 +262,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Confirm HTTP 429 (Throttle) results in kRequestThrottled (transient = true)
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       NetworkFetchContextThrottled) {
+TEST_F(PersonalContextServiceImplTest, NetworkFetchContextThrottled) {
   SignIn("test@gmail.com");
   SetRawMockResponse("", net::HTTP_TOO_MANY_REQUESTS);
 
@@ -285,8 +282,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 
 // Confirm HTTP 401 (Unauthorized) results in kPermissionDenied (transient =
 // false)
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       NetworkFetchContextUnauthorized) {
+TEST_F(PersonalContextServiceImplTest, NetworkFetchContextUnauthorized) {
   SignIn("test@gmail.com");
   SetRawMockResponse("", net::HTTP_UNAUTHORIZED);
 
@@ -299,8 +295,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 
 // Confirm malformed response payload results in kGenericFailure (with transient
 // = true)
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       NetworkFetchContextParseError) {
+TEST_F(PersonalContextServiceImplTest, NetworkFetchContextParseError) {
   SignIn("test@gmail.com");
   SetRawMockResponse("corrupted_non_protobuf_payload", net::HTTP_OK);
 
@@ -317,8 +312,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 
 // Verify parallel limit cancellation terminates the oldest query without
 // crashing containers
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       ConcurrencyParallelRequestCancellation) {
+TEST_F(PersonalContextServiceImplTest, ConcurrencyParallelRequestCancellation) {
   SignIn("test@gmail.com");
 
   proto::FetchContextResponse fetch_response;
@@ -354,8 +348,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 // =============================================================================
 
 // Verify successful unmasked PII entities retrieval
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       PiiFetchEntitiesSuccess) {
+TEST_F(PersonalContextServiceImplTest, PiiFetchEntitiesSuccess) {
   SignIn("test@gmail.com");
   SetMockPiiResponse("pii_test_id");
 
@@ -371,8 +364,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Verify PII query network connection failure handling
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       PiiFetchEntitiesFailure) {
+TEST_F(PersonalContextServiceImplTest, PiiFetchEntitiesFailure) {
   SignIn("test@gmail.com");
   SetNetworkFailure();
 
@@ -392,8 +384,7 @@ IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
 }
 
 // Verify oldest PII execution is cancelled on query parallel limit breaches
-IN_PROC_BROWSER_TEST_F(PersonalContextServiceImplBrowserTest,
-                       PiiParallelRequestCancellation) {
+TEST_F(PersonalContextServiceImplTest, PiiParallelRequestCancellation) {
   SignIn("test@gmail.com");
 
   proto::FetchPiiEntitiesResponse pii_response;

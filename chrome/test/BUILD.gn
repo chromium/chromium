@@ -1351,7 +1351,6 @@ if (!is_android) {
       "//chrome/browser/payments:browser_tests",
       "//chrome/browser/performance_manager:browser_tests",
       "//chrome/browser/permissions:browser_tests",
-      "//chrome/browser/personal_context:browser_tests",
       "//chrome/browser/picture_in_picture:browser_tests",
       "//chrome/browser/plugins:browser_tests",
       "//chrome/browser/policy:browser_tests",
