@@ -88,14 +88,14 @@ class CORE_EXPORT ProcessingInstruction final : public CharacterData,
     }
   }
   void removeAttribute(const AtomicString& name);
-  void toggleAttribute(const AtomicString& name,
+  bool toggleAttribute(const AtomicString& name,
                        ExceptionState& exception_state) {
-    ToggleAttribute(name, std::nullopt, exception_state);
+    return ToggleAttribute(name, std::nullopt, exception_state);
   }
-  void toggleAttribute(const AtomicString& name,
+  bool toggleAttribute(const AtomicString& name,
                        bool force,
                        ExceptionState& exception_state) {
-    ToggleAttribute(name, force, exception_state);
+    return ToggleAttribute(name, force, exception_state);
   }
   bool hasAttributes();
   Vector<AtomicString> getAttributeNames();
@@ -112,7 +112,7 @@ class CORE_EXPORT ProcessingInstruction final : public CharacterData,
   bool ValidateAttributeName(const AtomicString&, ExceptionState&) const;
   bool ValidateAttributeValue(const AtomicString&, ExceptionState&) const;
   void SetAttribute(const AtomicString&, const AtomicString&);
-  void ToggleAttribute(const AtomicString&,
+  bool ToggleAttribute(const AtomicString&,
                        std::optional<bool> force,
                        ExceptionState&);
 

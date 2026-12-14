@@ -33,7 +33,7 @@
     [Affects=Nothing] boolean hasAttribute(DOMString name);
     [RaisesException] void setAttribute(DOMString name, DOMString value);
     void removeAttribute(DOMString name);
-    [RaisesException] void toggleAttribute(DOMString name, optional boolean force);
+    [RaisesException] boolean toggleAttribute(DOMString name, optional boolean force);
     [Affects=Nothing] boolean hasAttributes();
     [Affects=Nothing] sequence<DOMString> getAttributeNames();
 };

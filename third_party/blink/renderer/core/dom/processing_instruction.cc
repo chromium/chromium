@@ -273,11 +273,11 @@ void ProcessingInstruction::removeAttribute(const AtomicString& name) {
   }
 }
 
-void ProcessingInstruction::ToggleAttribute(const AtomicString& name,
+bool ProcessingInstruction::ToggleAttribute(const AtomicString& name,
                                             std::optional<bool> force,
                                             ExceptionState& exception_state) {
   if (!ValidateAttributeName(name, exception_state)) {
-    return;
+    return false;
   }
 
   const bool already_there = hasAttribute(name);
@@ -287,8 +287,10 @@ void ProcessingInstruction::ToggleAttribute(const AtomicString& name,
     if (!already_there) {
       SetAttribute(name, g_empty_atom);
     }
+    return true;
   } else {
     removeAttribute(name);
+    return false;
   }
 }
 
