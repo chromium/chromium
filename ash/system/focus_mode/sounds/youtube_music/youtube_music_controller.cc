@@ -13,21 +13,6 @@
 #include "components/account_id/account_id.h"
 #include "components/prefs/pref_service.h"
 
-namespace {
-
-// Returns the active account ID. If the system has not been ready, an empty ID
-// will be returned.
-AccountId GetActiveAccountId() {
-  auto* shell = ash::Shell::Get();
-  CHECK(shell);
-  const auto* session_controller = shell->session_controller();
-  CHECK(session_controller);
-  return session_controller ? session_controller->GetActiveAccountId()
-                            : AccountId();
-}
-
-}  // namespace
-
 namespace ash::youtube_music {
 
 YouTubeMusicController::YouTubeMusicController() {
@@ -44,6 +29,8 @@ YouTubeMusicController::~YouTubeMusicController() {
 
 void YouTubeMusicController::OnActiveUserSessionChanged(
     const AccountId& active_id) {
+  account_id_ = active_id;
+
   // Do not create client for guest profile.
   auto* session_controller = Shell::Get()->session_controller();
   if (!session_controller || session_controller->IsUserGuest()) {
@@ -62,7 +49,7 @@ void YouTubeMusicController::OnActiveUserSessionChanged(
 
 youtube_music::YouTubeMusicClient* YouTubeMusicController::GetActiveClient()
     const {
-  const auto it = clients_.find(GetActiveAccountId());
+  const auto it = clients_.find(account_id_);
   return it != clients_.end() ? it->second.get() : nullptr;
 }
 

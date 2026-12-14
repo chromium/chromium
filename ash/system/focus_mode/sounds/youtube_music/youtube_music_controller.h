@@ -10,13 +10,14 @@
 #include "ash/system/focus_mode/sounds/youtube_music/youtube_music_client.h"
 #include "ash/system/focus_mode/sounds/youtube_music/youtube_music_types.h"
 #include "base/containers/flat_map.h"
-
-class AccountId;
+#include "components/account_id/account_id.h"
 
 namespace ash::youtube_music {
 
 // Provides access to the YouTube Music API for the active account through
-// active client.
+// active client. Must be created before the first user signs in: it learns
+// the active account from `OnActiveUserSessionChanged()`, which is not
+// replayed to observers added later.
 class ASH_EXPORT YouTubeMusicController : public SessionObserver {
  public:
   YouTubeMusicController();
@@ -57,6 +58,9 @@ class ASH_EXPORT YouTubeMusicController : public SessionObserver {
 
  private:
   std::string GetDeviceId();
+
+  // The user whose client `GetActiveClient()` returns.
+  AccountId account_id_;
 
   base::flat_map<AccountId, std::unique_ptr<youtube_music::YouTubeMusicClient>>
       clients_;
