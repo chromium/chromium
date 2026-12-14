@@ -1243,6 +1243,16 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
 
       // Do not handle the following keys if there are no matches available.
       if (!this.result || this.result.matches.length === 0) {
+        // Bare Enter in multiline mode with no matches is a no-op and must not
+        // insert a newline into the `<textarea>`. Only prevent default when the
+        // keydown originated from the input element so Enter still activates
+        // nested buttons inside `#inputWrapper`.
+        const inputEl = this.getInputElement()?.inputElement;
+        if (this.multiLineEnabled && e.key === 'Enter' && !hasKeyModifiers(e) &&
+            ((inputEl && e.composedPath().includes(inputEl)) ||
+             e.target === this.getWrapperElement())) {
+          e.preventDefault();
+        }
         return;
       }
 
@@ -1337,7 +1347,10 @@ export const SearchboxMixin = <T extends Constructor<CrLitElement>>(
       }
 
       if (e.key === 'Enter') {
-        this.handleEnterNavigation_(e);
+        if (this.isVirtualFocusEventTarget_(e) ||
+            e.target === this.getWrapperElement()) {
+          this.handleEnterNavigation_(e);
+        }
         return;
       }
 

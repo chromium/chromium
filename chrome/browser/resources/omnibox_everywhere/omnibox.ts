@@ -672,6 +672,27 @@ export class OmniboxEverywhereOmniboxElement extends
     return super.handleVirtualFocusEnter(e);
   }
 
+  override async handleKeyNavigation(e: KeyboardEvent) {
+    // Unlike Realbox (which has no collapsed-pill cap), Omnibox Everywhere
+    // treats Shift+Enter on an empty/whitespace-only input as a no-op:
+    // `cr-searchbox-input` trims text for `searchbox-input-empty-changed` so
+    // `has-user-input` stays false, while `SearchboxMixin` clears matches so
+    // `dropdown-is-visible` becomes false. With both false, `omnibox.css`'s
+    // collapsed-pill rule (`height: 44px; white-space: nowrap`) remains active
+    // and prevents `field-sizing: content` from growing the `<textarea>`,
+    // trapping it in a 44px-locked `\n` state. Once non-whitespace text is
+    // present, `has-user-input` unlocks multiline growth and Shift+Enter
+    // delegates to `SearchboxMixin` as usual.
+    const inputEl = this.getInputElement()?.inputElement;
+    if (this.multiLineEnabled && e.key === 'Enter' && e.shiftKey &&
+        !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing && inputEl &&
+        e.composedPath().includes(inputEl) && inputEl.value.trim() === '') {
+      e.preventDefault();
+      return;
+    }
+    await super.handleKeyNavigation(e);
+  }
+
   protected searchboxIcon_(): string {
     return getSearchEngineIconPath(this.searchEngineInfo, this.isDarkMode);
   }

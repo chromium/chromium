@@ -2288,6 +2288,115 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         style.getPropertyValue(
             '--cr-searchbox-dropdown-header-padding-inline-start'));
   });
+
+  test(
+      'pressing Enter on empty multiline input prevents newline insertion',
+      async () => {
+        omnibox.multiLineEnabled = true;
+        await microtasksFinished();
+
+        const inputEl = omnibox.$.input.inputElement;
+        const enterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        inputEl.dispatchEvent(enterEvent);
+        assertTrue(enterEvent.defaultPrevented);
+
+        const shiftEnterEmptyEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          shiftKey: true,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        inputEl.dispatchEvent(shiftEnterEmptyEvent);
+        assertTrue(shiftEnterEmptyEvent.defaultPrevented);
+        assertEquals('', omnibox.$.input.getInputValue());
+
+        omnibox.$.input.setInput({text: 'hello', inline: ''});
+        await microtasksFinished();
+        const shiftEnterNonEmptyEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          shiftKey: true,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        inputEl.dispatchEvent(shiftEnterNonEmptyEvent);
+        assertFalse(shiftEnterNonEmptyEvent.defaultPrevented);
+
+        // Enter and Shift+Enter on a nested button inside #inputWrapper must
+        // not be intercepted so native button activation works.
+        const lensButton =
+            omnibox.shadowRoot.querySelector<HTMLElement>('#lensSearchButton');
+        assertTrue(!!lensButton);
+        const buttonEnterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        lensButton.dispatchEvent(buttonEnterEvent);
+        assertFalse(buttonEnterEvent.defaultPrevented);
+
+        const buttonShiftEnterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          shiftKey: true,
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        lensButton.dispatchEvent(buttonShiftEnterEvent);
+        assertFalse(buttonShiftEnterEvent.defaultPrevented);
+
+        // With matches populated in multiline mode, bare Enter must still
+        // reach SearchboxMixin and open the selected match.
+        omnibox.setInputText('hello');
+        omnibox.activeQueryId = 0;
+        omnibox.lastQueriedInput = 'hello';
+        testProxy.page.autocompleteResultChanged(createAutocompleteResult({
+          queryId: 0,
+          input: 'hello',
+          matches: [createSearchMatch({allowedToBeDefaultMatch: true})],
+        }));
+        await testProxy.page.$.flushForTesting();
+        await microtasksFinished();
+        testProxy.handler.resetResolver('openAutocompleteMatch');
+        const submitEnterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        inputEl.dispatchEvent(submitEnterEvent);
+        await testProxy.handler.whenCalled('openAutocompleteMatch');
+        assertTrue(submitEnterEvent.defaultPrevented);
+        assertEquals(
+            1, testProxy.handler.getCallCount('openAutocompleteMatch'));
+
+        // Even with matches populated, Enter on nested controls inside
+        // #inputWrapper must not trigger handleEnterNavigation_.
+        const overflowEnterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        omnibox.$.overflowMenuButton.dispatchEvent(overflowEnterEvent);
+        assertFalse(overflowEnterEvent.defaultPrevented);
+
+        const profileEnterEvent = new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+        });
+        omnibox.$.profileIcon.dispatchEvent(profileEnterEvent);
+        assertFalse(profileEnterEvent.defaultPrevented);
+      });
 });
 
 
