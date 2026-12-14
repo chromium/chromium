@@ -94,6 +94,7 @@
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/base/net_errors.h"
 #include "net/http/http_response_headers.h"
 #include "pdf/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -3162,6 +3163,220 @@ TEST_F(ExecutionEngineNavigationGatingTest,
                                  /*sample=*/true, /*expected_bucket_count=*/1);
 }
 
+TEST_F(ExecutionEngineNavigationGatingTest,
+       ShouldDeferNavigation_ErrorDocumentPreservesPriorNonErrorOrigin) {
+  const GURL kInitialUrl("https://a.test/");
+  const GURL kErrorDestinationUrl("https://b.test/");
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kInitialUrl);
+  task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
+                         /*stop_task_on_detach=*/true, base::DoNothing());
+  ASSERT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kInitialUrl));
+
+  // Commit an error document at a different origin; the tracked non-error
+  // origin must stay `kInitialUrl`, including across task pause and resume.
+  task_->Pause(/*from_actor=*/false);
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), kErrorDestinationUrl, net::ERR_TOO_MANY_REDIRECTS);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kInitialUrl));
+  task_->Resume();
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kInitialUrl));
+
+  // Navigating back to the prior non-error origin is still allowed as same
+  // origin without re-prompting.
+  {
+    content::MockNavigationHandle same_origin_handle(kInitialUrl, main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(same_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kAllowed);
+    histograms_.ExpectBucketCount(
+        "Actor.NavigationGating.GatingDecision2",
+        ExecutionEngine::GatingDecision::kAllowSameOrigin, 1);
+  }
+
+  // Reloading the failed destination must not be treated as same-origin.
+  {
+    EXPECT_CALL(mock_actor_task_delegate_,
+                RequestToConfirmNavigation(
+                    _, url::Origin::Create(kErrorDestinationUrl), _))
+        .WillOnce(base::test::RunOnceCallback<2>(
+            webui::mojom::NavigationConfirmationResponse::New(
+                webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
+                    false))));
+    content::MockNavigationHandle cross_origin_handle(kErrorDestinationUrl,
+                                                      main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(cross_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kOptimizationGuideBlock);
+    histograms_.ExpectBucketCount(
+        "Actor.NavigationGating.GatingDecision2",
+        ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+    histograms_.ExpectBucketCount("Actor.NavigationGating.SameOriginSource",
+                                  false, 1);
+  }
+}
+
+TEST_F(ExecutionEngineNavigationGatingTest,
+       ShouldDeferNavigation_ErrorDocumentPreservesOriginAcrossPausedDiscard) {
+  const GURL kInitialUrl("https://a.test/");
+  const GURL kPausedNavUrl("https://c.test/");
+  const GURL kErrorDestinationUrl("https://b.test/");
+
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kInitialUrl);
+  task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
+                         /*stop_task_on_detach=*/true, base::DoNothing());
+  ASSERT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kInitialUrl));
+
+  // Pause the task, then simulate a discard that replaces the tab's
+  // WebContents. Observation must follow the replacement WebContents.
+  task_->Pause(/*from_actor=*/false);
+  std::unique_ptr<content::WebContents> replacement_contents =
+      CreateTestWebContents();
+  content::WebContents* raw_replacement = replacement_contents.get();
+  web_contents()->AboutToBeDiscarded(raw_replacement);
+  ON_CALL(*GetTab(), GetContents)
+      .WillByDefault(testing::Return(raw_replacement));
+  SetContents(std::move(replacement_contents));
+
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kInitialUrl));
+
+  // Immediately after a legacy desktop discard, the replacement WebContents is
+  // an uncommitted empty document. `ShouldNavigationCommit()` must still use
+  // the preserved pre-discard non-error origin (`kInitialUrl`).
+  ASSERT_FALSE(main_rfh()->IsErrorDocument());
+  ASSERT_TRUE(main_rfh()->GetLastCommittedURL().is_empty());
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  {
+    content::MockNavigationHandle same_origin_handle(kInitialUrl, main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(same_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kAllowed);
+    histograms_.ExpectBucketCount(
+        "Actor.NavigationGating.GatingDecision2",
+        ExecutionEngine::GatingDecision::kAllowSameOrigin, 1);
+    histograms_.ExpectBucketCount("Actor.NavigationGating.SameOriginSource",
+                                  true, 1);
+  }
+  {
+    EXPECT_CALL(mock_actor_task_delegate_,
+                RequestToConfirmNavigation(
+                    _, url::Origin::Create(kErrorDestinationUrl), _))
+        .WillOnce(base::test::RunOnceCallback<2>(
+            webui::mojom::NavigationConfirmationResponse::New(
+                webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
+                    false))));
+    content::MockNavigationHandle cross_origin_handle(kErrorDestinationUrl,
+                                                      main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(cross_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kOptimizationGuideBlock);
+    histograms_.ExpectBucketCount(
+        "Actor.NavigationGating.GatingDecision2",
+        ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+    histograms_.ExpectBucketCount("Actor.NavigationGating.SameOriginSource",
+                                  false, 1);
+  }
+
+  // A non-error navigation on the replacement WebContents while paused updates
+  // the tracked origin, and a subsequent error document does not overwrite it.
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(web_contents(),
+                                                             kPausedNavUrl);
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kPausedNavUrl));
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), kErrorDestinationUrl, net::ERR_TOO_MANY_REDIRECTS);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kPausedNavUrl));
+
+  // Resuming while sitting on the error document keeps the tracked non-error
+  // origin intact.
+  task_->Resume();
+  EXPECT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents()),
+            url::Origin::Create(kPausedNavUrl));
+}
+
+TEST_F(ExecutionEngineNavigationGatingTest,
+       ShouldDeferNavigation_OpaquePrecursorPreservedAcrossErrorDocument) {
+  const GURL kPrecursorUrl("https://a.test/");
+  const GURL kErrorDestinationUrl("https://b.test/");
+
+  // Commit a non-error CSP-sandboxed document on `kPrecursorUrl` so the frame
+  // has an opaque origin carrying `kPrecursorUrl` as its precursor, then fail a
+  // cross-origin navigation to commit an error document.
+  {
+    auto navigation = content::NavigationSimulator::CreateBrowserInitiated(
+        kPrecursorUrl, web_contents());
+    auto response_headers =
+        base::MakeRefCounted<net::HttpResponseHeaders>("HTTP/1.1 200 OK");
+    response_headers->SetHeader("Content-Security-Policy", "sandbox");
+    navigation->SetResponseHeaders(response_headers);
+    navigation->Commit();
+  }
+  ASSERT_FALSE(main_rfh()->IsErrorDocument());
+  ASSERT_TRUE(main_rfh()->GetLastCommittedOrigin().opaque());
+  ASSERT_EQ(main_rfh()
+                ->GetLastCommittedOrigin()
+                .GetTupleOrPrecursorTupleIfOpaque()
+                .GetURL(),
+            kPrecursorUrl);
+
+  task_->AddActorSurface(ActorSurfaceHandle::From(GetTab()->GetHandle()),
+                         /*stop_task_on_detach=*/true, base::DoNothing());
+  ASSERT_TRUE(task_->GetLastCommittedNonErrorOrigin(web_contents()).opaque());
+  ASSERT_EQ(task_->GetLastCommittedNonErrorOrigin(web_contents())
+                .GetTupleOrPrecursorTupleIfOpaque()
+                .GetURL(),
+            kPrecursorUrl);
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), kErrorDestinationUrl, net::ERR_CONNECTION_RESET);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+
+  // Navigating back to the precursor origin is still allowed as same-origin.
+  {
+    content::MockNavigationHandle same_origin_handle(kPrecursorUrl, main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(same_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kAllowed);
+    histograms_.ExpectBucketCount("Actor.NavigationGating.SameOriginSource",
+                                  true, 1);
+  }
+
+  // Reloading the failed destination must remain gated.
+  {
+    EXPECT_CALL(mock_actor_task_delegate_,
+                RequestToConfirmNavigation(
+                    _, url::Origin::Create(kErrorDestinationUrl), _))
+        .WillOnce(base::test::RunOnceCallback<2>(
+            webui::mojom::NavigationConfirmationResponse::New(
+                webui::mojom::ConfirmationRequestResult::NewPermissionGranted(
+                    false))));
+    content::MockNavigationHandle cross_origin_handle(kErrorDestinationUrl,
+                                                      main_rfh());
+    base::test::TestFuture<MayActOnUrlBlockReason> future;
+    task_->GetExecutionEngine().ShouldNavigationCommit(cross_origin_handle,
+                                                       future.GetCallback());
+    EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kOptimizationGuideBlock);
+    histograms_.ExpectBucketCount("Actor.NavigationGating.SameOriginSource",
+                                  false, 1);
+  }
+}
+
 class ExecutionEngineUrlGatingTest : public ChromeRenderViewHostTestHarness {
  public:
   ExecutionEngineUrlGatingTest() = default;
@@ -3748,6 +3963,77 @@ TEST_F(ExecutionEngineUrlGatingTest,
                                               future.GetCallback());
 
   EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kOptimizationGuideBlock);
+}
+
+TEST_F(ExecutionEngineUrlGatingTest,
+       ShouldDeferNavigation_ErrorDocumentSourceDoesNotAllowSameOrigin) {
+  const GURL destination_url("https://b.test/");
+
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kGlicCrossOriginNavigationGating);
+
+  SetExpectedOptimizationGuideCall(
+      destination_url, optimization_guide::OptimizationGuideDecision::kFalse);
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), destination_url, net::ERR_TOO_MANY_REDIRECTS);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+  ASSERT_EQ(main_rfh()
+                ->GetLastCommittedOrigin()
+                .GetTupleOrPrecursorTupleIfOpaque()
+                .GetURL(),
+            destination_url);
+
+  content::MockNavigationHandle navigation_handle(destination_url, main_rfh());
+
+  base::test::TestFuture<MayActOnUrlBlockReason> future;
+  GetExecutionEngine().ShouldNavigationCommit(navigation_handle,
+                                              future.GetCallback());
+
+  EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kOptimizationGuideBlock);
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 0);
+  histogram_tester.ExpectUniqueSample("Actor.NavigationGating.SameOriginSource",
+                                      false, 1);
+  histogram_tester.ExpectUniqueSample("Actor.NavigationGating.SameSiteSource",
+                                      false, 1);
+}
+
+TEST_F(ExecutionEngineUrlGatingTest,
+       ShouldDeferNavigation_ErrorDocumentReloadAllowedForCachedOrigin) {
+  const GURL destination_url("https://a.test/");
+
+  base::HistogramTester histogram_tester;
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kGlicCrossOriginNavigationGating);
+
+  GetExecutionEngine().GetOriginGatingChecker().AllowNavigationTo(
+      url::Origin::Create(destination_url), /*is_user_confirmed=*/false);
+  SetExpectedOptimizationGuideCall(
+      destination_url, optimization_guide::OptimizationGuideDecision::kTrue);
+
+  content::NavigationSimulator::NavigateAndFailFromBrowser(
+      web_contents(), destination_url, net::ERR_CONNECTION_RESET);
+  ASSERT_TRUE(main_rfh()->IsErrorDocument());
+
+  content::MockNavigationHandle navigation_handle(destination_url, main_rfh());
+
+  base::test::TestFuture<MayActOnUrlBlockReason> future;
+  GetExecutionEngine().ShouldNavigationCommit(navigation_handle,
+                                              future.GetCallback());
+
+  EXPECT_EQ(future.Get(), MayActOnUrlBlockReason::kAllowed);
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 0);
 }
 
 struct MimeTestCase {

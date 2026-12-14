@@ -365,15 +365,30 @@ std::optional<std::string> ExtractMimeType(
              : std::nullopt;
 }
 
+// Kill switch for ignoring error document origins (and uncommitted replacement
+// WebContents after discard) when computing the source origin for navigation
+// gating and safety-list checks. Can be removed after rolling out to Stable
+// with no issues (target: M163).
+BASE_FEATURE(kActorIgnoreErrorDocumentSourceOrigin,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 CustomPredicate CreateSafetyListPredicate() {
   return CustomPredicate(
       base::BindRepeating(
           [](origin_gating::GatingDecisionContext*, const GateableEvent& event,
              base::OnceCallback<void(origin_gating::Decision)> callback) {
             const GURL& destination_url = event.destination();
+            // For page actions (`event.source() == nullptr`), evaluate the
+            // destination against itself. For navigations with an empty source
+            // (e.g., an error document or opaque origin), preserve the empty
+            // source so host-specific `from` rules do not match while wildcard
+            // `"*"` rules still apply.
             const GURL& effective_source =
-                event.source() && !event.source()->is_empty() ? *event.source()
-                                                              : destination_url;
+                event.source() && (!event.source()->is_empty() ||
+                                   base::FeatureList::IsEnabled(
+                                       kActorIgnoreErrorDocumentSourceOrigin))
+                    ? *event.source()
+                    : destination_url;
             SafetyListManager::GetInstance()->Find(
                 effective_source, destination_url,
                 base::BindOnce([](SafetyListManager::Decision decision) {
@@ -1010,6 +1025,7 @@ std::string ExecutionEngine::StateToString(State state) {
 void ExecutionEngine::ShouldNavigationCommit(
     content::NavigationHandle& navigation_handle,
     ExecutionEngine::NavigationDecisionCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!IsNavigationGatingEnabled()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
@@ -1026,8 +1042,27 @@ void ExecutionEngine::ShouldNavigationCommit(
   base::ScopedUmaHistogramTimer timer(
       "Actor.NavigationGating.TimeElapsedForGating2");
 
-  const url::Origin source_origin = OriginOrPrecursorIfOpaque(
-      GetPrimaryMainFrame(navigation_handle)->GetLastCommittedOrigin());
+  content::RenderFrameHost* primary_main_frame =
+      GetPrimaryMainFrame(navigation_handle);
+  // Error documents commit with an opaque origin carrying the failed
+  // destination URL as precursor even though that destination did not pass
+  // navigation gating. Legacy desktop tab discards also replace the tab's
+  // WebContents with an uncommitted empty document (`IsErrorDocument() ==
+  // false`, empty URL, opaque origin). In both cases, use the last committed
+  // non-error origin tracked for this tab (or a fresh opaque origin if none
+  // was observed) so subsequent reloads remain subject to gating and
+  // source-scoped rules.
+  const bool use_tracked_non_error_origin =
+      primary_main_frame->IsErrorDocument() ||
+      (primary_main_frame->GetLastCommittedURL().is_empty() &&
+       primary_main_frame->GetLastCommittedOrigin().opaque());
+  const url::Origin source_origin =
+      (use_tracked_non_error_origin &&
+       base::FeatureList::IsEnabled(kActorIgnoreErrorDocumentSourceOrigin))
+          ? OriginOrPrecursorIfOpaque(task_->GetLastCommittedNonErrorOrigin(
+                navigation_handle.GetWebContents()))
+          : OriginOrPrecursorIfOpaque(
+                primary_main_frame->GetLastCommittedOrigin());
   const GURL destination_url = GetEffectiveUrlForGating(
       navigation_handle.GetURL(),
       url::Origin::Resolve(
@@ -1042,7 +1077,7 @@ void ExecutionEngine::ShouldNavigationCommit(
   GateableEvent::Type event_type = event.type();
   GetOriginGatingChecker().ComputeGatingDecision(
       std::make_unique<NavigationResponseContext>(
-          GetPrimaryMainFrame(navigation_handle)->GetPageUkmSourceId(),
+          primary_main_frame->GetPageUkmSourceId(),
           navigation_handle.IsInPrerenderedMainFrame(), std::move(timer),
           ExtractMimeType(navigation_handle)),
       std::move(event),

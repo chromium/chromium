@@ -44,6 +44,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 class Profile;
 namespace content {
@@ -357,6 +358,12 @@ class ActorTask : public base::SupportsUserData {
   // preserved after task completion.
   ActorSurfaceHandle GetLastActuatedActorSurface() const;
 
+  // Returns the last committed primary main frame origin for `web_contents`
+  // that was not an error document while tracked by this task, or an opaque
+  // origin if none has been observed.
+  url::Origin GetLastCommittedNonErrorOrigin(
+      const content::WebContents* web_contents) const;
+
   base::WeakPtr<ActorTask> GetWeakPtr();
 
   Profile* GetProfile() const;
@@ -433,10 +440,41 @@ class ActorTask : public base::SupportsUserData {
     void DidFinishNavigation(
         content::NavigationHandle* navigation_handle) override;
 
+    class LastNonErrorOriginObserver final
+        : public content::WebContentsObserver {
+     public:
+      LastNonErrorOriginObserver();
+      ~LastNonErrorOriginObserver() override;
+
+      // Starts observing `contents` and initializes `last_non_error_origin_`
+      // from its current primary main frame (or resets it to an opaque origin
+      // if `contents` is null, has no main frame, or is on an error document).
+      void StartObserving(content::WebContents* contents);
+      // Switches observation to `contents` (e.g. across a tab discard, or
+      // detaching with nullptr) without resetting `last_non_error_origin_`.
+      void ObservePreservingOrigin(content::WebContents* contents);
+
+      const url::Origin& last_non_error_origin() const {
+        return last_non_error_origin_;
+      }
+
+      // content::WebContentsObserver:
+      void PrimaryPageChanged(content::Page& page) override;
+      void AboutToBeDiscarded(content::WebContents* new_contents) override;
+      void WebContentsDestroyed() override;
+
+     private:
+      url::Origin last_non_error_origin_;
+    };
+
     // Parent task
     raw_ptr<ActorTask> task;
     // The surface whose page this state observes.
     const ActorSurfaceHandle actor_surface_handle;
+    // Tracks the last committed non-error primary main frame origin even while
+    // the task is paused and `ActorControlledTabState` detaches its own
+    // WebContents observation.
+    LastNonErrorOriginObserver last_non_error_origin_observer;
     // Keeps the tab in "actuation mode". The runner is present when the tab is
     // actively being kept awake and is reset during pause.
     base::ScopedClosureRunner actuation_runner;

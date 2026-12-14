@@ -10,6 +10,7 @@
 
 #include "base/auto_reset.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -41,11 +42,13 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/common/chrome_switches.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_switches.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/error_page/content/browser/net_error_auto_reloader.h"
 #include "components/optimization_guide/core/filters/hints_component_util.h"
 #include "components/optimization_guide/core/filters/optimization_hints_component_update_listener.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -57,9 +60,15 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
+#include "net/base/net_errors.h"
+#include "net/base/network_change_notifier.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "url/origin.h"
 #include "url/url_util.h"
@@ -3939,5 +3948,382 @@ INSTANTIATE_TEST_SUITE_P(All,
                            return info.param ? "ImplicitGrantsEnabled"
                                              : "ImplicitGrantsDisabled";
                          });
+
+class ExecutionEngineErrorDocumentOriginGatingBrowserTest
+    : public ExecutionEngineOriginGatingBrowserTestBase {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    command_line->AppendSwitch(::switches::kEnableAutoReload);
+    ExecutionEngineOriginGatingBrowserTestBase::SetUpCommandLine(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    ASSERT_FALSE(embedded_https_test_server().StartedAcceptingConnection());
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        &ExecutionEngineErrorDocumentOriginGatingBrowserTest::HandleRequest,
+        base::Unretained(this)));
+    ExecutionEngineOriginGatingBrowserTestBase::SetUpOnMainThread();
+  }
+
+ private:
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    const GURL url = request.GetURL();
+    if (url.path() == "/redirect_hop") {
+      // Query format: "<hop>&<target_host>", e.g. "1&sensitive.example.com".
+      const std::string_view query = url.query();
+      const size_t sep = query.find('&');
+      int hop = 0;
+      if (sep == std::string_view::npos ||
+          !base::StringToInt(query.substr(0, sep), &hop)) {
+        return nullptr;
+      }
+      const std::string_view target_host = query.substr(sep + 1);
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      if (hop < 19) {
+        response->AddCustomHeader(
+            "Location",
+            base::StrCat({"/redirect_hop?", base::NumberToString(hop + 1), "&",
+                          target_host}));
+      } else {
+        response->AddCustomHeader(
+            "Location", embedded_https_test_server()
+                            .GetURL(target_host, "/destination_redirect")
+                            .spec());
+      }
+      return response;
+    }
+    if (url.path() == "/destination_redirect") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_FOUND);
+      response->AddCustomHeader("Location", "/actor/blank.html");
+      return response;
+    }
+    return nullptr;
+  }
+
+ protected:
+  // Pauses NetErrorAutoReloader before triggering an error page so its 1-second
+  // wall-clock timer cannot race with waiting for the error document to finish.
+  void PauseAutoReload() {
+    auto* reloader =
+        error_page::NetErrorAutoReloader::FromWebContents(web_contents());
+    ASSERT_TRUE(reloader);
+    reloader->DisableConnectionChangeObservationForTesting();
+    reloader->OnConnectionChanged(
+        net::NetworkChangeNotifier::ConnectionType::CONNECTION_NONE);
+  }
+
+  void NavigateToRedirectOverflowErrorPage(std::string_view target_host,
+                                           bool join_task_before_error) {
+    const GURL start_url =
+        embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+    const GURL redirect_start = embedded_https_test_server().GetURL(
+        "example.com", base::StrCat({"/redirect_hop?1&", target_host}));
+    const GURL destination_redirect = embedded_https_test_server().GetURL(
+        target_host, "/destination_redirect");
+
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+    PauseAutoReload();
+
+    if (join_task_before_error) {
+      OpenGlicAndCreateTask();
+      actor_task().AddActorSurface(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*stop_task_on_detach=*/true, base::DoNothing());
+    }
+
+    content::TestNavigationObserver error_observer(web_contents(), 1);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents(),
+        content::JsReplace("location.href = $1;", redirect_start)));
+
+    error_observer.Wait();
+    ASSERT_FALSE(error_observer.last_navigation_succeeded());
+    ASSERT_EQ(error_observer.last_net_error_code(),
+              net::ERR_TOO_MANY_REDIRECTS);
+    ASSERT_EQ(error_observer.last_navigation_url(), destination_redirect);
+    ASSERT_TRUE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+
+    if (!join_task_before_error) {
+      OpenGlicAndCreateTask();
+      actor_task().AddActorSurface(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*stop_task_on_detach=*/true, base::DoNothing());
+    }
+  }
+
+  void NavigateToTransientErrorPage(const GURL& target_url,
+                                    bool join_task_before_error) {
+    const GURL start_url =
+        embedded_https_test_server().GetURL("example.com", "/actor/blank.html");
+    ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
+    PauseAutoReload();
+
+    if (join_task_before_error) {
+      OpenGlicAndCreateTask();
+      actor_task().AddActorSurface(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*stop_task_on_detach=*/true, base::DoNothing());
+    }
+
+    {
+      std::unique_ptr<content::URLLoaderInterceptor> interceptor =
+          content::URLLoaderInterceptor::SetupRequestFailForURL(
+              target_url, net::ERR_CONNECTION_RESET);
+      content::TestNavigationObserver error_observer(web_contents(), 1);
+      ASSERT_TRUE(content::ExecJs(
+          web_contents(),
+          content::JsReplace("location.href = $1;", target_url)));
+      error_observer.Wait();
+      ASSERT_FALSE(error_observer.last_navigation_succeeded());
+      ASSERT_EQ(error_observer.last_net_error_code(),
+                net::ERR_CONNECTION_RESET);
+    }
+    ASSERT_TRUE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+    ASSERT_EQ(web_contents()->GetLastCommittedURL(), target_url);
+
+    if (!join_task_before_error) {
+      OpenGlicAndCreateTask();
+      actor_task().AddActorSurface(
+          ActorSurfaceHandle::From(active_tab()->GetHandle()),
+          /*stop_task_on_detach=*/true, base::DoNothing());
+    }
+  }
+
+  void TriggerScheduledAutoReload() {
+    auto* reloader =
+        error_page::NetErrorAutoReloader::FromWebContents(web_contents());
+    ASSERT_TRUE(reloader);
+    reloader->OnConnectionChanged(
+        net::NetworkChangeNotifier::ConnectionType::CONNECTION_WIFI);
+    std::optional<base::OneShotTimer>& timer =
+        reloader->next_reload_timer_for_testing();
+    ASSERT_TRUE(timer.has_value());
+    ASSERT_TRUE(timer->IsRunning());
+    timer->FireNow();
+  }
+
+  void ExpectReloadAborted(base::OnceClosure trigger_reload,
+                           const GURL& expected_committed_url) {
+    content::TestNavigationObserver reload_observer(
+        web_contents(), content::MessageLoopRunner::QuitMode::IMMEDIATE,
+        /*ignore_uncommitted_navigations=*/false);
+    reload_observer.set_wait_event(
+        content::TestNavigationObserver::WaitEvent::kNavigationFinished);
+    std::move(trigger_reload).Run();
+    reload_observer.Wait();
+    ASSERT_FALSE(reload_observer.last_navigation_succeeded());
+    EXPECT_EQ(reload_observer.last_net_error_code(), net::ERR_ABORTED);
+    EXPECT_TRUE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+    EXPECT_EQ(web_contents()->GetLastCommittedURL(), expected_committed_url);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+                       RedirectOverflowErrorPageReloadIsGated) {
+  base::HistogramTester histogram_tester;
+  const GURL destination_redirect = embedded_https_test_server().GetURL(
+      "sensitive.example.com", "/destination_redirect");
+  const GURL destination_final = embedded_https_test_server().GetURL(
+      "sensitive.example.com", "/actor/blank.html");
+
+  NavigateToRedirectOverflowErrorPage("sensitive.example.com",
+                                      /*join_task_before_error=*/true);
+
+  // Step 1: Auto-reload with confirmation denied is gated and aborted.
+  RunTestSequence(CreateMockWebClientRequest(
+      content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
+  ExpectReloadAborted(
+      base::BindLambdaForTesting([this]() { TriggerScheduledAutoReload(); }),
+      destination_redirect);
+
+  RunTestSequence(VerifyUserConfirmationDialogRequest(
+      base::test::ParseJsonDict(content::JsReplace(
+          R"({"navigationOrigin": $1, "forBlocklistedOrigin": true})",
+          url::Origin::Create(destination_redirect)))));
+
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 0);
+  histogram_tester.ExpectUniqueSample("Actor.NavigationGating.AppliedGate",
+                                      true, 1);
+  // `source_origin` preserves `example.com`, which is cross-origin but
+  // same-site with `sensitive.example.com`.
+  histogram_tester.ExpectUniqueSample(kSameOriginSourceHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kSameSiteSourceHistogram, true, 1);
+
+  // Step 2: Once confirmed by the user, reload commits the destination.
+  RunTestSequence(CreateMockWebClientRequest(
+      content::JsReplace(kHandleUserConfirmationDialogTempl, true)));
+  content::TestNavigationObserver reload_observer(web_contents(), 1);
+  web_contents()->GetPrimaryMainFrame()->Reload();
+  reload_observer.Wait();
+  EXPECT_TRUE(reload_observer.last_navigation_succeeded());
+  EXPECT_FALSE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), destination_final);
+}
+
+IN_PROC_BROWSER_TEST_F(ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+                       TransientErrorPageAutoReloadIsGated) {
+  base::HistogramTester histogram_tester;
+  const GURL destination_url = embedded_https_test_server().GetURL(
+      "sensitive.example.com", "/actor/blank.html");
+
+  NavigateToTransientErrorPage(destination_url,
+                               /*join_task_before_error=*/true);
+  RunTestSequence(CreateMockWebClientRequest(
+      content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
+
+  ExpectReloadAborted(
+      base::BindLambdaForTesting([this]() { TriggerScheduledAutoReload(); }),
+      destination_url);
+
+  RunTestSequence(VerifyUserConfirmationDialogRequest(
+      base::test::ParseJsonDict(content::JsReplace(
+          R"({"navigationOrigin": $1, "forBlocklistedOrigin": true})",
+          url::Origin::Create(destination_url)))));
+
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 0);
+  histogram_tester.ExpectUniqueSample(kSameOriginSourceHistogram, false, 1);
+  histogram_tester.ExpectUniqueSample(kSameSiteSourceHistogram, true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+                       ErrorPageReloadBlockedBySourceScopedStaticBlockList) {
+  base::HistogramTester histogram_tester;
+  const GURL destination_redirect =
+      embedded_https_test_server().GetURL("foo.com", "/destination_redirect");
+
+  SetSafetyListsForTesting(SafetyListManager::GetInstance(), R"json(
+    {
+      "navigation_blocked": [
+        { "from": "[*.]example.com", "to": "[*.]foo.com" }
+      ]
+    }
+  )json");
+
+  NavigateToRedirectOverflowErrorPage("foo.com",
+                                      /*join_task_before_error=*/true);
+  // Pre-allow `foo.com` in the dynamic cache to verify the source-scoped
+  // static blocklist rule (`example.com -> foo.com`) still overrides it across
+  // the intermediate error document.
+  actor_task().GetExecutionEngine().AddWritableMainframeOrigins(
+      {url::Origin::Create(destination_redirect)});
+
+  ExpectReloadAborted(base::BindLambdaForTesting([this]() {
+                        web_contents()->GetPrimaryMainFrame()->Reload();
+                      }),
+                      destination_redirect);
+
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kBlockByStaticList, 1);
+  histogram_tester.ExpectUniqueSample("Actor.NavigationGating.AppliedGate",
+                                      true, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+    PreExistingErrorPageDoesNotMatchSameSiteStaticAllowList) {
+  base::HistogramTester histogram_tester;
+  const GURL destination_redirect = embedded_https_test_server().GetURL(
+      "sensitive.example.com", "/destination_redirect");
+
+  SetSafetyListsForTesting(SafetyListManager::GetInstance(), R"json(
+    {
+      "navigation_allowed": [
+        { "from": "[*.]sensitive.example.com", "to": "[*.]sensitive.example.com" }
+      ]
+    }
+  )json");
+
+  // Join the task after the error page has already committed so there is no
+  // prior non-error origin and `event.source()` is empty.
+  NavigateToRedirectOverflowErrorPage("sensitive.example.com",
+                                      /*join_task_before_error=*/false);
+  RunTestSequence(CreateMockWebClientRequest(
+      content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
+
+  ExpectReloadAborted(base::BindLambdaForTesting([this]() {
+                        web_contents()->GetPrimaryMainFrame()->Reload();
+                      }),
+                      destination_redirect);
+
+  RunTestSequence(VerifyUserConfirmationDialogRequest(
+      base::test::ParseJsonDict(content::JsReplace(
+          R"({"navigationOrigin": $1, "forBlocklistedOrigin": true})",
+          url::Origin::Create(destination_redirect)))));
+
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kNeedsAsyncCheck, 1);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowByStaticList, 0);
+  histogram_tester.ExpectBucketCount(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 0);
+}
+
+IN_PROC_BROWSER_TEST_F(ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+                       PreExistingErrorPageBlockedByWildcardStaticBlockList) {
+  base::HistogramTester histogram_tester;
+  const GURL destination_redirect =
+      embedded_https_test_server().GetURL("foo.com", "/destination_redirect");
+
+  SetSafetyListsForTesting(SafetyListManager::GetInstance(), R"json(
+    {
+      "navigation_blocked": [
+        { "from": "*", "to": "[*.]foo.com" }
+      ]
+    }
+  )json");
+
+  // Join the task after the error page has already committed (`event.source()`
+  // is empty) and verify wildcard `"*"` source rules still apply.
+  NavigateToRedirectOverflowErrorPage("foo.com",
+                                      /*join_task_before_error=*/false);
+
+  ExpectReloadAborted(base::BindLambdaForTesting([this]() {
+                        web_contents()->GetPrimaryMainFrame()->Reload();
+                      }),
+                      destination_redirect);
+
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kBlockByStaticList, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ExecutionEngineErrorDocumentOriginGatingBrowserTest,
+                       SameOriginErrorPageReloadAllowedWithoutPrompt) {
+  base::HistogramTester histogram_tester;
+  const GURL same_origin_url =
+      embedded_https_test_server().GetURL("example.com", "/actor/link.html");
+
+  NavigateToTransientErrorPage(same_origin_url,
+                               /*join_task_before_error=*/true);
+
+  content::TestNavigationObserver reload_observer(web_contents(), 1);
+  TriggerScheduledAutoReload();
+  reload_observer.Wait();
+
+  EXPECT_TRUE(reload_observer.last_navigation_succeeded());
+  EXPECT_FALSE(web_contents()->GetPrimaryMainFrame()->IsErrorDocument());
+  EXPECT_EQ(web_contents()->GetLastCommittedURL(), same_origin_url);
+  histogram_tester.ExpectUniqueSample(
+      "Actor.NavigationGating.GatingDecision2",
+      ExecutionEngine::GatingDecision::kAllowSameOrigin, 1);
+  histogram_tester.ExpectUniqueSample(kSameOriginSourceHistogram, true, 1);
+}
 
 }  // namespace actor

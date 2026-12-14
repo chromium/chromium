@@ -153,6 +153,47 @@ ActuationFlowLogger::TaskDisposition ToTaskDisposition(
 
 }  // namespace
 
+ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    LastNonErrorOriginObserver() = default;
+ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    ~LastNonErrorOriginObserver() = default;
+
+void ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    StartObserving(content::WebContents* contents) {
+  Observe(contents);
+  if (contents) {
+    content::RenderFrameHost* main_frame = contents->GetPrimaryMainFrame();
+    if (main_frame && !main_frame->IsErrorDocument()) {
+      last_non_error_origin_ = main_frame->GetLastCommittedOrigin();
+      return;
+    }
+  }
+  last_non_error_origin_ = url::Origin();
+}
+
+void ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    ObservePreservingOrigin(content::WebContents* contents) {
+  Observe(contents);
+}
+
+void ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    PrimaryPageChanged(content::Page& page) {
+  content::RenderFrameHost& main_document = page.GetMainDocument();
+  if (!main_document.IsErrorDocument()) {
+    last_non_error_origin_ = main_document.GetLastCommittedOrigin();
+  }
+}
+
+void ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    AboutToBeDiscarded(content::WebContents* new_contents) {
+  ObservePreservingOrigin(new_contents);
+}
+
+void ActorTask::ActorControlledTabState::LastNonErrorOriginObserver::
+    WebContentsDestroyed() {
+  last_non_error_origin_ = url::Origin();
+}
+
 ActorTask::ActorControlledTabState::ActorControlledTabState(
     ActorTask* task,
     ActorSurfaceHandle actor_surface_handle,
@@ -165,6 +206,7 @@ ActorTask::ActorControlledTabState::~ActorControlledTabState() {
   // OnVisibilityChanged() when other members (e.g. `actuation_runner`) are
   // destroyed.
   Observe(nullptr);
+  last_non_error_origin_observer.ObservePreservingOrigin(nullptr);
 }
 
 void ActorTask::ActorControlledTabState::SetContents(
@@ -929,10 +971,11 @@ void ActorTask::HandleDiscardContents(tabs::TabInterface* tab,
   // Also called while the user controls the task, e.g. when paused.
   RemapHistoryEntriesReachedByTask(actor_surface_handle, *old_contents,
                                    *new_contents);
+  ActorControlledTabState* state = controlled_tabs_[actor_surface_handle].get();
+  state->last_non_error_origin_observer.ObservePreservingOrigin(new_contents);
   if (IsUnderActorControl()) {
     RecordHistoryEntryReachedByTask(actor_surface_handle, *new_contents);
-    DidContentsEnterActorControl(controlled_tabs_[actor_surface_handle].get(),
-                                 new_contents);
+    DidContentsEnterActorControl(state, new_contents);
   }
 }
 
@@ -1257,6 +1300,25 @@ ActorSurfaceHandle ActorTask::GetLastActuatedActorSurface() const {
   return last_actuated_tab_;
 }
 
+url::Origin ActorTask::GetLastCommittedNonErrorOrigin(
+    const content::WebContents* web_contents) const {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!web_contents) {
+    return url::Origin();
+  }
+  for (const auto& [_, state] : controlled_tabs_) {
+    if (state->last_non_error_origin_observer.web_contents() == web_contents) {
+      return state->last_non_error_origin_observer.last_non_error_origin();
+    }
+  }
+  for (const auto& [_, state] : to_observe_tabs_) {
+    if (state->last_non_error_origin_observer.web_contents() == web_contents) {
+      return state->last_non_error_origin_observer.last_non_error_origin();
+    }
+  }
+  return url::Origin();
+}
+
 void ActorTask::DidTabEnterActorControl(
     ActorSurfaceHandle actor_surface_handle) {
   CHECK(IsActingOnActorSurface(actor_surface_handle),
@@ -1301,6 +1363,9 @@ void ActorTask::DidContentsEnterActorControl(
     ActorTask::ActorControlledTabState* state,
     content::WebContents* contents) {
   SetFocusState(contents, true);
+  if (state->last_non_error_origin_observer.web_contents() != contents) {
+    state->last_non_error_origin_observer.StartObserving(contents);
+  }
   state->SetContents(contents);
   state->actuation_runner =
       contents->IncrementCapturerCount(gfx::Size(),
