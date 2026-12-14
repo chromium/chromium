@@ -245,6 +245,19 @@ void IsAcceptablyAdHocCodeSigned(
       app_shim_code, std::move(on_verify_cd_hash).Then(std::move(callback)));
 }
 
+// Retrieve the list of last-active profiles. If there are no last-active
+// profiles (which is rare -- e.g, when the last-active profiles were
+// removed), then use all profiles for which the app is installed.
+std::set<base::FilePath> GetLastActiveOrInstalledProfiles(
+    const webapps::AppId& app_id) {
+  auto* registry = AppShimRegistry::Get();
+  auto paths = registry->GetLastActiveProfilesForApp(app_id);
+  if (paths.empty()) {
+    return registry->GetInstalledProfilesForApp(app_id);
+  }
+  return paths;
+}
+
 bool ProfileMenuItemComparator(const chrome::mojom::ProfileMenuItemPtr& a,
                                const chrome::mojom::ProfileMenuItemPtr& b) {
   return a->menu_index < b->menu_index;
@@ -994,39 +1007,21 @@ void AppShimManager::LoadAndLaunchApp(
     return;
   }
 
-  // Retrieve the list of last-active profiles. If there are no last-active
-  // profiles (which is rare -- e.g, when the last-active profiles were
-  // removed), then use all profiles for which the app is installed.
-  std::set<base::FilePath> last_active_profile_paths =
-      AppShimRegistry::Get()->GetLastActiveProfilesForApp(params.app_id);
-  if (last_active_profile_paths.empty()) {
-    last_active_profile_paths =
-        AppShimRegistry::Get()->GetInstalledProfilesForApp(params.app_id);
-  }
-
-  // If a non-empty `profile_path` was specified, use that as first preferred
-  // profile. If this is a file or protocol handler launch subsequently use the
-  // best match from `profiles_with_handlers`. Otherwise append all profiles
-  // from `last_active_profile_paths` to the list of profiles to launch.
+  // Try the requested profile first. Then use the best matching handler or
+  // restore the profiles recorded for this app.
   std::vector<base::FilePath> profile_paths_to_launch;
   if (!profile_path.empty()) {
     profile_paths_to_launch.push_back(profile_path);
   }
   if (!profiles_with_handlers.empty()) {
-    int best_score = 0;
-    base::FilePath best_path;
-    for (const auto& [profile, score] : profiles_with_handlers) {
-      if (score > best_score) {
-        best_score = score;
-        best_path = profile;
-      }
-    }
-    CHECK(!best_path.empty(), base::NotFatalUntil::M161);
-    profile_paths_to_launch.push_back(best_path);
+    const auto best = std::ranges::max_element(
+        profiles_with_handlers, {},
+        [](const auto& entry) { return entry.second; });
+    CHECK(!best->first.empty(), base::NotFatalUntil::M161);
+    profile_paths_to_launch.push_back(best->first);
   } else {
-    profile_paths_to_launch.insert(profile_paths_to_launch.end(),
-                                   last_active_profile_paths.begin(),
-                                   last_active_profile_paths.end());
+    profile_paths_to_launch.append_range(
+        GetLastActiveOrInstalledProfiles(params.app_id));
   }
 
   // Attempt load all of the profiles in |profile_paths_to_launch|, and once
@@ -1653,21 +1648,14 @@ void AppShimManager::LaunchAppInProfile(const webapps::AppId& app_id,
 }
 
 void AppShimManager::OnShimOpenedAppSettings(AppShimHost* host) {
-  // Retrieve the list of last-active profiles. If there are no last-active
-  // profiles (which is rare -- e.g, when the last-active profiles were
-  // removed), then use all profiles for which the app is installed.
-  std::set<base::FilePath> last_active_profile_paths =
-      AppShimRegistry::Get()->GetLastActiveProfilesForApp(host->GetAppId());
-  if (last_active_profile_paths.empty()) {
-    last_active_profile_paths =
-        AppShimRegistry::Get()->GetInstalledProfilesForApp(host->GetAppId());
-  }
-  if (last_active_profile_paths.empty()) {
+  webapps::AppId app_id = host->GetAppId();
+  const auto profile_paths = GetLastActiveOrInstalledProfiles(app_id);
+  if (profile_paths.empty()) {
     return;
   }
   // Open settings in the first of these profiles.
   LoadProfileAsync(
-      *last_active_profile_paths.begin(),
+      *profile_paths.begin(),
       base::BindOnce(
           [](const webapps::AppId& app_id, Profile* profile) {
             if (profile) {
@@ -1676,7 +1664,7 @@ void AppShimManager::OnShimOpenedAppSettings(AppShimHost* host) {
                   web_app::AppSettingsPageEntryPoint::kBrowserCommand);
             }
           },
-          host->GetAppId()));
+          std::move(app_id)));
 }
 
 void AppShimManager::OnShimOpenedUrls(AppShimHost* host,

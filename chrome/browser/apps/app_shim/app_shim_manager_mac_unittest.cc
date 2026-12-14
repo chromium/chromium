@@ -6,6 +6,7 @@
 
 #include <unistd.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <optional>
@@ -203,8 +204,12 @@ class TestingAppShimManager : public AppShimManager {
     load_profile_callbacks_[path] = std::move(callback);
   }
   bool RunLoadProfileCallback(const base::FilePath& path, Profile* profile) {
-    std::move(load_profile_callbacks_[path]).Run(profile);
-    return load_profile_callbacks_.erase(path);
+    auto entry = load_profile_callbacks_.extract(path);
+    if (entry.empty()) {
+      return false;
+    }
+    std::move(entry.mapped()).Run(profile);
+    return true;
   }
 
  private:
@@ -736,7 +741,7 @@ TEST_F(AppShimManagerTest, LaunchProfileNotFound) {
       .WillRepeatedly(Return(static_cast<Profile*>(nullptr)));
   NormalLaunch(bootstrap_aa_, nullptr);
   EXPECT_CALL(*manager_, OpenAppURLInBrowserWindow(profile_path_a_, _));
-  manager_->RunLoadProfileCallback(profile_path_a_, nullptr);
+  ASSERT_TRUE(manager_->RunLoadProfileCallback(profile_path_a_, nullptr));
   EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kProfileNotFound,
             *bootstrap_aa_result_);
 }
@@ -746,7 +751,7 @@ TEST_F(AppShimManagerTest, LaunchProfileNotFoundNotBookmark) {
   EXPECT_CALL(*manager_, ProfileForPath(profile_path_a_))
       .WillRepeatedly(Return(static_cast<Profile*>(nullptr)));
   NormalLaunch(bootstrap_ab_, nullptr);
-  manager_->RunLoadProfileCallback(profile_path_a_, nullptr);
+  ASSERT_TRUE(manager_->RunLoadProfileCallback(profile_path_a_, nullptr));
   EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kProfileNotFound,
             *bootstrap_ab_result_);
 }
@@ -1440,7 +1445,7 @@ TEST_F(AppShimManagerTest, LoadProfile) {
       .WillRepeatedly(Return(&profile_a_));
   NormalLaunch(bootstrap_aa_, std::move(host_aa_unique_));
   EXPECT_FALSE(manager_->FindHost(&profile_a_, kTestAppIdA));
-  manager_->RunLoadProfileCallback(profile_path_a_, &profile_a_);
+  ASSERT_TRUE(manager_->RunLoadProfileCallback(profile_path_a_, &profile_a_));
   EXPECT_TRUE(manager_->FindHost(&profile_a_, kTestAppIdA));
 }
 
@@ -1856,6 +1861,36 @@ TEST_F(AppShimManagerTest, FindProfileFromNoProfile) {
   EXPECT_EQ(chrome::mojom::AppShimLaunchResult::kSuccess,
             *bootstrap_xa_result_);
   EXPECT_EQ(host_aa_.get(), manager_->FindHost(&profile_a_, kTestAppIdA));
+}
+
+TEST_F(AppShimManagerTest, LaunchRestoresInstalledProfilesAfterUninstall) {
+  auto* registry = AppShimRegistry::Get();
+  registry->OnAppInstalledForProfile(kTestAppIdA, profile_path_a_);
+  registry->OnAppInstalledForProfile(kTestAppIdA, profile_path_b_);
+  registry->OnAppInstalledForProfile(kTestAppIdA, profile_path_c_);
+  registry->SaveLastActiveProfilesForApp(kTestAppIdA, {profile_path_c_});
+  registry->OnAppUninstalledForProfile(kTestAppIdA, profile_path_c_);
+
+  EXPECT_CALL(*delegate_, LaunchApp(&profile_a_, kTestAppIdA, _, _, _, _, _));
+  EXPECT_CALL(*delegate_, LaunchApp(&profile_b_, kTestAppIdA, _, _, _, _, _));
+  EXPECT_CALL(*delegate_, LaunchApp(&profile_c_, kTestAppIdA, _, _, _, _, _))
+      .Times(0);
+  NormalLaunch(bootstrap_xa_, std::move(host_aa_unique_));
+  EXPECT_EQ(bootstrap_xa_result_, chrome::mojom::AppShimLaunchResult::kSuccess);
+}
+
+TEST_F(AppShimManagerTest,
+       SettingsUsesFirstInstalledProfileWhenNoneLastActive) {
+  auto* registry = AppShimRegistry::Get();
+  registry->OnAppInstalledForProfile(kTestAppIdA, profile_path_a_);
+  registry->OnAppInstalledForProfile(kTestAppIdA, profile_path_b_);
+  registry->SaveLastActiveProfilesForApp(kTestAppIdA, {});
+
+  manager_->OnShimOpenedAppSettings(host_aa_unique_.get());
+
+  const auto [first, second] = std::minmax(profile_path_a_, profile_path_b_);
+  EXPECT_TRUE(manager_->RunLoadProfileCallback(first, nullptr));
+  EXPECT_FALSE(manager_->RunLoadProfileCallback(second, nullptr));
 }
 
 TEST_F(AppShimManagerTest, FindProfileFromFilePaths) {
