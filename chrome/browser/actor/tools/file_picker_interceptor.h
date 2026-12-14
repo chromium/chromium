@@ -92,8 +92,7 @@ class FilePickerInterceptor
   // Fulfills a file chooser request using the staged files, then removes the
   // interceptor, deleting `this`. Returns false if the request cannot be
   // handled, e.g. because it does not come from the target document, in which
-  // case the caller must fall back to the normal file picker path, `listener`
-  // is left untouched and the staging stays in place.
+  // case `listener` is left untouched and the staging stays in place.
   bool HandleFileChooser(content::RenderFrameHost& render_frame_host,
                          scoped_refptr<content::FileSelectListener>& listener,
                          const blink::mojom::FileChooserParams& params);
@@ -132,9 +131,13 @@ class FilePickerInterceptor
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
 
-// Returns true if an actor task has staged files for the document in
-// `render_frame_host` and the chooser request was answered with them.
-// `listener` is only consumed when this returns true.
+// Returns true if the file chooser request from `render_frame_host` was
+// handled for an actor task, in which case no file picker must be shown:
+// either the task staged files for the document and the request was answered
+// with them, or `kGlicActorBlockFilePicker` is enabled and the task controls
+// the tab, in which case the request is canceled and the action being invoked
+// is failed with `kFilePickerBlocked`. `listener` is only consumed when this
+// returns true.
 bool MaybeInterceptFileChooser(
     content::RenderFrameHost& render_frame_host,
     scoped_refptr<content::FileSelectListener>& listener,
