@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "base/memory/weak_ptr.h"
@@ -43,6 +44,11 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/common/chrome_features.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
+#endif
 
 namespace extensions {
 
@@ -111,6 +117,26 @@ bool IsUnscopedModeAllowed(const Extension* extension) {
              extensions_features::kExperimentalOmniboxLabs) &&
          extension->permissions_data()->HasAPIPermission(
              mojom::APIPermissionID::kOmniboxDirectInput);
+}
+
+bool IsAgentExtension(const Extension* extension) {
+#if !BUILDFLAG(IS_ANDROID)
+  return base::FeatureList::IsEnabled(features::kAgents) &&
+         AgentInfo::IsAgent(*extension);
+#else
+  return false;
+#endif
+}
+
+void RegisterExtensionTURL(Profile* profile,
+                           TemplateURLService* url_service,
+                           const Extension* extension) {
+  url_service->RegisterExtensionControlledTURL(
+      extension->id(), extension->short_name(),
+      OmniboxInfo::GetKeyword(extension),
+      GetTemplateURLStringForExtension(extension->id()),
+      GetLastUpdateTime(ExtensionPrefs::Get(profile), extension->id()),
+      IsUnscopedModeAllowed(extension), IsAgentExtension(extension));
 }
 
 }  // namespace
@@ -294,11 +320,7 @@ void OmniboxAPI::OnExtensionLoaded(content::BrowserContext* browser_context,
     if (url_service_) {
       url_service_->Load();
       if (url_service_->loaded()) {
-        url_service_->RegisterExtensionControlledTURL(
-            extension->id(), extension->short_name(), keyword,
-            GetTemplateURLStringForExtension(extension->id()),
-            GetLastUpdateTime(ExtensionPrefs::Get(profile_), extension->id()),
-            IsUnscopedModeAllowed(extension));
+        RegisterExtensionTURL(profile_, url_service_, extension);
       } else {
         pending_extensions_.insert(extension);
       }
@@ -345,11 +367,7 @@ void OmniboxAPI::OnTemplateURLsLoaded() {
   // Register keywords for pending extensions.
   template_url_subscription_ = {};
   for (const Extension* i : pending_extensions_) {
-    url_service_->RegisterExtensionControlledTURL(
-        i->id(), i->short_name(), OmniboxInfo::GetKeyword(i),
-        GetTemplateURLStringForExtension(i->id()),
-        GetLastUpdateTime(ExtensionPrefs::Get(profile_), i->id()),
-        IsUnscopedModeAllowed(i));
+    RegisterExtensionTURL(profile_, url_service_, i);
   }
   pending_extensions_.clear();
 }

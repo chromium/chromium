@@ -718,7 +718,8 @@ class TemplateURL {
   struct AssociatedExtensionInfo {
     AssociatedExtensionInfo(const std::string& extension_id,
                             base::Time install_time,
-                            bool wants_to_be_default_engine);
+                            bool wants_to_be_default_engine,
+                            bool is_agent_extension);
     ~AssociatedExtensionInfo();
 
     // Estimates dynamic memory usage.
@@ -733,6 +734,10 @@ class TemplateURL {
 
     // Whether the search engine is supposed to be default.
     bool wants_to_be_default_engine;
+
+    // Whether this extension declares the "agent" manifest key (with
+    // `features::kAgents` enabled).
+    bool is_agent_extension = false;
   };
 
   explicit TemplateURL(const TemplateURLData& data, Type type = NORMAL);
@@ -746,7 +751,8 @@ class TemplateURL {
               Type type,
               std::string extension_id,
               base::Time install_time,
-              bool wants_to_be_default_engine);
+              bool wants_to_be_default_engine,
+              bool is_agent_extension);
 
   TemplateURL(const TemplateURL&) = delete;
   TemplateURL& operator=(const TemplateURL&) = delete;
@@ -894,7 +900,9 @@ class TemplateURL {
                template_url_starter_pack_data::StarterPackId::kGemini ||
            starter_pack_id() ==
                template_url_starter_pack_data::StarterPackId::kAiMode ||
-           policy_origin() == TemplateURLData::PolicyOrigin::kSearchAggregator;
+           policy_origin() ==
+               TemplateURLData::PolicyOrigin::kSearchAggregator ||
+           (extension_info_ && extension_info_->is_agent_extension);
   }
 
   const std::vector<TemplateURLRef>& url_refs() const { return url_refs_; }

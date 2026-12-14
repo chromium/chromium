@@ -358,6 +358,8 @@ class AutocompleteController : public AutocompleteProviderListener,
       AutocompleteControllerTest,
       UpdateKeywordDescriptions_ContextualSearchSidePanelDescription);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
+                           UpdateKeywordDescriptions_ExtensionAskType);
+  FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
                            FilterMatchesForInstantKeywordWithBareAt);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
                            NoActionsAttachedToLensSearchboxMatches);

@@ -267,7 +267,7 @@ void SettingsOverridesAPI::RegisterSearchProvider(
   auto turl = std::make_unique<TemplateURL>(
       *data, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, extension->id(),
       GetLastUpdateTime(prefs, extension->id()),
-      settings->search_engine->is_default);
+      settings->search_engine->is_default, /*is_agent_extension=*/false);
 
   url_service_->Add(std::move(turl));
 

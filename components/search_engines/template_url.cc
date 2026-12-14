@@ -1840,10 +1840,12 @@ std::string TemplateURLRef::HandleReplacements(
 TemplateURL::AssociatedExtensionInfo::AssociatedExtensionInfo(
     const std::string& extension_id,
     base::Time install_time,
-    bool wants_to_be_default_engine)
+    bool wants_to_be_default_engine,
+    bool is_agent_extension)
     : extension_id(extension_id),
       install_time(install_time),
-      wants_to_be_default_engine(wants_to_be_default_engine) {}
+      wants_to_be_default_engine(wants_to_be_default_engine),
+      is_agent_extension(is_agent_extension) {}
 
 TemplateURL::AssociatedExtensionInfo::~AssociatedExtensionInfo() = default;
 
@@ -1875,7 +1877,8 @@ TemplateURL::TemplateURL(const TemplateURLData& data,
                          Type type,
                          std::string extension_id,
                          base::Time install_time,
-                         bool wants_to_be_default_engine)
+                         bool wants_to_be_default_engine,
+                         bool is_agent_extension)
     : TemplateURL(data, type) {
   DCHECK(type == NORMAL_CONTROLLED_BY_EXTENSION ||
          type == OMNIBOX_API_EXTENSION);
@@ -1883,7 +1886,8 @@ TemplateURL::TemplateURL(const TemplateURLData& data,
   DCHECK(!wants_to_be_default_engine || type != OMNIBOX_API_EXTENSION) << type;
   DCHECK_EQ(kInvalidTemplateURLID, data.id);
   extension_info_ = std::make_unique<AssociatedExtensionInfo>(
-      extension_id, install_time, wants_to_be_default_engine);
+      extension_id, install_time, wants_to_be_default_engine,
+      is_agent_extension);
 }
 
 TemplateURL::TemplateURL(TemplateURL&& other) = default;

@@ -734,7 +734,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
       GenerateDummyTemplateURLData("extension");
   source_template_url_service->Add(std::make_unique<TemplateURL>(
       *extension_data, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION,
-      "extension_id", base::Time(), /*wants_to_be_default_engine=*/true));
+      "extension_id", base::Time(), /*wants_to_be_default_engine=*/true,
+      /*is_agent_extension=*/false));
   SetExtensionDefaultSearchInPrefs(profile()->GetTestingPrefService(),
                                    *extension_data);
   ASSERT_TRUE(

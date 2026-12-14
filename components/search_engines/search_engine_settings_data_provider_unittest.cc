@@ -132,7 +132,7 @@ class SearchEngineSettingsDataProviderTestBase : public testing::Test {
 
     return template_url_service().Add(std::make_unique<TemplateURL>(
         data, TemplateURL::OMNIBOX_API_EXTENSION, base::UTF16ToASCII(keyword),
-        base::Time::Now(), false));
+        base::Time::Now(), false, /*is_agent_extension=*/false));
   }
 
   TemplateURL* AddRecommendedPolicyDefaultEngine(

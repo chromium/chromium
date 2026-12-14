@@ -945,7 +945,7 @@ TEST_F(TemplateURLServiceSyncTest, OverridePrefWithExtensionDefaultSearch) {
   const TemplateURL* ext_dse =
       test_util_a_->AddExtensionControlledTURL(std::make_unique<TemplateURL>(
           *extension, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, "ext_id",
-          Time(), true));
+          Time(), true, /*is_agent_extension=*/false));
   EXPECT_EQ(ext_dse, model()->GetDefaultSearchProvider());
 
   // Update the custom search engine that was default but now is hidden by
@@ -982,7 +982,7 @@ TEST_F(TemplateURLServiceSyncTest, ExtensionAndNormalEngineConflict) {
       GenerateDummyTemplateURLData("common_keyword");
   auto ext_dse = std::make_unique<TemplateURL>(
       *extension, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, "ext", Time(),
-      true);
+      true, /*is_agent_extension=*/false);
   const TemplateURL* extension_turl =
       test_util_a_->AddExtensionControlledTURL(std::move(ext_dse));
   EXPECT_TRUE(model()->IsExtensionControlledDefaultSearch());
@@ -2073,7 +2073,7 @@ TEST_F(TemplateURLServiceSyncTest, GetAllSyncDataWithSearchOverrideExtension) {
       GenerateDummyTemplateURLData("extension");
   auto ext_dse = std::make_unique<TemplateURL>(
       *extension, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, "ext", Time(),
-      true);
+      true, /*is_agent_extension=*/false);
   test_util_a_->AddExtensionControlledTURL(std::move(ext_dse));
 
   const TemplateURL* ext_turl = model()->GetDefaultSearchProvider();
@@ -2651,7 +2651,7 @@ TEST_F(TemplateURLServiceSyncTest, SyncWithExtensionDefaultSearch) {
       GenerateDummyTemplateURLData("extensiondefault");
   auto ext_dse = std::make_unique<TemplateURL>(
       *extension, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, "ext", Time(),
-      true);
+      true, /*is_agent_extension=*/false);
   test_util_a_->AddExtensionControlledTURL(std::move(ext_dse));
 
   const TemplateURL* dsp_turl = model()->GetDefaultSearchProvider();

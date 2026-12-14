@@ -2298,7 +2298,8 @@ TEST_F(OmniboxEditModelPopupTest, GetIconForExtensionWithNoImageURL) {
   data.SetURL("https://extension.com");
   TemplateURL* turl = controller()->client()->GetTemplateURLService()->Add(
       std::make_unique<TemplateURL>(data, TemplateURL::OMNIBOX_API_EXTENSION,
-                                    "extension_id", base::Time::Now(), false));
+                                    "extension_id", base::Time::Now(), false,
+                                    /*is_agent_extension=*/false));
   ASSERT_TRUE(turl);
 
   EXPECT_CALL(*client(), GetExtensionIcon(_)).WillOnce(Return(expected_image));
@@ -2329,7 +2330,8 @@ TEST_F(OmniboxEditModelPopupTest, GetIconForExtensionWithImageURL) {
   data.SetURL("https://extension.com");
   TemplateURL* turl = controller()->client()->GetTemplateURLService()->Add(
       std::make_unique<TemplateURL>(data, TemplateURL::OMNIBOX_API_EXTENSION,
-                                    "extension_id", base::Time::Now(), false));
+                                    "extension_id", base::Time::Now(), false,
+                                    /*is_agent_extension=*/false));
   ASSERT_TRUE(turl);
 
   EXPECT_CALL(*client(), GetExtensionIcon(_)).Times(0);

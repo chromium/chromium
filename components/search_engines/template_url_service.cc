@@ -977,7 +977,8 @@ void TemplateURLService::RegisterExtensionControlledTURL(
     const std::string& keyword,
     const std::string& template_url_string,
     const base::Time& extension_install_time,
-    const bool unscoped_mode_allowed) {
+    const bool unscoped_mode_allowed,
+    const bool is_agent_extension) {
   DCHECK(loaded_);
 
   if (FindTemplateURLForExtension(extension_id,
@@ -994,8 +995,8 @@ void TemplateURLService::RegisterExtensionControlledTURL(
   data.SetKeyword(base::UTF8ToUTF16(keyword));
   data.SetURL(template_url_string);
   Add(std::make_unique<TemplateURL>(data, TemplateURL::OMNIBOX_API_EXTENSION,
-                                    extension_id, extension_install_time,
-                                    false));
+                                    extension_id, extension_install_time, false,
+                                    is_agent_extension));
 }
 
 TemplateURLService::TemplateURLVector TemplateURLService::GetTemplateURLs() {

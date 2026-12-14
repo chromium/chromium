@@ -4467,3 +4467,21 @@ TEST_F(TemplateURLTest, CanBeUsedForKeywordMatching) {
   EXPECT_FALSE(create_turl(TemplateURLData::ActiveStatus::kFalse)
                    .CanBeUsedForKeywordMatching());
 }
+
+TEST_F(TemplateURLTest, ExtensionAskType) {
+  TemplateURLData data;
+  data.SetShortName(u"Agent");
+  data.SetKeyword(u"agent");
+  data.SetURL("chrome-extension://ext_id/?q={searchTerms}");
+
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  TemplateURL non_ask_turl(data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_id",
+                           install_time, false, /*is_agent_extension=*/false);
+  EXPECT_FALSE(non_ask_turl.is_ask_type());
+  EXPECT_EQ(non_ask_turl.GetFullName(), u"Agent");
+
+  TemplateURL ask_turl(data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_id",
+                       install_time, false, /*is_agent_extension=*/true);
+  EXPECT_TRUE(ask_turl.is_ask_type());
+  EXPECT_EQ(ask_turl.GetFullName(), u"Ask Agent");
+}

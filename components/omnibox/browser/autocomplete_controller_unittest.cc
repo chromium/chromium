@@ -4038,6 +4038,40 @@ TEST_F(AutocompleteControllerTest,
       controller_.internal_result_.match_at(0)->description);
 }
 
+TEST_F(AutocompleteControllerTest, UpdateKeywordDescriptions_ExtensionAskType) {
+  TemplateURLData ask_data;
+  ask_data.SetShortName(u"Agent");
+  ask_data.SetKeyword(u"agent");
+  ask_data.SetURL("chrome-extension://ext_ask/?q={searchTerms}");
+  const base::Time install_time = base::Time::FromSecondsSinceUnixEpoch(100);
+  controller_.template_url_service_->Add(std::make_unique<TemplateURL>(
+      ask_data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_ask", install_time,
+      false, /*is_agent_extension=*/true));
+
+  TemplateURLData plain_data;
+  plain_data.SetShortName(u"Plain");
+  plain_data.SetKeyword(u"plain");
+  plain_data.SetURL("chrome-extension://ext_plain/?q={searchTerms}");
+  controller_.template_url_service_->Add(std::make_unique<TemplateURL>(
+      plain_data, TemplateURL::OMNIBOX_API_EXTENSION, "ext_plain", install_time,
+      false, /*is_agent_extension=*/false));
+
+  AutocompleteMatch ask_match(
+      nullptr, 1100, false, omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  ask_match.keyword = u"agent";
+
+  AutocompleteMatch plain_match(
+      nullptr, 1000, false, omnibox::AutocompleteMatchType::kSearchOtherEngine);
+  plain_match.keyword = u"plain";
+
+  SetAutocompleteMatches({ask_match, plain_match});
+  controller_.UpdateKeywordDescriptions(&controller_.internal_result_);
+
+  EXPECT_EQ(u"Ask Agent",
+            controller_.internal_result_.match_at(0)->description);
+  EXPECT_EQ(u"Plain", controller_.internal_result_.match_at(1)->description);
+}
+
 TEST_F(AutocompleteControllerTest, ExcludedProviderStoppedAndUpdatesIgnored) {
   // Set up an excluded provider, e.g., OnDeviceHeadProvider which does not run
   // in keyword mode.

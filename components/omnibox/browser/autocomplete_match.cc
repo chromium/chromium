@@ -1432,9 +1432,6 @@ std::u16string AutocompleteMatch::GetKeywordPlaceholder(
   if (!template_url) {
     return std::u16string();
   }
-  if (template_url->CreatedByEnterpriseSearchAggregatorPolicy()) {
-    return l10n_util::GetStringUTF16(IDS_OMNIBOX_GEMINI_SCOPE_PLACEHOLDER_TEXT);
-  }
   int message_id;
   switch (template_url->starter_pack_id()) {
     case template_url_starter_pack_data::StarterPackId::kBookmarks:
@@ -1446,9 +1443,6 @@ std::u16string AutocompleteMatch::GetKeywordPlaceholder(
     case template_url_starter_pack_data::StarterPackId::kTabs:
       message_id = IDS_OMNIBOX_TABS_SCOPE_PLACEHOLDER_TEXT;
       break;
-    case template_url_starter_pack_data::StarterPackId::kGemini:
-      message_id = IDS_OMNIBOX_GEMINI_SCOPE_PLACEHOLDER_TEXT;
-      break;
     case template_url_starter_pack_data::StarterPackId::kPage:
       message_id = IDS_OMNIBOX_PAGE_SCOPE_PLACEHOLDER_TEXT;
       break;
@@ -1456,6 +1450,10 @@ std::u16string AutocompleteMatch::GetKeywordPlaceholder(
       message_id = IDS_OMNIBOX_AI_MODE_SCOPE_PLACEHOLDER_TEXT;
       break;
     default:
+      if (template_url->is_ask_type()) {
+        message_id = IDS_OMNIBOX_GEMINI_SCOPE_PLACEHOLDER_TEXT;
+        break;
+      }
       return std::u16string();
   }
   return l10n_util::GetStringUTF16(message_id);

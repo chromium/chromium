@@ -95,7 +95,7 @@ class SearchIntegrityTest : public testing::Test {
     data.SetURL(url);
     return test_util_->model()->Add(std::make_unique<TemplateURL>(
         data, type, extension_id, base::Time::Now(),
-        /*wants_to_be_default_engine=*/false));
+        /*wants_to_be_default_engine=*/false, /*is_agent_extension=*/false));
   }
 
   TemplateURL* AddSearchEngine(const std::u16string& short_name,

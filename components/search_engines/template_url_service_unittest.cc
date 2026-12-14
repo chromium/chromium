@@ -327,7 +327,8 @@ TEST_F(TemplateURLServiceUnitTest,
   TemplateURL* ext_turl =
       template_url_service().Add(std::make_unique<TemplateURL>(
           ext_data, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, "ext_id",
-          base::Time::FromTimeT(200), /*wants_to_be_default_engine=*/true));
+          base::Time::FromTimeT(200), /*wants_to_be_default_engine=*/true,
+          /*is_agent_extension=*/false));
   ASSERT_TRUE(ext_turl);
   template_url_service().ApplyDefaultSearchChangeForTesting(
       &ext_turl->data(), DefaultSearchManager::FROM_EXTENSION);

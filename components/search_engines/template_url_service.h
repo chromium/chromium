@@ -305,7 +305,8 @@ class TemplateURLService final : public WebDataServiceConsumer,
                                        const std::string& keyword,
                                        const std::string& template_url_string,
                                        const base::Time& extension_install_time,
-                                       const bool unscoped_mode_allowed);
+                                       const bool unscoped_mode_allowed,
+                                       const bool is_agent_extension = false);
 
   // Adds extension_id to the list of extensions that are allowed to add
   // unscoped keywords.

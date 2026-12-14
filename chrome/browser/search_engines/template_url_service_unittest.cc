@@ -301,7 +301,7 @@ TemplateURL* TemplateURLServiceTestBase::AddExtensionSearchEngine(
 
   auto ext_dse = std::make_unique<TemplateURL>(
       *turl_data, TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION, extension_name,
-      install_time, wants_to_be_default_engine);
+      install_time, wants_to_be_default_engine, /*is_agent_extension=*/false);
   return test_util()->AddExtensionControlledTURL(std::move(ext_dse));
 }
 
