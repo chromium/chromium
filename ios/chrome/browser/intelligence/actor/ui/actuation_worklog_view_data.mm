@@ -158,6 +158,7 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
                              title:(NSString*)title
+                        shortTitle:(NSString*)shortTitle
                               icon:(UIImage*)icon {
   CHECK(title);
 
@@ -165,9 +166,19 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
   if (self) {
     _identifier = identifier;
     _title = [title copy];
+    _shortTitle = shortTitle ? [shortTitle copy] : _title;
     _icon = icon;
   }
   return self;
+}
+
+- (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
+                             title:(NSString*)title
+                              icon:(UIImage*)icon {
+  return [self initWithIdentifier:identifier
+                            title:title
+                       shortTitle:nil
+                             icon:icon];
 }
 
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
@@ -268,16 +279,29 @@ constexpr NSUInteger kMaxColumnActionCount = 3;
 - (instancetype)initWithTitle:(NSString*)title
                      subtitle:(NSString*)subtitle
                   primaryItem:(IntelligenceHeaderItem*)primaryItem
-               secondaryItems:
-                   (NSArray<IntelligenceHeaderItem*>*)secondaryItems {
+               secondaryItems:(NSArray<IntelligenceHeaderItem*>*)secondaryItems
+           interventionAction:(ActuationInterventionAction*)interventionAction {
   self = [super init];
   if (self) {
     _title = [title copy];
     _subtitle = [subtitle copy];
     _primaryItem = primaryItem;
     _secondaryItems = [secondaryItems copy];
+    _interventionAction = interventionAction;
   }
   return self;
+}
+
+- (instancetype)initWithTitle:(NSString*)title
+                     subtitle:(NSString*)subtitle
+                  primaryItem:(IntelligenceHeaderItem*)primaryItem
+               secondaryItems:
+                   (NSArray<IntelligenceHeaderItem*>*)secondaryItems {
+  return [self initWithTitle:title
+                    subtitle:subtitle
+                 primaryItem:primaryItem
+              secondaryItems:secondaryItems
+          interventionAction:nil];
 }
 
 - (instancetype)initWithTitle:(NSString*)title

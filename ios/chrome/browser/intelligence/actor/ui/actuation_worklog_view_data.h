@@ -191,13 +191,23 @@ enum class InterventionActionIdentifier : NSInteger {
 // Title of the button triggering the action.
 @property(nonatomic, copy, readonly) NSString* title;
 
+// Shorter `title` for buttons with less room, e.g. in the minimized header.
+// Defaults to `title`.
+@property(nonatomic, copy, readonly) NSString* shortTitle;
+
 // Optional icon leading `title`, only displayed on primary buttons.
 @property(nonatomic, strong, readonly) UIImage* icon;
 
 // Designated initializer.
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
                              title:(NSString*)title
+                        shortTitle:(NSString*)shortTitle
                               icon:(UIImage*)icon NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer for an action without `shortTitle`.
+- (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
+                             title:(NSString*)title
+                              icon:(UIImage*)icon;
 
 // Convenience initializer for an action without icon.
 - (instancetype)initWithIdentifier:(InterventionActionIdentifier)identifier
@@ -264,12 +274,24 @@ enum class InterventionActionIdentifier : NSInteger {
 @property(nonatomic, copy, readonly)
     NSArray<IntelligenceHeaderItem*>* secondaryItems;
 
+// Action of the pending intervention triggered by the intervention action item
+// of `secondaryItems`, if any.
+@property(nonatomic, strong, readonly)
+    ActuationInterventionAction* interventionAction;
+
 // Designated initializer.
 - (instancetype)initWithTitle:(NSString*)title
                      subtitle:(NSString*)subtitle
                   primaryItem:(IntelligenceHeaderItem*)primaryItem
                secondaryItems:(NSArray<IntelligenceHeaderItem*>*)secondaryItems
+           interventionAction:(ActuationInterventionAction*)interventionAction
     NS_DESIGNATED_INITIALIZER;
+
+// Convenience initializer without `interventionAction`.
+- (instancetype)initWithTitle:(NSString*)title
+                     subtitle:(NSString*)subtitle
+                  primaryItem:(IntelligenceHeaderItem*)primaryItem
+               secondaryItems:(NSArray<IntelligenceHeaderItem*>*)secondaryItems;
 
 // Convenience initializer without `secondaryItems`.
 - (instancetype)initWithTitle:(NSString*)title

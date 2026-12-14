@@ -81,6 +81,10 @@
 // Entry for which `suggestions` are selectable. Defaults to `nil`.
 @property(nonatomic, readonly) ActuationWorklogEntry* suggestionsEntry;
 
+// Action of `data` offered directly by the minimized header, which hides the
+// intervention. Defaults to `nil`.
+@property(nonatomic, readonly) ActuationInterventionAction* headerAction;
+
 // Called when the intervention changes while staying pending. Set by the owner.
 @property(nonatomic, copy) ProceduralBlock changeHandler;
 

@@ -84,12 +84,12 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
   }
 }
 
-// Tests that while the task runs, including while paused, the minimized header
-// shows the task title above the current step, and the other modes only show
-// the task title.
+// Tests that while the task runs, including while paused by the user, the
+// minimized header shows the task title above the current step, and the other
+// modes only show the task title.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentWhileRunning) {
   for (actor::ActorTaskState state :
-       {kInit, kActing, kReflecting, kPausedByActor, kPausedByUser}) {
+       {kInit, kActing, kReflecting, kPausedByUser}) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
@@ -113,20 +113,22 @@ TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentWhileRunning) {
 // Tests that the minimized header shows the status above the task title for
 // states with a status.
 TEST_F(ActuationWorklogViewDataBuildersTest, TestHeaderContentShowsStatus) {
-  const std::pair<actor::ActorTaskState, int> kStatuses[] = {
-      {kWaitingOnUser, IDS_IOS_ACTOR_HEADER_INPUT_NEEDED},
-      {kFinished, IDS_IOS_ACTOR_HEADER_TASK_DONE},
-      {kCancelled, IDS_IOS_ACTOR_HEADER_TASK_STOPPED},
-      {kFailed, IDS_IOS_ACTOR_HEADER_TASK_FAILED},
+  const std::pair<actor::ActorTaskState, NSString*> kStatuses[] = {
+      {kWaitingOnUser,
+       l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_INPUT_NEEDED)},
+      {kPausedByActor, @"You're taking over"},
+      {kFinished, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_DONE)},
+      {kCancelled, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_STOPPED)},
+      {kFailed, l10n_util::GetNSString(IDS_IOS_ACTOR_HEADER_TASK_FAILED)},
   };
-  for (const auto& [state, message_id] : kStatuses) {
+  for (const auto& [state, status] : kStatuses) {
     SCOPED_TRACE(static_cast<int>(state));
     ActuationHeaderContentVariants* variants =
         ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep);
 
     ActuationHeaderContent* minimized =
         [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
-    EXPECT_NSEQ(minimized.title, l10n_util::GetNSString(message_id));
+    EXPECT_NSEQ(minimized.title, status);
     EXPECT_NSEQ(minimized.subtitle, kTaskTitle);
 
     for (ActuationWorklogDisplayMode mode :
@@ -176,6 +178,70 @@ TEST_F(ActuationWorklogViewDataBuildersTest,
             .secondaryItems.count,
         0u);
   }
+}
+
+// Tests that only the minimized header shows the button triggering the
+// intervention action, labeled with its short title, keeping the title and
+// subtitle of the task state, and replacing the button revealing the
+// intervention.
+TEST_F(ActuationWorklogViewDataBuildersTest,
+       TestInterventionActionButtonOnlyInMinimized) {
+  ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
+      initWithIdentifier:InterventionActionIdentifier::kContinue
+                   title:@"action_title"
+              shortTitle:@"action_short_title"
+                    icon:nil];
+  for (actor::ActorTaskState state : {kPausedByActor, kWaitingOnUser}) {
+    SCOPED_TRACE(static_cast<int>(state));
+    ActuationHeaderContentVariants* variants =
+        ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep,
+                                              action);
+    ActuationHeaderContent* minimized =
+        [variants contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+    ActuationHeaderContent* minimized_without_action =
+        [ActuationHeaderContentVariantsForTask(kTaskTitle, state, kCurrentStep)
+            contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+    EXPECT_NSEQ(minimized.title, minimized_without_action.title);
+    EXPECT_NSEQ(minimized.subtitle, minimized_without_action.subtitle);
+    EXPECT_NSEQ(minimized.primaryItem.identifier,
+                minimized_without_action.primaryItem.identifier);
+    EXPECT_EQ(minimized.interventionAction, action);
+    ASSERT_EQ(minimized.secondaryItems.count, 1u);
+    IntelligenceHeaderItem* action_item = minimized.secondaryItems.firstObject;
+    EXPECT_NSEQ(action_item.identifier,
+                kActuationHeaderInterventionActionItemIdentifier);
+    EXPECT_NSEQ(
+        action_item.accessibilityIdentifier,
+        kActuationHeaderInterventionActionButtonAccessibilityIdentifier);
+    EXPECT_EQ(action_item.style, IntelligenceHeaderItemStyle::kCallToAction);
+    EXPECT_NSEQ(action_item.title, @"action_short_title");
+    for (ActuationWorklogDisplayMode mode :
+         {ActuationWorklogDisplayModeCompact,
+          ActuationWorklogDisplayModeExpanded}) {
+      SCOPED_TRACE(mode);
+      ActuationHeaderContent* content = [variants contentForDisplayMode:mode];
+      EXPECT_EQ(content.secondaryItems.count, 0u);
+      EXPECT_FALSE(content.interventionAction);
+    }
+  }
+
+  // Without an intervention action, e.g. before the user takes over.
+  EXPECT_FALSE([ActuationHeaderContentVariantsForTask(
+                    kTaskTitle, kPausedByActor, kCurrentStep)
+                   contentForDisplayMode:ActuationWorklogDisplayModeMinimized]
+                   .interventionAction);
+
+  // Without a short title, the button is labeled with the action's title.
+  ActuationInterventionAction* action_without_short_title =
+      [[ActuationInterventionAction alloc]
+          initWithIdentifier:InterventionActionIdentifier::kContinue
+                       title:@"action_title"];
+  ActuationHeaderContent* minimized_without_short_title =
+      [ActuationHeaderContentVariantsForTask(
+          kTaskTitle, kPausedByActor, kCurrentStep, action_without_short_title)
+          contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+  EXPECT_NSEQ(minimized_without_short_title.secondaryItems.firstObject.title,
+              @"action_title");
 }
 
 // Tests that the clarification item shows the title above the question.

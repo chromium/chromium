@@ -1457,6 +1457,55 @@ TEST_F(GeminiActorTaskStoreTest, TakeoverInterruptAppendsMessageAndResumes) {
   EXPECT_EQ(actor_service_->GetActiveTaskState(), kReflecting);
 }
 
+// Tests that the minimized header offers "View" until the user takes over, then
+// the give back action of the intervention under the taking over status, and
+// that resolving the header's action resumes the task.
+TEST_F(GeminiActorTaskStoreTest, TakeoverShowsGiveBackInMinimizedHeader) {
+  AttachAndRegister();
+  base::test::TestFuture<actor::InterventionResult<actor::InterruptTaskResult>>
+      result;
+  InterruptForTakeover(task_id_, result);
+
+  ActuationHeaderContent* minimized =
+      HeaderContent(ActuationWorklogDisplayModeMinimized);
+  EXPECT_FALSE(minimized.interventionAction);
+  ASSERT_EQ(minimized.secondaryItems.count, 1u);
+  EXPECT_NSEQ(minimized.secondaryItems[0].identifier,
+              kActuationHeaderViewItemIdentifier);
+
+  [store_
+      resolveInterventionWithAction:observer_.intervention.actions.firstObject];
+  // Offered as soon as the intervention offers it, even though the takeover
+  // start is posted.
+  EXPECT_EQ(actor_service_->GetActiveTaskState(), kWaitingOnUser);
+  minimized = HeaderContent(ActuationWorklogDisplayModeMinimized);
+  ASSERT_EQ(minimized.interventionAction,
+            observer_.intervention.actions.firstObject);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return actor_service_->GetActiveTaskState() == kPausedByActor;
+  }));
+  minimized = HeaderContent(ActuationWorklogDisplayModeMinimized);
+  EXPECT_NSEQ(minimized.title, @"You're taking over");
+  EXPECT_NSEQ(minimized.subtitle, @(kTaskTitle));
+  // Asserted since resolving a wrong action would hang on `result` below.
+  ASSERT_EQ(minimized.interventionAction,
+            observer_.intervention.actions.firstObject);
+  ASSERT_EQ(minimized.secondaryItems.count, 1u);
+  EXPECT_NSEQ(minimized.secondaryItems[0].identifier,
+              kActuationHeaderInterventionActionItemIdentifier);
+  EXPECT_NSEQ(minimized.secondaryItems[0].title, @"Give back");
+  EXPECT_FALSE(result.IsReady());
+
+  [store_ resolveInterventionWithAction:minimized.interventionAction];
+  EXPECT_EQ(observer_.intervention, nil);
+  EXPECT_FALSE(
+      HeaderContent(ActuationWorklogDisplayModeMinimized).interventionAction);
+  ASSERT_TRUE(result.Get().has_value());
+  EXPECT_EQ(result.Get().value().reply.response(),
+            actor::InterruptResponse::kTakeoverCompleted);
+}
+
 // Tests that pausing during the takeover prompt (`kWaitingOnUser`) replaces the
 // "Take over task" button with the paused card and resuming replies
 // `kPausedAndResumed`.

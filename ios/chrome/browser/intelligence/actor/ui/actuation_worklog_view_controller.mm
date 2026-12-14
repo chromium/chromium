@@ -283,6 +283,15 @@ IntelligenceHeaderDensity HeaderDensityForDisplayMode(
     [self.delegate worklogViewControllerDidRequestIntervention:self];
     return;
   }
+  // TODO(crbug.com/583897274): Remove once the host owns the header.
+  if ([identifier
+          isEqualToString:kActuationHeaderInterventionActionItemIdentifier]) {
+    // Only the minimized header offers the item.
+    ActuationHeaderContent* content = [_headerContentVariants
+        contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+    [self.mutator didTriggerInterventionAction:content.interventionAction];
+    return;
+  }
   NOTREACHED();
 }
 

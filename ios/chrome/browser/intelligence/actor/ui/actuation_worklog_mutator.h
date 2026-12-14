@@ -7,6 +7,8 @@
 
 #import <Foundation/Foundation.h>
 
+@class ActuationInterventionAction;
+
 // Mutator protocol for user actions triggered within the actuation worklog.
 @protocol ActuationWorklogMutator <NSObject>
 
@@ -15,6 +17,12 @@
 
 // Requests pausing the active actuation task.
 - (void)pauseActuation;
+
+// Called when the user triggers `action` of the pending intervention from the
+// header. Same selector as in `ActuationInterventionMutator`, so that both are
+// handled alike.
+// TODO(crbug.com/583897274): Remove once the host owns the header.
+- (void)didTriggerInterventionAction:(ActuationInterventionAction*)action;
 
 @end
 

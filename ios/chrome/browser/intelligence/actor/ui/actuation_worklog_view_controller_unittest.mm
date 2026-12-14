@@ -19,6 +19,7 @@
 @interface FakeActuationWorklogMutator : NSObject <ActuationWorklogMutator>
 @property(nonatomic, assign) BOOL stopActuationCalled;
 @property(nonatomic, assign) BOOL pauseActuationCalled;
+@property(nonatomic, strong) ActuationInterventionAction* triggeredAction;
 @end
 
 @implementation FakeActuationWorklogMutator
@@ -28,6 +29,10 @@
 
 - (void)pauseActuation {
   _pauseActuationCalled = YES;
+}
+
+- (void)didTriggerInterventionAction:(ActuationInterventionAction*)action {
+  _triggeredAction = action;
 }
 @end
 
@@ -320,6 +325,46 @@ TEST_F(ActuationWorklogViewControllerTest,
       sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
   EXPECT_TRUE(fake_delegate_.interventionRequested);
   EXPECT_FALSE(fake_mutator_.pauseActuationCalled);
+  EXPECT_FALSE(fake_mutator_.stopActuationCalled);
+}
+
+// Tests that taps on the intervention action button of the minimized header are
+// routed to the mutator with the intervention action of the minimized content.
+TEST_F(ActuationWorklogViewControllerTest,
+       TestInterventionActionButtonRoutesActionToMutator) {
+  IntelligenceHeaderItem* action_item = [IntelligenceHeaderItem
+      callToActionWithIdentifier:
+          kActuationHeaderInterventionActionItemIdentifier
+                           title:@"action_title"
+         accessibilityIdentifier:
+             kActuationHeaderInterventionActionButtonAccessibilityIdentifier];
+  ActuationInterventionAction* action = [[ActuationInterventionAction alloc]
+      initWithIdentifier:InterventionActionIdentifier::kContinue
+                   title:@"action_title"];
+  ActuationHeaderContent* minimized =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil
+                                     secondaryItems:@[ action_item ]
+                                 interventionAction:action];
+  ActuationHeaderContent* compact =
+      [[ActuationHeaderContent alloc] initWithTitle:@"Task Title"
+                                           subtitle:nil
+                                        primaryItem:nil];
+  [consumer() setHeaderContentVariants:[[ActuationHeaderContentVariants alloc]
+                                           initWithMinimizedContent:minimized
+                                                     compactContent:compact
+                                                    expandedContent:compact]];
+  view_controller_.displayMode = ActuationWorklogDisplayModeMinimized;
+
+  UIButton* action_button = FindViewById<UIButton>(
+      view_controller_.view,
+      kActuationHeaderInterventionActionButtonAccessibilityIdentifier);
+  ASSERT_NE(action_button, nil);
+  [action_button
+      sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+  EXPECT_EQ(fake_mutator_.triggeredAction, action);
+  EXPECT_FALSE(fake_delegate_.interventionRequested);
   EXPECT_FALSE(fake_mutator_.stopActuationCalled);
 }
 

@@ -84,6 +84,10 @@
   return nil;
 }
 
+- (ActuationInterventionAction*)headerAction {
+  return nil;
+}
+
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
   return nil;
 }

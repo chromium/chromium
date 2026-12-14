@@ -41,6 +41,18 @@ inline constexpr NSString* const
 inline constexpr NSString* const kActuationHeaderViewItemIdentifier =
     @"ActuationHeaderViewItemIdentifier";
 
+// Accessibility identifier for the actuation header button triggering an action
+// of the pending intervention.
+inline constexpr NSString* const
+    kActuationHeaderInterventionActionButtonAccessibilityIdentifier =
+        @"ActuationHeaderInterventionActionButtonAccessibilityIdentifier";
+
+// Identifier of the actuation header item triggering an action of the pending
+// intervention from the minimized header, which hides the intervention.
+inline constexpr NSString* const
+    kActuationHeaderInterventionActionItemIdentifier =
+        @"ActuationHeaderInterventionActionItemIdentifier";
+
 // Accessibility identifier for the compact worklog view.
 inline constexpr NSString* const kCompactWorklogAccessibilityIdentifier =
     @"CompactWorklogAccessibilityIdentifier";

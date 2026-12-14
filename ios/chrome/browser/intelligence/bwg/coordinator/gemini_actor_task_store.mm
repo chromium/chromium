@@ -361,7 +361,8 @@ bool IsActuationActive(actor::ActorTaskState state) {
   _state = [[ActuationWorklogState alloc]
       initWithActuationActive:IsActuationActive(_taskState)
                 headerContent:ActuationHeaderContentVariantsForTask(
-                                  _taskTitle, _taskState, _latestTaskUpdate)
+                                  _taskTitle, _taskState, _latestTaskUpdate,
+                                  intervention.headerAction)
                       entries:_entries
                  intervention:intervention.data
                   suggestions:intervention.suggestions

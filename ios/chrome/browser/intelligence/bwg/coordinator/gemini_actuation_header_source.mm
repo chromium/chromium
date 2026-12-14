@@ -134,6 +134,15 @@ IntelligenceHeaderConfiguration* ConfigurationForDetent(
     }
     return;
   }
+  if ([identifier
+          isEqualToString:kActuationHeaderInterventionActionItemIdentifier]) {
+    // Only the minimized header offers the item. The action handler ignores
+    // actions of an intervention that is no longer pending.
+    ActuationHeaderContent* content = [_dataSource.state.headerContent
+        contentForDisplayMode:ActuationWorklogDisplayModeMinimized];
+    [_actionHandler resolveInterventionWithAction:content.interventionAction];
+    return;
+  }
   NOTREACHED();
 }
 

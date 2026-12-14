@@ -132,6 +132,7 @@
 
 #pragma mark - ActuationInterventionMutator
 
+// Also declared by `ActuationWorklogMutator`, for the header.
 - (void)didTriggerInterventionAction:(ActuationInterventionAction*)action {
   [_actionHandler resolveInterventionWithAction:action];
 }

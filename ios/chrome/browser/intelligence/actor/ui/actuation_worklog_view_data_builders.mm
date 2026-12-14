@@ -26,6 +26,10 @@ constexpr CGFloat kHeaderButtonPointSize = 14.0;
 // TODO(crbug.com/573515833): Localize the string.
 NSString* const kPauseButtonTitle = @"Pause";
 
+// Title of the minimized header while the user takes over the task.
+// TODO(crbug.com/573515833): Localize the string.
+NSString* const kTakingOverStatus = @"You're taking over";
+
 // Returns the header button pausing the task.
 IntelligenceHeaderItem* PauseHeaderItem() {
   // The mocks use the stop symbol for the pause button.
@@ -49,6 +53,18 @@ IntelligenceHeaderItem* ViewHeaderItem() {
              kActuationHeaderViewButtonAccessibilityIdentifier];
 }
 
+// Returns the header button triggering `action` of the pending intervention
+// from the minimized header, which hides the intervention.
+IntelligenceHeaderItem* InterventionActionHeaderItem(
+    ActuationInterventionAction* action) {
+  return [IntelligenceHeaderItem
+      callToActionWithIdentifier:
+          kActuationHeaderInterventionActionItemIdentifier
+                           title:action.shortTitle
+         accessibilityIdentifier:
+             kActuationHeaderInterventionActionButtonAccessibilityIdentifier];
+}
+
 // Returns the primary header button for `task_state`: a pausable task shows
 // pause, and any other task shows stop.
 IntelligenceHeaderItem* PrimaryHeaderItem(actor::ActorTaskState task_state) {
@@ -67,18 +83,28 @@ IntelligenceHeaderItem* PrimaryHeaderItem(actor::ActorTaskState task_state) {
   }
 }
 
-// Returns header content with a status message above `task_title`, and
+// Returns header content with the `status` message above `task_title`, and
 // optional `secondary_items` before `primary_item`.
+ActuationHeaderContent* ContentWithStatus(
+    NSString* status,
+    NSString* task_title,
+    IntelligenceHeaderItem* primary_item,
+    NSArray<IntelligenceHeaderItem*>* secondary_items = nil) {
+  return [[ActuationHeaderContent alloc] initWithTitle:status
+                                              subtitle:task_title
+                                           primaryItem:primary_item
+                                        secondaryItems:secondary_items];
+}
+
+// Returns header content with the status message of `message_id` above
+// `task_title`, and optional `secondary_items` before `primary_item`.
 ActuationHeaderContent* ContentWithStatus(
     int message_id,
     NSString* task_title,
     IntelligenceHeaderItem* primary_item,
     NSArray<IntelligenceHeaderItem*>* secondary_items = nil) {
-  return [[ActuationHeaderContent alloc]
-       initWithTitle:l10n_util::GetNSString(message_id)
-            subtitle:task_title
-         primaryItem:primary_item
-      secondaryItems:secondary_items];
+  return ContentWithStatus(l10n_util::GetNSString(message_id), task_title,
+                           primary_item, secondary_items);
 }
 
 // Returns the header content for the minimized display mode.
@@ -91,13 +117,15 @@ ActuationHeaderContent* MinimizedHeaderContent(
     case actor::ActorTaskState::kInit:
     case actor::ActorTaskState::kActing:
     case actor::ActorTaskState::kReflecting:
-    case actor::ActorTaskState::kPausedByActor:
     case actor::ActorTaskState::kPausedByUser:
       // TODO(crbug.com/571141885): Show a placeholder subtitle for the `kInit`
       // state, since at that point we don't have a task update yet.
       return [[ActuationHeaderContent alloc] initWithTitle:task_title
                                                   subtitle:current_step
                                                primaryItem:primary_item];
+    // The actor only pauses itself while the user takes over.
+    case actor::ActorTaskState::kPausedByActor:
+      return ContentWithStatus(kTakingOverStatus, task_title, primary_item);
     case actor::ActorTaskState::kWaitingOnUser:
       return ContentWithStatus(IDS_IOS_ACTOR_HEADER_INPUT_NEEDED, task_title,
                                primary_item, @[ ViewHeaderItem() ]);
@@ -185,16 +213,27 @@ IntelligenceHeaderItem* ActuationHeaderCloseItem() {
 ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
     NSString* task_title,
     actor::ActorTaskState task_state,
-    NSString* current_step) {
+    NSString* current_step,
+    ActuationInterventionAction* intervention_action) {
   IntelligenceHeaderItem* primary_item = PrimaryHeaderItem(task_state);
   ActuationHeaderContent* default_content =
       [[ActuationHeaderContent alloc] initWithTitle:task_title
                                            subtitle:nil
                                         primaryItem:primary_item];
+  ActuationHeaderContent* minimized_content = MinimizedHeaderContent(
+      task_title, task_state, current_step, primary_item);
+  if (intervention_action) {
+    // The intervention's own action replaces any button revealing it.
+    minimized_content = [[ActuationHeaderContent alloc]
+             initWithTitle:minimized_content.title
+                  subtitle:minimized_content.subtitle
+               primaryItem:primary_item
+            secondaryItems:@[ InterventionActionHeaderItem(
+                               intervention_action) ]
+        interventionAction:intervention_action];
+  }
   return [[ActuationHeaderContentVariants alloc]
-      initWithMinimizedContent:MinimizedHeaderContent(task_title, task_state,
-                                                      current_step,
-                                                      primary_item)
+      initWithMinimizedContent:minimized_content
                 compactContent:default_content
                expandedContent:default_content];
 }

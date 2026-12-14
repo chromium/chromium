@@ -18,15 +18,20 @@ namespace {
 NSString* const kTakeOverTaskButtonText = @"Take over task";
 // Label of the intervention button returning control after user takeover.
 NSString* const kGiveBackTaskButtonText = @"Give back task";
+// Shorter label of the button returning control, e.g. in the minimized header.
+NSString* const kGiveBackTaskButtonShortText = @"Give back";
 
-// Returns a row intervention with a single action identified by `identifier`
-// and labeled `title`.
+// Returns a row intervention with a single action identified by `identifier`,
+// labeled `title`, and `short_title` where room is limited.
 ActuationInterventionData* SingleActionData(
     InterventionActionIdentifier identifier,
-    NSString* title) {
+    NSString* title,
+    NSString* short_title = nil) {
   ActuationInterventionAction* action =
       [[ActuationInterventionAction alloc] initWithIdentifier:identifier
-                                                        title:title];
+                                                        title:title
+                                                   shortTitle:short_title
+                                                         icon:nil];
   return [ActuationInterventionData rowItemWithActions:@[ action ]];
 }
 
@@ -60,6 +65,11 @@ ActuationInterventionData* SingleActionData(
   return _data;
 }
 
+- (ActuationInterventionAction*)headerAction {
+  // Before the user takes over, the header reveals the intervention instead.
+  return _startCallback ? nil : _data.actions.firstObject;
+}
+
 - (ProceduralBlock)handleAction:(ActuationInterventionAction*)action {
   switch (action.identifier) {
     case InterventionActionIdentifier::kTakeOver: {
@@ -67,7 +77,8 @@ ActuationInterventionData* SingleActionData(
       ProceduralBlock startCallback = std::exchange(_startCallback, nil);
       CHECK(startCallback);
       _data = SingleActionData(InterventionActionIdentifier::kContinue,
-                               kGiveBackTaskButtonText);
+                               kGiveBackTaskButtonText,
+                               kGiveBackTaskButtonShortText);
       if (self.changeHandler) {
         self.changeHandler();
       }
